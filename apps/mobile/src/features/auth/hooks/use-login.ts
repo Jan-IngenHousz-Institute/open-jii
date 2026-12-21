@@ -8,6 +8,7 @@ import {
 } from "~/features/auth/api/login.api";
 import { getAuthClient } from "~/features/auth/services/auth";
 import { getSessionTokens, hasSessionToken } from "~/shared/api/session-cookie";
+import { claimOfflineData } from "~/shared/composition/claim-offline-data";
 import { ensureDeviceRegistered } from "~/shared/composition/ensure-device-registered";
 import { prefetchOfflineData } from "~/shared/composition/prefetch-offline-data";
 import { useTranslation } from "~/shared/i18n";
@@ -69,6 +70,8 @@ export function useLoginFlow() {
     const session = await lookUpSession(authClient);
     if (session.status === "none" || !hasSessionToken(await authClient.getCookie())) return;
 
+    // Claim first: clearing later would cancel the prefetch halfway.
+    if (session.status === "valid") claimOfflineData(queryClient, session.userId);
     void prefetchOfflineData(queryClient, session.status === "valid" ? session.userId : undefined);
     void ensureDeviceRegistered();
   };

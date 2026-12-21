@@ -2,6 +2,25 @@ import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow
 import { useFlowSnapshotsStore } from "~/features/measurement-flow/stores/use-flow-snapshots-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 
+export function flowStoresHydrated(): boolean {
+  return (
+    useMeasurementFlowStore.persist.hasHydrated() &&
+    useFlowAnswersStore.persist.hasHydrated() &&
+    useFlowSnapshotsStore.persist.hasHydrated()
+  );
+}
+
+export function onFlowStoresHydration(onChange: () => void): () => void {
+  const unsubFlow = useMeasurementFlowStore.persist.onFinishHydration(onChange);
+  const unsubAnswers = useFlowAnswersStore.persist.onFinishHydration(onChange);
+  const unsubSnapshots = useFlowSnapshotsStore.persist.onFinishHydration(onChange);
+  return () => {
+    unsubFlow();
+    unsubAnswers();
+    unsubSnapshots();
+  };
+}
+
 // The flow stores persist under separate AsyncStorage keys, so a kill between
 // their writes can leave orphaned answers or snapshots with no active flow.
 // Once ALL have hydrated, enforce the invariant: no experimentId means no
@@ -9,11 +28,7 @@ import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-
 // unsubscribe fn.
 export function installFlowRehydrationGuard(): () => void {
   const check = () => {
-    if (
-      !useMeasurementFlowStore.persist.hasHydrated() ||
-      !useFlowAnswersStore.persist.hasHydrated() ||
-      !useFlowSnapshotsStore.persist.hasHydrated()
-    ) {
+    if (!flowStoresHydrated()) {
       return;
     }
     const { experimentId } = useMeasurementFlowStore.getState();
@@ -28,13 +43,7 @@ export function installFlowRehydrationGuard(): () => void {
     }
   };
 
-  const unsubFlow = useMeasurementFlowStore.persist.onFinishHydration(check);
-  const unsubAnswers = useFlowAnswersStore.persist.onFinishHydration(check);
-  const unsubSnapshots = useFlowSnapshotsStore.persist.onFinishHydration(check);
+  const unsubscribe = onFlowStoresHydration(check);
   check();
-  return () => {
-    unsubFlow();
-    unsubAnswers();
-    unsubSnapshots();
-  };
+  return unsubscribe;
 }
