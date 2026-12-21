@@ -99,8 +99,8 @@ them in the rollout.
 
 The browser identifies a user by id once they accept analytics cookies and evaluates under a
 cookieless id before that, while the web server and the backend evaluate under their email. Only
-`organization_ids` conditions and plain 0% or 100% rollouts give the browser and the servers the
-same answer. A rollout between 1% and 99% can show an action in the browser that the backend then
+`organization_ids` and `environment` conditions and plain 0% or 100% rollouts give the browser and
+the servers the same answer. A rollout between 1% and 99% can show an action in the browser that the backend then
 refuses, or hide one it would allow, and so can a condition on `email` until the user accepts
 cookies.
 
@@ -111,6 +111,10 @@ platform metrics, evaluates its flag under one fixed id with the backend's `envi
 (`ENVIRONMENT_PREFIX`: `dev`, `prod`, `dr`, or `local`) as its only person property. A group with a
 condition on `environment` turns such a flag on in one environment; a plain rollout turns it on in
 all of them at once.
+
+A signed-in user's evaluation carries the same `environment`, which the browser and the web server
+take from `NEXT_PUBLIC_ENVIRONMENT`. So that group also turns the flag on for every user of that
+environment, not only for the reads no user makes.
 
 ## Available Feature Flags
 

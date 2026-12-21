@@ -45,7 +45,7 @@ describe("AnalyticsAdapter", () => {
   }
 
   describe("isFeatureFlagEnabled", () => {
-    it("should send a signed-in user's email and memberships with the evaluation", async () => {
+    it("should send a signed-in user's email, memberships and environment with the evaluation", async () => {
       const email = "flag-member@example.com";
       const userId = await testApp.createTestUser({ email });
       const firstOrgId = await joinNewOrganization(userId);
@@ -63,6 +63,7 @@ describe("AnalyticsAdapter", () => {
       expect(flagsServiceSpy).toHaveBeenCalledWith(FEATURE_FLAGS.EXPERIMENT_DELETION, email, {
         email,
         organization_ids: [firstOrgId, secondOrgId].sort().join(","),
+        environment: "local",
       });
     });
 
@@ -76,6 +77,7 @@ describe("AnalyticsAdapter", () => {
 
       expect(flagsServiceSpy).toHaveBeenCalledWith(FEATURE_FLAGS.MACRO_DELETION, userId, {
         organization_ids: "",
+        environment: "local",
       });
     });
 
@@ -98,6 +100,7 @@ describe("AnalyticsAdapter", () => {
       expect(flagsServiceSpy).toHaveBeenCalledWith(FEATURE_FLAGS.EXPERIMENT_DELETION, email, {
         email,
         organization_ids: "",
+        environment: "local",
       });
     });
 
@@ -117,6 +120,7 @@ describe("AnalyticsAdapter", () => {
       expect(flagsServiceSpy).toHaveBeenLastCalledWith(FEATURE_FLAGS.MACRO_DELETION, email, {
         email,
         organization_ids: orgId,
+        environment: "local",
       });
     });
 

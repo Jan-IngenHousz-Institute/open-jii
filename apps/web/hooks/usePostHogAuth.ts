@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { env } from "~/env";
 
 import { flagPersonProperties } from "@repo/analytics";
 import { useSession } from "@repo/auth/client";
@@ -66,6 +67,7 @@ export function usePostHogAuth() {
     const properties = flagPersonProperties({
       email: hasAccepted ? email : undefined,
       organizationIds: organizations?.map(({ id }) => id) ?? [],
+      environment: env.NEXT_PUBLIC_ENVIRONMENT,
     });
     posthog.setPersonPropertiesForFlags(properties, true);
     hasFlagOverrides.current = true;
