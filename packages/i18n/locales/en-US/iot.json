@@ -841,7 +841,7 @@
         "empty": "No calibration procedure is published for this device family yet."
       },
       "connect": {
-        "hint": "Plug the unit in with its USB cable and make sure it is switched on. Then select Connect device, and the browser lists this computer's ports. Select the unit's port in that list, and the browser's Connect button becomes active.",
+        "hint": "Plug the unit in with its USB cable and make sure it is switched on. Then select Connect device, and the browser lists this computer's ports. Select the unit's port in that list, then click the browser's Connect button.",
         "action": "Connect device",
         "connecting": "Connecting…",
         "connected": "Connected to {{name}}",

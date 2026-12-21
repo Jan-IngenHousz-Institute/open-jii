@@ -841,7 +841,7 @@
         "empty": "Für diese Gerätefamilie ist noch kein Kalibrierverfahren veröffentlicht."
       },
       "connect": {
-        "hint": "Schließen Sie die Einheit mit ihrem USB-Kabel an und stellen Sie sicher, dass sie eingeschaltet ist. Wählen Sie dann Gerät verbinden, und der Browser listet die Ports dieses Computers auf. Wählen Sie in dieser Liste den Port der Einheit aus, dann wird die Schaltfläche Verbinden des Browsers aktiv.",
+        "hint": "Schließen Sie die Einheit mit ihrem USB-Kabel an und stellen Sie sicher, dass sie eingeschaltet ist. Wählen Sie dann Gerät verbinden, und der Browser listet die Ports dieses Computers auf. Wählen Sie in dieser Liste den Port der Einheit aus und klicken Sie dann auf die Schaltfläche Verbinden des Browsers.",
         "action": "Gerät verbinden",
         "connecting": "Wird verbunden…",
         "connected": "Verbunden mit {{name}}",
