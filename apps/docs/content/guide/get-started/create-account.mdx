@@ -121,14 +121,16 @@ only the basic permissions listed on the page. Select **Allow API reads**
 before you can select **Allow API changes**.
 
 - **Allow API reads** lets the app use approved API queries to read private
-  records, contact details, device information and access links you can view.
-  The app cannot request temporary cloud credentials or signed links to upload
+  records, contact details and device information you can view. If you give
+  the app a join code, it can preview the experiment. It cannot fetch or create
+  a join code, request temporary cloud credentials or get signed links to upload
   files or download exports through this connection. openJII may send searches
   for places and research organizations to third-party services.
 - **Allow API changes** lets the app act on your behalf. Depending on your
   permissions and enabled features, it can create, share or delete work, run
-  analyses, manage join codes, change device settings, revoke device or group
-  credentials and even delete your own account. It cannot issue or rotate
+  analyses, change device settings, revoke device or group credentials and
+  even delete your own account. It can redeem a code it already has or revoke
+  a join code for an experiment you can share. It cannot issue or rotate
   device or group credentials. The usual account deletion checks apply.
   API defaults apply. For example, a workbook created without a visibility
   setting is public.

@@ -2111,7 +2111,9 @@ describe("NotificationsService", () => {
         expect(body).toContain(
           "cannot obtain temporary cloud credentials or signed links for uploads or export downloads",
         );
-        expect(body).toContain("contact details, device information and access links");
+        expect(body).toContain("contact details and device information you can view");
+        expect(body).toContain("cannot fetch or create an experiment join code");
+        expect(body).toContain("redeem a code it already has or revoke a join code");
         expect(body).toContain("place and research organization lookups to third-party services");
         expect(body).toContain(
           "New permission: Depending on your permissions and enabled features, approved API actions can include creating, sharing and deleting work",

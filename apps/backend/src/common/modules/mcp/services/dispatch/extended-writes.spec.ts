@@ -20,7 +20,6 @@ import { ExperimentDataAnnotationsController } from "../../../../../experiments/
 import { ExperimentDataExportsController } from "../../../../../experiments/presentation/experiment-data-exports.controller";
 import { ExperimentFlowsController } from "../../../../../experiments/presentation/experiment-flows.controller";
 import { ExperimentJoinCodeRedemptionController } from "../../../../../experiments/presentation/experiment-join-code-redemption.controller";
-import { ExperimentJoinCodesController } from "../../../../../experiments/presentation/experiment-join-codes.controller";
 import { ExperimentJoinRequestsController } from "../../../../../experiments/presentation/experiment-join-requests.controller";
 import { ExperimentLocationsController } from "../../../../../experiments/presentation/experiment-locations.controller";
 import { ExperimentMetadataController } from "../../../../../experiments/presentation/experiment-metadata.controller";
@@ -168,7 +167,6 @@ const inputs: Record<string, Record<string, unknown>> = {
     resourceId: id,
     email: user.email,
   },
-  "experiments.createJoinCode": { id },
   "experiments.redeemJoinCode": { code: "ABCD-EFGH" },
   "experiments.createJoinRequest": { id },
   "experiments.approveJoinRequest": { id, requestId: other },
@@ -288,12 +286,6 @@ const answers: Record<string, unknown> = {
     status: "pending",
     invitedBy: user.id,
   },
-  "experiments.createJoinCode": {
-    ...child,
-    code: "ABCD-EFGH",
-    expiresAt: null,
-    redemptionCount: 0,
-  },
   "experiments.redeemJoinCode": { experimentId: id, outcome: "joined" },
   "experiments.createJoinRequest": { joinRequest: pending },
   "experiments.approveJoinRequest": { ...pending, status: "approved" },
@@ -356,7 +348,6 @@ describe("web and MCP access parity on the actual controllers", () => {
         ExperimentDataExportsController,
         ExperimentFlowsController,
         ExperimentJoinCodeRedemptionController,
-        ExperimentJoinCodesController,
         ExperimentJoinRequestsController,
         ExperimentLocationsController,
         ExperimentMetadataController,

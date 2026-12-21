@@ -1,6 +1,8 @@
 // Review additions here independently of both contract metadata and generated OpenAPI.
 export const credentialOperations = [
+  "experiments.createJoinCode",
   "experiments.getExportDownloadLinks",
+  "experiments.getJoinCode",
   "iot.getCredentials",
   "iot.getUploadUrl",
   "iot.issueIotCredentials",
@@ -21,7 +23,6 @@ export const reviewedDelegatedOperations = [
   "experiments.createExperimentMetadata",
   "experiments.createExperimentVisualization",
   "experiments.createFlow",
-  "experiments.createJoinCode",
   "experiments.createJoinRequest",
   "experiments.createTransferRequest",
   "experiments.deleteAnnotation",
@@ -43,7 +44,6 @@ export const reviewedDelegatedOperations = [
   "experiments.getExperimentTables",
   "experiments.getExperimentVisualization",
   "experiments.getFlow",
-  "experiments.getJoinCode",
   "experiments.getMyJoinRequest",
   "experiments.initiateExport",
   "experiments.listExperimentContributors",

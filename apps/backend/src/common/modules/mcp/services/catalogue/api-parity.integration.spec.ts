@@ -124,6 +124,38 @@ it.each(protocolEras)(
 
 describe.each(protocolEras)("published operations over %s", (era) => {
   it.each([false, true])(
+    "refuses valid join-code requests before dispatch or reservation with write consent %s",
+    async (write) => {
+      const actor = await researcher(era, write);
+      const dispatch = app.module.get(InternalOperationDispatch);
+      const execute = vi
+        .spyOn(dispatch, "execute")
+        .mockRejectedValue(new Error("unexpected dispatch"));
+      const id = crypto.randomUUID();
+      try {
+        for (const [name, input] of [
+          ["experiments.getJoinCode", { id }],
+          ["experiments.createJoinCode", { id, expiresIn: "7d" }],
+        ] as const) {
+          await expect(actor.call(name, input)).rejects.toThrow("not found");
+          const denied = await actor.call(name, input, true);
+          expect(denied.isError).toBe(true);
+          expect(denied.content).toEqual([{ type: "text", text: "Forbidden" }]);
+        }
+        expect(execute).not.toHaveBeenCalled();
+        expect(
+          await app.database
+            .select()
+            .from(agentWrites)
+            .where(eq(agentWrites.clientId, actor.clientId)),
+        ).toEqual([]);
+      } finally {
+        execute.mockRestore();
+      }
+    },
+  );
+
+  it.each([false, true])(
     "routes generated and dotted calls with write consent %s",
     async (write) => {
       const { client } = await researcher(era, write);

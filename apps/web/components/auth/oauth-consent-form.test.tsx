@@ -239,7 +239,7 @@ describe("App consent", () => {
       const extra = screen.getByRole("checkbox", { name: /Allow API changes/ });
       expect(base).toHaveAccessibleDescription(common.auth.consent.apiRead);
       expect(common.auth.consent.apiRead).toContain(
-        "contact details, device information and access links you can view",
+        "contact details and device information you can view",
       );
       expect(base).toHaveAccessibleDescription(
         /cannot obtain temporary cloud credentials or signed links for uploads or export downloads/,
@@ -950,22 +950,26 @@ it.each([
     "place and research organization lookups to third-party services",
     "cannot obtain temporary cloud credentials or signed links",
     "cannot issue or rotate device credentials",
+    "cannot fetch or create an experiment join code",
   ],
   [
     commonDE,
     "Suchanfragen zu Orten und Forschungseinrichtungen an externe Dienste",
     "keine temporären Cloud-Zugangsdaten oder signierten Links",
     "keine Zugangsdaten für Geräte ausstellen oder erneuern",
+    "keinen Beitrittscode für ein Experiment abrufen oder erstellen",
   ],
   [
     commonNL,
     "zoekopdrachten naar plaatsen en onderzoeksorganisaties doorsturen naar externe diensten",
     "geen tijdelijke cloudtoegangsgegevens of ondertekende links",
     "geen toegangsgegevens voor apparaten uitgeven of vervangen",
+    "geen deelnamecode voor een experiment ophalen of maken",
   ],
 ] as const)(
   "discloses external lookups and API exclusions %#",
-  (locale, wording, readLimit, writeLimit) => {
+  (locale, wording, readLimit, writeLimit, joinCodeLimit) => {
+    expect(locale.auth.consent.apiRead).toContain(joinCodeLimit);
     expect(locale.auth.consent.apiRead).toContain(readLimit);
     expect(locale.auth.consent.apiWrite).toContain(writeLimit);
     expect(locale.auth.consent.apiRead).toContain(wording);

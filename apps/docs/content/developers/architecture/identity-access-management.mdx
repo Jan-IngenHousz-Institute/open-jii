@@ -152,12 +152,15 @@ delegated calls. The token can still allow basic reads for up to 15 minutes.
 A basic grant covers only the 37 reads marked with `basicRead`. The
 contract uses `excludedFromBasicReads` for queries that require separate API
 approval, such as searches that send a place or research organization name to
-a third party. An app with API access may also see contact details, device
-information and sharing links within the researcher's permissions.
+a third party. An app with API access may also see contact details and device
+information within the researcher's permissions. With a supplied join code,
+it can preview an experiment. API changes allow it to redeem that code or
+revoke a code for an experiment the researcher can share.
 
-Seven operations have a `nonDelegable` marker. They issue temporary credentials,
-issue or rotate device credentials individually or by group, or sign upload
-or export download URLs. They remain in OpenAPI for native clients. Neither
+Nine operations have a `nonDelegable` marker. They fetch or create experiment
+join codes, issue temporary credentials, issue or rotate device credentials
+individually or by group, or sign upload or export download URLs.
+They remain in OpenAPI for native clients. Neither
 basic nor API approval makes them available to connected apps. Routes marked
 `published: false` stay out of both OpenAPI and the delegated API.
 
@@ -242,8 +245,8 @@ array. Clients using `find_operation` and `call_operation` keep the dotted ID
 `workbooks.listWorkbookVersions` and pass the same arguments under `input`.
 
 The catalogue derives tools from the contract within each approved scope.
-CI compares basic reads and the 197 delegable operations against separate
-reviewed lists. The latter covers 89 queries, 107 changes and one watch.
+CI compares basic reads and the 195 delegable operations against separate
+reviewed lists. The latter covers 88 queries, 106 changes and one watch.
 A new published route fails the inventory test until reviewers decide
 whether apps may use it. These lists live in the backend tests and do not
 register tools at runtime.
