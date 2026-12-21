@@ -22,6 +22,12 @@ resources:
             data_security_mode: SINGLE_USER
             single_user_name: ${var.node_principal}
             policy_id: ${var.reload_policy}
+            # The policy fixes these (env/<env>/locals.tf), and a job update that differs fails it.
+            aws_attributes:
+              availability: SPOT_WITH_FALLBACK
+              first_on_demand: 2
+              zone_id: auto
+              spot_bid_price_percent: 100
           libraries:
             - whl: ../src/lib/enrich/dist/*.whl
             - whl: ../src/lib/openjii/dist/*.whl
