@@ -1,5 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
+
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { AppError, Result, failure } from "../../../../common/utils/fp-utils";
 import { IotDeviceGroupMemberConnectivityDto } from "../../../core/models/iot-device-group.model";
@@ -46,7 +48,7 @@ export class AddIotDeviceGroupMembersUseCase {
       const decision = await this.authorizationService.can(userId, {
         resourceType: "device",
         resourceId: deviceId,
-        action: "manage",
+        action: DEVICE_ACTION_ACCESS.addToGroup.access,
       });
       if (!decision.allow) {
         return failure(AppError.forbidden("Only devices you manage can be added to a group"));

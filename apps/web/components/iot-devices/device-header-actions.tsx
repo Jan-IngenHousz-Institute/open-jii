@@ -9,6 +9,7 @@ import { Archive, ArchiveRestore, Loader2, ChevronDown, Trash2 } from "lucide-re
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
 import type { IotDeviceDetail } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import {
@@ -62,11 +63,17 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
     },
   });
 
-  if (!device.capabilities.canManage) {
+  const isRetired = device.status === "retired";
+  const mayRetire = allowsDeviceAction(device.capabilities, "retire");
+  const mayReinstate = allowsDeviceAction(device.capabilities, "reinstate");
+  const mayDelete = allowsDeviceAction(device.capabilities, "delete");
+  const mayChangeLifecycle = isRetired ? mayReinstate : mayRetire;
+  const hasAnyAction = mayChangeLifecycle || mayDelete;
+
+  if (!hasAnyAction) {
     return null;
   }
 
-  const isRetired = device.status === "retired";
   const isBusy = isDeleting || isRetiring || isReinstating;
   const deviceName = resolveDeviceLabel(device, t);
 
@@ -95,6 +102,9 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
   }
 
   function renderLifecycleItem() {
+    if (!mayChangeLifecycle) {
+      return undefined;
+    }
     if (isRetired) {
       return (
         <DropdownMenuItem
@@ -152,15 +162,17 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {renderLifecycleItem()}
-          <DropdownMenuItem
-            onSelect={() => {
-              setConfirming("delete");
-            }}
-            className="focus:text-destructive focus:bg-destructive/10 group"
-          >
-            <Trash2 className="text-muted-foreground group-focus:text-destructive mr-2 size-4" />
-            {t("iot.devices.remove.title")}
-          </DropdownMenuItem>
+          {mayDelete && (
+            <DropdownMenuItem
+              onSelect={() => {
+                setConfirming("delete");
+              }}
+              className="focus:text-destructive focus:bg-destructive/10 group"
+            >
+              <Trash2 className="text-muted-foreground group-focus:text-destructive mr-2 size-4" />
+              {t("iot.devices.remove.title")}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
