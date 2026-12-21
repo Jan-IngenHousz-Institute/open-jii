@@ -1,6 +1,6 @@
 import { createFlashAction } from "@/test/factories";
-import { server } from "@/test/msw/server";
 import type { SpyCall } from "@/test/msw/mount";
+import { server } from "@/test/msw/server";
 import { render, screen, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -27,7 +27,7 @@ function pageOf(flashes: Flash[], page: number) {
 
 function mountFlashes(flashes: Flash[]) {
   return server.mount(contract.iot.listDeviceActions, {
-    body: (call: SpyCall) => pageOf(flashes, Number(call.query.page ?? "1")),
+    body: (call: SpyCall) => pageOf(flashes, Number(call.query.page)),
   });
 }
 

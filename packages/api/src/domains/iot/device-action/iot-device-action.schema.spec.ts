@@ -46,7 +46,9 @@ describe("zReportedDeviceActionFailure", () => {
   });
 
   it("refuses a code the contract does not list", () => {
-    expect(zReportedDeviceActionFailure.safeParse({ ...FAILURE, code: "BAD_REQUEST" }).success).toBe(false);
+    expect(
+      zReportedDeviceActionFailure.safeParse({ ...FAILURE, code: "BAD_REQUEST" }).success,
+    ).toBe(false);
   });
 
   it("refuses values missing a field the reason code declares", () => {
@@ -68,18 +70,20 @@ describe("zReportedDeviceActionFailure", () => {
   });
 
   it("refuses a step that is not a short identifier", () => {
-    expect(zReportedDeviceActionFailure.safeParse({ ...FAILURE, step: "Write the app" }).success).toBe(
-      false,
-    );
-    expect(zReportedDeviceActionFailure.safeParse({ ...FAILURE, step: "a".repeat(65) }).success).toBe(
-      false,
-    );
+    expect(
+      zReportedDeviceActionFailure.safeParse({ ...FAILURE, step: "Write the app" }).success,
+    ).toBe(false);
+    expect(
+      zReportedDeviceActionFailure.safeParse({ ...FAILURE, step: "a".repeat(65) }).success,
+    ).toBe(false);
   });
 
   it("refuses a device message longer than a firmware line can run", () => {
     const deviceMessage = "x".repeat(MAX_DEVICE_MESSAGE_LENGTH + 1);
 
-    expect(zReportedDeviceActionFailure.safeParse({ ...FAILURE, deviceMessage }).success).toBe(false);
+    expect(zReportedDeviceActionFailure.safeParse({ ...FAILURE, deviceMessage }).success).toBe(
+      false,
+    );
   });
 });
 
