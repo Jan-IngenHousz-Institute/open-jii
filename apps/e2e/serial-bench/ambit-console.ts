@@ -1,6 +1,7 @@
 // Follows the Ambit firmware at 18ebf07 (tag v1.4.0): the text console in src/do_command.h and
 // its router in src/ambit-1.ino, PAR in src/src/as7341/spec_meas.cpp, the stored values and boot
-// dump in src/nvs1.cpp and src/calibration_math.h, and INFO in src/frontend_json.cpp.
+// dump in src/nvs1.cpp, src/nvs1.h and src/calibration_math.h, binary cmd 35 in src/run_esp.cpp,
+// and INFO in src/frontend_json.cpp.
 //
 // It models a unit that does not reset when its port opens, so it says nothing until written to.
 // How the app identifies a unit that does reset on open is untested. The firmware's notes record a
@@ -18,8 +19,10 @@ const SPEC_WEIGHT = [12, 10, 11, 10, 10, 9, 7, 4, 1, 1];
 const PAR_OFFSET = 4;
 const NIR = 8;
 
-/** SPEC_ATIME 99 and SPEC_ASTEP 499: the chip's full scale, and 2.78 us per step. */
-const SPEC_FULL_SCALE = (99 + 1) * (499 + 1);
+/** The exposure every spectral read programs: the chip's full scale, and 2.78 us per step. */
+const SPEC_ATIME = 99;
+const SPEC_ASTEP = 499;
+const SPEC_FULL_SCALE = (SPEC_ATIME + 1) * (SPEC_ASTEP + 1);
 const EXPOSURE_MS = SPEC_FULL_SCALE * 2.78e-3;
 /** get_PAR takes one exposure per SMUX bank. */
 const READING_MS = 2 * EXPOSURE_MS;
@@ -36,6 +39,63 @@ const ACTINIC_COEFFICIENT_MAX = 1;
 const ADPD_CHANNELS = 6;
 const MAX_ADPD_BASELINE = 0xff_ffff;
 const MAX_S630_BASELINE = 400;
+const PAR_SLOPE_MAX = 100;
+const PAR_INTERCEPT_ABS_MAX = 500;
+
+/**
+ * What a failed tier-3 save names after "save failed: ": esp_err_to_name() of an NVS with no room
+ * for the write, one of the errors save_calibration_blob() passes on.
+ */
+const NVS_SAVE_FAILURE = "ESP_ERR_NVS_NOT_ENOUGH_SPACE";
+
+/** The spectral calibration nvs1.h compiles in, F1..F8, NIR, Clear, until NVS holds another. */
+const FACTORY_SPECTRAL_CALIBRATION: AmbitSpectralCalibration = {
+  specOffset: [
+    0.00196979, 0.00724927, 0.00319381, 0.001314659, 0.001468153, 0.001858105, 0.001762778,
+    0.00521704, 0.001, 0.003,
+  ],
+  specSens: [
+    34.950663, 65.289484, 72.697997, 63.273264, 56.73711, 52.95866, 48.706781, 42.67167, 5.781618,
+    31.565986,
+  ],
+  parWeight: [
+    40.8063026, 42.1780116, 69.8493647, 85.8748691, 61.8955888, 43.742399, 51.5713801, 14.7054614,
+    -27.2526003, 19.3083196,
+  ],
+  parSlope: 1,
+  parIntercept: 0,
+};
+
+/** The binary frontend's framing in run_esp.cpp: a header byte, then eight command bytes. */
+const ESP_CMD_HEADER = 0xa0;
+const ESP_CMD_BYTES = 8;
+const ESP_CMD_DONE = 0xa1;
+const ESP_CMD_END = 0xf0;
+const GET_SPEC_RAW = 35;
+
+/** cmd 35's payload, naturally aligned and little-endian, at the offsets run_esp.cpp copies to. */
+const SPEC_RAW_PAYLOAD_BYTES = 80;
+const SPEC_RAW_FORMAT = 1;
+const SPEC_RAW_OFFSET = {
+  format: 0,
+  atime: 1,
+  gainLow: 2,
+  gainHigh: 3,
+  astep: 4,
+  flags: 6,
+  satMask: 8,
+  clipMask: 10,
+  raw: 12,
+  chan: 32,
+  par: 72,
+  parTier2: 76,
+};
+/** get_PAR_raw() reads both SMUX banks at AS7341_GAIN_2X, an ordinal: n means 0.5 * 2^n. */
+const GAIN_2X_ORDINAL = 2;
+/** cmd 35's flags word: conditions in the low byte, calibration in the high. */
+const FLAG_FULL_SCALE = 1 << 0;
+const FLAG_CLIPPED = 1 << 1;
+const FLAG_TIER_THREE_STORED = 1 << 9;
 
 /** `char choose[50]` and the 25-byte argument buffers each keep one byte for the terminator. */
 const TOKEN_MAX_CHARS = 49;
@@ -143,6 +203,21 @@ const JSON_COMMANDS = new Set([
 
 const f32 = Math.fround;
 
+/** as7341_gain_multiplier() and spec_tint_ms() in float, the divisor cmd 35 normalises by. */
+const GAIN_MULTIPLIER = f32(0.5 * 2 ** GAIN_2X_ORDINAL);
+const TINT_MS = f32(f32(SPEC_FULL_SCALE) * f32(2.78e-3));
+
+/** The spectral and PAR calibration cmd 35 computes with, in the order `get_spec_cal` prints it. */
+export interface AmbitSpectralCalibration {
+  /** Ten values each, F1..F8, NIR, Clear. */
+  specOffset: readonly number[];
+  specSens: readonly number[];
+  parWeight: readonly number[];
+  /** Tier 3: par = parSlope * par_tier2 + parIntercept. */
+  parSlope: number;
+  parIntercept: number;
+}
+
 /** What a simulated Ambit truly is, which its factory calibration has to recover. */
 export interface AmbitTruth {
   /** The eFuse MAC in the uppercase colon form INFO and the traces report, byte zero first. */
@@ -151,6 +226,23 @@ export interface AmbitTruth {
   parGain: number;
   /** The six ADPD dark counts `baseline` measures, S630 first. */
   darkBaseline: readonly number[];
+  /**
+   * The spectral calibration NVS holds when the unit is plugged in, tier 3 included, so cmd 35
+   * reports it swept. Without one the unit is factory-fresh: it holds what nvs1.h compiles in
+   * and has never been swept.
+   */
+  spectralCalibration?: AmbitSpectralCalibration;
+}
+
+/** A tier-3 value, named as the firmware's answers to its setter name it. */
+export type TierThreeSetting = "PAR slope" | "PAR intercept";
+
+export interface AmbitConsoleOptions {
+  /**
+   * How many of the next saves of each tier-3 value fail, as an NVS with no room fails them: the
+   * unit keeps what it held and says why.
+   */
+  failingSaves?: Partial<Record<TierThreeSetting, number>>;
 }
 
 interface Verb {
@@ -158,6 +250,9 @@ interface Verb {
 }
 
 const now = (text: string): ReplySegment[] => [{ afterMs: 0, text }];
+
+/** The whole of a token strtod reads as one decimal number, with blanks either side. */
+const C_DECIMAL = /^\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?\s*$/;
 
 /** C's strtod over an argument buffer: the leading number, or zero when there is none. */
 function strtod(text: string): number {
@@ -176,7 +271,7 @@ const printfFloat = (value: number): string => value.toFixed(6);
 
 /** parse_adpd_baseline_value(): a whole, non-negative count no wider than 24 bits. */
 function parseBaselineValue(text: string): number | null {
-  const isNumber = /^\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?\s*$/.test(text);
+  const isNumber = C_DECIMAL.test(text);
   if (!isNumber) return null;
 
   const parsed = Number(text.trim());
@@ -188,6 +283,66 @@ function parseBaselineValue(text: string): number | null {
   return isCount ? parsed : null;
 }
 
+/** parse_calibration_float(): the whole token as one finite number, then narrowed to float. */
+function parseCalibrationFloat(token: string): number | null {
+  const parsed = C_DECIMAL.test(token) ? Number(token.trim()) : Number.NaN;
+  return Number.isFinite(parsed) ? f32(parsed) : null;
+}
+
+/** Where each tier-3 setter stores its value, and valid_par_slope() and valid_par_intercept(). */
+const TIER_THREE: Record<
+  TierThreeSetting,
+  { field: "parSlope" | "parIntercept"; isValid: (value: number) => boolean }
+> = {
+  "PAR slope": {
+    field: "parSlope",
+    isValid: (value) => Number.isFinite(value) && value > 0 && value <= PAR_SLOPE_MAX,
+  },
+  "PAR intercept": {
+    field: "parIntercept",
+    isValid: (value) => Number.isFinite(value) && Math.abs(value) <= PAR_INTERCEPT_ABS_MAX,
+  },
+};
+
+const G_PRECISION = 9;
+
+/**
+ * `%.9g` of a float promoted to double: nine significant digits with an exact tie rounded to
+ * even, as newlib's dtoa rounds, trailing zeros dropped, and an exponent below 1e-4 or from 1e9.
+ */
+function printfG9(value: number): string {
+  if (value === 0) return Object.is(value, -0) ? "-0" : "0";
+
+  // A float can tie at nine digits only from 1e-5 up, where a hundred digits hold it exactly.
+  const [mantissa, exponentText] = Math.abs(value).toExponential(99).split("e");
+  const exact = mantissa.replace(".", "");
+  const kept = exact.slice(0, G_PRECISION);
+  const dropped = exact.slice(G_PRECISION);
+  const isTie = /^50*$/.test(dropped);
+  const isKeptOdd = Number(kept.charAt(G_PRECISION - 1)) % 2 === 1;
+  const roundsUp = isTie ? isKeptOdd : dropped.charAt(0) >= "5";
+
+  const rounded = roundsUp ? String(Number(kept) + 1) : kept;
+  const hasCarried = rounded.length > G_PRECISION;
+  const digits = rounded.slice(0, G_PRECISION);
+  const exponent = Number(exponentText) + (hasCarried ? 1 : 0);
+  const sign = value < 0 ? "-" : "";
+
+  const usesExponent = exponent < -4 || exponent >= G_PRECISION;
+  if (usesExponent) {
+    const fraction = digits.slice(1).replace(/0+$/, "");
+    const significand = fraction === "" ? digits.charAt(0) : `${digits.charAt(0)}.${fraction}`;
+    const power = String(Math.abs(exponent)).padStart(2, "0");
+    return `${sign}${significand}e${exponent < 0 ? "-" : "+"}${power}`;
+  }
+
+  const integerDigits = exponent + 1;
+  const padded = integerDigits > 0 ? digits : `${"0".repeat(1 - integerDigits)}${digits}`;
+  const pointAt = Math.max(integerDigits, 1);
+  const fraction = padded.slice(pointAt).replace(/0+$/, "");
+  return `${sign}${padded.slice(0, pointAt)}${fraction === "" ? "" : `.${fraction}`}`;
+}
+
 /** An Ambit's USB console, reading its light through a spectral chip on the bench. */
 export class AmbitConsole implements SimulatedUnit {
   private rx = "";
@@ -197,6 +352,10 @@ export class AmbitConsole implements SimulatedUnit {
   private actinicCoefficient = f32(0.1);
   private baseline: number[] = Array.from({ length: ADPD_CHANNELS }, () => 0);
   private ledLevel = 0;
+  private readonly spectral: AmbitSpectralCalibration;
+  /** Key presence in NVS, not a comparison with the defaults: a fitted slope of 1 is legitimate. */
+  private isTierThreeStored: boolean;
+  private readonly failingSaves: Partial<Record<TierThreeSetting, number>>;
 
   private readonly verbs = new Map<string, Verb>([
     ["hello", { run: () => now(`NEW ${this.name} Ready FW:${FIRMWARE_VERSION}\r\n`) }],
@@ -207,14 +366,21 @@ export class AmbitConsole implements SimulatedUnit {
     ["arrun1", { run: () => this.arrun1() }],
     ["set_spec", { run: () => this.setSpec() }],
     ["set_act", { run: () => this.setActinic() }],
+    ["get_spec_cal", { run: () => this.printSpectralCalibration() }],
+    ["set_par_slope", { run: () => this.saveTierThree("PAR slope") }],
+    ["set_par_icept", { run: () => this.saveTierThree("PAR intercept") }],
     ["reboot", { run: () => this.reboot() }],
   ]);
 
-  /** The unit holds the firmware's defaults until something writes it. */
+  /**
+   * The unit holds the firmware's defaults until something writes it, apart from the spectral
+   * calibration its truth may name.
+   */
   constructor(
     readonly id: string,
     bench: BenchModel,
     private readonly truth: AmbitTruth,
+    options: AmbitConsoleOptions = {},
   ) {
     this.sensor = bench.miniParSensor({
       slope: truth.parGain,
@@ -227,6 +393,17 @@ export class AmbitConsole implements SimulatedUnit {
             : 0,
       ),
     });
+
+    const held = truth.spectralCalibration ?? FACTORY_SPECTRAL_CALIBRATION;
+    this.spectral = {
+      specOffset: held.specOffset.map((value) => f32(value)),
+      specSens: held.specSens.map((value) => f32(value)),
+      parWeight: held.parWeight.map((value) => f32(value)),
+      parSlope: f32(held.parSlope),
+      parIntercept: f32(held.parIntercept),
+    };
+    this.isTierThreeStored = truth.spectralCalibration !== undefined;
+    this.failingSaves = { ...options.failingSaves };
   }
 
   /** What the unit holds now, at the float precision it stores. */
@@ -236,6 +413,7 @@ export class AmbitConsole implements SimulatedUnit {
       actinicCoefficient: this.actinicCoefficient,
       baseline: [...this.baseline],
       ledLevel: this.ledLevel,
+      spectralCalibration: { ...this.spectral },
     };
   }
 
@@ -251,6 +429,13 @@ export class AmbitConsole implements SimulatedUnit {
     for (;;) {
       const first = this.rx.charAt(0);
       if (first === "") break;
+
+      if (first.charCodeAt(0) === ESP_CMD_HEADER) {
+        const command = this.takeEspCommand();
+        if (command === null) break;
+        output.push(...this.doEspCommand(command));
+        continue;
+      }
 
       if (first.charCodeAt(0) > 127) {
         this.rx = "";
@@ -270,6 +455,24 @@ export class AmbitConsole implements SimulatedUnit {
     }
 
     return output;
+  }
+
+  /** do_esp_cmd(): the header, then Serial.readBytes() of the eight command bytes it waits for. */
+  private takeEspCommand(): string | null {
+    const frameLength = 1 + ESP_CMD_BYTES;
+    if (this.rx.length < frameLength) return null;
+
+    const command = this.rx.slice(1, frameLength);
+    this.rx = this.rx.slice(frameLength);
+    return command;
+  }
+
+  private doEspCommand(command: string): ReplySegment[] {
+    const opcode = command.charCodeAt(0);
+    if (opcode !== GET_SPEC_RAW) {
+      throw new Error(`The simulated Ambit does not answer binary command ${String(opcode)} yet`);
+    }
+    return this.readSpecRaw();
   }
 
   /** Serial_Input_Chars(choose, ":,\n", 200, 49), which skips a carriage return. */
@@ -346,12 +549,17 @@ export class AmbitConsole implements SimulatedUnit {
     return now("BAD COMMAND\r\n");
   }
 
-  /** get_PAR(): the weighted counts in a uint32, scaled through a float. */
-  private readPar(multiplier: number): ReplySegment[] {
-    const counts = this.sensor
+  /** dual_exposure() at AS7341_GAIN_2X: the bench light in whole counts, F1..F8, NIR, Clear. */
+  private expose(): number[] {
+    return this.sensor
       .rawCounts(1)
       .map((count) => Math.min(SPEC_FULL_SCALE, count))
       .slice(0, SPEC_WEIGHT.length);
+  }
+
+  /** get_PAR(): the weighted counts in a uint32, scaled through a float. */
+  private readPar(multiplier: number): ReplySegment[] {
+    const counts = this.expose();
 
     const weightedSum = counts
       .slice(0, NIR)
@@ -369,6 +577,55 @@ export class AmbitConsole implements SimulatedUnit {
         text: `${arduinoFloat(par * multiplier)}\r\n${words.join(",")}\n`,
       },
     ];
+  }
+
+  /**
+   * cmd 35 over get_PAR_raw(): each channel normalised by gain and integration time, clipped at
+   * its dark offset, then scaled into chan and weighted into par_tier2, all in float. The bench
+   * models no analog front end and no failing bus, so the ASAT and fault bits stay clear, and
+   * v1.4.0 never claims par_weight as an Ambit fleet fit.
+   */
+  private readSpecRaw(): ReplySegment[] {
+    const raw = this.expose();
+    const { specOffset, specSens, parWeight, parSlope, parIntercept } = this.spectral;
+    const divisor = f32(GAIN_MULTIPLIER * TINT_MS);
+    const payload = new DataView(new ArrayBuffer(SPEC_RAW_PAYLOAD_BYTES));
+    let parTier2 = 0;
+    let satMask = 0;
+    let clipMask = 0;
+
+    for (const [channel, count] of raw.entries()) {
+      if (count >= SPEC_FULL_SCALE) satMask |= 1 << channel;
+
+      const corrected = f32(f32(count / divisor) - specOffset[channel]);
+      const isClipped = corrected < 0;
+      if (isClipped) clipMask |= 1 << channel;
+      const s = isClipped ? 0 : corrected;
+
+      payload.setUint16(SPEC_RAW_OFFSET.raw + 2 * channel, count, true);
+      payload.setFloat32(SPEC_RAW_OFFSET.chan + 4 * channel, f32(s * specSens[channel]), true);
+      parTier2 = f32(parTier2 + f32(parWeight[channel] * s));
+    }
+
+    const par = f32(f32(parSlope * parTier2) + parIntercept);
+    const flags =
+      (satMask === 0 ? 0 : FLAG_FULL_SCALE) |
+      (clipMask === 0 ? 0 : FLAG_CLIPPED) |
+      (this.isTierThreeStored ? FLAG_TIER_THREE_STORED : 0);
+
+    payload.setUint8(SPEC_RAW_OFFSET.format, SPEC_RAW_FORMAT);
+    payload.setUint8(SPEC_RAW_OFFSET.atime, SPEC_ATIME);
+    payload.setUint8(SPEC_RAW_OFFSET.gainLow, GAIN_2X_ORDINAL);
+    payload.setUint8(SPEC_RAW_OFFSET.gainHigh, GAIN_2X_ORDINAL);
+    payload.setUint16(SPEC_RAW_OFFSET.astep, SPEC_ASTEP, true);
+    payload.setUint16(SPEC_RAW_OFFSET.flags, flags, true);
+    payload.setUint16(SPEC_RAW_OFFSET.satMask, satMask, true);
+    payload.setUint16(SPEC_RAW_OFFSET.clipMask, clipMask, true);
+    payload.setFloat32(SPEC_RAW_OFFSET.par, par, true);
+    payload.setFloat32(SPEC_RAW_OFFSET.parTier2, parTier2, true);
+
+    const frame = String.fromCharCode(ESP_CMD_DONE, ...new Uint8Array(payload.buffer), ESP_CMD_END);
+    return [{ afterMs: READING_MS, text: frame }];
   }
 
   private measureBaseline(): ReplySegment[] {
@@ -429,6 +686,46 @@ export class AmbitConsole implements SimulatedUnit {
 
     this.actinicCoefficient = value;
     return [];
+  }
+
+  /** The three vectors, then the tier-3 pair, each line ended by a bare line feed. */
+  private printSpectralCalibration(): ReplySegment[] {
+    const { specOffset, specSens, parWeight, parSlope, parIntercept } = this.spectral;
+    const vector = (values: readonly number[]) => values.map((value) => printfG9(value)).join(",");
+
+    return now(
+      [
+        `spec_offset:${vector(specOffset)}`,
+        `spec_sens:${vector(specSens)}`,
+        `par_weight:${vector(parWeight)}`,
+        `par_slope:${printfG9(parSlope)}`,
+        `par_intercept:${printfG9(parIntercept)}`,
+      ]
+        .map((line) => `${line}\n`)
+        .join(""),
+    );
+  }
+
+  /**
+   * A refusal prints a line, a save answers through report_spec_save(). The held value and NVS
+   * move together and only on a verified save, so what is written outlives a reboot.
+   */
+  private saveTierThree(setting: TierThreeSetting): ReplySegment[] {
+    const { field, isValid } = TIER_THREE[setting];
+    const value = parseCalibrationFloat(this.takeArg());
+    if (value === null || !isValid(value)) {
+      return now(`${setting} rejected\r\n`);
+    }
+
+    const failuresLeft = this.failingSaves[setting] ?? 0;
+    if (failuresLeft > 0) {
+      this.failingSaves[setting] = failuresLeft - 1;
+      return now(`${setting} save failed: ${NVS_SAVE_FAILURE}\n`);
+    }
+
+    this.spectral[field] = value;
+    this.isTierThreeStored = true;
+    return now(`${setting} saved and verified\n`);
   }
 
   /**
