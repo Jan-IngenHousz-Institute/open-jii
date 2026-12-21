@@ -33,7 +33,7 @@ const bench = vi.hoisted(() => ({
   close: vi.fn(),
   reopen: vi.fn(),
   remove: vi.fn(),
-  reconnectKnown: vi.fn<(belongs: BenchMembership) => Promise<void>>(),
+  reconnectKnown: vi.fn<(belongs: BenchMembership) => Promise<number>>(),
 }));
 
 vi.mock("@/hooks/iot/useIotGroupConnections/useIotGroupConnections", () => ({
@@ -430,6 +430,27 @@ describe("GroupBenchContent", () => {
     expect(belongs("ambit", "A4:CF:12:6B:3E:01")).toBe(false);
     expect(belongs("multispeq", "ccddeeff")).toBe(true);
     expect(belongs("minipar", undefined)).toBe(false);
+  });
+
+  it("says how many allowed ports would not open on Reconnect, and nothing when all did", async () => {
+    mountGroup([createDeviceGroupMember({ name: "PAR 1", deviceType: "minipar" })]);
+    bench.reconnectKnown.mockResolvedValueOnce(0).mockResolvedValueOnce(2);
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+
+    const reconnect = await screen.findByRole("button", { name: "iot.groups.bench.reconnect" });
+    await user.click(reconnect);
+    await waitFor(() => {
+      expect(bench.reconnectKnown).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await user.click(reconnect);
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "iot.groups.bench.reconnectUnopened",
+    );
   });
 
   it("sends someone who cannot manage the group back to its overview", async () => {

@@ -49,6 +49,7 @@ export function GroupBenchContent() {
   const bench = useIotGroupConnections();
   // The member each MultispeQ's four bytes were confirmed as, by unit id.
   const [confirmed, setConfirmed] = useState<ReadonlyMap<string, string>>(new Map());
+  const [unopenedCount, setUnopenedCount] = useState(0);
 
   // Gated like the credentials route: the tab strip hides the tab, this covers direct visits.
   const overviewPath = `/${locale}/platform/devices/groups/${groupId}`;
@@ -65,6 +66,7 @@ export function GroupBenchContent() {
   // No family but a generic device offers Bluetooth Low Energy.
   const hasGenericMembers = members.some((member) => member.deviceType === "generic");
   const isBusy = bench.isPicking;
+  const hasUnopenedPorts = unopenedCount > 0;
 
   function handleConnect() {
     void bench.connect(mockDevicesEnabled() ? "mock" : "serial");
@@ -78,8 +80,13 @@ export function GroupBenchContent() {
     return belongsToRoster(members, family, serial);
   }
 
+  async function reconnect() {
+    setUnopenedCount(0);
+    setUnopenedCount(await bench.reconnectKnown(belongs));
+  }
+
   function handleReconnect() {
-    void bench.reconnectKnown(belongs);
+    void reconnect();
   }
 
   function matchUnit(unitId: string, deviceId: string) {
@@ -158,6 +165,12 @@ export function GroupBenchContent() {
           {t("iot.groups.bench.reconnect")}
         </Button>
       </div>
+
+      {hasUnopenedPorts && (
+        <p role="status" className="text-muted-foreground mb-4 text-sm">
+          {t("iot.groups.bench.reconnectUnopened", { count: unopenedCount })}
+        </p>
+      )}
 
       {bench.pickError !== null && (
         <p role="alert" className="text-destructive mb-4 text-sm">

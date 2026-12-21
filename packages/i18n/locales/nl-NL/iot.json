@@ -796,6 +796,8 @@
         "connect": "Apparaat verbinden",
         "connectBle": "Verbinden via Bluetooth Low Energy",
         "reconnect": "Bekende apparaten opnieuw verbinden",
+        "reconnectUnopened_one": "Eén poort die deze site mag gebruiken kon niet worden geopend. Sluit een programma dat hem gebruikt, of koppel het exemplaar los en sluit het opnieuw aan, en kies daarna nog eens Bekende apparaten opnieuw verbinden.",
+        "reconnectUnopened_other": "{{count}} poorten die deze site mag gebruiken konden niet worden geopend. Sluit programma's die ze gebruiken, of koppel de exemplaren los en sluit ze opnieuw aan, en kies daarna nog eens Bekende apparaten opnieuw verbinden.",
         "pickFailed": "De browser kon zijn lijst met apparaten niet openen.",
         "membersTitle": "Leden",
         "membersDescription": "Elk apparaat in de groep, en of zijn exemplaar met deze computer is verbonden.",

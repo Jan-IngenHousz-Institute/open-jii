@@ -796,6 +796,8 @@
         "connect": "Connect a device",
         "connectBle": "Connect over Bluetooth Low Energy",
         "reconnect": "Reconnect known devices",
+        "reconnectUnopened_one": "One port this site may use would not open. Close any program using it, or unplug its unit and plug it in again, then select Reconnect known devices again.",
+        "reconnectUnopened_other": "{{count}} ports this site may use would not open. Close any program using them, or unplug their units and plug them in again, then select Reconnect known devices again.",
         "pickFailed": "The browser could not open its list of devices.",
         "membersTitle": "Members",
         "membersDescription": "Every device in the group, and whether its unit is connected to this computer.",

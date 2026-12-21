@@ -273,10 +273,10 @@ export function useIotGroupConnections() {
   /**
    * Opens every port this site was allowed that no unit holds, identifies them in parallel, and
    * closes again each one that `belongs` turns away, along with each that would not open. A unit
-   * that failed is tried again on its own row.
+   * that failed is tried again on its own row. Resolves to how many of those ports would not open.
    */
   const reconnectKnown = useCallback(
-    async (belongs: BenchMembership) => {
+    async (belongs: BenchMembership): Promise<number> => {
       const held = new Set(
         unitsRef.current.flatMap((unit) =>
           unit.source.kind === "serial" ? [unit.source.port] : [],
@@ -294,20 +294,24 @@ export function useIotGroupConnections() {
       const failed = unitsRef.current.filter((unit) => unit.state.kind === "failed");
       setUnits((previous) => [...previous, ...added]);
 
-      await Promise.all([
-        ...failed.map((unit) => reopen(unit.id)),
-        ...added.map(async (unit) => {
+      const retrying = Promise.all(failed.map((unit) => reopen(unit.id)));
+      const states = await Promise.all(
+        added.map(async (unit) => {
           const state = await openUnit(unit);
           const isMember = state.kind === "connected" && belongs(state.family, state.serial);
-          if (isMember) return;
+          if (isMember) return state;
 
           if (state.kind === "connected") {
             connectionsRef.current.delete(unit.id);
             await state.driver.destroy().catch(() => undefined);
           }
           dropUnit(unit.id);
+          return state;
         }),
-      ]);
+      );
+      await retrying;
+
+      return states.filter((state) => state.kind === "failed").length;
     },
     [dropUnit, openUnit, reopen],
   );

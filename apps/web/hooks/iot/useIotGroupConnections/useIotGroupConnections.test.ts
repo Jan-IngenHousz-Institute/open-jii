@@ -335,6 +335,31 @@ describe("useIotGroupConnections", () => {
     expect(member.connector.destroy).not.toHaveBeenCalled();
   });
 
+  it("counts the ports it could not open when it reconnects, and drops them", async () => {
+    const member = plug("minipar", "A4:CF:12:6B:3E:01");
+    const stranger = plug("minipar", "A4:CF:12:6B:3E:99");
+    const busy = plug("minipar", "A4:CF:12:6B:3E:02");
+    wire(member, stranger);
+    mockSerialConnect.mockImplementation((port) => {
+      if (port === busy.port) return Promise.reject(new SerialPortInUseError());
+      return Promise.resolve(port === member.port ? member.adapter : stranger.adapter);
+    });
+    mockKnownPorts.mockResolvedValueOnce([member.port, stranger.port, busy.port]);
+
+    const { result } = renderHook(() => useIotGroupConnections());
+    let unopened = 0;
+    await act(async () => {
+      unopened = await result.current.reconnectKnown(
+        (family, serial) => family === "minipar" && serial === "A4:CF:12:6B:3E:01",
+      );
+    });
+
+    expect(unopened).toBe(1);
+    expect(result.current.units.map((unit) => unit.source)).toEqual([
+      { kind: "serial", port: member.port },
+    ]);
+  });
+
   it("leaves alone the ports it already holds when it reconnects", async () => {
     const unit = plug("minipar", "A4:CF:12:6B:3E:01");
     wire(unit);

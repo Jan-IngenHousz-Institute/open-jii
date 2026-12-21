@@ -796,6 +796,8 @@
         "connect": "Gerät verbinden",
         "connectBle": "Über Bluetooth Low Energy verbinden",
         "reconnect": "Bekannte Geräte erneut verbinden",
+        "reconnectUnopened_one": "Ein Anschluss, den diese Website verwenden darf, ließ sich nicht öffnen. Schließen Sie ein Programm, das ihn verwendet, oder ziehen Sie das Exemplar ab und schließen Sie es wieder an, und wählen Sie danach noch einmal Bekannte Geräte erneut verbinden.",
+        "reconnectUnopened_other": "{{count}} Anschlüsse, die diese Website verwenden darf, ließen sich nicht öffnen. Schließen Sie Programme, die sie verwenden, oder ziehen Sie die Exemplare ab und schließen Sie sie wieder an, und wählen Sie danach noch einmal Bekannte Geräte erneut verbinden.",
         "pickFailed": "Der Browser konnte seine Geräteliste nicht öffnen.",
         "membersTitle": "Mitglieder",
         "membersDescription": "Jedes Gerät der Gruppe, und ob sein Exemplar mit diesem Computer verbunden ist.",
