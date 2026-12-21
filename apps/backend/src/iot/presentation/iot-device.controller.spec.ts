@@ -172,6 +172,30 @@ describe("IotDeviceController", () => {
       expect(response.body.device?.thingArn).toBeNull();
     });
 
+    it("answers a MultispeQ's four bytes with the devices they fit and no device (200)", async () => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "multispeq",
+        serialNumber: "11:22:A0:B1:C2:D3",
+      });
+      const outsiderId = await testApp.createTestUser({ name: "Outsider" });
+      await testApp.createIotDevice({
+        createdBy: outsiderId,
+        deviceType: "multispeq",
+        serialNumber: "A0:B1:C2:D3:E4:F5",
+        organizationId: await testApp.createOrganization(),
+      });
+
+      const response: SuperTestResponse<{ device: IotDevice | null; fits?: IotDevice[] }> =
+        await testApp
+          .get(lookupPath({ deviceType: "multispeq", serialNumber: "A0:B1:C2:D3" }))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+
+      expect(response.body.device).toBeNull();
+      expect(response.body.fits?.map((fit) => fit.id)).toEqual([device.id]);
+    });
+
     it("is not read as a device id by the {deviceId} route", async () => {
       await testApp
         .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF" }))

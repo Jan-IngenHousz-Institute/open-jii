@@ -1,10 +1,16 @@
 import { Injectable, Logger } from "@nestjs/common";
 
+import { isMultispeqAddressPart } from "@repo/api/domains/iot/iot.schema";
 import type { LookupIotDeviceQuery } from "@repo/api/domains/iot/iot.schema";
 
 import { Result } from "../../../../common/utils/fp-utils";
 import { IotDeviceDto } from "../../../core/models/iot-device.model";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
+
+export interface IotDeviceLookup {
+  device: IotDeviceDto | null;
+  fits?: IotDeviceDto[];
+}
 
 /**
  * Finds a unit by the family and serial it reports. A device the caller cannot see reads as
@@ -16,7 +22,7 @@ export class LookupIotDeviceUseCase {
 
   constructor(private readonly deviceRepository: IotDeviceRepository) {}
 
-  async execute(query: LookupIotDeviceQuery, userId: string): Promise<Result<IotDeviceDto | null>> {
+  async execute(query: LookupIotDeviceQuery, userId: string): Promise<Result<IotDeviceLookup>> {
     this.logger.log({
       msg: "Looking up device",
       operation: "lookupIotDevice",
@@ -25,10 +31,22 @@ export class LookupIotDeviceUseCase {
       serialNumber: query.serialNumber,
     });
 
-    return this.deviceRepository.findVisibleByFamilyAndSerial(
+    // Four bytes are never a registration key, so they name no device, only the ones they fit.
+    const isAddressPart =
+      query.deviceType === "multispeq" && isMultispeqAddressPart(query.serialNumber);
+    if (isAddressPart) {
+      const fits = await this.deviceRepository.findVisibleMultispeqsHoldingAddressPart(
+        userId,
+        query.serialNumber,
+      );
+      return fits.map((devices) => ({ device: null, fits: devices }));
+    }
+
+    const found = await this.deviceRepository.findVisibleByFamilyAndSerial(
       userId,
       query.deviceType,
       query.serialNumber,
     );
+    return found.map((device) => ({ device }));
   }
 }

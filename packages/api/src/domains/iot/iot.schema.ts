@@ -219,6 +219,12 @@ export const zLookupIotDeviceQuery = z.object({
 /** The device with that family and serial when the caller can see it, otherwise null. */
 export const zLookupIotDeviceResponse = z.object({
   device: zIotDevice.nullable(),
+  fits: z
+    .array(zIotDevice)
+    .optional()
+    .describe(
+      "Only for a MultispeQ asked by the four bytes it reports over USB, which never name one device: the MultispeQs the caller can see whose address holds them at one end. `device` is then null.",
+    ),
 });
 
 // Bulk registration: one hardware batch (single family), many serials. Grouping

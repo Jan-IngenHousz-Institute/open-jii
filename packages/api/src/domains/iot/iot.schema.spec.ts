@@ -19,6 +19,7 @@ import {
   zEnsureMobileDeviceBody,
   zBrokerlessDeviceType,
   zLookupIotDeviceQuery,
+  zLookupIotDeviceResponse,
   isComparableSerial,
   mayHoldUncomparableSerial,
   isMultispeqAddress,
@@ -580,6 +581,35 @@ describe("Iot Schema", () => {
 
     it("rejects a lookup without a family", () => {
       expect(zLookupIotDeviceQuery.safeParse({ serialNumber: "A4:CF" }).success).toBe(false);
+    });
+  });
+
+  describe("zLookupIotDeviceResponse", () => {
+    const multispeq = {
+      id: "11111111-1111-4111-8111-111111111111",
+      thingName: "multispeq_1",
+      thingArn: null,
+      serialNumber: "A0:B1:C2:D3:E4:F5",
+      name: null,
+      deviceType: "multispeq",
+      status: "registered",
+      certificateId: null,
+      certificateArn: null,
+      createdBy: "22222222-2222-4222-8222-222222222222",
+      organizationId: null,
+      visibility: "private",
+      createdAt: "2025-01-01T00:00:00.000Z",
+      updatedAt: "2025-01-10T00:00:00.000Z",
+    };
+
+    it("answers a whole serial with the device alone", () => {
+      expect(zLookupIotDeviceResponse.parse({ device: multispeq })).toEqual({ device: multispeq });
+    });
+
+    it("answers four bytes with the devices they fit and no device", () => {
+      expect(zLookupIotDeviceResponse.safeParse({ device: null, fits: [multispeq] }).success).toBe(
+        true,
+      );
     });
   });
 

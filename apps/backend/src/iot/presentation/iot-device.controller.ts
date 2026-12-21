@@ -11,7 +11,7 @@ import { AuthorizationService } from "../../authorization/authorization.service"
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { resolveResourceCapabilities } from "../../authorization/resource-capabilities";
-import { formatDates } from "../../common/utils/date-formatter";
+import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { DeviceDataSourceService } from "../application/services/device-data-source.service";
 import { BulkRegisterIotDevicesUseCase } from "../application/use-cases/bulk-register-iot-devices/bulk-register-iot-devices";
@@ -84,7 +84,11 @@ export class IotDeviceController {
       const result = await this.lookupIotDeviceUseCase.execute(input, session.user.id);
 
       if (result.isSuccess()) {
-        return { device: result.value === null ? null : formatDates(result.value) };
+        const { device, fits } = result.value;
+        return {
+          device: device === null ? null : formatDates(device),
+          ...(fits ? { fits: formatDatesList(fits) } : {}),
+        };
       }
 
       return throwOrpcFailure(result, this.logger, "lookupIotDevice");

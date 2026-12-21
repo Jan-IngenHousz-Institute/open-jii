@@ -1,6 +1,7 @@
 import { Injectable, Inject } from "@nestjs/common";
 
 import type { IotDeviceFilterQuery, IotDeviceRung } from "@repo/api/domains/iot/iot.schema";
+import { multispeqAddressHolds } from "@repo/api/domains/iot/iot.schema";
 import {
   and,
   asc,
@@ -240,6 +241,25 @@ export class IotDeviceRepository {
         .orderBy(desc(eq(iotDevices.serialNumber, serialNumber)), asc(iotDevices.createdAt))
         .limit(1);
       return results.length === 0 ? null : results[0];
+    });
+  }
+
+  /**
+   * The MultispeQs the caller can see whose registered address holds the four bytes a unit
+   * reports over USB at one end, oldest first. Held through `multispeqAddressHolds`, so the rule
+   * lives in one place.
+   */
+  async findVisibleMultispeqsHoldingAddressPart(
+    userId: string,
+    addressPart: string,
+  ): Promise<Result<IotDeviceDto[]>> {
+    return tryCatch(async () => {
+      const multispeqs = await this.database
+        .select(deviceColumns)
+        .from(iotDevices)
+        .where(and(eq(iotDevices.deviceType, "multispeq"), this.visibleCondition(userId)))
+        .orderBy(asc(iotDevices.createdAt));
+      return multispeqs.filter((device) => multispeqAddressHolds(device.serialNumber, addressPart));
     });
   }
 
