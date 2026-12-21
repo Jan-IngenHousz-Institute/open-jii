@@ -1,0 +1,291 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { MockTransportAdapter, parseMockFamilies } from "~/lib/iot/mock-devices";
+import type { MockDeviceFamily } from "~/lib/iot/mock-devices";
+
+import type { DeviceIdentity, IDeviceDriver, ITransportAdapter, SensorFamily } from "@repo/iot";
+import {
+  GENERIC_BLE_UUIDS,
+  GENERIC_SERIAL_DEFAULTS,
+  identifyDevice,
+  readSerialOverInfo,
+} from "@repo/iot";
+import { WebBluetoothAdapter, WebSerialAdapter } from "@repo/iot/transport/web";
+import type { BluetoothDevice, SerialPort } from "@repo/iot/transport/web";
+
+export type BenchLink = "usb" | "bluetooth";
+
+export type BenchConnectKind = "serial" | "bluetooth" | "mock";
+
+/** Where a unit is reached, kept so it can be opened again without the browser's list. */
+export type BenchSource =
+  | { kind: "serial"; port: SerialPort }
+  | { kind: "bluetooth"; device: BluetoothDevice }
+  | { kind: "mock"; index: number; family: MockDeviceFamily };
+
+export type BenchUnitState =
+  | { kind: "identifying" }
+  | { kind: "failed"; message: string }
+  | {
+      kind: "connected";
+      family: SensorFamily;
+      identity: DeviceIdentity;
+      /** The serial the unit reported, from its hello or, for a family that answers it, INFO. */
+      serial: string | undefined;
+      driver: IDeviceDriver;
+    }
+  | { kind: "closed" };
+
+export interface BenchUnit {
+  id: string;
+  link: BenchLink;
+  source: BenchSource;
+  state: BenchUnitState;
+}
+
+/** Which allowed ports Reconnect keeps open: a family the group holds, with a member's serial. */
+export type BenchMembership = (family: SensorFamily, serial: string | undefined) => boolean;
+
+const BLE_CONFIG = {
+  serviceUUID: GENERIC_BLE_UUIDS.SERVICE,
+  writeUUID: GENERIC_BLE_UUIDS.WRITE,
+  notifyUUID: GENERIC_BLE_UUIDS.NOTIFY,
+};
+
+const PROBE_TIMEOUT_MS = 2000;
+
+/** A paired Bluetooth Classic device in the serial list is the one kind of port with a service class. */
+function linkOf(source: BenchSource): BenchLink {
+  if (source.kind === "bluetooth") {
+    return "bluetooth";
+  }
+  if (source.kind === "serial" && source.port.getInfo().bluetoothServiceClassId !== undefined) {
+    return "bluetooth";
+  }
+  return "usb";
+}
+
+function isListDismissed(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "NotFoundError";
+}
+
+function openAdapter(source: BenchSource): Promise<ITransportAdapter> {
+  switch (source.kind) {
+    case "serial":
+      return WebSerialAdapter.connect(source.port, GENERIC_SERIAL_DEFAULTS);
+    case "bluetooth":
+      return WebBluetoothAdapter.connect(source.device, BLE_CONFIG);
+    case "mock":
+      return Promise.resolve(new MockTransportAdapter(source.index, source.family));
+  }
+}
+
+/**
+ * The units on this computer for a group's bench: one connection per port, each identified on
+ * its own so a slow unit holds up only itself. Each unit keeps its port, so a closed unit can be
+ * opened again without the browser's list. Every connection closes when the hook unmounts.
+ */
+export function useIotGroupConnections() {
+  const [units, setUnits] = useState<BenchUnit[]>([]);
+  const [isPicking, setIsPicking] = useState(false);
+  const [pickError, setPickError] = useState<string | null>(null);
+  const unitsRef = useRef(units);
+  unitsRef.current = units;
+  // A close this hook asked for reports false through the same callback an unplug does.
+  const closingRef = useRef(new Set<string>());
+  const isUnmountedRef = useRef(false);
+  const mockCounterRef = useRef(0);
+
+  const updateUnit = useCallback((id: string, state: BenchUnitState) => {
+    setUnits((previous) => previous.map((unit) => (unit.id === id ? { ...unit, state } : unit)));
+  }, []);
+
+  const dropUnit = useCallback((id: string) => {
+    setUnits((previous) => previous.filter((unit) => unit.id !== id));
+  }, []);
+
+  useEffect(() => {
+    isUnmountedRef.current = false;
+    const closing = closingRef.current;
+
+    return () => {
+      isUnmountedRef.current = true;
+      for (const unit of unitsRef.current) {
+        if (unit.state.kind !== "connected") continue;
+        closing.add(unit.id);
+        unit.state.driver
+          .destroy()
+          .catch((error: unknown) => console.error("Cleanup disconnect error:", error));
+      }
+    };
+  }, []);
+
+  const openUnit = useCallback(
+    async (unit: BenchUnit): Promise<BenchUnitState> => {
+      closingRef.current.delete(unit.id);
+      let adapter: ITransportAdapter | undefined;
+
+      try {
+        adapter = await openAdapter(unit.source);
+        const { family, info, connector } = await identifyDevice(adapter, {
+          probeTimeoutMs: PROBE_TIMEOUT_MS,
+        });
+        const serial =
+          info.deviceId ?? (await readSerialOverInfo(connector, family).catch(() => undefined));
+
+        if (isUnmountedRef.current) {
+          closingRef.current.add(unit.id);
+          await connector.destroy();
+          return { kind: "closed" };
+        }
+
+        // An unplug or a switched-off unit returns only its own row.
+        adapter.onStatusChanged((connected) => {
+          if (!connected && !closingRef.current.has(unit.id)) dropUnit(unit.id);
+        });
+
+        const state: BenchUnitState = {
+          kind: "connected",
+          family,
+          identity: info,
+          serial,
+          driver: connector,
+        };
+        updateUnit(unit.id, state);
+        return state;
+      } catch (error) {
+        closingRef.current.add(unit.id);
+        await adapter?.disconnect().catch(() => undefined);
+        const state: BenchUnitState = {
+          kind: "failed",
+          message: error instanceof Error ? error.message : String(error),
+        };
+        updateUnit(unit.id, state);
+        return state;
+      }
+    },
+    [dropUnit, updateUnit],
+  );
+
+  const pickSource = useCallback(async (kind: BenchConnectKind): Promise<BenchSource> => {
+    if (kind === "serial") {
+      return { kind, port: await WebSerialAdapter.requestPort() };
+    }
+    if (kind === "bluetooth") {
+      return { kind, device: await WebBluetoothAdapter.requestDevice(BLE_CONFIG) };
+    }
+
+    const index = mockCounterRef.current + 1;
+    mockCounterRef.current = index;
+    const families = parseMockFamilies();
+    return { kind, index, family: families[(index - 1) % families.length] };
+  }, []);
+
+  /** One pick in the browser's list connects one unit. */
+  const connect = useCallback(
+    async (kind: BenchConnectKind) => {
+      setIsPicking(true);
+      setPickError(null);
+
+      let source: BenchSource;
+      try {
+        source = await pickSource(kind);
+      } catch (error) {
+        if (!isListDismissed(error)) {
+          setPickError(error instanceof Error ? error.message : String(error));
+        }
+        return;
+      } finally {
+        setIsPicking(false);
+      }
+
+      const isHeld = unitsRef.current.some(
+        (unit) =>
+          unit.state.kind !== "closed" &&
+          unit.source.kind === "serial" &&
+          source.kind === "serial" &&
+          unit.source.port === source.port,
+      );
+      if (isHeld) {
+        return;
+      }
+
+      const unit: BenchUnit = {
+        id: crypto.randomUUID(),
+        link: linkOf(source),
+        source,
+        state: { kind: "identifying" },
+      };
+      setUnits((previous) => [...previous, unit]);
+      await openUnit(unit);
+    },
+    [openUnit, pickSource],
+  );
+
+  /** Closes a unit's connection and keeps its port, so it can be opened again. */
+  const close = useCallback(
+    async (id: string) => {
+      const unit = unitsRef.current.find((candidate) => candidate.id === id);
+      if (unit?.state.kind !== "connected") return;
+
+      closingRef.current.add(id);
+      updateUnit(id, { kind: "closed" });
+      await unit.state.driver.destroy().catch(() => undefined);
+    },
+    [updateUnit],
+  );
+
+  /** Opens a closed unit's port again, without the browser's list. */
+  const reopen = useCallback(
+    async (id: string) => {
+      const unit = unitsRef.current.find((candidate) => candidate.id === id);
+      if (unit?.state.kind !== "closed") return;
+
+      updateUnit(id, { kind: "identifying" });
+      await openUnit(unit);
+    },
+    [openUnit, updateUnit],
+  );
+
+  /**
+   * Opens every port this site was allowed that no unit holds, identifies them in parallel, and
+   * closes again each one that `belongs` turns away, along with each that would not open.
+   */
+  const reconnectKnown = useCallback(
+    async (belongs: BenchMembership) => {
+      const held = new Set(
+        unitsRef.current.flatMap((unit) =>
+          unit.source.kind === "serial" ? [unit.source.port] : [],
+        ),
+      );
+      const ports = (await WebSerialAdapter.knownPorts()).filter((port) => !held.has(port));
+      const added = ports.map(
+        (port): BenchUnit => ({
+          id: crypto.randomUUID(),
+          link: linkOf({ kind: "serial", port }),
+          source: { kind: "serial", port },
+          state: { kind: "identifying" },
+        }),
+      );
+      setUnits((previous) => [...previous, ...added]);
+
+      await Promise.all(
+        added.map(async (unit) => {
+          const state = await openUnit(unit);
+          const isMember = state.kind === "connected" && belongs(state.family, state.serial);
+          if (isMember) return;
+
+          if (state.kind === "connected") {
+            closingRef.current.add(unit.id);
+            await state.driver.destroy().catch(() => undefined);
+          }
+          dropUnit(unit.id);
+        }),
+      );
+    },
+    [dropUnit, openUnit],
+  );
+
+  return { units, isPicking, pickError, connect, close, reopen, reconnectKnown };
+}
