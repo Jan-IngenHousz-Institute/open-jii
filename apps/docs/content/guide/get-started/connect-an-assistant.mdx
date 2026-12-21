@@ -58,8 +58,9 @@ claude mcp add-json --scope local openjii '{"type":"http","url":"https://api.ope
 claude mcp login openjii
 ```
 
-If an earlier connection reports `invalid_scope`, use a fresh name such as
-`openjii-read` in both commands. Use that name when you test the connection.
+If Claude Code reports `invalid_scope`, check that the project's connection
+sets `oauth.scopes` to `openjii:read` as shown above. If the error persists,
+report the Claude Code version and the error name. Keep the sign-in URL private.
 
 ### VS Code
 
