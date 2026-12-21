@@ -60,7 +60,7 @@ import { DATABRICKS_PORT } from "../ports/databricks.port";
 import type { DatabricksPort } from "../ports/databricks.port";
 import type { ExperimentTableReads, TableQuery } from "../ports/experiment-table-reads.port";
 import { STORE_QUERY_TOO_LARGE } from "../ports/serving-store.port";
-import { expandTimedLists } from "./timed-list-query";
+import { expandTimedLists, READING_ORDER } from "./timed-list-query";
 
 type ReadMode =
   | "aggregation"
@@ -1174,13 +1174,35 @@ export class ExperimentDataRepository {
     ceiling,
   }: ChartRead): Promise<Result<TableDataDto[]>> {
     const build = async (limit?: number): Promise<Result<TableQuery>> => {
+      if (!query.timedLists) {
+        return this.buildQuery(experimentId, shape, {
+          ...query,
+          ordering,
+          limit,
+          isChartRead: true,
+        });
+      }
+      // Spark can order the typed values directly after expansion. Include any missing
+      // sort columns in the parent only. The store formats integers as text, so retain
+      // its typed order before projection. Counts need neither order nor limit.
+      const sort =
+        limit !== undefined && ordering && !query.timedLists.columns.includes(ordering.column)
+          ? this.rowOrdering(shape, ordering)
+          : undefined;
+      const columns = [...new Set(query.columns)];
+      const projected = new Set(columns);
+      if (shape.source === "warehouse" && sort) {
+        projected.add(sort.column);
+        if (sort.rowId) projected.add(sort.rowId);
+      }
       const built = await this.buildQuery(experimentId, shape, {
         ...query,
-        ordering: query.timedLists ? undefined : ordering,
-        limit: query.timedLists ? undefined : limit,
+        columns: [...projected],
+        ordering:
+          shape.source === "store" && sort ? { ...sort, projectKeysAs: READING_ORDER } : undefined,
         isChartRead: true,
       });
-      if (built.isFailure() || !query.timedLists) return built;
+      if (built.isFailure()) return built;
       const metadata = shape.columns
         ? success(shape.columns)
         : await this.getTableColumns({ experimentId, tableName, source: shape.source });
@@ -1188,11 +1210,11 @@ export class ExperimentDataRepository {
       return expandTimedLists(
         built.value,
         shape.source,
-        query.columns ?? [],
+        columns,
         query.timedLists,
         metadata.value,
         limit,
-        ordering,
+        sort,
       );
     };
     const queryResult = await build(ceiling + 1);
@@ -1238,6 +1260,21 @@ export class ExperimentDataRepository {
     return this.dataSource.readsFor(shape.source);
   }
 
+  private rowOrdering(shape: TableShape, ordering?: QueryOrdering): QueryOrdering | undefined {
+    if (!ordering) return undefined;
+    const rowId =
+      ordering.column !== ROW_ID && shape.baseColumns?.includes(ROW_ID) ? ROW_ID : undefined;
+    const questionType = !ordering.mode ? this.questionType(shape, ordering.column) : undefined;
+    if (questionType === "STRING" || questionType === "DOUBLE") {
+      return {
+        ...ordering,
+        rowId,
+        mode: { kind: questionType === "STRING" ? "numericString" : "number" },
+      };
+    }
+    return { ...ordering, rowId };
+  }
+
   private async buildQuery(
     experimentId: string,
     shape: TableShape,
@@ -1259,19 +1296,7 @@ export class ExperimentDataRepository {
     const readsRows = !distinct && aggregation === undefined;
     const columns = readsRows ? this.withPhoneAnnotations(shape, options.columns) : options.columns;
 
-    const hasRowId = shape.baseColumns?.includes(ROW_ID) ?? false;
-    const isSortedById = ordering?.column === ROW_ID;
-    const rowId = hasRowId && !isSortedById ? ROW_ID : undefined;
-    let effectiveOrdering = ordering && { ...ordering, rowId };
-    const questionType =
-      ordering && !ordering.mode ? this.questionType(shape, ordering.column) : undefined;
-    if (effectiveOrdering && (questionType === "STRING" || questionType === "DOUBLE")) {
-      effectiveOrdering = {
-        ...effectiveOrdering,
-        mode: { kind: questionType === "STRING" ? "numericString" : "number" },
-      };
-    }
-
+    const effectiveOrdering = this.rowOrdering(shape, ordering);
     let effectiveAggregation = aggregation;
     if (aggregation?.functions?.some((item) => takesWindow(item.function))) {
       const columnsResult = shape.columns

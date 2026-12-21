@@ -173,13 +173,14 @@ describe("A chart read from the serving store", () => {
           device_name: "keep",
           v: 42,
           burst: [
+            { t: null, v: 9 },
             { t: 2, v: 20 },
             { t: 1, v: 10 },
           ],
           other: [{ t: 50, v: 5 }],
         },
         {
-          id: 101,
+          id: 9,
           timestamp: "2027-01-01 02:00:00",
           device_name: "keep",
           v: 43,
@@ -204,7 +205,7 @@ describe("A chart read from the serving store", () => {
         workbook_version_id: "wv-timed",
         macro_output,
         macro_output_text: JSON.stringify(macro_output),
-        questions_data: {},
+        questions_data: { plot: id === 9 ? "2" : "10" },
         annotations: [],
         _commit_version: 1,
         _commit_timestamp: "2027-01-02 00:00:00",
@@ -214,6 +215,14 @@ describe("A chart read from the serving store", () => {
       table: "payload_schemas",
       format: "JSONEachRow",
       values: [
+        {
+          experiment_id: experimentId,
+          table_type: "macro",
+          identifier: macro,
+          payload: "questions_data",
+          schema: "OBJECT<plot: STRING>",
+          _commit_version: 1,
+        },
         {
           experiment_id: experimentId,
           table_type: "macro",
@@ -254,6 +263,19 @@ describe("A chart read from the serving store", () => {
       ["burst", 1, 10],
       ["burst", 2, 20],
     ]);
+    // The projected integer is text in the response. Both sorts must put 2 before 10
+    // (or 9 before 100) and leave private sort keys out of the result.
+    for (const orderBy of ["plot", "id"]) {
+      const mixed: SuperTestResponse<ExperimentDataResponse> = await testApp
+        .post(`/api/v1/experiments/${experimentId}/data/query`)
+        .withAuth(ben)
+        .send({ ...body, columns: `${orderBy},v,burst,burst,other`, orderBy, limit: 1 })
+        .expect(200);
+      expect(mixed.body[0].data?.totalRows).toBe(5);
+      const first = mixed.body[0].data?.rows[0];
+      expect(first?.[orderBy]).toBe(orderBy === "plot" ? "2" : "9");
+      expect(first).not.toHaveProperty("__openjii_reading_order");
+    }
     const listOnly: SuperTestResponse<ExperimentDataResponse> = await testApp
       .get(`/api/v1/experiments/${experimentId}/data`)
       .withAuth(ben)

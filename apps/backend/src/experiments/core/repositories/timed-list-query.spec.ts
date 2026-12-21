@@ -7,33 +7,40 @@ import {
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
+import { SqlQueryBuilder } from "../../../common/modules/databricks/services/query-builder/query-builder.base";
 import { dataFixture } from "../../../test/data-fixtures";
 import { expandTimedLists } from "./timed-list-query";
 
 const metadata: ExperimentDataColumn[] = [
   { name: "burst", type_name: "ARRAY", type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>" },
-  { name: "other", type_name: "ARRAY", type_text: "ARRAY<STRUCT<V: DOUBLE, T: DOUBLE>>" },
+  { name: "leaf's", type_name: "ARRAY", type_text: "ARRAY<STRUCT<V: DOUBLE, T: DOUBLE>>" },
   { name: "plain", type_name: "ARRAY", type_text: "ARRAY<DOUBLE>" },
 ];
-const columns = ["x", "ordinary", "second.value", "burst", "other"];
-const lists = { columns: ["burst", "other"], includeRows: true };
-const parent = `SELECT * FROM (
-SELECT 900 AS x, 42 AS ordinary, 84 AS \`second.value\`,
-  array(named_struct('t', 2D, 'v', 20D), named_struct('t', 1D, 'v', 10D)) AS burst,
-  array(named_struct('V', 5D, 'T', 50D)) AS other, true AS keep
-UNION ALL SELECT 901, 43, 85, array(), array(), true
-UNION ALL SELECT 999, 99, 99, array(named_struct('t', 999D, 'v', 999D)), array(), false
-) parent WHERE keep = true`;
+const columns = ["x", "ordinary", "second.value", "burst", "leaf's"];
+const lists = { columns: ["burst", "leaf's"], includeRows: true };
+const parent = `(
+SELECT 1 AS id, '2' AS x, 42 AS ordinary, 84 AS \`second.value\`,
+  array(named_struct('t', CAST(NULL AS DOUBLE), 'v', 9D), named_struct('t', 2D, 'v', 20D), named_struct('t', 1D, 'v', 10D)) AS burst,
+  array(named_struct('V', 5D, 'T', 50D)) AS \`leaf's\`, true AS keep
+UNION ALL SELECT 2, '10', 43, 85, array(), array(), true
+UNION ALL SELECT 4, '2', 44, 86, array(), array(), true
+UNION ALL SELECT 3, '3', 45, 87, array(), array(), true
+UNION ALL SELECT 5, '9', 99, 99, array(named_struct('t', 999D, 'v', 999D)), array(), false
+) parent`;
 
 function warehouse(limit?: number) {
+  const builder = new SqlQueryBuilder(columns)
+    .select([...columns, "id"])
+    .from(parent)
+    .where("keep = true");
   const result = expandTimedLists(
-    { sql: parent, columns: [], distinct: false },
+    { sql: builder.build(), columns: [], distinct: false },
     "warehouse",
     columns,
     lists,
     metadata,
     limit,
-    { column: "x" },
+    limit === undefined ? undefined : { column: "x", mode: { kind: "numericString" }, rowId: "id" },
   );
   if (result.isFailure()) throw result.error;
   return result.value;
@@ -46,20 +53,24 @@ describe("timed list queries", () => {
     expect(query.sql.match(/EXPLODE\(/g)).toHaveLength(2);
     expect(query.sql.match(/LIMIT/g)).toHaveLength(1);
     expect(query.sql).toMatch(/LIMIT 4$/);
+    expect(query.sql).not.toContain("OVER (");
     expect(warehouse().sql).not.toContain("LIMIT");
+    expect(warehouse().sql).not.toContain("ORDER BY");
   });
 
   it("keeps the warehouse SQL executed by the Spark parity test current", () => {
     const fixture = {
-      full: warehouse().sql,
-      capped: warehouse(4).sql,
+      full: warehouse(10).sql,
+      capped: warehouse(5).sql,
       count: `SELECT COUNT(*) AS total FROM (${warehouse().sql}) counted`,
       expected: [
-        [900, 42, 84, "", null, null],
-        [901, 43, 85, "", null, null],
-        [900, 42, 84, "burst", 1, 10],
-        [900, 42, 84, "burst", 2, 20],
-        [900, 42, 84, "other", 50, 5],
+        ["2", 42, 84, "", null, null],
+        ["2", 44, 86, "", null, null],
+        ["3", 45, 87, "", null, null],
+        ["10", 43, 85, "", null, null],
+        ["2", 42, 84, "burst", 1, 10],
+        ["2", 42, 84, "burst", 2, 20],
+        ["2", 42, 84, "leaf's", 50, 5],
       ],
     };
     const path = dataFixture("timed-list-queries.json");
