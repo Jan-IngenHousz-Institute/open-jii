@@ -26,6 +26,8 @@ import type { MiniParStreamEvents } from "./interface.ts";
 /** Diagnostic lines the firmware can print ahead of a spectrometer command's reply. */
 const DIAGNOSTIC_LINE = /^\[(?:spectrometer-debug|as7343-init|as7343-debug)\]/;
 
+const MAC_ADDRESS = /^[0-9A-F]{2}(?::[0-9A-F]{2}){5}$/i;
+
 export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
   override readonly family: SensorFamily = "minipar";
 
@@ -230,7 +232,8 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
 
   /**
    * The eFuse MAC from the header of the envelope a JSON `hello` answers, as the firmware
-   * prints it. Undefined when the unit answers no envelope, or one without `device_id`.
+   * prints it. Undefined when the unit answers no envelope, or one whose `device_id` is not a
+   * MAC: firmware before mid-June 2026 printed the same placeholder on every unit.
    */
   async readSerial(): Promise<string | undefined> {
     const result = await this.execute<unknown>(MINIPAR_SERIAL_PROTOCOL, {
@@ -239,7 +242,10 @@ export class MiniParDriver extends DeviceDriver<MiniParStreamEvents> {
     if (!result.success || !this.isRecord(result.data)) return undefined;
 
     const deviceId = result.data.device_id;
-    return typeof deviceId === "string" && deviceId.trim() !== "" ? deviceId.trim() : undefined;
+    if (typeof deviceId !== "string") return undefined;
+
+    const serial = deviceId.trim();
+    return MAC_ADDRESS.test(serial) ? serial : undefined;
   }
 
   override async destroy(): Promise<void> {

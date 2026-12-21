@@ -19,6 +19,9 @@ const SERIAL_REQUEST = '[{"label":"hello"}]\n';
 /** serial_string_init, JSON-mode hello and serial_string_end, byte for byte. */
 const SERIAL_REPLY =
   '{"device_name":"MiniPAR","device_version":"1.1","device_id":"A4:CF:12:6B:3E:01","device_battery":"NaN","device_firmware":1.05,"sample":[{"protocol_id":"NaN","set":[{"device":"MiniPAR","version":"1.1"}]}]}7A1E3AA1\n';
+/** The same reply from firmware of May and early June 2026, whose header printed a placeholder. */
+const PLACEHOLDER_SERIAL_REPLY =
+  '{"device_name":"PAR meter","device_version":"1","device_id":"esp32-c3","device_battery":"NaN","device_firmware":1.001,"sample":[{"protocol_id":"NaN","set":[{"device":"MiniPAR","version":"1.1"}]}]}7A1E3AA1\n';
 
 function tableTransport(table: Partial<Record<string, string | string[]>>): MockTransport {
   const transport = createMockTransport();
@@ -331,6 +334,19 @@ describe("MiniParDriver", () => {
       driver.initialize(tableTransport({ [SERIAL_REQUEST]: withoutId }));
 
       await expect(driver.readSerial()).resolves.toBeUndefined();
+    });
+
+    it("reports none for the placeholder device_id that firmware printed before the eFuse MAC", async () => {
+      driver.initialize(tableTransport({ [SERIAL_REQUEST]: PLACEHOLDER_SERIAL_REPLY }));
+
+      await expect(driver.readSerial()).resolves.toBeUndefined();
+    });
+
+    it("reads a MAC printed in lower case", async () => {
+      const lowerCase = SERIAL_REPLY.replace("A4:CF:12:6B:3E:01", "a4:cf:12:6b:3e:01");
+      driver.initialize(tableTransport({ [SERIAL_REQUEST]: lowerCase }));
+
+      await expect(driver.readSerial()).resolves.toBe("a4:cf:12:6b:3e:01");
     });
 
     it("reports none for a JSON hello answered without the envelope", async () => {
