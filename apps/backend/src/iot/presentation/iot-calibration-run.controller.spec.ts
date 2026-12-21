@@ -641,6 +641,102 @@ describe("IotCalibrationRunController", () => {
     });
   });
 
+  describe("a MultispeQ's SPAD calibration", () => {
+    const SPAD_BODY = {
+      family: "multispeq",
+      name: "SPAD calibration with the cards",
+      captureProcedure: {
+        instruments: [{ role: "dut" }],
+        protocols: { spad: [{ label: "spad", spad: [[2, 3, 6], [-1]], protocol_repeats: 1 }] },
+        steps: [
+          {
+            kind: "read",
+            series: "panel_2",
+            prompt: "Clamp panel 2",
+            read: [
+              { instrument: "dut", protocol: "spad", as: "spad" },
+              { operator: "Panel 2's SPAD value", as: "spad_ref", type: "number" },
+            ],
+          },
+        ],
+      },
+      script: "submit({})",
+      outputSchema: {
+        blocks: {
+          spad: { offset: { type: "number" }, scale: { type: "number" }, yint: { type: "number" } },
+        },
+      },
+    };
+    const SPAD_PAYLOAD = { panel_2: [{ spad: '{"sample":[]}', spad_ref: 7.8 }] };
+    let multispeqId: string;
+    let spadDefinitionId: string;
+
+    beforeEach(async () => {
+      vi.spyOn(testApp.module.get(AwsAdapter), "invokeLambda").mockResolvedValue(
+        success({
+          statusCode: 200,
+          payload: {
+            status: "computed",
+            blocks: {
+              spad: {
+                status: "computed",
+                coefficients: { offset: -40, scale: 85.1235, yint: -1.07 },
+              },
+            },
+          },
+        }),
+      );
+      multispeqId = (
+        await testApp.createIotDevice({
+          createdBy: userId,
+          deviceType: "multispeq",
+          serialNumber: "0A:1B:2C:3D:4E:5F",
+        })
+      ).id;
+      spadDefinitionId = (await createDefinition(SPAD_BODY)).body.id;
+      await releaseDefinition(spadDefinitionId);
+    });
+
+    function createSpadRun(asUser: string) {
+      return testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId: multispeqId }))
+        .withAuth(asUser)
+        .send({
+          definitionId: spadDefinitionId,
+          payload: SPAD_PAYLOAD,
+          reportedSerial: "0a1b2c3d",
+        });
+    }
+
+    it("returns 403 for a SPAD run by someone who may not calibrate the MultispeQ", async () => {
+      const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
+
+      await createSpadRun(outsider).expect(StatusCodes.FORBIDDEN);
+    });
+
+    it("leaves nothing to write once a SPAD run is rejected (200)", async () => {
+      const run: SuperTestResponse<CalibrationRun> = await createSpadRun(userId).expect(
+        StatusCodes.CREATED,
+      );
+
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.rejectCalibrationRun, { runId: run.body.id }))
+        .withAuth(userId)
+        .send({})
+        .expect(StatusCodes.OK);
+
+      const active: SuperTestResponse<ActiveDeviceCalibration | null> = await testApp
+        .get(
+          testApp.resolveOrpcPath(contract.iot.getActiveDeviceCalibration, {
+            deviceId: multispeqId,
+          }),
+        )
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(active.body).toBeNull();
+    });
+  });
+
   // Hidden until PostHog targets someone: the gate sits in front of every handler, so a
   // caller who can reach the device still gets nothing from its calibration.
   describe("while calibration is flagged off", () => {
