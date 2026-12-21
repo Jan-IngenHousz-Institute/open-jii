@@ -21342,6 +21342,62 @@
         }
       }
     },
+    "/api/v1/iot/firmware/{family}/releases/{version}/assets/{asset}": {
+      "get": {
+        "operationId": "iot.downloadIotFirmwareAsset",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "family",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ambyte",
+                "minipar",
+                "ambit"
+              ]
+            }
+          },
+          {
+            "in": "path",
+            "required": true,
+            "name": "version",
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+              "description": "Release tag, e.g. v1.4.0"
+            }
+          },
+          {
+            "in": "path",
+            "required": true,
+            "name": "asset",
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+              "description": "Asset name, e.g. manifest.json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "contentEncoding": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/calibration-definitions": {
       "get": {
         "operationId": "iot.listCalibrationDefinitions",
@@ -29573,7 +29629,17 @@
                               "enum": [
                                 "UNIT_MISMATCH",
                                 "NO_FIRMWARE_FOR_FAMILY",
-                                "FLASH_ALREADY_FINISHED"
+                                "FLASH_ALREADY_FINISHED",
+                                "RELEASE_DOWNLOAD_FAILED",
+                                "IMAGE_DIGEST_MISMATCH",
+                                "RELEASE_LAYOUT_REFUSED",
+                                "BOOTLOADER_NO_ANSWER",
+                                "WRONG_CHIP",
+                                "PARTITION_TABLE_MISMATCH",
+                                "FLASH_WRITE_FAILED",
+                                "FLASH_VERIFY_MISMATCH",
+                                "RESTART_TIMEOUT",
+                                "RESTART_VERSION_MISMATCH"
                               ]
                             },
                             "values": {
@@ -29717,7 +29783,17 @@
                         "enum": [
                           "UNIT_MISMATCH",
                           "NO_FIRMWARE_FOR_FAMILY",
-                          "FLASH_ALREADY_FINISHED"
+                          "FLASH_ALREADY_FINISHED",
+                          "RELEASE_DOWNLOAD_FAILED",
+                          "IMAGE_DIGEST_MISMATCH",
+                          "RELEASE_LAYOUT_REFUSED",
+                          "BOOTLOADER_NO_ANSWER",
+                          "WRONG_CHIP",
+                          "PARTITION_TABLE_MISMATCH",
+                          "FLASH_WRITE_FAILED",
+                          "FLASH_VERIFY_MISMATCH",
+                          "RESTART_TIMEOUT",
+                          "RESTART_VERSION_MISMATCH"
                         ]
                       },
                       "values": {
@@ -29812,7 +29888,17 @@
                               "enum": [
                                 "UNIT_MISMATCH",
                                 "NO_FIRMWARE_FOR_FAMILY",
-                                "FLASH_ALREADY_FINISHED"
+                                "FLASH_ALREADY_FINISHED",
+                                "RELEASE_DOWNLOAD_FAILED",
+                                "IMAGE_DIGEST_MISMATCH",
+                                "RELEASE_LAYOUT_REFUSED",
+                                "BOOTLOADER_NO_ANSWER",
+                                "WRONG_CHIP",
+                                "PARTITION_TABLE_MISMATCH",
+                                "FLASH_WRITE_FAILED",
+                                "FLASH_VERIFY_MISMATCH",
+                                "RESTART_TIMEOUT",
+                                "RESTART_VERSION_MISMATCH"
                               ]
                             },
                             "values": {
@@ -30030,7 +30116,17 @@
                                         "enum": [
                                           "UNIT_MISMATCH",
                                           "NO_FIRMWARE_FOR_FAMILY",
-                                          "FLASH_ALREADY_FINISHED"
+                                          "FLASH_ALREADY_FINISHED",
+                                          "RELEASE_DOWNLOAD_FAILED",
+                                          "IMAGE_DIGEST_MISMATCH",
+                                          "RELEASE_LAYOUT_REFUSED",
+                                          "BOOTLOADER_NO_ANSWER",
+                                          "WRONG_CHIP",
+                                          "PARTITION_TABLE_MISMATCH",
+                                          "FLASH_WRITE_FAILED",
+                                          "FLASH_VERIFY_MISMATCH",
+                                          "RESTART_TIMEOUT",
+                                          "RESTART_VERSION_MISMATCH"
                                         ]
                                       },
                                       "values": {
