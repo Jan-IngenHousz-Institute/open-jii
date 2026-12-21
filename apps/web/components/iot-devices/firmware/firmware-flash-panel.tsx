@@ -11,6 +11,7 @@ import { useState } from "react";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import { useTranslation } from "@repo/i18n";
+import type { SerialPort } from "@repo/iot/transport/web";
 import { Button } from "@repo/ui/components/button";
 import { EmptyState } from "@repo/ui/components/empty-state";
 
@@ -23,6 +24,8 @@ interface FirmwareFlashPanelProps {
   releases: FirmwareRelease[];
   /** The newest version the device reported over the network, if any. */
   reportedVersion: string | null;
+  /** A port already chosen for this device's unit; the panel asks the unit on it at once. */
+  port?: SerialPort;
 }
 
 type ReadyState = Extract<BenchFlashState, { kind: "ready" }>;
@@ -36,10 +39,11 @@ export function FirmwareFlashPanel({
   serialNumber,
   releases,
   reportedVersion,
+  port,
 }: FirmwareFlashPanelProps) {
   const { t } = useTranslation("iot");
   const { serial: hasSerial } = useIotBrowserSupport("ambit");
-  const { state, connect, flash, chooseAgain } = useBenchFlash({ deviceId, serialNumber });
+  const { state, connect, flash, chooseAgain } = useBenchFlash({ deviceId, serialNumber }, port);
   const { data: flashes } = useDeviceActions(deviceId, "flash", 1);
   const [pickedTag, setPickedTag] = useState<string | null>(null);
 
@@ -65,7 +69,8 @@ export function FirmwareFlashPanel({
   const isRefused = choice === "older";
   const canChoosePort = hasSerial && !isBusy;
   const canFlash = picked !== undefined && !isRefused;
-  const showsPortStep = state.kind !== "ready" && state.kind !== "running";
+  const isReadingHandedPort = port !== undefined && state.kind === "readingUnit";
+  const showsPortStep = state.kind !== "ready" && state.kind !== "running" && !isReadingHandedPort;
 
   function handleChoosePort() {
     setPickedTag(null);

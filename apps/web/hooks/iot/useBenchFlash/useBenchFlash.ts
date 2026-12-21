@@ -2,7 +2,7 @@
 
 import { orpc, orpcClient } from "@/lib/orpc";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { FlashProgress } from "@repo/iot";
@@ -93,12 +93,16 @@ function flashRecord(target: FlashTarget, tag: string, version: string): BenchFl
 
 /**
  * Flashes an Ambit release onto the registered unit on a bench port and records it. The port is
- * chosen and the unit asked which firmware it runs first, so a release is judged against it.
+ * chosen and the unit asked which firmware it runs first, so a release is judged against it. A
+ * port the caller already chose is handed in, and the unit on it is asked without the chooser.
  */
-export function useBenchFlash(target: FlashTarget) {
+export function useBenchFlash(target: FlashTarget, handedPort?: SerialPort) {
   const queryClient = useQueryClient();
-  const [state, setState] = useState<BenchFlashState>({ kind: "idle" });
+  const [state, setState] = useState<BenchFlashState>(
+    handedPort === undefined ? { kind: "idle" } : { kind: "readingUnit" },
+  );
   const restartRef = useRef<SerialUnitRestart | null>(null);
+  const readPortRef = useRef<SerialPort | null>(null);
 
   const setStage = useCallback((stage: BenchFlashStage) => {
     setState({ kind: "running", stage });
@@ -112,6 +116,13 @@ export function useBenchFlash(target: FlashTarget) {
     setState({ kind: "running", stage: "restarting", route });
   }, []);
 
+  const readUnit = useCallback(async (port: SerialPort) => {
+    setState({ kind: "readingUnit" });
+    const reply = await serialAccess.read(port);
+
+    setState({ kind: "ready", port, reported: reply?.version ?? null });
+  }, []);
+
   const connect = useCallback(async () => {
     setState({ kind: "choosingPort" });
 
@@ -121,11 +132,18 @@ export function useBenchFlash(target: FlashTarget) {
       return;
     }
 
-    setState({ kind: "readingUnit" });
-    const reply = await serialAccess.read(port);
+    await readUnit(port);
+  }, [readUnit]);
 
-    setState({ kind: "ready", port, reported: reply?.version ?? null });
-  }, []);
+  // A development remount runs the effect twice, and a port is opened by one reader at a time.
+  useEffect(() => {
+    if (handedPort === undefined || readPortRef.current === handedPort) {
+      return;
+    }
+
+    readPortRef.current = handedPort;
+    void readUnit(handedPort);
+  }, [handedPort, readUnit]);
 
   const flash = useCallback(
     async (port: SerialPort, release: FirmwareRelease) => {
