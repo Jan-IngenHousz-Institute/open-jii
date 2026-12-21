@@ -4,6 +4,7 @@ import {
   MAX_DEVICE_MESSAGE_LENGTH,
   zDeviceActionFailure,
   zFinishDeviceFlashBody,
+  zReportedDeviceActionFailure,
   zStartDeviceFlashBody,
 } from "./iot-device-action.schema.ts";
 
@@ -39,17 +40,17 @@ describe("zStartDeviceFlashBody", () => {
   });
 });
 
-describe("zDeviceActionFailure", () => {
+describe("zReportedDeviceActionFailure", () => {
   it("keeps the step, the reason code, its values and the device message", () => {
-    expect(zDeviceActionFailure.parse(FAILURE)).toEqual(FAILURE);
+    expect(zReportedDeviceActionFailure.parse(FAILURE)).toEqual(FAILURE);
   });
 
   it("refuses a code the contract does not list", () => {
-    expect(zDeviceActionFailure.safeParse({ ...FAILURE, code: "BAD_REQUEST" }).success).toBe(false);
+    expect(zReportedDeviceActionFailure.safeParse({ ...FAILURE, code: "BAD_REQUEST" }).success).toBe(false);
   });
 
   it("refuses values missing a field the reason code declares", () => {
-    const result = zDeviceActionFailure.safeParse({
+    const result = zReportedDeviceActionFailure.safeParse({
       ...FAILURE,
       values: { deviceSerial: "A4:CF:12:AA:93:B0" },
     });
@@ -58,7 +59,7 @@ describe("zDeviceActionFailure", () => {
   });
 
   it("refuses a value the reason code does not declare", () => {
-    const result = zDeviceActionFailure.safeParse({
+    const result = zReportedDeviceActionFailure.safeParse({
       ...FAILURE,
       values: { ...FAILURE.values, firmware: "1.4.0" },
     });
@@ -67,10 +68,10 @@ describe("zDeviceActionFailure", () => {
   });
 
   it("refuses a step that is not a short identifier", () => {
-    expect(zDeviceActionFailure.safeParse({ ...FAILURE, step: "Write the app" }).success).toBe(
+    expect(zReportedDeviceActionFailure.safeParse({ ...FAILURE, step: "Write the app" }).success).toBe(
       false,
     );
-    expect(zDeviceActionFailure.safeParse({ ...FAILURE, step: "a".repeat(65) }).success).toBe(
+    expect(zReportedDeviceActionFailure.safeParse({ ...FAILURE, step: "a".repeat(65) }).success).toBe(
       false,
     );
   });
@@ -78,7 +79,19 @@ describe("zDeviceActionFailure", () => {
   it("refuses a device message longer than a firmware line can run", () => {
     const deviceMessage = "x".repeat(MAX_DEVICE_MESSAGE_LENGTH + 1);
 
-    expect(zDeviceActionFailure.safeParse({ ...FAILURE, deviceMessage }).success).toBe(false);
+    expect(zReportedDeviceActionFailure.safeParse({ ...FAILURE, deviceMessage }).success).toBe(false);
+  });
+});
+
+describe("zDeviceActionFailure", () => {
+  it("keeps a stored failure whose values no longer fit its code", () => {
+    const stored = { step: "write_app", code: "UNIT_MISMATCH", values: { serial: "a4cf12aa93b1" } };
+
+    expect(zDeviceActionFailure.parse(stored)).toEqual(stored);
+  });
+
+  it("refuses a stored code the contract does not list", () => {
+    expect(zDeviceActionFailure.safeParse({ ...FAILURE, code: "BAD_REQUEST" }).success).toBe(false);
   });
 });
 

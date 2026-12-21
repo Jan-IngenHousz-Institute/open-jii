@@ -5,6 +5,7 @@ import type {
   DeviceActionList,
   FlashAction,
 } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import { deviceActions } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { TestHarness } from "../../test/test-harness";
@@ -243,6 +244,27 @@ describe("IotDeviceActionController", () => {
         .expect(StatusCodes.OK);
 
       expect(response.body.items).toEqual([]);
+    });
+
+    it("lists a stored failure whose values no longer fit its code (200)", async () => {
+      const values = { serial: "a4cf12aa93b1" };
+      await testApp.database.insert(deviceActions).values({
+        deviceId,
+        kind: "flash",
+        channel: "bench",
+        performedBy: userId,
+        written: RELEASE,
+        outcome: "failed",
+        failure: { step: "write_app", code: "UNIT_MISMATCH", values },
+        finishedAt: new Date(),
+      });
+
+      const response: SuperTestResponse<DeviceActionList> = await testApp
+        .get(listPath())
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.items[0].failure?.values).toEqual(values);
     });
 
     it("returns 400 for a kind the record does not keep", async () => {

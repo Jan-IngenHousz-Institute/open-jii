@@ -26,14 +26,23 @@ export const zFlashWritten = z.object({
 /** Long enough for any line a unit's firmware prints. */
 export const MAX_DEVICE_MESSAGE_LENGTH = 2000;
 
-export const zDeviceActionFailure = z
-  .object({
+/**
+ * A failure as the record keeps and lists it. A row outlives today's values for its code, so
+ * only the code is checked: the values a code declares are checked when a failure is reported.
+ */
+export const zDeviceActionFailure = z.object({
+  step: z.string().describe("The step the action stopped at"),
+  code: zReasonCode,
+  values: z.record(z.string(), z.unknown()),
+  deviceMessage: z.string().optional().describe("What the unit printed, as it printed it"),
+});
+
+export const zReportedDeviceActionFailure = zDeviceActionFailure
+  .extend({
     step: z
       .string()
       .regex(/^[a-z][a-z0-9_]{0,63}$/)
       .describe("The step the action stopped at"),
-    code: zReasonCode,
-    values: z.record(z.string(), z.unknown()),
     deviceMessage: z
       .string()
       .max(MAX_DEVICE_MESSAGE_LENGTH)
@@ -81,7 +90,7 @@ export const zDeviceFlashPathParam = zIotDevicePathParam.extend({
 export const zFinishDeviceFlashBody = zDeviceFlashPathParam
   .extend({
     outcome: zDeviceActionResult,
-    failure: zDeviceActionFailure.optional(),
+    failure: zReportedDeviceActionFailure.optional(),
   })
   .refine((body) => (body.outcome === "failed") === (body.failure !== undefined), {
     message: "A failure is reported exactly when the flash failed",
