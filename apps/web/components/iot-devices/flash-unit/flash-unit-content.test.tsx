@@ -392,6 +392,23 @@ describe("FlashUnitContent", () => {
     expect(hasWrittenAnything()).toBe(false);
   });
 
+  it("says the device could not be read, with Retry, instead of waiting for it", async () => {
+    serveDevice(benchAmbit());
+    const deviceRead = server.mount(contract.iot.getIotDevice, { status: 500 });
+    server.mount(contract.iot.lookupIotDevice, { body: { device: benchAmbit() } });
+    stubSerial();
+    render(<FlashUnitContent />);
+
+    await chooseThePort();
+
+    expect(await screen.findByText("iot.devices.firmware.loadError")).toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.firmware.flash.title")).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "iot.onboarding.retry" }));
+
+    await waitFor(() => expect(deviceRead.calls).toHaveLength(2));
+    expect(hasWrittenAnything()).toBe(false);
+  });
+
   it("offers Register for a unit no device matches, writing nothing", async () => {
     server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
     stubSerial();

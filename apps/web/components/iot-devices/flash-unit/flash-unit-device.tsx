@@ -35,20 +35,27 @@ const FIRMWARE_LOOKBACK = "last30d" as const;
 export function FlashUnitDevice({ family, device, port }: FlashUnitDeviceProps) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
-  const { data: detail } = useIotDevice(device.id);
+  const deviceRead = useIotDevice(device.id);
   const releases = useIotFirmwareReleases(family);
   const range = useMemo(() => resolveMonitoringPreset(FIRMWARE_LOOKBACK), []);
   const { data: history } = useDeviceFirmwareHistory(device.id, range);
 
+  const detail = deviceRead.data;
   const name = device.name ?? device.serialNumber;
   const mayFlash = detail !== undefined && allowsDeviceAction(detail.capabilities, "flashAtBench");
+  const isLoadFailed = deviceRead.isError || releases.isError;
 
   function handleRetry() {
-    void releases.refetch();
+    if (deviceRead.isError) {
+      void deviceRead.refetch();
+    }
+    if (releases.isError) {
+      void releases.refetch();
+    }
   }
 
   function renderFlash() {
-    if (releases.isError) {
+    if (isLoadFailed) {
       return (
         <EmptyState
           size="inline"
