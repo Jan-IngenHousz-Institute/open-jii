@@ -56,6 +56,18 @@ export interface SerialOptions {
   flowControl?: "none" | "hardware";
 }
 
+/** Another program, such as a serial monitor, holds the port. */
+export class SerialPortInUseError extends Error {
+  readonly code = "PORT_IN_USE";
+
+  constructor() {
+    super(
+      "Serial port is already in use. Close any other serial monitors (e.g. pio device monitor) and try again.",
+    );
+    this.name = "SerialPortInUseError";
+  }
+}
+
 /**
  * Adapter for Web Serial API
  * Supported: Chrome, Edge, Opera (desktop only)
@@ -245,9 +257,7 @@ export class WebSerialAdapter implements ITransportAdapter {
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       if (msg.includes("open") || msg.includes("locked") || msg.includes("use")) {
-        throw new Error(
-          "Serial port is already in use. Close any other serial monitors (e.g. pio device monitor) and try again.",
-        );
+        throw new SerialPortInUseError();
       }
       throw error;
     }
@@ -285,9 +295,7 @@ export class WebSerialAdapter implements ITransportAdapter {
       } catch {
         // ignore
       }
-      throw new Error(
-        "Serial port is already in use. Close any other serial monitors (e.g. pio device monitor) and try again.",
-      );
+      throw new SerialPortInUseError();
     }
 
     adapter.connected = true;

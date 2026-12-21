@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-import { WebSerialAdapter } from "./serial.ts";
+import { SerialPortInUseError, WebSerialAdapter } from "./serial.ts";
 
 // --- Mock helpers ---
 
@@ -352,9 +352,9 @@ describe("WebSerialAdapter", () => {
       const port = createMockPort(reader, writer);
       port.open.mockRejectedValue(new Error("Port is already open"));
 
-      await expect(WebSerialAdapter.connect(port as unknown as SerialPort)).rejects.toThrow(
-        /already in use/,
-      );
+      const refusal = WebSerialAdapter.connect(port as unknown as SerialPort);
+      await expect(refusal).rejects.toThrow(/already in use/);
+      await expect(refusal).rejects.toBeInstanceOf(SerialPortInUseError);
     });
 
     it("should rethrow non-port-in-use errors", async () => {
@@ -376,9 +376,9 @@ describe("WebSerialAdapter", () => {
       // Simulate startReading calling statusCallback with an error almost immediately
       reader.read.mockRejectedValue(new Error("device has been lost"));
 
-      await expect(WebSerialAdapter.connect(port as unknown as SerialPort)).rejects.toThrow(
-        /already in use/,
-      );
+      await expect(WebSerialAdapter.connect(port as unknown as SerialPort)).rejects.toMatchObject({
+        code: "PORT_IN_USE",
+      });
     });
   });
 
