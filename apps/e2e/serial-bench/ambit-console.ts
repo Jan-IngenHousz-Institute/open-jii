@@ -1,7 +1,8 @@
 // Follows the Ambit firmware at 18ebf07 (tag v1.4.0): the text console in src/do_command.h and
 // its router in src/ambit-1.ino, PAR in src/src/as7341/spec_meas.cpp, the stored values and boot
 // dump in src/nvs1.cpp, src/nvs1.h and src/calibration_math.h, binary cmd 35 in src/run_esp.cpp,
-// and INFO in src/frontend_json.cpp.
+// array runs in src/PAM.cpp, src/trace_v3.h and src/data_utils.cpp, and INFO in
+// src/frontend_json.cpp.
 //
 // It models a unit that does not reset when its port opens, so it says nothing until written to.
 // How the app identifies a unit that does reset on open is untested. The firmware's notes record a
@@ -104,9 +105,33 @@ const ARG_MAX_CHARS = 24;
 /** PAM.h's codes and limits for an array run printed to the console. */
 const ARR_TRIG_BAD_LINE = -2;
 const ARR_TRIG_PLOT_RATE = -7;
+const ARR_TRIG_RATE_LIMIT = -8;
 const TRIG_PLOT_MAX_HZ = 50;
+const TRIG_MAX_HZ = 2000;
+/** MAX_DATACLASS_SIZE - 1: the most points one channel's buffer holds over a run. */
+const MAX_SERIES_POINTS = 1999;
 const ARRAY_LINE_VALUES = 8;
 const MAX_ARRAY_LINES = 16;
+/** Sun and leaf average every eight pulses under this subsampling. */
+const SUBSAMPLE_EVERY_8 = 2;
+
+/** adpd_current_config_t's defaults: set_currents keeps its values in RAM, so a reboot restores these. */
+const DEFAULT_PULSE_CURRENTS = [110, 40, 20];
+/** The ADPD channels in the order baseline prints them and NVS keeps their offsets. */
+const S630 = 0;
+const R630 = 1;
+const SUN = 2;
+const LEAF = 3;
+const S730 = 4;
+const R730 = 5;
+/** effective_adpd_offset(): until a baseline is stored, sun and leaf keep the older units' 65000. */
+const LEGACY_AMBIENT_OFFSET = 65_000;
+/**
+ * Placeholder: sun-vis photodiode counts per count of the spectral chip's Clear channel, which
+ * sees the same broadband light. The bench does not model the ADPD's optics.
+ */
+const SUN_VIS_PER_CLEAR_COUNT = 100;
+const CLEAR = 9;
 /**
  * Before the first edge: the 5 ms arm settle, then the dark warm-up (kTrigWarmupDark), which
  * re-arms dark, fires three sequences of about 410 us each and re-arms lit, each re-arm another
@@ -283,6 +308,66 @@ function parseBaselineValue(text: string): number | null {
   return isCount ? parsed : null;
 }
 
+/** One line of an array run, as decode_segment() and arr_line_parse_type1() read its eight bytes. */
+interface ArrayLine {
+  type: number;
+  farRed: number;
+  pulses: number;
+  rateHz: number;
+  actinic: number;
+  subsampling: number;
+}
+
+function decodeArrayLine(values: readonly number[]): ArrayLine {
+  const [type, farRed, pulsesHigh, pulsesLow, rateHigh, rateLow, actinic, subsampling] = values;
+  return {
+    type,
+    farRed,
+    pulses: (pulsesHigh << 8) | pulsesLow,
+    rateHz: (rateHigh << 8) | rateLow,
+    actinic,
+    subsampling,
+  };
+}
+
+/** How many sun and leaf points a line stores: none, one per pulse, or one per eight. */
+function optionalPointCount({ pulses, subsampling }: ArrayLine): number {
+  if (subsampling === 0) return 0;
+  return subsampling === SUBSAMPLE_EVERY_8 ? Math.floor(pulses / 8) : pulses;
+}
+
+/** validate_trigger_protocol() for a text sink other than PLOTTING: the refusal code, or null. */
+function arrayRunRefusal(lines: readonly ArrayLine[]): number | null {
+  const active = lines.filter(({ type }) => type !== 0);
+  const isMalformed = active.some(
+    ({ type, pulses, rateHz, subsampling }) =>
+      (type !== 1 && type !== 2) || pulses === 0 || rateHz === 0 || subsampling > SUBSAMPLE_EVERY_8,
+  );
+  if (isMalformed) return ARR_TRIG_BAD_LINE;
+
+  const total = (count: (line: ArrayLine) => number) =>
+    active.reduce((sum, line) => sum + count(line), 0);
+  const main = total(({ pulses }) => pulses);
+  const ambient = total(optionalPointCount);
+  const reflection = total((line) => (line.type === 1 ? optionalPointCount(line) : 0));
+  const fitsBuffers =
+    main > 0 &&
+    main <= MAX_SERIES_POINTS &&
+    ambient <= MAX_SERIES_POINTS &&
+    reflection <= MAX_SERIES_POINTS;
+  if (!fitsBuffers) return ARR_TRIG_BAD_LINE;
+
+  const isTooFast = active.some(({ rateHz }) => rateHz > TRIG_MAX_HZ);
+  return isTooFast ? ARR_TRIG_RATE_LIMIT : null;
+}
+
+/** The every-8 accumulator: each complete group of eight, summed and divided as integers. */
+function everyEighthMean(points: readonly number[]): number[] {
+  return Array.from({ length: Math.floor(points.length / 8) }, (_, group) =>
+    Math.floor(points.slice(group * 8, group * 8 + 8).reduce((sum, point) => sum + point, 0) / 8),
+  );
+}
+
 /** parse_calibration_float(): the whole token as one finite number, then narrowed to float. */
 function parseCalibrationFloat(token: string): number | null {
   const parsed = C_DECIMAL.test(token) ? Number(token.trim()) : Number.NaN;
@@ -351,6 +436,11 @@ export class AmbitConsole implements SimulatedUnit {
   private specCoefficient = f32(1);
   private actinicCoefficient = f32(0.1);
   private baseline: number[] = Array.from({ length: ADPD_CHANNELS }, () => 0);
+  /** Whether NVS holds the six baseline keys, which turns off the sun and leaf 65000. */
+  private hasStoredBaseline = false;
+  private pulseCurrents = [...DEFAULT_PULSE_CURRENTS];
+  /** When esp_timer started counting: the console's creation, then each reboot. */
+  private bootedAt = Date.now();
   private ledLevel = 0;
   private readonly spectral: AmbitSpectralCalibration;
   /** Key presence in NVS, not a comparison with the defaults: a fitted slope of 1 is legitimate. */
@@ -364,6 +454,8 @@ export class AmbitConsole implements SimulatedUnit {
     ["baseline", { run: () => this.measureBaseline() }],
     ["set_baseline", { run: () => this.setBaseline() }],
     ["arrun1", { run: () => this.arrun1() }],
+    ["arrun2", { run: () => this.arrun2() }],
+    ["set_currents", { run: () => this.setCurrents() }],
     ["set_spec", { run: () => this.setSpec() }],
     ["set_act", { run: () => this.setActinic() }],
     ["get_spec_cal", { run: () => this.printSpectralCalibration() }],
@@ -640,6 +732,7 @@ export class AmbitConsole implements SimulatedUnit {
     const isTooHigh = (counts[0] ?? 0) > MAX_S630_BASELINE;
     if (!isTooHigh) {
       this.baseline = [...counts];
+      this.hasStoredBaseline = true;
     }
     return [
       {
@@ -660,6 +753,7 @@ export class AmbitConsole implements SimulatedUnit {
     }
 
     this.baseline = counts;
+    this.hasStoredBaseline = true;
     return now("Baseline saved and verified\r\n");
   }
 
@@ -769,9 +863,111 @@ export class AmbitConsole implements SimulatedUnit {
     return [...plotted, { afterMs: 0, text: "Done\r\n" }];
   }
 
+  /**
+   * console_arrunt() in the COMPUTER sink: the run, then each buffer it filled as a
+   * `Data:<tag>,Length:<n>` line, then "Data sent". Answered for one line with the pulse LEDs
+   * off, the shape a sweep reads the ambient light with. No leaf sits on the bench, so every
+   * channel but sun-vis reads its dark count, and sun-vis reads the bench light.
+   */
+  private arrun2(): ReplySegment[] {
+    const lineCount = this.takeLong();
+    const persist = this.takeLong() & 0xff;
+    if (lineCount < 1 || lineCount > MAX_ARRAY_LINES) {
+      return now(`ERROR arrun2 ${String(ARR_TRIG_BAD_LINE)}\n`);
+    }
+
+    const values = Array.from(
+      { length: lineCount * ARRAY_LINE_VALUES },
+      () => this.takeLong() & 0xff,
+    );
+    const lines = Array.from({ length: lineCount }, (_, index) =>
+      decodeArrayLine(values.slice(index * ARRAY_LINE_VALUES, (index + 1) * ARRAY_LINE_VALUES)),
+    );
+    const refusal = arrayRunRefusal(lines);
+    if (refusal !== null) {
+      return now(`ERROR arrun2 ${String(refusal)}\n`);
+    }
+
+    const active = lines.filter(({ type }) => type !== 0);
+    const [line] = active;
+    const arePulseLedsOff = this.pulseCurrents.every((current) => current === 0);
+    const isSimulated = active.length === 1 && line.farRed === 0 && arePulseLedsOff;
+    if (!isSimulated) {
+      throw new Error(
+        `The simulated Ambit does not run the array ${values.join(",")} at pulse currents ${this.pulseCurrents.join(",")} yet`,
+      );
+    }
+
+    const isLit = line.actinic > LED_OFF_MAX_LEVEL;
+    this.ledLevel = persist !== 0 && isLit ? line.actinic : 0;
+
+    const samples = Array.from({ length: line.pulses }, () => this.adpdSample());
+    const series = (channel: number) => samples.map((sample) => sample[channel]);
+    const optional = (channel: number) =>
+      line.subsampling === SUBSAMPLE_EVERY_8 ? everyEighthMean(series(channel)) : series(channel);
+    const hasAmbient = optionalPointCount(line) > 0;
+    const hasReflection = hasAmbient && line.type === 1;
+
+    const periodMs = Math.trunc(1_000_000 / line.rateHz) / 1000;
+    const runMs = FIRST_EDGE_MS + (line.pulses - 1) * periodMs;
+    const startUs = Math.round((Date.now() - this.bootedAt) * 1000);
+
+    const buffers = [
+      { tag: "env", points: [Math.round(LEAF_TEMPERATURE_C * 100)] },
+      { tag: "s_630", points: series(S630) },
+      { tag: "r_630", points: series(R630) },
+    ];
+    if (hasAmbient) {
+      buffers.push({ tag: "sun", points: optional(SUN) }, { tag: "leaf", points: optional(LEAF) });
+    }
+    if (hasReflection) {
+      buffers.push(
+        { tag: "s_730", points: optional(S730) },
+        { tag: "r_730", points: optional(R730) },
+      );
+    }
+    buffers.push({ tag: "timing", points: [startUs, startUs + Math.round(runMs * 1000)] });
+
+    // dataclass::send_serial() prints each uint32 with %d.
+    const dump = buffers
+      .map(({ tag, points }) => {
+        const printed = points.map((point) => `${String(point | 0)},`).join("");
+        return `Data:${tag},Length:${String(points.length)}\t${printed}\n`;
+      })
+      .join("");
+    return [{ afterMs: runMs, text: `${dump}Data sent\r\n` }];
+  }
+
+  /** core_set_currents() refuses nothing: three bytes, held in RAM until a reboot. */
+  private setCurrents(): ReplySegment[] {
+    this.pulseCurrents = Array.from({ length: 3 }, () => this.takeLong() & 0xff);
+    return now(`Currents set to ${this.pulseCurrents.join(", ")}\n`);
+  }
+
+  /** One readout with the pulse LEDs dark, each channel past its offset (apply_adpd_calibration()). */
+  private adpdSample(): number[] {
+    const sunVis = Math.round(SUN_VIS_PER_CLEAR_COUNT * this.expose()[CLEAR]);
+
+    return this.truth.darkBaseline.map((dark, channel) => {
+      const raw = channel === SUN ? dark + sunVis : dark;
+      return Math.max(0, raw - this.adpdOffset(channel));
+    });
+  }
+
+  /** effective_adpd_offset(). */
+  private adpdOffset(channel: number): number {
+    const isLegacyAmbient =
+      !this.hasStoredBaseline &&
+      this.baseline[channel] === 0 &&
+      (channel === SUN || channel === LEAF);
+    return isLegacyAmbient ? LEGACY_AMBIENT_OFFSET : this.baseline[channel];
+  }
+
   /** ESP.restart(): the ROM log, then the boot prints what load_info_from_nvs(true) reads back. */
   private reboot(): ReplySegment[] {
     this.ledLevel = 0;
+    this.pulseCurrents = [...DEFAULT_PULSE_CURRENTS];
+    this.bootedAt = Date.now();
     const macDigits = this.truth.mac.split(":").reverse().join("").toLowerCase();
     const channels = this.baseline.join("\t");
     const mlx = MLX_COEFFICIENTS.map((coefficient) => `${coefficient}\t`).join("");

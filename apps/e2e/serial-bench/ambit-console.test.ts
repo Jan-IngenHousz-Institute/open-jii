@@ -43,6 +43,28 @@ const FACTORY_SPEC_CAL = [
 
 const TIER_THREE_STORED = 1 << 9;
 
+/** What the seeded PAR sweep sends at each point after cmd 35, with the driver's line ending. */
+const PULSE_LEDS_OFF = "set_currents,0,0,0,\n";
+const SWEEP_TRACE = "arrun2,1,0,2,0,0,5,0,10,0,1,\n,\n";
+
+/** An arrun2 dump by tag, each buffer's points as numbers. */
+function traceBuffers(reply: string): Map<string, number[]> {
+  expect(reply).toMatch(/^(Data:\w+,Length:\d+\t(-?\d+,)*\n)+Data sent\r\n$/);
+  const lines = reply.split("\n").filter((line) => line.startsWith("Data:"));
+
+  return new Map(
+    lines.map((line): [string, number[]] => {
+      const [, tag, length, points] = /^Data:(\w+),Length:(\d+)\t(.*)$/.exec(line) ?? [];
+      const values = points.split(",").filter(Boolean).map(Number);
+      expect(values).toHaveLength(Number(length));
+      return [tag, values];
+    }),
+  );
+}
+
+const mean = (points: readonly number[] = []) =>
+  points.reduce((sum, point) => sum + point, 0) / points.length;
+
 /**
  * A cmd 35 reply read from the layout run_esp.cpp documents, field by field. The platform's
  * decoder is not on this branch's base, and the simulators may not import it.
@@ -533,6 +555,119 @@ describe("AmbitConsole", () => {
     expect(() => answer(unit, "\xa0\x1f\0\0\0\0\0\0\0")).toThrow(
       /does not answer binary command 31/,
     );
+  });
+
+  it("answers set_currents with the three bytes it now holds, a line feed after them", () => {
+    const { unit } = unitOnBench();
+
+    expect(answer(unit, PULSE_LEDS_OFF)).toBe("Currents set to 0, 0, 0\n");
+  });
+
+  it("takes any set_currents value as the byte a uint8_t cast leaves, refusing none", () => {
+    const { unit } = unitOnBench();
+
+    expect(answer(unit, "set_currents,300,-1,abc\n")).toBe("Currents set to 44, 255, 0\n");
+  });
+
+  it("forgets set_currents at a reboot and pulses its LEDs at the defaults again", () => {
+    const { unit } = unitOnBench();
+    answer(unit, PULSE_LEDS_OFF);
+
+    answer(unit, "reboot\n");
+
+    expect(() => answer(unit, SWEEP_TRACE)).toThrow(/at pulse currents 110,40,20/);
+  });
+
+  it("dumps the sweep's arrun2 trace in the COMPUTER sink after the run, then Data sent", () => {
+    const { bench, unit } = unitOnBench();
+    bench.setLight(1000);
+    answer(unit, ledSetting(90));
+    answer(unit, PULSE_LEDS_OFF);
+
+    const reply = unit.receive(SWEEP_TRACE);
+    const text = reply.map((segment) => segment.text).join("");
+
+    expect(reply).toHaveLength(1);
+    expect(reply[0]?.afterMs).toBeCloseTo(15 + 3 * 0.41 + 4 * 100, 6);
+    expect(text).toMatch(
+      /^Data:env,Length:1\t2500,\nData:s_630,Length:5\t(120,){5}\nData:r_630,Length:5\t(80,){5}\nData:sun,Length:5\t(0,){5}\nData:leaf,Length:5\t(0,){5}\nData:timing,Length:2\t\d+,\d+,\nData sent\r\n$/,
+    );
+    const [start, end] = traceBuffers(text).get("timing") ?? [];
+    expect(end - start).toBe(Math.round((15 + 3 * 0.41 + 4 * 100) * 1000));
+    expect(unit.stored.ledLevel).toBe(0);
+  });
+
+  it("reads sun-vis from the light cmd 35 reads at the same point, once a baseline is stored", () => {
+    const { bench, unit } = unitOnBench();
+    answer(unit, "set_baseline,120,80,15,22,9,4\n");
+    answer(unit, PULSE_LEDS_OFF);
+
+    for (const reference of [500, 1000, 2000]) {
+      bench.setLight(reference);
+      const clear = decodeSpecRaw(answer(unit, GET_SPEC_RAW)).raw[9];
+      const trace = traceBuffers(answer(unit, SWEEP_TRACE));
+
+      expect(Math.abs(mean(trace.get("sun")) / (100 * clear) - 1)).toBeLessThan(0.005);
+      expect(trace.get("s_630")).toEqual([0, 0, 0, 0, 0]);
+      expect(trace.get("leaf")).toEqual([0, 0, 0, 0, 0]);
+    }
+  });
+
+  it("averages sun and leaf over each eight pulses, and stores none for fewer", () => {
+    const { unit } = unitOnBench();
+    answer(unit, PULSE_LEDS_OFF);
+    answer(unit, "set_baseline,0,0,0,0,0,0\n");
+
+    const sixteen = traceBuffers(answer(unit, "arrun2,1,0,2,0,0,16,0,100,0,2,\n"));
+    const five = traceBuffers(answer(unit, "arrun2,1,0,2,0,0,5,0,100,0,2,\n"));
+
+    expect(sixteen.get("s_630")).toHaveLength(16);
+    expect(sixteen.get("leaf")).toEqual([22, 22]);
+    expect(five.has("sun")).toBe(false);
+    expect(five.has("leaf")).toBe(false);
+  });
+
+  it("adds the 730 channels for a line of type 1", () => {
+    const { unit } = unitOnBench();
+    answer(unit, PULSE_LEDS_OFF);
+
+    const trace = traceBuffers(answer(unit, "arrun2,1,0,1,0,0,3,0,10,0,1,\n"));
+
+    expect([...trace.keys()]).toEqual([
+      "env",
+      "s_630",
+      "r_630",
+      "sun",
+      "leaf",
+      "s_730",
+      "r_730",
+      "timing",
+    ]);
+    expect(trace.get("s_730")).toEqual([9, 9, 9]);
+  });
+
+  it.each([
+    ["no lines", "arrun2,0,0\n", -2],
+    ["seventeen lines", "arrun2,17,0\n", -2],
+    ["no pulses", "arrun2,1,0,2,0,0,0,0,10,0,1,\n", -2],
+    ["a rate of zero", "arrun2,1,0,2,0,0,5,0,0,0,1,\n", -2],
+    ["an unknown subsampling", "arrun2,1,0,2,0,0,5,0,10,0,3,\n", -2],
+    ["an unknown line type", "arrun2,1,0,3,0,0,5,0,10,0,1,\n", -2],
+    ["2000 points, past the buffers", "arrun2,1,0,2,0,7,208,0,10,0,1,\n", -2],
+    ["a rate above 2 kHz", "arrun2,1,0,2,0,0,5,7,209,0,1,\n", -8],
+  ])("refuses an arrun2 with %s as run_arr_trigger() does", (_case, write, code) => {
+    const { unit } = unitOnBench();
+    answer(unit, PULSE_LEDS_OFF);
+
+    expect(answer(unit, write)).toBe(`ERROR arrun2 ${String(code)}\n`);
+  });
+
+  it("fails loudly on an arrun2 it does not simulate: pulse LEDs on, or far-red", () => {
+    const { unit } = unitOnBench();
+
+    expect(() => answer(unit, SWEEP_TRACE)).toThrow(/does not run the array/);
+    answer(unit, PULSE_LEDS_OFF);
+    expect(() => answer(unit, "arrun2,1,0,2,1,0,5,0,10,0,1,\n")).toThrow(/does not run the array/);
   });
 
   describe("on a serial bench", () => {
