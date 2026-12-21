@@ -61,13 +61,11 @@ describe("IotDeviceDetailTabs", () => {
     ).toBeInTheDocument();
   });
 
-  it("leaves Credentials out for a family that holds none, keeping Onboarding", () => {
+  it("leaves Credentials and Onboarding out for a family that holds no credentials", () => {
     renderTabs(true, true, false);
 
     expect(screen.queryByRole("tab", { name: "iot.devices.detailTabs.credentials" })).toBeNull();
-    expect(
-      screen.getByRole("tab", { name: "iot.devices.detailTabs.onboarding" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "iot.devices.detailTabs.onboarding" })).toBeNull();
   });
 
   it("leaves the calibration tab out while calibration is flagged off", () => {

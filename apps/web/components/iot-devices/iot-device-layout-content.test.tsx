@@ -41,8 +41,8 @@ describe("IotDeviceLayoutContent", () => {
     ["ambyte", true],
     ["generic", true],
   ] satisfies [IotDevice["deviceType"], boolean][])(
-    "offers a %s the Credentials tab: %s",
-    (deviceType, hasCredentialsTab) => {
+    "offers a %s the Credentials and Onboarding tabs: %s",
+    (deviceType, hasBrokerTabs) => {
       render(
         <IotDeviceLayoutContent deviceId="device-1" device={createIotDeviceDetail({ deviceType })}>
           <p>tab body</p>
@@ -52,7 +52,11 @@ describe("IotDeviceLayoutContent", () => {
       const credentialsTab = screen.queryByRole("tab", {
         name: "iot.devices.detailTabs.credentials",
       });
-      expect(credentialsTab !== null).toBe(hasCredentialsTab);
+      const onboardingTab = screen.queryByRole("tab", {
+        name: "iot.devices.detailTabs.onboarding",
+      });
+      expect(credentialsTab !== null).toBe(hasBrokerTabs);
+      expect(onboardingTab !== null).toBe(hasBrokerTabs);
     },
   );
 });

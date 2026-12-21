@@ -27,9 +27,12 @@ const DEVICE_TABS = [
 
 interface IotDeviceDetailTabsProps {
   deviceId: string;
-  /** Phones have no certificate lifecycle and no config to deliver. */
+  /** A phone has no coefficients to write. */
   isMobileFamily: boolean;
-  /** From `familyHoldsCredentials`: whether the family is ever issued a certificate. */
+  /**
+   * From `familyHoldsCredentials`. Issuing and onboarding both run over the broker,
+   * so a family never issued a certificate has neither tab.
+   */
   holdsCredentials: boolean;
   /** Only families whose firmware JII builds have a release line to show. */
   hasManagedFirmware: boolean;
@@ -71,9 +74,8 @@ export function IotDeviceDetailTabs({
     if (tab.value === "collaborators") return canShare || canLeave;
     if (tab.value === "credentials") return mayManageCredentials && holdsCredentials;
     // Hidden, not shown-then-redirected: gating parity with Credentials.
-    if (tab.value === "onboarding") return mayOnboard && !isMobileFamily;
+    if (tab.value === "onboarding") return mayOnboard && holdsCredentials;
     if (tab.value === "firmware") return hasManagedFirmware;
-    // A phone has no coefficients to write.
     if (tab.value === "calibration") return isCalibrationEnabled && !isMobileFamily;
     return true;
   });
