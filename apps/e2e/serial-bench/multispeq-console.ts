@@ -348,6 +348,11 @@ export class MultispeqConsole implements SimulatedUnit {
     private readonly cards?: ChlorophyllCards,
   ) {}
 
+  /** The SPAD coefficients the unit holds, as the floats its EEPROM keeps. */
+  get storedSpad(): typeof SPAD_BEFORE_CALIBRATION {
+    return { ...this.spad };
+  }
+
   receive(text: string): ReplySegment[] {
     const output: ReplySegment[] = [];
     for (const c of text) {

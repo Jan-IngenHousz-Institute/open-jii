@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 import { expect } from "../fixtures.ts";
 import { dismissCookieBanner, locale } from "../helpers.ts";
@@ -38,15 +39,32 @@ export class CalibrationWizardPage {
    * list still loading is never read as empty.
    */
   async approvedSessions(procedure: RegExp): Promise<number> {
+    const sessions = this.sessions(procedure);
+    await expect(sessions.first()).toBeVisible({ timeout: PROMPT_TIMEOUT_MS });
+
+    return sessions.filter({ hasText: "Approved" }).count();
+  }
+
+  /** Opens the newest approved session of the procedure on the open Calibration tab and returns its export. */
+  async exportLatestApproved(procedure: RegExp): Promise<unknown> {
+    const session = this.sessions(procedure).filter({ hasText: "Approved" }).first();
+    await session.click({ timeout: PROMPT_TIMEOUT_MS });
+
+    const download = this.page.waitForEvent("download");
+    await this.page.getByRole("button", { name: "Export", exact: true }).click();
+    const file = await (await download).path();
+
+    return JSON.parse(await readFile(file, "utf-8"));
+  }
+
+  /** The tab's bench sessions of one procedure, newest first. */
+  private sessions(procedure: RegExp): Locator {
     const card = this.page
       .locator("div")
       .filter({ has: this.page.getByText("Bench sessions", { exact: true }) })
       .filter({ has: this.page.getByRole("list") })
       .last();
-    const sessions = card.getByRole("listitem").getByRole("button", { name: procedure });
-    await expect(sessions.first()).toBeVisible({ timeout: PROMPT_TIMEOUT_MS });
-
-    return sessions.filter({ hasText: "Approved" }).count();
+    return card.getByRole("listitem").getByRole("button", { name: procedure });
   }
 
   /**
@@ -130,26 +148,47 @@ export class CalibrationWizardPage {
 
   /** Types what the reference sensor shows, then keeps the reading the unit took. */
   async recordReference(value: number): Promise<void> {
-    await this.typeReference(value);
+    await this.recordValue(REFERENCE_PROMPT, value);
+  }
+
+  async typeReference(value: number): Promise<void> {
+    await this.typeValue(REFERENCE_PROMPT, value);
+  }
+
+  /** Answers a prompt for a value, then keeps the reading its step took. */
+  async recordValue(prompt: string, value: number | string): Promise<void> {
+    await this.typeValue(prompt, value);
+    await this.keep();
+  }
+
+  async typeValue(prompt: string, value: number | string): Promise<void> {
+    await this.waitForPrompt(prompt);
+    await this.page.getByLabel("Value").fill(String(value));
+    await this.page.getByRole("button", { name: "Record", exact: true }).click();
+  }
+
+  /** Keeps the reading a step the operator set up has just taken. */
+  async keep(): Promise<void> {
     await this.page
       .getByRole("button", { name: "Keep", exact: true })
       .click({ timeout: PROMPT_TIMEOUT_MS });
   }
 
-  async typeReference(value: number): Promise<void> {
-    await this.waitForPrompt(REFERENCE_PROMPT);
-    await this.page.getByLabel("Value").fill(String(value));
-    await this.page.getByRole("button", { name: "Record", exact: true }).click();
-  }
-
-  /** Approves the computed run, writes it to the unit and waits for every block to read back. */
+  /**
+   * Approves the computed run, writes it to the unit once the operator has confirmed the device,
+   * and waits for every block to read back.
+   */
   async approveAndWrite(blocks: number): Promise<void> {
     await expect(this.page.getByText("Quality gates passed")).toHaveCount(blocks, {
       timeout: 60_000,
     });
     await this.page.getByRole("button", { name: "Approve" }).click();
     await this.page.getByRole("button", { name: "Write to device" }).click();
-    await expect(this.page.getByText("written and confirmed")).toHaveCount(blocks, {
+    await this.page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Write", exact: true })
+      .click();
+    await expect(this.page.getByText("written and verified")).toHaveCount(blocks, {
       timeout: 60_000,
     });
   }
@@ -168,7 +207,7 @@ export class CalibrationWizardPage {
   async finish(): Promise<void> {
     await this.page.getByRole("button", { name: "Close" }).click({ timeout: PROMPT_TIMEOUT_MS });
     await expect(
-      this.page.getByText("The calibration is in force and confirmed on the device."),
+      this.page.getByText("The calibration is in force and verified on the device."),
     ).toBeVisible();
   }
 
