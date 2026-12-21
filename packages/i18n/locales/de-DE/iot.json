@@ -772,6 +772,7 @@
       "title": "Kalibrierung",
       "description": "Was dieses Gerät gegen eine Referenz misst, die gültigen Koeffizienten und jede aufgezeichnete Messbank-Sitzung.",
       "loadError": "Die Kalibrierungsdaten konnten nicht geladen werden.",
+      "editAccessNeeded": "Kalibrieren, Freigeben und Schreiben erfordern „Kann bearbeiten“ für dieses Gerät. Bitten Sie einen Eigentümer oder Administrator der Organisation des Geräts, Ihnen diesen Zugriff zu geben.",
       "status": {
         "running": "Läuft",
         "computed": "Berechnet",

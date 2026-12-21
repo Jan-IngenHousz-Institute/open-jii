@@ -20,10 +20,24 @@ it finishes leaves no run on record.
 
 ## What you need
 
-- A device registered in **Devices** that you can contribute to. Recording a
-  bench run requires contribute access; approving, rejecting or writing it needs
-  **Can edit** on the device, or Owner or Admin of the organization that owns it.
-  Only people who can manage a device see its **Calibration** tab.
+- A device registered in **Devices** that you can view, other than a phone,
+  which has no coefficients to calibrate. Anyone who can view such a device sees
+  its **Calibration** tab, with its bench sessions and the calibration in force.
+  What else you can do there depends on your access to the device:
+
+  | Action                                              | Access needed                                           |
+  | --------------------------------------------------- | ------------------------------------------------------- |
+  | See the bench sessions and the calibration in force | **Can view**                                            |
+  | Calibrate the device at the bench                   | **Can edit**, and you can see the calibration procedure |
+  | Approve or reject a session                         | **Can edit**                                            |
+  | Write approved coefficients to the device           | **Can edit**, and you can see the calibration procedure |
+
+  Owners and Admins of the organization that holds the device have **Can edit**
+  on it, and anyone with **Can edit** can give it to you on the device's
+  **Collaborators** tab. Without it, the tab says so in place of **Calibrate**.
+  Seeing the device through an experiment it is bound to, or a public
+  calibration procedure, never lets you calibrate.
+
 - A Chromium-based browser on a desktop. The browser is the bridge to the
   hardware over Web Serial; without Web Serial, **Run at the bench** stays
   disabled.
