@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   aggregateKind,
+  MAX_TIMED_LIST_COLUMNS,
   hasRowWindowGroupingConflict,
   ORDER_COLUMN_REQUIRED_MESSAGE,
   ORDER_COLUMN_FORBIDDEN_MESSAGE,
@@ -199,7 +200,7 @@ export function unsupportedSlopedReferenceLineIndexes(
   return lines.flatMap((line: unknown, index) => (isSlopedReferenceLine(line) ? [index] : []));
 }
 
-function validateReferenceLineChartType(
+function validateChartWrite(
   body: {
     chartType: ExperimentChartType;
     config?: ExperimentChartConfig;
@@ -216,6 +217,18 @@ function validateReferenceLineChartType(
       code: "custom",
       path: ["dataConfig", "dataSources"],
       message: "Timed list series require a line or scatter chart.",
+    });
+  }
+  const timedColumns = new Set(
+    body.dataConfig.dataSources
+      .filter((source) => source.timedList && source.columnName)
+      .map((source) => source.columnName),
+  );
+  if (timedColumns.size > MAX_TIMED_LIST_COLUMNS) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["dataConfig", "dataSources"],
+      message: `Choose at most ${MAX_TIMED_LIST_COLUMNS} distinct timed list columns.`,
     });
   }
   for (const index of unsupportedSlopedReferenceLineIndexes(body.chartType, body.config)) {
@@ -337,7 +350,7 @@ export const zCreateExperimentVisualizationBody = z
     config: zExperimentChartConfigForWrite,
     dataConfig: zExperimentChartDataConfig,
   })
-  .superRefine(validateReferenceLineChartType);
+  .superRefine(validateChartWrite);
 
 // Update visualization request
 export const zUpdateExperimentVisualizationBody = z
@@ -349,7 +362,7 @@ export const zUpdateExperimentVisualizationBody = z
     config: zExperimentChartConfigForWrite,
     dataConfig: zExperimentChartDataConfig,
   })
-  .superRefine(validateReferenceLineChartType);
+  .superRefine(validateChartWrite);
 
 // List visualizations query parameters
 export const zListExperimentVisualizationsQuery = z.object({

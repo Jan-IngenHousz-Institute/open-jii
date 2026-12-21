@@ -409,6 +409,32 @@ describe("timed list save compatibility", () => {
     const config = { ...legacy, dataSources: [{ ...legacy.dataSources[0], timedList: true }] };
     expect(zExperimentChartDataConfig.parse(config)).toEqual(config);
   });
+  it("limits both writes to 20 distinct configured timed columns", () => {
+    const timed = (index: number) => ({
+      ...legacy.dataSources[0],
+      columnName: `burst_${index}`,
+      timedList: true,
+    });
+    const dataSources = Array.from({ length: 20 }, (_, i) => timed(i));
+    const input = {
+      name: "Readings",
+      chartType: "line",
+      chartFamily: "basic",
+      config: {},
+      dataConfig: { ...legacy, dataSources },
+    };
+    for (const schema of [zCreateExperimentVisualizationBody, zUpdateExperimentVisualizationBody]) {
+      expect(schema.safeParse(input).success).toBe(true);
+      const withExtra = (extra: object) => ({
+        ...input,
+        dataConfig: { ...legacy, dataSources: [...dataSources, extra] },
+      });
+      expect(schema.safeParse(withExtra(timed(0))).success).toBe(true);
+      expect(schema.safeParse(withExtra(legacy.dataSources[0])).success).toBe(true);
+      expect(schema.safeParse(withExtra({ ...timed(20), columnName: "" })).success).toBe(true);
+      expect(schema.safeParse(withExtra(timed(20))).success).toBe(false);
+    }
+  });
   it("rejects grouped list points and non-Y lists", () => {
     const timed = { ...legacy.dataSources[0], timedList: true };
     expect(

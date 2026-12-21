@@ -517,8 +517,10 @@ function experimentDataReadNumbers<N extends z.ZodNumber | z.ZodCoercedNumber>(n
 const experimentDataQueryNumbers = experimentDataReadNumbers(() => z.coerce.number());
 const readFilterDescription = `A read accepts at most ${MAX_READ_FILTERS} filters and ${DISTINCT_VALUES_MAX_LIMIT} values per list. not_in supports numeric, STRING, and BOOLEAN columns and keeps nulls. Use JSON strings for numeric tokens whose exact spelling matters. JSON numbers are parsed before the comparison checks and may already have rounded.`;
 
+export const MAX_TIMED_LIST_COLUMNS = 20;
+
 export const zExperimentTimedLists = z.object({
-  columns: z.array(z.string().min(1)).min(1).max(20),
+  columns: z.array(z.string().min(1)).min(1).max(MAX_TIMED_LIST_COLUMNS),
   includeRows: z.boolean(),
 });
 export type ExperimentTimedLists = z.infer<typeof zExperimentTimedLists>;

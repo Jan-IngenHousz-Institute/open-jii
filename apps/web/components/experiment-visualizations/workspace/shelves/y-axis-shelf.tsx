@@ -6,6 +6,7 @@ import { useWatch } from "react-hook-form";
 
 import {
   aggregateKind,
+  MAX_TIMED_LIST_COLUMNS,
   takesWindow,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentAggregationFunction } from "@repo/api/domains/experiment/data/experiment-data.schema";
@@ -39,11 +40,13 @@ import {
   forcesLinearAxis,
   getDataSourceAggregate,
   setDataSourceAggregate,
+  syncDataSourceAggregation,
 } from "../../charts/data/aggregation";
 import {
   dataSourcesByRole,
   firstDataSourceByRole,
   makeDataSource,
+  timedListsOf,
 } from "../../charts/data/data-sources";
 import { useDataSourcesFieldArray } from "../context/data-sources-field-array-context";
 import { AGG_NONE, YSeriesItem } from "./y-series-item";
@@ -148,6 +151,10 @@ export function YAxisShelf({
   const groupByActive =
     Boolean(aggregation?.groupBy?.length) || xIsBucketed || anySiblingHasRowAggregate;
 
+  const supportsTimedLists = chartType === "line" || chartType === "scatter";
+  const aggregationActive =
+    groupByActive || Boolean(aggregation?.functions?.length) || sources.some((ds) => ds.aggregate);
+
   const defaultSeriesName = (
     columnName: string,
     aggregate: ExperimentAggregationFunction | undefined,
@@ -185,7 +192,7 @@ export function YAxisShelf({
   const handleColumnChange = (value: string, seriesIndex: number) => {
     const yEntry = ySources[seriesIndex];
     const isTimedList =
-      (chartType === "line" || chartType === "scatter") &&
+      supportsTimedLists &&
       isPairedTraceType(columns.find((column) => column.name === value)?.type_text ?? "");
     form.setValue(
       `dataConfig.dataSources.${yEntry.index}.timedList`,
@@ -230,8 +237,7 @@ export function YAxisShelf({
         .some(
           (ds, i) => i !== yEntryDsIndex && ds.aggregate && aggregateKind(ds.aggregate) === "row",
         );
-      const aggregationActive = Boolean(xBucket) || otherSourcesAggregating;
-      if (aggregationActive) {
+      if (xBucket || otherSourcesAggregating) {
         setDataSourceAggregate(form, yEntryDsIndex, "avg", xColumnName);
       }
     }
@@ -275,6 +281,9 @@ export function YAxisShelf({
   // traceType/axis from a former 2nd+ ordinal so saved data tracks UI.
   const handleRemoveSeries = (dsIndex: number) => {
     remove(dsIndex);
+    if (supportsTimedLists && sources.some((source) => source.aggregate)) {
+      syncDataSourceAggregation(form, xColumnName ? [xColumnName] : []);
+    }
     const newFirstY = dataSourcesByRole(form.getValues("dataConfig.dataSources"), "y").at(0);
     if (newFirstY) {
       if (newFirstY.source.traceType !== undefined) {
@@ -315,6 +324,16 @@ export function YAxisShelf({
     const willBeSilentlyDropped =
       groupByActive && !entry.source.aggregate && Boolean(seriesColumn) && !seriesColumnIsGroupKey;
     const siblings = sources.filter((_, index) => index !== dsIndex);
+    // Replacing a unique timed column frees its slot. Reusing one costs no slot.
+    const timedColumns = supportsTimedLists ? (timedListsOf(siblings)?.columns ?? []) : [];
+    const atLimit = timedColumns.length >= MAX_TIMED_LIST_COLUMNS;
+    const seriesColumns = chartType
+      ? filterColumnsForRole(columns, chartType, "y", entry.source.aggregate).filter(
+          (column) =>
+            (!aggregationActive && (!atLimit || timedColumns.includes(column.name))) ||
+            !isPairedTraceType(column.type_text),
+        )
+      : columns;
     const hasRowWindowSibling = siblings.some(
       (source) => source.aggregate && aggregateKind(source.aggregate) === "rowWindow",
     );
@@ -330,6 +349,7 @@ export function YAxisShelf({
       seriesIndex,
       dsIndex,
       seriesColumn,
+      seriesColumns,
       aggregateValue,
       willBeSilentlyDropped,
       rowWindowConflict,
@@ -369,6 +389,7 @@ export function YAxisShelf({
             seriesIndex,
             dsIndex,
             seriesColumn,
+            seriesColumns,
             aggregateValue,
             willBeSilentlyDropped,
             rowWindowConflict,
@@ -384,14 +405,8 @@ export function YAxisShelf({
               canRemove={ySources.length > 1}
               willBeSilentlyDropped={willBeSilentlyDropped}
               aggregateValue={aggregateValue}
-              columns={
-                chartType
-                  ? filterColumnsForRole(columns, chartType, "y", entry.source.aggregate).filter(
-                      (column) => !groupByActive || !isPairedTraceType(column.type_text),
-                    )
-                  : columns
-              }
-              allowAggregateWithoutColumn={chartType !== undefined}
+              columns={seriesColumns}
+              allowAggregateWithoutColumn={chartType !== undefined && !supportsTimedLists}
               effectiveErrorColumns={effectiveErrorColumns}
               xColumnName={xColumnName}
               aggregateOptions={aggregateOptions}

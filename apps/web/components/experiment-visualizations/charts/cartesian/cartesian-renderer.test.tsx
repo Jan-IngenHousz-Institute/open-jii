@@ -909,3 +909,52 @@ describe("CartesianRenderer", () => {
     });
   });
 });
+
+describe("timed readings on the X axis", () => {
+  const rows = [
+    { __openjii_reading_series: "burst", __openjii_reading_time: 5, __openjii_reading_value: 10 },
+    { __openjii_reading_series: "", time: "2026-01-01", load: 3 },
+  ];
+  it.each([
+    ["date", "time", "linear", ""],
+    ["category", "time", "linear", ""],
+    ["log", "Elapsed", "log", "Elapsed"],
+  ] as const)(
+    "resolves the shared %s axis for timed-only and mixed series",
+    (xAxisType, xAxisTitle, type, title) => {
+      const viz = buildViz({ config: { xAxisType, xAxisTitle } });
+      viz.dataConfig.dataSources.push({
+        role: "y",
+        tableName: "readings",
+        columnName: "burst",
+        timedList: true,
+      });
+      const timed = {
+        ...viz,
+        dataConfig: {
+          ...viz.dataConfig,
+          dataSources: viz.dataConfig.dataSources.filter((source) => source.columnName !== "load"),
+        },
+      };
+      const { rerender } = render(
+        <CartesianRenderer
+          defaultTraceType="line"
+          visualization={timed}
+          experimentId="exp-1"
+          data={rows}
+        />,
+      );
+      expect(renderedProps().data[0].x).toEqual([5]);
+      expect(renderedConfig()).toMatchObject({ xAxisType: type, xAxisTitle: title });
+      rerender(
+        <CartesianRenderer
+          defaultTraceType="line"
+          visualization={viz}
+          experimentId="exp-1"
+          data={rows}
+        />,
+      );
+      expect(renderedConfig()).toMatchObject({ xAxisType, xAxisTitle });
+    },
+  );
+});

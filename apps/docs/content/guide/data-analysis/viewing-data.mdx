@@ -566,15 +566,18 @@ lists of `{t, v}` pairs, where `t` is a numeric time and `v` is a numeric value.
 Choose that column to plot every reading at its own time. Lists of plain numbers
 are available on trace charts, but are not offered here.
 
-Use **Add series** to combine timed lists with ordinary columns, including
-columns from a second table. Ordinary series keep the chart's **X axis** column;
-each timed list uses its own `t` values. You can leave X unselected when every
-series is a timed list. Keep the time units consistent across the series.
+Use **Add series** to combine up to 20 distinct timed list columns with
+ordinary columns, including columns from a second table. Ordinary series use
+the chart's **X axis** column. Each timed list uses its own `t` values, so you
+can leave X empty when every series is a timed list. Keep the time units
+consistent across series.
 
-Chart filters and dashboard filters select rows first, then the chart expands
-the readings in those rows. The read limit applies after expansion, and the
-chart's truncation notice reports how many expanded rows were returned. A burst
-of 45 readings therefore uses 45 rows of that limit. Timed list series use raw
-readings; aggregation and time buckets are unavailable while a timed list is
-selected. Long lists use the chart's screen resolution drawing after the read,
-with **Show every point** available to inspect all returned points.
+Chart and dashboard filters select rows first. The chart then expands the
+lists in those rows and skips readings with no time. A burst of 45 readings
+with times counts as 45 rows toward the read limit. If the chart reaches the
+limit, a notice shows how many rows the chart received.
+
+Timed lists use raw readings. To aggregate readings or group them into time
+buckets, remove the timed lists first. For long lists, the chart draws fewer
+points to fit the screen. Choose **Show every point** to inspect all the
+readings the chart received.

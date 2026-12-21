@@ -222,3 +222,19 @@ export function defaultAxisTypeFor(typeText: string | undefined): AxisType {
   }
   return "linear";
 }
+
+/** Drop defaults from an unused shared X column. Log and custom labels can still
+ * describe the numeric times carried by the readings themselves. */
+export function xAxisWithoutColumn(
+  { xAxisTitle, xAxisType }: Pick<ChartFormConfig, "xAxisTitle" | "xAxisType">,
+  column: string | undefined,
+  columnType: string | undefined,
+) {
+  const inferredScale =
+    (xAxisType === "date" || xAxisType === "category") &&
+    (!columnType || xAxisType === defaultAxisTypeFor(columnType));
+  return {
+    xAxisTitle: xAxisTitle === column ? "" : xAxisTitle,
+    xAxisType: inferredScale ? ("linear" as const) : xAxisType,
+  };
+}

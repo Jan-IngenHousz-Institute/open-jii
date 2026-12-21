@@ -12,10 +12,10 @@ import type { CartesianSeries } from "@repo/ui/components/charts/cartesian-chart
 import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
 
 import { useChartAxisPreviewPublisher } from "../../workspace/context/chart-axis-preview-context";
-import { narrowChartConfig } from "../chart-config";
+import { narrowChartConfig, xAxisWithoutColumn } from "../chart-config";
 import { ChartConfigError, ChartFrame } from "../chart-frame";
 import type { ChartResolution } from "../chart-resolution-notice";
-import { readColumnsOf } from "../data/data-sources";
+import { readColumnsOf, timedListsOf } from "../data/data-sources";
 import { useAxisRanges } from "../hooks/use-axis-ranges";
 import { useChartData } from "../hooks/use-chart-data";
 import { useZoomRead } from "../hooks/use-zoom-read";
@@ -220,16 +220,19 @@ export function CartesianRenderer({
   );
   const isLargeChart = pointMarkCount > WEBGL_POINT_MARK_THRESHOLD;
 
+  // Keep the shared X defaults in the form for when an ordinary series returns.
+  const onlyTimedLists = timedListsOf(dataSources)?.includeRows === false;
   const effectiveConfig: PlotlyChartConfig = useMemo(
     () => ({
       ...chartConfig,
-      xAxisType: useIndexForX ? "linear" : chartConfig.xAxisType,
+      ...(onlyTimedLists ? xAxisWithoutColumn(chartConfig, xColumn, xColumnType) : {}),
+      ...(useIndexForX ? { xAxisType: "linear" as const } : {}),
       useWebGL: chartConfig.useWebGL === true || isLargeChart,
       referenceLines: supportsSloped
         ? chartConfig.referenceLines
         : chartConfig.referenceLines?.filter((line) => line.axis !== "sloped"),
     }),
-    [chartConfig, useIndexForX, isLargeChart, supportsSloped],
+    [chartConfig, onlyTimedLists, xColumn, xColumnType, useIndexForX, isLargeChart, supportsSloped],
   );
 
   // Until the table's columns are in, every configured column would read as missing. The column
