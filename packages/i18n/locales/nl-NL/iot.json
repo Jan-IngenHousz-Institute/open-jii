@@ -772,6 +772,7 @@
       "title": "Kalibratie",
       "description": "Wat dit apparaat meet tegenover een referentie, de geldende coëfficiënten en elke vastgelegde meetbanksessie.",
       "loadError": "De kalibratiegegevens konden niet worden geladen.",
+      "editAccessNeeded": "Kalibreren, goedkeuren en schrijven vereisen „Kan bewerken” op dit apparaat. Vraag een eigenaar of beheerder van de organisatie van het apparaat om u die toegang te geven.",
       "status": {
         "running": "Bezig",
         "computed": "Berekend",
@@ -841,7 +842,7 @@
         "empty": "Voor deze apparaatfamilie is nog geen kalibratieprocedure gepubliceerd."
       },
       "connect": {
-        "hint": "Sluit het apparaat aan via USB en open de poort. Het platform bereikt de hardware nooit zelf; deze browser is de brug.",
+        "hint": "Sluit de unit aan met de USB-kabel en zorg dat hij aanstaat. Kies daarna Apparaat verbinden, dan toont de browser de poorten van deze computer. Selecteer in die lijst de poort van de unit en klik daarna op de knop Verbinden van de browser.",
         "action": "Apparaat verbinden",
         "connecting": "Verbinden…",
         "connected": "Verbonden met {{name}}",

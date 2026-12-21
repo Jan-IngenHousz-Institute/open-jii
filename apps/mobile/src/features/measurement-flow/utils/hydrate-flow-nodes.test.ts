@@ -3,6 +3,7 @@ import type { FlowNode } from "~/shared/measurements/flow-node";
 
 import type { WorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
 import type { EntitySnapshots } from "@repo/api/domains/workbook/workbook-version.schema";
+import { cellsToFlowGraph } from "@repo/api/transforms/cells-to-flow";
 
 import { deriveMacroFilename } from "./derive-macro-filename";
 import { hydrateFlowNodes } from "./hydrate-flow-nodes";
@@ -46,6 +47,38 @@ const nodes: FlowNode[] = [
 ];
 
 describe("hydrateFlowNodes", () => {
+  it("hydrates original references from pins with different casing", () => {
+    const [measurement, analysis] = hydrateFlowNodes(nodes, cells, {
+      protocols: { P1: snapshots.protocols.p1 },
+      macros: { M1: snapshots.macros.m1 },
+    });
+    expect(measurement.content.protocol).toMatchObject({ code: [{ x: 1 }] });
+    expect(analysis.content.macro).toMatchObject({ id: "m1", code: "print(1)" });
+  });
+
+  it("uses the backend filename without rewriting an uppercase workbook reference", () => {
+    const macroId = "A3F9C2E1-0000-4ABC-9DEF-0123456789AB";
+    const cell = {
+      id: "analysis",
+      type: "macro",
+      isCollapsed: false,
+      payload: { macroId, language: "python" },
+    } as const;
+    const graph = cellsToFlowGraph([cell]);
+    const [analysis] = hydrateFlowNodes(graph.nodes, [cell], {
+      protocols: {},
+      macros: { [macroId.toLowerCase()]: snapshots.macros.m1 },
+    });
+
+    expect(analysis.content.macro).toMatchObject({
+      filename: "macro_66ee5922d4df",
+      name: "macro_66ee5922d4df",
+      code: "print(1)",
+    });
+    expect(cell.payload.macroId).toBe(macroId);
+    expect(analysis.content.macroId).toBe(macroId);
+  });
+
   it("attaches protocol code (snapshot) + name (cell) to measurement nodes", () => {
     const [measurement] = hydrateFlowNodes(nodes, cells, snapshots);
     expect(measurement.content.protocol).toEqual({

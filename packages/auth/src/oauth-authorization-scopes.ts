@@ -1,7 +1,17 @@
 import type { BetterAuthPlugin } from "better-auth";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { z } from "zod";
 
-import { defaultOAuthScopes, oauthSupportedPrompts } from "./mcp.ts";
+import { and, db, eq, oauthConsents } from "@repo/database";
+
+import {
+  agentWritesEnabled,
+  validApiScopes,
+  withoutWrites,
+  defaultOAuthScopes,
+  MCP_SCOPES,
+  oauthSupportedPrompts,
+} from "./mcp.ts";
 
 const defaultScope = defaultOAuthScopes.join(" ");
 
@@ -45,7 +55,8 @@ export function oauthAuthorizationScopes() {
       before: [
         {
           matcher: (ctx) => ctx.path === "/oauth2/authorize",
-          handler: createAuthMiddleware((ctx) => {
+          handler: createAuthMiddleware(async (ctx) => {
+            const params = authorizationParameters(ctx);
             const error = unsupportedParameter(ctx);
             if (error) {
               throw new APIError("BAD_REQUEST", {
@@ -53,8 +64,65 @@ export function oauthAuthorizationScopes() {
                 error_description: error,
               });
             }
-            const context = defaultScopeContext(ctx);
-            return Promise.resolve(context ? { context } : undefined);
+            const defaults = defaultScopeContext(ctx);
+            if (defaults) return { context: defaults };
+            if (!("scope" in params) || typeof params.scope !== "string") return;
+            const scopes = params.scope.split(/\s+/);
+
+            const withScope = (scope: string) => {
+              const parameters = { ...params, scope };
+              return {
+                context: ctx.method === "POST" ? { body: parameters } : { query: parameters },
+              };
+            };
+            // Let the provider validate the redirect URI before it reports invalid_scope.
+            if (!validApiScopes(scopes)) return withScope("openjii:invalid_api_scope");
+            if (!scopes.includes(MCP_SCOPES.write)) return;
+            const readOnly = withoutWrites(scopes).join(" ");
+            if (!agentWritesEnabled) return withScope(readOnly);
+            if (
+              "prompt" in params &&
+              typeof params.prompt === "string" &&
+              params.prompt.split(" ").includes("consent")
+            )
+              return;
+            if (!("client_id" in params) || typeof params.client_id !== "string") return;
+            const session = await getSessionFromCtx(ctx);
+            if (!session) return;
+            const existing = await db
+              .select({ declined: oauthConsents.writeDeclined })
+              .from(oauthConsents)
+              .where(
+                and(
+                  eq(oauthConsents.userId, session.user.id),
+                  eq(oauthConsents.clientId, params.client_id),
+                ),
+              );
+            if (existing.some(({ declined }) => declined)) return withScope(readOnly);
+          }),
+        },
+        {
+          matcher: (ctx) => !agentWritesEnabled && ctx.path === "/oauth2/token",
+          handler: createAuthMiddleware((ctx) => {
+            const body = z
+              .object({ grant_type: z.literal("refresh_token"), scope: z.string() })
+              .passthrough()
+              .safeParse(ctx.body).data;
+            const scopes = body?.scope.split(" ") ?? [];
+            const narrow =
+              body && scopes.includes(MCP_SCOPES.write) && scopes.includes(MCP_SCOPES.read);
+            return Promise.resolve(
+              narrow
+                ? {
+                    context: {
+                      body: {
+                        ...body,
+                        scope: withoutWrites(scopes).join(" "),
+                      },
+                    },
+                  }
+                : undefined,
+            );
           }),
         },
       ],

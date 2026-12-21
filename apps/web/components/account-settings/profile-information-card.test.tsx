@@ -27,6 +27,7 @@ function setup(values: Partial<EditableProfile> = {}, readOnly = false) {
       profile={{ ...profile, ...values }}
       onSaveBio={onSaveBio}
       onSaveFields={onSaveFields}
+      onPickAffiliation={vi.fn()}
       readOnly={readOnly}
     />,
   );
@@ -94,6 +95,7 @@ describe("ProfileInformationCard", () => {
           profile={{ ...profile, ...values }}
           onSaveBio={vi.fn()}
           onSaveFields={vi.fn()}
+          onPickAffiliation={vi.fn()}
         />,
       );
 
@@ -131,6 +133,7 @@ describe("ProfileInformationCard", () => {
           profile={{ ...profile, affiliation: "KNUST", affiliationRor: "04qw24q55" }}
           onSaveBio={vi.fn()}
           onSaveFields={vi.fn()}
+          onPickAffiliation={vi.fn()}
           readOnly
         />,
       );

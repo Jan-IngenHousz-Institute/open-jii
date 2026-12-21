@@ -9,6 +9,7 @@
       "env": [
         "NODE_ENV",
         "AUTH_SECRET",
+        "AGENT_WRITES_ENABLED",
         "NEXT_RUNTIME",
         "CORS_ENABLED",
         "CORS_ORIGINS",
@@ -40,7 +41,7 @@
     },
     "dev": {
       "dependsOn": ["^build"],
-      "env": ["NEXT_PUBLIC_ENABLE_DEVTOOLS"],
+      "env": ["NEXT_PUBLIC_ENABLE_DEVTOOLS", "AGENT_WRITES_ENABLED"],
       "cache": false,
       "persistent": true
     },
@@ -65,6 +66,7 @@
       "inputs": ["$TURBO_DEFAULT$", ".env*", "$TURBO_ROOT$/vitest.config.ts"],
       "outputs": ["coverage/**", "coverage.json"],
       "env": [
+        "AGENT_WRITES_ENABLED",
         "DATABRICKS_WEBHOOK_API_KEY_ID",
         "DATABRICKS_WEBHOOK_SECRET",
         "DATABASE_URL",
@@ -83,6 +85,7 @@
       "inputs": ["$TURBO_DEFAULT$", ".env*", "$TURBO_ROOT$/vitest.config.ts"],
       "outputs": ["coverage/**", "coverage.json"],
       "env": [
+        "AGENT_WRITES_ENABLED",
         "DATABRICKS_WEBHOOK_API_KEY_ID",
         "DATABRICKS_WEBHOOK_SECRET",
         "DATABASE_URL",

@@ -1,4 +1,5 @@
 import type { WorkbookCell } from "@repo/api/domains/workbook/workbook-cells.schema";
+import { canonicalReference } from "@repo/api/domains/workbook/workbook-reference";
 
 // Mirrors the backend drift projection (is-workbook-upgradable `designOf`): the
 // upgrade diff must ignore the same runtime/UI artifacts so a re-run never shows
@@ -33,7 +34,9 @@ function stableStringify(value: unknown): string {
 
 function designCell(cell: WorkbookCell): string {
   return stableStringify(
-    Object.fromEntries(Object.entries(cell).filter(([k]) => !RUNTIME_CELL_FIELDS.has(k))),
+    Object.fromEntries(
+      Object.entries(canonicalReference(cell)).filter(([k]) => !RUNTIME_CELL_FIELDS.has(k)),
+    ),
   );
 }
 

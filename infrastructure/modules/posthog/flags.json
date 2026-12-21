@@ -38,6 +38,23 @@
             }
           ],
           "rollout_percentage": 100
+        },
+        {
+          "properties": [
+            {
+              "key": "environment",
+              "type": "person",
+              "value": "prod",
+              "operator": "exact"
+            },
+            {
+              "key": "backend_capability",
+              "type": "person",
+              "value": "mcp-api-consent-v1",
+              "operator": "exact"
+            }
+          ],
+          "rollout_percentage": 100
         }
       ]
     }

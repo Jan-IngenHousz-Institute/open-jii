@@ -7,6 +7,8 @@ import { EmailAdapter } from "../common/modules/email/services/email.adapter";
 import { EmailModule } from "../common/modules/email/services/email.module";
 import { OrcidAdapter } from "../common/modules/orcid/orcid.adapter";
 import { OrcidModule } from "../common/modules/orcid/orcid.module";
+import { RorAdapter } from "../common/modules/ror/ror.adapter";
+import { RorModule } from "../common/modules/ror/ror.module";
 import { ExperimentModule } from "../experiments/experiment.module";
 import { NewsletterQueueModule } from "../newsletter/newsletter-queue.module";
 import { NotificationModule } from "../notifications/notification.module";
@@ -30,9 +32,11 @@ import { NotifyPendingOrganizationInvitationsUseCase } from "./application/use-c
 import { ReactivateProfileUseCase } from "./application/use-cases/reactivate-profile/reactivate-profile";
 import { RevokeInvitationUseCase } from "./application/use-cases/revoke-invitation/revoke-invitation";
 import { SearchUsersUseCase } from "./application/use-cases/search-users/search-users";
+import { SetAffiliationFromRorUseCase } from "./application/use-cases/set-affiliation-from-ror/set-affiliation-from-ror";
 import { DATABRICKS_PORT } from "./core/ports/databricks.port";
 import { EMAIL_PORT } from "./core/ports/email.port";
 import { ORCID_PORT } from "./core/ports/orcid.port";
+import { ROR_PORT } from "./core/ports/ror.port";
 import { AppConnectionRepository } from "./core/repositories/app-connection.repository";
 import { InvitationRepository } from "./core/repositories/user-invitation.repository";
 import { UserRepositoryModule } from "./core/repositories/user-repository.module";
@@ -53,6 +57,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     NewsletterQueueModule,
     NotificationModule,
     OrcidModule,
+    RorModule,
     UserRepositoryModule,
     forwardRef(() => ExperimentModule),
   ],
@@ -74,6 +79,10 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     {
       provide: ORCID_PORT,
       useExisting: OrcidAdapter,
+    },
+    {
+      provide: ROR_PORT,
+      useExisting: RorAdapter,
     },
 
     SaveUserProfileService,
@@ -99,6 +108,7 @@ import { WhatsNewController } from "./presentation/whats-new.controller";
     RevokeInvitationUseCase,
     GetOrcidImportUseCase,
     ImportFromOrcidUseCase,
+    SetAffiliationFromRorUseCase,
 
     // Auth hooks
     UserAuthHook,

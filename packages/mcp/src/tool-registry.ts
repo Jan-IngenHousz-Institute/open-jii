@@ -3,6 +3,10 @@ export const MCP_SCOPES = {
   write: "openjii:write",
 } as const;
 
+export const API_READ = "openjii:api:read";
+export const API_WRITE = "openjii:api:write";
+export const API_POLICY = 3;
+
 export type ToolScope = (typeof MCP_SCOPES)[keyof typeof MCP_SCOPES];
 export type ToolArea =
   | "account"
@@ -30,6 +34,13 @@ export interface ToolEntry<Name extends string = string> {
   catalogueSection: CatalogueSection;
   ticket: `OJD-${number}`;
 }
+
+export const WRITE_OPERATION_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: true,
+} as const;
 
 const WHO_AM_I = "who_am_i";
 const SEARCH = "search";
@@ -134,13 +145,9 @@ export const TOOL_REGISTRY = {
   },
   [FIND_OPERATION]: {
     name: FIND_OPERATION,
-    title: "Find an openJII API read",
+    title: "Find an openJII API operation",
     description:
-      "Searches the openJII API reads you can run with call_operation and returns up to ten " +
-      "matches with names, descriptions and input and output schemas. Pass words for what you need, " +
-      'such as "macros compatible with a protocol", or a read\'s exact name to get that read ' +
-      "alone. Use it for what the other tools do not cover, such as listing protocols, macros or " +
-      "workbooks, or reading a workbook's published versions.",
+      "Search the operations available to this connection. Returns up to ten names, descriptions and input schemas. Use an exact name for one match. Pass the name and input to call_operation. Changes require explicit API write permission.",
     scopes: [MCP_SCOPES.read],
     annotations: {
       readOnlyHint: true,
@@ -154,13 +161,11 @@ export const TOOL_REGISTRY = {
   },
   [CALL_OPERATION]: {
     name: CALL_OPERATION,
-    title: "Run an openJII API read",
+    title: "Call an openJII API operation",
     description:
-      "Runs one openJII API read as you, by the exact name find_operation returned and with " +
-      "input that fits the input schema it returned, and returns the read's answer as result. " +
-      "The same access rules apply as in the web app. Data queries return only listed tables and columns. A read that takes too long " +
-      "or answers with too much is stopped. Narrow the request, for example with " +
-      "a search term or a page, and try again.",
+      "Call one operation as the researcher using the exact name and input schema from find_operation. " +
+      "Ask before each write. Writes require explicit API write permission and return the API response in result. " +
+      "For a large or slow read, narrow the request and retry.",
     scopes: [MCP_SCOPES.read],
     annotations: {
       readOnlyHint: true,

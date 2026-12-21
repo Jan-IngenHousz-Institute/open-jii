@@ -157,17 +157,40 @@ Each app or assistant you've approved appears with the date you connected it
 and the permissions you granted. If two apps have the same name and date, use
 the identifier next to the name to tell them apart.
 
-![Research Notebook under Connected apps, with its connection date and permissions.](/img/guide/web/account-security/connected-apps.webp)
+To [connect an assistant](/guide/get-started/connect-an-assistant), start in the assistant. You don't need an API key.
 
-To stop an app from accessing your account, select **Disconnect** next to it.
-Check the name and date in the dialog, then select **Disconnect** again.
-Select **Cancel** to keep the connection.
+When API changes are enabled, **Can write** means you gave the app permission
+to make changes within your own access. Depending on your permissions and
+enabled features, this can include sharing work, revoking device or group
+credentials and deleting your own account. The app can redeem a code it
+already has or revoke a join code for an experiment you can share. It cannot
+fetch or create an experiment join code, issue or rotate device or group
+credentials, obtain temporary cloud credentials
+or request signed links for uploads or export downloads through this connection.
+**No write access** means the app cannot make changes.
+If you want to restore this permission,
+[request a new consent prompt](/guide/get-started/create-account#approve-an-app-connection).
 
-![The Disconnect app dialog names Research Notebook and explains when its access ends.](/img/guide/web/account-security/connected-apps-disconnect.webp)
+Open **Recent changes** to see the operation, time and outcome of each change
+the app requested in the past 90 days. **Failed** includes cases where the API
+responded with `success: false` or denied access before the change began.
+**Partially completed** means some changes succeeded and others failed.
+**Outcome unknown** means the change may still be in progress or openJII
+couldn't confirm the result. Even a failed operation may have made some
+changes. Check the affected items and retry only what still needs doing.
+Avoid repeating the whole batch.
 
-The app disappears from the list. It can no longer renew its access, but an
-existing access token can still work for up to 15 minutes. To reconnect, start
-the connection from the app and approve its request again.
+To stop an app, select **Disconnect** next to it. Check the name and date, then
+select **Disconnect** again. Select **Cancel** to keep the connection.
+
+Disconnecting stops new API changes and prevents renewal. A change already
+sent may still finish. Earlier changes stay in place. The app can retain basic
+read access for up to 15 minutes while its existing token expires. To reconnect,
+start a new request from the app.
+
+Apps you disconnected still appear under **Recently disconnected** if they
+requested changes in the past 90 days. Open **Recent changes** there to review
+the same history.
 
 ## App notifications
 
@@ -178,8 +201,7 @@ The notices open **Account → Security**. These emails are always on.
 
 An app can ask to sign you in with your openJII account, see your name and
 profile picture, stay connected after you sign out, or read what you can open
-in openJII, including your name and email address. Apps cannot use these
-permissions to make changes in openJII.
+in openJII, including your name and email address. An app needs your [separate approval for API changes](/guide/get-started/create-account#approve-an-app-connection) to act on your behalf.
 
 ## API keys
 

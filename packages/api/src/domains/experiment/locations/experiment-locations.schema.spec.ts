@@ -21,6 +21,20 @@ describe("zExperimentLocationInput", () => {
     expect(zExperimentLocationInput.parse(withAddress)).toEqual(withAddress);
   });
 
+  it.each([
+    ["country", 100],
+    ["region", 100],
+    ["municipality", 100],
+    ["postalCode", 20],
+  ] as const)("matches the database length for %s", (key, limit) => {
+    expect(
+      zExperimentLocationInput.safeParse({ ...input, [key]: "🌍".repeat(limit) }).success,
+    ).toBe(true);
+    expect(
+      zExperimentLocationInput.safeParse({ ...input, [key]: "🌍".repeat(limit + 1) }).success,
+    ).toBe(false);
+  });
+
   it("requires a non-empty name", () => {
     expect(zExperimentLocationInput.safeParse({ ...input, name: "" }).success).toBe(false);
   });

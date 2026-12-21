@@ -15,7 +15,9 @@ import { env } from "~/env";
 import type { SearchParamType } from "~/util/searchParams";
 
 import { createInstance } from "@repo/i18n/client";
+import commonDE from "@repo/i18n/locales/de-DE/common.json";
 import common from "@repo/i18n/locales/en-US/common.json";
+import commonNL from "@repo/i18n/locales/nl-NL/common.json";
 
 import { OAuthConsentForm } from "./oauth-consent-form";
 
@@ -61,6 +63,11 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.mocked(headers).mockResolvedValue(new Headers({ cookie: sessionCookie }));
   mountSession();
+  server.use(
+    http.get(`${provider}/get-consents`, () =>
+      HttpResponse.json([], { headers: { "x-openjii-write-policy": "3" } }),
+    ),
+  );
 });
 
 afterEach(() => {
@@ -85,7 +92,20 @@ function request(overrides: Record<string, SearchParamType> = {}) {
   };
 }
 
+function offerWrites(enabled: boolean) {
+  server.use(
+    http.get(`${env.NEXT_PUBLIC_API_URL}/api/v1/auth/.well-known/oauth-authorization-server`, () =>
+      HttpResponse.json({
+        scopes_supported: enabled
+          ? ["openjii:read", "openjii:api:read", "openjii:write", "openjii:api:write"]
+          : ["openjii:read", "openjii:api:read"],
+      }),
+    ),
+  );
+}
+
 function mountApp(status = 200) {
+  offerWrites(true);
   const lookup = vi.fn();
   server.use(
     http.post(`${provider}/public-client-prelogin`, async ({ request }) => {
@@ -125,14 +145,359 @@ describe("App consent", () => {
     expect(screen.getByText(`openJII account: ${email}`)).toBeVisible();
     const items = within(screen.getByRole("main")).getAllByRole("listitem");
     expect(items).toHaveLength(1);
-    expect(items[0]).toHaveTextContent(
-      "Can read what you can open in openJII, including your name and email address",
-    );
+    expect(items[0]).toHaveTextContent(common.auth.consent.share.replaceAll("{{app}}", appName));
 
     const user = userEvent.setup();
     screen.getByRole("button", { name: "Approve" }).focus();
     await user.tab();
     expect(screen.getByRole("button", { name: "Decline" })).toHaveFocus();
+  });
+
+  it.each([false, true])(
+    "sends only the scopes the researcher selected (write %s)",
+    async (selected) => {
+      mountApp();
+      const approve = vi.fn();
+      const policy = vi.fn();
+      server.use(
+        http.post(`${provider}/consent`, async ({ request }) => {
+          policy(request.headers.get("x-openjii-write-policy"));
+          approve(await request.json());
+          return HttpResponse.json({
+            redirect: true,
+            url: "https://research-app.example/callback?code=approved&state=research-state",
+          });
+        }),
+      );
+      await showConsent(
+        request({ scope: "openid openjii:read openjii:api:read openjii:write openjii:api:write" }),
+      );
+      const checkbox = screen.getByRole("checkbox", { name: /Allow API reads/ });
+      expect(checkbox).not.toBeChecked();
+      const user = userEvent.setup();
+      if (selected) {
+        await user.click(checkbox);
+        await user.click(screen.getByRole("checkbox", { name: /Allow API changes/ }));
+      }
+      await user.click(screen.getByRole("button", { name: "Approve" }));
+      await waitFor(() =>
+        expect(approve).toHaveBeenCalledWith(
+          expect.objectContaining({
+            scope: selected
+              ? "openid openjii:read openjii:api:read openjii:write openjii:api:write"
+              : "openid openjii:read",
+          }),
+        ),
+      );
+      expect(policy).toHaveBeenCalledWith(selected ? "3" : null);
+    },
+  );
+
+  it.each(["1", "2", "03"])("does not offer an upgrade for server policy %s", async (policy) => {
+    mountApp();
+    server.use(
+      http.get(`${provider}/get-consents`, () =>
+        HttpResponse.json([], { headers: { "x-openjii-write-policy": policy } }),
+      ),
+    );
+    await showConsent(
+      request({ scope: "openid openjii:read openjii:api:read openjii:write openjii:api:write" }),
+    );
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /Allow API changes/ })).toBeNull();
+  });
+
+  it.each(["upgrade", "narrow", "decline"])(
+    "requires an explicit choice on a supported server (%s)",
+    async (choice) => {
+      mountApp();
+      const answer = vi.fn();
+      server.use(
+        http.get(`${provider}/get-consents`, () =>
+          HttpResponse.json(
+            [
+              {
+                clientId: "research-app",
+                userId: createSession().user.id,
+                hasWriteGrant: choice !== "upgrade",
+                writePolicyVersion: choice === "upgrade" ? null : 3,
+              },
+            ],
+            { headers: { "x-openjii-write-policy": "3" } },
+          ),
+        ),
+        http.post(`${provider}/consent`, async ({ request }) => {
+          answer(request.headers.get("x-openjii-write-policy"), await request.json());
+          return HttpResponse.json({}, { status: 400 });
+        }),
+      );
+      await showConsent(
+        request({ scope: "openid openjii:read openjii:api:read openjii:write openjii:api:write" }),
+      );
+      const user = userEvent.setup();
+      const base = screen.getByRole("checkbox", { name: /Allow API reads/ });
+      const extra = screen.getByRole("checkbox", { name: /Allow API changes/ });
+      expect(base).toHaveAccessibleDescription(common.auth.consent.apiRead);
+      expect(common.auth.consent.apiRead).toContain(
+        "contact details and device information you can view",
+      );
+      expect(base).toHaveAccessibleDescription(
+        /cannot obtain temporary cloud credentials or signed links for uploads or export downloads/,
+      );
+      expect(extra).toHaveAccessibleDescription(common.auth.consent.apiWrite);
+      expect(extra).toHaveAccessibleDescription(
+        /permissions and enabled features.*revoking device credentials and deleting your own account.*cannot issue or rotate device credentials/,
+      );
+      expect(common.auth.consent.apiWrite).toContain("new workbooks are public");
+      expect(common.auth.consent.apiWrite).toContain("deleting work");
+      expect(extra).toBeDisabled();
+      expect(extra).not.toBeChecked();
+      if (choice !== "upgrade")
+        expect(screen.getByText(common.auth.consent.renewApi)).toBeVisible();
+      await user.click(base);
+      await user.click(extra);
+      expect(extra).toBeChecked();
+      if (choice === "narrow") {
+        await user.click(base);
+        await user.click(base);
+        expect(extra).not.toBeChecked();
+      }
+      await user.click(
+        screen.getByRole("button", { name: choice === "decline" ? "Decline" : "Approve" }),
+      );
+      await waitFor(() =>
+        expect(answer).toHaveBeenCalledWith(
+          choice === "decline" ? null : "3",
+          expect.objectContaining({
+            accept: choice !== "decline",
+            scope:
+              choice === "decline"
+                ? "openid openjii:read"
+                : choice === "upgrade"
+                  ? "openid openjii:read openjii:api:read openjii:write openjii:api:write"
+                  : "openid openjii:read openjii:api:read",
+          }),
+        ),
+      );
+    },
+  );
+
+  it("does not present a renewal for another account’s grant", async () => {
+    mountApp();
+    server.use(
+      http.get(`${provider}/get-consents`, () =>
+        HttpResponse.json(
+          [{ clientId: "research-app", userId: "another-user", hasWriteGrant: true }],
+          { headers: { "x-openjii-write-policy": "3" } },
+        ),
+      ),
+    );
+    await showConsent(
+      request({ scope: "openid openjii:read openjii:api:read openjii:write openjii:api:write" }),
+    );
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it("withholds approval when the current account has conflicting grants for one app", async () => {
+    mountApp();
+    const grant = { clientId: "research-app", userId: createSession().user.id };
+    server.use(
+      http.get(`${provider}/get-consents`, () =>
+        HttpResponse.json(
+          [
+            { ...grant, hasWriteGrant: true },
+            { ...grant, hasWriteGrant: false },
+          ],
+          { headers: { "x-openjii-write-policy": "3" } },
+        ),
+      ),
+    );
+    await showConsent(
+      request({ scope: "openid openjii:read openjii:api:read openjii:write openjii:api:write" }),
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(common.auth.consent.appUnavailable);
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it("retries discovery without approving a partial request or replacing the existing grant", async () => {
+    const lookup = mountApp();
+    const consent = vi.fn();
+    const scope = "openid openjii:read openjii:api:read openjii:write openjii:api:write";
+    window.history.replaceState(null, "", "/callback?code=approved&state=research-state");
+    const params = request({
+      scope,
+      redirect_uri: new URL("/callback#returned", window.location.href).href,
+    });
+    server.use(
+      http.get(`${provider}/get-consents`, () =>
+        HttpResponse.json(
+          [{ clientId: "research-app", userId: createSession().user.id, hasWriteGrant: true }],
+          { headers: { "x-openjii-write-policy": "3" } },
+        ),
+      ),
+      http.get(
+        `${env.NEXT_PUBLIC_API_URL}/api/v1/auth/.well-known/oauth-authorization-server`,
+        () => HttpResponse.error(),
+        { once: true },
+      ),
+      http.post(`${provider}/consent`, async ({ request }) => {
+        consent(await request.json());
+        return HttpResponse.json({
+          redirect: true,
+          url: `${window.location.href}#returned`,
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    const view = await showConsent(params);
+    expect(screen.getByRole("alert")).toHaveTextContent(common.auth.consent.permissionsUnavailable);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(view.router.refresh).toHaveBeenCalledOnce();
+    expect(consent).not.toHaveBeenCalled();
+
+    // Render the server response to the same request after the mocked router refresh.
+    view.unmount();
+    await showConsent(params);
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(common.auth.consent.renewApi)).toBeVisible();
+    const changes = screen.getByRole("checkbox", { name: /Allow API changes/ });
+    expect(changes).not.toBeChecked();
+    await user.click(screen.getByRole("checkbox", { name: /Allow API reads/ }));
+    await user.click(changes);
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(window.location.hash).toBe("#returned"));
+    expect(consent).toHaveBeenCalledWith(expect.objectContaining({ accept: true, scope }));
+  });
+
+  it("waits for the existing grant before allowing a basic request to narrow it", async () => {
+    mountApp();
+    const params = request();
+    server.use(http.get(`${provider}/get-consents`, () => new HttpResponse(null, { status: 503 })));
+    const view = await showConsent(params);
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+    expect(view.router.refresh).toHaveBeenCalled();
+    view.unmount();
+    server.use(
+      http.get(`${provider}/get-consents`, () =>
+        HttpResponse.json([
+          {
+            userId: createSession().user.id,
+            clientId: "research-app",
+            scopes: ["openjii:read", "openjii:api:read"],
+          },
+        ]),
+      ),
+    );
+    await showConsent(params);
+    expect(screen.getByText(common.auth.consent.renewApi)).toBeVisible();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+
+  it.each([401, 403, 404])(
+    "does not offer retry or approval for denied access (%s)",
+    async (status) => {
+      mountApp();
+      server.use(http.get(`${provider}/get-consents`, () => new HttpResponse(null, { status })));
+      await showConsent();
+      expect(screen.getByRole("alert")).toHaveTextContent(common.auth.consent.appUnavailable);
+      expect(screen.queryByRole("button", { name: /Retry|Approve/ })).toBeNull();
+    },
+  );
+
+  it("starts renewal unchecked and explains the effect on existing write access", async () => {
+    mountApp();
+    server.use(
+      http.get(`${provider}/get-consents`, () =>
+        HttpResponse.json(
+          [{ clientId: "research-app", userId: createSession().user.id, hasWriteGrant: true }],
+          { headers: { "x-openjii-write-policy": "3" } },
+        ),
+      ),
+    );
+    await showConsent(
+      request({
+        scope: "openid openjii:read openjii:api:read openjii:write openjii:api:write",
+        prompt: "consent",
+      }),
+    );
+    expect(screen.getByRole("checkbox", { name: /Allow API reads/ })).not.toBeChecked();
+    expect(screen.getByText(/new workbooks are public/)).toBeVisible();
+    expect(screen.getByText(common.auth.consent.renewApi)).toBeVisible();
+  });
+  it("allows a read-only renewal with the earlier unfiltered consent list", async () => {
+    mountApp();
+    const userId = createSession().user.id;
+    server.use(
+      http.get(`${provider}/get-consents`, () =>
+        HttpResponse.json([
+          { userId, clientId: "earlier-app", scopes: ["openid"] },
+          { userId, clientId: "research-app", scopes: ["openjii:read"] },
+        ]),
+      ),
+    );
+    await showConsent();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+  it("warns before replacing a write grant with an unrelated read request", async () => {
+    mountApp();
+    server.use(
+      http.get(`${provider}/get-consents`, () =>
+        HttpResponse.json(
+          [{ clientId: "research-app", userId: createSession().user.id, hasWriteGrant: true }],
+          { headers: { "x-openjii-write-policy": "3" } },
+        ),
+      ),
+    );
+    await showConsent();
+    expect(screen.getByText(common.auth.consent.renewApi)).toBeVisible();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("still lets the researcher decline a request when changes are no longer offered", async () => {
+    mountApp();
+    offerWrites(false);
+    const consent = vi.fn();
+    window.history.replaceState(null, "", "/callback?error=access_denied&state=research-state");
+    server.use(
+      http.post(`${provider}/consent`, async ({ request }) => {
+        consent(await request.json());
+        return HttpResponse.json({
+          redirect: true,
+          url: `${window.location.href}#returned`,
+        });
+      }),
+    );
+    await showConsent(
+      request({
+        scope: "openid openjii:read openjii:api:read openjii:write openjii:api:write",
+        redirect_uri: new URL("/callback#returned", window.location.href).href,
+      }),
+    );
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Decline" }));
+    await waitFor(() => expect(window.location.hash).toBe("#returned"));
+    expect(consent).toHaveBeenCalledWith(expect.objectContaining({ accept: false }));
+  });
+
+  it("refuses a checked write request if writes were disabled after rendering", async () => {
+    mountApp();
+    await showConsent(
+      request({ scope: "openid openjii:read openjii:api:read openjii:write openjii:api:write" }),
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("checkbox", { name: /Allow API reads/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Allow API changes/ }));
+    offerWrites(false);
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(common.auth.consent.invalidRequest);
   });
 
   it("uses the displayed researcher's cookie for the session and approval", async () => {
@@ -186,12 +551,13 @@ describe("App consent", () => {
 
   it.each([
     ["openid", []],
+    ["openjii:read openjii:api:read", [common.auth.consent.share.replaceAll("{{app}}", appName)]],
     ["openid profile", ["Can see your name and, if you have one, your profile picture"]],
     ["openid offline_access", ["Stays connected after you sign out"]],
     [
       "offline_access profile openid openjii:read",
       [
-        "Can read what you can open in openJII, including your name and email address",
+        common.auth.consent.share.replaceAll("{{app}}", appName),
         "Can see your name and, if you have one, your profile picture",
         "Stays connected after you sign out",
       ],
@@ -577,3 +943,35 @@ describe("App consent", () => {
     expect(next.searchParams.get("sig")).toBe("signed");
   });
 });
+
+it.each([
+  [
+    common,
+    "place and research organization lookups to third-party services",
+    "cannot obtain temporary cloud credentials or signed links",
+    "cannot issue or rotate device credentials",
+    "cannot fetch or create an experiment join code",
+  ],
+  [
+    commonDE,
+    "Suchanfragen zu Orten und Forschungseinrichtungen an externe Dienste",
+    "keine temporären Cloud-Zugangsdaten oder signierten Links",
+    "keine Zugangsdaten für Geräte ausstellen oder erneuern",
+    "keinen Beitrittscode für ein Experiment abrufen oder erstellen",
+  ],
+  [
+    commonNL,
+    "zoekopdrachten naar plaatsen en onderzoeksorganisaties doorsturen naar externe diensten",
+    "geen tijdelijke cloudtoegangsgegevens of ondertekende links",
+    "geen toegangsgegevens voor apparaten uitgeven of vervangen",
+    "geen deelnamecode voor een experiment ophalen of maken",
+  ],
+] as const)(
+  "discloses external lookups and API exclusions %#",
+  (locale, wording, readLimit, writeLimit, joinCodeLimit) => {
+    expect(locale.auth.consent.apiRead).toContain(joinCodeLimit);
+    expect(locale.auth.consent.apiRead).toContain(readLimit);
+    expect(locale.auth.consent.apiWrite).toContain(writeLimit);
+    expect(locale.auth.consent.apiRead).toContain(wording);
+  },
+);

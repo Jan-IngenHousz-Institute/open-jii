@@ -24,30 +24,29 @@ describe("feature flags", () => {
     expect(keysOf(managedFlags).sort()).toEqual(Object.values(FEATURE_FLAGS).sort());
   });
 
-  it("requires each external-agent rollout group to target one environment", () => {
+  it("keeps dev access and requires the consent-capable backend for any prod rollout", () => {
     const rollout = z.object({
       [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: z.object({
-        filters: z.object({
-          groups: z
-            .array(
-              z.object({
-                properties: z.tuple([
-                  z.object({
-                    key: z.literal("environment"),
-                    type: z.literal("person"),
-                    value: z.enum(["dev", "prod", "dr", "local"]),
-                    operator: z.literal("exact"),
-                  }),
-                ]),
-                rollout_percentage: z.literal(100),
-              }),
-            )
-            .min(1),
-        }),
+        filters: z.object({ groups: z.array(z.unknown()) }),
       }),
     });
+    const flags = rollout.parse(managedFlags);
+    const { groups } = flags[FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS].filters;
+    const exact = (key: string, value: string) => ({
+      key,
+      type: "person",
+      value,
+      operator: "exact",
+    });
+    const dev = { properties: [exact("environment", "dev")], rollout_percentage: 100 };
+    const prod = {
+      properties: [exact("environment", "prod"), exact("backend_capability", "mcp-api-consent-v1")],
+      rollout_percentage: 100,
+    };
 
-    expect(rollout.safeParse(managedFlags).error).toBeUndefined();
+    // Rolling back to just the dev group must stay possible.
+    expect(groups).toContainEqual(dev);
+    for (const group of groups) expect([dev, prod]).toContainEqual(group);
   });
 
   it("defaults external agent access to off", () => {

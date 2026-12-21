@@ -112,6 +112,23 @@ describe("<OrganizationRorCard />", () => {
     expect(card.queryByText("Wageningen University & Research")).toBeNull();
   });
 
+  it("lists a record ROR gives no place for under its name alone", async () => {
+    const user = userEvent.setup();
+    server.mount(contract.organizations.searchRorOrganizations, {
+      body: { organizations: [{ ...MARINE, location: null }] },
+    });
+    const { card } = renderCard();
+
+    await user.type(searchBox(card), "wagen");
+
+    const row = await within(dropdown()).findByRole(
+      "button",
+      { name: /Wageningen Marine Research/u },
+      FIND,
+    );
+    expect(row).toHaveTextContent(/^Wageningen Marine Research$/u);
+  });
+
   it("opens the fill dialog for the row picked and closes the dropdown", async () => {
     const user = userEvent.setup();
     server.mount(contract.organizations.searchRorOrganizations, {
@@ -174,6 +191,10 @@ describe("<OrganizationRorCard />", () => {
     ).toBeInTheDocument();
     expect(recovered.callCount).toBe(1);
     expect(unreachable.callCount).toBe(asked);
+    // Typing and Try again are ordinary searches; only a refused affiliation pick asks afresh.
+    for (const call of [...unreachable.calls, ...recovered.calls]) {
+      expect(call.query).not.toHaveProperty("fresh");
+    }
   });
 
   it("shows the stock failed line for a refusal other than ROR being down", async () => {
