@@ -2,8 +2,10 @@ import { createFirmwareRelease } from "@/test/factories";
 import { describe, expect, it } from "vitest";
 
 import {
+  FLASHABLE_RELEASE,
   flashChoice,
   hasManagedFirmware,
+  isBenchFlashFamily,
   isFlashableAmbitRelease,
   isSameFirmwareVersion,
   newerFirmwareVersion,
@@ -20,6 +22,18 @@ describe("hasManagedFirmware", () => {
     expect(hasManagedFirmware("mobile")).toBe(false);
     expect(hasManagedFirmware("generic")).toBe(false);
     expect(hasManagedFirmware("multispeq")).toBe(false);
+  });
+});
+
+describe("isBenchFlashFamily", () => {
+  it("holds only the families switched on for a bench flash", () => {
+    expect(isBenchFlashFamily("ambit")).toBe(true);
+    expect(isBenchFlashFamily("minipar")).toBe(false);
+    expect(isBenchFlashFamily("multispeq")).toBe(false);
+  });
+
+  it("reads each switched-on family's releases with its own rule", () => {
+    expect(FLASHABLE_RELEASE.ambit).toBe(isFlashableAmbitRelease);
   });
 });
 

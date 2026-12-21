@@ -11,6 +11,10 @@ export const BENCH_FLASH_FAMILIES = ["ambit"] as const;
 
 export type BenchFlashFamily = (typeof BENCH_FLASH_FAMILIES)[number];
 
+export function isBenchFlashFamily(family: string): family is BenchFlashFamily {
+  return BENCH_FLASH_FAMILIES.some((switchedOn) => switchedOn === family);
+}
+
 /**
  * Whether JII builds and publishes firmware for this device family. Reads the
  * contract enum rather than a second list, so a new family is added in one
@@ -93,3 +97,8 @@ export function newerFirmwareVersion(a: string | null, b: string | null): string
   }
   return (compareFirmwareVersions(bareVersion(a), bareVersion(b)) ?? 0) >= 0 ? a : b;
 }
+
+/** Which of a family's releases a bench can flash; a family joins with its switch-on. */
+export const FLASHABLE_RELEASE: Record<BenchFlashFamily, (release: FirmwareRelease) => boolean> = {
+  ambit: isFlashableAmbitRelease,
+};
