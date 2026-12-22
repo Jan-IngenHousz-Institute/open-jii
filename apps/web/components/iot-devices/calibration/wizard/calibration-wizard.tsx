@@ -250,6 +250,8 @@ export function CalibrationWizard({
 
   // Nobody named a device, so this is a bench working through whatever is put on it.
   const isSitting = deviceId === undefined;
+  // Every run of the sitting carries it, so the calibration is put up for approval once.
+  const [sittingId] = useState(() => (isSitting ? crypto.randomUUID() : undefined));
   // Told which device, or left to find out. A bench looks the unit up by the family and serial
   // it reported; the fleet is what the operator names a unit from when it reports none.
   const fleet = useIotDevices({ enabled: isSitting });
@@ -409,6 +411,7 @@ export function CalibrationWizard({
             ? { ...configurationRead.state }
             : { ...connection.identity.raw },
         instruments: rig.instruments.length > 0 ? rig.instruments : undefined,
+        sittingId,
       });
       setRun(created);
       // A unit named by hand counts like one its port named. It keeps the serial it reported,
