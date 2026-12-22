@@ -23,6 +23,7 @@
     "validate:local": "node scripts/validate-local.mjs"
   },
   "dependencies": {
+    "@repo/theme": "workspace:*",
     "fumadocs-core": "^16.11.5",
     "fumadocs-mdx": "^15.2.0",
     "fumadocs-openapi": "^11.2.2",

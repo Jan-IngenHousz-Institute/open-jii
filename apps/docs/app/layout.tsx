@@ -3,6 +3,9 @@ import { RootProvider } from "fumadocs-ui/provider/next";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { inter } from "@repo/theme/fonts/inter";
+import { jetbrainsMono } from "@repo/theme/fonts/jetbrains-mono";
+
 import "./global.css";
 
 export const metadata: Metadata = {
@@ -31,8 +34,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className="flex min-h-screen flex-col">
+    <html
+      lang="en"
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="flex min-h-screen flex-col font-sans">
         <RootProvider search={{ options: { type: "static" } }}>{children}</RootProvider>
       </body>
     </html>
