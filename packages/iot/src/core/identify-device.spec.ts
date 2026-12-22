@@ -391,6 +391,43 @@ describe("identifyDevice with recogniseAmbyte", () => {
     expect(transport.sent).not.toContain("identity\r\n");
   });
 
+  it.each([
+    {
+      family: "multispeq",
+      connector: MultispeqDriver,
+      replies: { [HELLO]: "MultispeQ Ready\n", "device_info\r\n": MULTISPEQ_DEVICE_INFO },
+    },
+    {
+      family: "minipar",
+      connector: MiniParDriver,
+      replies: {
+        [HELLO]: "MiniPAR,1.1,1.04",
+        "hello\n": "MiniPAR,1.1,1.04\n",
+        "get_name\n": "NoName\n",
+      },
+    },
+    {
+      family: "ambit",
+      connector: AmbitDriver,
+      replies: { [HELLO]: "NEW Name Here Ready\n", "hello\n": "NEW Name Here Ready\n" },
+    },
+  ])("still recognises $family by its own hello", async ({ family, connector, replies }) => {
+    const answers: Partial<Record<string, string>> = replies;
+    const transport = createMockTransport((payload, reply) => {
+      const answer = answers[payload];
+      if (answer !== undefined) reply(answer);
+    });
+
+    const identified = await identifyDevice(transport, {
+      probeTimeoutMs: 50,
+      recogniseAmbyte: true,
+    });
+
+    expect(identified.family).toBe(family);
+    expect(identified.connector).toBeInstanceOf(connector);
+    expect(identified.info.commandsOnly).toBeUndefined();
+  });
+
   it("keeps a JSON line naming Ambyte on the generic path, limited to commands", async () => {
     const transport = createMockTransport((payload, reply) => {
       if (payload === HELLO) reply('{"device":"AmByte","name":"Bench"}\n');
