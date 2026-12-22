@@ -2,9 +2,12 @@ import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/u
 import { createCalibrationDefinitionDetail } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor } from "@/test/test-utils";
+import { renderHook as renderHookWithoutProviders } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { QueryProvider } from "~/providers/QueryProvider";
 
 import { contract } from "@repo/api/contract";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { useUpdateCalibrationDefinition } from "./useUpdateCalibrationDefinition";
 
@@ -58,5 +61,23 @@ describe("useUpdateCalibrationDefinition", () => {
     await waitFor(() => {
       expect(result.current.isError).toBe(true);
     });
+  });
+
+  // Every caller toasts the refusal itself; the app-wide toast would say it a second time.
+  it("leaves a refused edit to its caller rather than the app-wide error toast", async () => {
+    server.mount(contract.iot.updateCalibrationDefinition, {
+      status: 400,
+      body: { code: "BAD_REQUEST", status: 400, message: "Released calibrations are frozen" },
+    });
+
+    const { result } = renderHookWithoutProviders(
+      () => useUpdateCalibrationDefinition(DEFINITION_ID),
+      { wrapper: QueryProvider },
+    );
+
+    await expect(
+      result.current.mutateAsync({ definitionId: DEFINITION_ID, name: "Renamed" }),
+    ).rejects.toThrow();
+    expect(toast).not.toHaveBeenCalled();
   });
 });
