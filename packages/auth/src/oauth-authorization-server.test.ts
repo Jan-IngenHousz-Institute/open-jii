@@ -23,7 +23,13 @@ import {
 } from "@repo/database";
 import { API_READ, API_WRITE, API_POLICY } from "@repo/mcp/tool-registry";
 
-import { agentWritesEnabled, defaultOAuthScopes, mcpResource, MCP_SCOPES } from "./mcp.ts";
+import {
+  agentWritesEnabled,
+  defaultOAuthScopes,
+  localAppMetadata,
+  mcpResource,
+  MCP_SCOPES,
+} from "./mcp.ts";
 import type { OAuthApprovalWrite } from "./oauth-approval-write.ts";
 import { readOAuthApprovalWrite } from "./oauth-approval-write.ts";
 import { removeAuthorizationCodes } from "./oauth-consent-storage.ts";
@@ -40,7 +46,12 @@ const serverPool = vi.hoisted(() => {
 // Metadata documents by client ID, in place of the HTTPS fetch.
 const documents = vi.hoisted(() => new Map<string, object>());
 vi.mock("@better-auth/cimd/node", () => ({
-  fetchClientMetadataResource: (url: string) => Promise.resolve(Response.json(documents.get(url))),
+  fetchClientMetadataResource: (url: string, init?: RequestInit) =>
+    Promise.resolve(
+      new Headers(init?.headers).has("User-Agent")
+        ? Response.json(documents.get(url))
+        : new Response(null, { status: 403 }),
+    ),
 }));
 
 const basePath = auth.options.basePath;
@@ -599,6 +610,24 @@ describe("OAuth authorization server over HTTP", () => {
       expect(JSON.parse(issued.text)).toMatchObject({ scope: offered.join(" ") });
     },
   );
+
+  it("accepts openJII's own metadata for apps on the user's computer", async () => {
+    const { cookie } = await signIn();
+    // The provider accepts only a public HTTPS address as a client ID.
+    const clientId = `https://api.example.org/${randomUUID()}.json`;
+    documents.set(clientId, { ...localAppMetadata, client_id: clientId });
+    for (const callback of [
+      "http://localhost:8787/callback",
+      "http://127.0.0.1:8989/oauth/callback",
+      "http://127.0.0.1:1456/mcp/oauth/callback",
+      "http://127.0.0.1:33418/",
+    ]) {
+      const page = await consentPage(clientId, cookie, scopes.join(" "), {
+        redirect_uri: callback,
+      });
+      expect(page.searchParams.get("redirect_uri")).toBe(callback);
+    }
+  });
 
   it("offers changes to an app stored before it could ask for them", async () => {
     useIssuer(true);

@@ -69,6 +69,27 @@ Name the server `openjii`. Choose **Global → Copilot Global** to use it across
 your workspaces. Review the [server trust request](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
 and follow the sign-in prompt.
 
+### Another app
+
+Add `https://api.openjii.org/mcp` as an HTTP server. An app that publishes its
+own client metadata document needs nothing else.
+
+Some apps ask you for a client metadata URL. If the app runs on your computer,
+use this one.
+
+```text
+https://api.openjii.org/.well-known/oauth-local-app.json
+```
+
+The setting is `oauth.clientMetadataUrl` in OpenClaw,
+`authentication.client_metadata_url` in OpenHands, `client_metadata_url` in the
+MCP Python SDK that LangChain uses and `clientMetadataUrl` in the JavaScript SDK.
+The app must return to `localhost` or `127.0.0.1` on any port, with the path `/`,
+`/callback`, `/oauth/callback` or `/mcp/oauth/callback`. The approval page names
+it **AI app on your computer**, so approve only a connection you just started.
+
+An app that supports only dynamic client registration can't connect.
+
 ## Approve basic reads
 
 Sign in to openJII in your browser. Check the account, app and return address.

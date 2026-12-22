@@ -252,7 +252,12 @@ export const auth = betterAuth({
       endpoints: { ...provider.endpoints, getOAuthConsents },
     },
     cimd({
-      fetchClientMetadataResource,
+      // Firewalls, ours included, refuse a request without a User-Agent.
+      fetchClientMetadataResource: (input, init) => {
+        const headers = new Headers(init?.headers);
+        headers.set("User-Agent", "openJII");
+        return fetchClientMetadataResource(input, { ...init, headers });
+      },
       metadataProfile: "mcp-2026-07-28",
     }),
     lastLoginMethod({

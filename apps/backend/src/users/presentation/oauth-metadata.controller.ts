@@ -1,8 +1,8 @@
-import { Controller, Get, Res } from "@nestjs/common";
+import { Controller, Get, Header, Res } from "@nestjs/common";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 import type { Response } from "express";
 
-import { mcpIssuer } from "@repo/auth/mcp";
+import { localAppMetadata, mcpIssuer } from "@repo/auth/mcp";
 import {
   oauthAuthorizationServerMetadata,
   oauthOpenIdConfigurationMetadata,
@@ -22,6 +22,12 @@ export class OAuthMetadataController {
   @Get(`openid-configuration${issuerPath}`)
   openIdConfigurationMetadata(@Res() response: Response) {
     return this.send(oauthOpenIdConfigurationMetadata, "openid-configuration", response);
+  }
+
+  @Get("oauth-local-app.json")
+  @Header("Cache-Control", "public, max-age=3600")
+  localAppMetadata() {
+    return localAppMetadata;
   }
 
   private async send(

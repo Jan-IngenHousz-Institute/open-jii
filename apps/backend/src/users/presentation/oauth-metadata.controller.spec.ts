@@ -4,7 +4,7 @@ import request from "supertest";
 import type { App } from "supertest/types";
 import { z } from "zod";
 
-import { mcpIssuer } from "@repo/auth/mcp";
+import { localAppMetadata, mcpIssuer } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 
 import { TestHarness } from "../../test/test-harness";
@@ -50,6 +50,18 @@ describe("OAuth metadata", () => {
       expect(alternate.text).toBe(expected.text);
     },
   );
+});
+
+describe("Local app metadata", () => {
+  it("is served at the address it names", async () => {
+    const { pathname } = new URL(localAppMetadata.client_id);
+    const response = await testApp
+      .get(pathname)
+      .withoutAuth()
+      .expect(200)
+      .expect("Content-Type", /^application\/json/);
+    expect(response.body).toEqual(localAppMetadata);
+  });
 });
 
 describe("OAuth discovery documents", () => {
