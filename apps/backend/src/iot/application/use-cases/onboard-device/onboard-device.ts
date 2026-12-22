@@ -126,8 +126,7 @@ export class OnboardDeviceUseCase {
   /**
    * Every refusal onboarding makes before it binds anything, apart from the device's own
    * credentials: a phone, the caller's right to bind each target, and their access to every
-   * live binding. A caller that issues credentials first can be refused here while the old ones
-   * still work. Resolves to the device's family and the live bindings the caller can see.
+   * live binding. Resolves to the device's family and the live bindings the caller can see.
    */
   async checkOnboarding(
     device: IotDeviceDto,
