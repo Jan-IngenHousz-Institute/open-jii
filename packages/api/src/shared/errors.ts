@@ -27,6 +27,35 @@ export const zSerialInOtherOrganizationDetails = z.object({
   serialNumber: z.string(),
 });
 
+/** The values of a `FAMILY_TAKES_NO_SETTINGS_IMAGE` refusal: the product a family is sold as. */
+export const zFamilyTakesNoSettingsImageDetails = z.object({
+  productName: z.string(),
+});
+
+/** The values of a `TIMEZONE_NOT_IN_FIRMWARE` refusal: the zone the unit's zone table lacks. */
+export const zTimezoneNotInFirmwareDetails = z.object({
+  timezone: z.string(),
+});
+
+/** The values of a `DEVICE_NAME_UNFIT_FOR_UNIT` refusal: the longest name the unit keeps. */
+export const zDeviceNameUnfitForUnitDetails = z.object({
+  maxLength: z.number().int().positive(),
+});
+
+/** A `CANNOT_CONTRIBUTE_TO_EXPERIMENT` refusal names nothing, since the caller may not see the experiment. */
+export const zCannotContributeToExperimentDetails = z.object({});
+
+/** The values of an `EXPERIMENT_ARCHIVED` refusal, sent only to a caller who may contribute to it. */
+export const zExperimentArchivedDetails = z.object({
+  experimentName: z.string(),
+});
+
+/** A `DEVICE_SERVES_HIDDEN_EXPERIMENTS` refusal names none of the experiments the caller cannot see. */
+export const zDeviceServesHiddenExperimentsDetails = z.object({});
+
+/** A `DEVICE_RETIRED` refusal carries no values. */
+export const zDeviceRetiredDetails = z.object({});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -39,6 +68,13 @@ export const REASON_CODES = {
   FAMILY_NEVER_CONNECTS: zFamilyNeverConnectsDetails,
   DEVICE_HAS_CALIBRATION_RUNS: zDeviceHasCalibrationRunsDetails,
   SERIAL_IN_OTHER_ORGANIZATION: zSerialInOtherOrganizationDetails,
+  FAMILY_TAKES_NO_SETTINGS_IMAGE: zFamilyTakesNoSettingsImageDetails,
+  TIMEZONE_NOT_IN_FIRMWARE: zTimezoneNotInFirmwareDetails,
+  DEVICE_NAME_UNFIT_FOR_UNIT: zDeviceNameUnfitForUnitDetails,
+  CANNOT_CONTRIBUTE_TO_EXPERIMENT: zCannotContributeToExperimentDetails,
+  EXPERIMENT_ARCHIVED: zExperimentArchivedDetails,
+  DEVICE_SERVES_HIDDEN_EXPERIMENTS: zDeviceServesHiddenExperimentsDetails,
+  DEVICE_RETIRED: zDeviceRetiredDetails,
 } satisfies Record<string, z.ZodObject>;
 
 /**

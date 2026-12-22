@@ -3,10 +3,17 @@ import { describe, expect, it } from "vitest";
 import {
   REASON_CODES,
   isReasonCode,
+  zCannotContributeToExperimentDetails,
   zDeviceHasCalibrationRunsDetails,
+  zDeviceNameUnfitForUnitDetails,
+  zDeviceRetiredDetails,
+  zDeviceServesHiddenExperimentsDetails,
+  zExperimentArchivedDetails,
   zFamilyNeverConnectsDetails,
+  zFamilyTakesNoSettingsImageDetails,
   zReasonRefusal,
   zSerialInOtherOrganizationDetails,
+  zTimezoneNotInFirmwareDetails,
   zUnitMismatchDetails,
 } from "./errors.ts";
 
@@ -25,6 +32,43 @@ describe("REASON_CODES", () => {
 
   it("lists SERIAL_IN_OTHER_ORGANIZATION with its values schema", () => {
     expect(REASON_CODES.SERIAL_IN_OTHER_ORGANIZATION).toBe(zSerialInOtherOrganizationDetails);
+  });
+
+  it("lists the settings image refusals with their values schemas", () => {
+    expect(REASON_CODES.FAMILY_TAKES_NO_SETTINGS_IMAGE).toBe(zFamilyTakesNoSettingsImageDetails);
+    expect(REASON_CODES.TIMEZONE_NOT_IN_FIRMWARE).toBe(zTimezoneNotInFirmwareDetails);
+    expect(REASON_CODES.DEVICE_NAME_UNFIT_FOR_UNIT).toBe(zDeviceNameUnfitForUnitDetails);
+    expect(REASON_CODES.DEVICE_RETIRED).toBe(zDeviceRetiredDetails);
+  });
+
+  it("lists the onboarding refusals with their values schemas", () => {
+    expect(REASON_CODES.CANNOT_CONTRIBUTE_TO_EXPERIMENT).toBe(zCannotContributeToExperimentDetails);
+    expect(REASON_CODES.EXPERIMENT_ARCHIVED).toBe(zExperimentArchivedDetails);
+    expect(REASON_CODES.DEVICE_SERVES_HIDDEN_EXPERIMENTS).toBe(
+      zDeviceServesHiddenExperimentsDetails,
+    );
+  });
+});
+
+describe("zCannotContributeToExperimentDetails", () => {
+  it("drops the experiment's name, which the caller may not see", () => {
+    expect(zCannotContributeToExperimentDetails.parse({ experimentName: "Private trial" })).toEqual(
+      {},
+    );
+  });
+});
+
+describe("zDeviceServesHiddenExperimentsDetails", () => {
+  it("drops the hidden experiments' ids", () => {
+    expect(zDeviceServesHiddenExperimentsDetails.parse({ experimentIds: ["e-1"] })).toEqual({});
+  });
+});
+
+describe("zTimezoneNotInFirmwareDetails", () => {
+  it("keeps the refused zone and drops any other field", () => {
+    expect(
+      zTimezoneNotInFirmwareDetails.parse({ timezone: "Mars/Olympus_Mons", deviceId: "d-1" }),
+    ).toEqual({ timezone: "Mars/Olympus_Mons" });
   });
 });
 
