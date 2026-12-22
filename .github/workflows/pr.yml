@@ -552,6 +552,22 @@ jobs:
           macro-sb-test-key: ${{ secrets.MACRO_SB_TEST_KEY }}
           skip-coverage: ${{ github.actor == 'dependabot[bot]' }}
 
+      # The ordinary shards cover the default, read-only setting. Repeat just
+      # the flag-sensitive suites once, preserving the original coverage files.
+      - name: Test MCP with agent writes enabled
+        if: matrix.task == 'test' && contains(matrix.filters, 'backend') && (matrix.shard == '' || startsWith(matrix.shard, '1/'))
+        working-directory: apps/backend
+        shell: bash
+        env:
+          AGENT_WRITES_ENABLED: "true"
+        run: |
+          trap 'pnpm run test:teardown' EXIT
+          pnpm run test:setup
+          pnpm exec vitest run --no-coverage \
+            src/common/modules/mcp/services/auth/api-grant.spec.ts \
+            src/common/modules/mcp/services/catalogue/api-parity.integration.spec.ts \
+            src/common/modules/mcp/services/dispatch/conditional-writes.spec.ts
+
       - name: Save coverage artifacts for main branch upload
         if: matrix.task == 'test'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
