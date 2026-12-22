@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 
+import { SignedInUserThrottlerGuard } from "../common/guards/signed-in-user-throttler.guard";
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
 import { AwsAdapter } from "../common/modules/aws/aws.adapter";
@@ -15,6 +16,7 @@ import { ExperimentModule } from "../experiments/experiment.module";
 import { NotificationModule } from "../notifications/notification.module";
 import { SharingModule } from "../sharing/sharing.module";
 import { WorkbookModule } from "../workbooks/workbook.module";
+import { AmbyteSettingsImage } from "./application/services/ambyte-settings-image";
 import { CalibrationRunNotifier } from "./application/services/calibration-run-notifier";
 import { DeviceDataSourceService } from "./application/services/device-data-source.service";
 import { ReadableDeviceExperimentsService } from "./application/services/readable-device-experiments.service";
@@ -51,6 +53,7 @@ import { GetIotFleetMonitoringUseCase } from "./application/use-cases/get-iot-fl
 import { GetIotUploadUrlUseCase } from "./application/use-cases/get-upload-url/get-upload-url";
 import { IssueIotCredentialsUseCase } from "./application/use-cases/issue-iot-credentials/issue-iot-credentials";
 import { IssueIotDeviceGroupCredentialsUseCase } from "./application/use-cases/issue-iot-device-group-credentials/issue-iot-device-group-credentials";
+import { IssueIotSettingsImageUseCase } from "./application/use-cases/issue-iot-settings-image/issue-iot-settings-image";
 import { ListCalibrationDefinitionsUseCase } from "./application/use-cases/list-calibration-definitions/list-calibration-definitions";
 import { ListDeviceCalibrationRunsUseCase } from "./application/use-cases/list-device-calibration-runs/list-device-calibration-runs";
 import { ListDeviceCalibrationsUseCase } from "./application/use-cases/list-device-calibrations/list-device-calibrations";
@@ -97,6 +100,7 @@ import { IotCalibrationController } from "./presentation/iot-calibration.control
 import { IotDeviceGroupController } from "./presentation/iot-device-group.controller";
 import { IotDeviceController } from "./presentation/iot-device.controller";
 import { IotFirmwareController } from "./presentation/iot-firmware.controller";
+import { IotSettingsImageController } from "./presentation/iot-settings-image.controller";
 import { IotController } from "./presentation/iot.controller";
 
 @Module({
@@ -114,6 +118,7 @@ import { IotController } from "./presentation/iot.controller";
   controllers: [
     IotController,
     IotDeviceController,
+    IotSettingsImageController,
     IotDeviceGroupController,
     ExperimentDeviceController,
     IotFirmwareController,
@@ -150,6 +155,7 @@ import { IotController } from "./presentation/iot.controller";
     ReinstateIotDeviceUseCase,
     RotateIotCredentialsUseCase,
     OnboardDeviceUseCase,
+    IssueIotSettingsImageUseCase,
     OnboardIotDeviceGroupUseCase,
     ListIotFirmwareReleasesUseCase,
     GetIotDeviceFirmwareHistoryUseCase,
@@ -184,6 +190,7 @@ import { IotController } from "./presentation/iot.controller";
     ListDeviceCalibrationsUseCase,
     ReportDeviceCalibrationWriteUseCase,
     CalibrationRunNotifier,
+    AmbyteSettingsImage,
     DeviceDataSourceService,
     ReadableDeviceExperimentsService,
     IotDeviceRepository,
@@ -191,6 +198,7 @@ import { IotController } from "./presentation/iot.controller";
     ExperimentDeviceRepository,
     IotCalibrationDefinitionRepository,
     IotCalibrationRunRepository,
+    SignedInUserThrottlerGuard,
     {
       provide: AWS_PORT,
       useExisting: AwsAdapter,

@@ -62,6 +62,11 @@ const DEVICE_FIRMWARE = "1";
 const TOPIC_SENSOR_VERSION = "v1.0";
 const BROKER_PORT = 8883;
 
+// The firmware keeps the name in a 64-byte buffer, and the flash GUI keeps quotes and
+// backslashes out because the console reads the name back as a quoted argument.
+const MAX_NAME_LENGTH = 63;
+const WRITABLE_NAME = /^[\x20\x21\x23-\x5b\x5d-\x7e]+$/;
+
 /**
  * The settings image the Ambyte reads its identity, certificate, broker settings, Wi-Fi network
  * and clock seed from at boot, written exactly as the Ambyte flash GUI's `nvs_builder.py` writes
@@ -74,8 +79,14 @@ export class AmbyteSettingsImage {
   /** The firmware reads one network, so the image holds the first one it is given. */
   readonly networkCapacity = 1;
 
+  readonly maxNameLength = MAX_NAME_LENGTH;
+
   holdsTimezone(timezone: string): boolean {
     return AMBYTE_ZONES.has(timezone);
+  }
+
+  holdsDeviceName(name: string): boolean {
+    return name.length <= MAX_NAME_LENGTH && WRITABLE_NAME.test(name);
   }
 
   build(settings: AmbyteSettings): Buffer {
