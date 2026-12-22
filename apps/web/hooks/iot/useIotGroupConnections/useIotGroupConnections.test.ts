@@ -673,10 +673,14 @@ describe("useIotGroupConnections", () => {
     expect(result.current.units[0]?.state).toEqual({ kind: "failed", reason: "openFailed" });
   });
 
-  it("closes a port still waiting for its unit to start when the page goes", async () => {
+  it("closes a port still waiting for its unit to start when the page goes, and logs no failure", async () => {
     const silent = plugSilent();
     const restart = later<unknown>();
     wireSilent(silent, () => restart.promise);
+    silent.adapter.disconnect.mockImplementation(() => {
+      silent.adapter.isConnected.mockReturnValue(false);
+      return Promise.resolve();
+    });
 
     const { result, unmount } = renderHook(() => useIotGroupConnections(WITH_AMBYTE));
     act(() => {
@@ -688,6 +692,11 @@ describe("useIotGroupConnections", () => {
     unmount();
 
     expect(silent.adapter.disconnect).toHaveBeenCalled();
+
     restart.settle(assumedAmbyte(ambyteConsole()));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(silent.adapter.isConnected).toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
   });
 });

@@ -295,6 +295,11 @@ export function useIotGroupConnections({ waitsForAmbyte }: BenchGroupOptions) {
         updateUnit(unit.id, state);
         return state;
       } catch (error) {
+        // Leaving the page closes the ports still identifying, which is no failure.
+        if (isUnmountedRef.current) {
+          return { kind: "closed" };
+        }
+
         console.error("Bench unit failed to open:", error);
         await adapter?.disconnect().catch(() => undefined);
         const state: BenchUnitState = {
