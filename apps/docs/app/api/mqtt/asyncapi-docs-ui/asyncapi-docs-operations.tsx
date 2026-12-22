@@ -21,7 +21,7 @@ export default function AsyncApiDocsOperations({ channels }: AsyncApiDocsOperati
               </span>
             )}
             {channel.publish && (
-              <span className="rounded bg-red-500/10 px-2 py-0.5 text-xs font-semibold text-red-600 dark:text-red-400">
+              <span className="bg-destructive/10 text-destructive rounded px-2 py-0.5 text-xs font-semibold">
                 PUBLISH
               </span>
             )}
