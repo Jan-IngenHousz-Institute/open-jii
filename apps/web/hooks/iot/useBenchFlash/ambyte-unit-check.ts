@@ -14,8 +14,9 @@ export type AmbyteClockOutcome =
   | { outcome: "unreachable" };
 
 /**
- * Firmware 1a7d35d reports joining Wi-Fi only outside its console contract and never reports
- * reaching the broker, so the connection is not checked.
+ * The firmware says whether it joined Wi-Fi only through `status`, outside console contract v1
+ * (usb-maintenance.md, "Reboot and verify"), and never whether it reached the broker, so the
+ * connection is not checked.
  */
 export type AmbyteConnectionCheck = "notChecked";
 
