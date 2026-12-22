@@ -164,14 +164,14 @@ describe("AmbyteDriver", () => {
     const transport = consoleUnit({
       "rtc set 1798000000": consoleReply(
         "rtc set 1798000000",
-        "RTC set; RTC: 2026-12-22 08:26:40 (1798000000)\r\r\n",
+        "RTC set; RTC: 2026-12-23 04:26:40 (1798000000)\r\r\n",
       ),
     });
     const driver = await connected(transport);
 
     const reading = await driver.setClock(1_798_000_000);
 
-    expect(reading).toEqual({ epochSeconds: 1_798_000_000, utc: "2026-12-22 08:26:40" });
+    expect(reading).toEqual({ epochSeconds: 1_798_000_000, utc: "2026-12-23 04:26:40" });
     expect(sentPayloads(transport)).toContain("rtc set 1798000000\r\n");
   });
 
