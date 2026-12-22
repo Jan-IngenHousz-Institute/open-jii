@@ -1,6 +1,6 @@
 ---
 title: "Calibration"
-description: "Calibrate a device at the bench, review and approve the fit, write the coefficients to the device, and see what is in force."
+description: "Calibrate a device at the bench or from the phone, review and approve the fit, write the coefficients to the device, and see what is in force."
 ---
 
 {/* verified: code@51111b3da 2026-10-12 */}
@@ -8,9 +8,11 @@ description: "Calibrate a device at the bench, review and approve the fit, write
 Calibration in openJII is done at a bench: the device is connected to your
 computer, the browser runs a calibration procedure against it and any reference
 instruments, a script fits coefficients from the readings, and you decide whether
-to apply them. Completed captures are kept on the device's record, so you can see
-which coefficients are in force and where they came from. Stopping a capture before
-it finishes leaves no run on record.
+to apply them. A calibration whose only instrument is the device itself can also
+run from the openJII app on an Android phone, as
+[Calibrate from the phone](#calibrate-from-the-phone) describes. Completed captures
+are kept on the device's record, so you can see which coefficients are in force and
+where they came from. Stopping a capture before it finishes leaves no run on record.
 
 <Callout type="info">
   Calibration is currently in internal testing and available only to accounts with calibration
@@ -31,6 +33,7 @@ it finishes leaves no run on record.
   | Calibrate the device at the bench                   | **Can edit**, and you can see the calibration procedure |
   | Approve or reject a session                         | **Can edit**                                            |
   | Write approved coefficients to the device           | **Can edit**, and you can see the calibration procedure |
+  | Calibrate the device from the phone                 | **Can edit**, and you can see the calibration procedure |
 
   Owners and Admins of the organization that holds the device have **Can edit**
   on it, and anyone with **Can edit** can give it to you on the device's
@@ -209,9 +212,65 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    device. Started from a procedure's page, it also links to the device's
    **Calibration** tab, where the run is kept.
 
-Only MiniPAR and Ambit coefficients can be written to the device. For every
-other family, including MultispeQ, the write step says the calibration is
-approved on record only.
+MiniPAR and Ambit coefficients, and a MultispeQ's SPAD calibration, can be
+written to the device. For every other family or calibration, the write step says
+the calibration is approved on record only.
+
+## Calibrate from the phone
+
+The openJII app calibrates a registered device from its row in **Devices**, with
+no computer. The phone is the whole bench, so it runs only calibrations whose one
+instrument is the device under test, such as the MiniPAR manual bench calibrations
+and the [MultispeQ SPAD calibration](/guide/devices-protocols/multispeq#calibrate-spad-with-the-chlorophyll-cards).
+A calibration that drives a lamp or reads a reference instrument runs on the web
+bench. A MiniPAR connects over a USB cable, and a MultispeQ over Bluetooth or a USB
+cable.
+
+openJII records the run and computes its fit, so the phone must be online. The
+device's row says so, and offers nothing, while the phone is offline. It also
+explains, before any run starts, when the device cannot be calibrated from the
+phone: a simulated device, a MultispeQ on a USB cable whose four address bytes fit
+more than one registered MultispeQ (connect it over Bluetooth instead), or a device
+you do not have **Can edit** on. Whoever registered the device, or an owner or
+admin of its organization, can give you **Can edit**.
+
+1. Open **Devices**, connect the device and wait for its row to show
+   **Calibrate**. Select it.
+2. Pick a calibration. The list holds the released calibrations for the device's
+   family, each at the released version whose firmware range holds the firmware
+   the device reports. A calibration released after you installed the app appears
+   here without an app update. A calibration with no released version for that
+   firmware is listed with the reason, and cannot be picked.
+3. Select **Start** and answer what the phone asks, as at the bench: **Continue**,
+   a token to type, a value to **Record**, or **Keep** and **Take it again** for a
+   reading. **I can't do this step** skips a step the procedure marks as optional,
+   and ends the run at any other step. The screen stays on during the run. **Stop**,
+   or closing the screen, ends the run, and a stopped run is not a calibration.
+4. Review the fit. Each block shows its coefficients next to the ones in force now,
+   and the quality verdict where the script gives one. Select **Approve and write**,
+   or **Reject** to keep the run on record with nothing applied.
+5. Confirm the device. The phone names the device and the serial it is registered
+   as, and the serial the connected device reports. A device that reports another
+   serial cannot be written: connect the right one. Select **Write**, or **Not now**
+   to leave the calibration approved on record only.
+6. The phone writes each block and reads it back. Where the procedure has a check
+   after the write, the phone runs it once the write is on record.
+
+Only a run whose every block was written and verified reads as done. A write
+verified only in part says to run the calibration again before you trust the
+device. A device that disconnects during a run ends the run, and nothing is
+recorded for a capture that did not finish. If the phone wrote the coefficients but
+could not record the write, **Record the write again** records it without writing
+again. openJII's refusals, such as a device that reports another serial or firmware
+no released version covers, are explained in the app's language, English or Dutch.
+
+**Calibration history**, below the list, shows the calibration in force on the
+device, with when each block reached it, and every run, newest first. Select a run
+to read its report: the calibration and version it ran, the firmware, who ran and
+reviewed it, its readings and fit, and every write with the serial the device
+reported.
+
+{/* MEDIA: SHOT (Android phone with a MiniPAR on USB and an account with calibration switched on) the Devices row with Calibrate, the calibrate sheet, and the write confirmation. */}
 
 ## What is in force
 
