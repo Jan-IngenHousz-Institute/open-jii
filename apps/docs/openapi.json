@@ -35409,6 +35409,8 @@
                                 "ALREADY_ON_RELEASE",
                                 "RELEASE_OLDER_THAN_UNIT",
                                 "NO_RELEASE_PICKED",
+                                "RELEASES_NOT_READ",
+                                "UNIT_NOT_CONNECTED",
                                 "FLASH_NOT_RECORDED",
                                 "FLASH_RESULT_NOT_RECORDED"
                               ]
@@ -35577,6 +35579,8 @@
                           "ALREADY_ON_RELEASE",
                           "RELEASE_OLDER_THAN_UNIT",
                           "NO_RELEASE_PICKED",
+                          "RELEASES_NOT_READ",
+                          "UNIT_NOT_CONNECTED",
                           "FLASH_NOT_RECORDED",
                           "FLASH_RESULT_NOT_RECORDED"
                         ]
@@ -35696,6 +35700,8 @@
                                 "ALREADY_ON_RELEASE",
                                 "RELEASE_OLDER_THAN_UNIT",
                                 "NO_RELEASE_PICKED",
+                                "RELEASES_NOT_READ",
+                                "UNIT_NOT_CONNECTED",
                                 "FLASH_NOT_RECORDED",
                                 "FLASH_RESULT_NOT_RECORDED"
                               ]
@@ -35938,6 +35944,8 @@
                                           "ALREADY_ON_RELEASE",
                                           "RELEASE_OLDER_THAN_UNIT",
                                           "NO_RELEASE_PICKED",
+                                          "RELEASES_NOT_READ",
+                                          "UNIT_NOT_CONNECTED",
                                           "FLASH_NOT_RECORDED",
                                           "FLASH_RESULT_NOT_RECORDED"
                                         ]
