@@ -204,20 +204,21 @@ interface DeclaredPortIdentity {
 /**
  * An instrument the bench does not know, which names itself only at its own baud rate, to a whole
  * identity line framed by its own line ending. At any other rate it answers an error line, so the
- * built-in probes give up on it at once.
+ * built-in probes give up on it at once. Their bytes still reach its input, garbled on a real
+ * instrument, so the raw-REPL byte the last probe sends without a line ending leaves a partial line.
  */
 export function declaredPort(identity: DeclaredPortIdentity): FakePort {
   const ending = DECLARED_LINE_ENDINGS[identity.lineEnding];
   let pending = "";
 
   return scriptedPort((payload, settings) => {
-    if (settings.baudRate !== identity.baudRate) {
-      return "ERR\r\n";
-    }
-
     pending += payload;
     const lines = pending.split(ending);
     pending = lines.pop() ?? "";
+
+    if (settings.baudRate !== identity.baudRate) {
+      return "ERR\r\n";
+    }
 
     const isAskedToIdentify = lines.includes(identity.identityCommand);
     return isAskedToIdentify ? `${identity.identityText},SN0001,1.0\r\n` : undefined;
