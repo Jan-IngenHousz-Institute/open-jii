@@ -229,20 +229,53 @@ describe("VisualizationLayout autosave", () => {
     await waitFor(() => expect(update.called).toBe(true));
   });
 
-  it("keeps an unsaved description and the dialog through a failed delete, then navigates on retry", async () => {
+  function renderCreatorEditor() {
     vi.mocked(useSession).mockReturnValue({
       data: createSession({ user: { id: "user-1" } }),
       isPending: false,
     } as never);
     mountEndpoints(getChartTypeDef("line"), { isAdmin: true });
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    const { router } = renderEditor();
+
+    async function openDeleteDialog() {
+      const menu = await screen.findByRole("button", { name: "ui.actions.title" });
+      await act(async () => {
+        fireEvent.keyDown(menu, { key: "Enter" });
+        // Flush the dropdown's deferred focus change before selecting Delete.
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      await user.click(await screen.findByText("workspace.detailsSidebar.deleteVisualization"));
+      return screen.findByRole("button", { name: "workspace.detailsSidebar.deleteConfirm" });
+    }
+
+    return { user, router, openDeleteDialog };
+  }
+
+  it("returns to the experiment when another editor already deleted the chart", async () => {
+    const { router, openDeleteDialog } = renderCreatorEditor();
+    const deletion = server.mount(contract.experiments.deleteExperimentVisualization, {
+      status: 404,
+    });
+    const confirm = await openDeleteDialog();
+    await act(async () => {
+      fireEvent.click(confirm);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await waitFor(() => expect(confirm).not.toBeInTheDocument());
+    expect(deletion.called).toBe(true);
+    expect(router.push).toHaveBeenCalledWith("/en-US/platform/experiments/exp-1");
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps an unsaved description and the dialog through a failed delete, then navigates on retry", async () => {
+    const { user, router, openDeleteDialog } = renderCreatorEditor();
     server.mount(contract.experiments.updateExperimentVisualization, { status: 500 });
     const held = Promise.withResolvers<void>();
     const deletion = server.mount(contract.experiments.deleteExperimentVisualization, {
       status: 500,
       unblock: held.promise,
     });
-    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
-    const { router } = renderEditor();
     const description = await screen.findByRole("textbox", {
       name: "workspace.layout.descriptionTitle",
     });
@@ -251,16 +284,7 @@ describe("VisualizationLayout autosave", () => {
     await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_WINDOW_MS));
     await screen.findByText("autosave.failed");
 
-    const menu = screen.getByRole("button", { name: "ui.actions.title" });
-    await act(async () => {
-      fireEvent.keyDown(menu, { key: "Enter" });
-      // Flush the dropdown's deferred focus change before selecting Delete.
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    await user.click(await screen.findByText("workspace.detailsSidebar.deleteVisualization"));
-    const confirm = await screen.findByRole("button", {
-      name: "workspace.detailsSidebar.deleteConfirm",
-    });
+    const confirm = await openDeleteDialog();
     await user.click(confirm);
     try {
       await waitFor(() => expect(deletion.called).toBe(true));

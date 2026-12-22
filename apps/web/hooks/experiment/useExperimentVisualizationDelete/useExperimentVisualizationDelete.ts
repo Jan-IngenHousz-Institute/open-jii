@@ -20,6 +20,7 @@ type ListRows = { id: string }[];
 interface ExperimentVisualizationDeleteProps {
   experimentId: string;
   onSuccess?: () => void;
+  onNotFound?: () => void;
 }
 
 function beginLinkDelete(client: QueryClient, experimentId: string, id: string) {
@@ -69,6 +70,7 @@ export const useExperimentVisualizationDelete = (props: ExperimentVisualizationD
         // Keep it out of every list even if the follow-up refresh fails.
         if (getOpenAPIError(error)?.status === 404) {
           context?.finishDelete(true);
+          props.onNotFound?.();
           return;
         }
         for (const [queryKey, list] of context?.previousLists ?? []) {

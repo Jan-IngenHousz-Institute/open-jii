@@ -58,12 +58,14 @@ export function VisualizationSettingsMenu({
   const [isExportOpen, setIsExportOpen] = useState(false);
   const actionsTrigger = useRef<HTMLButtonElement>(null);
 
+  const leaveEditor = () => {
+    setIsDeleteOpen(false);
+    router.push(`/${locale}/platform/experiments/${experimentId}`);
+  };
   const { mutate: deleteVisualization, isPending: isDeleting } = useExperimentVisualizationDelete({
     experimentId,
-    onSuccess: () => {
-      setIsDeleteOpen(false);
-      router.push(`/${locale}/platform/experiments/${experimentId}`);
-    },
+    onSuccess: leaveEditor,
+    onNotFound: leaveEditor,
   });
 
   const handleClear = () => {
