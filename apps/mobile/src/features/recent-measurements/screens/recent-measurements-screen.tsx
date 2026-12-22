@@ -28,6 +28,7 @@ import { groupMeasurementsByDay } from "~/features/recent-measurements/utils/gro
 import type { MeasurementRunEntry } from "~/features/recent-measurements/utils/group-measurements-by-run";
 import { groupMeasurementsByRun } from "~/features/recent-measurements/utils/group-measurements-by-run";
 import { groupMeasurementsByStatus } from "~/features/recent-measurements/utils/group-measurements-by-status";
+import { ReadingsError } from "~/shared/composition/readings-error";
 import type { MeasurementStatus } from "~/shared/db/measurement-status";
 import { useTranslation } from "~/shared/i18n";
 import { luxonLocale } from "~/shared/i18n/luxon-locale";
@@ -58,6 +59,9 @@ export function RecentMeasurementsScreen() {
 
   const {
     measurements,
+    isLoading,
+    isError,
+    retry,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -314,7 +318,21 @@ export function RecentMeasurementsScreen() {
   const keyExtractor = useCallback((row: ListRow) => row.key, []);
   const getItemType = useCallback((row: ListRow) => row.kind, []);
 
-  const listEmpty = useMemo(() => <MeasurementsListEmpty filter={filter} />, [filter]);
+  const listEmpty = useMemo(
+    () => (
+      <MeasurementsListEmpty
+        filter={filter}
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={retry}
+      />
+    ),
+    [filter, isLoading, isError, retry],
+  );
+  const listFooter = useMemo(() => {
+    if (isError && measurements.length > 0) return <ReadingsError onRetry={retry} />;
+    return hasNextPage || isLoading || isError ? null : <BarleyEdge />;
+  }, [isError, isLoading, hasNextPage, measurements.length, retry]);
 
   return (
     <View className="bg-background flex-1">
@@ -332,7 +350,7 @@ export function RecentMeasurementsScreen() {
           contentContainerStyle={FLASHLIST_CONTENT_STYLE}
           ListEmptyComponent={listEmpty}
           ListFooterComponentStyle={{ marginTop: "auto" }}
-          ListFooterComponent={hasNextPage ? null : BarleyEdge}
+          ListFooterComponent={listFooter}
           onEndReached={handleEndReached}
           onEndReachedThreshold={0.5}
           drawDistance={150}

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { readingName } from "~/shared/composition/reading-row";
+import { thinTrace } from "~/shared/measurements/reading-preview";
 import type { ReadingPreview } from "~/shared/measurements/reading-preview";
 
 import { MeasurementItem } from "./measurement-item";
@@ -53,6 +54,19 @@ describe("reading row", () => {
     expect(paths.area.match(/Z/g)).toHaveLength(2);
     expect(tracePaths([0, 0]).stroke).toBe("M1.0 22.0L135.0 22.0");
     expect(tracePaths([null, null]).stroke).toBe("");
+  });
+
+  it("does not draw a long curve through a single missing sample", () => {
+    const lines = (missing: number[]) => {
+      const values = Array.from({ length: 5000 }, (_, i) => (missing.includes(i) ? null : i % 7));
+      const thinned = thinTrace(values);
+      return thinned && tracePaths(thinned).stroke.match(/M/g)?.length;
+    };
+    expect(lines([])).toBe(1);
+    // In the middle of a stretch, on the edge between two, and at both.
+    expect(lines([2500])).toBe(2);
+    expect(lines([238])).toBe(2);
+    expect(lines([237, 238, 2500])).toBe(3);
   });
 
   it("recycles a row across different curves, a zero value, then an older reading", () => {

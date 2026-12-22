@@ -109,7 +109,7 @@
   },
   "readings": {
     "empty": "Nog geen metingen op deze telefoon",
-    "footnote": "Alleen metingen van deze telefoon. Een geüploade meting blijft hier 7 dagen.",
+    "footnote": "Alleen metingen van deze telefoon. Een geüploade meting blijft hier tot 7 dagen na het meten.",
     "state": {
       "failed": "Mislukt",
       "pending": "Wacht",

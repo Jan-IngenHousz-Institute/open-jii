@@ -17,11 +17,10 @@ function JoinOptions() {
   const { t } = useTranslation("home");
   const colors = useThemeColors();
   const { state, isLoading } = useOrganizationOnboardingState();
-  if (!state || isLoading) return null;
 
   return (
     <>
-      {state.kind === "pending" && (
+      {!isLoading && state?.kind === "pending" && (
         <RowItem
           icon={<Compass size={22} color={colors.primary} />}
           title={t("organizations.pendingTitle")}

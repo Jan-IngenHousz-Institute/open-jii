@@ -18,17 +18,31 @@ function fitsClock({ longitude }: Place) {
   return Math.min(hours, 24 - hours) < 3.5;
 }
 
+function readZone() {
+  return {
+    name: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    offset: -new Date().getTimezoneOffset(),
+  };
+}
+
 /** The phone's last known position if it may be read, otherwise the main city of its time zone. */
 export function useSunPlace(focused: boolean): Place {
-  const [known, setKnown] = useState<Place | null>(null);
+  const [zone, setZone] = useState(readZone);
+  /** With the time zone it was read in. In another one the phone has travelled since. */
+  const [known, setKnown] = useState<{ place: Place; zone: string } | null>(null);
 
   useEffect(() => {
     if (!focused) return;
     let active = true;
     const refresh = async () => {
+      const here = readZone();
+      setZone((old) => (old.name === here.name && old.offset === here.offset ? old : here));
       const next = await getLastKnownPlace();
-      if (active && next && fitsClock(next))
-        setKnown((old) => (old && isNear(old, next) ? old : next));
+      if (!active || !next || !fitsClock(next)) return;
+      setKnown((old) => {
+        const place = old && isNear(old.place, next) ? old.place : next;
+        return old?.place === place && old.zone === here.name ? old : { place, zone: here.name };
+      });
     };
     void refresh();
     const listener = AppState.addEventListener("change", (state) => {
@@ -40,9 +54,11 @@ export function useSunPlace(focused: boolean): Place {
     };
   }, [focused]);
 
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return useMemo(
-    () => known ?? placeFromTimeZone(zone, -new Date().getTimezoneOffset()),
+    () =>
+      known?.zone === zone.name && fitsClock(known.place)
+        ? known.place
+        : placeFromTimeZone(zone.name, zone.offset),
     [known, zone],
   );
 }

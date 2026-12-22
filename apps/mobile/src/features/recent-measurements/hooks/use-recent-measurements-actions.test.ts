@@ -225,9 +225,11 @@ describe("useRecentMeasurementsActions", () => {
     });
 
     it.each(["successful", "pending", "failed"] as const)(
-      "takes only the %s readings of the run, before and after confirming",
+      "deletes the %s readings the question counted, not one that joined them since",
       async (status) => {
-        mockGetMeasurementIdsByRunId.mockResolvedValue(["r1"]);
+        mockGetMeasurementIdsByRunId
+          .mockResolvedValueOnce(["r1", "r2"])
+          .mockResolvedValue(["r1", "r2", "r3"]);
         const { result } = renderHook(() => useRecentMeasurementsActions("all"));
 
         await act(async () => {
@@ -236,10 +238,8 @@ describe("useRecentMeasurementsActions", () => {
         const [confirmBtn] = mockShowAlert.mock.calls[0][2];
         await act(() => confirmBtn.onPress());
 
-        expect(mockGetMeasurementIdsByRunId.mock.calls).toEqual([
-          ["run-1", [status]],
-          ["run-1", [status]],
-        ]);
+        expect(mockGetMeasurementIdsByRunId).toHaveBeenCalledWith("run-1", [status]);
+        expect(mockRemoveMeasurements).toHaveBeenCalledExactlyOnceWith(["r1", "r2"], [status]);
       },
     );
 
@@ -542,7 +542,7 @@ describe("useRecentMeasurementsActions", () => {
       const [confirmBtn] = mockShowAlert.mock.calls[0][2];
       await act(() => confirmBtn.onPress());
 
-      expect(mockRemoveMeasurements).toHaveBeenCalledWith(["r1", "r2"]);
+      expect(mockRemoveMeasurements).toHaveBeenCalledWith(["r1", "r2"], ["successful"]);
       expect(mockInvalidate).toHaveBeenCalled();
     });
 
@@ -563,7 +563,7 @@ describe("useRecentMeasurementsActions", () => {
       );
       const [confirmBtn] = mockShowAlert.mock.calls[0][2];
       await act(() => confirmBtn.onPress());
-      expect(mockRemoveMeasurements).toHaveBeenCalledWith(["r1", "r2", "r3", "r4"]);
+      expect(mockRemoveMeasurements).toHaveBeenCalledWith(["r1", "r2", "r3", "r4"], ["successful"]);
     });
 
     it("does nothing when the run has no members", async () => {

@@ -79,9 +79,9 @@ export function useMeasurements() {
   );
 
   const removeMeasurements = useCallback(
-    async (keys: readonly string[]) => {
+    async (keys: readonly string[], statuses: readonly MeasurementStatus[]) => {
       if (keys.length === 0) return;
-      await removeMeasurementsFromStorage(keys);
+      await removeMeasurementsFromStorage(keys, statuses);
       void pruneReadingPreviews();
       await queryClient.invalidateQueries({ queryKey: queryKeys.root });
     },

@@ -21,23 +21,26 @@ import { SectionHeading } from "~/shared/ui/section-heading";
 
 export function ProfileHardwareCard() {
   const colors = useThemeColors();
-  const { t } = useTranslation("profile");
+  const { t } = useTranslation(["profile", "recentMeasurements"]);
   const { t: tConnection } = useTranslation("connection");
   const { data: connectedDevice } = useConnectedDevice();
   const identity = useScannerCommandExecutorStore((s) =>
     connectedDevice ? s.executors.get(connectedDevice.id)?.identity : undefined,
   );
-  const { unsyncedCount: queued } = useMeasurementCounts();
-  const { measurements: allMeasurements } = useAllMeasurements("synced");
+  const { counts, unsyncedCount: queued, isError: isCountError } = useMeasurementCounts();
+  const { measurements: allMeasurements, isError: isListError } = useAllMeasurements("synced");
   const { exportMeasurements } = useExportMeasurements();
 
   const lastSynced = allMeasurements[0]?.timestamp;
   const lastSyncLabel = lastSynced ? formatTimeAgo(lastSynced, t) : "—";
-  const dataSyncSub = lastSynced
-    ? queued > 0
+  const dataSyncSub = () => {
+    if (isCountError || isListError) return t("recentMeasurements:readError.title");
+    if (!counts) return undefined;
+    if (!lastSynced) return t("hardware.dataSyncSubNever");
+    return queued > 0
       ? t("hardware.dataSyncSubQueued", { count: queued, lastSync: lastSyncLabel })
-      : t("hardware.dataSyncSubAllSynced", { lastSync: lastSyncLabel })
-    : t("hardware.dataSyncSubNever");
+      : t("hardware.dataSyncSubAllSynced", { lastSync: lastSyncLabel });
+  };
   const connectedDeviceName = connectedDevice
     ? mobileDevicePrimaryLabel(
         presentMobileDevice(connectedDevice, identity),
@@ -61,7 +64,7 @@ export function ProfileHardwareCard() {
       <RowItem
         icon={<Cloud size={22} color={colors.primary} />}
         title={t("hardware.dataSync")}
-        subtitle={dataSyncSub}
+        subtitle={dataSyncSub()}
         onPress={exportMeasurements}
         right={<Download size={22} color={colors.primary} />}
         isLast

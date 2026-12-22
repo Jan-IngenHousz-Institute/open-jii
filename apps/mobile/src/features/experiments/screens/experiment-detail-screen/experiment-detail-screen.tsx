@@ -41,7 +41,7 @@ export function ExperimentDetailScreen() {
   const listed = useListedExperiment(id);
   const experiment = access.experiment ?? listed;
   const membershipStatus = access.membershipStatus ?? listed?.membershipStatus;
-  const { measurements } = useExperimentMeasurementsOnPhone(id);
+  const { measurements, isError: isReadError } = useExperimentMeasurementsOnPhone(id);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: experiment?.name ?? t("experiments:detail.title") });
@@ -77,7 +77,7 @@ export function ExperimentDetailScreen() {
   const isArchived = experiment.status === "archived";
   const isMember = membershipStatus === "member";
   // Someone who left keeps the readings they took, so they can still find them.
-  const hasReadings = isMember || measurements.length > 0;
+  const hasReadings = isMember || isReadError || measurements.length > 0;
   const statusKey = experimentStatusLabelKey(experiment.status);
 
   const owner = [experiment.ownerFirstName, experiment.ownerLastName]

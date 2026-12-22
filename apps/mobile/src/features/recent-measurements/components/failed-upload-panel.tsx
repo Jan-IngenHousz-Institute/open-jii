@@ -8,6 +8,7 @@ import {
   uploadFailureCategory,
   uploadFailureMessageKey,
 } from "~/features/recent-measurements/utils/upload-failure-category";
+import { getMeasurement } from "~/shared/db/measurements-storage";
 import type { StoredMeasurement } from "~/shared/db/measurements-storage";
 import { useTranslation } from "~/shared/i18n";
 import { parseMeasurementTopic } from "~/shared/measurements/measurement-topic";
@@ -31,11 +32,16 @@ export function FailedUploadPanel({ measurement, reason, onDone }: Props) {
   const exportLabel = t("recentMeasurements:failedPanel.export");
   const lostAccess = uploadFailureCategory(reason) === "permission";
 
-  const exportReading = () => {
-    void createUnsavedMeasurementsExport([measurement.data], exportLabel)().catch((error: unknown) => {
+  // Read again: the note can have changed since this sheet was opened.
+  const exportReading = async () => {
+    try {
+      const stored = await getMeasurement(measurement.id);
+      if (!stored) throw new Error("reading not found");
+      await createUnsavedMeasurementsExport([stored.data], exportLabel)();
+    } catch (error) {
       log.error("export failed", { err: (error as Error)?.message });
       toast.error(t("recentMeasurements:alerts.exportError"));
-    });
+    }
   };
 
   const retry = () => {
@@ -60,7 +66,7 @@ export function FailedUploadPanel({ measurement, reason, onDone }: Props) {
       <Button
         title={t("recentMeasurements:failedPanel.export")}
         variant="secondary"
-        onPress={exportReading}
+        onPress={() => void exportReading()}
       />
       {lostAccess && experimentId ? (
         <Button
