@@ -131,8 +131,12 @@
     "successful": {
       "title_one": "{{count}} geüpload",
       "title_other": "{{count}} geüpload",
-      "hint": "Aangekomen bij openJII. Verwerken kan langer duren. Blijft 7 dagen op deze telefoon."
+      "hint": "Aangekomen bij openJII. Verwerken kan langer duren. Blijft tot 7 dagen na de meting op deze telefoon."
     }
+  },
+  "readError": {
+    "title": "De metingen op deze telefoon konden niet worden geladen",
+    "hint": "Misschien moeten er nog metingen worden geüpload. Probeer het opnieuw om ze te zien."
   },
   "failedPanel": {
     "title": "Niet geüpload",

@@ -4,7 +4,9 @@
   },
   "recent": {
     "notUploaded_one": "{{count}} meting niet geüpload",
-    "notUploaded_other": "{{count}} metingen niet geüpload"
+    "notUploaded_other": "{{count}} metingen niet geüpload",
+    "guide": "Lees de startgids",
+    "guideUnavailable": "Kon de gids niet openen. Probeer het later opnieuw."
   },
   "day": {
     "explore": "Bekijk de metingen van vandaag",

@@ -16,6 +16,7 @@ import { useMeasurementDetail } from "~/features/recent-measurements/hooks/use-m
 import { useSaveMeasurementComment } from "~/features/recent-measurements/hooks/use-save-measurement-comment";
 import type { MeasurementDaySection } from "~/features/recent-measurements/utils/group-measurements-by-day";
 import { groupMeasurementsByDay } from "~/features/recent-measurements/utils/group-measurements-by-day";
+import { ReadingsError } from "~/shared/composition/readings-error";
 import { useTranslation } from "~/shared/i18n";
 import { luxonLocale } from "~/shared/i18n/luxon-locale";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
@@ -31,8 +32,15 @@ export function ExperimentReadings({
 }) {
   const colors = useThemeColors();
   const { t, i18n } = useTranslation(["experiments", "recentMeasurements"]);
-  const { measurements, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useExperimentMeasurementsOnPhone(experimentId);
+  const {
+    measurements,
+    isLoading,
+    isError,
+    retry,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useExperimentMeasurementsOnPhone(experimentId);
   const detail = useMeasurementDetail();
   const saveComment = useSaveMeasurementComment();
   const locale = luxonLocale(i18n.language);
@@ -93,18 +101,22 @@ export function ExperimentReadings({
           if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
         }}
         ListEmptyComponent={
-          <View className="items-center px-[22px] py-10">
-            {isLoading ? (
-              <ActivityIndicator color={colors.mutedForeground} />
-            ) : (
-              <Text className="text-foreground text-center text-base">
-                {t("experiments:readings.empty")}
-              </Text>
-            )}
-          </View>
+          isError ? null : (
+            <View className="items-center px-[22px] py-10">
+              {isLoading ? (
+                <ActivityIndicator color={colors.mutedForeground} />
+              ) : (
+                <Text className="text-foreground text-center text-base">
+                  {t("experiments:readings.empty")}
+                </Text>
+              )}
+            </View>
+          )
         }
         ListFooterComponent={
-          hasNextPage || isLoading ? null : (
+          isError ? (
+            <ReadingsError onRetry={retry} />
+          ) : hasNextPage || isLoading ? null : (
             <>
               <Text className="text-muted-foreground mt-4 px-[22px] text-sm">
                 {t("experiments:readings.footnote")}

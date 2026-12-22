@@ -4,6 +4,7 @@ import type {
   MeasurementCounts,
   MeasurementListRow,
   MeasurementStatus,
+  MeasurementsCursor,
 } from "~/shared/db/measurements-storage";
 
 import type { SettledItem } from "./outbox";
@@ -19,6 +20,16 @@ export type MeasurementFilter = "all" | "synced" | "unsynced";
 // React reconciliation; shape matches what `useAllMeasurements` returns.
 export type MeasurementItem = MeasurementListRow & { key: string };
 
+/**
+ * One loaded page. Where the next one starts is fixed when the page is read:
+ * a settle changes the status of its rows or takes them out, and neither the
+ * last row nor the number of rows then says where the page ended.
+ */
+export interface MeasurementPage<Next = MeasurementsCursor | number> {
+  rows: MeasurementItem[];
+  next: Next | undefined;
+}
+
 export const queryKeys = {
   root: ["measurements"] as const,
   list: (filter: MeasurementFilter) => ["measurements", "list", filter] as const,
@@ -28,7 +39,7 @@ export const queryKeys = {
   top: (n: number) => ["measurements", "top", n] as const,
   topAll: ["measurements", "top"] as const,
   // Under "top", so a settle patches it as the same flat list of all statuses.
-  day: (dayKey: string) => ["measurements", "top", "day", dayKey] as const,
+  day: (from: string, to: string) => ["measurements", "top", "day", from, to] as const,
   experimentActivity: ["measurements", "experiment-activity"] as const,
 } as const;
 
@@ -71,7 +82,7 @@ export function applySettledPatchBatch(
 
   notifyManager.batch(() => {
     for (const query of queryClient.getQueryCache().findAll({ queryKey: queryKeys.listAll })) {
-      queryClient.setQueryData<InfiniteData<MeasurementItem[]>>(query.queryKey, (old) =>
+      queryClient.setQueryData<InfiniteData<MeasurementPage>>(query.queryKey, (old) =>
         patchPagesBulk(old, query.queryKey, updates),
       );
     }
@@ -114,12 +125,12 @@ function cachedStatuses(
   updates: Map<string, SettlePatch>,
 ): Map<string, MeasurementStatus> {
   const out = new Map<string, MeasurementStatus>();
-  const lists = queryClient.getQueriesData<InfiniteData<MeasurementItem[]>>({
+  const lists = queryClient.getQueriesData<InfiniteData<MeasurementPage>>({
     queryKey: queryKeys.listAll,
   });
   for (const [, data] of lists) {
     for (const page of data?.pages ?? []) {
-      for (const row of page) if (updates.has(row.key)) out.set(row.key, row.status);
+      for (const row of page.rows) if (updates.has(row.key)) out.set(row.key, row.status);
     }
   }
   return out;
@@ -146,32 +157,32 @@ function patchFlatBulk(
 }
 
 function patchPagesBulk(
-  old: InfiniteData<MeasurementItem[]> | undefined,
+  old: InfiniteData<MeasurementPage> | undefined,
   queryKey: readonly unknown[],
   updates: Map<string, SettlePatch>,
-): InfiniteData<MeasurementItem[]> | undefined {
+): InfiniteData<MeasurementPage> | undefined {
   if (!old) return old;
   const filter = (queryKey[2] as MeasurementFilter) ?? "all";
   const allowed = statusesForFilter(filter);
   let touched = false;
   const pages = old.pages.map((page) => {
     let next: MeasurementItem[] | null = null;
-    for (const row of page) {
+    for (const row of page.rows) {
       const patch = updates.get(row.key);
       if (patch === undefined) continue;
       if (!allowed.includes(patch.status)) {
-        next = next ?? page.slice();
+        next = next ?? page.rows.slice();
         const idx = next.findIndex((r) => r.key === row.key);
         if (idx >= 0) next.splice(idx, 1);
       } else if (changes(row, patch)) {
-        next = next ?? page.slice();
+        next = next ?? page.rows.slice();
         const idx = next.findIndex((r) => r.key === row.key);
         if (idx >= 0) next[idx] = { ...next[idx], ...patch };
       }
     }
     if (next === null) return page;
     touched = true;
-    return next;
+    return { ...page, rows: next };
   });
   if (!touched) return old;
   return { ...old, pages };

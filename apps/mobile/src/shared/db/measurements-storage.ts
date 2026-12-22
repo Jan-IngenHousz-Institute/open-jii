@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { asc, eq, and, gte, lt, or, inArray, count, desc, sql } from "drizzle-orm";
+import { asc, eq, and, gte, isNull, lt, or, inArray, count, desc, sql } from "drizzle-orm";
 import { DateTime, Duration } from "luxon";
 import { v4 as uuidv4 } from "uuid";
 import {
@@ -156,23 +156,17 @@ export function extractWorkbookRunId(measurementResult: Record<string, unknown>)
   return typeof runId === "string" ? runId : "";
 }
 
-// Resolved once at module load: `resolvedOptions()` hits the native Intl
-// backend on every call, and a timezone change mid-session is picked up on
-// the next app start anyway.
-const DEVICE_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-// Local calendar date "YYYY-MM-DD" for `timestamp` (device tz via Intl, which
-// keeps the DB layer free of the time-sync service's native deps), so the
-// Recent list buckets by day without parsing timestamps at render time.
-// Defaults to today when the timestamp is unparseable. See OJD-1470.
+// Local calendar date "YYYY-MM-DD" for `timestamp` in the zone the phone is in
+// now, so the Recent list buckets by day without parsing timestamps at render
+// time. Defaults to today when the timestamp is unparseable. See OJD-1470.
 export function computeDayKey(timestamp: string): string {
   try {
-    const dt = DateTime.fromISO(timestamp, { zone: "utc" }).setZone(DEVICE_ZONE);
+    const dt = DateTime.fromISO(timestamp, { zone: "utc" }).toLocal();
     if (dt.isValid) return dt.toFormat("yyyy-MM-dd");
   } catch {
     // fall through to today
   }
-  return DateTime.now().setZone(DEVICE_ZONE).toFormat("yyyy-MM-dd");
+  return DateTime.now().toFormat("yyyy-MM-dd");
 }
 
 // `questions_text` is plain JSON written by `deriveListColumns`. A malformed or
@@ -202,6 +196,7 @@ export interface StoredMeasurement {
 
 export type MeasurementCounts = Record<MeasurementStatus, number>;
 
+/** Rejects when the read fails: a zero would say that everything is uploaded. */
 export async function countMeasurementsByStatus(): Promise<MeasurementCounts> {
   await ensureMigrated();
   try {
@@ -217,7 +212,7 @@ export async function countMeasurementsByStatus(): Promise<MeasurementCounts> {
     return out;
   } catch (error) {
     log.error("Failed to count measurements", { err: (error as Error)?.message });
-    return { pending: 0, failed: 0, successful: 0 };
+    throw error;
   }
 }
 
@@ -315,7 +310,8 @@ function isOfExperiment(experimentId: string) {
  * Lean fetch for the list screen. Never reads `measurement_result`, never
  * decompresses, never runs Zod. Driven by SQL `ORDER BY timestamp DESC` with
  * a covering index from migration 0002. Use `getMeasurement(id)` to load the
- * full payload when the detail modal opens.
+ * full payload when the detail modal opens. Like the other list reads it
+ * rejects when it fails, so that no screen takes a failure for an empty phone.
  */
 export async function getMeasurementsList(
   status: MeasurementStatus[],
@@ -342,24 +338,45 @@ export async function getMeasurementsList(
     return rows.map(toListRow);
   } catch (error) {
     log.error("Failed to fetch measurements list", { err: (error as Error)?.message });
-    return [];
+    throw error;
   }
 }
 
-/** The lean rows of one local calendar day, oldest first, whatever their status. */
-export async function getMeasurementsOfDay(dayKey: string): Promise<MeasurementListRow[]> {
+/**
+ * The lean rows of one day, oldest first, whatever their status. Goes by the
+ * moment of the reading, since `day_key` is the day in the zone it was saved
+ * in. Only a row without a readable moment falls back to it.
+ */
+export async function getMeasurementsOfDay({
+  from,
+  to,
+}: {
+  from: Date;
+  to: Date;
+}): Promise<MeasurementListRow[]> {
   await ensureMigrated();
   try {
     const rows = db
       .select(LIST_COLUMNS)
       .from(measurements)
-      .where(eq(measurements.dayKey, dayKey))
+      .where(
+        or(
+          and(
+            gte(measurements.timestamp, from.toISOString()),
+            lt(measurements.timestamp, to.toISOString()),
+          ),
+          and(
+            eq(measurements.dayKey, computeDayKey(from.toISOString())),
+            isNull(sql`julianday(${measurements.timestamp})`),
+          ),
+        ),
+      )
       .orderBy(asc(measurements.timestamp), asc(measurements.id))
       .all();
     return rows.map(toListRow);
   } catch (error) {
     log.error("Failed to fetch measurements of a day", { err: (error as Error)?.message });
-    return [];
+    throw error;
   }
 }
 
@@ -403,7 +420,7 @@ export async function getMeasurementsByStatus(
     return out;
   } catch (error) {
     log.error("Failed to fetch measurements by status", { err: (error as Error)?.message });
-    return [];
+    throw error;
   }
 }
 
@@ -606,13 +623,17 @@ export async function removeMeasurement(key: string): Promise<void> {
 }
 
 // One statement for a whole workbook run, so the list settles in a single
-// invalidation instead of one per row.
-export async function removeMeasurements(keys: readonly string[]): Promise<void> {
+// invalidation instead of one per row. The status is part of it: a reading that
+// got another one while the person was asked stays on the phone.
+export async function removeMeasurements(
+  keys: readonly string[],
+  statuses: readonly MeasurementStatus[],
+): Promise<void> {
   await ensureMigrated();
   if (keys.length === 0) return;
   try {
     db.delete(measurements)
-      .where(inArray(measurements.id, [...keys]))
+      .where(and(inArray(measurements.id, [...keys]), inArray(measurements.status, [...statuses])))
       .run();
   } catch (error) {
     log.error("Failed to remove measurements", {

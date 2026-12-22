@@ -1,14 +1,22 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import {
   countMeasurementsByStatus,
   getMeasurementsByStatus,
   getMeasurementsList,
 } from "~/shared/db/measurements-storage";
-import type { MeasurementCounts, MeasurementsCursor } from "~/shared/db/measurements-storage";
+import type {
+  MeasurementCounts,
+  MeasurementListRow,
+  MeasurementsCursor,
+} from "~/shared/db/measurements-storage";
 
 import { queryKeys, statusesForFilter } from "../services/measurement-list-cache";
-import type { MeasurementFilter, MeasurementItem } from "../services/measurement-list-cache";
+import type {
+  MeasurementFilter,
+  MeasurementItem,
+  MeasurementPage,
+} from "../services/measurement-list-cache";
 
 export type { MeasurementStatus } from "~/shared/db/measurements-storage";
 export type { MeasurementFilter, MeasurementItem } from "../services/measurement-list-cache";
@@ -20,6 +28,25 @@ const EMPTY_COUNTS: MeasurementCounts = {
   failed: 0,
   successful: 0,
 };
+
+function toPage<Next>(rows: MeasurementListRow[], next: () => Next): MeasurementPage<Next> {
+  return {
+    rows: rows.map((r) => ({ ...r, key: r.id })),
+    next: rows.length < PAGE_SIZE ? undefined : next(),
+  };
+}
+
+const nextOf = <Next>(page: MeasurementPage<Next>) => page.next;
+
+/** Loads the page that failed again, or else everything about the readings. */
+function useRetry(query: { isFetchNextPageError: boolean; fetchNextPage: () => unknown }) {
+  const queryClient = useQueryClient();
+  const { isFetchNextPageError, fetchNextPage } = query;
+  return useCallback(() => {
+    if (isFetchNextPageError) void fetchNextPage();
+    else void queryClient.invalidateQueries({ queryKey: queryKeys.root });
+  }, [queryClient, isFetchNextPageError, fetchNextPage]);
+}
 
 // A row that settled after it was loaded comes back with the uploaded rows.
 function withoutRepeats(rows: MeasurementItem[]): MeasurementItem[] {
@@ -40,14 +67,13 @@ export function useAllMeasurements(filter: MeasurementFilter = "all") {
         limit: PAGE_SIZE,
         after: pageParam,
       });
-      return rows.map((r) => ({ ...r, key: r.id }));
+      return toPage<MeasurementsCursor>(rows, () => {
+        const { status, timestamp, id } = rows[rows.length - 1];
+        return { status, timestamp, id };
+      });
     },
     initialPageParam: undefined as MeasurementsCursor | undefined,
-    getNextPageParam: (lastPage) => {
-      if (!lastPage || lastPage.length < PAGE_SIZE) return undefined;
-      const { status, timestamp, id } = lastPage[lastPage.length - 1];
-      return { status, timestamp, id };
-    },
+    getNextPageParam: nextOf,
     networkMode: "always",
     refetchOnMount: true,
   });
@@ -55,9 +81,17 @@ export function useAllMeasurements(filter: MeasurementFilter = "all") {
   // Memoize the flattened page list so referentially-stable consumers
   // (FlatList, memoized child rows) don't re-render every parent render.
   const measurements = useMemo(
-    () => withoutRepeats(listQuery.data?.pages.flat() ?? []),
+    () => withoutRepeats(listQuery.data?.pages.flatMap((page) => page.rows) ?? []),
     [listQuery.data?.pages],
   );
+
+  // Every loaded row can upload and leave the list while more wait behind them.
+  // An empty list has no end to scroll to, so it goes on by itself.
+  const { fetchNextPage, hasNextPage, isError, isFetching } = listQuery;
+  const isEmptied = measurements.length === 0 && hasNextPage;
+  useEffect(() => {
+    if (isEmptied && !isFetching && !isError) void fetchNextPage();
+  }, [isEmptied, isFetching, isError, fetchNextPage]);
 
   // Stable identity: row-action callbacks hang off this, and a new closure
   // per render would break the memo on every visible row.
@@ -67,8 +101,11 @@ export function useAllMeasurements(filter: MeasurementFilter = "all") {
 
   return {
     measurements,
-    fetchNextPage: listQuery.fetchNextPage,
-    hasNextPage: listQuery.hasNextPage,
+    isLoading: listQuery.isLoading || isEmptied,
+    isError,
+    retry: useRetry(listQuery),
+    fetchNextPage,
+    hasNextPage,
     isFetchingNextPage: listQuery.isFetchingNextPage,
     invalidate,
   };
@@ -84,20 +121,24 @@ export function useExperimentMeasurementsOnPhone(experimentId: string) {
         offset: pageParam,
         experimentId,
       });
-      return rows.map((r) => ({ ...r, key: r.id }));
+      return toPage(rows, () => pageParam + PAGE_SIZE);
     },
     initialPageParam: 0,
-    getNextPageParam: (lastPage, _allPages, lastPageParam) =>
-      lastPage.length < PAGE_SIZE ? undefined : lastPageParam + PAGE_SIZE,
+    getNextPageParam: nextOf,
     networkMode: "always",
     refetchOnMount: true,
   });
 
-  const measurements = useMemo(() => query.data?.pages.flat() ?? [], [query.data?.pages]);
+  const measurements = useMemo(
+    () => query.data?.pages.flatMap((page) => page.rows) ?? [],
+    [query.data?.pages],
+  );
 
   return {
     measurements,
     isLoading: query.isLoading,
+    isError: query.isError,
+    retry: useRetry(query),
     fetchNextPage: query.fetchNextPage,
     hasNextPage: query.hasNextPage,
     isFetchingNextPage: query.isFetchingNextPage,
@@ -109,14 +150,17 @@ export function useExperimentMeasurementsOnPhone(experimentId: string) {
 // WITHOUT dragging the heavy Recent list + FlashList subtree into every
 // re-render. See OJD-1470.
 export function useMeasurementCounts() {
-  const { data: counts = EMPTY_COUNTS } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: queryKeys.counts,
     queryFn: countMeasurementsByStatus,
     networkMode: "always",
     refetchOnMount: true,
   });
+  const counts = data ?? EMPTY_COUNTS;
   return {
-    counts,
+    /** Undefined until they are read. The sums below are zero until then. */
+    counts: data,
+    isError,
     syncedCount: counts.successful,
     unsyncedCount: counts.pending + counts.failed,
     totalCount: counts.pending + counts.failed + counts.successful,

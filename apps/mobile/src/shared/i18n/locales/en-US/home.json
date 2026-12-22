@@ -4,7 +4,9 @@
   },
   "recent": {
     "notUploaded_one": "{{count}} reading not uploaded",
-    "notUploaded_other": "{{count}} readings not uploaded"
+    "notUploaded_other": "{{count}} readings not uploaded",
+    "guide": "Read the getting-started guide",
+    "guideUnavailable": "Could not open the guide. Please try again later."
   },
   "day": {
     "explore": "Explore today's readings",

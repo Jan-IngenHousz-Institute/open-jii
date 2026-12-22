@@ -131,8 +131,12 @@
     "successful": {
       "title_one": "{{count}} uploaded",
       "title_other": "{{count}} uploaded",
-      "hint": "Arrived at openJII. Processing can take longer. Stays on this phone for 7 days."
+      "hint": "Arrived at openJII. Processing can take longer. Stays on this phone until 7 days after the reading."
     }
+  },
+  "readError": {
+    "title": "The readings on this phone could not be loaded",
+    "hint": "Some may still have to be uploaded. Try again to see them."
   },
   "failedPanel": {
     "title": "Not uploaded",

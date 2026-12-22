@@ -2,12 +2,14 @@ import { useIsFocused, useRouter, useScrollToTop } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ChevronRight, Play, RotateCcw, ScanLine } from "lucide-react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import type { ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DayField } from "~/features/home/components/day-field";
 import { HomeDiscoverCard } from "~/features/home/components/home-discover-card";
+import { HomeGuideLink } from "~/features/home/components/home-guide-link";
 import { clock, readingTimes, summaryAt, toMinute } from "~/features/home/day";
+import { useLocalClock } from "~/features/home/hooks/use-local-clock";
 import { useSunPlace } from "~/features/home/hooks/use-sun-place";
 import { useFlowStepInfo } from "~/features/measurement-flow/hooks/use-flow-step-info";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
@@ -17,6 +19,7 @@ import { useReadingsToday } from "~/features/recent-measurements/hooks/use-readi
 import { useSaveMeasurementComment } from "~/features/recent-measurements/hooks/use-save-measurement-comment";
 import { HeaderDeviceChip } from "~/shared/composition/header-device-chip";
 import { readingName } from "~/shared/composition/reading-row";
+import { ReadingsError } from "~/shared/composition/readings-error";
 import { useTranslation } from "~/shared/i18n";
 import { useLastSavedStore } from "~/shared/stores/last-saved-store";
 import { Button } from "~/shared/ui/Button";
@@ -26,29 +29,6 @@ import { MeasurementQuestionsModal } from "~/shared/ui/measurement/measurement-q
 import { PageFooter } from "~/shared/ui/page-footer";
 import { Text } from "~/shared/ui/text";
 import { OpenJiiLogo } from "~/shared/ui/widgets/openjii-logo";
-
-function useLocalClock(focused: boolean) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    if (!focused) return;
-    let timer: ReturnType<typeof setTimeout>;
-    function refresh() {
-      clearTimeout(timer);
-      setNow(new Date());
-      timer = setTimeout(refresh, 60000 - (Date.now() % 60000));
-    }
-    refresh();
-    const listener = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
-      else clearTimeout(timer);
-    });
-    return () => {
-      clearTimeout(timer);
-      listener.remove();
-    };
-  }, [focused]);
-  return now;
-}
 
 function HomeFooter() {
   const { t } = useTranslation(["common", "measurementFlow"]);
@@ -88,15 +68,17 @@ export function HomeScreen() {
   const paused = useMeasurementFlowStore((s) => Boolean(s.experimentId));
   const { top } = useSafeAreaInsets();
   const router = useRouter();
-  const { t } = useTranslation(["home", "common"]);
+  const { t } = useTranslation(["home", "common", "recentMeasurements"]);
   const colors = useThemeColors();
   const now = useLocalClock(focused);
   const place = useSunPlace(focused);
   const day = now.toDateString();
   const [selection, choose] = useState<{ day: string; time: number } | null>(null);
   const selected = selection?.day === day ? selection.time : null;
-  const { readings, isLoading } = useReadingsToday();
-  const { unsyncedCount } = useMeasurementCounts();
+  const { readings, isLoading, isError: isDayError, retry } = useReadingsToday(now);
+  const { counts, unsyncedCount, totalCount, isError: isCountError } = useMeasurementCounts();
+  const isError = isDayError || isCountError;
+  const isFirst = counts !== undefined && totalCount === 0;
   const rows = useMemo(() => readingTimes(readings), [readings]);
   const { count, uploaded, notUploaded, last } = summaryAt(rows, selected);
   const detail = useMeasurementDetail();
@@ -155,11 +137,17 @@ export function HomeScreen() {
           onSelect={(time) => choose(time === null ? null : { day, time })}
           arrival={arrival}
           spokenSummary={
-            isLoading ? t("common:loading") : `${count} ${unit} ${when}. ${filled}. ${hollow}.`
+            isError
+              ? t("recentMeasurements:readError.title")
+              : isLoading
+                ? t("common:loading")
+                : `${count} ${unit} ${when}. ${filled}. ${hollow}.`
           }
         />
         <View className="grow justify-center gap-2 px-[22px] pb-4 pt-1">
-          {isLoading ? (
+          {isError ? (
+            <ReadingsError onRetry={retry} />
+          ) : isLoading ? (
             <ActivityIndicator accessibilityLabel={t("common:loading")} color={colors.primary} />
           ) : (
             <>
@@ -232,6 +220,7 @@ export function HomeScreen() {
                   {selected === null ? t("day.empty") : t("day.before", { time: clock(selected) })}
                 </Text>
               )}
+              {isFirst && <HomeGuideLink />}
             </>
           )}
           <HomeDiscoverCard />

@@ -1,35 +1,38 @@
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { queryKeys } from "~/features/recent-measurements/services/measurement-list-cache";
-import { computeDayKey, getMeasurementsOfDay } from "~/shared/db/measurements-storage";
+import { getMeasurementsOfDay } from "~/shared/db/measurements-storage";
 
-const MINUTE = 60_000;
-
-function today(): string {
-  return computeDayKey(new Date().toISOString());
+/** From midnight to midnight where the phone is now. */
+function localDay(now: Date) {
+  const [year, month, date] = [now.getFullYear(), now.getMonth(), now.getDate()];
+  return { from: new Date(year, month, date), to: new Date(year, month, date + 1) };
 }
 
-/** The local day, moving on at midnight while the app stays open. */
-function useToday(): string {
-  const [dayKey, setDayKey] = useState(today);
-  useEffect(() => {
-    const id = setInterval(() => setDayKey(today()), MINUTE);
-    return () => clearInterval(id);
-  }, []);
-  return dayKey;
-}
-
-/** Every reading of the local day, oldest first, with its upload state. */
-export function useReadingsToday() {
-  const dayKey = useToday();
+/**
+ * Every reading of the local day, oldest first, with its upload state. Takes
+ * the time from its caller, so a clock beside it is never on another day.
+ */
+export function useReadingsToday(now: Date) {
+  const queryClient = useQueryClient();
+  const day = localDay(now);
   const query = useQuery({
-    queryKey: queryKeys.day(dayKey),
+    queryKey: queryKeys.day(day.from.toISOString(), day.to.toISOString()),
     queryFn: async () => {
-      const rows = await getMeasurementsOfDay(dayKey);
+      const rows = await getMeasurementsOfDay(day);
       return rows.map((r) => ({ ...r, key: r.id }));
     },
     networkMode: "always",
     refetchOnMount: true,
   });
-  return { readings: query.data ?? [], isLoading: query.isLoading };
+  /** Reads everything about the readings again, the counts included. */
+  const retry = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.root });
+  }, [queryClient]);
+  return {
+    readings: query.data ?? [],
+    isLoading: query.isLoading,
+    isError: query.isError,
+    retry,
+  };
 }

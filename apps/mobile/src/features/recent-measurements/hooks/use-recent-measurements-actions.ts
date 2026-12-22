@@ -42,8 +42,16 @@ function confirmAndRun(
 }
 
 export function useRecentMeasurementsActions(filter: MeasurementFilter) {
-  const { measurements, invalidate, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useAllMeasurements(filter);
+  const {
+    measurements,
+    isLoading,
+    isError,
+    retry,
+    invalidate,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useAllMeasurements(filter);
   const {
     uploadAll,
     uploadOne,
@@ -184,9 +192,8 @@ export function useRecentMeasurementsActions(filter: MeasurementFilter) {
         errorMessage: t("recentMeasurements:alerts.deleteMeasurementError"),
         run: async () => {
           try {
-            // Re-resolve on confirm, like confirmSyncRun.
-            const fresh = await getMeasurementIdsByRunId(runId, statuses);
-            if (fresh.length > 0) await removeMeasurements(fresh);
+            // Unlike confirmSyncRun, never more than the question counted.
+            await removeMeasurements(keys, statuses);
           } finally {
             invalidate();
           }
@@ -229,6 +236,9 @@ export function useRecentMeasurementsActions(filter: MeasurementFilter) {
 
   return {
     measurements,
+    isLoading,
+    isError,
+    retry,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,

@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   uploadOne: vi.fn<(id: string) => Promise<void>>(),
   exportOne: vi.fn<(data: unknown) => Promise<void>>(),
   toastError: vi.fn<(message: string) => void>(),
+  stored: vi.fn<(id: string) => Promise<unknown>>(),
 }));
 
 vi.mock("expo-router", () => ({ router: { push: (href: unknown) => state.push(href) } }));
@@ -19,6 +20,9 @@ vi.mock("~/features/recent-measurements/hooks/use-measurements", () => ({
 }));
 vi.mock("~/features/recent-measurements/services/export-measurements", () => ({
   exportSingleMeasurementToFile: (data: unknown) => state.exportOne(data),
+}));
+vi.mock("~/shared/db/measurements-storage", () => ({
+  getMeasurement: (id: string) => state.stored(id),
 }));
 vi.mock("~/shared/measurements/measurement-topic", () => ({
   parseMeasurementTopic: (topic: string) => ({ experimentId: topic.split("/")[3] }),
@@ -43,15 +47,17 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.uploadOne.mockResolvedValue(undefined);
   state.exportOne.mockResolvedValue(undefined);
+  state.stored.mockResolvedValue(MEASUREMENT);
 });
 
 describe("FailedUploadPanel", () => {
-  it("exports this one reading", () => {
+  it("exports this one reading", async () => {
     render(<FailedUploadPanel measurement={MEASUREMENT} reason="Rejected" onDone={onDone} />);
 
     fireEvent.press(screen.getByText("recentMeasurements:failedPanel.export"));
 
-    expect(state.exportOne).toHaveBeenCalledWith(MEASUREMENT.data);
+    await vi.waitFor(() => expect(state.exportOne).toHaveBeenCalledWith(MEASUREMENT.data));
+    expect(state.stored).toHaveBeenCalledWith("m1");
     expect(onDone).not.toHaveBeenCalled();
   });
 
@@ -64,6 +70,18 @@ describe("FailedUploadPanel", () => {
     await vi.waitFor(() =>
       expect(state.toastError).toHaveBeenCalledWith("recentMeasurements:alerts.exportError"),
     );
+  });
+
+  it("says so when the reading can no longer be read, and exports no older copy", async () => {
+    state.stored.mockResolvedValue(null);
+    render(<FailedUploadPanel measurement={MEASUREMENT} reason="Rejected" onDone={onDone} />);
+
+    fireEvent.press(screen.getByText("recentMeasurements:failedPanel.export"));
+
+    await vi.waitFor(() =>
+      expect(state.toastError).toHaveBeenCalledWith("recentMeasurements:alerts.exportError"),
+    );
+    expect(state.exportOne).not.toHaveBeenCalled();
   });
 
   it("tries again and closes", () => {

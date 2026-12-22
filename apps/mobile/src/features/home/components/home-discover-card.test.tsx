@@ -94,17 +94,26 @@ describe("HomeDiscoverCard", () => {
 
       expect(render(<HomeDiscoverCard />).toJSON()).toBeNull();
     });
+  });
 
-    it("while the organization state has not answered", () => {
+  describe("offers both ways to join without waiting for the organizations", () => {
+    it("when they could not be loaded", () => {
       state.organizationState = undefined;
 
-      expect(render(<HomeDiscoverCard />).toJSON()).toBeNull();
+      render(<HomeDiscoverCard />);
+
+      expect(screen.getByText("Join with a code or QR")).toBeTruthy();
+      expect(screen.getByText("Find an experiment")).toBeTruthy();
     });
 
-    it("while the organization directory is still loading", () => {
+    it("while they are loading, with the pending request still held back", () => {
+      state.organizationState = { kind: "pending", organization: organization() };
       state.isOrganizationLoading = true;
 
-      expect(render(<HomeDiscoverCard />).toJSON()).toBeNull();
+      render(<HomeDiscoverCard />);
+
+      expect(screen.getByText("Join with a code or QR")).toBeTruthy();
+      expect(screen.queryByText("Request pending")).toBeNull();
     });
   });
 

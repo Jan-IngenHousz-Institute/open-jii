@@ -12,12 +12,16 @@ interface Props {
 // it must not re-render for that. See OJD-1470.
 export const MeasurementsGroupHeader = memo(function MeasurementsGroupHeader({ status }: Props) {
   const { counts } = useMeasurementCounts();
-  const { t } = useTranslation("recentMeasurements");
+  const { t } = useTranslation(["recentMeasurements", "experiments"]);
 
   return (
     <SectionHeading
       className="px-[22px] pb-2 pt-4"
-      title={t(`recentMeasurements:group.${status}.title`, { count: counts[status] })}
+      title={
+        counts
+          ? t(`recentMeasurements:group.${status}.title`, { count: counts[status] })
+          : t(`experiments:readings.state.${status}`)
+      }
       hint={t(`recentMeasurements:group.${status}.hint`)}
     />
   );

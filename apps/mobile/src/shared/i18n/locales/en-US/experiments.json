@@ -109,7 +109,7 @@
   },
   "readings": {
     "empty": "No readings on this phone yet",
-    "footnote": "Only readings taken on this phone. An uploaded reading stays here for 7 days.",
+    "footnote": "Only readings taken on this phone. An uploaded reading stays here until 7 days after it was taken.",
     "state": {
       "failed": "Failed",
       "pending": "Waiting",
