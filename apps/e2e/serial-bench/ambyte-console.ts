@@ -8,9 +8,6 @@
 // dumb mode, because the host never answers its terminal probe; stdin turning CR into LF, so a
 // CRLF line is a command and then an empty line; and stdout turning LF into CRLF, so a handler's
 // "\r\n" leaves as "\r\r\n" and a library's "\n" as "\r\n".
-//
-// Shaped like the bench's SimulatedUnit; it implements that interface once serial-bench.ts is on
-// this branch's base.
 
 /** A piece of a reply, which the unit prints once it has spent `afterMs` producing it. */
 export interface ReplySegment {
@@ -185,8 +182,8 @@ export class AmbyteConsole {
 
     const line = this.rx;
     this.rx = "";
-    if (this.image !== "pre-identity" && this.isServiceFrame(line)) {
-      // svc_usb.c withholds a frame from the editor and prints its notice; the REPL reprompts.
+    if (this.image === "current" && this.isServiceFrame(line)) {
+      // svc_usb.c, which came with `svc`, withholds a frame from the editor and prints its notice.
       return [now(`\r\n${this.notice("mode_required")}${PROMPT}`)];
     }
     const reply = this.run(line);

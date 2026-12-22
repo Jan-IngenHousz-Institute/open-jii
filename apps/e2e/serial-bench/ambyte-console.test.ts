@@ -205,6 +205,12 @@ describe("AmbyteConsole", () => {
     expect(answer(ambyte, "svc\n")).toBe(`svc\r\nUnrecognized command\r\n${PROMPT}`);
   });
 
+  it("echoes the discovery probe on an image before the service, which has no frame filter", () => {
+    const reply = answer(unit({ image: "pre-service" }), VERSION_REQUEST);
+
+    expect(reply).toBe(`${VERSION_REQUEST.slice(0, -1)}\r\nUnrecognized command\r\n${PROMPT}`);
+  });
+
   it("fails loudly on a command it does not simulate rather than guess", () => {
     expect(() => answer(unit(), "cfg get device_name\n")).toThrow("does not answer");
     expect(() => answer(inService(), frameOf(6, "svc.stats"))).toThrow("does not answer");
