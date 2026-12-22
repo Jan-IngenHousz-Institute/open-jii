@@ -1,6 +1,7 @@
 /**
  * The unit answered and said no: an image without the command, a handler that failed, or a
- * service error reason. Nothing about the link is wrong, so a caller may carry on and report it.
+ * service error reason that leaves the binding and the store as they were. Nothing about the link
+ * is wrong, so a caller may carry on and report it.
  */
 export class AmbyteRefusal extends Error {
   constructor(
@@ -20,12 +21,29 @@ export class AmbyteRefusal extends Error {
 }
 
 /**
- * No usable answer: a send that failed, a reply that never finished, or one that cannot be read.
- * Whether the unit acted on the request is unknown.
+ * No usable answer: a send that failed, a reply that never finished, one that cannot be read, or
+ * a service session that lost its binding (`not_bound`). Whether the unit acted on the request is
+ * unknown, and any service session is over: probe and bind again before anything else.
  */
 export class AmbyteTransportError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "AmbyteTransportError";
+  }
+}
+
+/**
+ * The unit answered from another store than the bound one, or with `store_changed`: the request
+ * may have applied. The session is over; read the saved result before a new request, and never
+ * replay into the new store.
+ */
+export class AmbyteUnknownOutcome extends Error {
+  constructor(
+    /** The service action whose outcome is unknown. */
+    readonly command: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "AmbyteUnknownOutcome";
   }
 }
