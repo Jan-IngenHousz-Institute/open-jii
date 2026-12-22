@@ -214,7 +214,10 @@ export class BenchFlash {
     }
   }
 
-  /** A different table can move the settings partition the flash must leave alone. */
+  /**
+   * A different table can move the settings partition the flash must leave alone. A blank unit's
+   * table region is erased, so it holds no settings to keep.
+   */
   private async checkPartitionTable(plan: FlashPlan): Promise<void> {
     const table = plan.images.find((image) => image.offset === PARTITION_TABLE_OFFSET);
     if (table === undefined) {
@@ -231,7 +234,9 @@ export class BenchFlash {
         });
       });
 
-    if (onUnit !== Md5.hex(table.data)) {
+    const isSameTable = onUnit === Md5.hex(table.data);
+    const isBlank = onUnit === Md5.hex(new Uint8Array(table.data.length).fill(0xff));
+    if (!isSameTable && !isBlank) {
       throw new FlashStopped({
         step: "check_partition_table",
         code: "PARTITION_TABLE_MISMATCH",
