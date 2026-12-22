@@ -67,6 +67,7 @@ export type BenchRefusal =
   | { code: "identityFailed"; unitMessage: string }
   | { code: "identityUnreadable" };
 
+/** What a unit said about itself once identified. */
 type BenchReading = Omit<Extract<BenchUnitState, { kind: "connected" }>, "kind">;
 
 export interface BenchUnit {
@@ -149,6 +150,8 @@ async function readAmbyte(driver: AmbyteDriver, info: DeviceIdentity): Promise<B
     return reading;
   }
 
+  // The driver's initialize waits for the prompt but carries on without one; a last nudge tells
+  // a console that came up from one that never did.
   try {
     await driver.waitForConsole(PROBE_TIMEOUT_MS);
   } catch {
