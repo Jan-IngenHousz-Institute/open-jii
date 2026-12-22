@@ -1,5 +1,6 @@
 import React from "react";
 import { Text, View } from "react-native";
+import { isRefusedForGood } from "~/features/calibration/domain/calibration-refusal";
 import type {
   CalibrationSessionState,
   SessionEnd,
@@ -31,7 +32,7 @@ export function CalibrationSessionEnd({
   const refusalSentence = useRefusalSentence();
   const { end, writeResults } = state;
   const isComplete = isSessionComplete(state);
-  const canRetryReport = end?.kind === "unrecorded";
+  const canRetryReport = end?.kind === "unrecorded" && !isRefusedForGood(end.refusal);
   const canRetrySubmit = end?.kind === "unsubmitted" && state.readings !== null;
 
   function endSentences(ending: SessionEnd): string[] {

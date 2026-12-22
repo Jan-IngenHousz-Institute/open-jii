@@ -51,3 +51,8 @@ export function calibrationRefusal(error: unknown): CalibrationRefusal {
 
   return apiError.status === FORBIDDEN_STATUS ? { kind: "forbidden" } : { kind: "failed" };
 }
+
+/** A later approval replaced the calibration, so the same report is refused however often it is sent. */
+export function isRefusedForGood(refusal: CalibrationRefusal): boolean {
+  return refusal.kind === "reason" && refusal.reason.code === "CALIBRATION_SUPERSEDED";
+}

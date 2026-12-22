@@ -105,6 +105,27 @@ describe("CalibrationSessionEnd", () => {
     expect(onRetryReport).toHaveBeenCalled();
   });
 
+  it("offers no retry for a report a later approval refused for good", () => {
+    renderEnd(
+      endedWith(
+        {
+          kind: "unrecorded",
+          refusal: {
+            kind: "reason",
+            reason: {
+              code: "CALIBRATION_SUPERSEDED",
+              details: { supersededAt: "2026-12-02T00:00:00.000Z" },
+            },
+          },
+        },
+        { calibration: CALIBRATION, writeId: "write-1", writeResults: PARTLY },
+      ),
+    );
+
+    expect(screen.getByText("end.unrecorded")).toBeTruthy();
+    expect(screen.queryByText("end.retryReport")).toBeNull();
+  });
+
   it("offers to send kept readings again when recording the run failed", () => {
     const { onRetrySubmit } = renderEnd(
       endedWith(
