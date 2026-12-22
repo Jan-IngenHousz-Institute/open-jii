@@ -1592,12 +1592,18 @@
         "flash": {
           "title": "Flashen",
           "start": "{{version}} flashen",
-          "failedHint": "Diese Einheit wurde nicht geflasht und wird in dieser Sitzung daher nicht kalibriert. Nimm die nächste Einheit."
+          "failedHint": "Diese Einheit wurde nicht geflasht und wird in dieser Sitzung daher nicht kalibriert. Nehmen Sie die nächste Einheit."
+        },
+        "boot": {
+          "silent": "Diese Einheit hat an ihrem Port nicht geantwortet und hat vielleicht keine Firmware. Lesen Sie ihren Chip im Bootloader aus, dann wird sie über ihre MAC registriert und geflasht.",
+          "read": "Im Bootloader auslesen",
+          "reading": "Die Einheit wird im Bootloader ausgelesen…",
+          "identified": "{{mac}} im Bootloader ausgelesen. Die Einheit wird darüber registriert und geflasht."
         },
         "notJoined": {
           "title": "Nicht in {{group}}",
           "titleUnnamed": "Nicht in der Gruppe des Trays",
-          "hint": "Diese Einheiten konnten der Gruppe nicht beitreten. Füge sie über die Seite der Gruppe hinzu, sobald der Grund behoben ist.",
+          "hint": "Diese Einheiten konnten der Gruppe nicht beitreten. Fügen Sie sie über die Seite der Gruppe hinzu, sobald der Grund behoben ist.",
           "listLabel": "Einheiten, die nicht in der Gruppe sind"
         }
       },

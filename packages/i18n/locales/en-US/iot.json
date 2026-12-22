@@ -1594,6 +1594,12 @@
           "start": "Flash {{version}}",
           "failedHint": "This unit was not flashed, so it is not calibrated in this sitting. Take the next unit."
         },
+        "boot": {
+          "silent": "This unit answered nothing on its port, so it may have no firmware. Read its chip in the bootloader, and it is registered and flashed by its MAC.",
+          "read": "Read in the bootloader",
+          "reading": "Reading the unit in its bootloader…",
+          "identified": "Read {{mac}} in the bootloader. The unit is registered and flashed by it."
+        },
         "notJoined": {
           "title": "Not in {{group}}",
           "titleUnnamed": "Not in the tray's group",

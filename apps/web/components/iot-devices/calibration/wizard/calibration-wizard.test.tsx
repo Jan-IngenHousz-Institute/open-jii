@@ -1,3 +1,4 @@
+import type { BenchIdentity } from "@/hooks/iot/useBenchIdentification/bench-identification";
 import { referencePort, supplyPort } from "@/hooks/iot/useCalibrationRig/bench-ports";
 import type {
   MemberFlashReport,
@@ -98,6 +99,30 @@ vi.mock("@/hooks/iot/useGroupBenchFlash/bench-member-flasher", () => ({
     }
     offer() {
       return undefined;
+    }
+  },
+}));
+
+const boots = vi.hoisted(() => {
+  const state: { identity?: BenchIdentity; ports: unknown[] } = { ports: [] };
+  return state;
+});
+
+// The unit's ROM bootloader; the sitting only hands it the port.
+vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
+  EsptoolBootloader: class {
+    constructor(readonly port: unknown) {}
+  },
+}));
+
+vi.mock("@/hooks/iot/useBenchIdentification/bench-identification", () => ({
+  BenchIdentification: class {
+    constructor(bootloader: { port: unknown }) {
+      boots.ports.push(bootloader.port);
+    }
+    run() {
+      if (boots.identity === undefined) throw new Error("no bootloader script");
+      return Promise.resolve(boots.identity);
     }
   },
 }));
@@ -4297,6 +4322,154 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
             screen.getByText("iot.calibration.sitting.step.flashed.failed"),
           ).toBeInTheDocument();
           expect(createRun.called).toBe(false);
+        });
+      });
+
+      describe("a unit that answers nothing", () => {
+        beforeEach(() => {
+          switchedOn.families = ["ambit", "minipar"];
+        });
+
+        afterEach(() => {
+          boots.identity = undefined;
+          boots.ports = [];
+        });
+
+        /** What a unit with no firmware leaves: a connection no family's probe recognised. */
+        function plugSilentUnit() {
+          const console = miniparConsole([420, 150, 8.33]);
+          const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
+          driver.initialize(console.transport);
+          return mountConnections({
+            connections: [
+              {
+                id: "conn-1",
+                label: "Device #1",
+                family: "generic",
+                identity: { family: "generic", raw: {} },
+                driver,
+                port: fakePort(),
+              },
+            ],
+          });
+        }
+
+        it("reads it in its bootloader, registers it by its chip's MAC, puts it in the group and flashes it on that port", async () => {
+          const connections = plugSilentUnit();
+          const handed = connections.connections[0]?.port;
+          // Releasing the unit closes its connection, so the flash can only take the port read.
+          vi.mocked(connections.disconnectAll).mockImplementation(() => {
+            mountConnections({ connect: connections.connect });
+            return Promise.resolve();
+          });
+          boots.identity = { outcome: "identified", mac: NEW_DEVICE.serialNumber };
+          let registered: typeof NEW_DEVICE | null = null;
+          server.mount(contract.iot.listIotDevices, {
+            body: () => (registered === null ? [REGISTERED] : [REGISTERED, registered]),
+          });
+          server.mount(contract.iot.lookupIotDevice, {
+            body: (call: SpyCall) => ({
+              device:
+                registered !== null &&
+                serialsMatch(call.query.serialNumber, registered.serialNumber, "minipar")
+                  ? registered
+                  : null,
+            }),
+          });
+          const register = server.mount(contract.iot.registerIotDevice, {
+            status: 201,
+            body: () => {
+              registered = NEW_DEVICE;
+              return NEW_DEVICE;
+            },
+          });
+          const members = mountMembers();
+          const returned = fakePort();
+          flashes.script = () =>
+            Promise.resolve({
+              end: { kind: "succeeded", version: "1.4.0" },
+              unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: returned }),
+            });
+          renderSitting();
+          await openConnect();
+          await pickTray("Tray 7");
+
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.sitting.boot.read" }),
+          );
+
+          expect(
+            await screen.findByText(
+              `iot.calibration.sitting.boot.identified:${NEW_DEVICE.serialNumber}`,
+            ),
+          ).toBeInTheDocument();
+          expect(boots.ports).toEqual([handed]);
+          await waitFor(() => {
+            expect(register.body).toMatchObject({ serialNumber: NEW_DEVICE.serialNumber });
+          });
+          await waitFor(() => {
+            expect(members.body).toEqual({ deviceIds: [NEW_DEVICE.id] });
+          });
+
+          const flash = await screen.findByRole("button", {
+            name: "iot.calibration.sitting.flash.start:v1.4.0",
+          });
+          await waitFor(() => {
+            expect(flash).toBeEnabled();
+          });
+          await userEvent.click(flash);
+
+          expect(
+            await screen.findByText("iot.calibration.sitting.step.flashed.done"),
+          ).toBeInTheDocument();
+          expect(flashes.calls).toEqual([
+            {
+              deviceId: NEW_DEVICE.id,
+              serialNumber: NEW_DEVICE.serialNumber,
+              release: "v1.4.0",
+              port: handed,
+            },
+          ]);
+          expect(connections.connect).toHaveBeenCalledWith("serial", returned);
+        });
+
+        it("says why its bootloader did not answer, and offers the next unit", async () => {
+          plugSilentUnit();
+          boots.identity = {
+            outcome: "refused",
+            refusal: { code: "BOOTLOADER_NO_ANSWER", values: {} },
+          };
+          renderSitting();
+          await openConnect();
+
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.sitting.boot.read" }),
+          );
+
+          expect(
+            await screen.findByText(/errors\.reason\.BOOTLOADER_NO_ANSWER/),
+          ).toBeInTheDocument();
+          expect(flashes.calls).toEqual([]);
+          await userEvent.click(
+            screen.getByRole("button", { name: "iot.calibration.sitting.nextUnit" }),
+          );
+          await waitFor(() => {
+            expect(screen.queryByText(/errors\.reason\.BOOTLOADER_NO_ANSWER/)).toBeNull();
+          });
+        });
+
+        it("is not read in its bootloader when the sitting flashes nothing", async () => {
+          switchedOn.families = ["ambit"];
+          plugSilentUnit();
+          renderSitting();
+          await openConnect();
+
+          expect(
+            await screen.findByText("iot.calibration.sitting.prepare.flashTitle"),
+          ).toBeInTheDocument();
+          expect(
+            screen.queryByRole("button", { name: "iot.calibration.sitting.boot.read" }),
+          ).toBeNull();
         });
       });
     });

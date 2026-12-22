@@ -9,6 +9,7 @@ import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
 import { useAmbitStoredConfiguration } from "@/hooks/iot/useAmbitStoredConfiguration/useAmbitStoredConfiguration";
 import { useApproveCalibrationRun } from "@/hooks/iot/useApproveCalibrationRun/useApproveCalibrationRun";
+import { BenchIdentification } from "@/hooks/iot/useBenchIdentification/bench-identification";
 import type { PhaseResult } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import {
   identifyUnit,
@@ -24,7 +25,6 @@ import type {
   BenchHandOver,
   GroupFlashMember,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
-import type { IotDeviceConnection } from "@/hooks/iot/useIotConnections/useIotConnections";
 import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
 import { useRegisterIotDevice } from "@/hooks/iot/useRegisterIotDevice/useRegisterIotDevice";
 import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
@@ -61,11 +61,13 @@ import {
   AmbitDriver,
   canReadSerialOverInfo,
   canWriteCalibration,
+  FLASH_FAMILY_SPECS,
   isSensorFamily,
   readSerialOverInfo,
   readsSerialOnIdentify,
   writeCalibrationBlocks,
 } from "@repo/iot";
+import { EsptoolBootloader } from "@repo/iot/flash/web/esptool-bootloader";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
@@ -83,6 +85,8 @@ import { CalibrationOperatorPrompt } from "./calibration-operator-prompt";
 import { CalibrationRegisterUnit } from "./calibration-register-unit";
 import { CalibrationReview } from "./calibration-review";
 import { CalibrationSessionRail } from "./calibration-session-rail";
+import { CalibrationSittingBootRead } from "./calibration-sitting-boot-read";
+import type { BootRead } from "./calibration-sitting-boot-read";
 import { CalibrationSittingGroup } from "./calibration-sitting-group";
 import { CalibrationSittingNotJoined } from "./calibration-sitting-not-joined";
 import { CalibrationSittingPrepare, sittingPrepareFormSchema } from "./calibration-sitting-prepare";
@@ -113,6 +117,16 @@ type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "wr
 
 /** A device a unit of the sitting turned out to be, however it was found. */
 type SittingDevice = Pick<IotDevice, "id" | "name" | "serialNumber">;
+
+/** Where a flash takes the unit from, and the version it last reported. */
+interface FlashSource {
+  unitId: string;
+  port: SerialPort;
+  reported: string | undefined;
+}
+
+/** A unit read in its bootloader has no connection, so its flash is keyed by this. */
+const BOOT_READ_UNIT = "bootloader";
 
 /** Six equal circles would give choosing, capturing and deciding the same weight. */
 type WizardPhase = "setUp" | "measure" | "decide";
@@ -295,9 +309,14 @@ export function CalibrationWizard({
   // Told which device, or left to find out. A bench looks the unit up by the family and serial
   // it reported; the fleet is what the operator names a unit from when it reports none.
   const fleet = useIotDevices({ enabled: isSitting });
-  // A connected unit whose identity carries no serial reported an empty one.
+  const [bootRead, setBootRead] = useState<BootRead | null>(null);
+  const bootMac = bootRead?.status === "read" ? bootRead.mac : undefined;
+  // A connected unit whose identity carries no serial reported an empty one. One read in its
+  // bootloader is known by its chip's MAC for the rest of its turn, unless it reports a serial.
   const portSerial =
-    capture.connection === undefined ? undefined : (capture.connection.identity.deviceId ?? "");
+    capture.connection?.identity.deviceId ??
+    bootMac ??
+    (capture.connection === undefined ? undefined : "");
   const { unit: onPort, retry: retryUnitLookup } = useUnitOnPort(portSerial, family, {
     enabled: isSitting,
   });
@@ -316,7 +335,8 @@ export function CalibrationWizard({
   // against, which the operator names by hand.
   const isUncomparableOffered = isSitting && mayBeUncomparableDevice(onPort);
   // Only a bench that measures registers a unit; a write's device is already on record.
-  const isRegisterInView = isSitting && !isWriteOnly && capture.connection?.family === family;
+  const isRegisterInView =
+    isSitting && !isWriteOnly && (capture.connection?.family === family || bootMac !== undefined);
   const isUnitLookupFailed = isSitting && onPort.kind === "failed";
   // A unit that reported a serial nobody registered is registered as the sitting meets it; one
   // that reported none, or only part of a MultispeQ's address, still needs its serial typed, and
@@ -362,6 +382,15 @@ export function CalibrationWizard({
   // A unit whose flash failed is not calibrated; the sitting goes on to the next one.
   const isFlashFailed = turnFlashed?.status === "failed";
   const isFlashDue = sittingFlash.release !== null && turnFlashed === undefined;
+  // A unit that answered nothing as any family may have no firmware, so its chip is read in its
+  // bootloader before the sitting can register and flash it.
+  const isUnitSilent =
+    isFlashDue &&
+    capture.connection?.family === "generic" &&
+    capture.connection.identity.deviceId === undefined &&
+    capture.connection.port !== undefined;
+  const isBootReadInView = isUnitSilent || bootRead !== null;
+  const isBootRefused = bootRead?.status === "refused";
   const registerUnit = useRegisterIotDevice();
   // The device this unit is recorded against, however it was named: by its port or by hand.
   const unitDevice = isSitting
@@ -1095,7 +1124,7 @@ export function CalibrationWizard({
    * The unit's port goes to the flasher and comes back for capture, on whichever port the unit
    * answered on after its restart.
    */
-  async function flashUnit(connection: IotDeviceConnection, port: SerialPort, device: IotDevice) {
+  async function flashUnit(source: FlashSource, device: IotDevice) {
     const { flashFamily, release } = sittingFlash;
     if (flashFamily === undefined || release === null) return;
 
@@ -1105,17 +1134,17 @@ export function CalibrationWizard({
       deviceId: device.id,
       serialNumber: device.serialNumber,
       family: flashFamily,
-      unitId: connection.id,
-      source: { kind: "serial", port },
+      unitId: source.unitId,
+      source: { kind: "serial", port: source.port },
       release: { kind: "picked", release },
-      reported: connection.identity.firmwareVersion,
+      reported: source.reported,
     };
     const handOver: BenchHandOver = {
-      isConnected: (unitId) => unitId === connection.id,
+      isConnected: (unitId) => unitId === source.unitId,
       close: async () => {
         await capture.releaseUnit();
       },
-      reopen: (_unitId, returned) => capture.connectPort(returned ?? port),
+      reopen: (_unitId, returned) => capture.connectPort(returned ?? source.port),
       // A unit that did not come back is connected again by the operator.
       remove: () => Promise.resolve(),
     };
@@ -1137,10 +1166,48 @@ export function CalibrationWizard({
     );
   }
 
+  /** The unit's port as a flash takes it: its connection's, or the one read in its bootloader. */
+  function flashSourceOf(): FlashSource | null {
+    if (connection?.port !== undefined) {
+      return {
+        unitId: connection.id,
+        port: connection.port,
+        reported: connection.identity.firmwareVersion,
+      };
+    }
+    if (bootRead?.status === "read") {
+      return { unitId: BOOT_READ_UNIT, port: bootRead.port, reported: undefined };
+    }
+    return null;
+  }
+
   function startFlash() {
-    const connection = capture.connection;
-    if (connection?.port === undefined || unitDevice === undefined) return;
-    void flashUnit(connection, connection.port, unitDevice);
+    const source = flashSourceOf();
+    if (source === null || unitDevice === undefined) return;
+    void flashUnit(source, unitDevice);
+  }
+
+  /** The silent unit's port leaves the capture, and its chip is read in the bootloader. */
+  async function readInBootloader() {
+    const { flashFamily } = sittingFlash;
+    const port =
+      capture.connection?.port ?? (bootRead?.status === "refused" ? bootRead.port : undefined);
+    if (flashFamily === undefined || port === undefined) return;
+
+    setBootRead({ status: "reading" });
+    await capture.releaseUnit();
+
+    const spec = FLASH_FAMILY_SPECS[flashFamily];
+    const identity = await new BenchIdentification(new EsptoolBootloader(port, spec), spec).run();
+    setBootRead(
+      identity.outcome === "identified"
+        ? { status: "read", port, mac: identity.mac }
+        : { status: "refused", port, refusal: identity.refusal },
+    );
+  }
+
+  function handleBootRead() {
+    void readInBootloader();
   }
 
   function continueToCapture() {
@@ -1252,6 +1319,7 @@ export function CalibrationWizard({
           onRetry={storedConfiguration.retry}
         />
         {isUnitLookupFailed && <UnitLookupFailed onRetry={retryUnitLookup} />}
+        {isBootReadInView && <CalibrationSittingBootRead read={bootRead} onRead={handleBootRead} />}
         {(isUnitUnnamed || isUncomparableOffered) && renderDeviceChoice()}
         {isUnitHeld && (
           <p className="text-muted-foreground text-sm">
@@ -1301,18 +1369,17 @@ export function CalibrationWizard({
     const isUnitReady =
       capture.canStart && runDeviceId !== null && !isConfigurationUnread && isVersionPicked;
     // A flash needs only the unit, so the bench's other roles can be bound while it runs.
+    const isUnitOnPortFlashable =
+      connection?.family === family && capture.unit?.kind !== "mismatch" && !isConfigurationUnread;
     const isUnitFlashable =
-      connection?.family === family &&
-      capture.unit?.kind !== "mismatch" &&
-      unitDevice !== undefined &&
-      !isConfigurationUnread;
+      (isUnitOnPortFlashable || bootMac !== undefined) && unitDevice !== undefined;
 
     return (
       <CalibrationWizardActions
         secondary={
           <>
             {back}
-            {(isRegistrationRefused || isFlashFailed) && renderMoveOn()}
+            {(isRegistrationRefused || isFlashFailed || isBootRefused) && renderMoveOn()}
           </>
         }
         primary={renderConnectPrimary(isUnitReady, isUnitFlashable)}
@@ -1334,7 +1401,7 @@ export function CalibrationWizard({
     }
 
     if (isFlashDue && sittingFlash.release !== null) {
-      const isPortHeld = capture.connection?.port !== undefined;
+      const isPortHeld = flashSourceOf() !== null;
       return (
         <Button
           type="button"
@@ -1829,6 +1896,7 @@ export function CalibrationWizard({
     setChosenDeviceId(null);
     captureStartedRef.current = false;
     setRegistration(null);
+    setBootRead(null);
     sittingFlash.forget();
     prepare.resetField("name");
   }
