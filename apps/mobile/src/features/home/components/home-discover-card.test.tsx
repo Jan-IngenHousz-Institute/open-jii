@@ -18,6 +18,7 @@ interface CardTestState {
   experimentState: ExperimentState | undefined;
   organizationState: OrganizationState | undefined;
   isOrganizationLoading: boolean;
+  open: Mock<() => void>;
   push: Mock<(href: unknown) => void>;
 }
 
@@ -25,10 +26,14 @@ const state = vi.hoisted<CardTestState>(() => ({
   experimentState: { kind: "none" },
   organizationState: { kind: "none" },
   isOrganizationLoading: false,
+  open: vi.fn<() => void>(),
   push: vi.fn<(href: unknown) => void>(),
 }));
 
 vi.mock("expo-router", () => ({ router: { push: (href: unknown) => state.push(href) } }));
+vi.mock("~/features/experiments/hooks/use-join-code-entry-sheet", () => ({
+  useJoinCodeEntrySheet: () => ({ open: state.open, sheet: null }),
+}));
 vi.mock("~/features/experiments/hooks/use-experiment-onboarding-state", () => ({
   useExperimentOnboardingState: () => ({ state: state.experimentState }),
 }));
@@ -38,12 +43,17 @@ vi.mock("~/features/organizations/hooks/use-organization-onboarding-state", () =
     isLoading: state.isOrganizationLoading,
   }),
 }));
+vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
+  useThemeColors: () => ({ primary: "#005e5e", mutedForeground: "#9E9E9E" }),
+}));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string) =>
       ({
-        "discover.joinTitle": "Find something to join",
-        "discover.joinSubtitle": "Public experiments and organizations, or enter a join code",
+        "picker.join": "Join with a code or QR",
+        "picker.joinSub": "From the organizer of an experiment",
+        "picker.discover": "Find an experiment",
+        "picker.discoverSub": "Public experiments and organizations",
         "organizations.pendingTitle": "Request pending",
       })[key] ?? key,
   }),
@@ -74,6 +84,7 @@ beforeEach(() => {
   state.organizationState = { kind: "none" };
   state.isOrganizationLoading = false;
   state.push.mockClear();
+  state.open.mockClear();
 });
 
 describe("HomeDiscoverCard", () => {
@@ -121,7 +132,8 @@ describe("HomeDiscoverCard", () => {
 
       expect(screen.getByText("Request pending")).toBeTruthy();
       expect(screen.getByText("Photosynthesis Lab Utrecht")).toBeTruthy();
-      expect(screen.queryByText("Find something to join")).toBeNull();
+      expect(screen.getByText("Join with a code or QR")).toBeTruthy();
+      expect(screen.getByText("Find an experiment")).toBeTruthy();
     });
 
     it("opens that organization's detail screen, not the hub", () => {
@@ -141,19 +153,19 @@ describe("HomeDiscoverCard", () => {
   });
 
   describe("nothing joined yet", () => {
-    it("nudges towards the hub", () => {
+    it("opens the code sheet directly on Home", () => {
       render(<HomeDiscoverCard />);
 
-      expect(screen.getByText("Find something to join")).toBeTruthy();
-      expect(
-        screen.getByText("Public experiments and organizations, or enter a join code"),
-      ).toBeTruthy();
+      fireEvent.press(screen.getByText("Join with a code or QR"));
+
+      expect(state.open).toHaveBeenCalledOnce();
+      expect(state.push).not.toHaveBeenCalled();
     });
 
     it("opens the hub on tap", () => {
       render(<HomeDiscoverCard />);
 
-      fireEvent.press(screen.getByText("Find something to join"));
+      fireEvent.press(screen.getByText("Find an experiment"));
 
       expect(state.push).toHaveBeenCalledWith("/discover");
     });
@@ -163,7 +175,7 @@ describe("HomeDiscoverCard", () => {
 
       render(<HomeDiscoverCard />);
 
-      expect(screen.getByText("Find something to join")).toBeTruthy();
+      expect(screen.getByText("Find an experiment")).toBeTruthy();
     });
   });
 });

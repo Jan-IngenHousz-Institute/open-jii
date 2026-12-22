@@ -1,53 +1,25 @@
 {
-  "tab": {
-    "title": "openJII"
-  },
-  "greeting": {
-    "morning": "Goedemorgen",
-    "afternoon": "Goedemiddag",
-    "evening": "Goedenavond",
-    "fallbackName": "hallo",
-    "addressee": "{{greeting}},\n{{name}}."
-  },
-  "continue": {
-    "inProgress": "BEZIG",
-    "stepOfTotal": "Stap {{step}} van {{total}}",
-    "stepOfTotalWithPlot": "Stap {{step}} van {{total}} · {{plot}}",
-    "action": "Meting voortzetten",
-    "untitled": "Meting bezig"
-  },
-  "cta": {
-    "title": "Start een meting",
-    "body": "Kies een experiment uit je lijst en begin met meten.",
-    "action": "Kies experiment"
-  },
-  "device": {
-    "battery": "Batterij {{battery}}%",
-    "connectedViaBluetooth": "Verbonden via Bluetooth",
-    "connectedViaCable": "Verbonden via kabel",
-    "disconnectedTitle": "Geen apparaat verbonden",
-    "disconnectedSub": "Verbind een apparaat om te beginnen met meten",
-    "reconnectTitle": "Verbind {{name}} opnieuw",
-    "reconnectSub": "Tik om je laatste apparaat opnieuw te verbinden"
-  },
   "organizations": {
     "pendingTitle": "Aanvraag in behandeling"
   },
-  "discover": {
-    "joinTitle": "Vind iets om aan deel te nemen",
-    "joinSubtitle": "Openbare experimenten en organisaties, of voer een deelnamecode in"
-  },
   "recent": {
-    "sectionTitle": "Recente metingen",
-    "seeAll": "Bekijk alle",
-    "emptyHint": "Nog geen metingen — start er hierboven een.",
-    "emptyCtaDocs": "Lees de startgids",
-    "docsUnavailable": "Kon de documentatie niet openen. Probeer het later opnieuw.",
-    "metaCountNodes_one": "{{count}} node",
-    "metaCountNodes_other": "{{count}} nodes",
-    "tagSynced": "Gesynchroniseerd",
-    "tagQueued": "In wachtrij",
-    "tagUploading": "Uploaden",
-    "tagFailed": "Mislukt"
+    "notUploaded_one": "{{count}} meting niet geüpload",
+    "notUploaded_other": "{{count}} metingen niet geüpload"
+  },
+  "day": {
+    "explore": "Bekijk de metingen van vandaag",
+    "today": "vandaag",
+    "by": "tot {{time}}",
+    "now": "Nu",
+    "readings_one": "meting",
+    "readings_other": "metingen",
+    "uploaded": "{{count}} geüpload",
+    "last": "Laatste meting om {{time}}",
+    "at": "Meting om {{time}}",
+    "empty": "Je eerste meting verschijnt hier.",
+    "before": "Geen metingen tot {{time}}.",
+    "recent": "Open Recente metingen",
+    "earlier_one": "{{count}} eerdere meting niet geüpload",
+    "earlier_other": "{{count}} eerdere metingen niet geüpload"
   }
 }
