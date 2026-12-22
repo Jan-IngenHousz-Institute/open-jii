@@ -186,6 +186,22 @@ that has one, as its device records it. Rows that were still **Waiting** are gon
 
 {/* MEDIA: SHOT (needs simulated units through ?mockDevices= or real Ambits, and a group you manage) the Bench tab during a Flash run, with one member Succeeded, one Running at its restart, one Skipped as already on the release and a MultispeQ left out with its reason. */}
 
+## A tray's group
+
+A sitting at the bench, started with **Run at the bench** on a calibration's page, can
+put the tray it prepares in a group. Pick the group, or create one by name, under
+**Group for this tray** in **Prepare each unit**. See
+[Prepare a tray in one sitting](/guide/devices-protocols/calibration#prepare-a-tray-in-one-sitting).
+
+Each unit joins the group in its turn, as soon as the sitting knows which device it is,
+so the group holds every unit the sitting reached even when the sitting is left halfway.
+New units are registered in the group's organization unless you choose another one. A
+unit the platform does not let you add, such as a device you do not manage, stays out of
+the group, and the sitting's review names it with the reason.
+
+Once the tray is in the group, the group's **Bench** tab connects the same units again,
+for example to flash them later.
+
 ## Leave and come back
 
 Leaving the **Bench** tab, for another tab or another page, closes every connection.
