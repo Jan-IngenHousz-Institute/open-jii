@@ -1,6 +1,7 @@
 import React from "react";
 import { useWindowDimensions } from "react-native";
 import { useMeasurementCapture } from "~/features/measurement-flow/hooks/use-measurement-capture";
+import { openAnswer } from "~/features/measurement-flow/services/flow-actions";
 import { useTranslation } from "~/shared/i18n";
 import type { MeasurementContent } from "~/shared/measurements/flow-node";
 import { Button } from "~/shared/ui/Button";
@@ -36,7 +37,6 @@ export function MeasurementNode({ content, nodeId }: MeasurementNodeProps) {
     cancelScan,
     completeWithSuccesses,
     openDeviceSheet,
-    navigateToQuestionFromOverview,
     scanProgress,
     scanStartedAt,
     plannedTimings,
@@ -150,7 +150,7 @@ export function MeasurementNode({ content, nodeId }: MeasurementNodeProps) {
       }
     >
       {!isNoteAtButton && privacyNote}
-      <ReadyState timings={plannedTimings} onCardPress={navigateToQuestionFromOverview} />
+      <ReadyState timings={plannedTimings} onCardPress={openAnswer} />
     </StepPage>
   );
 }

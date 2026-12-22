@@ -236,10 +236,6 @@ export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
   );
 
   const handleUploadMeasurement = async () => {
-    if (results.length === 0) {
-      return;
-    }
-
     if (!experimentId) {
       throw new Error("Missing experiment id");
     }
@@ -308,7 +304,8 @@ export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
   };
 
   const handleAccept = async () => {
-    if (isUploading || acceptedResultsRef.current === results) {
+    // A branch can lead here without a reading.
+    if (results.length === 0 || isUploading || acceptedResultsRef.current === results) {
       return;
     }
     acceptedResultsRef.current = results;
@@ -393,6 +390,7 @@ export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
       <AnalysisActionBar
         hasScrolled={hasScrolled}
         isUploading={isUploading}
+        canAccept={results.length > 0}
         onScrollToTop={scrollToTop}
         onRetry={handleRetry}
         onUpload={handleAccept}

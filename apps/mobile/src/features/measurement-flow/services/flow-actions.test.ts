@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FlowNode } from "~/shared/measurements/flow-node";
 
-import { advanceFromQuestion, teardownFlow } from "./flow-actions";
+import { advanceFromQuestion, openAnswer, teardownFlow } from "./flow-actions";
 
 const mockNextStep = vi.fn();
 const mockSetCurrentFlowStep = vi.fn();
 const mockReturnToOverview = vi.fn();
+const mockNavigateToQuestion = vi.fn();
 const mockResetFlow = vi.fn();
 const mockClearHistory = vi.fn();
 const mockSetSelectedExperimentId = vi.fn();
@@ -25,6 +26,7 @@ const mockFlowStore = {
   setCurrentFlowStep: mockSetCurrentFlowStep,
   isFromOverview: false,
   returnToOverview: mockReturnToOverview,
+  navigateToQuestionFromOverview: mockNavigateToQuestion,
   resetFlow: mockResetFlow,
 };
 
@@ -89,6 +91,19 @@ describe("teardownFlow", () => {
     expect(mockResetFlow).toHaveBeenCalled();
     expect(mockClearHistory).toHaveBeenCalled();
     expect(mockSetSelectedExperimentId).toHaveBeenCalledWith(undefined);
+  });
+});
+
+describe("openAnswer", () => {
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])("opens the question; while a device measures (%s) it cancels the scan", (runs, cancels) => {
+    vi.clearAllMocks();
+    mockScanner.isExecuting = runs;
+    openAnswer(1);
+    expect(mockNavigateToQuestion).toHaveBeenCalledWith(1);
+    expect(mockScanner.cancelAll).toHaveBeenCalledTimes(cancels);
   });
 });
 

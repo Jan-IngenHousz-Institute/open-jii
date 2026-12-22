@@ -66,15 +66,20 @@ export function QuestionsOnlySubmitNode() {
 
   const canUpload = Boolean(experimentId && session?.data?.user?.id);
 
-  const handleCardPress = (flowStepIndex: number) => {
-    navigateToQuestionFromOverview(flowStepIndex);
-  };
-
   // Both buttons save the same answers, and a tap can come before they are disabled.
   const savedRunRef = useRef<string>(undefined);
 
+  const isSavedOrSaving = () => !!workbookRunId && savedRunRef.current === workbookRunId;
+
+  // What is being saved can no longer be changed.
+  const unlessSaving =
+    <T extends unknown[]>(change: (...args: T) => void) =>
+    (...args: T) => {
+      if (!isSavedOrSaving()) change(...args);
+    };
+
   const saveOnce = async (goOn: () => void) => {
-    if (!workbookRunId || savedRunRef.current === workbookRunId) return;
+    if (!workbookRunId || isSavedOrSaving()) return;
     savedRunRef.current = workbookRunId;
     let isSaved = false;
     try {
@@ -156,11 +161,11 @@ export function QuestionsOnlySubmitNode() {
         </>
       }
     >
-      <ReadyState onCardPress={handleCardPress} />
+      <ReadyState onCardPress={unlessSaving(navigateToQuestionFromOverview)} />
       <View className="border-border flex-row flex-wrap gap-x-6 border-t">
         <Pressable
           accessibilityRole="button"
-          onPress={() => setCommentModalVisible(true)}
+          onPress={unlessSaving(() => setCommentModalVisible(true))}
           className="min-h-[56px] flex-row items-center gap-1.5 active:opacity-70"
         >
           <MessageCircleMore
@@ -176,7 +181,7 @@ export function QuestionsOnlySubmitNode() {
 
         <Pressable
           accessibilityRole="button"
-          onPress={() => setFlagPickerVisible(true)}
+          onPress={unlessSaving(() => setFlagPickerVisible(true))}
           className="min-h-[56px] flex-row items-center gap-1.5 active:opacity-70"
         >
           <Flag size={18} color={flagType ? colors.destructive : colors.mutedForeground} />

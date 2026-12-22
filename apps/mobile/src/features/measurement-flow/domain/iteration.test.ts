@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { FlowNode } from "~/shared/measurements/flow-node";
 
 import type { AnswersSnapshot } from "./iteration";
-import { findNextMandatoryStep, firstManualQuestionNodeId } from "./iteration";
+import { carryForwardAnswers, findNextMandatoryStep, firstManualQuestionNodeId } from "./iteration";
 
 const makeQuestion = (id: string): FlowNode =>
   ({ id, type: "question", name: id, content: { kind: "text" } }) as FlowNode;
@@ -87,6 +87,42 @@ describe("findNextMandatoryStep", () => {
       makeQuestion("q3"),
     ];
     expect(next(0, nodes, 0, answers({ autoincrementSettings: { q2: true } }))).toBe(1);
+  });
+});
+
+describe("Auto proceed", () => {
+  const plot = {
+    ...makeQuestion("plot"),
+    content: { kind: "multi_choice", options: ["P1", " P2", "P3", "P4 "] },
+  };
+  const next = (previous: string) => {
+    const a = answers({
+      answersHistory: [{ plot: previous }],
+      autoincrementSettings: { plot: true },
+    });
+    const carried = carryForwardAnswers({ flowNodes: [plot], iterationCount: 1, answers: a });
+    const answersHistory = [...a.answersHistory, carried];
+    return {
+      answer: carried.plot,
+      step: findNextMandatoryStep({
+        fromIndex: -1,
+        flowNodes: [plot, makeQuestion("q2")],
+        iterationCount: 1,
+        answers: { ...a, answersHistory },
+      }),
+    };
+  };
+
+  it.each([
+    ["P4 ", "P1"],
+    ["P1", " P2"],
+    [" P2", "P3"],
+  ])("goes on from '%s', with or without a space in the option", (previous, answer) => {
+    expect(next(previous)).toEqual({ answer, step: 1 });
+  });
+
+  it("asks an optional question again when the last answer is no longer an option", () => {
+    expect(next("P9")).toEqual({ answer: undefined, step: 0 });
   });
 });
 

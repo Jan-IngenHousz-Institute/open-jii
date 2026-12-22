@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { View } from "react-native";
 import { toast } from "sonner-native";
 import { useConnectedDevice } from "~/features/connection/hooks/use-device-connection";
@@ -43,12 +43,19 @@ export function CommandNode({ content, nodeId }: CommandNodeProps) {
   const [response, setResponse] = useState<string>();
   const [error, setError] = useState<string>();
 
+  // A second tap comes before the button is disabled.
+  const isRunningRef = useRef(false);
+
   const handleRun = async () => {
+    if (isRunningRef.current) return;
     if (!device) {
       toast.error(t("measurementFlow:commandNode.toast.notConnected"));
       return;
     }
     setError(undefined);
+    // Continue belongs to the reply of this run.
+    setResponse(undefined);
+    isRunningRef.current = true;
     setIsRunning(true);
     const isSameStep = watchFlowStep();
     try {
@@ -64,6 +71,7 @@ export function CommandNode({ content, nodeId }: CommandNodeProps) {
       setError((err as Error)?.message);
       toast.error(t("measurementFlow:commandNode.toast.error"));
     } finally {
+      isRunningRef.current = false;
       setIsRunning(false);
     }
   };

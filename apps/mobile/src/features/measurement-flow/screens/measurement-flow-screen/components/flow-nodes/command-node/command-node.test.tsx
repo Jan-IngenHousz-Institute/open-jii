@@ -79,4 +79,52 @@ describe("CommandNode", () => {
     });
     expect(toastError).not.toHaveBeenCalled();
   });
+
+  describe("a second run", () => {
+    const CONTINUE = "measurementFlow:commandNode.continue";
+    const renderAfterFirstRun = async () => {
+      executeCommand.mockResolvedValueOnce("93%");
+      render(<CommandNode content={{ format: "string", content: "battery" }} nodeId="cmd" />);
+      fireEvent.press(screen.getByText(RUN));
+      await screen.findByText(CONTINUE);
+      const reply = deferred<string>();
+      executeCommand.mockReturnValueOnce(reply.promise);
+      fireEvent.press(screen.getByText(RUN));
+      return reply;
+    };
+
+    it("offers Continue only for its own reply", async () => {
+      const reply = await renderAfterFirstRun();
+      expect(screen.queryByText(CONTINUE)).toBeNull();
+      expect(screen.queryByText("93%")).toBeNull();
+
+      await act(async () => {
+        reply.resolve("91%");
+        await reply.promise;
+      });
+      expect(screen.getByText("91%")).toBeTruthy();
+      expect(screen.getByText(CONTINUE)).toBeTruthy();
+    });
+
+    it("has to be repeated when it fails", async () => {
+      const reply = await renderAfterFirstRun();
+      await act(async () => {
+        reply.reject(new Error("timeout"));
+        await reply.promise.catch(() => undefined);
+      });
+      expect(screen.queryByText(CONTINUE)).toBeNull();
+      expect(screen.getByText(RUN)).toBeTruthy();
+    });
+  });
+
+  it("runs once for two quick taps", () => {
+    executeCommand.mockReturnValue(deferred<string>().promise);
+    render(<CommandNode content={{ format: "string", content: "battery" }} nodeId="cmd" />);
+    const button = screen.getByText(RUN);
+    act(() => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+    expect(executeCommand).toHaveBeenCalledOnce();
+  });
 });
