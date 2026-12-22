@@ -1,0 +1,106 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import React from "react";
+import { Text } from "react-native";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CalibrateGate } from "~/features/calibration/domain/calibrate-gate";
+import type { SensorRegistration } from "~/features/connection/domain/sensor-registration";
+import type { Device } from "~/shared/types/device";
+
+import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+
+import type { CalibrationTarget } from "./calibrate-sensor-sheet";
+import { SensorCalibrationAction } from "./sensor-calibration-action";
+
+const mocks = vi.hoisted(() => {
+  const gate: { current: CalibrateGate } = { current: { kind: "hidden" } };
+  const registration: { current: SensorRegistration | null } = { current: null };
+  return { gate, registration };
+});
+
+vi.mock("~/shared/i18n", () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+vi.mock("~/features/connection/hooks/use-sensor-registration", () => ({
+  useSensorRegistration: () => mocks.registration.current,
+}));
+vi.mock("~/features/calibration/hooks/use-calibrate-gate", () => ({
+  useCalibrateGate: () => mocks.gate.current,
+}));
+vi.mock("./calibrate-sensor-sheet", () => ({
+  CalibrateSensorSheet: ({ target }: { target: CalibrationTarget | null }) =>
+    target === null ? null : <Text>{`calibrating ${target.sensor.name} as ${target.family}`}</Text>,
+}));
+
+const SENSOR: IotDevice = {
+  id: "11111111-1111-4111-8111-111111111111",
+  thingName: "minipar_a4cf126b3e01",
+  thingArn: null,
+  serialNumber: "A4:CF:12:6B:3E:01",
+  name: "Bench MiniPAR",
+  deviceType: "minipar",
+  status: "registered",
+  certificateId: null,
+  certificateArn: null,
+  createdBy: "22222222-2222-4222-8222-222222222222",
+  organizationId: "33333333-3333-4333-8333-333333333333",
+  visibility: "private",
+  createdAt: "2026-12-01T00:00:00.000Z",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+};
+
+const USB_MINIPAR: Device = { type: "usb", id: "usb-minipar", name: "MiniPAR" };
+
+const REGISTERED: SensorRegistration = {
+  kind: "registered",
+  key: { kind: "serial", family: "minipar", serial: SENSOR.serialNumber },
+  device: SENSOR,
+};
+
+function renderAction(gate: CalibrateGate, registration: SensorRegistration = REGISTERED) {
+  mocks.gate.current = gate;
+  mocks.registration.current = registration;
+  render(
+    <SensorCalibrationAction
+      device={USB_MINIPAR}
+      identity={{ family: "minipar", deviceId: SENSOR.serialNumber, raw: {} }}
+      title="Bench MiniPAR"
+    />,
+  );
+}
+
+beforeEach(() => {
+  mocks.gate.current = { kind: "hidden" };
+});
+
+describe("SensorCalibrationAction", () => {
+  it("offers Calibrate to an operator with Can edit, and opens the sheet for the registered device", () => {
+    renderAction({ kind: "open", device: SENSOR });
+
+    fireEvent.press(screen.getByText("action.calibrate"));
+
+    expect(screen.getByText("calibrating Bench MiniPAR as minipar")).toBeTruthy();
+  });
+
+  it("says who can give Can edit, instead of offering Calibrate, to an operator without it", () => {
+    renderAction({ kind: "noEditAccess" });
+
+    expect(screen.getByText("action.noEditAccess")).toBeTruthy();
+    expect(screen.queryByText("action.calibrate")).toBeNull();
+  });
+
+  it.each(["offline", "simulated", "ambiguous"] as const)(
+    "explains why a %s sensor cannot be calibrated before any run starts",
+    (kind) => {
+      renderAction({ kind });
+
+      expect(screen.getByText(`action.${kind}`)).toBeTruthy();
+      expect(screen.queryByText("action.calibrate")).toBeNull();
+    },
+  );
+
+  it.each(["hidden", "checkingAccess"] as const)("shows nothing while the gate is %s", (kind) => {
+    renderAction({ kind });
+
+    expect(screen.toJSON()).toBeNull();
+  });
+});

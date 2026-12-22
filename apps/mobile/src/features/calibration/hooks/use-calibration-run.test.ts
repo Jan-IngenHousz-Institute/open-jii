@@ -1,0 +1,399 @@
+import { ORPCError } from "@orpc/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook } from "@testing-library/react";
+import React from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  INITIAL_SESSION,
+  isSessionComplete,
+} from "~/features/calibration/domain/calibration-session";
+import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
+import type { DeviceCommandExecutor } from "~/features/connection/services/device-command-executor";
+import type { Device } from "~/shared/types/device";
+
+import type {
+  CalibrationDefinitionVersion,
+  CalibrationRun,
+  DeviceCalibration,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+import type { CalibrationWriteResults, IDeviceDriver } from "@repo/iot";
+
+import type { CaptureOutcome } from "./use-calibration-capture";
+import { useCalibrationRun } from "./use-calibration-run";
+import type { CalibrationRunTarget } from "./use-calibration-run";
+
+const mocks = vi.hoisted(() => ({
+  createRun: vi.fn<(body: Record<string, unknown>) => Promise<unknown>>(),
+  approveRun: vi.fn<(body: { runId: string }) => Promise<unknown>>(),
+  rejectRun: vi.fn<(body: { runId: string }) => Promise<unknown>>(),
+  reportWrite: vi.fn<(body: Record<string, unknown>) => Promise<unknown>>(),
+  writeBlocks: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  capture: vi.fn<() => Promise<CaptureOutcome>>(),
+  verify: vi.fn<() => Promise<CaptureOutcome>>(),
+  leave: vi.fn<() => Promise<void>>(),
+  connected: vi.fn<() => Promise<{ id: string }[]>>(),
+}));
+
+function mutation(call: (body: never) => Promise<unknown>) {
+  return {
+    mutationOptions: (options: Record<string, unknown>) => ({ mutationFn: call, ...options }),
+  };
+}
+
+vi.mock("~/shared/api/orpc", () => ({
+  orpc: {
+    iot: {
+      key: () => ["iot"],
+      createCalibrationRun: mutation((body) => mocks.createRun(body)),
+      approveCalibrationRun: mutation((body) => mocks.approveRun(body)),
+      rejectCalibrationRun: mutation((body) => mocks.rejectRun(body)),
+      reportDeviceCalibrationWrite: mutation((body) => mocks.reportWrite(body)),
+    },
+  },
+}));
+vi.mock("~/features/connection/services/device-connection-manager/device-queries", () => ({
+  getConnectedDevices: () => mocks.connected(),
+}));
+vi.mock("./use-calibration-capture", () => ({
+  useCalibrationCapture: () => ({
+    capture: mocks.capture,
+    verify: mocks.verify,
+    leave: mocks.leave,
+  }),
+}));
+vi.mock("@repo/iot", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  writeCalibrationBlocks: (...args: unknown[]) => mocks.writeBlocks(...args),
+}));
+
+const DEVICE: Device = { type: "usb", id: "usb-minipar", name: "MiniPAR" };
+
+const SENSOR: IotDevice = {
+  id: "11111111-1111-4111-8111-111111111111",
+  thingName: "minipar_a4cf126b3e01",
+  thingArn: null,
+  serialNumber: "A4:CF:12:6B:3E:01",
+  name: "Bench MiniPAR",
+  deviceType: "minipar",
+  status: "registered",
+  certificateId: null,
+  certificateArn: null,
+  createdBy: "22222222-2222-4222-8222-222222222222",
+  organizationId: "33333333-3333-4333-8333-333333333333",
+  visibility: "private",
+  createdAt: "2026-12-01T00:00:00.000Z",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+};
+
+const VERSION: CalibrationDefinitionVersion = {
+  id: "66666666-6666-4666-8666-666666666666",
+  definitionId: "55555555-5555-4555-8555-555555555555",
+  version: 2,
+  captureProcedure: {
+    instruments: [{ role: "dut" }],
+    steps: [{ kind: "operator", prompt: "Ready" }],
+  },
+  script: "",
+  outputSchema: { blocks: {} },
+  minFirmwareVersion: null,
+  maxFirmwareVersion: null,
+  createdBy: SENSOR.createdBy,
+  createdAt: "2026-12-01T00:00:00.000Z",
+};
+
+const RUN: CalibrationRun = {
+  id: "44444444-4444-4444-8444-444444444444",
+  definitionId: VERSION.definitionId,
+  definitionVersion: VERSION.version,
+  definitionVersionId: VERSION.id,
+  deviceId: SENSOR.id,
+  requestedBy: SENSOR.createdBy,
+  inputSource: "bench_wizard",
+  status: "computed",
+  blocks: { par: { status: "computed", coefficients: { slope: 0.96, intercept: -1.08 } } },
+  skippedSeries: null,
+  instruments: null,
+  preInfo: null,
+  postInfo: null,
+  firmwareVersion: "1.4.0",
+  errorMessage: null,
+  reviewedBy: null,
+  reviewedAt: null,
+  finishedAt: "2026-12-01T00:00:00.000Z",
+  createdAt: "2026-12-01T00:00:00.000Z",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+};
+
+const CALIBRATION: DeviceCalibration = {
+  id: "77777777-7777-4777-8777-777777777777",
+  deviceId: SENSOR.id,
+  runId: RUN.id,
+  blocks: { par: { coefficients: { slope: 0.96, intercept: -1.08 } } },
+  approvedBy: SENSOR.createdBy,
+  validFrom: "2026-12-01T00:00:00.000Z",
+  supersededAt: null,
+  writtenToDeviceAt: null,
+  writtenSerial: null,
+  writeResults: null,
+  writes: [],
+  blockWrittenAt: { par: null },
+  verification: null,
+  createdAt: "2026-12-01T00:00:00.000Z",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+};
+
+const PAYLOAD = { dark: [{ par_raw: 148.2 }] };
+const VERIFIED = { verified: true, exchanges: [] };
+const NOT_VERIFIED = { verified: false, error: "read back 0.9", exchanges: [] };
+
+let queryClient: QueryClient;
+
+function wrapper({ children }: { children: React.ReactNode }) {
+  return React.createElement(QueryClientProvider, { client: queryClient }, children);
+}
+
+function executorOf(driver: IDeviceDriver): DeviceCommandExecutor {
+  return {
+    execute: vi.fn(),
+    cancel: vi.fn(),
+    getIdentity: vi.fn(),
+    readSerialOverInfo: vi.fn(),
+    onProgress: vi.fn(),
+    calibrationDriver: () => Promise.resolve(driver),
+    destroy: vi.fn(),
+  };
+}
+
+function targetWith(overrides: Partial<CalibrationRunTarget> = {}): CalibrationRunTarget {
+  const driver: IDeviceDriver = {
+    initialize: vi.fn(),
+    execute: vi.fn(),
+    destroy: vi.fn(),
+    getDeviceIdentity: () => Promise.resolve({ family: "minipar", raw: { fw: "1.4.0" } }),
+  };
+  return {
+    device: DEVICE,
+    executor: executorOf(driver),
+    identity: { family: "minipar", firmwareVersion: "1.4.0", raw: { fw: "1.4.0" } },
+    sensor: SENSOR,
+    family: "minipar",
+    definitionId: VERSION.definitionId,
+    version: VERSION,
+    reportedSerial: "a4:cf:12:6b:3e:01",
+    ...overrides,
+  };
+}
+
+function renderRun(target = targetWith()) {
+  return renderHook(() => useCalibrationRun(target), { wrapper });
+}
+
+function refusedWith(code: string, details: Record<string, unknown>) {
+  const error = new ORPCError("CONFLICT", { message: "Refused", data: { code, details } });
+  return Object.assign(error, { status: 409 });
+}
+
+function sessionNow() {
+  return useCalibrationSessionStore.getState();
+}
+
+async function approvedSession(view: ReturnType<typeof renderRun>) {
+  await act(() => view.result.current.start());
+  await act(() => view.result.current.approve(RUN.id));
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  useCalibrationSessionStore.setState(INITIAL_SESSION);
+  queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+
+  mocks.capture.mockResolvedValue({ kind: "captured", payload: PAYLOAD, skipped: [] });
+  mocks.createRun.mockResolvedValue(RUN);
+  mocks.approveRun.mockResolvedValue(CALIBRATION);
+  mocks.rejectRun.mockResolvedValue(undefined);
+  mocks.reportWrite.mockResolvedValue(CALIBRATION);
+  mocks.leave.mockResolvedValue(undefined);
+  mocks.connected.mockResolvedValue([DEVICE]);
+});
+
+describe("useCalibrationRun", () => {
+  it("records the run against the registered device at its version, firmware and reported serial", async () => {
+    const view = renderRun();
+
+    await act(() => view.result.current.start());
+
+    expect(mocks.createRun).toHaveBeenCalledWith({
+      deviceId: SENSOR.id,
+      definitionId: VERSION.definitionId,
+      definitionVersion: 2,
+      payload: PAYLOAD,
+      skippedSeries: undefined,
+      firmwareVersion: "1.4.0",
+      reportedSerial: "a4:cf:12:6b:3e:01",
+      preInfo: { fw: "1.4.0" },
+    });
+    expect(sessionNow()).toMatchObject({ phase: "reviewing", run: RUN });
+  });
+
+  it("ends a stopped capture as cancelled and records nothing", async () => {
+    mocks.capture.mockResolvedValue({ kind: "stopped" });
+    const view = renderRun();
+
+    await act(() => view.result.current.start());
+
+    expect(mocks.createRun).not.toHaveBeenCalled();
+    expect(sessionNow().end).toEqual({ kind: "cancelled" });
+    expect(isSessionComplete(sessionNow())).toBe(false);
+  });
+
+  it("ends with the server's reason code when it refuses the run", async () => {
+    mocks.createRun.mockRejectedValue(
+      refusedWith("UNIT_MISMATCH", { deviceSerial: "A4:CF:12:6B:3E:01", reportedSerial: "x" }),
+    );
+    const view = renderRun();
+
+    await act(() => view.result.current.start());
+
+    expect(sessionNow().end).toEqual({
+      kind: "refused",
+      refusal: {
+        kind: "reason",
+        reason: {
+          code: "UNIT_MISMATCH",
+          details: { deviceSerial: "A4:CF:12:6B:3E:01", reportedSerial: "x" },
+        },
+      },
+    });
+    expect(isSessionComplete(sessionNow())).toBe(false);
+  });
+
+  it("asks for the write confirmation once the run is approved", async () => {
+    const view = renderRun();
+
+    await approvedSession(view);
+
+    expect(mocks.approveRun).toHaveBeenCalledWith({ runId: RUN.id });
+    expect(sessionNow()).toMatchObject({ phase: "confirming", calibration: CALIBRATION });
+  });
+
+  it("ends a rejected run with nothing written", async () => {
+    const view = renderRun();
+    await act(() => view.result.current.start());
+
+    await act(() => view.result.current.reject(RUN.id));
+
+    expect(mocks.rejectRun).toHaveBeenCalledWith({ runId: RUN.id });
+    expect(sessionNow().end).toEqual({ kind: "rejected" });
+    expect(mocks.writeBlocks).not.toHaveBeenCalled();
+  });
+
+  it("is complete only once every block is verified on the sensor and the write is on record", async () => {
+    mocks.writeBlocks.mockResolvedValue({ par: VERIFIED });
+    const view = renderRun();
+    await approvedSession(view);
+
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.writeBlocks).toHaveBeenCalledWith(
+      expect.anything(),
+      "minipar",
+      CALIBRATION.blocks,
+    );
+    expect(mocks.reportWrite).toHaveBeenCalledWith({
+      calibrationId: CALIBRATION.id,
+      writeId: sessionNow().writeId,
+      writeResults: { par: { verified: true } },
+      exchanges: { par: [] },
+      postInfo: { fw: "1.4.0" },
+      verification: undefined,
+      reportedSerial: "a4:cf:12:6b:3e:01",
+    });
+    expect(sessionNow().end).toEqual({ kind: "written" });
+    expect(isSessionComplete(sessionNow())).toBe(true);
+  });
+
+  it("never reads a write verified only in part as complete", async () => {
+    const results: CalibrationWriteResults = { par: VERIFIED, spec: NOT_VERIFIED };
+    mocks.writeBlocks.mockResolvedValue(results);
+    const view = renderRun();
+    await approvedSession(view);
+
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(sessionNow().end).toEqual({ kind: "partlyWritten" });
+    expect(isSessionComplete(sessionNow())).toBe(false);
+  });
+
+  it("keeps a write the server did not record open to report again, under the same write id", async () => {
+    mocks.writeBlocks.mockResolvedValue({ par: VERIFIED });
+    mocks.reportWrite.mockRejectedValueOnce(new TypeError("Network request failed"));
+    const view = renderRun();
+    await approvedSession(view);
+
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(sessionNow().end).toEqual({ kind: "unrecorded", refusal: { kind: "unreachable" } });
+    expect(isSessionComplete(sessionNow())).toBe(false);
+
+    const writeId = sessionNow().writeId;
+    await act(() => view.result.current.retryReport(CALIBRATION, writeId ?? "", { par: VERIFIED }));
+
+    expect(mocks.writeBlocks).toHaveBeenCalledTimes(1);
+    expect(mocks.reportWrite).toHaveBeenLastCalledWith(expect.objectContaining({ writeId }));
+    expect(sessionNow().end).toEqual({ kind: "written" });
+  });
+
+  it("ends as disconnected when the sensor goes away during the write", async () => {
+    mocks.writeBlocks.mockRejectedValue(new Error("Port closed"));
+    mocks.connected.mockResolvedValue([]);
+    const view = renderRun();
+    await approvedSession(view);
+
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.reportWrite).not.toHaveBeenCalled();
+    expect(sessionNow().end).toEqual({ kind: "disconnected" });
+  });
+
+  it("reads the sensor again after a recorded write when the procedure has a check", async () => {
+    const withCheck: CalibrationDefinitionVersion = {
+      ...VERSION,
+      captureProcedure: {
+        ...VERSION.captureProcedure,
+        verify: [
+          {
+            kind: "read",
+            series: "check",
+            read: [{ instrument: "dut", command: "get_par", as: "par" }],
+          },
+        ],
+      },
+    };
+    mocks.writeBlocks.mockResolvedValue({ par: VERIFIED });
+    mocks.verify.mockResolvedValue({
+      kind: "captured",
+      payload: { check: [{ par: 150 }] },
+      skipped: [],
+    });
+    const view = renderRun(targetWith({ version: withCheck }));
+    await approvedSession(view);
+
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.reportWrite).toHaveBeenCalledTimes(2);
+    expect(mocks.reportWrite).toHaveBeenLastCalledWith(
+      expect.objectContaining({ verification: { check: [{ par: 150 }] } }),
+    );
+    expect(sessionNow().end).toEqual({ kind: "written" });
+  });
+
+  it("ends a session left mid-run as cancelled, after the sensor is let go", async () => {
+    const view = renderRun();
+
+    await act(() => view.result.current.leave());
+
+    expect(mocks.leave).toHaveBeenCalled();
+    expect(sessionNow().end).toEqual({ kind: "cancelled" });
+  });
+});
