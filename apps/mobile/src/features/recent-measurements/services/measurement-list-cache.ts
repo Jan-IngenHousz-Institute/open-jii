@@ -12,7 +12,7 @@ import type { SettledItem } from "./outbox";
 // Single source for the Recent Measurements react-query cache: the keys
 // that exist, and the surgical patcher that applies a burst of Outbox
 // settles to them. The SettledItem already carries the terminal status, so a
-// settle needs no DB read, except for a failed row that no page holds yet.
+// settle needs no DB read, except for a row that no page holds.
 
 export type MeasurementFilter = "all" | "synced" | "unsynced";
 
@@ -81,6 +81,7 @@ export function applySettledPatchBatch(
 
   const previous = cachedStatuses(queryClient, updates);
   const outdated = listsMissingAFailure(queryClient, updates);
+  const isCountable = Array.from(updates.keys()).every((id) => previous.has(id));
 
   notifyManager.batch(() => {
     for (const query of patchable(queryClient, queryKeys.listAll)) {
@@ -101,15 +102,17 @@ export function applySettledPatchBatch(
     }
 
     // Counts: apply the net delta of all settles in one update. A row no list
-    // holds is taken to come from "pending", the usual case; the next refetch
-    // resyncs exact counts.
-    for (const query of patchable(queryClient, queryKeys.counts)) {
+    // holds can have been waiting or failed, so then they are read again.
+    for (const query of isCountable ? patchable(queryClient, queryKeys.counts) : []) {
       queryClient.setQueryData<MeasurementCounts>(query.queryKey, (old) =>
         patchCounts(old, updates, previous),
       );
     }
   });
 
+  if (!isCountable) {
+    outdated.push(...queryClient.getQueryCache().findAll({ queryKey: queryKeys.counts }));
+  }
   for (const query of outdated) void refresh(queryClient, query);
 }
 
@@ -157,9 +160,8 @@ function patchCounts(
   if (!old) return old;
   const next = { ...old };
   for (const [id, { status }] of Array.from(updates.entries())) {
-    const known = previous.get(id);
-    const from = known ?? (next.pending > 0 ? "pending" : "failed");
-    if (from === status || next[from] === 0) continue;
+    const from = previous.get(id);
+    if (!from || from === status || next[from] === 0) continue;
     next[from]--;
     next[status]++;
   }

@@ -147,6 +147,7 @@ describe("applySettledPatchBatch — top (home preview)", () => {
 
 describe("applySettledPatchBatch — counts", () => {
   it("moves a success from pending to successful", () => {
+    seedList(qc, "all", [item("r1", "pending")]);
     qc.setQueryData<MeasurementCounts>(queryKeys.counts, { pending: 2, failed: 0, successful: 1 });
 
     applySettledPatchBatch(qc, [{ id: "r1", status: "successful" }]);
@@ -155,6 +156,7 @@ describe("applySettledPatchBatch — counts", () => {
   });
 
   it("moves a failure from pending to failed", () => {
+    seedList(qc, "all", [item("r1", "pending")]);
     qc.setQueryData<MeasurementCounts>(queryKeys.counts, { pending: 1, failed: 0, successful: 0 });
 
     applySettledPatchBatch(qc, [{ id: "r1", status: "failed" }]);
@@ -184,6 +186,7 @@ describe("applySettledPatchBatch — counts", () => {
   });
 
   it("applies the net delta for a mixed multi-id batch", () => {
+    seedList(qc, "all", [item("a", "pending"), item("b", "pending"), item("c", "pending")]);
     qc.setQueryData<MeasurementCounts>(queryKeys.counts, { pending: 3, failed: 1, successful: 0 });
 
     const items: SettledItem[] = [
