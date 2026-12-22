@@ -5,6 +5,7 @@ import type { IotDeviceGroup } from "@repo/api/domains/iot/device-group/iot-devi
 
 interface CreateIotDeviceGroupProps {
   onSuccess?: (group: IotDeviceGroup) => void;
+  errorToast?: boolean;
 }
 
 export const useCreateIotDeviceGroup = (props: CreateIotDeviceGroupProps = {}) => {
@@ -12,6 +13,7 @@ export const useCreateIotDeviceGroup = (props: CreateIotDeviceGroupProps = {}) =
 
   return useMutation(
     orpc.iot.createIotDeviceGroup.mutationOptions({
+      meta: { errorToast: props.errorToast ?? true },
       onSettled: async () => {
         await queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDeviceGroups.key() });
       },

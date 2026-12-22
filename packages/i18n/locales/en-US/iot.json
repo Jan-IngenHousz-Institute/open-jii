@@ -1540,6 +1540,11 @@
             "already": "Already registered",
             "failed": "Not registered"
           },
+          "flashed": {
+            "done": "Flashed",
+            "already": "Already on the release",
+            "failed": "Not flashed"
+          },
           "recorded": {
             "done": "Recorded",
             "already": "Already recorded",
@@ -1564,14 +1569,37 @@
           "nameRegistered": "This unit is registered as {{name}}.",
           "chooseOrganization": "Choose the organization new units are registered in.",
           "organizationsFailed": "Your organizations could not be loaded, so new units wait to be registered.",
-          "retryOrganizations": "Load again"
+          "retryOrganizations": "Load again",
+          "flashTitle": "Flash before calibrating",
+          "flashHint": "Each unit is flashed with this release in its turn, before it is calibrated. A unit already on it is not flashed again.",
+          "groupLabel": "Group for this tray",
+          "groupNone": "No group",
+          "groupHint": "Each unit joins this group in its turn. New units are registered in the group's organization.",
+          "groupsFailed": "Your groups could not be loaded, so no group can be picked.",
+          "retryGroups": "Load groups again",
+          "newGroupLabel": "New group",
+          "newGroupPlaceholder": "Name a new group",
+          "newGroupRequired": "Name the new group.",
+          "createGroup": "Create group",
+          "createGroupFailed": "The group could not be created."
         },
         "registering": "Registering {{serial}} as {{name}}…",
         "registerFailed": "{{serial}} could not be registered as {{name}}.",
         "registerAgain": "Register again",
         "registeredAs": "{{serial}} is registered as {{name}}.",
         "awaitingPrepare": "No device you can see is registered with serial {{serial}}. Finish Prepare each unit above, then register it.",
-        "awaitingOrganizations": "{{serial}} is registered once your organizations have loaded."
+        "awaitingOrganizations": "{{serial}} is registered once your organizations have loaded.",
+        "flash": {
+          "title": "Flash",
+          "start": "Flash {{version}}",
+          "failedHint": "This unit was not flashed, so it is not calibrated in this sitting. Take the next unit."
+        },
+        "notJoined": {
+          "title": "Not in {{group}}",
+          "titleUnnamed": "Not in the tray's group",
+          "hint": "These units could not join the group. Add them from the group's page once the reason is dealt with.",
+          "listLabel": "Units not in the group"
+        }
       },
       "invalid": {
         "number": "Must be a number.",

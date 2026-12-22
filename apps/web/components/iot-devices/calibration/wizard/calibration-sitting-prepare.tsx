@@ -1,6 +1,7 @@
 "use client";
 
 import { OrganizationPicker } from "@/components/organizations/organization-picker";
+import type { ReactNode } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { z } from "zod";
 
@@ -53,6 +54,10 @@ interface CalibrationSittingPrepareProps {
   onRetryOrganizations: () => void;
   /** What this turn's unit was registered as, once it is; its name no longer changes here. */
   registeredName: string | null;
+  /** The tray's group, whose organization new units follow. */
+  group: ReactNode;
+  /** The release each unit is flashed with before it is calibrated. */
+  release: ReactNode;
 }
 
 /** Asked once at the start and editable throughout: where and as what a new unit is registered. */
@@ -63,6 +68,8 @@ export function CalibrationSittingPrepare({
   onOrganizationChange,
   onRetryOrganizations,
   registeredName,
+  group,
+  release,
 }: CalibrationSittingPrepareProps) {
   const { t } = useTranslation("iot");
   const isRegistered = registeredName !== null;
@@ -159,7 +166,9 @@ export function CalibrationSittingPrepare({
           />
         </div>
       </Form>
+      {group}
       {renderOrganization()}
+      {release}
     </section>
   );
 }

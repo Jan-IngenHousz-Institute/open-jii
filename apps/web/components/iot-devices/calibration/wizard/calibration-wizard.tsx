@@ -1,6 +1,7 @@
 "use client";
 
 import { CalibrationDevicePicker } from "@/components/calibrations/calibration-device-picker";
+import { GroupBenchFlashResultRow } from "@/components/iot-devices/groups/group-bench-flash-result-row";
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { UnitLookupFailed } from "@/components/iot-devices/unit-lookup-failed";
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
@@ -19,10 +20,17 @@ import { useCalibrationDefinitionVersion } from "@/hooks/iot/useCalibrationDefin
 import { useCalibrationDefinitions } from "@/hooks/iot/useCalibrationDefinitions/useCalibrationDefinitions";
 import { useCalibrationVersionForFirmware } from "@/hooks/iot/useCalibrationVersionForFirmware/useCalibrationVersionForFirmware";
 import { useCreateCalibrationRun } from "@/hooks/iot/useCreateCalibrationRun/useCreateCalibrationRun";
+import type {
+  BenchHandOver,
+  GroupFlashMember,
+} from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
+import type { IotDeviceConnection } from "@/hooks/iot/useIotConnections/useIotConnections";
 import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
 import { useRegisterIotDevice } from "@/hooks/iot/useRegisterIotDevice/useRegisterIotDevice";
 import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
 import { useReportDeviceCalibrationWrite } from "@/hooks/iot/useReportDeviceCalibrationWrite/useReportDeviceCalibrationWrite";
+import { useSittingFlash } from "@/hooks/iot/useSittingFlash/useSittingFlash";
+import { useSittingGroup } from "@/hooks/iot/useSittingGroup/useSittingGroup";
 import { useUnitOnPort } from "@/hooks/iot/useUnitOnPort/useUnitOnPort";
 import { useMyOrganizations } from "@/hooks/organization/useMyOrganizations/useMyOrganizations";
 import { useLocale } from "@/hooks/useLocale";
@@ -58,6 +66,7 @@ import {
   readsSerialOnIdentify,
   writeCalibrationBlocks,
 } from "@repo/iot";
+import type { SerialPort } from "@repo/iot/transport/web";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 import { WizardStepIndicator } from "@repo/ui/components/wizard-step-indicator";
@@ -74,8 +83,11 @@ import { CalibrationOperatorPrompt } from "./calibration-operator-prompt";
 import { CalibrationRegisterUnit } from "./calibration-register-unit";
 import { CalibrationReview } from "./calibration-review";
 import { CalibrationSessionRail } from "./calibration-session-rail";
+import { CalibrationSittingGroup } from "./calibration-sitting-group";
+import { CalibrationSittingNotJoined } from "./calibration-sitting-not-joined";
 import { CalibrationSittingPrepare, sittingPrepareFormSchema } from "./calibration-sitting-prepare";
 import type { SittingOrganization, SittingPrepareValues } from "./calibration-sitting-prepare";
+import { CalibrationSittingRelease } from "./calibration-sitting-release";
 import type { SpotRegistration } from "./calibration-spot-registration";
 import { CalibrationSpotRegistration } from "./calibration-spot-registration";
 import { CalibrationStoredConfiguration } from "./calibration-stored-configuration";
@@ -85,11 +97,22 @@ import { CalibrationWriteConfirmDialog } from "./calibration-write-confirm-dialo
 import type { SerialAsk } from "./calibration-write-step";
 import { CalibrationWriteStep } from "./calibration-write-step";
 import type { SessionUnit, StepOutcome, StepReason, UnitFacts } from "./session-unit";
-import { isRecorded, unitAlreadyDone, withRecorded, withSteps, withWritten } from "./session-unit";
+import {
+  flashOutcome,
+  isRecorded,
+  unitAlreadyDone,
+  unitsNotJoined,
+  withRecorded,
+  withSteps,
+  withWritten,
+} from "./session-unit";
 import { mayBeUncomparableDevice } from "./unit-on-port";
 import { writeReportOf } from "./write-report";
 
 type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "write" | "done";
+
+/** A device a unit of the sitting turned out to be, however it was found. */
+type SittingDevice = Pick<IotDevice, "id" | "name" | "serialNumber">;
 
 /** Six equal circles would give choosing, capturing and deciding the same weight. */
 type WizardPhase = "setUp" | "measure" | "decide";
@@ -265,6 +288,10 @@ export function CalibrationWizard({
   const isSitting = deviceId === undefined;
   // Every run of the sitting carries it, so the calibration is put up for approval once.
   const [sittingId] = useState(() => (isSitting ? crypto.randomUUID() : undefined));
+  // A sitting that measures prepares its units; a write's device is already on record.
+  const isPreparing = isSitting && !isWriteOnly;
+  const sittingFlash = useSittingFlash(family, { enabled: isPreparing });
+  const sittingGroup = useSittingGroup({ enabled: isPreparing });
   // Told which device, or left to find out. A bench looks the unit up by the family and serial
   // it reported; the fleet is what the operator names a unit from when it reports none.
   const fleet = useIotDevices({ enabled: isSitting });
@@ -331,6 +358,10 @@ export function CalibrationWizard({
   const turnRow = units.find((unit) => unit.turn === turn);
   const registeredName =
     turnRow?.steps.registered?.status === "done" ? (turnRow.deviceName ?? turnRow.serial) : null;
+  const turnFlashed = turnRow?.steps.flashed;
+  // A unit whose flash failed is not calibrated; the sitting goes on to the next one.
+  const isFlashFailed = turnFlashed?.status === "failed";
+  const isFlashDue = sittingFlash.release !== null && turnFlashed === undefined;
   const registerUnit = useRegisterIotDevice();
   // The device this unit is recorded against, however it was named: by its port or by hand.
   const unitDevice = isSitting
@@ -999,6 +1030,178 @@ export function CalibrationWizard({
         { registered: { status: "done" } },
       ),
     );
+    void joinGroup(device, unitTurn);
+  }
+
+  /** New units follow the organization of the tray's group; the picker stays editable. */
+  function followGroupOrganization(groupOrganizationId: string | null) {
+    if (groupOrganizationId === null) return;
+
+    const personal = myOrganizations.data?.find((organization) => organization.isPersonal);
+    const isPersonal = groupOrganizationId === personal?.id;
+    setPickedOrganization({ id: isPersonal ? undefined : groupOrganizationId });
+  }
+
+  function pickGroup(groupId: string | null) {
+    sittingGroup.pick(groupId);
+    const group = sittingGroup.groups?.find((candidate) => candidate.id === groupId);
+    followGroupOrganization(group?.organizationId ?? null);
+  }
+
+  async function createGroup(name: string): Promise<boolean> {
+    const organization =
+      sittingOrganization.status === "chosen" ? sittingOrganization.id : undefined;
+    const group = await sittingGroup.createGroup(name, organization);
+    if (group === null) return false;
+
+    followGroupOrganization(group.organizationId);
+    return true;
+  }
+
+  /** As soon as the sitting knows which device a unit is, so a closed tab loses no member. */
+  async function joinGroup(device: SittingDevice, unitTurn: number) {
+    const joined = await sittingGroup.join(device.id);
+    if (joined === null) return;
+
+    const outcome: StepOutcome =
+      joined.status === "joined"
+        ? { status: "done" }
+        : { status: "failed", reason: { source: "platform", error: joined.error } };
+    setUnits((done) =>
+      withSteps(
+        done,
+        unitTurn,
+        {
+          serial: device.serialNumber,
+          deviceId: device.id,
+          deviceName: device.name,
+          joined: outcome,
+        },
+        {},
+      ),
+    );
+  }
+
+  // A unit the port names joins when it is recognised; one named by hand, when it moves on.
+  const meetDevice = useEffectEvent(() => {
+    if (onPort.kind === "registered") void joinGroup(onPort.device, turn);
+  });
+
+  useEffect(() => {
+    if (resolved !== null) meetDevice();
+  }, [resolved]);
+
+  /**
+   * The unit's port goes to the flasher and comes back for capture, on whichever port the unit
+   * answered on after its restart.
+   */
+  async function flashUnit(connection: IotDeviceConnection, port: SerialPort, device: IotDevice) {
+    const { flashFamily, release } = sittingFlash;
+    if (flashFamily === undefined || release === null) return;
+
+    const unitTurn = turn;
+    void joinGroup(device, unitTurn);
+    const member: GroupFlashMember = {
+      deviceId: device.id,
+      serialNumber: device.serialNumber,
+      family: flashFamily,
+      unitId: connection.id,
+      source: { kind: "serial", port },
+      release: { kind: "picked", release },
+      reported: connection.identity.firmwareVersion,
+    };
+    const handOver: BenchHandOver = {
+      isConnected: (unitId) => unitId === connection.id,
+      close: async () => {
+        await capture.releaseUnit();
+      },
+      reopen: (_unitId, returned) => capture.connectPort(returned ?? port),
+      // A unit that did not come back is connected again by the operator.
+      remove: () => Promise.resolve(),
+    };
+
+    const ended = await sittingFlash.flash(member, handOver);
+    if (ended === null) return;
+
+    setUnits((done) =>
+      withSteps(
+        done,
+        unitTurn,
+        {
+          serial: "serial" in onPort ? onPort.serial : device.serialNumber,
+          deviceId: device.id,
+          deviceName: device.name,
+        },
+        { flashed: flashOutcome(ended) },
+      ),
+    );
+  }
+
+  function startFlash() {
+    const connection = capture.connection;
+    if (connection?.port === undefined || unitDevice === undefined) return;
+    void flashUnit(connection, connection.port, unitDevice);
+  }
+
+  function continueToCapture() {
+    if (unitDevice !== undefined) void joinGroup(unitDevice, turn);
+    setStep("capture");
+  }
+
+  function chooseFlashPortAgain() {
+    void sittingFlash.chooseAgain();
+  }
+
+  function renderSittingGroup() {
+    return (
+      <CalibrationSittingGroup
+        groups={sittingGroup.groups}
+        isError={sittingGroup.isGroupsError}
+        onRetry={sittingGroup.retryGroups}
+        picked={sittingGroup.pickedId}
+        onPick={pickGroup}
+        isCreating={sittingGroup.isCreating}
+        createError={sittingGroup.createError}
+        onCreate={createGroup}
+      />
+    );
+  }
+
+  function renderSittingRelease() {
+    return (
+      <CalibrationSittingRelease
+        family={family}
+        eligibility={sittingFlash.eligibility}
+        releases={sittingFlash.releases}
+        isError={sittingFlash.isReleasesError}
+        picked={sittingFlash.pickedTag}
+        disabled={sittingFlash.isFlashing}
+        onPick={sittingFlash.pickRelease}
+        onRetry={sittingFlash.retryReleases}
+      />
+    );
+  }
+
+  function renderFlash() {
+    const row = sittingFlash.row;
+    if (row === null) return null;
+
+    const label = unitDevice?.name ?? unitDevice?.serialNumber ?? turnName;
+    return (
+      <div className="space-y-2">
+        <ul
+          aria-label={t("iot.calibration.sitting.flash.title")}
+          className="rounded-lg border px-4"
+        >
+          <GroupBenchFlashResultRow label={label} row={row} onChooseAgain={chooseFlashPortAgain} />
+        </ul>
+        {isFlashFailed && (
+          <p className="text-muted-foreground text-sm">
+            {t("iot.calibration.sitting.flash.failedHint")}
+          </p>
+        )}
+      </div>
+    );
   }
 
   /** The port cannot name a unit registered by its typed serial, so it is named by hand. */
@@ -1018,6 +1221,8 @@ export function CalibrationWizard({
             onOrganizationChange={pickOrganization}
             onRetryOrganizations={retryOrganizations}
             registeredName={registeredName}
+            group={renderSittingGroup()}
+            release={renderSittingRelease()}
           />
         )}
         {/* The commonest mistake in a batch is picking a unit off the wrong side of the
@@ -1071,6 +1276,7 @@ export function CalibrationWizard({
             onRegistered={carryOnWith}
           />
         )}
+        {renderFlash()}
         {renderVersionRefusal()}
         {renderOutsideRunVersion()}
         {!runsDraft && isVersionPicked && version !== undefined && (
@@ -1092,32 +1298,58 @@ export function CalibrationWizard({
     );
     // The unit stays unregistered, so the sitting can only go on without it.
     const isRegistrationRefused = spotRegistration?.status === "refused";
+    const isUnitReady =
+      capture.canStart && runDeviceId !== null && !isConfigurationUnread && isVersionPicked;
 
     return (
       <CalibrationWizardActions
         secondary={
           <>
             {back}
-            {isRegistrationRefused && renderMoveOn()}
+            {(isRegistrationRefused || isFlashFailed) && renderMoveOn()}
           </>
         }
-        primary={
-          <Button
-            type="button"
-            onClick={() => setStep(isWriteOnly ? "write" : "capture")}
-            disabled={
-              isWriteOnly
-                ? !isVersionPicked || isAskingSerial || isWrongUnit
-                : !capture.canStart ||
-                  runDeviceId === null ||
-                  isConfigurationUnread ||
-                  !isVersionPicked
-            }
-          >
-            {t("iot.calibration.cta.next")}
-          </Button>
-        }
+        primary={renderConnectPrimary(isUnitReady)}
       />
+    );
+  }
+
+  function renderConnectPrimary(isUnitReady: boolean) {
+    if (isWriteOnly) {
+      return (
+        <Button
+          type="button"
+          onClick={() => setStep("write")}
+          disabled={!isVersionPicked || isAskingSerial || isWrongUnit}
+        >
+          {t("iot.calibration.cta.next")}
+        </Button>
+      );
+    }
+
+    if (isFlashDue && sittingFlash.release !== null) {
+      const isPortHeld = capture.connection?.port !== undefined;
+      return (
+        <Button
+          type="button"
+          onClick={startFlash}
+          disabled={
+            !isUnitReady || !isPortHeld || unitDevice === undefined || sittingFlash.isFlashing
+          }
+        >
+          {t("iot.calibration.sitting.flash.start", { version: sittingFlash.release.version })}
+        </Button>
+      );
+    }
+
+    return (
+      <Button
+        type="button"
+        onClick={continueToCapture}
+        disabled={!isUnitReady || isFlashFailed || sittingFlash.isFlashing}
+      >
+        {t("iot.calibration.cta.next")}
+      </Button>
     );
   }
 
@@ -1236,13 +1468,22 @@ export function CalibrationWizard({
 
   function renderReview() {
     if (!run || !payload) return null;
+    const notJoined = unitsNotJoined(units);
     return (
-      <CalibrationReview
-        run={run}
-        payload={payload}
-        active={active.data ?? null}
-        outputSchema={outputSchema}
-      />
+      <div className="space-y-4">
+        {notJoined.length > 0 && (
+          <CalibrationSittingNotJoined
+            units={notJoined}
+            groupName={sittingGroup.picked?.name ?? null}
+          />
+        )}
+        <CalibrationReview
+          run={run}
+          payload={payload}
+          active={active.data ?? null}
+          outputSchema={outputSchema}
+        />
+      </div>
     );
   }
 
@@ -1584,6 +1825,7 @@ export function CalibrationWizard({
     setChosenDeviceId(null);
     captureStartedRef.current = false;
     setRegistration(null);
+    sittingFlash.forget();
     prepare.resetField("name");
   }
 

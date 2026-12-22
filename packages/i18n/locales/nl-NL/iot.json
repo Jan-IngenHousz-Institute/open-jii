@@ -1540,6 +1540,11 @@
             "already": "Al geregistreerd",
             "failed": "Niet geregistreerd"
           },
+          "flashed": {
+            "done": "Geflasht",
+            "already": "Al op de release",
+            "failed": "Niet geflasht"
+          },
           "recorded": {
             "done": "Vastgelegd",
             "already": "Al vastgelegd",
@@ -1564,14 +1569,37 @@
           "nameRegistered": "Deze unit is geregistreerd als {{name}}.",
           "chooseOrganization": "Kies de organisatie waarin nieuwe units worden geregistreerd.",
           "organizationsFailed": "Je organisaties konden niet worden geladen, dus nieuwe units wachten met registreren.",
-          "retryOrganizations": "Opnieuw laden"
+          "retryOrganizations": "Opnieuw laden",
+          "flashTitle": "Flashen voor het kalibreren",
+          "flashHint": "Elke eenheid wordt op haar beurt met deze release geflasht, voordat ze wordt gekalibreerd. Een eenheid die er al op draait, wordt niet opnieuw geflasht.",
+          "groupLabel": "Groep voor deze tray",
+          "groupNone": "Geen groep",
+          "groupHint": "Elke eenheid komt op haar beurt in deze groep. Nieuwe eenheden worden geregistreerd in de organisatie van de groep.",
+          "groupsFailed": "Je groepen konden niet worden geladen, dus er kan geen groep worden gekozen.",
+          "retryGroups": "Groepen opnieuw laden",
+          "newGroupLabel": "Nieuwe groep",
+          "newGroupPlaceholder": "Geef een nieuwe groep een naam",
+          "newGroupRequired": "Geef de nieuwe groep een naam.",
+          "createGroup": "Groep aanmaken",
+          "createGroupFailed": "De groep kon niet worden aangemaakt."
         },
         "registering": "{{serial}} wordt geregistreerd als {{name}}…",
         "registerFailed": "{{serial}} kon niet worden geregistreerd als {{name}}.",
         "registerAgain": "Opnieuw registreren",
         "registeredAs": "{{serial}} is geregistreerd als {{name}}.",
         "awaitingPrepare": "Geen apparaat dat je kunt zien is geregistreerd met serienummer {{serial}}. Rond Elke unit voorbereiden hierboven af en registreer het dan.",
-        "awaitingOrganizations": "{{serial}} wordt geregistreerd zodra je organisaties zijn geladen."
+        "awaitingOrganizations": "{{serial}} wordt geregistreerd zodra je organisaties zijn geladen.",
+        "flash": {
+          "title": "Flashen",
+          "start": "{{version}} flashen",
+          "failedHint": "Deze eenheid is niet geflasht en wordt in deze sessie dus niet gekalibreerd. Neem de volgende eenheid."
+        },
+        "notJoined": {
+          "title": "Niet in {{group}}",
+          "titleUnnamed": "Niet in de groep van de tray",
+          "hint": "Deze eenheden konden niet aan de groep worden toegevoegd. Voeg ze toe vanaf de pagina van de groep zodra de reden is opgelost.",
+          "listLabel": "Eenheden die niet in de groep zitten"
+        }
       },
       "invalid": {
         "number": "Moet een getal zijn.",

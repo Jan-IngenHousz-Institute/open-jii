@@ -34,7 +34,12 @@ export function CalibrationSessionUnitRow({ unit }: { unit: SessionUnit }) {
     const outcome = unit.steps[step];
     return outcome === undefined ? [] : [{ step, outcome }];
   });
-  const failed = reached.find(({ outcome }) => outcome.status === "failed")?.outcome;
+  const outcomes = reached.map(({ outcome }) => outcome);
+  // A failure says why; a step whose work was already in place may say how the bench knew.
+  const explained =
+    outcomes.find((outcome) => outcome.status === "failed") ??
+    outcomes.find((outcome) => outcome.status === "already" && outcome.reason !== undefined);
+  const reason = explained?.status === "done" ? undefined : explained?.reason;
 
   function renderStep({ step, outcome }: ReachedStep) {
     const Glyph = GLYPHS[outcome.status];
@@ -51,7 +56,7 @@ export function CalibrationSessionUnitRow({ unit }: { unit: SessionUnit }) {
     <li className="space-y-1">
       <p className="truncate font-mono text-xs">{unit.deviceName ?? unit.serial}</p>
       <ul className="flex flex-wrap gap-x-3 gap-y-1">{reached.map(renderStep)}</ul>
-      {failed?.status === "failed" && <CalibrationStepReason reason={failed.reason} />}
+      {reason !== undefined && <CalibrationStepReason reason={reason} />}
     </li>
   );
 }

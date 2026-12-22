@@ -1,19 +1,26 @@
+import type { BenchFlashStep } from "@/hooks/iot/useBenchFlash/bench-flash";
+import type { GroupFlashReason } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
+import type { SittingFlashEnd } from "@/hooks/iot/useSittingFlash/useSittingFlash";
 import type { ApiErrorText } from "@/util/apiError";
 
 /** What a sitting does for each unit, in the order it does it. */
-export const SESSION_STEPS = ["registered", "recorded", "written"] as const;
+export const SESSION_STEPS = ["registered", "flashed", "recorded", "written"] as const;
 export type SessionStep = (typeof SESSION_STEPS)[number];
 
-/** Why a step failed: the platform's refusal, or what the bench ran into, already in words. */
+/**
+ * Why a step failed: the platform's refusal, what the bench ran into, already in words, or how a
+ * flash ended, as a reason code the page translates and what the unit printed.
+ */
 export type StepReason =
   | { source: "platform"; error: ApiErrorText }
-  | { source: "bench"; headline: string; detail?: string };
+  | { source: "bench"; headline: string; detail?: string }
+  | { source: "flash"; reason: GroupFlashReason; step?: BenchFlashStep; deviceMessage?: string };
 
 /** One step's outcome, in the per-row shape bulk registration reports: done, or failed and why. */
 export type StepOutcome =
   | { status: "done" }
   // The step's work was in place before the sitting, such as a unit registered elsewhere.
-  | { status: "already" }
+  | { status: "already"; reason?: StepReason }
   | { status: "failed"; reason: StepReason };
 
 /** One unit's turn on the bench. A batch is measured first and decided at review. */
@@ -26,10 +33,14 @@ export interface SessionUnit {
   runId: string | null;
   /** A step the turn never reached is absent. */
   steps: Partial<Record<SessionStep, StepOutcome>>;
+  /** Whether the unit joined the tray's group; absent when the sitting picked none. */
+  joined?: StepOutcome;
 }
 
 /** What a step learnt about the unit: whatever it names replaces what the row held. */
-export type UnitFacts = Partial<Pick<SessionUnit, "serial" | "deviceId" | "deviceName" | "runId">>;
+export type UnitFacts = Partial<
+  Pick<SessionUnit, "serial" | "deviceId" | "deviceName" | "runId" | "joined">
+>;
 
 /** The tray with one turn's steps set, its row made on the turn's first step. */
 export function withSteps(
@@ -86,4 +97,32 @@ export function withWritten(
 ): SessionUnit[] {
   const row = units.find((unit) => unit.runId === runId);
   return row === undefined ? units : withSteps(units, row.turn, {}, { written });
+}
+
+/** The units that could not join the tray's group, which the review names. */
+export function unitsNotJoined(units: SessionUnit[]): SessionUnit[] {
+  return units.filter((unit) => unit.joined?.status === "failed");
+}
+
+/** A unit already on the picked release was not flashed again, and says so. */
+export function flashOutcome(end: SittingFlashEnd): StepOutcome {
+  switch (end.kind) {
+    case "succeeded":
+      return { status: "done" };
+    case "skipped": {
+      const reason: StepReason = { source: "flash", reason: end.reason };
+      const isAlreadyOn = end.reason.code === "ALREADY_ON_RELEASE";
+      return isAlreadyOn ? { status: "already", reason } : { status: "failed", reason };
+    }
+    case "failed":
+      return {
+        status: "failed",
+        reason: {
+          source: "flash",
+          reason: end.reason,
+          step: end.step,
+          deviceMessage: end.deviceMessage,
+        },
+      };
+  }
 }
