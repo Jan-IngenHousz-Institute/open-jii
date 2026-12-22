@@ -222,7 +222,7 @@ export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBe
   }
 
   return (
-    <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+    <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
       <div className="space-y-6">
         <Card className="shadow-none">
           <CardHeader>
