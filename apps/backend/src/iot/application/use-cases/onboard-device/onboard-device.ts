@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { StatusCodes } from "http-status-codes";
 
 import type { DeviceOnboardingConfig } from "@repo/api/domains/iot/iot.schema";
 import { buildIngestTopicPrefix } from "@repo/api/transforms/iot-topic";
@@ -11,10 +12,16 @@ import type {
   DeviceExperimentDto,
   DeviceOnboardingExperimentDto,
 } from "../../../core/models/experiment-device.model";
+import type { IotDeviceDto } from "../../../core/models/iot-device.model";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort } from "../../../core/ports/aws.port";
 import { ExperimentDeviceRepository } from "../../../core/repositories/experiment-device.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
+
+interface OnboardingCheck {
+  deviceType: DeviceOnboardingConfig["deviceType"];
+  accessibleBindingIds: Set<string>;
+}
 
 @Injectable()
 export class OnboardDeviceUseCase {
@@ -54,16 +61,13 @@ export class OnboardDeviceUseCase {
       return failure(AppError.notFound(`IotDevice with ID ${deviceId} not found`));
     }
 
-    // Phones are not onboarded: the app picks its experiment per upload and
-    // never consumes a delivered config.
-    if (device.deviceType === "mobile") {
-      return failure(
-        AppError.badRequest(
-          "Mobile devices choose their experiments in the app and cannot be onboarded",
-          ErrorCodes.IOT_CREDENTIALS_INVALID_STATE,
-        ),
-      );
+    // Every deterministic refusal precedes the insert, so a refusal leaves no bindings behind;
+    // only transient read-back failures can surface after the (idempotent) insert.
+    const checkResult = await this.checkOnboarding(device, experimentIds, userId);
+    if (checkResult.isFailure()) {
+      return failure(checkResult.error);
     }
+    const { deviceType, accessibleBindingIds } = checkResult.value;
 
     // The config only works over an authenticated MQTT connection, so a device
     // without live credentials cannot be onboarded.
@@ -76,28 +80,9 @@ export class OnboardDeviceUseCase {
       );
     }
 
-    // Every deterministic check precedes the insert: the broker endpoint, the
-    // caller's right to bind each target, and their access to every live
-    // existing binding. A refusal therefore leaves no bindings behind; only
-    // transient read-back failures can surface after the (idempotent) insert.
-    const [endpointResult, accessFailure, existingResult] = await Promise.all([
-      this.awsPort.getIotDataEndpoint(),
-      this.checkBindingAccess(experimentIds, userId),
-      this.experimentDeviceRepository.listExperimentsByDevice(deviceId),
-    ]);
-    if (accessFailure) {
-      return failure(accessFailure);
-    }
+    const endpointResult = await this.awsPort.getIotDataEndpoint();
     if (endpointResult.isFailure()) {
       return failure(endpointResult.error);
-    }
-    if (existingResult.isFailure()) {
-      return failure(existingResult.error);
-    }
-
-    const accessibleResult = await this.accessibleBindingIds(existingResult.value ?? [], userId);
-    if (accessibleResult.isFailure()) {
-      return failure(accessibleResult.error);
     }
 
     const bindResult = await this.experimentDeviceRepository.addExperiments(
@@ -118,7 +103,7 @@ export class OnboardDeviceUseCase {
     // Full desired state, scoped to what the caller may see: archived bindings
     // are dropped (the device should stop serving them), inaccessible ones
     // already failed the call before anything bound.
-    const includedIds = new Set([...accessibleResult.value, ...experimentIds]);
+    const includedIds = new Set([...accessibleBindingIds, ...experimentIds]);
     const experiments = onboardingResult.value
       .filter((exp) => includedIds.has(exp.experimentId))
       .map((exp) => ({
@@ -126,16 +111,57 @@ export class OnboardDeviceUseCase {
         experimentName: exp.experimentName,
         // The sensorType segment is the device's family; the device appends
         // /{sensorVersion}/{sensorId} per measurement.
-        topicPrefix: buildIngestTopicPrefix(exp.experimentId, device.deviceType),
+        topicPrefix: buildIngestTopicPrefix(exp.experimentId, deviceType),
         ...this.compileProcedures(exp, includeWorkbook),
       }));
 
     return success({
       thingName: device.thingName,
-      deviceType: device.deviceType,
+      deviceType,
       endpoint: endpointResult.value,
       experiments,
     });
+  }
+
+  /**
+   * Every refusal onboarding makes before it binds anything, apart from the device's own
+   * credentials: a phone, the caller's right to bind each target, and their access to every
+   * live binding. A caller that issues credentials first can be refused here while the old ones
+   * still work. Resolves to the device's family and the live bindings the caller can see.
+   */
+  async checkOnboarding(
+    device: IotDeviceDto,
+    experimentIds: string[],
+    userId: string,
+  ): Promise<Result<OnboardingCheck>> {
+    // Phones are not onboarded: the app picks its experiment per upload and
+    // never consumes a delivered config.
+    if (device.deviceType === "mobile") {
+      return failure(
+        AppError.badRequest(
+          "Mobile devices choose their experiments in the app and cannot be onboarded",
+          ErrorCodes.IOT_CREDENTIALS_INVALID_STATE,
+        ),
+      );
+    }
+
+    const [accessFailure, existingResult] = await Promise.all([
+      this.checkBindingAccess(experimentIds, userId),
+      this.experimentDeviceRepository.listExperimentsByDevice(device.id),
+    ]);
+    if (accessFailure) {
+      return failure(accessFailure);
+    }
+    if (existingResult.isFailure()) {
+      return failure(existingResult.error);
+    }
+
+    const accessibleResult = await this.accessibleBindingIds(existingResult.value ?? [], userId);
+    if (accessibleResult.isFailure()) {
+      return failure(accessibleResult.error);
+    }
+
+    return success({ deviceType: device.deviceType, accessibleBindingIds: accessibleResult.value });
   }
 
   // The device gets a flat, ordered plan compiled from the pinned workbook,
@@ -187,13 +213,21 @@ export class OnboardDeviceUseCase {
       }
 
       if (!canContribute) {
-        return AppError.forbidden(
+        return AppError.reason(
           "Only experiment collaborators or managers can onboard a device to it",
+          "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+          {},
+          StatusCodes.FORBIDDEN,
         );
       }
 
       if (experiment.status === "archived") {
-        return AppError.forbidden("Cannot onboard a device to an archived experiment");
+        return AppError.reason(
+          "Cannot onboard a device to an archived experiment",
+          "EXPERIMENT_ARCHIVED",
+          { experimentName: experiment.name },
+          StatusCodes.FORBIDDEN,
+        );
       }
     }
 
@@ -227,8 +261,11 @@ export class OnboardDeviceUseCase {
 
       if (!hasAccess) {
         return failure(
-          AppError.forbidden(
+          AppError.reason(
             "The device serves experiments you don't have access to; onboarding requires access to all of them",
+            "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+            {},
+            StatusCodes.FORBIDDEN,
           ),
         );
       }

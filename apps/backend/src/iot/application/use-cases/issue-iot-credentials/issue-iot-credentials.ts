@@ -62,9 +62,10 @@ export class IssueIotCredentialsUseCase {
     // device). Blocked while a live certificate exists: rotate or revoke first.
     if (device.status === "retired") {
       return failure(
-        AppError.badRequest(
+        AppError.reason(
           "A retired device cannot be issued a certificate. Reinstate it first.",
-          ErrorCodes.IOT_CREDENTIALS_INVALID_STATE,
+          "DEVICE_RETIRED",
+          {},
         ),
       );
     }
