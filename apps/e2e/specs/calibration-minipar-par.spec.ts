@@ -8,7 +8,13 @@ import { MiniParConsole } from "../serial-bench/minipar-console.ts";
 import { MINIPAR_PAR_PROCEDURE, SEEDED_MINIPAR_MAC } from "../serial-bench/seeded-procedures.ts";
 
 test.skip(process.env.E2E_CALIBRATION !== "1", "Calibration specs run when E2E_CALIBRATION=1");
-test.use({ video: "on" });
+test.use({
+  video: "on",
+  // The transport logs the read that fails when a unit is pulled; this spec swaps units on purpose.
+  expectedBrowserErrors: [
+    /^console\.error: Error reading from serial port: NetworkError: The device has been lost\.$/,
+  ],
+});
 test.setTimeout(120_000);
 
 const TRUTH: MiniParTruth = {
