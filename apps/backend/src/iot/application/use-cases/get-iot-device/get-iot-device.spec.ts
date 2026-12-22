@@ -9,7 +9,9 @@ import {
   success,
 } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
+import { zCredentialsWrite } from "../../../core/models/iot-device-action.model";
 import { ExperimentDeviceRepository } from "../../../core/repositories/experiment-device.repository";
+import { IotDeviceActionRepository } from "../../../core/repositories/iot-device-action.repository";
 import { GetIotDeviceUseCase } from "./get-iot-device";
 
 describe("GetIotDeviceUseCase", () => {
@@ -76,6 +78,54 @@ describe("GetIotDeviceUseCase", () => {
 
     assertSuccess(result);
     expect(result.value.connectivity).toBeNull();
+  });
+
+  describe("credentialsNotOnUnit", () => {
+    const startWrite = async (deviceId: string) => {
+      const started = await testApp.module.get(IotDeviceActionRepository).startCredentialsWrite({
+        deviceId,
+        performedBy: userId,
+        written: { thingName: "ambyte_1", experimentId: faker.string.uuid() },
+      });
+      assertSuccess(started);
+      return started.value.id;
+    };
+
+    const finishWrite = async (writeId: string, outcome: "succeeded" | "failed") => {
+      const failure =
+        outcome === "failed"
+          ? { step: "write", code: "FLASH_WRITE_FAILED" as const, values: {} }
+          : null;
+      const finished = await testApp.module
+        .get(IotDeviceActionRepository)
+        .finish(writeId, { outcome, failure }, zCredentialsWrite);
+      assertSuccess(finished);
+    };
+
+    const isMarked = async (deviceId: string) => {
+      const result = await useCase.execute(deviceId, userId);
+      assertSuccess(result);
+      return result.value.credentialsNotOnUnit;
+    };
+
+    it("is false for a device given credentials by download, which has no credentials write", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId, status: "active" });
+
+      expect(await isMarked(device.id)).toBe(false);
+    });
+
+    it("is true while the latest write is pending or failed, and false once one succeeds", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
+
+      const first = await startWrite(device.id);
+      expect(await isMarked(device.id)).toBe(true);
+
+      await finishWrite(first, "failed");
+      expect(await isMarked(device.id)).toBe(true);
+
+      await finishWrite(await startWrite(device.id), "succeeded");
+      expect(await isMarked(device.id)).toBe(false);
+    });
   });
 
   it("returns 404 for a missing device", async () => {

@@ -8,6 +8,7 @@ import { AppError, Result, failure, success } from "../../../../common/utils/fp-
 import type { IotDeviceDto } from "../../../core/models/iot-device.model";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort, CertificateResult } from "../../../core/ports/aws.port";
+import { IotDeviceActionRepository } from "../../../core/repositories/iot-device-action.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { AmbyteSettingsImage } from "../../services/ambyte-settings-image";
 import { IssueIotCredentialsUseCase } from "../issue-iot-credentials/issue-iot-credentials";
@@ -16,8 +17,8 @@ import { RotateIotCredentialsUseCase } from "../rotate-iot-credentials/rotate-io
 
 /**
  * An Ambyte's bench flash in one request: every refusal first, then the credentials, the
- * onboarding to one experiment, and the settings image built from both in memory. The private
- * key and the Wi-Fi passwords exist only in the answer.
+ * onboarding to one experiment, a pending credentials write, and the settings image built from
+ * them in memory. The private key and the Wi-Fi passwords exist only in the answer.
  */
 @Injectable()
 export class IssueIotSettingsImageUseCase {
@@ -27,6 +28,7 @@ export class IssueIotSettingsImageUseCase {
     @Inject(AWS_PORT)
     private readonly awsPort: AwsPort,
     private readonly deviceRepository: IotDeviceRepository,
+    private readonly actionRepository: IotDeviceActionRepository,
     private readonly issueCredentials: IssueIotCredentialsUseCase,
     private readonly rotateCredentials: RotateIotCredentialsUseCase,
     private readonly onboardDevice: OnboardDeviceUseCase,
@@ -103,6 +105,17 @@ export class IssueIotSettingsImageUseCase {
       );
     }
 
+    // Pending until the bench reports the image on the unit, so a page closed before then
+    // leaves the device marked as not holding its credentials.
+    const writeResult = await this.actionRepository.startCredentialsWrite({
+      deviceId,
+      performedBy: userId,
+      written: { thingName, experimentId },
+    });
+    if (writeResult.isFailure()) {
+      return failure(writeResult.error);
+    }
+
     const [network] = networks;
     const image = this.settingsImage.build({
       deviceName: checkResult.value,
@@ -123,6 +136,7 @@ export class IssueIotSettingsImageUseCase {
       networkCount: Math.min(networks.length, this.settingsImage.networkCapacity),
       offset: this.settingsImage.offset,
       image: image.toString("base64"),
+      credentialsWriteId: writeResult.value.id,
     });
   }
 

@@ -34,6 +34,7 @@ import { DeleteIotDeviceGroupUseCase } from "./application/use-cases/delete-iot-
 import { DeleteIotDeviceUseCase } from "./application/use-cases/delete-iot-device/delete-iot-device";
 import { DownloadIotFirmwareAssetUseCase } from "./application/use-cases/download-iot-firmware-asset/download-iot-firmware-asset";
 import { EnsureMobileDeviceUseCase } from "./application/use-cases/ensure-mobile-device/ensure-mobile-device";
+import { FinishDeviceCredentialsWriteUseCase } from "./application/use-cases/finish-device-credentials-write/finish-device-credentials-write";
 import { FinishDeviceFlashUseCase } from "./application/use-cases/finish-device-flash/finish-device-flash";
 import { GetActiveDeviceCalibrationUseCase } from "./application/use-cases/get-active-device-calibration/get-active-device-calibration";
 import { GetCalibrationDefinitionVersionUseCase } from "./application/use-cases/get-calibration-definition-version/get-calibration-definition-version";
@@ -86,6 +87,7 @@ import { RevokeIotCredentialsUseCase } from "./application/use-cases/revoke-iot-
 import { RevokeIotDeviceGroupCredentialsUseCase } from "./application/use-cases/revoke-iot-device-group-credentials/revoke-iot-device-group-credentials";
 import { RotateIotCredentialsUseCase } from "./application/use-cases/rotate-iot-credentials/rotate-iot-credentials";
 import { RotateIotDeviceGroupCredentialsUseCase } from "./application/use-cases/rotate-iot-device-group-credentials/rotate-iot-device-group-credentials";
+import { StartDeviceCredentialsWriteUseCase } from "./application/use-cases/start-device-credentials-write/start-device-credentials-write";
 import { StartDeviceFlashUseCase } from "./application/use-cases/start-device-flash/start-device-flash";
 import { UpdateCalibrationDefinitionUseCase } from "./application/use-cases/update-calibration-definition/update-calibration-definition";
 import { UpdateIotDeviceGroupUseCase } from "./application/use-cases/update-iot-device-group/update-iot-device-group";
@@ -210,6 +212,8 @@ import { IotController } from "./presentation/iot.controller";
     ReportDeviceCalibrationWriteUseCase,
     StartDeviceFlashUseCase,
     FinishDeviceFlashUseCase,
+    StartDeviceCredentialsWriteUseCase,
+    FinishDeviceCredentialsWriteUseCase,
     ListDeviceActionsUseCase,
     CalibrationRunNotifier,
     AmbyteSettingsImage,
