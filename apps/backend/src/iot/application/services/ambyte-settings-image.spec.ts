@@ -27,7 +27,7 @@ const { cases } = z
 describe("AmbyteSettingsImage", () => {
   const image = new AmbyteSettingsImage();
 
-  it.each(cases)("writes the flash GUI's bytes for the $name image", ({ name, ...settings }) => {
+  it.each(cases)("writes the fixture's bytes for the $name image", ({ name, ...settings }) => {
     const expected = readFileSync(resolve(FIXTURES, `${name}.bin`));
 
     const built = image.build(settings);

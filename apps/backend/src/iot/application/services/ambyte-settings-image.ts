@@ -8,7 +8,7 @@ export interface WifiNetwork {
   password: string;
 }
 
-/** What one Ambyte's settings image holds, before the flash GUI's derivations. */
+/** What one Ambyte's settings image is built from, before its URIs and topics are derived. */
 export interface AmbyteSettings {
   deviceName: string;
   timezone: string;
@@ -62,15 +62,15 @@ const DEVICE_FIRMWARE = "1";
 const TOPIC_SENSOR_VERSION = "v1.0";
 const BROKER_PORT = 8883;
 
-// The firmware keeps the name in a 64-byte buffer, and the flash GUI keeps quotes and
-// backslashes out because the console reads the name back as a quoted argument.
+// The firmware keeps the name in a 64-byte buffer. Quotes and backslashes stay out because the
+// console reads the name back as a quoted argument.
 const MAX_NAME_LENGTH = 63;
 const WRITABLE_NAME = /^[\x20\x21\x23-\x5b\x5d-\x7e]+$/;
 
 /**
- * The settings image the Ambyte reads its identity, certificate, broker settings, Wi-Fi network
- * and clock seed from at boot, written exactly as the Ambyte flash GUI's `nvs_builder.py` writes
- * it, without the schedule provenance a baked schedule adds.
+ * The settings partition the Ambyte reads its identity, certificate, broker settings, Wi-Fi
+ * network and clock seed from at boot, laid out entry for entry as the firmware expects it,
+ * without the schedule provenance a baked schedule adds.
  */
 @Injectable()
 export class AmbyteSettingsImage {
