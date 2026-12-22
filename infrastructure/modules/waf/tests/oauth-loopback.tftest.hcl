@@ -157,6 +157,18 @@ run "restore_the_metadata_block_before_any_allow" {
           "redirect_uri=http%3A%2F%2F127.0.0.1%3A65535%2Fcallback",
           "scope=openjii%3Aread+openjii%3Aapi%3Aread+openjii%3Awrite+openjii%3Aapi%3Awrite", "prompt=consent", "resource=https%3A%2F%2Fapi.dev.example.org%2Fmcp",
         ]),
+        # The field order and callback VS Code sends, then the callback OpenCode sends.
+        join("&", [
+          "client_id=https%3A%2F%2Fclient.example%2Fclient.json", "response_type=code", "state=state-1",
+          "code_challenge=${format("%043d", 4)}", "code_challenge_method=S256", "scope=openjii%3Aread",
+          "resource=https%3A%2F%2Fapi.dev.example.org%2Fmcp", "redirect_uri=http%3A%2F%2F127.0.0.1%3A65535%2F",
+        ]),
+        join("&", [
+          "response_type=code", "client_id=https%3A%2F%2Fclient.example%2Fclient.json",
+          "code_challenge=${format("%043d", 5)}", "code_challenge_method=S256",
+          "redirect_uri=http%3A%2F%2F127.0.0.1%3A65535%2Fmcp%2Foauth%2Fcallback", "state=state-1",
+          "scope=openjii%3Aread+offline_access", "resource=https%3A%2F%2Fapi.dev.example.org%2Fmcp", "prompt=consent",
+        ]),
       ] :
       alltrue([for pattern in local.oauth_query_patterns : length(pattern) <= 200 && can(regex(pattern, query))]) &&
       alltrue([
@@ -164,7 +176,11 @@ run "restore_the_metadata_block_before_any_allow" {
           replace(query, "/127\\.0\\.0\\.1|localhost/", "other.example"),
           replace(query, "%3A65535", ".example%3A65535"),
           replace(query, "65535", "65536"),
-          replace(query, "%2Fcallback", "%2Fcallback%3Fnext%3Dother"),
+          replace(query, "65535%2F", "65535%2F%3Fnext%3Dother"),
+          replace(query, "65535%2F", "65535%2F..%2F%40other.example%2F"),
+          replace(query, "65535%2F", "65535"),
+          replace(query, "response_type=code", "extra=value"),
+          replace(query, "response_type=code", "prompt=consent"),
           replace(query, "redirect_uri=", "redirect_uri=other&redirect_uri="),
           replace(query, "state-1", "https%3A%2F%2Fother.example"),
           replace(query, "state-1", "state-1&extra=value"),
@@ -246,7 +262,7 @@ run "signed_message_formats" {
       for query in [
         for prompt in [false, true] : join("&", concat([
           "response_type=code",
-          "redirect_uri=http%3A%2F%2F${prompt ? "localhost" : "127.0.0.1"}%3A43210%2Fcallback",
+          "redirect_uri=http%3A%2F%2F${prompt ? "localhost%3A43210%2F" : "127.0.0.1%3A43210%2Fmcp%2Foauth%2Fcallback"}",
           "scope=openjii%3Aread+offline_access", "state=example-1",
           "client_id=https%3A%2F%2Fclient.example%2Fclient.json",
           ], prompt ? ["prompt=consent"] : [], [
@@ -272,7 +288,7 @@ run "signed_message_formats" {
         for bad in [
           "{\"accept\":true,\"oauth_query\":\"${query}\",\"scope\":\"other\"}",
           "{\"accept\":true,\"oauth_query\":\"${replace(query, "sig=", "missing=")}\"}",
-          "{\"accept\":true,\"oauth_query\":\"${replace(query, "%2Fcallback", "%2Fother")}\"}",
+          "{\"accept\":true,\"oauth_query\":\"${replace(query, "43210%2F", "43210%3F")}\"}",
           "{\"accept\":true,\"oauth_query\":\"${replace(query, "api.dev.example.org", "api.example.org")}\"}",
           "{\"client_id\":\"http://client.example/client.json\",\"oauth_query\":\"${query}\"}",
         ] : !anytrue([for patterns in values(local.oauth_body_patterns) : alltrue([for pattern in patterns : can(regex(pattern, bad))])])
@@ -283,7 +299,7 @@ run "signed_message_formats" {
           replace(query, "ba_param=redirect_uri&", ""),
           replace(query, "state=example-1", "state=a&extra=b"),
           replace(query, "43210", "0"),
-          replace(query, "%2Fcallback", "%2Fother"),
+          replace(query, "43210%2F", "43210%3F"),
           replace(query, "/127\\.0\\.0\\.1|localhost/", "other.example"),
           replace(query, "api.dev.example.org", "api.example.org"),
           replace(query, "S256", "plain"),
@@ -355,12 +371,12 @@ run "desktop_authorization_code_exchange" {
         ]),
         join("&", [
           "grant_type=authorization_code", "code=0123456789abcdef0123456789abcdef", "code_verifier=${format("%042d", 2)}%7E",
-          "redirect_uri=http%3A%2F%2Flocalhost%3A43210%2Fcallback", "resource=https%3A%2F%2Fapi.dev.example.org%2Fmcp",
+          "redirect_uri=http%3A%2F%2Flocalhost%3A43210%2F", "resource=https%3A%2F%2Fapi.dev.example.org%2Fmcp",
           "client_id=https%3A%2F%2Fclient.example%2Fclient.json",
         ]),
         join("&", [
           "grant_type=authorization_code", "code=0123456789abcdef0123456789abcdef", "code_verifier=${format("%043d", 3)}",
-          "client_id=0b3f53ff-6553-4ba7-8fd8-582e4955f5e1", "redirect_uri=http%3A%2F%2F127.0.0.1%3A43210%2Fcallback",
+          "client_id=0b3f53ff-6553-4ba7-8fd8-582e4955f5e1", "redirect_uri=http%3A%2F%2F127.0.0.1%3A43210%2Fmcp%2Foauth%2Fcallback",
           "resource=https%3A%2F%2Fapi.dev.example.org%2Fmcp",
         ]),
       ] :
@@ -379,7 +395,7 @@ run "desktop_authorization_code_exchange" {
           replace(form, "redirect_uri=", "redirect_uri=other&redirect_uri="),
           replace(form, "/127\\.0\\.0\\.1|localhost/", "other.example"),
           replace(form, "43210", "65536"),
-          replace(form, "%2Fcallback", "%2Fother"),
+          replace(form, "43210%2F", "43210%3F"),
           replace(form, "/client_id=[^&]+/", "client_id=http%3A%2F%2Fclient.example%2Fclient.json"),
           replace(form, "/client_id=[^&]+/", "client_id=0b3f53ff-6553-4ba7-8fd8-582e4955f5e10"),
           replace(form, "api.dev.example.org", "api.example.org"),

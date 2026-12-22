@@ -121,10 +121,10 @@ A desktop client asks the browser to return to a local address. The local callba
 
 On each configured ACL, the common managed rule group counts matches for `EC2MetaDataSSRF_QUERYARGUMENTS`. The next rule, `BlockMetadataQuery`, blocks that label unless the request matches the method, path and complete query for its service. All later controls still run.
 
-- The backend checks `GET /api/v1/auth/oauth2/authorize`. Clients can put state before the challenge or after the callback.
+- The backend checks `GET /api/v1/auth/oauth2/authorize`. It accepts the eight required fields in any order. `prompt=consent` can come last or just before the last field.
 - OpenNext checks GET requests to `/login` and `/oauth/consent`, including the English and German routes. Next.js posts the decision to the localized consent URL. Only those two localized consent paths accept POST under this rule.
 
-Both checks require an HTTPS client metadata URL or the UUID of a registered client, S256 PKCE, a single local callback on `127.0.0.1` or `localhost` with an explicit port and `/callback`, and the environment's own MCP resource. The web check also requires the expiry, issue time, parameter list and signature format that Better Auth generates. Better Auth verifies the signature and expiry. A matching request grants no permissions.
+Both checks require an HTTPS client metadata URL or the UUID of a registered client, S256 PKCE, a single local callback on `127.0.0.1` or `localhost` with an explicit port and any plain path, and the environment's own MCP resource. The web check also requires the expiry, issue time, parameter list and signature format that Better Auth generates. Better Auth verifies the signature and expiry. A matching request grants no permissions.
 
 On the backend only, the managed group also counts `EC2MetaDataSSRF_BODY` matches. `BlockMetadataBody` checks three POST routes. Each requires an empty URL query, an exact content type and a complete body within the inspection limit. The rule blocks every other request with that label.
 

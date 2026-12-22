@@ -8,8 +8,9 @@ locals {
 
   # Each condition matches the original query. The 200-character WAF limit requires
   # splitting the checks. The OAuth provider still verifies the client and signature.
-  loopback_port  = "(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])"
-  oauth_callback = "redirect_uri=http%3A%2F%2F(?:127\\.0\\.0\\.1|localhost)%3A${local.loopback_port}%2Fcallback"
+  loopback_port = "(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])"
+  # Apps choose their own callback path. The provider matches it to the app's metadata.
+  oauth_callback = "redirect_uri=http%3A%2F%2F(?:127\\.0\\.0\\.1|localhost)%3A${local.loopback_port}(?:%2F[.a-zA-Z0-9_-]*)+"
   oauth_host     = "(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}"
   oauth_segment  = "[.a-zA-Z0-9_-]+"
   # Desktop clients use an HTTPS metadata URL or a pre-registered UUID.
@@ -19,15 +20,22 @@ locals {
   oauth_scope         = "scope=[a-zA-Z0-9_-]+(?:(?:\\+|%3A)[a-zA-Z0-9_-]+)*"
   oauth_resource      = var.oauth_loopback_api_domain == null ? "" : "resource=https%3A%2F%2F${replace(var.oauth_loopback_api_domain, ".", "\\.")}%2Fmcp"
 
-  # Clients place state before PKCE or after the callback. Require exactly six
-  # fields before scope and reject trailing fields.
-  oauth_authorization = [
-    "^response_type=code&${local.oauth_client}&",
-    "&state=[a-zA-Z0-9_-]+&",
-    "&${local.oauth_pkce}&",
-    "&${local.oauth_callback}&",
-    "^(?:[^&]+&){6}${local.oauth_scope}(?:&prompt=consent)?&${local.oauth_resource}\\z",
-  ]
+  # Clients order the fields differently. Eight complete fields and eight distinct
+  # required keys leave no room for extra or duplicate parameters. A client can
+  # add prompt=consent as the last field or the one before it.
+  oauth_authorization = concat(
+    ["^(?:[^&]+&){7}(?:prompt=consent&[^&]+|[^&]+(?:&prompt=consent)?)\\z"],
+    [for field in [
+      "response_type=code",
+      local.oauth_client,
+      "state=[a-zA-Z0-9_-]+",
+      "code_challenge=[a-zA-Z0-9_-]{43}",
+      "code_challenge_method=S256",
+      local.oauth_callback,
+      local.oauth_scope,
+      local.oauth_resource,
+    ] : "(?:^|&)${field}(?:&|\\z)"],
+  )
 
   # Better Auth serializes the signed login and consent parameters in a different
   # order. Five fields precede the optional prompt. It also signs the sorted list
