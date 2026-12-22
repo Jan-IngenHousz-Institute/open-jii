@@ -115,6 +115,11 @@ export const zNoReleasePickedDetails = z.object({
   productName: z.string(),
 });
 
+/** The values of a `RELEASES_NOT_READ` skip: the family's releases could not be read. */
+export const zReleasesNotReadDetails = z.object({
+  productName: z.string(),
+});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -148,6 +153,7 @@ export const REASON_CODES = {
   ALREADY_ON_RELEASE: zAlreadyOnReleaseDetails,
   RELEASE_OLDER_THAN_UNIT: zReleaseOlderThanUnitDetails,
   NO_RELEASE_PICKED: zNoReleasePickedDetails,
+  RELEASES_NOT_READ: zReleasesNotReadDetails,
   UNIT_NOT_CONNECTED: zNoDetails,
   FLASH_NOT_RECORDED: zNoDetails,
   FLASH_RESULT_NOT_RECORDED: zNoDetails,

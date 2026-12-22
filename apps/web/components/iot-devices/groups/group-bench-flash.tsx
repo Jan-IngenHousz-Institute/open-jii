@@ -3,6 +3,7 @@
 import type {
   BenchHandOver,
   GroupFlashMember,
+  MemberRelease,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type { GroupBenchFlashControls } from "@/hooks/iot/useGroupBenchFlash/useGroupBenchFlash";
 import { iotDeviceQuery } from "@/hooks/iot/useIotDevice/iot-device-query";
@@ -85,12 +86,15 @@ export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBe
       orpc.iot.listIotFirmwareReleases.queryOptions({ input: { family } }),
     ),
   });
+  const readByFamily = new Map(families.map((family, index) => [family, releaseReads.at(index)]));
   const flashableByFamily = new Map(
-    families.map((family, index) => [
+    families.map((family) => [
       family,
-      releaseReads.at(index)?.data?.releases.filter(FLASHABLE_RELEASE[family]),
+      readByFamily.get(family)?.data?.releases.filter(FLASHABLE_RELEASE[family]),
     ]),
   );
+  // A start now would skip a family whose releases have not arrived as if none was picked.
+  const isReadingReleases = releaseReads.some((read) => read.isPending);
 
   const latestReads = useQueries({
     queries: members.map((member) =>
@@ -116,6 +120,15 @@ export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBe
     return flashable.find((release) => release.version === tag) ?? null;
   }
 
+  function memberRelease(family: BenchFlashFamily): MemberRelease {
+    if (readByFamily.get(family)?.isError === true) {
+      return { kind: "unread" };
+    }
+
+    const release = pickedRelease(family);
+    return release === null ? { kind: "none" } : { kind: "picked", release };
+  }
+
   const runMembers = listed.flatMap((member): GroupFlashMember[] => {
     const family = eligibleFamily(eligibilityById.get(member.deviceId));
     const unit = unitByMember.get(member.deviceId);
@@ -130,7 +143,7 @@ export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBe
         family,
         unitId: unit.id,
         source: unit.source,
-        release: pickedRelease(family),
+        release: memberRelease(family),
         reported: unit.state.identity.firmwareVersion,
       },
     ];
@@ -139,7 +152,7 @@ export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBe
   const hasListed = listed.length > 0;
   const hasFamilies = families.length > 0;
   const isRunning = flash.isRunning;
-  const canStart = runMembers.length > 0 && !isRunning;
+  const canStart = runMembers.length > 0 && !isRunning && !isReadingReleases;
 
   function handlePick(family: BenchFlashFamily, tag: string | null) {
     setPicks((previous) => new Map(previous).set(family, tag));
@@ -153,16 +166,21 @@ export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBe
     void flash.chooseAgain();
   }
 
-  function renderReleaseSelect(family: BenchFlashFamily, index: number) {
+  function handleRetryReleases(family: BenchFlashFamily) {
+    void readByFamily.get(family)?.refetch();
+  }
+
+  function renderReleaseSelect(family: BenchFlashFamily) {
     return (
       <GroupBenchFlashReleaseSelect
         key={family}
         family={family}
         releases={flashableByFamily.get(family)}
-        isError={releaseReads.at(index)?.isError ?? false}
+        isError={readByFamily.get(family)?.isError ?? false}
         picked={pickedRelease(family)?.version ?? null}
         disabled={isRunning}
         onPick={handlePick}
+        onRetry={handleRetryReleases}
       />
     );
   }

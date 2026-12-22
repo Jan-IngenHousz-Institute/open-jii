@@ -25,6 +25,12 @@ export type GroupFlashRow =
   /** `step` is absent when the flash stopped before its row was started. */
   | { kind: "failed"; reason: GroupFlashReason; step?: BenchFlashStep; deviceMessage?: string };
 
+/** The release picked for a member's family, or why there is none. */
+export type MemberRelease =
+  | { kind: "picked"; release: FirmwareRelease }
+  | { kind: "none" }
+  | { kind: "unread" };
+
 /** A member the Bench tab matched to a unit, with the release picked for its family. */
 export interface GroupFlashMember {
   deviceId: string;
@@ -32,8 +38,7 @@ export interface GroupFlashMember {
   family: FirmwareFamily;
   unitId: string;
   source: BenchSource;
-  /** Null when no release was picked for the member's family. */
-  release: FirmwareRelease | null;
+  release: MemberRelease;
   /** The version the unit reported when it connected. */
   reported: string | undefined;
 }
@@ -120,11 +125,16 @@ export class GroupBenchFlashRun {
       return { kind: "skip", reason: { code: "UNIT_NOT_CONNECTED", values: {} } };
     }
 
-    const { release, reported } = member;
-    if (release === null) {
-      const productName = getSensorFamilyLabel(member.family);
+    const productName = getSensorFamilyLabel(member.family);
+    if (member.release.kind === "unread") {
+      return { kind: "skip", reason: { code: "RELEASES_NOT_READ", values: { productName } } };
+    }
+    if (member.release.kind === "none") {
       return { kind: "skip", reason: { code: "NO_RELEASE_PICKED", values: { productName } } };
     }
+
+    const { release } = member.release;
+    const { reported } = member;
 
     const isAlreadyOn = reported !== undefined && isSameFirmwareVersion(reported, release.version);
     if (isAlreadyOn) {

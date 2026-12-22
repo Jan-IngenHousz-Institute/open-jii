@@ -41,7 +41,7 @@ function member(
     family,
     unitId: `unit-${deviceId}`,
     source: { kind: "serial", port: fakePort() },
-    release: V140,
+    release: { kind: "picked", release: V140 },
     reported: "1.3.0",
     ...overrides,
   };
@@ -251,7 +251,10 @@ describe("GroupBenchFlashRun", () => {
   });
 
   it("skips a member already on the picked release, by the version its unit reported", async () => {
-    const run = runOver([member("a1", "ambit", { release: V130, reported: "1.3.0" })], {});
+    const run = runOver(
+      [member("a1", "ambit", { release: { kind: "picked", release: V130 }, reported: "1.3.0" })],
+      {},
+    );
 
     await run.run.run();
 
@@ -263,7 +266,10 @@ describe("GroupBenchFlashRun", () => {
   });
 
   it("skips a member whose unit runs a newer release than the one picked", async () => {
-    const run = runOver([member("a1", "ambit", { release: V130, reported: "1.4.0" })], {});
+    const run = runOver(
+      [member("a1", "ambit", { release: { kind: "picked", release: V130 }, reported: "1.4.0" })],
+      {},
+    );
 
     await run.run.run();
 
@@ -275,7 +281,7 @@ describe("GroupBenchFlashRun", () => {
   });
 
   it("skips a member whose family has no release picked", async () => {
-    const run = runOver([member("a1", "ambit", { release: null })], {});
+    const run = runOver([member("a1", "ambit", { release: { kind: "none" } })], {});
 
     await run.run.run();
 
@@ -304,6 +310,18 @@ describe("GroupBenchFlashRun", () => {
     expect(run.events).not.toContain("flash a2 v1.4.0");
     expect(run.events).not.toContain("close unit-a2");
     expect(run.last("a3")).toEqual({ kind: "succeeded", version: "1.4.0" });
+  });
+
+  it("skips a member whose family's releases could not be read, saying so", async () => {
+    const run = runOver([member("a1", "ambit", { release: { kind: "unread" } })], {});
+
+    await run.run.run();
+
+    expect(run.events).toEqual([]);
+    expect(run.last("a1")).toEqual({
+      kind: "skipped",
+      reason: { code: "RELEASES_NOT_READ", values: { productName: "Ambit" } },
+    });
   });
 
   it("lets the running member finish on Stop after this device, and leaves the rest waiting", async () => {

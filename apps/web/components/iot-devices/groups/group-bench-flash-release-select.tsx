@@ -5,6 +5,8 @@ import { getSensorFamilyLabel } from "@/util/sensor-family";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import { useTranslation } from "@repo/i18n";
+import { Button } from "@repo/ui/components/button";
+import { EmptyState } from "@repo/ui/components/empty-state";
 import { Label } from "@repo/ui/components/label";
 import {
   Select,
@@ -24,6 +26,7 @@ interface GroupBenchFlashReleaseSelectProps {
   picked: string | null;
   disabled: boolean;
   onPick: (family: BenchFlashFamily, tag: string | null) => void;
+  onRetry: (family: BenchFlashFamily) => void;
 }
 
 const NONE = "none";
@@ -36,6 +39,7 @@ export function GroupBenchFlashReleaseSelect({
   picked,
   disabled,
   onPick,
+  onRetry,
 }: GroupBenchFlashReleaseSelectProps) {
   const { t } = useTranslation("iot");
   const productName = getSensorFamilyLabel(family);
@@ -43,6 +47,10 @@ export function GroupBenchFlashReleaseSelect({
 
   function handleChange(value: string) {
     onPick(family, value === NONE ? null : value);
+  }
+
+  function handleRetry() {
+    onRetry(family);
   }
 
   function renderOption(release: FirmwareRelease) {
@@ -56,9 +64,16 @@ export function GroupBenchFlashReleaseSelect({
 
   if (isError) {
     return (
-      <p className="text-destructive text-sm">
-        {t("iot.groups.bench.flash.releasesLoadError", { productName })}
-      </p>
+      <EmptyState
+        size="inline"
+        variant="error"
+        description={t("iot.groups.bench.flash.releasesLoadError", { productName })}
+        action={
+          <Button variant="outline" size="sm" onClick={handleRetry}>
+            {t("iot.onboarding.retry")}
+          </Button>
+        }
+      />
     );
   }
 

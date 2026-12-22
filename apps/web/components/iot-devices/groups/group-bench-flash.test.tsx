@@ -534,6 +534,46 @@ describe("GroupBenchFlash", () => {
     expect(events).toEqual([]);
   });
 
+  it("waits for a family's releases before Flash can start", async () => {
+    const leaf = ambit("Leaf 1", 1);
+    mountBench({ members: [leaf], units: [unitFor(leaf)] });
+    server.mount(contract.iot.listIotFirmwareReleases, {
+      body: { releases: [] },
+      delay: "infinite",
+    });
+
+    render(<GroupBenchContent />);
+
+    const devices = await screen.findByRole("list", {
+      name: "iot.groups.bench.flash.devicesTitle",
+    });
+    await within(devices).findByText("iot.groups.bench.flash.reaches");
+    expect(screen.getByRole("button", { name: "iot.groups.bench.flash.start:1" })).toBeDisabled();
+  });
+
+  it("offers Retry when a family's releases cannot be read, and skips its devices saying so", async () => {
+    const leaf = ambit("Leaf 1", 1);
+    mountBench({ members: [leaf], units: [unitFor(leaf)] });
+    const reads = server.mount(contract.iot.listIotFirmwareReleases, { status: 500 });
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+
+    expect(await screen.findByText("iot.groups.bench.flash.releasesLoadError:Ambit")).toBeVisible();
+    const before = reads.callCount;
+    await user.click(screen.getByRole("button", { name: "iot.onboarding.retry" }));
+    await waitFor(() => {
+      expect(reads.callCount).toBe(before + 1);
+    });
+
+    await user.click(await screen.findByRole("button", { name: "iot.groups.bench.flash.start:1" }));
+
+    const skipped = await resultsRow("Leaf 1");
+    expect(within(skipped).getByText("iot.groups.bench.flash.row.skipped")).toBeVisible();
+    expect(skipped).toHaveTextContent("errors.reason.RELEASES_NOT_READ:Ambit");
+    expect(events).toEqual([]);
+  });
+
   it("asks a person to choose the port only when the restart check cannot find it", async () => {
     const leaf = ambit("Leaf 1", 1);
     mountBench({ members: [leaf], units: [unitFor(leaf)] });

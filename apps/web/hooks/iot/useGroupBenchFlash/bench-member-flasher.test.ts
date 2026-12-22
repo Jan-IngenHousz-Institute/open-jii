@@ -164,7 +164,7 @@ function target(port: SerialPort): GroupFlashMember {
     family: "ambit",
     unitId: "unit-1",
     source: { kind: "serial", port },
-    release: V140,
+    release: { kind: "picked", release: V140 },
     reported: "1.3.0",
   };
 }
