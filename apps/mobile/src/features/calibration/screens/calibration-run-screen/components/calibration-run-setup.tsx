@@ -60,7 +60,13 @@ export function CalibrationRunSetup({
       : family === undefined
         ? undefined
         : sensorKey(family, identity?.deviceId?.trim(), connectedAddress(device));
-  const isFailed = sensor.isError || definition.isError || version.isError || family === undefined;
+  // Only a query that never answered fails the screen: a refetch that fails keeps its data, and
+  // a run in progress must not lose its screen to it.
+  const isFailed =
+    (sensor.data === undefined && sensor.isError) ||
+    (definition.data === undefined && definition.isError) ||
+    (version.data === undefined && version.isError) ||
+    family === undefined;
 
   if (isFailed) {
     return (
