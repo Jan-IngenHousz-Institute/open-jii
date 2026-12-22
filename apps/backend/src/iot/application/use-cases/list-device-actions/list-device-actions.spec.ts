@@ -57,11 +57,9 @@ describe("ListDeviceActionsUseCase", () => {
 
     assertSuccess(result);
     expect(result.value.totalCount).toBe(3);
-    expect(result.value.items.map((action) => action.written.tag)).toEqual([
-      "v1.4.0",
-      "v1.3.0",
-      "v1.2.0",
-    ]);
+    expect(
+      result.value.items.map((action) => action.kind === "flash" && action.written.tag),
+    ).toEqual(["v1.4.0", "v1.3.0", "v1.2.0"]);
   });
 
   it("keeps to the kind asked for", async () => {
@@ -92,7 +90,9 @@ describe("ListDeviceActionsUseCase", () => {
 
     assertSuccess(result);
     expect(result.value.totalCount).toBe(3);
-    expect(result.value.items.map((action) => action.written.tag)).toEqual(["v1.2.0"]);
+    expect(
+      result.value.items.map((action) => action.kind === "flash" && action.written.tag),
+    ).toEqual(["v1.2.0"]);
   });
 
   it("keeps a deleted person's flash and loses their name", async () => {

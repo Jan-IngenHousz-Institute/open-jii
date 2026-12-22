@@ -336,6 +336,8 @@
         "typeLabel": "Apparaattype",
         "typePlaceholder": "Selecteer een apparaattype",
         "nameLabel": "Naam (optioneel)",
+        "nameLabelRequired": "Naam",
+        "nameRequired": "Geef het apparaat een naam. Het exemplaar bewaart die aan boord.",
         "namePlaceholder": "Kassensensor 1",
         "submit": "Registreren",
         "createSuccess": "Apparaat geregistreerd",
@@ -461,7 +463,9 @@
           "step4": "Een ingetrokken apparaat kan pas weer verbinden zodra een nieuw certificaat is uitgegeven."
         },
         "certificateIdLabel": "Certificaat-ID",
-        "retiredDescription": "Dit apparaat is buiten gebruik. Neem het via het actiemenu weer in gebruik voordat u een certificaat uitgeeft."
+        "retiredDescription": "Dit apparaat is buiten gebruik. Neem het via het actiemenu weer in gebruik voordat u een certificaat uitgeeft.",
+        "notOnUnit": "Inloggegevens nog niet op het exemplaar",
+        "notOnUnitHint": "De nieuwste inloggegevens voor dit exemplaar zijn uitgegeven voor een flash aan de werkbank die ze er nog niet op heeft gezet. Flash het vanaf het tabblad Firmware."
       },
       "nextAction": {
         "issueCredentials": "Certificaat uitgeven",
@@ -513,7 +517,9 @@
             "check_partition_table": "controle van de partitietabel",
             "write": "schrijven",
             "verify": "teruglezen",
-            "restart": "herstart"
+            "restart": "herstart",
+            "check_identity": "identiteitscontrole",
+            "record": "vastleggen"
           },
           "deviceMessage": "Van het apparaat",
           "outcome": {
@@ -553,7 +559,62 @@
           "done": "Het exemplaar draait {{version}}. De flash staat onder Flashes.",
           "releaseUnreadable": "De release kon niet worden gelezen, dus er is niets geschreven of vastgelegd.",
           "recordRefused": "De flash kon niet worden vastgelegd, dus er is niets geschreven.",
-          "unrecorded": "Het flashen is uitgevoerd, maar het resultaat kon niet worden vastgelegd. Controleer het exemplaar voordat je het gebruikt."
+          "unrecorded": "Het flashen is uitgevoerd, maar het resultaat kon niet worden vastgelegd. Controleer het exemplaar voordat je het gebruikt.",
+          "ambyteDescription": "Schrijf via de kabel een release naar dit exemplaar, samen met zijn inloggegevens en wifi-instellingen, of schrijf alleen die instellingen. De metingen op het exemplaar blijven staan.",
+          "ambyte": {
+            "experiment": "Experiment",
+            "experimentPlaceholder": "Kies een experiment",
+            "experimentRequired": "Kies het experiment waarvoor dit exemplaar meet.",
+            "experimentsLoadError": "De experimenten konden niet worden geladen.",
+            "network": "Wifi-netwerk",
+            "networkHint": "Dit exemplaar onthoudt één wifi-netwerk.",
+            "ssid": "Netwerknaam",
+            "password": "Wachtwoord",
+            "passwordHint": "Laat het leeg voor een open netwerk.",
+            "ssidInvalid": "Een netwerknaam is 1 tot 32 bytes, zonder stuurtekens.",
+            "passwordInvalid": "Een wachtwoord is leeg, 8 tot 63 afdrukbare tekens, of 64 hexadecimale cijfers.",
+            "timezone": "Tijdzone",
+            "timezoneHint": "Overgenomen van deze browser. Het exemplaar houdt zijn klok bij in deze zone.",
+            "timezoneInvalid": "Typ de tijdzone van het exemplaar, zoals Europe/Amsterdam.",
+            "timezoneConfirm": "Het exemplaar meet in deze tijdzone",
+            "timezoneUnconfirmed": "Bevestig de tijdzone van het exemplaar.",
+            "flashWithSettings": "{{version}} flashen met deze instellingen",
+            "writeSettingsOnly": "Alleen de instellingen schrijven",
+            "writeSettingsOnlyHint": "Als je alleen de instellingen schrijft, blijft {{version}} staan, die het exemplaar nu draait.",
+            "writeSettingsNeedsVersion": "Alleen de instellingen schrijven kan pas als het exemplaar noemt welke firmware het draait.",
+            "issuing": "De inloggegevens en het instellingenbestand worden uitgegeven",
+            "issueFailed": "Het instellingenbestand is niet uitgegeven, dus er is niets geschreven.",
+            "heldTitle": "Instellingenbestand bewaard op deze pagina",
+            "heldNote": "Het bestand met de nieuwe inloggegevens van dit exemplaar staat alleen op deze pagina en wordt nergens opgeslagen. Sluit deze pagina voordat het exemplaar het heeft overgenomen, dan geeft de volgende flash nieuwe inloggegevens uit en werkt dit bestand niet meer.",
+            "retryRelease": "Opnieuw {{version}} en de bewaarde instellingen schrijven",
+            "retrySettings": "Opnieuw de bewaarde instellingen schrijven",
+            "startOver": "Bestand weggooien en opnieuw beginnen",
+            "rotateAction": "Vernieuwen en schrijven",
+            "done": "Het exemplaar draait {{version}} met zijn nieuwe instellingen. De flash en het schrijven van de inloggegevens zijn vastgelegd.",
+            "settingsDone": "Het exemplaar heeft zijn nieuwe instellingen overgenomen en draait nog steeds {{version}}. Het schrijven van de inloggegevens is vastgelegd.",
+            "report": {
+              "title": "Wat het exemplaar na de herstart meldde",
+              "firmware": "Firmware",
+              "notReported": "Niet gemeld",
+              "schedule": "Schema",
+              "scheduleRelease": "{{source}}, release {{version}}",
+              "source": {
+                "NONE": "Geen geladen",
+                "INSTALLED": "Geïnstalleerd",
+                "EMBEDDED_DEFAULT": "Ingebouwde standaard",
+                "EMBEDDED_FALLBACK": "Ingebouwde terugval"
+              },
+              "clock": "Klok",
+              "clockSet": "Gezet op {{utc}} UTC.",
+              "clockRefused": "Het exemplaar weigerde zijn klok te zetten, dus de klok staat niet gelijk. Hij houdt zijn bouwtijd aan totdat hij netwerktijd ontvangt.",
+              "clockUnknown": "Het exemplaar meldde niet of het zijn klok heeft gezet.",
+              "clockUnreachable": "Het exemplaar was niet bereikbaar om zijn klok te zetten, dus het is onbekend of die gelijk staat.",
+              "connection": "Verbinding",
+              "connectionNotChecked": "Niet gecontroleerd. De werkbank leest de verbinding van het exemplaar niet uit, dus controleer of het apparaat verbinding maakt zodra het is uitgezet."
+            },
+            "releaseUnreadable": "De release kon niet worden gelezen, dus er is niets geschreven, en het exemplaar heeft de inloggegevens die ervoor zijn uitgegeven niet.",
+            "recordRefused": "De schrijfactie kon niet worden vastgelegd, dus er is niets geschreven, en het exemplaar heeft de inloggegevens die ervoor zijn uitgegeven niet."
+          }
         }
       },
       "fleet": {
@@ -607,7 +668,7 @@
       "loadError": "Kon de experimenten niet laden. Probeer het opnieuw.",
       "inactiveDevice": "Dit apparaat heeft geen actieve inloggegevens en kan daarom niet worden onboardet. Geef eerst inloggegevens uit.",
       "inlineProcedureNote": "Dit apparaat accepteert geen opgeslagen configuratie; het ontvangt zijn procedure per meting. Download de configuratie in plaats daarvan.",
-      "provisionNote": "Dit apparaat kan niet via een directe verbinding worden geconfigureerd. Download de configuratie en laad deze op het apparaat wanneer u de uitgegeven inloggegevens installeert.",
+      "provisionNote": "De flash aan de werkbank op het tabblad Firmware van dit apparaat schrijft de brokerinstellingen, inloggegevens en het wifi-netwerk via de kabel. Het platform installeert het schema nog niet, dus download de configuratie voor wie het schema van het exemplaar voorbereidt.",
       "includeWorkbook": "Workbook-procedures opnemen in de configuratie",
       "questionsTitle": "Antwoorden op meetvragen vooraf invullen",
       "questionsDescription": "Een apparaat kan vragen niet interactief beantwoorden; hier ingevulde antwoorden reizen mee in de configuratie en worden aan elke meting toegevoegd.",

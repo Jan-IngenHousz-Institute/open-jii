@@ -6,9 +6,16 @@ import {
   zAlreadyOnReleaseDetails,
   zCalibrationNotReleasedDetails,
   zCalibrationSupersededDetails,
+  zCannotContributeToExperimentDetails,
   zDeviceHasCalibrationRunsDetails,
+  zDeviceNameMissingDetails,
+  zDeviceNameUnfitForUnitDetails,
   zDeviceNotManagedDetails,
+  zDeviceRetiredDetails,
+  zDeviceServesHiddenExperimentsDetails,
+  zExperimentArchivedDetails,
   zFamilyNeverConnectsDetails,
+  zFamilyTakesNoSettingsImageDetails,
   zFirmwareOutOfRangeDetails,
   zFlashAlreadyFinishedDetails,
   zNoDetails,
@@ -24,6 +31,8 @@ import {
   zSerialInOtherOrganizationDetails,
   zSerialAlreadyRegisteredDetails,
   zTestRunNotApprovableDetails,
+  zThingNameMismatchDetails,
+  zTimezoneNotInFirmwareDetails,
   zUnitMismatchDetails,
   zWrongChipDetails,
 } from "./errors.ts";
@@ -60,6 +69,20 @@ describe("REASON_CODES", () => {
       "UNIT_NOT_CONNECTED",
       "FLASH_NOT_RECORDED",
       "FLASH_RESULT_NOT_RECORDED",
+      "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+      "TIMEZONE_NOT_IN_FIRMWARE",
+      "DEVICE_NAME_MISSING",
+      "DEVICE_NAME_UNFIT_FOR_UNIT",
+      "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+      "EXPERIMENT_ARCHIVED",
+      "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+      "DEVICE_RETIRED",
+      "THING_NAME_MISMATCH",
+      "THING_NAME_UNREADABLE",
+      "CREDENTIALS_WRITE_ALREADY_FINISHED",
+      "SETTINGS_IMAGE_NOT_BUILT",
+      "RELEASE_UNREADABLE",
+      "RECORD_REFUSED",
     ]);
     expect(REASON_CODES.UNIT_MISMATCH).toBe(zUnitMismatchDetails);
     expect(REASON_CODES.NO_FIRMWARE_FOR_FAMILY).toBe(zNoFirmwareForFamilyDetails);
@@ -111,6 +134,31 @@ describe("REASON_CODES", () => {
 
   it("lists DEVICE_NOT_MANAGED with its values schema", () => {
     expect(REASON_CODES.DEVICE_NOT_MANAGED).toBe(zDeviceNotManagedDetails);
+  });
+
+  it("lists the settings image refusals with their values schemas", () => {
+    expect(REASON_CODES.FAMILY_TAKES_NO_SETTINGS_IMAGE).toBe(zFamilyTakesNoSettingsImageDetails);
+    expect(REASON_CODES.TIMEZONE_NOT_IN_FIRMWARE).toBe(zTimezoneNotInFirmwareDetails);
+    expect(REASON_CODES.DEVICE_NAME_MISSING).toBe(zDeviceNameMissingDetails);
+    expect(REASON_CODES.DEVICE_NAME_UNFIT_FOR_UNIT).toBe(zDeviceNameUnfitForUnitDetails);
+    expect(REASON_CODES.DEVICE_RETIRED).toBe(zDeviceRetiredDetails);
+  });
+
+  it("lists the bench credentials failures with their values schemas", () => {
+    expect(REASON_CODES.THING_NAME_MISMATCH).toBe(zThingNameMismatchDetails);
+    expect(REASON_CODES.THING_NAME_UNREADABLE).toBe(zNoDetails);
+    expect(REASON_CODES.CREDENTIALS_WRITE_ALREADY_FINISHED).toBe(zNoDetails);
+    expect(REASON_CODES.SETTINGS_IMAGE_NOT_BUILT).toBe(zNoDetails);
+    expect(REASON_CODES.RELEASE_UNREADABLE).toBe(zNoDetails);
+    expect(REASON_CODES.RECORD_REFUSED).toBe(zNoDetails);
+  });
+
+  it("lists the onboarding refusals with their values schemas", () => {
+    expect(REASON_CODES.CANNOT_CONTRIBUTE_TO_EXPERIMENT).toBe(zCannotContributeToExperimentDetails);
+    expect(REASON_CODES.EXPERIMENT_ARCHIVED).toBe(zExperimentArchivedDetails);
+    expect(REASON_CODES.DEVICE_SERVES_HIDDEN_EXPERIMENTS).toBe(
+      zDeviceServesHiddenExperimentsDetails,
+    );
   });
 });
 
@@ -167,6 +215,36 @@ describe("zTestRunNotApprovableDetails", () => {
     });
 
     expect(result.success && result.data).toEqual({ definitionName: "MiniPAR PAR calibration" });
+  });
+});
+
+describe("zThingNameMismatchDetails", () => {
+  it("keeps both thing names and drops any other field", () => {
+    expect(
+      zThingNameMismatchDetails.parse({ expected: "ambyte_A", reported: "ambyte_B", mac: "x" }),
+    ).toEqual({ expected: "ambyte_A", reported: "ambyte_B" });
+  });
+});
+
+describe("zCannotContributeToExperimentDetails", () => {
+  it("drops the experiment's name, which the caller may not see", () => {
+    expect(zCannotContributeToExperimentDetails.parse({ experimentName: "Private trial" })).toEqual(
+      {},
+    );
+  });
+});
+
+describe("zDeviceServesHiddenExperimentsDetails", () => {
+  it("drops the hidden experiments' ids", () => {
+    expect(zDeviceServesHiddenExperimentsDetails.parse({ experimentIds: ["e-1"] })).toEqual({});
+  });
+});
+
+describe("zTimezoneNotInFirmwareDetails", () => {
+  it("keeps the refused zone and drops any other field", () => {
+    expect(
+      zTimezoneNotInFirmwareDetails.parse({ timezone: "Mars/Olympus_Mons", deviceId: "d-1" }),
+    ).toEqual({ timezone: "Mars/Olympus_Mons" });
   });
 });
 

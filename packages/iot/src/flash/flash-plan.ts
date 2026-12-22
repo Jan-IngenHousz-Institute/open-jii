@@ -8,6 +8,7 @@ export interface FlashImage {
 }
 
 export type FlashRefusal =
+  | "release-region"
   | "empty-image"
   | "unaligned-offset"
   | "unknown-offset"
@@ -50,6 +51,43 @@ export class FlashPlan {
     }
 
     FlashPlan.checkRegionsPresent(spec, sorted);
+    FlashPlan.checkNoOverlap(sorted);
+
+    return new FlashPlan(spec, sorted);
+  }
+
+  /**
+   * Per-unit images alone, such as an Ambyte's settings, over the release the unit already runs.
+   * An image at a release region would leave the unit with part of a release, so none is taken.
+   */
+  static optionalOnly(family: FlashFamily, images: readonly FlashImage[]): FlashPlan {
+    const spec = FLASH_FAMILY_SPECS[family];
+    const sorted = [...images].sort((a, b) => a.offset - b.offset);
+
+    for (const image of sorted) {
+      FlashPlan.checkImage(spec, image);
+
+      const isReleaseRegion = spec.regions.some((region) => region.offset === image.offset);
+      if (isReleaseRegion) {
+        throw new FlashRefusedError(
+          "release-region",
+          `${image.name} at ${hex(image.offset)} is part of ${spec.family}'s release`,
+        );
+      }
+
+      // The regions the unit keeps are not in the plan, so the overlap check cannot see them.
+      const erased = FlashPlan.erasedRange(image);
+      const reached = [...spec.regions, ...spec.optionalRegions].find(
+        (region) => region.offset > image.offset && region.offset < erased.end,
+      );
+      if (reached) {
+        throw new FlashRefusedError(
+          "release-region",
+          `${image.name} would erase to ${hex(erased.end)}, past the start of ${reached.name} at ${hex(reached.offset)}`,
+        );
+      }
+    }
+
     FlashPlan.checkNoOverlap(sorted);
 
     return new FlashPlan(spec, sorted);

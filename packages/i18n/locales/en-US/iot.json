@@ -336,6 +336,8 @@
         "typeLabel": "Device type",
         "typePlaceholder": "Select a device type",
         "nameLabel": "Name (optional)",
+        "nameLabelRequired": "Name",
+        "nameRequired": "Give the device a name. The unit keeps it on board.",
         "namePlaceholder": "Greenhouse sensor 1",
         "submit": "Register",
         "createSuccess": "Device registered",
@@ -461,7 +463,9 @@
           "step4": "A revoked device cannot reconnect until a new certificate is issued."
         },
         "certificateIdLabel": "Certificate ID",
-        "retiredDescription": "This device is retired. Reinstate it from the actions menu before issuing a certificate."
+        "retiredDescription": "This device is retired. Reinstate it from the actions menu before issuing a certificate.",
+        "notOnUnit": "Credentials not on the unit yet",
+        "notOnUnitHint": "The newest credentials for this unit were issued for a bench flash that has not put them on it. Flash it from its Firmware tab."
       },
       "nextAction": {
         "issueCredentials": "Issue certificate",
@@ -513,7 +517,9 @@
             "check_partition_table": "partition table check",
             "write": "write",
             "verify": "read-back",
-            "restart": "restart"
+            "restart": "restart",
+            "check_identity": "identity check",
+            "record": "recording"
           },
           "deviceMessage": "From the device",
           "outcome": {
@@ -553,7 +559,62 @@
           "done": "The unit runs {{version}}. The flash is recorded under Flashes.",
           "releaseUnreadable": "The release could not be read, so nothing was written or recorded.",
           "recordRefused": "The flash could not be recorded, so nothing was written.",
-          "unrecorded": "The flash ran, but its result could not be recorded. Check the unit before using it."
+          "unrecorded": "The flash ran, but its result could not be recorded. Check the unit before using it.",
+          "ambyteDescription": "Write a release onto this unit over its cable, with its credentials and Wi-Fi settings, or write those settings alone. The unit's measurements stay where they are.",
+          "ambyte": {
+            "experiment": "Experiment",
+            "experimentPlaceholder": "Choose an experiment",
+            "experimentRequired": "Choose the experiment this unit measures for.",
+            "experimentsLoadError": "The experiments could not be loaded.",
+            "network": "Wi-Fi network",
+            "networkHint": "This unit holds one Wi-Fi network.",
+            "ssid": "Network name",
+            "password": "Password",
+            "passwordHint": "Leave it empty for an open network.",
+            "ssidInvalid": "A network name is 1 to 32 bytes, without control characters.",
+            "passwordInvalid": "A password is empty, 8 to 63 printable characters, or 64 hex digits.",
+            "timezone": "Time zone",
+            "timezoneHint": "Taken from this browser. The unit keeps its clock in this zone.",
+            "timezoneInvalid": "Type the unit's time zone, such as Europe/Amsterdam.",
+            "timezoneConfirm": "The unit measures in this time zone",
+            "timezoneUnconfirmed": "Confirm the unit's time zone.",
+            "flashWithSettings": "Flash {{version}} with these settings",
+            "writeSettingsOnly": "Write the settings only",
+            "writeSettingsOnlyHint": "Writing the settings only keeps {{version}}, which the unit runs.",
+            "writeSettingsNeedsVersion": "Writing the settings alone needs the unit to name the firmware it runs.",
+            "issuing": "Issuing the credentials and the settings image",
+            "issueFailed": "The settings image was not issued, so nothing was written.",
+            "heldTitle": "Settings image held on this page",
+            "heldNote": "The image with this unit's new credentials is held on this page only and is never stored. If this page closes before the unit takes it, the next flash issues new credentials and this image stops working.",
+            "retryRelease": "Retry writing {{version}} and the held settings",
+            "retrySettings": "Retry writing the held settings",
+            "startOver": "Discard the image and start over",
+            "rotateAction": "Rotate and write",
+            "done": "The unit runs {{version}} with its new settings. The flash and the credentials write are recorded.",
+            "settingsDone": "The unit took its new settings and still runs {{version}}. The credentials write is recorded.",
+            "report": {
+              "title": "What the unit reported after its restart",
+              "firmware": "Firmware",
+              "notReported": "Not reported",
+              "schedule": "Schedule",
+              "scheduleRelease": "{{source}}, release {{version}}",
+              "source": {
+                "NONE": "None loaded",
+                "INSTALLED": "Installed",
+                "EMBEDDED_DEFAULT": "Built-in default",
+                "EMBEDDED_FALLBACK": "Built-in fallback"
+              },
+              "clock": "Clock",
+              "clockSet": "Set to {{utc}} UTC.",
+              "clockRefused": "The unit refused to set its clock, so the clock is not set. It keeps its build time until it reaches network time.",
+              "clockUnknown": "The unit did not say whether it set its clock.",
+              "clockUnreachable": "The unit could not be reached to set its clock, so whether it is set is unknown.",
+              "connection": "Connection",
+              "connectionNotChecked": "Not checked. The bench does not read the unit's connection, so check that the device connects once it is deployed."
+            },
+            "releaseUnreadable": "The release could not be read, so nothing was written, and the unit does not hold the credentials issued for it.",
+            "recordRefused": "The write could not be recorded, so nothing was written, and the unit does not hold the credentials issued for it."
+          }
         }
       },
       "fleet": {
@@ -607,7 +668,7 @@
       "loadError": "Could not load experiments. Try again.",
       "inactiveDevice": "This device has no active credentials, so it cannot be onboarded. Issue credentials first.",
       "inlineProcedureNote": "This device does not accept a stored configuration; it receives its procedure per measurement. Download the configuration instead.",
-      "provisionNote": "This device cannot be configured over a direct connection. Download the configuration and load it onto the device when you install the credentials you issued for it.",
+      "provisionNote": "The bench flash on this device's Firmware tab writes its broker settings, credentials and Wi-Fi network over its cable. The platform does not install its schedule yet, so download the configuration for whoever prepares the unit's schedule.",
       "includeWorkbook": "Include workbook procedures in the configuration",
       "questionsTitle": "Prefill measurement answers",
       "questionsDescription": "A device cannot answer questions interactively; answers set here travel inside the configuration and the device attaches them to every measurement.",

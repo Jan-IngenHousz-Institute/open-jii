@@ -1,7 +1,7 @@
 import { createFirmwareRelease } from "@/test/factories";
+import type { BenchFlashFamily } from "@/util/firmware-family";
 import { describe, expect, it, vi } from "vitest";
 
-import type { FirmwareFamily } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import { GroupBenchFlashRun } from "./group-bench-flash-run";
@@ -32,7 +32,7 @@ const V130 = createFirmwareRelease({ version: "v1.3.0" });
 
 function member(
   deviceId: string,
-  family: FirmwareFamily = "ambit",
+  family: BenchFlashFamily = "ambit",
   overrides: Partial<GroupFlashMember> = {},
 ): GroupFlashMember {
   return {
@@ -148,7 +148,7 @@ function runOver(members: GroupFlashMember[], scripts: Record<string, Script>) {
 describe("GroupBenchFlashRun", () => {
   it("flashes members in turn on one port each, going on past a failure and a lost unit, which it drops", async () => {
     const back = fakePort();
-    const run = runOver([member("a1"), member("a2"), member("a3"), member("m1", "minipar")], {
+    const run = runOver([member("a1"), member("a2"), member("a3"), member("m1", "ambyte")], {
       a1: succeeds(back),
       a2: fails,
       a3: losesPort,

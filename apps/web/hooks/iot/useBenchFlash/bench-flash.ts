@@ -4,13 +4,15 @@ import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.
 import { MAX_DEVICE_MESSAGE_LENGTH } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
 import type {
-  AmbitManifest,
+  AmbyteIdentity,
   FlashBootloader,
   FlashFamilySpec,
   FlashImage,
   FlashProgress,
 } from "@repo/iot";
 import { FlashPlan, FlashRefusedError, Md5 } from "@repo/iot";
+
+import type { AmbyteUnitReport } from "./ambyte-unit-check";
 
 /** Where a flash stopped, as the device action record keeps it. */
 export const BENCH_FLASH_STEPS = [
@@ -21,6 +23,8 @@ export const BENCH_FLASH_STEPS = [
   "write",
   "verify",
   "restart",
+  "check_identity",
+  "record",
 ] as const;
 
 export type BenchFlashStep = (typeof BENCH_FLASH_STEPS)[number];
@@ -36,11 +40,12 @@ export type BenchFlashFailure = {
   };
 }[ReasonCode];
 
+/** `unit` is what a family that reports more than its version said after the restart. */
 export type BenchFlashResult =
-  | { outcome: "succeeded" }
+  | { outcome: "succeeded"; unit?: AmbyteUnitReport }
   | { outcome: "failed"; failure: BenchFlashFailure };
 
-/** The flash row: started before anything is downloaded or written, finished once. */
+/** A row of the action record: started before anything is downloaded or written, finished once. */
 export interface BenchFlashRecord {
   start(): Promise<void>;
   finish(result: BenchFlashResult): Promise<void>;
@@ -51,24 +56,50 @@ export interface RestartReport {
   version?: string;
   /** What the unit printed on the port after it restarted. */
   printed: string;
+  /** An Ambyte's `identity`, when that is how it reported its version. */
+  identity?: AmbyteIdentity;
 }
 
 export interface UnitRestart {
   awaitReport(deadline: number): Promise<RestartReport>;
 }
 
+/** A release's images; an image without a SHA-256 is one the release publishes no digest for. */
+export interface BenchFlashManifest {
+  version: string;
+  files: readonly { file: string; offset: number; sha256?: string }[];
+}
+
 export interface BenchFlashRelease {
-  manifest: AmbitManifest;
+  manifest: BenchFlashManifest;
   download(file: string): Promise<Uint8Array<ArrayBuffer>>;
+}
+
+/** The release the unit runs, left in place while only per-unit images are written. */
+export interface KeptRelease {
+  keeps: string;
+}
+
+export type UnitCheckResult =
+  | { outcome: "passed"; unit: AmbyteUnitReport }
+  | { outcome: "failed"; failure: BenchFlashFailure };
+
+/** What the restarted unit must report beyond its version, for a family that reports more. */
+export interface UnitCheck {
+  run(report: RestartReport): Promise<UnitCheckResult>;
 }
 
 export interface BenchFlashParts {
   spec: FlashFamilySpec;
   deviceSerial: string;
-  release: BenchFlashRelease;
+  release: BenchFlashRelease | KeptRelease;
+  /** A per-unit image written in the same session, such as an Ambyte's settings image. */
+  settings?: FlashImage;
   bootloader: FlashBootloader;
-  record: BenchFlashRecord;
+  /** Every row this session finishes, such as the flash and the credentials write. */
+  records: readonly BenchFlashRecord[];
   restart: UnitRestart;
+  check?: UnitCheck;
   onStage: (stage: BenchFlashStage) => void;
   onProgress: (progress: FlashProgress) => void;
   now?: () => number;
@@ -96,35 +127,60 @@ const padToWord = (data: Uint8Array) => {
   return padded;
 };
 
+const RECORD_REFUSED: BenchFlashResult = {
+  outcome: "failed",
+  failure: { step: "record", code: "RECORD_REFUSED", values: {} },
+};
+
 const asDeviceMessage = (printed: string) => {
   const message = printed.trim().slice(0, MAX_DEVICE_MESSAGE_LENGTH);
   return message === "" ? {} : { deviceMessage: message };
 };
 
 /**
- * One flash of one release onto one registered unit at a bench. Every check that can refuse
- * runs before the first write, and every way it stops finishes the flash row as failed with
- * the step and the reason, so no row is left started by something the page detected.
+ * One flash of one release onto one registered unit at a bench, with any per-unit image, or of
+ * per-unit images alone over the release it runs. Every check that can refuse runs before the
+ * first write, and every way it stops finishes each row as failed with the step and the reason,
+ * so no row is left started by something the page detected.
  */
 export class BenchFlash {
   constructor(private readonly parts: BenchFlashParts) {}
 
   async run(): Promise<BenchFlashResult> {
-    await this.parts.record.start();
+    await this.startRecords();
 
     const result = await this.attempt();
 
-    await this.parts.record.finish(result);
+    for (const record of this.parts.records) {
+      await record.finish(result);
+    }
     return result;
+  }
+
+  // A start the platform refuses ends the rows already started, and nothing is written.
+  private async startRecords() {
+    const started: BenchFlashRecord[] = [];
+
+    try {
+      for (const record of this.parts.records) {
+        await record.start();
+        started.push(record);
+      }
+    } catch (error) {
+      for (const record of started) {
+        await record.finish(RECORD_REFUSED);
+      }
+      throw error;
+    }
   }
 
   private async attempt(): Promise<BenchFlashResult> {
     try {
-      const plan = await this.download();
+      const plan = await this.plan();
       await this.writeChecked(plan);
-      await this.awaitRestart();
+      const report = await this.awaitRestart();
 
-      return { outcome: "succeeded" };
+      return await this.checkUnit(report);
     } catch (error) {
       if (error instanceof FlashStopped) {
         return { outcome: "failed", failure: error.failure };
@@ -133,12 +189,38 @@ export class BenchFlash {
     }
   }
 
-  private async download(): Promise<FlashPlan> {
+  private async plan(): Promise<FlashPlan> {
+    const { release, settings, spec } = this.parts;
+
+    if ("keeps" in release) {
+      return this.refusedAsLayout(() =>
+        FlashPlan.optionalOnly(spec.family, settings === undefined ? [] : [settings]),
+      );
+    }
+
+    const images = await this.download(release);
+    return this.refusedAsLayout(() =>
+      FlashPlan.for(spec.family, settings === undefined ? images : [...images, settings]),
+    );
+  }
+
+  private refusedAsLayout(build: () => FlashPlan): FlashPlan {
+    try {
+      return build();
+    } catch (error) {
+      if (error instanceof FlashRefusedError) {
+        throw new FlashStopped({ step: "download", code: "RELEASE_LAYOUT_REFUSED", values: {} });
+      }
+      throw error;
+    }
+  }
+
+  private async download(release: BenchFlashRelease): Promise<FlashImage[]> {
     this.parts.onStage("downloading");
     const images: FlashImage[] = [];
 
-    for (const entry of this.parts.release.manifest.files) {
-      const data = await this.parts.release.download(entry.file).catch(() => {
+    for (const entry of release.manifest.files) {
+      const data = await release.download(entry.file).catch(() => {
         throw new FlashStopped({
           step: "download",
           code: "RELEASE_DOWNLOAD_FAILED",
@@ -146,8 +228,10 @@ export class BenchFlash {
         });
       });
 
-      const digest = hex(await crypto.subtle.digest("SHA-256", data));
-      if (digest !== entry.sha256) {
+      const isDigestWrong =
+        entry.sha256 !== undefined &&
+        hex(await crypto.subtle.digest("SHA-256", data)) !== entry.sha256;
+      if (isDigestWrong) {
         throw new FlashStopped({
           step: "download",
           code: "IMAGE_DIGEST_MISMATCH",
@@ -158,14 +242,7 @@ export class BenchFlash {
       images.push({ name: entry.file, offset: entry.offset, data });
     }
 
-    try {
-      return FlashPlan.for(this.parts.spec.family, images);
-    } catch (error) {
-      if (error instanceof FlashRefusedError) {
-        throw new FlashStopped({ step: "download", code: "RELEASE_LAYOUT_REFUSED", values: {} });
-      }
-      throw error;
-    }
+    return images;
   }
 
   private async writeChecked(plan: FlashPlan): Promise<void> {
@@ -173,8 +250,13 @@ export class BenchFlash {
 
     try {
       onStage("connecting");
-      await this.checkUnit();
-      await this.checkPartitionTable(plan);
+      await this.checkBootloaderUnit();
+
+      // A settings image alone keeps the unit's table; there is no release table to compare.
+      const writesRelease = !("keeps" in this.parts.release);
+      if (writesRelease) {
+        await this.checkPartitionTable(plan);
+      }
 
       onStage("writing");
       await bootloader.write(plan, this.parts.onProgress).catch(() => {
@@ -190,7 +272,7 @@ export class BenchFlash {
     }
   }
 
-  private async checkUnit(): Promise<void> {
+  private async checkBootloaderUnit(): Promise<void> {
     const { bootloader, spec, deviceSerial } = this.parts;
 
     const unit = await bootloader.connect().catch(() => {
@@ -214,7 +296,10 @@ export class BenchFlash {
     }
   }
 
-  /** A different table can move the settings partition the flash must leave alone. */
+  /**
+   * A different table can move the settings partition the flash must leave alone. A blank unit's
+   * table region is erased, so it holds no settings to keep.
+   */
   private async checkPartitionTable(plan: FlashPlan): Promise<void> {
     const table = plan.images.find((image) => image.offset === PARTITION_TABLE_OFFSET);
     if (table === undefined) {
@@ -231,7 +316,9 @@ export class BenchFlash {
         });
       });
 
-    if (onUnit !== Md5.hex(table.data)) {
+    const isSameTable = onUnit === Md5.hex(table.data);
+    const isBlank = onUnit === Md5.hex(new Uint8Array(table.data.length).fill(0xff));
+    if (!isSameTable && !isBlank) {
       throw new FlashStopped({
         step: "check_partition_table",
         code: "PARTITION_TABLE_MISMATCH",
@@ -260,9 +347,9 @@ export class BenchFlash {
     }
   }
 
-  private async awaitRestart(): Promise<void> {
+  private async awaitRestart(): Promise<RestartReport> {
     const { restart, release, onStage, now = Date.now } = this.parts;
-    const expected = release.manifest.version;
+    const expected = "keeps" in release ? release.keeps : release.manifest.version;
 
     onStage("restarting");
     const report = await restart
@@ -286,5 +373,19 @@ export class BenchFlash {
         ...asDeviceMessage(report.printed),
       });
     }
+
+    return report;
+  }
+
+  private async checkUnit(report: RestartReport): Promise<BenchFlashResult> {
+    const { check } = this.parts;
+    if (check === undefined) {
+      return { outcome: "succeeded" };
+    }
+
+    const checked = await check.run(report);
+    return checked.outcome === "passed"
+      ? { outcome: "succeeded", unit: checked.unit }
+      : { outcome: "failed", failure: checked.failure };
   }
 }

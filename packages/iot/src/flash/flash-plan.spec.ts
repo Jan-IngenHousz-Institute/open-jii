@@ -110,6 +110,31 @@ describe("FlashPlan", () => {
     expect(reason).toBe("overlapping-images");
   });
 
+  it("takes an Ambyte's settings image alone over the release it runs", () => {
+    const plan = FlashPlan.optionalOnly("ambyte", [image("settings", 0x9000, 0x6000)]);
+
+    expect(plan.images.map((entry) => entry.offset)).toEqual([0x9000]);
+  });
+
+  it("refuses a release image among the images written alone", () => {
+    const reason = refusal(() =>
+      FlashPlan.optionalOnly("ambyte", [
+        image("settings", 0x9000, 0x6000),
+        image("ambyte-iot.bin", 0x20000, 1880064),
+      ]),
+    );
+
+    expect(reason).toBe("release-region");
+  });
+
+  it("refuses a settings image alone that would erase into otadata", () => {
+    const reason = refusal(() =>
+      FlashPlan.optionalOnly("ambyte", [image("settings", 0x9000, 0x6001)]),
+    );
+
+    expect(reason).toBe("release-region");
+  });
+
   it("refuses a release with a region missing", () => {
     const reason = refusal(() => FlashPlan.for("ambit", ambitRelease().slice(0, 3)));
 

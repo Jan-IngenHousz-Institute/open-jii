@@ -107,7 +107,13 @@ Push-capable families can additionally receive the file over a direct serial or 
 
 Persist the payload's `config` and treat it as the new full state. A custom build that wants the push must accept this frame; today only generic-family devices do.
 
-The other families are download-only, for two different reasons: MultispeQ, Ambit, and MiniPAR instruments do not store a configuration at all (their procedure travels inline per measurement), while Ambyte edge devices load the file during setup and expose no onboarding commands over a direct connection.
+The other families are download-only, for two different reasons: MultispeQ, Ambit, and MiniPAR instruments do not store a configuration at all (their procedure travels inline per measurement), while Ambyte edge devices expose no onboarding commands over a direct connection.
+
+### Ambyte settings at the bench
+
+An Ambyte takes its broker settings, credentials, experiment, Wi-Fi network and time zone from a settings image written at the bench, not from the downloaded file. The [bench flash](/guide/devices-protocols/firmware#flash-an-ambyte) on the device's Firmware tab asks the platform to issue the credentials and build the image (`POST /api/v1/devices/{deviceId}/settings-image`), holds the bytes in the page, and writes them with a release, or alone, at the settings partition (0x9000). After the restart the unit's console `identity` must name the device's thing name, and the page sets the clock with `rtc set`. The platform does not install the unit's schedule yet.
+
+Until now an Ambyte was prepared with the desktop flash tool from its firmware repository. That tool retires once the bench flash has prepared an Ambyte end to end on production and the platform installs its schedule. Until then the firmware developers support it, and its users move to the Firmware tab.
 
 How these capabilities are declared inside the platform, and how to add support for a new device, is covered in [Device support](/developers/extending/device-support).
 
@@ -205,7 +211,7 @@ void loop() {
 
 Firmware for JII-managed families (ambyte, ambit, miniPAR) is delivered with
 [AWS IoT Jobs](https://docs.aws.amazon.com/iot/latest/developerguide/key-concepts-jobs.html).
-JII starts a rollout from a reviewed workflow, and the device does not poll for releases. The platform UI updates a device only by a [bench flash](/guide/devices-protocols/firmware#flash-at-the-bench), which writes a release onto an Ambit over its USB cable.
+JII starts a rollout from a reviewed workflow, and the device does not poll for releases. The platform UI updates a device only by a [bench flash](/guide/devices-protocols/firmware#flash-at-the-bench), which writes a release onto an Ambit or an Ambyte over its USB cable.
 
 ### What the device subscribes to
 

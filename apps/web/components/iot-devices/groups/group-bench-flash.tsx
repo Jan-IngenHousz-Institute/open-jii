@@ -106,7 +106,7 @@ export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBe
   const latestByMember = new Map(
     members.flatMap((member, index): [string, FlashAction][] => {
       const latest = latestReads.at(index)?.data?.items.at(0);
-      return latest === undefined ? [] : [[member.deviceId, latest]];
+      return latest?.kind === "flash" ? [[member.deviceId, latest]] : [];
     }),
   );
 

@@ -128,6 +128,7 @@ export enum ErrorCodes {
   IOT_DEVICE_RETIRE_FAILED = "IOT_DEVICE_RETIRE_FAILED", // Failed to take a device out of service
   IOT_DEVICE_REINSTATE_FAILED = "IOT_DEVICE_REINSTATE_FAILED", // Failed to return a retired device to the registry
   IOT_DEVICE_FLASH_NOT_FOUND = "IOT_DEVICE_FLASH_NOT_FOUND", // The device has no flash with that id
+  IOT_DEVICE_CREDENTIALS_WRITE_NOT_FOUND = "IOT_DEVICE_CREDENTIALS_WRITE_NOT_FOUND", // The device has no credentials write with that id
   GITHUB_RELEASES_FAILED = "GITHUB_RELEASES_FAILED", // Failed to read firmware releases from GitHub
   ROR_UNAVAILABLE = "ROR_UNAVAILABLE", // The Research Organization Registry could not be reached
   ROR_RECORD_NOT_FOUND = "ROR_RECORD_NOT_FOUND", // ROR has no record with that identifier

@@ -248,6 +248,43 @@ export type {
   MiniParStreamEvents,
 } from "./driver/minipar/interface.ts";
 
+// ── Ambyte driver (console v1 and framed service v1) ──
+export { AmbyteDriver } from "./driver/ambyte/driver.ts";
+export type { AmbyteDriverConfig } from "./driver/ambyte/config.ts";
+export { AMBYTE_SERIAL_DEFAULTS, AMBYTE_FRAMING } from "./driver/ambyte/config.ts";
+export {
+  AMBYTE_COMMANDS,
+  AMBYTE_SERVICE_ACTIONS,
+  AMBYTE_IDENTITY,
+  AMBYTE_SERVICE_VERSION,
+  AMBYTE_SERVICE_EXIT,
+  ambyteRtcSet,
+  ambyteServiceBind,
+} from "./driver/ambyte/commands.ts";
+export type {
+  AmbyteConsoleCommand,
+  AmbyteConsoleReply,
+  AmbyteServiceAction,
+} from "./driver/ambyte/commands.ts";
+export {
+  AmbyteRefusal,
+  AmbyteTransportError,
+  AmbyteUnknownOutcome,
+} from "./driver/ambyte/errors.ts";
+export { AmbyteServiceSession } from "./driver/ambyte/service-session.ts";
+export {
+  AMBYTE_SERVICE_REASONS,
+  AMBYTE_SERVICE_REQUIRED_ACTIONS,
+} from "./driver/ambyte/service-frame.ts";
+export type {
+  AmbyteClockReading,
+  AmbyteIdentity,
+  AmbyteScheduleSource,
+  AmbyteScheduleState,
+  AmbyteServiceVersion,
+  AmbyteStreamEvents,
+} from "./driver/ambyte/interface.ts";
+
 // ── Device identity ─────────────────────────────────
 export type { DeviceIdentity, SensorFamily } from "./core/families.ts";
 export { SENSOR_FAMILIES, isSensorFamily } from "./core/families.ts";
@@ -286,3 +323,9 @@ export type { BootloaderUnit, FlashBootloader, FlashProgress } from "./flash/fla
 export { Md5 } from "./flash/md5.ts";
 export type { AmbitManifestFile } from "./flash/ambit-manifest.ts";
 export { AMBIT_MANIFEST_ASSET, AmbitManifest, AmbitManifestError } from "./flash/ambit-manifest.ts";
+export type { AmbyteBundleFile } from "./flash/ambyte-flash-bundle.ts";
+export {
+  AMBYTE_FLASHER_ARGS,
+  AmbyteFlashBundle,
+  AmbyteFlashBundleError,
+} from "./flash/ambyte-flash-bundle.ts";

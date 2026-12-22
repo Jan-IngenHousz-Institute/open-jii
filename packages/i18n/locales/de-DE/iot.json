@@ -336,6 +336,8 @@
         "typeLabel": "Gerätetyp",
         "typePlaceholder": "Gerätetyp auswählen",
         "nameLabel": "Name (optional)",
+        "nameLabelRequired": "Name",
+        "nameRequired": "Geben Sie dem Gerät einen Namen. Es speichert ihn an Bord.",
         "namePlaceholder": "Gewächshaus-Sensor 1",
         "submit": "Registrieren",
         "createSuccess": "Gerät registriert",
@@ -461,7 +463,9 @@
           "step4": "Ein widerrufenes Gerät kann sich erst wieder verbinden, wenn ein neues Zertifikat ausgestellt ist."
         },
         "certificateIdLabel": "Zertifikat-ID",
-        "retiredDescription": "Dieses Gerät ist außer Betrieb. Nehmen Sie es über das Aktionsmenü wieder auf, bevor Sie ein Zertifikat ausstellen."
+        "retiredDescription": "Dieses Gerät ist außer Betrieb. Nehmen Sie es über das Aktionsmenü wieder auf, bevor Sie ein Zertifikat ausstellen.",
+        "notOnUnit": "Zugangsdaten noch nicht auf dem Gerät",
+        "notOnUnitHint": "Die neuesten Zugangsdaten für dieses Gerät wurden für einen Flash an der Werkbank ausgestellt, der sie noch nicht auf das Gerät gebracht hat. Flashen Sie es über den Tab Firmware."
       },
       "nextAction": {
         "issueCredentials": "Zertifikat ausstellen",
@@ -513,7 +517,9 @@
             "check_partition_table": "Prüfung der Partitionstabelle",
             "write": "Schreiben",
             "verify": "Zurücklesen",
-            "restart": "Neustart"
+            "restart": "Neustart",
+            "check_identity": "Identitätsprüfung",
+            "record": "Erfassung"
           },
           "deviceMessage": "Vom Gerät",
           "outcome": {
@@ -553,7 +559,62 @@
           "done": "Auf dem Gerät läuft {{version}}. Der Flash-Vorgang ist unter Flash-Vorgänge erfasst.",
           "releaseUnreadable": "Das Release konnte nicht gelesen werden, daher wurde nichts geschrieben oder erfasst.",
           "recordRefused": "Der Flash-Vorgang konnte nicht erfasst werden, daher wurde nichts geschrieben.",
-          "unrecorded": "Das Flashen wurde ausgeführt, aber sein Ergebnis konnte nicht erfasst werden. Prüfen Sie das Gerät, bevor Sie es verwenden."
+          "unrecorded": "Das Flashen wurde ausgeführt, aber sein Ergebnis konnte nicht erfasst werden. Prüfen Sie das Gerät, bevor Sie es verwenden.",
+          "ambyteDescription": "Schreiben Sie über das Kabel ein Release mit den Zugangsdaten und WLAN-Einstellungen auf dieses Gerät, oder nur diese Einstellungen. Die Messungen auf dem Gerät bleiben erhalten.",
+          "ambyte": {
+            "experiment": "Experiment",
+            "experimentPlaceholder": "Experiment auswählen",
+            "experimentRequired": "Wählen Sie das Experiment, für das dieses Gerät misst.",
+            "experimentsLoadError": "Die Experimente konnten nicht geladen werden.",
+            "network": "WLAN-Netz",
+            "networkHint": "Dieses Gerät speichert ein WLAN-Netz.",
+            "ssid": "Netzname",
+            "password": "Passwort",
+            "passwordHint": "Für ein offenes Netz leer lassen.",
+            "ssidInvalid": "Ein Netzname hat 1 bis 32 Bytes und keine Steuerzeichen.",
+            "passwordInvalid": "Ein Passwort ist leer, hat 8 bis 63 druckbare Zeichen oder 64 Hexadezimalziffern.",
+            "timezone": "Zeitzone",
+            "timezoneHint": "Aus diesem Browser übernommen. Das Gerät führt seine Uhr in dieser Zone.",
+            "timezoneInvalid": "Geben Sie die Zeitzone des Geräts ein, etwa Europe/Amsterdam.",
+            "timezoneConfirm": "Das Gerät misst in dieser Zeitzone",
+            "timezoneUnconfirmed": "Bestätigen Sie die Zeitzone des Geräts.",
+            "flashWithSettings": "{{version}} mit diesen Einstellungen flashen",
+            "writeSettingsOnly": "Nur die Einstellungen schreiben",
+            "writeSettingsOnlyHint": "Wenn nur die Einstellungen geschrieben werden, bleibt {{version}} erhalten, das auf dem Gerät läuft.",
+            "writeSettingsNeedsVersion": "Nur die Einstellungen zu schreiben setzt voraus, dass das Gerät seine Firmware nennt.",
+            "issuing": "Zugangsdaten und Einstellungsabbild werden ausgestellt",
+            "issueFailed": "Das Einstellungsabbild wurde nicht ausgestellt, daher wurde nichts geschrieben.",
+            "heldTitle": "Einstellungsabbild auf dieser Seite gehalten",
+            "heldNote": "Das Abbild mit den neuen Zugangsdaten dieses Geräts liegt nur auf dieser Seite und wird nirgends gespeichert. Wird die Seite geschlossen, bevor das Gerät es übernommen hat, stellt der nächste Flash neue Zugangsdaten aus und dieses Abbild funktioniert nicht mehr.",
+            "retryRelease": "{{version}} und die gehaltenen Einstellungen erneut schreiben",
+            "retrySettings": "Die gehaltenen Einstellungen erneut schreiben",
+            "startOver": "Abbild verwerfen und neu beginnen",
+            "rotateAction": "Erneuern und schreiben",
+            "done": "Auf dem Gerät läuft {{version}} mit seinen neuen Einstellungen. Der Flash und das Schreiben der Zugangsdaten sind erfasst.",
+            "settingsDone": "Das Gerät hat seine neuen Einstellungen übernommen und läuft weiter mit {{version}}. Das Schreiben der Zugangsdaten ist erfasst.",
+            "report": {
+              "title": "Was das Gerät nach dem Neustart meldete",
+              "firmware": "Firmware",
+              "notReported": "Nicht gemeldet",
+              "schedule": "Zeitplan",
+              "scheduleRelease": "{{source}}, Release {{version}}",
+              "source": {
+                "NONE": "Keiner geladen",
+                "INSTALLED": "Installiert",
+                "EMBEDDED_DEFAULT": "Eingebauter Standard",
+                "EMBEDDED_FALLBACK": "Eingebaute Rückfallebene"
+              },
+              "clock": "Uhr",
+              "clockSet": "Auf {{utc}} UTC gestellt.",
+              "clockRefused": "Das Gerät hat das Stellen der Uhr abgelehnt, die Uhr ist also nicht gestellt. Sie behält ihre Build-Zeit, bis das Gerät Netzwerkzeit erhält.",
+              "clockUnknown": "Das Gerät hat nicht gemeldet, ob es seine Uhr gestellt hat.",
+              "clockUnreachable": "Das Gerät war zum Stellen der Uhr nicht erreichbar, daher ist unbekannt, ob sie gestellt ist.",
+              "connection": "Verbindung",
+              "connectionNotChecked": "Nicht geprüft. Die Werkbank liest die Verbindung des Geräts nicht aus. Prüfen Sie, ob sich das Gerät verbindet, sobald es im Einsatz ist."
+            },
+            "releaseUnreadable": "Das Release konnte nicht gelesen werden, daher wurde nichts geschrieben, und das Gerät hat die dafür ausgestellten Zugangsdaten nicht.",
+            "recordRefused": "Der Schreibvorgang konnte nicht erfasst werden, daher wurde nichts geschrieben, und das Gerät hat die dafür ausgestellten Zugangsdaten nicht."
+          }
         }
       },
       "fleet": {
@@ -607,7 +668,7 @@
       "loadError": "Experimente konnten nicht geladen werden. Bitte erneut versuchen.",
       "inactiveDevice": "Dieses Gerät hat keine aktiven Zugangsdaten und kann daher nicht onboardet werden. Stellen Sie zuerst Zugangsdaten aus.",
       "inlineProcedureNote": "Dieses Gerät akzeptiert keine gespeicherte Konfiguration; es erhält sein Verfahren pro Messung. Laden Sie die Konfiguration stattdessen herunter.",
-      "provisionNote": "Dieses Gerät kann nicht über eine Direktverbindung konfiguriert werden. Laden Sie die Konfiguration herunter und übertragen Sie sie auf das Gerät, wenn Sie die ausgestellten Anmeldedaten installieren.",
+      "provisionNote": "Der Flash an der Werkbank im Tab Firmware dieses Geräts schreibt Broker-Einstellungen, Zugangsdaten und WLAN-Netz über das Kabel. Die Plattform installiert den Zeitplan noch nicht, laden Sie die Konfiguration also für die Person herunter, die den Zeitplan des Geräts vorbereitet.",
       "includeWorkbook": "Workbook-Prozeduren in die Konfiguration aufnehmen",
       "questionsTitle": "Antworten auf Messfragen vorbelegen",
       "questionsDescription": "Ein Gerät kann Fragen nicht interaktiv beantworten; hier gesetzte Antworten reisen in der Konfiguration mit und werden jeder Messung angehängt.",

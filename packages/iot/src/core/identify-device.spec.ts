@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 
 import { AmbitDriver } from "../driver/ambit/driver.ts";
+import { AmbyteDriver } from "../driver/ambyte/driver.ts";
 import { GenericCommandConnector } from "../driver/generic/command-connector.ts";
 import { GenericDeviceDriver } from "../driver/generic/driver.ts";
 import { MiniParDriver } from "../driver/minipar/driver.ts";
@@ -423,15 +424,130 @@ describe("identifyDevice", () => {
   });
 });
 
+const AMBYTE_PROMPT = "ambyte> ";
+const AMBYTE_IDENTITY =
+  '{"mac":"02:00:00:00:00:01","thing_name":"ambyte_02:00:00:00:00:01","fw":"2.6.0-a3","contract":1,"schedule":{"source":"NONE","sha256":null,"workbookVersionId":null,"script_version":null},"capabilities":["identity","svc"]}';
+
+/**
+ * An Ambyte console: the echo, the console's answer, then the prompt. Hello is not a console
+ * command, and an empty line is answered with a fresh prompt.
+ */
+function ambyteConsole(helloChunks: string[]) {
+  return createMockTransport((payload, reply) => {
+    if (payload === HELLO) helloChunks.forEach((chunk) => reply(chunk));
+    if (payload === INFO) reply(`{"command":"INFO"}\r\nUnrecognized command\r\n${AMBYTE_PROMPT}`);
+    if (payload === "\r\n") reply(`\r\n${AMBYTE_PROMPT}`);
+    if (payload === "identity\r\n") {
+      reply(`identity\r\n\r\r\n${AMBYTE_IDENTITY}\r\r\n${AMBYTE_PROMPT}`);
+    }
+  });
+}
+
+describe("identifyDevice with recogniseAmbyte", () => {
+  it("recognises an Ambyte by its prompt and reads MAC and firmware through identity", async () => {
+    const transport = ambyteConsole([`hello\r\nUnrecognized command\r\n${AMBYTE_PROMPT}`]);
+
+    const identified = await identifyDevice(transport, {
+      probeTimeoutMs: 50,
+      recogniseAmbyte: true,
+    });
+
+    expect(identified.family).toBe("ambyte");
+    expect(identified.connector).toBeInstanceOf(AmbyteDriver);
+    expect(identified.info).toMatchObject({
+      family: "ambyte",
+      deviceId: "02:00:00:00:00:01",
+      firmwareVersion: "2.6.0-a3",
+      commandsOnly: true,
+    });
+    expect(transport.sent).not.toContain(INFO);
+  });
+
+  it("finds the prompt in the INFO reply when the hello probe ended on the echo", async () => {
+    const transport = ambyteConsole(["hello\r\n"]);
+
+    const identified = await identifyDevice(transport, {
+      probeTimeoutMs: 50,
+      recogniseAmbyte: true,
+    });
+
+    expect(identified.family).toBe("ambyte");
+    expect(transport.sent.slice(0, 2)).toEqual([HELLO, INFO]);
+  });
+
+  it("leaves the same unit on the raw fallback for a caller that does not ask", async () => {
+    const transport = ambyteConsole([`hello\r\nUnrecognized command\r\n${AMBYTE_PROMPT}`]);
+
+    const identified = await identifyDevice(transport, { probeTimeoutMs: 50 });
+
+    expect(identified.family).toBe("generic");
+    expect(identified.connector).toBeInstanceOf(GenericCommandConnector);
+    expect(identified.info.commandsOnly).toBeUndefined();
+    expect(transport.sent).not.toContain("identity\r\n");
+  });
+
+  it.each([
+    {
+      family: "multispeq",
+      connector: MultispeqDriver,
+      replies: { [HELLO]: "MultispeQ Ready\n", "device_info\r\n": MULTISPEQ_DEVICE_INFO },
+    },
+    {
+      family: "minipar",
+      connector: MiniParDriver,
+      replies: {
+        [HELLO]: "MiniPAR,1.1,1.04",
+        "hello\n": "MiniPAR,1.1,1.04\n",
+        "get_name\n": "NoName\n",
+      },
+    },
+    {
+      family: "ambit",
+      connector: AmbitDriver,
+      replies: { [HELLO]: "NEW Name Here Ready\n", "hello\n": "NEW Name Here Ready\n" },
+    },
+  ])("still recognises $family by its own hello", async ({ family, connector, replies }) => {
+    const answers: Partial<Record<string, string>> = replies;
+    const transport = createMockTransport((payload, reply) => {
+      const answer = answers[payload];
+      if (answer !== undefined) reply(answer);
+    });
+
+    const identified = await identifyDevice(transport, {
+      probeTimeoutMs: 50,
+      recogniseAmbyte: true,
+    });
+
+    expect(identified.family).toBe(family);
+    expect(identified.connector).toBeInstanceOf(connector);
+    expect(identified.info.commandsOnly).toBeUndefined();
+  });
+
+  it("keeps a JSON line naming Ambyte on the generic path, limited to commands", async () => {
+    const transport = createMockTransport((payload, reply) => {
+      if (payload === HELLO) reply('{"device":"AmByte","name":"Bench"}\n');
+    });
+
+    const identified = await identifyDevice(transport, {
+      probeTimeoutMs: 30,
+      recogniseAmbyte: true,
+    });
+
+    expect(identified.connector).not.toBeInstanceOf(AmbyteDriver);
+    expect(identified.info).toMatchObject({ family: "generic", commandsOnly: true });
+  });
+});
+
 describe("createConnectorForFamily", () => {
   it("builds the concrete connector per family and stamps it with that family", () => {
     expect(createConnectorForFamily("multispeq")).toBeInstanceOf(MultispeqDriver);
     expect(createConnectorForFamily("ambit")).toBeInstanceOf(AmbitDriver);
     expect(createConnectorForFamily("minipar")).toBeInstanceOf(MiniParDriver);
+    expect(createConnectorForFamily("ambyte")).toBeInstanceOf(AmbyteDriver);
     const generic = createConnectorForFamily("generic");
     expect(generic).toBeInstanceOf(GenericDeviceDriver);
     expect(generic).not.toBeInstanceOf(GenericCommandConnector);
-    for (const family of ["multispeq", "ambit", "minipar", "generic"] as const) {
+    for (const family of ["multispeq", "ambit", "minipar", "ambyte", "generic"] as const) {
       expect(createConnectorForFamily(family).family).toBe(family);
     }
   });

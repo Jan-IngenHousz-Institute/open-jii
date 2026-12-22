@@ -5,7 +5,7 @@ import { zFirmwareFamily } from "@repo/api/domains/iot/firmware/iot-firmware.sch
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { AppError, Result, failure } from "../../../../common/utils/fp-utils";
-import type { DeviceActionDto } from "../../../core/models/iot-device-action.model";
+import type { FlashActionDto } from "../../../core/models/iot-device-action.model";
 import { IotDeviceActionRepository } from "../../../core/repositories/iot-device-action.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 
@@ -18,7 +18,7 @@ export class StartDeviceFlashUseCase {
     private readonly actionRepository: IotDeviceActionRepository,
   ) {}
 
-  async execute(body: StartDeviceFlashBody, userId: string): Promise<Result<DeviceActionDto>> {
+  async execute(body: StartDeviceFlashBody, userId: string): Promise<Result<FlashActionDto>> {
     this.logger.log({
       msg: "Starting a flash at the bench",
       operation: "startDeviceFlash",

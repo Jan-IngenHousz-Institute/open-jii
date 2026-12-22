@@ -25,6 +25,8 @@ import {
   zEnsureMobileDeviceBody,
   zIotUploadUrlRequest,
   zIssueIotCredentialsResponse,
+  zIssueIotSettingsImageBody,
+  zIotSettingsImage,
   zLookupIotDeviceQuery,
   zLookupIotDeviceResponse,
   zOnboardDeviceBody,
@@ -183,6 +185,19 @@ export const iotContract = {
     )
     .input(zIotDevicePathParam.merge(zOnboardDeviceBody))
     .output(zDeviceOnboardingConfig),
+  // An Ambyte's bench flash: issues the device's credentials, or rotates them when it holds a
+  // certificate, onboards it to one experiment and answers with the settings image to write.
+  // The image holds the private key and the Wi-Fi passwords, so it exists only in this answer.
+  issueIotSettingsImage: oc
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/devices/{deviceId}/settings-image",
+        successStatus: 201,
+      }),
+    )
+    .input(zIotDevicePathParam.merge(zIssueIotSettingsImageBody))
+    .output(zIotSettingsImage),
   listDeviceExperiments: basicRead(
     "Find experiments linked to a device by deviceId, with their status and when each link was added.",
   )

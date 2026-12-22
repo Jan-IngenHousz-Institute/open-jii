@@ -12,16 +12,19 @@ import type { FakeAmbitBootloader } from "@/test/fake-ambit-bootloader";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { fireEvent, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
+import { zipSync } from "fflate";
 import { usePathname } from "next/navigation";
+import posthog from "posthog-js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import DevicesLayout from "~/app/[locale]/platform/devices/layout";
 
 import { contract } from "@repo/api/contract";
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
-import type { BootloaderUnit, FlashPlan, FlashProgress } from "@repo/iot";
+import type { AmbyteIdentity, BootloaderUnit, FlashPlan, FlashProgress } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { SidebarProvider } from "@repo/ui/components/sidebar";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { FlashUnitContent } from "./flash-unit-content";
 
@@ -49,6 +52,10 @@ const bench = vi.hoisted(() => {
     isClockRunning: boolean;
     /** What the unit's reset out of its bootloader does to its port. */
     afterReset: () => void;
+    /** An Ambyte's `identity` answer, alongside the version it names. */
+    identity?: AmbyteIdentity;
+    /** Each epoch an Ambyte's clock was set to. */
+    clockSetTo: number[];
   } = {
     sessions: [],
     sessionPorts: [],
@@ -63,6 +70,7 @@ const bench = vi.hoisted(() => {
     clock: 0,
     isClockRunning: true,
     afterReset: () => undefined,
+    clockSetTo: [],
   };
   return state;
 });
@@ -106,7 +114,11 @@ vi.mock("@/hooks/iot/useBenchFlash/web-serial-access", () => ({
 
       bench.asked.push(port);
       const version = bench.others.get(port) ?? bench.app.version;
-      return Promise.resolve({ version, printed: "" });
+      const identity = bench.identity && { ...bench.identity, firmware: version ?? null };
+      return Promise.resolve({ version, printed: "", identity });
+    }
+    static grantedPorts() {
+      return Promise.resolve([...bench.granted]);
     }
     grantedPorts() {
       return Promise.resolve([...bench.granted]);
@@ -118,6 +130,16 @@ vi.mock("@/hooks/iot/useBenchFlash/web-serial-access", () => ({
     }
     now() {
       return bench.clock;
+    }
+  },
+}));
+
+/** The restarted Ambyte's console, where the flash sets its clock. */
+vi.mock("@/hooks/iot/useBenchFlash/serial-ambyte-clock", () => ({
+  SerialAmbyteClock: class {
+    set(epochSeconds: number) {
+      bench.clockSetTo.push(epochSeconds);
+      return Promise.resolve({ epochSeconds, utc: "2026-12-22 20:00:00" });
     }
   },
 }));
@@ -276,6 +298,8 @@ beforeEach(() => {
   bench.clock = 0;
   bench.isClockRunning = true;
   bench.afterReset = () => undefined;
+  bench.identity = undefined;
+  bench.clockSetTo.length = 0;
 });
 
 afterEach(() => {
@@ -283,7 +307,7 @@ afterEach(() => {
 });
 
 describe("FlashUnitContent", () => {
-  it("offers the Ambit as the only family, which the operator names", async () => {
+  it("offers the Ambit and the Ambyte, which the operator names", async () => {
     stubSerial();
     render(<FlashUnitContent />);
 
@@ -294,8 +318,10 @@ describe("FlashUnitContent", () => {
       .setup()
       .click(screen.getByRole("combobox", { name: "iot.devices.flashUnit.family" }));
 
-    expect(await screen.findAllByRole("option")).toHaveLength(1);
-    expect(screen.getByRole("option", { name: "Ambit" })).toBeInTheDocument();
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "Ambit",
+      "Ambyte",
+    ]);
   });
 
   it("says flashing needs Web Serial and offers no port to choose without it", () => {
@@ -642,5 +668,278 @@ describe("FlashUnitContent", () => {
     expect(screen.getByRole("button", FLASH_BUTTON)).toBeEnabled();
     expect(bench.clock).toBeGreaterThanOrEqual(30_000);
     expect(hasWrittenAnything()).toBe(false);
+  });
+});
+
+const AMBYTE_THING = "ambyte_bench_7";
+const AMBYTE_WRITE_ID = "66666666-6666-4666-8666-666666666666";
+const AMBYTE_RETRY_ID = "77777777-7777-4777-8777-777777777777";
+const EXPERIMENT = { id: "55555555-5555-4555-8555-555555555555", name: "Canopy run" };
+const WIFI_PASSWORD = "sunflower-field-42";
+const PRIVATE_KEY = "-----BEGIN PRIVATE KEY-----MIIEvQIBADANBgkqhkiG9w0BAQEFAASC";
+/** The settings partition as the backend built it: the key and the password among its entries. */
+const SETTINGS_IMAGE = new TextEncoder().encode(`NVS${PRIVATE_KEY}|${WIFI_PASSWORD}`);
+
+/** The firmware's own bundle layout, its partition table the one the unit already has. */
+function ambyteBundle() {
+  const files: Record<string, [string, Uint8Array]> = {
+    "0x0": ["bootloader/bootloader.bin", IMAGES["bootloader.bin"] ?? new Uint8Array()],
+    "0x8000": ["partition_table/partition-table.bin", bench.partitionTable],
+    "0xf000": ["ota_data_initial.bin", new Uint8Array([0xff, 0xff, 0xff, 0xff])],
+    "0x20000": ["ambyte-iot.bin", new Uint8Array([0xe9, 0x07, 0x02, 0x30])],
+  };
+  const flasherArgs = Object.fromEntries(
+    Object.entries(files).map(([offset, [file]]) => [offset, file]),
+  );
+
+  return zipSync({
+    "flasher_args.json": new TextEncoder().encode(JSON.stringify({ flash_files: flasherArgs })),
+    ...Object.fromEntries(Object.values(files)),
+  });
+}
+
+const benchAmbyte = (overrides: Partial<IotDevice> = {}) =>
+  createIotDevice({
+    id: DEVICE_ID,
+    name: "Bench Ambyte 3",
+    serialNumber: MAC,
+    deviceType: "ambyte",
+    ...overrides,
+  });
+
+/** The platform's answers for an Ambyte: its bundle release, its experiment and its rows. */
+function serveAmbyte(device: IotDevice) {
+  const served = serveDevice(device);
+  const releases = server.mount(contract.iot.listIotFirmwareReleases, {
+    body: {
+      releases: [
+        createFirmwareRelease({
+          version: "v1.4.0",
+          assets: [
+            {
+              name: "ambyte-iot-v1.4.0.zip",
+              sizeBytes: 1024,
+              downloadUrl: "https://example.org/ambyte-iot-v1.4.0.zip",
+            },
+          ],
+        }),
+      ],
+    },
+  });
+  const bundle = ambyteBundle();
+  server.mount(contract.iot.downloadIotFirmwareAsset, {
+    headers: {
+      "content-type": "application/octet-stream",
+      "content-disposition": 'attachment; filename="asset"',
+    },
+    body: () => octetStream(bundle),
+  });
+  server.mount(contract.experiments.listExperiments, { body: [EXPERIMENT] });
+  const issue = server.mount(contract.iot.issueIotSettingsImage, {
+    body: {
+      thingName: AMBYTE_THING,
+      endpoint: "example-ats.iot.eu-central-1.amazonaws.com",
+      networkCount: 1,
+      offset: 0x9000,
+      image: btoa(String.fromCharCode(...SETTINGS_IMAGE)),
+      credentialsWriteId: AMBYTE_WRITE_ID,
+    },
+  });
+  const startWrite = server.mount(contract.iot.startDeviceCredentialsWrite, {
+    body: { id: AMBYTE_RETRY_ID },
+  });
+  const finishWrite = server.mount(contract.iot.finishDeviceCredentialsWrite, { body: {} });
+
+  return { ...served, releases, issue, startWrite, finishWrite };
+}
+
+async function chooseAmbyte() {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("combobox", { name: "iot.devices.flashUnit.family" }));
+  await user.click(await screen.findByRole("option", { name: "Ambyte" }));
+}
+
+async function fillAmbyteSettings() {
+  const user = userEvent.setup();
+
+  await user.click(
+    await screen.findByRole("combobox", { name: "iot.devices.firmware.flash.ambyte.experiment" }),
+  );
+  await user.click(await screen.findByRole("option", { name: EXPERIMENT.name }));
+  await user.type(screen.getByLabelText("iot.devices.firmware.flash.ambyte.ssid"), "JII-Field");
+  await user.type(
+    screen.getByLabelText("iot.devices.firmware.flash.ambyte.password"),
+    WIFI_PASSWORD,
+  );
+  await user.click(
+    screen.getByRole("checkbox", { name: "iot.devices.firmware.flash.ambyte.timezoneConfirm" }),
+  );
+  await user.click(
+    screen.getByRole("button", {
+      name: "iot.devices.firmware.flash.ambyte.flashWithSettings:v1.4.0",
+    }),
+  );
+}
+
+/** Everything a person or an error report could see, as text. */
+function everythingReported(consoleCalls: unknown[][]) {
+  const posthogCalls = [
+    ...vi.mocked(posthog.captureException).mock.calls,
+    ...vi.mocked(posthog.capture).mock.calls,
+    ...vi.mocked(posthog.captureLog).mock.calls,
+  ];
+  const seen = new WeakSet();
+  const text = (value: unknown): string => {
+    if (value instanceof Error) {
+      return `${value.message} ${value.stack ?? ""} ${text(value.cause)}`;
+    }
+    if (value instanceof Uint8Array) {
+      return new TextDecoder().decode(value);
+    }
+    if (typeof value === "object" && value !== null) {
+      if (seen.has(value)) {
+        return "";
+      }
+      seen.add(value);
+      return Object.values(value).map(text).join(" ");
+    }
+    return String(value);
+  };
+
+  return [
+    ...consoleCalls,
+    ...vi.mocked(toast).mock.calls,
+    ...posthogCalls,
+    [Object.values(localStorage), Object.values(sessionStorage)],
+  ]
+    .map(text)
+    .join("\n");
+}
+
+describe("FlashUnitContent for an Ambyte", () => {
+  beforeEach(() => {
+    bench.unit = { chip: "ESP32-S3", mac: MAC };
+    bench.identity = {
+      mac: MAC.toUpperCase(),
+      thingName: AMBYTE_THING,
+      firmware: null,
+      contract: 1,
+      schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
+      capabilities: ["identity", "rtc"],
+    };
+  });
+
+  it("asks an Ambyte nobody registered for its name, registers it and hands it to the Ambyte's flash panel", async () => {
+    const created = benchAmbyte({ name: "Bench Ambyte" });
+    const { releases } = serveAmbyte(created);
+    server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+    const register = server.mount(contract.iot.registerIotDevice, { body: created });
+    stubSerial();
+    const user = userEvent.setup();
+    render(<FlashUnitContent />);
+
+    await chooseAmbyte();
+    await chooseThePort();
+    await user.click(await screen.findByRole("button", { name: "iot.devices.flashUnit.register" }));
+    const submit = await screen.findByRole("button", { name: "iot.devices.dialog.submit" });
+    await user.click(submit);
+
+    expect(await screen.findByText("iot.devices.dialog.nameRequired")).toBeInTheDocument();
+    expect(register.called).toBe(false);
+
+    await user.type(
+      screen.getByRole("textbox", { name: "iot.devices.dialog.nameLabelRequired" }),
+      "Bench Ambyte",
+    );
+    await user.click(submit);
+
+    await waitFor(() => expect(register.called).toBe(true));
+    expect(register.body).toMatchObject({
+      serialNumber: MAC,
+      deviceType: "ambyte",
+      name: "Bench Ambyte",
+    });
+    expect(
+      await screen.findByRole("combobox", { name: "iot.devices.firmware.flash.ambyte.experiment" }),
+    ).toBeInTheDocument();
+    expect(releases.params).toEqual({ family: "ambyte" });
+    expect(screen.getByText("iot.devices.firmware.flash.ambyteDescription")).toBeInTheDocument();
+    expect(hasWrittenAnything()).toBe(false);
+  });
+
+  it("writes the release and the settings image, retries the held bytes, and lets no secret reach a log, toast or report", async () => {
+    const consoleCalls: unknown[][] = [];
+    const levels: ("log" | "info" | "warn" | "error" | "debug")[] = [
+      "log",
+      "info",
+      "warn",
+      "error",
+      "debug",
+    ];
+    for (const level of levels) {
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+        consoleCalls.push(args);
+      });
+    }
+    const { start, finish, issue, startWrite, finishWrite } = serveAmbyte(benchAmbyte());
+    server.mount(contract.iot.lookupIotDevice, { body: { device: benchAmbyte() } });
+    const requestPort = stubSerial();
+    const user = userEvent.setup();
+    // The first restart answers with another unit's thing name.
+    const rightIdentity = bench.identity;
+    bench.identity = rightIdentity && { ...rightIdentity, thingName: "ambyte_other" };
+    render(<FlashUnitContent />);
+
+    await chooseAmbyte();
+    await chooseThePort();
+    await fillAmbyteSettings();
+
+    expect(
+      await screen.findByText(/errors\.reason\.THING_NAME_MISMATCH:ambyte_bench_7:ambyte_other/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("iot.devices.firmware.flash.ambyte.heldNote")).toBeInTheDocument();
+    expect(finishWrite.body).toEqual({
+      outcome: "failed",
+      failure: {
+        step: "check_identity",
+        code: "THING_NAME_MISMATCH",
+        values: { expected: AMBYTE_THING, reported: "ambyte_other" },
+      },
+    });
+
+    bench.identity = rightIdentity;
+    await chooseThePort();
+    await user.click(
+      await screen.findByRole("button", {
+        name: "iot.devices.firmware.flash.ambyte.retryRelease:v1.4.0",
+      }),
+    );
+
+    expect(
+      await screen.findByText("iot.devices.firmware.flash.ambyte.done:1.4.0"),
+    ).toBeInTheDocument();
+    expect(issue.calls).toHaveLength(1);
+    expect(startWrite.calls).toHaveLength(1);
+    expect(finishWrite.calls.map((call) => call.params.writeId)).toEqual([
+      AMBYTE_WRITE_ID,
+      AMBYTE_RETRY_ID,
+    ]);
+    expect(finishWrite.body).toEqual({ outcome: "succeeded" });
+    expect(start.calls).toHaveLength(2);
+    expect(finish.body).toEqual({ outcome: "succeeded" });
+    expect(bench.sessions.at(-1)?.calls).toContain("write 0,8000,9000,f000,20000");
+    expect(Array.from(bench.sessions.at(-1)?.memory.get(0x9000) ?? [])).toEqual(
+      Array.from(SETTINGS_IMAGE),
+    );
+    expect(bench.clockSetTo).toHaveLength(1);
+    expect(
+      screen.getByText("iot.devices.firmware.flash.ambyte.report.clockSet:2026-12-22 20:00:00"),
+    ).toBeInTheDocument();
+    expect(requestPort).toHaveBeenCalledTimes(2);
+
+    const reported = everythingReported(consoleCalls);
+    expect(reported).not.toContain(WIFI_PASSWORD);
+    expect(reported).not.toContain(PRIVATE_KEY);
+    expect(reported).not.toContain(btoa(String.fromCharCode(...SETTINGS_IMAGE)));
   });
 });

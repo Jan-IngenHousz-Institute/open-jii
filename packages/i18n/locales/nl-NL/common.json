@@ -1175,7 +1175,21 @@
       "RELEASES_NOT_READ": "De {{productName}}-releases konden niet worden gelezen, dus dit apparaat is overgeslagen.",
       "UNIT_NOT_CONNECTED": "Het exemplaar was niet meer met deze computer verbonden toen het aan de beurt was, dus dit apparaat is overgeslagen. Sluit het aan en flash het opnieuw.",
       "FLASH_NOT_RECORDED": "Het platform heeft de flash niet vastgelegd, dus er is niets naar het exemplaar geschreven.",
-      "FLASH_RESULT_NOT_RECORDED": "De flash is uitgevoerd, maar het platform heeft het resultaat niet vastgelegd. Controleer welke firmware het exemplaar meldt voordat je het gebruikt."
+      "FLASH_RESULT_NOT_RECORDED": "De flash is uitgevoerd, maar het platform heeft het resultaat niet vastgelegd. Controleer welke firmware het exemplaar meldt voordat je het gebruikt.",
+      "FAMILY_TAKES_NO_SETTINGS_IMAGE": "Een {{productName}} krijgt geen instellingenbestand. Alleen een Ambyte wordt geflasht met zijn inloggegevens en brokerinstellingen.",
+      "TIMEZONE_NOT_IN_FIRMWARE": "De firmware van het exemplaar kent de tijdzone {{timezone}} niet en kan er zijn klok dus niet in bijhouden. Kies een standaard IANA-tijdzone.",
+      "DEVICE_NAME_MISSING": "Geef dit apparaat een naam voordat u het flasht.",
+      "DEVICE_NAME_UNFIT_FOR_UNIT": "Het exemplaar bewaart een naam van hoogstens {{maxLength}} tekens: gewone letters, cijfers, spaties en leestekens, zonder aanhalingstekens of backslashes. Geef het apparaat eerst een andere naam.",
+      "CANNOT_CONTRIBUTE_TO_EXPERIMENT": "Alleen medewerkers en beheerders van het experiment kunnen er een apparaat aan koppelen.",
+      "EXPERIMENT_ARCHIVED": "Het experiment {{experimentName}} is gearchiveerd, dus er kan geen apparaat meer aan worden gekoppeld.",
+      "DEVICE_SERVES_HIDDEN_EXPERIMENTS": "Dit apparaat bedient experimenten waar u geen toegang toe hebt, en koppelen vraagt toegang tot al die experimenten.",
+      "DEVICE_RETIRED": "Dit apparaat is buiten gebruik gesteld. Zet het weer in gebruik voordat het inloggegevens krijgt.",
+      "THING_NAME_MISMATCH": "Het herstarte exemplaar meldt thing-naam {{reported}}, niet {{expected}}, dus het gebruikt de zojuist geschreven inloggegevens niet.",
+      "THING_NAME_UNREADABLE": "Het herstarte exemplaar meldt geen thing-naam, dus de zojuist geschreven inloggegevens konden niet worden bevestigd.",
+      "CREDENTIALS_WRITE_ALREADY_FINISHED": "Deze schrijfactie van inloggegevens heeft al een resultaat en kan niet nog eens worden afgerond.",
+      "SETTINGS_IMAGE_NOT_BUILT": "De inloggegevens zijn uitgegeven, maar er is geen instellingenbestand gebouwd, dus het exemplaar heeft ze niet.",
+      "RELEASE_UNREADABLE": "De release kon niet worden gelezen, dus er is niets geschreven.",
+      "RECORD_REFUSED": "De schrijfactie kon niet worden vastgelegd, dus er is niets geschreven."
     },
     "firmwareRange": {
       "between": "{{oldest}} tot en met {{newest}}",

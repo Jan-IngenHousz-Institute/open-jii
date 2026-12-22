@@ -258,13 +258,27 @@ describe("DeviceFirmwareContent", () => {
     expect(screen.queryByText("iot.devices.firmware.guide.bench")).not.toBeInTheDocument();
   });
 
-  it("offers no flash on an Ambyte, whose flash is not switched on", async () => {
-    mountAll({ deviceType: "ambyte" });
+  it("offers Flash at the bench on an Ambyte, with its settings image", async () => {
+    mountAll({
+      deviceType: "ambyte",
+      releases: [
+        createFirmwareRelease({
+          version: "v2.3.0",
+          assets: [
+            {
+              name: "ambyte-iot-v2.3.0.zip",
+              sizeBytes: 1024,
+              downloadUrl: "https://example.org/ambyte-iot-v2.3.0.zip",
+            },
+          ],
+        }),
+      ],
+    });
 
     render(<DeviceFirmwareContent />);
 
-    expect(await screen.findByText("iot.devices.firmware.latest")).toBeInTheDocument();
-    expect(screen.queryByText("iot.devices.firmware.flash.title")).not.toBeInTheDocument();
-    expect(screen.queryByText("iot.devices.firmware.guide.bench")).not.toBeInTheDocument();
+    expect(await screen.findByText("iot.devices.firmware.flash.title")).toBeInTheDocument();
+    expect(screen.getByText("iot.devices.firmware.flash.ambyteDescription")).toBeInTheDocument();
+    expect(screen.getByText("iot.devices.firmware.guide.bench")).toBeInTheDocument();
   });
 });

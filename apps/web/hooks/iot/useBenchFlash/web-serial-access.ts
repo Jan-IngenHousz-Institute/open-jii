@@ -1,5 +1,12 @@
-import type { ITransportAdapter } from "@repo/iot";
-import { AMBIT_SERIAL_DEFAULTS, identifyDevice } from "@repo/iot";
+import type { BenchFlashFamily } from "@/util/firmware-family";
+
+import type { AmbyteIdentity, ITransportAdapter } from "@repo/iot";
+import {
+  AMBIT_SERIAL_DEFAULTS,
+  AMBYTE_SERIAL_DEFAULTS,
+  AmbyteDriver,
+  identifyDevice,
+} from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { WebSerialAdapter } from "@repo/iot/transport/web";
 
@@ -7,6 +14,8 @@ export interface UnitReply {
   /** The firmware version the unit named, absent when it named none. */
   version?: string;
   printed: string;
+  /** An Ambyte's `identity`, which is how it names its firmware. */
+  identity?: AmbyteIdentity;
 }
 
 export interface SerialAccess {
@@ -19,10 +28,17 @@ export interface SerialAccess {
 
 const LISTEN_MS = 1500;
 
-/** Bench serial ports, read through the Ambit driver's hello. */
+const SERIAL_DEFAULTS = {
+  ambit: AMBIT_SERIAL_DEFAULTS,
+  ambyte: AMBYTE_SERIAL_DEFAULTS,
+} satisfies Record<BenchFlashFamily, unknown>;
+
+/** Bench serial ports, read through the Ambit driver's hello or the Ambyte's `identity`. */
 export class WebSerialAccess implements SerialAccess {
+  constructor(private readonly family: BenchFlashFamily) {}
+
   async read(port: SerialPort): Promise<UnitReply | undefined> {
-    const adapter = await WebSerialAdapter.connect(port, AMBIT_SERIAL_DEFAULTS).catch(
+    const adapter = await WebSerialAdapter.connect(port, SERIAL_DEFAULTS[this.family]).catch(
       () => undefined,
     );
     if (adapter === undefined) {
@@ -30,7 +46,9 @@ export class WebSerialAccess implements SerialAccess {
     }
 
     try {
-      return await this.identify(adapter);
+      return this.family === "ambyte"
+        ? await this.identifyAmbyte(adapter)
+        : await this.identify(adapter);
     } catch {
       return { printed: "" };
     } finally {
@@ -38,8 +56,13 @@ export class WebSerialAccess implements SerialAccess {
     }
   }
 
-  async grantedPorts(): Promise<SerialPort[]> {
+  /** The ports this page may open without the chooser, whatever unit is on them. */
+  static async grantedPorts(): Promise<SerialPort[]> {
     return (await navigator.serial?.getPorts()) ?? [];
+  }
+
+  grantedPorts(): Promise<SerialPort[]> {
+    return WebSerialAccess.grantedPorts();
   }
 
   pause(ms: number): Promise<void> {
@@ -62,5 +85,20 @@ export class WebSerialAccess implements SerialAccess {
     const reply = [printed.trim(), hello].filter((part) => part !== "").join("\n");
 
     return { version: family === "ambit" ? info.firmwareVersion : undefined, printed: reply };
+  }
+
+  /** The driver waits out the console's start after a reset before it asks. */
+  private async identifyAmbyte(adapter: ITransportAdapter): Promise<UnitReply> {
+    let printed = "";
+    adapter.onDataReceived((chunk) => {
+      printed += chunk;
+    });
+    await this.pause(LISTEN_MS);
+
+    const driver = new AmbyteDriver();
+    await driver.initialize(adapter);
+    const identity = await driver.identity();
+
+    return { version: identity.firmware ?? undefined, printed: printed.trim(), identity };
   }
 }

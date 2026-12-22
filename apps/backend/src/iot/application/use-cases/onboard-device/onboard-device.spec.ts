@@ -167,6 +167,7 @@ describe("OnboardDeviceUseCase", () => {
 
     assertFailure(result);
     expect(result.error.statusCode).toBe(403);
+    expect(result.error.code).toBe("CANNOT_CONTRIBUTE_TO_EXPERIMENT");
   });
 
   it("rejects onboarding to an archived experiment", async () => {
@@ -181,6 +182,8 @@ describe("OnboardDeviceUseCase", () => {
 
     assertFailure(result);
     expect(result.error.statusCode).toBe(403);
+    expect(result.error.code).toBe("EXPERIMENT_ARCHIVED");
+    expect(result.error.details).toEqual({ experimentName: "E" });
   });
 
   it("rejects a device without active credentials", async () => {
@@ -328,6 +331,7 @@ describe("OnboardDeviceUseCase", () => {
 
     assertFailure(result);
     expect(result.error.statusCode).toBe(403);
+    expect(result.error.code).toBe("DEVICE_SERVES_HIDDEN_EXPERIMENTS");
 
     const bound = await repository.listExperimentsByDevice(device.id);
     assertSuccess(bound);

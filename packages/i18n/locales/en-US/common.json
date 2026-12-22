@@ -1175,7 +1175,21 @@
       "RELEASES_NOT_READ": "The {{productName}} releases could not be read, so this device was skipped.",
       "UNIT_NOT_CONNECTED": "The unit was no longer connected to this computer when its turn came, so this device was skipped. Connect it and flash it again.",
       "FLASH_NOT_RECORDED": "The platform did not record the flash, so nothing was written to the unit.",
-      "FLASH_RESULT_NOT_RECORDED": "The flash ran, but the platform did not record its result. Check which firmware the unit reports before using it."
+      "FLASH_RESULT_NOT_RECORDED": "The flash ran, but the platform did not record its result. Check which firmware the unit reports before using it.",
+      "FAMILY_TAKES_NO_SETTINGS_IMAGE": "A {{productName}} takes no settings image. Only an Ambyte is flashed with its credentials and broker settings.",
+      "TIMEZONE_NOT_IN_FIRMWARE": "The unit's firmware does not know the time zone {{timezone}}, so it cannot keep its clock in it. Pick a standard IANA time zone.",
+      "DEVICE_NAME_MISSING": "Give this device a name before you flash it.",
+      "DEVICE_NAME_UNFIT_FOR_UNIT": "The unit keeps a name of at most {{maxLength}} characters, in plain letters, digits, spaces and punctuation without quotes or backslashes. Rename the device first.",
+      "CANNOT_CONTRIBUTE_TO_EXPERIMENT": "Only the experiment's collaborators and managers can onboard a device to it.",
+      "EXPERIMENT_ARCHIVED": "The experiment {{experimentName}} is archived, so no device can be onboarded to it.",
+      "DEVICE_SERVES_HIDDEN_EXPERIMENTS": "This device serves experiments you have no access to, and onboarding it needs access to all of them.",
+      "DEVICE_RETIRED": "This device is retired. Reinstate it before it gets credentials.",
+      "THING_NAME_MISMATCH": "The restarted unit reports thing name {{reported}}, not {{expected}}, so it is not using the credentials just written.",
+      "THING_NAME_UNREADABLE": "The restarted unit reports no thing name, so the credentials just written could not be confirmed.",
+      "CREDENTIALS_WRITE_ALREADY_FINISHED": "This credentials write already has its result, so it cannot be finished again.",
+      "SETTINGS_IMAGE_NOT_BUILT": "The credentials were issued, but no settings image was built, so the unit does not hold them.",
+      "RELEASE_UNREADABLE": "The release could not be read, so nothing was written.",
+      "RECORD_REFUSED": "The write could not be recorded, so nothing was written."
     },
     "firmwareRange": {
       "between": "{{oldest}} to {{newest}}",
