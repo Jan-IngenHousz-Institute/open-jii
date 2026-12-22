@@ -235,6 +235,111 @@ describe("ExperimentDataRepository", () => {
       );
     });
 
+    it("orders the warehouse numeric parents in their own slots after the row and byte cuts", async () => {
+      const table = {
+        identifier: "macro_1",
+        tableType: "macro" as const,
+        displayName: null,
+        rowCount: 9,
+        latestRowAt: null,
+        schemaRevision: "r1",
+        macroSchema: burstSchema,
+      };
+      vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(
+        success([table, { ...table, identifier: "macro_2" }]),
+      );
+      const column = (name: string, type: string, position: number) => ({
+        name,
+        type_name: type,
+        type_text: type,
+        position,
+      });
+      const metadata = [
+        column("id", "BIGINT", 0),
+        column("timestamp", "TIMESTAMP", 1),
+        column("X", "DOUBLE", 2),
+        burst,
+      ];
+      vi.spyOn(repository, "getTableColumns").mockResolvedValue(success(metadata));
+      const execute = vi.spyOn(databricksPort, "executeSqlQuery");
+      const values = [
+        null,
+        "NaN",
+        "-Infinity",
+        "946684799999",
+        "946684800000",
+        "946684800000",
+        "253402300799999",
+        "253402300800000",
+        "Infinity",
+      ];
+      const read = async (limit: number, direction: "ASC" | "DESC", byteCut = false) => {
+        // Positive keys are parent ids, negative keys encode reading values from parent 6.
+        // The warehouse first keeps the outside parents, then the newest times, then missing X.
+        const selection =
+          direction === "ASC"
+            ? [9, 8, 4, 3, -40, 7, -30, -20, 6, 5, -10, 2, 1]
+            : [3, 4, 8, 9, -40, 7, -30, -20, 6, 5, -10, 1, 2];
+        const rows = selection.slice(0, byteCut ? 9 : limit + 1).map((key) => {
+          const id = key < 0 ? 6 : key;
+          return [
+            String(id),
+            values[id - 1],
+            key < 0 ? "burst" : "",
+            key < 0 ? String(-key) : null,
+          ];
+        });
+        execute.mockResolvedValueOnce(
+          success({
+            columns: [
+              column("id", "BIGINT", 0),
+              column("second__X", "DOUBLE", 1),
+              column("__openjii_reading_series", "STRING", 2),
+              column("__openjii_reading_value", "DOUBLE", 3),
+            ],
+            rows,
+            totalRows: rows.length,
+            truncated: byteCut,
+          }),
+        );
+        if (byteCut || limit < 13)
+          execute.mockResolvedValueOnce(
+            success({ columns: [], rows: [["13"]], totalRows: 1, truncated: false }),
+          );
+        const result = await repository.getTableData({
+          ...baseParams,
+          tableName: "macro_1",
+          columns: ["id", "second__X", "burst"],
+          orderBy: "SECOND__X",
+          orderDirection: direction,
+          limit,
+          timedLists: { columns: ["burst"], includeRows: true },
+          join: {
+            tableName: "macro_2",
+            matchColumn: "id",
+            primaryTimeColumn: "timestamp",
+            secondaryTimeColumn: "timestamp",
+            toleranceMinutes: 5,
+          },
+        });
+        assertSuccess(result);
+        const data = result.value[0].data;
+        expect(data?.totalRows).toBe(13);
+        return data?.rows.map((row) => {
+          expect(row.second__X).toBe(values[Number(row.id) - 1]);
+          return row.__openjii_reading_series === ""
+            ? Number(row.id)
+            : -Number(row.__openjii_reading_value);
+        });
+      };
+      expect.soft(await read(20, "ASC")).toEqual([1, 2, -10, 3, 4, -20, -30, 5, -40, 6, 7, 8, 9]);
+      expect.soft(await read(20, "DESC")).toEqual([9, 8, -10, 7, 5, -20, -30, 6, -40, 4, 3, 2, 1]);
+      const cut = [3, -20, -30, 4, -40, 6, 7, 8, 9];
+      expect.soft(await read(9, "ASC")).toEqual(cut);
+      expect.soft(await read(9, "DESC")).toEqual([9, -20, -30, 8, -40, 7, 6, 4, 3]);
+      expect(await read(20, "ASC", true)).toEqual(cut);
+    });
+
     it("should successfully get table data with pagination", async () => {
       const mockMetadata: ExperimentTableMetadata[] = [
         {
