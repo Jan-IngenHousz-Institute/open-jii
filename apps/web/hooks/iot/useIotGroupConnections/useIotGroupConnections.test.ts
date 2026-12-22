@@ -742,6 +742,7 @@ describe("useIotGroupConnections", () => {
 
     expect(result.current.units).toEqual([]);
     expect(silent.adapter.disconnect).toHaveBeenCalled();
+    expect(silent.connector.initialize).not.toHaveBeenCalled();
     expect(consoleError).not.toHaveBeenCalled();
   });
 

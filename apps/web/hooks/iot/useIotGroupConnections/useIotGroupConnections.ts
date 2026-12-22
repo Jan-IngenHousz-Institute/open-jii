@@ -191,8 +191,9 @@ async function readAsAmbyte(
   silent: IdentifiedDevice,
 ): Promise<BenchReading> {
   const reading = await readIdentified(await identifyDevice(adapter, { assumeFamily: "ambyte" }));
+  const isUnplugged = !adapter.isConnected();
   const hasNoPrompt = reading.refusal?.code === "noPrompt";
-  if (!hasNoPrompt) {
+  if (isUnplugged || !hasNoPrompt) {
     return reading;
   }
 
