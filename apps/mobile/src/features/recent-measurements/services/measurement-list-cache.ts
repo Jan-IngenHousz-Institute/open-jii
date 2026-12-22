@@ -5,7 +5,6 @@ import type {
   MeasurementListRow,
   MeasurementStatus,
 } from "~/shared/db/measurements-storage";
-import { UNSYNCED_STATUSES } from "~/shared/db/measurements-storage";
 
 import type { SettledItem } from "./outbox";
 
@@ -23,18 +22,24 @@ export type MeasurementItem = MeasurementListRow & { key: string };
 export const queryKeys = {
   root: ["measurements"] as const,
   list: (filter: MeasurementFilter) => ["measurements", "list", filter] as const,
+  experimentList: (experimentId: string) => ["measurements", "list", "all", experimentId] as const,
   listAll: ["measurements", "list"] as const,
   counts: ["measurements", "counts"] as const,
   top: (n: number) => ["measurements", "top", n] as const,
   topAll: ["measurements", "top"] as const,
+  // Under "top", so a settle patches it as the same flat list of all statuses.
+  day: (dayKey: string) => ["measurements", "top", "day", dayKey] as const,
   experimentActivity: ["measurements", "experiment-activity"] as const,
 } as const;
 
 export function statusesForFilter(filter: MeasurementFilter): MeasurementStatus[] {
   if (filter === "synced") return ["successful"];
-  if (filter === "unsynced") return [...UNSYNCED_STATUSES];
-  return ["pending", "failed", "successful"];
+  if (filter === "unsynced") return ["failed", "pending"];
+  return [...LIST_ORDER];
 }
+
+/** How Recent orders its groups: what needs a person first. */
+const LIST_ORDER = ["failed", "pending", "successful"] as const;
 
 /** What a settle changes on a cached row. */
 interface SettlePatch {
@@ -62,6 +67,8 @@ export function applySettledPatchBatch(
     updates.set(item.id, { status: item.status, failureReason: item.reason ?? null });
   }
 
+  const previous = cachedStatuses(queryClient, updates);
+
   notifyManager.batch(() => {
     for (const query of queryClient.getQueryCache().findAll({ queryKey: queryKeys.listAll })) {
       queryClient.setQueryData<InfiniteData<MeasurementItem[]>>(query.queryKey, (old) =>
@@ -80,36 +87,42 @@ export function applySettledPatchBatch(
       );
     }
 
-    // Counts: apply the net delta of all settles in one update. When the
-    // previous status isn't recorded in cache (cold start), the next
-    // refetchOnMount will resync exact counts.
+    // Counts: apply the net delta of all settles in one update. A row no list
+    // holds is taken to come from "pending", the usual case; the next refetch
+    // resyncs exact counts.
     queryClient.setQueryData<MeasurementCounts>(queryKeys.counts, (old) => {
       if (!old) return old;
-      let pending = old.pending;
-      let failed = old.failed;
-      let successful = old.successful;
-      for (const { status } of Array.from(updates.values())) {
-        if (status === "successful") {
-          if (pending > 0) {
-            pending--;
-            successful++;
-          } else if (failed > 0) {
-            failed--;
-            successful++;
-          }
-        } else if (status === "failed") {
-          if (pending > 0) {
-            pending--;
-            failed++;
-          }
-        }
+      const next = { ...old };
+      for (const [id, { status }] of Array.from(updates.entries())) {
+        const known = previous.get(id);
+        const from = known ?? (next.pending > 0 ? "pending" : "failed");
+        if (from === status || next[from] === 0) continue;
+        next[from]--;
+        next[status]++;
       }
-      if (pending === old.pending && failed === old.failed && successful === old.successful) {
-        return old;
-      }
-      return { pending, failed, successful };
+      const unchanged =
+        next.pending === old.pending &&
+        next.failed === old.failed &&
+        next.successful === old.successful;
+      return unchanged ? old : next;
     });
   });
+}
+
+function cachedStatuses(
+  queryClient: QueryClient,
+  updates: Map<string, SettlePatch>,
+): Map<string, MeasurementStatus> {
+  const out = new Map<string, MeasurementStatus>();
+  const lists = queryClient.getQueriesData<InfiniteData<MeasurementItem[]>>({
+    queryKey: queryKeys.listAll,
+  });
+  for (const [, data] of lists) {
+    for (const page of data?.pages ?? []) {
+      for (const row of page) if (updates.has(row.key)) out.set(row.key, row.status);
+    }
+  }
+  return out;
 }
 
 // Flat-list variant for the home "top N" cache: update each row's status in

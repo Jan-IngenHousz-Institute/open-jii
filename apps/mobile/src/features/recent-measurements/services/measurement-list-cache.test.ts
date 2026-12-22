@@ -161,6 +161,29 @@ describe("applySettledPatchBatch — counts", () => {
     expect(qc.getQueryData(queryKeys.counts)).toEqual({ pending: 0, failed: 1, successful: 0 });
   });
 
+  it("takes a retried reading out of failed, not out of waiting", () => {
+    seedList(qc, "all", [item("f", "failed"), item("p", "pending")]);
+    qc.setQueryData<MeasurementCounts>(queryKeys.counts, { pending: 1, failed: 1, successful: 0 });
+
+    applySettledPatchBatch(qc, [{ id: "f", status: "successful" }]);
+
+    expect(qc.getQueryData(queryKeys.counts)).toEqual({ pending: 1, failed: 0, successful: 1 });
+  });
+
+  it("patches the list of one experiment as well", () => {
+    qc.setQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.experimentList("exp-1"), {
+      pages: [[item("p", "pending")]],
+      pageParams: [0],
+    });
+
+    applySettledPatchBatch(qc, [{ id: "p", status: "successful" }]);
+
+    const data = qc.getQueryData<InfiniteData<MeasurementItem[]>>(
+      queryKeys.experimentList("exp-1"),
+    );
+    expect(data?.pages[0][0].status).toBe("successful");
+  });
+
   it("applies the net delta for a mixed multi-id batch", () => {
     qc.setQueryData<MeasurementCounts>(queryKeys.counts, { pending: 3, failed: 1, successful: 0 });
 

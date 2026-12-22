@@ -84,6 +84,7 @@ vi.mock("~/shared/i18n", () => ({
         "recentMeasurements:alerts.uploadRunMessage": `Upload ${count} unsynced from "${name}" run?`,
         "recentMeasurements:alerts.deleteRunTitle": "Delete Workbook Run",
         "recentMeasurements:alerts.deleteRunMessage": `Delete ${count} from "${name}" run?`,
+        "recentMeasurements:alerts.deleteUnsentRunMessage": `${count} of ${name} not uploaded`,
         "recentMeasurements:alerts.uploadAllTitle": "Upload All Measurements",
         "recentMeasurements:alerts.uploadAllMessage":
           count === 1
@@ -223,13 +224,47 @@ describe("useRecentMeasurementsActions", () => {
       expect(mockInvalidate).toHaveBeenCalled();
     });
 
-    it("confirms with the danger variant", () => {
+    it.each(["successful", "pending", "failed"] as const)(
+      "takes only the %s readings of the run, before and after confirming",
+      async (status) => {
+        mockGetMeasurementIdsByRunId.mockResolvedValue(["r1"]);
+        const { result } = renderHook(() => useRecentMeasurementsActions("all"));
+
+        await act(async () => {
+          await result.current.confirmDeleteRun("run-1", "Run Exp", status);
+        });
+        const [confirmBtn] = mockShowAlert.mock.calls[0][2];
+        await act(() => confirmBtn.onPress());
+
+        expect(mockGetMeasurementIdsByRunId.mock.calls).toEqual([
+          ["run-1", [status]],
+          ["run-1", [status]],
+        ]);
+      },
+    );
+
+    it("says that readings which were never uploaded are gone for good", async () => {
+      mockGetMeasurementIdsByRunId.mockResolvedValue(["r1", "r2"]);
+      const { result } = renderHook(() => useRecentMeasurementsActions("all"));
+
+      await act(async () => {
+        await result.current.confirmDeleteRun("run-1", "Run Exp", "failed");
+      });
+
+      expect(mockShowAlert).toHaveBeenCalledWith(
+        "Delete Workbook Run",
+        "2 of Run Exp not uploaded",
+        expect.any(Array),
+      );
+    });
+
+    it("confirms with the destructive variant", () => {
       const { result } = renderHook(() => useRecentMeasurementsActions("all"));
 
       act(() => result.current.confirmDelete(makeItem("k1", "failed")));
 
       const [confirmBtn] = mockShowAlert.mock.calls[0][2];
-      expect(confirmBtn.variant).toBe("danger");
+      expect(confirmBtn.variant).toBe("destructive");
     });
 
     it("still invalidates when the delete fails", async () => {
@@ -300,13 +335,13 @@ describe("useRecentMeasurementsActions", () => {
       expect(mockInvalidate).toHaveBeenCalled();
     });
 
-    it("confirms with the danger variant", () => {
+    it("confirms with the destructive variant", () => {
       const { result } = renderHook(() => useRecentMeasurementsActions("all"));
 
       act(() => result.current.confirmDeleteAllSynced());
 
       const [confirmBtn] = mockShowAlert.mock.calls[0][2];
-      expect(confirmBtn.variant).toBe("danger");
+      expect(confirmBtn.variant).toBe("destructive");
     });
 
     it("still invalidates when the clear fails", async () => {
@@ -475,11 +510,9 @@ describe("useRecentMeasurementsActions", () => {
       const { result } = renderHook(() => useRecentMeasurementsActions("all"));
 
       await act(async () => {
-        await result.current.confirmDeleteRun("run-1", "Run Exp");
+        await result.current.confirmDeleteRun("run-1", "Run Exp", "successful");
       });
 
-      // No status filter for delete: every member of the run goes.
-      expect(mockGetMeasurementIdsByRunId.mock.calls[0][0]).toBe("run-1");
       expect(mockShowAlert).toHaveBeenCalledWith(
         "Delete Workbook Run",
         'Delete 2 from "Run Exp" run?',
@@ -487,16 +520,16 @@ describe("useRecentMeasurementsActions", () => {
       );
     });
 
-    it("confirms with the danger variant", async () => {
+    it("confirms with the destructive variant", async () => {
       mockGetMeasurementIdsByRunId.mockResolvedValue(["r1", "r2"]);
       const { result } = renderHook(() => useRecentMeasurementsActions("all"));
 
       await act(async () => {
-        await result.current.confirmDeleteRun("run-1", "Run Exp");
+        await result.current.confirmDeleteRun("run-1", "Run Exp", "successful");
       });
 
       const [confirmBtn] = mockShowAlert.mock.calls[0][2];
-      expect(confirmBtn.variant).toBe("danger");
+      expect(confirmBtn.variant).toBe("destructive");
     });
 
     it("deletes every measurement of the run in one call", async () => {
@@ -504,7 +537,7 @@ describe("useRecentMeasurementsActions", () => {
       const { result } = renderHook(() => useRecentMeasurementsActions("all"));
 
       await act(async () => {
-        await result.current.confirmDeleteRun("run-1", "Run Exp");
+        await result.current.confirmDeleteRun("run-1", "Run Exp", "successful");
       });
       const [confirmBtn] = mockShowAlert.mock.calls[0][2];
       await act(() => confirmBtn.onPress());
@@ -520,7 +553,7 @@ describe("useRecentMeasurementsActions", () => {
       const { result } = renderHook(() => useRecentMeasurementsActions("all"));
 
       await act(async () => {
-        await result.current.confirmDeleteRun("run-1", "Run Exp");
+        await result.current.confirmDeleteRun("run-1", "Run Exp", "successful");
       });
 
       expect(mockShowAlert).toHaveBeenCalledWith(
@@ -538,7 +571,7 @@ describe("useRecentMeasurementsActions", () => {
       const { result } = renderHook(() => useRecentMeasurementsActions("all"));
 
       await act(async () => {
-        await result.current.confirmDeleteRun("run-1", "Run Exp");
+        await result.current.confirmDeleteRun("run-1", "Run Exp", "successful");
       });
 
       expect(mockShowAlert).not.toHaveBeenCalled();
@@ -549,7 +582,7 @@ describe("useRecentMeasurementsActions", () => {
       const { result } = renderHook(() => useRecentMeasurementsActions("all"));
 
       await act(async () => {
-        await result.current.confirmDeleteRun("run-1", "Run Exp");
+        await result.current.confirmDeleteRun("run-1", "Run Exp", "successful");
       });
 
       expect(mockShowAlert).not.toHaveBeenCalled();
@@ -564,7 +597,7 @@ describe("useRecentMeasurementsActions", () => {
       const { result } = renderHook(() => useRecentMeasurementsActions("all"));
 
       await act(async () => {
-        await result.current.confirmDeleteRun("run-1", "Run Exp");
+        await result.current.confirmDeleteRun("run-1", "Run Exp", "successful");
       });
       const [confirmBtn] = mockShowAlert.mock.calls[0][2];
       await act(async () => {
@@ -580,7 +613,7 @@ describe("useRecentMeasurementsActions", () => {
   });
 
   describe("saveComment", () => {
-    it("calls updateMeasurementComment and invalidates", async () => {
+    it("stores the comment", async () => {
       const { result } = renderHook(() => useRecentMeasurementsActions("all"));
       const stored = {
         id: "k1",
@@ -599,10 +632,9 @@ describe("useRecentMeasurementsActions", () => {
       await act(() => result.current.saveComment(stored, "great result"));
 
       expect(mockUpdateMeasurementComment).toHaveBeenCalledWith("k1", stored.data, "great result");
-      expect(mockInvalidate).toHaveBeenCalled();
     });
 
-    it("toasts, rethrows (so the modal stays open) and still invalidates on failure", async () => {
+    it("toasts and rethrows on failure, so the modal stays open", async () => {
       mockUpdateMeasurementComment.mockRejectedValueOnce(new Error("db locked"));
       const { result } = renderHook(() => useRecentMeasurementsActions("all"));
       const stored = {
@@ -622,7 +654,6 @@ describe("useRecentMeasurementsActions", () => {
       await expect(result.current.saveComment(stored, "great result")).rejects.toThrow("db locked");
 
       expect(mockToastError).toHaveBeenCalledWith("Could not save the comment. Please try again.");
-      expect(mockInvalidate).toHaveBeenCalled();
     });
   });
 });

@@ -29,6 +29,7 @@ export const MeasurementsRow = memo(function MeasurementsRow({
       id={item.key}
       timestamp={item.timestamp}
       experimentName={item.experimentName}
+      protocolName={item.protocolName}
       status={item.status}
       failureReason={item.failureReason}
       questions={item.questions}

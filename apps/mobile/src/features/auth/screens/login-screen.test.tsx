@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
-import { TouchableOpacity } from "react-native";
+import { Pressable } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LoginScreen from "~/features/auth/screens/login-screen";
 import auth from "~/shared/i18n/locales/en-US/auth.json";
@@ -84,7 +84,7 @@ function renderLogin() {
 function buttonDisabled(title: string) {
   const button = screen.UNSAFE_getAllByType(Button).find((node) => node.props.title === title);
   expect(button).toBeDefined();
-  return button?.findByType(TouchableOpacity).props.disabled;
+  return button?.findByType(Pressable).props.disabled;
 }
 
 describe("login connection message", () => {

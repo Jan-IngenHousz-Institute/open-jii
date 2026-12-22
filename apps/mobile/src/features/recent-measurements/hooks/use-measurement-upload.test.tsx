@@ -4,21 +4,27 @@ import { act, renderHook } from "@testing-library/react";
 import { shareAsync } from "expo-sharing";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readingPreviewKey } from "~/shared/hooks/use-reading-preview";
 import { initI18n, setLanguage } from "~/shared/i18n";
+import { useLastSavedStore } from "~/shared/stores/last-saved-store";
 import { showAlert } from "~/shared/ui/AlertDialog";
 
 import { useMeasurementUpload } from "./use-measurement-upload";
 
-const { saveMeasurement, enqueueMany, writeFile, deleteFile } = vi.hoisted(() => ({
-  saveMeasurement: vi.fn(),
-  enqueueMany: vi.fn(),
-  writeFile: vi.fn(),
-  deleteFile: vi.fn(),
-}));
+const { saveMeasurement, enqueueMany, saveReadingPreview, writeFile, deleteFile } = vi.hoisted(
+  () => ({
+    saveReadingPreview: vi.fn(() => Promise.resolve()),
+    saveMeasurement: vi.fn(),
+    enqueueMany: vi.fn(),
+    writeFile: vi.fn(),
+    deleteFile: vi.fn(),
+  }),
+);
 
 vi.mock("~/features/recent-measurements/hooks/use-measurements", () => ({
   useMeasurements: () => ({ saveMeasurement }),
 }));
+vi.mock("~/shared/db/reading-previews", () => ({ saveReadingPreview, getReadingPreview: vi.fn() }));
 vi.mock("~/shared/composition/upload", () => ({
   getOutbox: () => ({ enqueueMany }),
 }));
@@ -102,6 +108,27 @@ describe("useMeasurementUpload", () => {
     vi.clearAllMocks();
     let n = 0;
     saveMeasurement.mockImplementation(() => Promise.resolve(`saved-${++n}`));
+  });
+
+  it("keeps each device's own preview on the phone and out of the payload", async () => {
+    const { result } = renderHook(() => useMeasurementUpload(), { wrapper });
+    const first = { value: { name: "Phi2", value: "0.68" } };
+
+    await act(async () => {
+      await result.current.uploadMeasurements({
+        ...SHARED,
+        results: [
+          { rawMeasurement: { a: 1 }, device: { id: "d1", name: "A" }, preview: first },
+          { rawMeasurement: { b: 2 }, device: { id: "d2", name: "B" } },
+        ],
+      });
+    });
+
+    expect(saveReadingPreview.mock.calls).toEqual([["saved-1", first]]);
+    expect(client.getQueryData(readingPreviewKey("saved-1"))).toEqual(first);
+    expect(client.getQueryData(readingPreviewKey("saved-2"))).toBeUndefined();
+    expect(JSON.stringify(saveMeasurement.mock.calls)).not.toContain("0.68");
+    expect(useLastSavedStore.getState().ids).toEqual(["saved-1", "saved-2"]);
   });
 
   it("publishes each result on ITS protocol topic while sharing one workbook_run_id", async () => {

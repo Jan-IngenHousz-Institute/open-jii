@@ -10,6 +10,7 @@ import { buildAnnotations } from "~/shared/measurements/measurement-annotations"
 import { getMeasurementMqttTopic } from "~/shared/measurements/measurement-topic";
 import { createLogger } from "~/shared/observability/logger";
 import { whenDeviceIdentityLoaded } from "~/shared/stores/device-identity-store";
+import { useLastSavedStore } from "~/shared/stores/last-saved-store";
 
 import type { ExperimentAnnotationFlagType } from "@repo/api/domains/experiment/data-annotations/experiment-data-annotations.schema";
 
@@ -82,6 +83,7 @@ export function useQuestionsUpload() {
       }
 
       getOutbox().enqueue(savedId);
+      useLastSavedStore.getState().mark([savedId]);
     },
   });
 

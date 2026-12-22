@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SwipeableMeasurementRow } from "./swipeable-measurement-row";
 
+vi.mock("~/shared/hooks/use-reading-preview", () => ({ useReadingPreview: () => undefined }));
+
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string) => {
@@ -88,6 +90,7 @@ describe("SwipeableMeasurementRow", () => {
   it("does not show the Upload button for synced rows", () => {
     render(<SwipeableMeasurementRow {...defaultProps} status="successful" onSync={vi.fn()} />);
     expect(screen.queryByLabelText("Upload")).toBeNull();
+    expect(mockUseIsOnline).not.toHaveBeenCalled();
   });
 
   it("hides the Upload button when offline, even for an unsynced row", () => {

@@ -43,7 +43,7 @@ export function OfflineBanner({ online, checking, onRetry }: OfflineBannerProps)
       </Text>
       <Button
         title={t("retry")}
-        variant="surface"
+        variant="secondary"
         onPress={onRetry}
         isLoading={checking}
         accessibilityRole="button"
