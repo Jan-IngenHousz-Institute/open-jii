@@ -152,15 +152,16 @@ export abstract class BaseQueryBuilder {
     ordering: QueryOrdering,
     target: string,
     rowId = this.rowIdFor(ordering),
+    reverse = false,
   ): string {
     const { direction = "ASC", mode } = ordering;
     if (mode?.kind === "numericString") {
-      return numericStringOrder(target, direction, rowId);
+      return numericStringOrder(target, direction, rowId, reverse);
     }
 
-    const tieBreak = rowId ? `, ${rowId} ASC` : "";
+    const tieBreak = rowId ? `, ${rowId} ${reverse ? "DESC" : "ASC"}` : "";
     if (mode?.kind === "number") {
-      return `${target} ${direction} NULLS LAST${tieBreak}`;
+      return `${target} ${direction} NULLS ${reverse ? "FIRST" : "LAST"}${tieBreak}`;
     }
     const value =
       mode?.kind === "pseudonym" ? this.contributorPseudonym(target, mode.salt) : target;
@@ -420,12 +421,13 @@ export class SqlQueryBuilder extends BaseQueryBuilder {
     return this;
   }
 
-  projectedOrdering(ordering: QueryOrdering, name: string): string {
+  reverseProjectedOrdering(ordering: QueryOrdering, name: string): string {
     const keys = this.quoteName(name);
     return this.buildOrdering(
-      ordering,
+      { ...ordering, direction: ordering.direction === "DESC" ? "ASC" : "DESC" },
       `${keys}.value`,
       ordering.rowId ? `${keys}.rowId` : undefined,
+      true,
     );
   }
 

@@ -265,8 +265,8 @@ describe("QueryBuilder Base", () => {
         "named_struct('value', try_variant_get(`answers`, '$[\"plot\"]', 'INT')) AS `sort_key`",
       );
       expect(query).not.toContain("ORDER BY");
-      expect(new SqlQueryBuilder().projectedOrdering(ordering, "sort_key")).toBe(
-        "`sort_key`.value DESC",
+      expect(new SqlQueryBuilder().reverseProjectedOrdering(ordering, "sort_key")).toBe(
+        "`sort_key`.value ASC",
       );
     });
 

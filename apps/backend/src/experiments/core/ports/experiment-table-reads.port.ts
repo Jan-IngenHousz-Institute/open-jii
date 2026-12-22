@@ -1,3 +1,4 @@
+import type { QueryOrdering } from "../../../common/modules/databricks/services/query-builder/query-builder.types";
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
 import type { Result } from "../../../common/utils/fp-utils";
 import type {
@@ -16,6 +17,19 @@ export interface TableQuery extends StoreQuery {
   distinct: boolean;
   /** A distinct store read's limit, applied once filled devices that read alike are one row. */
   limitAfterDetails?: number;
+}
+
+export const READING_ORDER = "__openjii_reading_order";
+
+/** Without a limit the engine counts the points directly, without expanding them. */
+export interface TimedListRead {
+  lists: { name: string; time: string; value: string }[];
+  context: string[];
+  includeRows: boolean;
+  ordering?: QueryOrdering;
+  orderType?: string;
+  parentHasTime: boolean;
+  limit?: number;
 }
 
 /** Where experiment data is read from: the warehouse's views, or the serving store. */
@@ -51,6 +65,8 @@ export interface ExperimentTableReads {
 
   /** A read of how many rows another would return, in a column named `total`. */
   countQuery(query: TableQuery): TableQuery;
+
+  timedListsQuery(query: TableQuery, read: TimedListRead): TableQuery;
 
   /**
    * The distinct device labels a read of `device.serial_number` holds, blank ones left out, case

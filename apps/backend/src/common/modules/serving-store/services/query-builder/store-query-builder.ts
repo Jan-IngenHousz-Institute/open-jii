@@ -1739,13 +1739,14 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
   }
 
   /** Sort a projected tuple of the parent's native value and optional row id. */
-  projectedOrdering(ordering: QueryOrdering, name: string, type?: string): string {
+  reverseProjectedOrdering(ordering: QueryOrdering, name: string, type?: string): string {
     const keys = this.quoteName(name);
     return this.valueOrdering(
-      ordering,
+      { ...ordering, direction: ordering.direction === "DESC" ? "ASC" : "DESC" },
       `${keys}.1`,
       type,
       ordering.rowId ? `${keys}.2` : undefined,
+      true,
     );
   }
 
@@ -1755,15 +1756,20 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     target: string,
     type?: string,
     rowIdSql?: string,
+    reverse = false,
   ): string {
     const { direction = "ASC", mode } = ordering;
     const nulls = direction === "ASC" ? "NULLS FIRST" : "NULLS LAST";
-    const tieBreak = rowIdSql ? `, ${rowIdSql} ASC` : "";
+    const tieBreak = rowIdSql ? `, ${rowIdSql} ${reverse ? "DESC" : "ASC"}` : "";
     if (mode?.kind === "numericString") {
-      return numericStringOrdering(this.numericStringKeys(target, rowIdSql), direction);
+      return numericStringOrdering(this.numericStringKeys(target, rowIdSql), direction, reverse);
     }
     if (mode?.kind === "number") {
-      const sorted = this.nanApart(target, type, `${direction} NULLS LAST`);
+      const sorted = this.nanApart(
+        target,
+        type,
+        `${direction} NULLS ${reverse ? "FIRST" : "LAST"}`,
+      );
       return `${sorted}${tieBreak}`;
     }
     if (mode?.kind === "pseudonym") {
