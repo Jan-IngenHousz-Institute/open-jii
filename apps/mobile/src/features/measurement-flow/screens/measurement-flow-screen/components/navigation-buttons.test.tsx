@@ -1,6 +1,7 @@
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useExitFlowSheetStore } from "~/features/measurement-flow/stores/use-exit-flow-sheet-store";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import type { FlowNode } from "~/shared/measurements/flow-node";
@@ -100,6 +101,22 @@ describe("NavigationButtons", () => {
     expect(screen.getByText("Back")).toBeTruthy();
   });
 
+  it("offers Next once a required auto-advance question has an answer", () => {
+    const nextStep = vi.fn();
+    useMeasurementFlowStore.setState({
+      experimentId: "exp-1",
+      flowNodes: [
+        makeQuestion("q1", { kind: "multi_choice", required: true, options: ["a", "b"] }),
+      ],
+      nextStep,
+    });
+    useFlowAnswersStore.setState({ answersHistory: [{ q1: "a" }] });
+    render(<NavigationButtons />);
+    fireEvent.press(screen.getByText("Next"));
+    expect(nextStep).toHaveBeenCalled();
+    expect(useFlowAnswersStore.getState().getAnswer(0, "q1")).toBe("a");
+  });
+
   it("keeps Next visible for optional multi_choice so users can skip", () => {
     useMeasurementFlowStore.setState({
       experimentId: "exp-1",
@@ -138,6 +155,22 @@ describe("NavigationButtons", () => {
     render(<NavigationButtons />);
     fireEvent.press(screen.getByText("Back"));
     expect(previousStep).toHaveBeenCalled();
+  });
+
+  it("asks before leaving when Back is pressed on the first step", () => {
+    const previousStep = vi.fn();
+    useExitFlowSheetStore.setState({ isOpen: false });
+    useMeasurementFlowStore.setState({
+      experimentId: "exp-1",
+      flowNodes: [makeInstruction("i1"), makeQuestion("q2")],
+      currentFlowStep: 0,
+      branchReturnStack: [],
+      previousStep,
+    });
+    render(<NavigationButtons />);
+    fireEvent.press(screen.getByText("Back"));
+    expect(useExitFlowSheetStore.getState().isOpen).toBe(true);
+    expect(previousStep).not.toHaveBeenCalled();
   });
 
   it("pressing 'Back to overview' calls returnToOverview", () => {

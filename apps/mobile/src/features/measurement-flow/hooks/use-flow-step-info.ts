@@ -73,7 +73,7 @@ function deriveStepInfo(
   return { currentStep, totalSteps, stepTypeKey, progress };
 }
 
-/** Snapshot variant used by the FlowHero. */
+/** Snapshot variant used by the FlowHeader. */
 export function useFlowStepInfo(): FlowStepInfo {
   const flowNodes = useMeasurementFlowStore((s) => s.flowNodes);
   const currentFlowStep = useMeasurementFlowStore((s) => s.currentFlowStep);
@@ -87,6 +87,18 @@ export function useFlowStepInfo(): FlowStepInfo {
     experimentId,
     isQuestionsSubmitPending,
     isFlowFinished,
+  );
+}
+
+/** One-off read for event handlers. */
+export function getFlowStepInfo(): FlowStepInfo {
+  const s = useMeasurementFlowStore.getState();
+  return deriveStepInfo(
+    s.flowNodes,
+    s.currentFlowStep,
+    s.experimentId,
+    s.isQuestionsSubmitPending,
+    s.isFlowFinished,
   );
 }
 

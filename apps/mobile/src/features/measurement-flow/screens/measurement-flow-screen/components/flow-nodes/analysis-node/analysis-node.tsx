@@ -1,11 +1,14 @@
 import { CircleCheckBig } from "lucide-react-native";
 import React, { useCallback, useMemo, useRef, useState } from "react";
-import { View, ScrollView } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useSession } from "~/features/auth/hooks/use-session";
 import { MOBILE_PRE_IDENTITY_FAMILY } from "~/features/connection/services/mobile-runtime-support";
 import { useScannerCommandExecutorStore } from "~/features/connection/stores/use-scanner-command-executor-store";
+import { planScan } from "~/features/connection/utils/plan-scan";
 import { useExperiments } from "~/features/experiments/hooks/use-experiments";
 import { resolveExperimentName } from "~/features/measurement-flow/domain/experiment-name";
+import type { ScanResult } from "~/features/measurement-flow/domain/flow-transitions";
+import { useBackStep } from "~/features/measurement-flow/screens/measurement-flow-screen/hooks/use-back-step";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import type { MacroOutput } from "~/features/measurement-flow/utils/process-scan/process-scan";
@@ -15,8 +18,11 @@ import type { StoredMeasurement } from "~/shared/db/measurements-storage";
 import { useTranslation } from "~/shared/i18n";
 import { convertCycleAnswersToArray } from "~/shared/measurements/convert-cycle-answers-to-array";
 import type { AnalysisContent } from "~/shared/measurements/flow-node";
+import { toReadingPreview } from "~/shared/measurements/reading-preview";
+import type { ReadingPreview } from "~/shared/measurements/reading-preview";
 import { createLogger } from "~/shared/observability/logger";
 import { getSyncedLocalISO, getSyncedUtcISO, getTimeSyncState } from "~/shared/time/time-sync";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { CommentModal } from "~/shared/ui/measurement/comment-modal";
 import { MeasurementQuestionsModal } from "~/shared/ui/measurement/measurement-questions-modal";
 import { Text } from "~/shared/ui/text";
@@ -27,6 +33,7 @@ import {
 } from "@repo/api/transforms/build-cell-namespace";
 import { toDeviceContext } from "@repo/api/transforms/device-context";
 
+import { ScanPlan } from "../measurement-node/components/scan-plan";
 import { hydrateCells } from "../utils/hydrate-cells";
 import { AnalysisActionBar, useScrollToTop } from "./analysis-action-bar";
 import { AnalysisMacroResult } from "./analysis-macro-result";
@@ -42,12 +49,12 @@ interface AnalysisNodeProps {
 
 export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
   const { t } = useTranslation("measurementFlow");
+  const themeColors = useThemeColors();
   // Resolved once at flow-load (hydrateFlowNodes): cell metadata + derived filename.
   const macro = content.macro;
   const {
     scanResult,
     scanResults,
-    previousStep,
     nextStep,
     experimentId,
     experimentLabel,
@@ -90,6 +97,18 @@ export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
     [scanResults, scanResult],
   );
   const isMultiDevice = results.length > 1;
+
+  const timings = useMemo(
+    () =>
+      results.map(({ device, protocolId: ranProtocolId }) => {
+        const node = ranProtocolId
+          ? flowNodes.find((n) => n.content?.protocolId === ranProtocolId)
+          : activeProtocolNode;
+        const identity = device && executors.get(device.id)?.identity;
+        return planScan(node?.content?.protocol?.code, identity ?? device);
+      }),
+    [activeProtocolNode, executors, flowNodes, results],
+  );
 
   const { getCycleAnswers, getAnswer } = useFlowAnswersStore();
   const [measurementComment, setMeasurementComment] = useState("");
@@ -164,18 +183,31 @@ export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
   }, [executors, results, hydratedCells, nodeId]);
   const macroCtxs = macroContexts.map(({ ctx }) => ctx);
 
+  // Per device, for the lists on this phone. Tied to the scan it came from, so
+  // a retry can never save the curve of the reading before it.
+  const previewsRef = useRef<{ results: typeof results; byIndex: Map<number, ReadingPreview> }>(
+    null,
+  );
+
   // Persist the Primary device's macro output so downstream branches/macros can
   // read it. Compare-before-set: the store write rebuilds ctx and re-runs this
   // callback, so an identical output must not write (and loop) again.
   const handleProcessed = useCallback(
-    (outputs: MacroOutput[]) => {
+    (outputs: MacroOutput[], resultIndex: number) => {
+      if (previewsRef.current?.results !== results) {
+        previewsRef.current = { results, byIndex: new Map() };
+      }
+      const preview = toReadingPreview(outputs);
+      if (preview) previewsRef.current.byIndex.set(resultIndex, preview);
+
+      if (resultIndex !== 0) return;
       const first = outputs[0];
       if (first === undefined) return;
       const existing = useMeasurementFlowStore.getState().cellOutputs[nodeId];
       if (existing !== undefined && JSON.stringify(existing) === JSON.stringify(first)) return;
       setCellOutput(nodeId, first);
     },
-    [nodeId, setCellOutput],
+    [nodeId, results, setCellOutput],
   );
 
   // Capture the display timestamp once so it stays stable across re-renders.
@@ -246,6 +278,10 @@ export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
           protocolId: resultProtocolId,
           protocolName,
           macroContext: macroCtxs[index],
+          preview:
+            previewsRef.current?.results === results
+              ? previewsRef.current.byIndex.get(index)
+              : undefined,
         }),
       ),
       timestamp,
@@ -283,70 +319,69 @@ export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
     }
   };
 
-  const handleRetry = () => {
-    previousStep();
-  };
+  const handleRetry = useBackStep();
+
+  const renderResult = (result: ScanResult | undefined, index: number) => (
+    <AnalysisMacroResult
+      macro={macro}
+      isLoading={false}
+      macroId={content.macroId}
+      scanResult={result}
+      ctx={macroContexts[index]?.ctx}
+      inputError={macroContexts[index]?.inputError}
+      resultIndex={index}
+      onProcessed={handleProcessed}
+      onCommentPress={() => setCommentModalVisible(true)}
+    />
+  );
 
   const { scrollViewRef, hasScrolled, handleScroll, scrollToTop } = useScrollToTop();
 
   return (
-    <View className="flex-1 px-4 pt-4">
+    <View className="flex-1">
       <ScrollView
         ref={scrollViewRef}
         className="flex-1"
         onScroll={handleScroll}
+        scrollEventThrottle={64}
         showsVerticalScrollIndicator={true}
       >
-        <View className="flex-row items-center gap-2">
-          <Text className="text-foreground text-lg font-bold">
-            {t("measurementFlow:analysis.node.heading")}
-          </Text>
-          <CircleCheckBig size={16} />
-        </View>
+        {/* The bottom leaves room for the button that goes back to the top. */}
+        <View className="gap-5 px-[22px] pb-[64px] pt-5">
+          <View className="-mb-2 flex-row items-center gap-1.5">
+            <CircleCheckBig size={18} color={themeColors.primary} />
+            <Text accessibilityRole="header" className="text-foreground text-base font-medium">
+              {t("measurementFlow:analysis.node.heading")}
+            </Text>
+          </View>
 
-        <AnalysisSummaryCard
-          experimentName={experimentName}
-          protocolName={
-            activeProtocolName ?? t("measurementFlow:analysis.node.defaultProtocolName")
-          }
-          questions={questions}
-          displayTimestamp={displayTimestamp}
-          onPress={() => setQuestionsModalVisible(true)}
-        />
-
-        {isMultiDevice ? (
-          results.map(({ device, result }, index) => (
-            <View key={device?.id ?? index}>
-              <Text className="text-foreground mt-3 text-sm font-bold">
-                {t("measurementFlow:analysis.workbookRun.deviceHeading", {
-                  index: index + 1,
-                  name: device?.name ?? `#${index + 1}`,
-                })}
-              </Text>
-              <AnalysisMacroResult
-                macro={macro}
-                isLoading={false}
-                macroId={content.macroId}
-                scanResult={result}
-                ctx={macroContexts[index]?.ctx}
-                inputError={macroContexts[index]?.inputError}
-                onProcessed={index === 0 ? handleProcessed : undefined}
-                onCommentPress={() => setCommentModalVisible(true)}
-              />
+          {results.length === 0 ? renderResult(undefined, 0) : null}
+          {results.map(({ device, result }, index) => (
+            <View key={device?.id ?? index} className="gap-2">
+              {isMultiDevice ? (
+                <Text className="text-foreground text-lg font-semibold">
+                  {t("measurementFlow:analysis.workbookRun.deviceHeading", {
+                    index: index + 1,
+                    name: device?.name ?? `#${index + 1}`,
+                  })}
+                </Text>
+              ) : null}
+              {renderResult(result, index)}
+              {isMultiDevice && timings[index] ? <ScanPlan timings={[timings[index]]} /> : null}
             </View>
-          ))
-        ) : (
-          <AnalysisMacroResult
-            macro={macro}
-            isLoading={false}
-            macroId={content.macroId}
-            scanResult={scanResult}
-            ctx={macroContexts[0]?.ctx}
-            inputError={macroContexts[0]?.inputError}
-            onProcessed={handleProcessed}
-            onCommentPress={() => setCommentModalVisible(true)}
+          ))}
+
+          <AnalysisSummaryCard
+            experimentName={experimentName}
+            protocolName={
+              activeProtocolName ?? t("measurementFlow:analysis.node.defaultProtocolName")
+            }
+            questions={questions}
+            displayTimestamp={displayTimestamp}
+            onPress={() => setQuestionsModalVisible(true)}
           />
-        )}
+          {!isMultiDevice && timings[0] ? <ScanPlan timings={[timings[0]]} /> : null}
+        </View>
       </ScrollView>
 
       <AnalysisActionBar

@@ -3,10 +3,11 @@ import React, { useCallback, useRef, useState } from "react";
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
+  Pressable,
   ScrollViewInstance,
   View,
-  TouchableOpacity,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
@@ -45,40 +46,35 @@ export function AnalysisActionBar({
 }: AnalysisActionBarProps) {
   const colors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
+  const insets = useSafeAreaInsets();
 
   return (
-    <View className="relative w-full py-3">
-      {/* Floating scroll button */}
+    <View className="gap-1 px-[22px] pt-2" style={{ paddingBottom: insets.bottom + 12 }}>
       {hasScrolled && (
-        <TouchableOpacity
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("measurementFlow:analysis.actionBar.scrollToTop")}
           onPress={onScrollToTop}
-          activeOpacity={0.8}
-          className="absolute -top-20 right-0 h-14 w-14 items-center justify-center rounded-full shadow-md"
-          style={{
-            backgroundColor: `${colors.muted}CC`,
-          }}
+          className="bg-secondary absolute -top-16 right-[22px] h-12 w-12 items-center justify-center rounded-full active:opacity-70"
         >
-          <ChevronUp size={20} color={`${colors.foreground}CC`} />
-        </TouchableOpacity>
+          <ChevronUp size={22} color={colors.secondaryForeground} />
+        </Pressable>
       )}
-      <View className="flex-row gap-4">
-        <Button
-          title={t("measurementFlow:analysis.actionBar.discardRetry")}
-          onPress={onRetry}
-          variant="tertiary"
-          style={{ flex: 1, height: 44, borderColor: "transparent" }}
-        />
-        <Button
-          title={
-            isUploading
-              ? t("measurementFlow:analysis.actionBar.uploading")
-              : t("measurementFlow:analysis.actionBar.acceptData")
-          }
-          onPress={onUpload}
-          disabled={isUploading}
-          style={{ flex: 1, height: 44 }}
-        />
-      </View>
+      <Button
+        title={
+          isUploading
+            ? t("measurementFlow:analysis.actionBar.uploading")
+            : t("measurementFlow:analysis.actionBar.acceptData")
+        }
+        onPress={onUpload}
+        isDisabled={isUploading}
+        size="lg"
+      />
+      <Button
+        title={t("measurementFlow:analysis.actionBar.discardRetry")}
+        onPress={onRetry}
+        variant="quiet"
+      />
     </View>
   );
 }

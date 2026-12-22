@@ -1,6 +1,5 @@
-import { Terminal } from "lucide-react-native";
 import React, { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { toast } from "sonner-native";
 import { useConnectedDevice } from "~/features/connection/hooks/use-device-connection";
 import { useScanner } from "~/features/connection/hooks/use-scan-manager";
@@ -10,10 +9,11 @@ import { useTranslation } from "~/shared/i18n";
 import type { InlineCommandContent } from "~/shared/measurements/flow-node";
 import { createLogger } from "~/shared/observability/logger";
 import { Button } from "~/shared/ui/Button";
-import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { Text } from "~/shared/ui/text";
 
 import { resolveInlineCommand } from "@repo/api/transforms/command-payload";
+
+import { StepPage, StepTitle } from "../../step-page";
 
 const log = createLogger("command-node");
 
@@ -34,7 +34,6 @@ function formatResponse(result: unknown): string {
 
 export function CommandNode({ content, nodeId }: CommandNodeProps) {
   const { t } = useTranslation("measurementFlow");
-  const colors = useThemeColors();
   const { executeCommand } = useScanner();
   const { data: device } = useConnectedDevice();
   const { nextStep, setScanResult } = useMeasurementFlowStore();
@@ -66,53 +65,54 @@ export function CommandNode({ content, nodeId }: CommandNodeProps) {
   };
 
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
-      <View className="flex-1 gap-4 p-4">
-        <View className="flex-row items-center gap-2">
-          <Terminal size={18} color={colors.nodeCommand} />
-          <Text className="text-foreground text-base font-semibold">
-            {t("measurementFlow:commandNode.heading")}
-          </Text>
+    <StepPage
+      footer={
+        <>
+          {response !== undefined ? (
+            <Button
+              title={t("measurementFlow:commandNode.continue")}
+              onPress={() => nextStep()}
+              size="lg"
+            />
+          ) : null}
+          <Button
+            title={
+              isRunning
+                ? t("measurementFlow:commandNode.running")
+                : t("measurementFlow:commandNode.run")
+            }
+            onPress={handleRun}
+            isDisabled={isRunning}
+            variant={response === undefined ? "primary" : "quiet"}
+            size={response === undefined ? "lg" : "md"}
+          />
+        </>
+      }
+    >
+      <View className="gap-4">
+        <StepTitle>{t("measurementFlow:commandNode.heading")}</StepTitle>
+
+        <View className="bg-muted rounded-lg p-3.5">
+          <Text className="text-foreground font-mono text-[16px]">{content.content}</Text>
         </View>
 
-        <View className="bg-muted rounded-lg p-3">
-          <Text className="text-foreground font-mono text-sm">{content.content}</Text>
-        </View>
-
-        {error ? <Text className="text-destructive text-sm">{error}</Text> : null}
+        {error ? (
+          <View className="bg-destructive/10 rounded-lg p-3.5" accessibilityRole="alert">
+            <Text className="text-foreground text-[16px]">{error}</Text>
+          </View>
+        ) : null}
 
         {response !== undefined ? (
-          <View className="gap-1">
-            <Text className="text-muted-foreground text-xs uppercase">
+          <View className="gap-1" accessibilityLiveRegion="polite">
+            <Text className="text-muted-foreground text-[15px]">
               {t("measurementFlow:commandNode.responseLabel")}
             </Text>
-            <View className="bg-muted rounded-lg p-3">
-              <Text className="text-foreground font-mono text-sm">{response}</Text>
+            <View className="bg-muted rounded-lg p-3.5">
+              <Text className="text-foreground font-mono text-[16px]">{response}</Text>
             </View>
           </View>
         ) : null}
       </View>
-
-      <View className="gap-3 px-4 py-3">
-        <Button
-          title={
-            isRunning
-              ? t("measurementFlow:commandNode.running")
-              : t("measurementFlow:commandNode.run")
-          }
-          onPress={handleRun}
-          disabled={isRunning}
-          style={{ height: 44 }}
-        />
-        {response !== undefined ? (
-          <Button
-            title={t("measurementFlow:commandNode.continue")}
-            onPress={() => nextStep()}
-            variant="tertiary"
-            style={{ height: 44, borderColor: "transparent" }}
-          />
-        ) : null}
-      </View>
-    </ScrollView>
+    </StepPage>
   );
 }

@@ -79,7 +79,7 @@ vi.mock("./analysis-macro-result", () => ({
   AnalysisMacroResult: (props: {
     ctx?: Record<string, unknown>;
     inputError?: Error;
-    onProcessed?: (outputs: Record<string, unknown>[]) => void;
+    onProcessed: (outputs: Record<string, unknown>[], resultIndex: number) => void;
   }) => {
     macroResultProps(props);
     return null;
@@ -252,16 +252,19 @@ describe("AnalysisNode macro output", () => {
     useMeasurementFlowStore.setState({ cellOutputs: {} });
     render(<AnalysisNode content={CONTENT} nodeId="m1" />);
     const onProcessed = macroResultProps.mock.calls.at(-1)?.[0]?.onProcessed as
-      | ((outputs: Record<string, unknown>[]) => void)
+      | ((outputs: Record<string, unknown>[], resultIndex: number) => void)
       | undefined;
 
-    act(() => onProcessed?.([]));
+    act(() => onProcessed?.([], 0));
     expect(useMeasurementFlowStore.getState().cellOutputs.m1).toBeUndefined();
 
-    act(() => onProcessed?.([{ chlorophyll: 42 }]));
+    act(() => onProcessed?.([{ chlorophyll: 42 }], 0));
     expect(useMeasurementFlowStore.getState().cellOutputs.m1).toEqual({ chlorophyll: 42 });
 
-    act(() => onProcessed?.([{ chlorophyll: 42 }]));
+    act(() => onProcessed?.([{ chlorophyll: 42 }], 0));
+    expect(useMeasurementFlowStore.getState().cellOutputs.m1).toEqual({ chlorophyll: 42 });
+
+    act(() => onProcessed?.([{ chlorophyll: 7 }], 1));
     expect(useMeasurementFlowStore.getState().cellOutputs.m1).toEqual({ chlorophyll: 42 });
   });
 

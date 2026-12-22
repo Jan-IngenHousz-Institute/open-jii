@@ -1,20 +1,11 @@
-import { cva } from "class-variance-authority";
-import { clsx } from "clsx";
+import { ChevronRight } from "lucide-react-native";
 import { DateTime } from "luxon";
 import React from "react";
-import { View, TouchableOpacity } from "react-native";
+import { Pressable, View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import type { AnswerData } from "~/shared/measurements/convert-cycle-answers-to-array";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { Text } from "~/shared/ui/text";
-
-const answersValueStyle = cva("flex-1", {
-  variants: {
-    hasAnswers: {
-      true: "",
-      false: "italic",
-    },
-  },
-});
 
 interface AnalysisSummaryCardProps {
   experimentName: string;
@@ -32,54 +23,41 @@ export function AnalysisSummaryCard({
   onPress,
 }: AnalysisSummaryCardProps) {
   const { t } = useTranslation("measurementFlow");
+  const { mutedForeground } = useThemeColors();
+
+  const rows = [
+    { label: t("measurementFlow:analysis.summary.experiment"), value: experimentName },
+    ...(protocolName
+      ? [{ label: t("measurementFlow:analysis.summary.protocol"), value: protocolName }]
+      : []),
+    {
+      label: t("measurementFlow:analysis.summary.answers"),
+      value:
+        questions.length === 0
+          ? t("measurementFlow:analysis.summary.noQuestionsAnswered")
+          : questions.map((q) => q.question_answer).join(" | "),
+    },
+    {
+      label: t("measurementFlow:analysis.summary.date"),
+      value: DateTime.fromISO(displayTimestamp).toFormat("d MMMM yyyy, HH:mm"),
+    },
+  ];
 
   return (
-    <TouchableOpacity activeOpacity={0.75} onPress={onPress}>
-      <View className="bg-muted my-4 gap-1.5 rounded-xl p-4">
-        <View className="flex-row items-center">
-          <Text className="text-foreground font-semibold">
-            {t("measurementFlow:analysis.summary.experiment")}
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      className="border-border flex-row items-center gap-3 border-t py-4 active:opacity-60"
+    >
+      <View className="min-w-0 flex-1 gap-1">
+        {rows.map(({ label, value }) => (
+          <Text key={label} className="text-foreground text-[15px] leading-[21px]">
+            <Text className="text-muted-foreground">{label}</Text>
+            {value}
           </Text>
-          <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">
-            {experimentName}
-          </Text>
-        </View>
-        {protocolName && (
-          <View className="flex-row items-center">
-            <Text className="text-foreground font-semibold">
-              {t("measurementFlow:analysis.summary.protocol")}
-            </Text>
-            <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">
-              {protocolName}
-            </Text>
-          </View>
-        )}
-        <View className="flex-row items-center">
-          <Text className="text-foreground font-semibold">
-            {t("measurementFlow:analysis.summary.answers")}
-          </Text>
-          <Text
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            className={clsx(
-              answersValueStyle({ hasAnswers: questions.length > 0 }),
-              "text-muted-foreground",
-            )}
-          >
-            {questions.length === 0
-              ? t("measurementFlow:analysis.summary.noQuestionsAnswered")
-              : questions.map((q) => q.question_answer).join(" | ")}
-          </Text>
-        </View>
-        <View className="flex-row items-center">
-          <Text className="text-foreground font-semibold">
-            {t("measurementFlow:analysis.summary.date")}
-          </Text>
-          <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">
-            {DateTime.fromISO(displayTimestamp).toFormat("d MMMM yyyy, HH:mm")}
-          </Text>
-        </View>
+        ))}
       </View>
-    </TouchableOpacity>
+      <ChevronRight size={18} color={mutedForeground} />
+    </Pressable>
   );
 }

@@ -84,4 +84,10 @@ describe("MultipleChoiceQuestion", () => {
     fireEvent.press(screen.getByText("Yes"));
     expect(onSelect).toHaveBeenCalledWith("");
   });
+
+  it("offers up to twelve options at once", () => {
+    const options = Array.from({ length: 12 }, (_, i) => `Option ${i + 1}`);
+    render(<MultipleChoiceQuestion node={makeNode(options)} selectedValue="" onSelect={vi.fn()} />);
+    for (const option of options) expect(screen.getByText(option)).toBeTruthy();
+  });
 });

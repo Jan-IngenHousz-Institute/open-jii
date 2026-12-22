@@ -305,6 +305,19 @@ describe("MeasurementNode start-scan guards", () => {
   });
 });
 
+describe("MeasurementNode privacy note", () => {
+  const NOTE_KEY = "measurementFlow:measurementNode.privacyNote";
+
+  it("is on the screen that starts the scan, and gone while the device measures", () => {
+    const { rerender } = render(<MeasurementNode content={content} nodeId="m1" />);
+    expect(screen.getByText(NOTE_KEY)).toBeTruthy();
+
+    scanState.isScanning = true;
+    rerender(<MeasurementNode content={content} nodeId="m1" />);
+    expect(screen.queryByText(NOTE_KEY)).toBeNull();
+  });
+});
+
 describe("MeasurementNode in-scan controls", () => {
   it("awaits cancel before resetting when the measurement is cancelled", async () => {
     scanState.isScanning = true;

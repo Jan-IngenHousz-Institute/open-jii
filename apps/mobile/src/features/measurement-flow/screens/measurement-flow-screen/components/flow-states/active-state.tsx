@@ -1,5 +1,5 @@
 import React from "react";
-import { View, ScrollView } from "react-native";
+import { View } from "react-native";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import { FlowNode } from "~/shared/measurements/flow-node";
 
@@ -14,21 +14,11 @@ interface ActiveStateProps {
   currentNode: FlowNode;
 }
 
-const ScrollableNode = ({ children }: { children: React.ReactNode }) => (
-  <ScrollView
-    style={{ flex: 1 }}
-    contentContainerStyle={{ flexGrow: 1 }}
-    showsVerticalScrollIndicator={true}
-    keyboardShouldPersistTaps="handled"
-  >
-    {children}
-  </ScrollView>
-);
-
 function renderNode(currentNode: FlowNode, isDispatchTarget: boolean) {
   switch (currentNode.type) {
     case "question":
-      return <QuestionNode node={currentNode} />;
+      // One instance per question: its search text and a scanned code do not belong to the next.
+      return <QuestionNode key={currentNode.id} node={currentNode} />;
     case "analysis":
       // One instance per step: what a step accepted, its comment and its dialogs belong to it.
       return (
@@ -37,11 +27,7 @@ function renderNode(currentNode: FlowNode, isDispatchTarget: boolean) {
     case "branch":
       return <BranchNode node={currentNode} />;
     case "instruction":
-      return (
-        <ScrollableNode>
-          <InstructionNode content={currentNode.content} />
-        </ScrollableNode>
-      );
+      return <InstructionNode content={currentNode.content} />;
     case "measurement":
       // A measurement node carries either a protocol reference or an inline
       // device command; the latter runs through the lightweight CommandNode,
@@ -50,11 +36,7 @@ function renderNode(currentNode: FlowNode, isDispatchTarget: boolean) {
       if (currentNode.content?.command && !isDispatchTarget) {
         return <CommandNode content={currentNode.content.command} nodeId={currentNode.id} />;
       }
-      return (
-        <ScrollableNode>
-          <MeasurementNode content={currentNode.content} nodeId={currentNode.id} />
-        </ScrollableNode>
-      );
+      return <MeasurementNode content={currentNode.content} nodeId={currentNode.id} />;
     default:
       return null;
   }
