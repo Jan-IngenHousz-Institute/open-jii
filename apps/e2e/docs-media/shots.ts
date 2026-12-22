@@ -2,6 +2,7 @@ import type { CDPSession, Locator, Page } from "@playwright/test";
 import { realpath, stat } from "node:fs/promises";
 import postgres from "postgres";
 
+import { openAmbitChart } from "../ambit-over-time-fixtures.ts";
 import { databaseUrl, dismissCookieBanner } from "../helpers.ts";
 import { appName, authorization, withOAuthApp } from "../oauth-fixtures.ts";
 import { openPrivateTimedChart, seedPrivateTimedReadings } from "../private-timed-list-fixtures.ts";
@@ -282,6 +283,19 @@ const timedListShots: readonly Shot[] = process.env.E2E_STORE_URL
         },
         scope:
           "A dashboard cohort filter selects parent rows before independent list expansion in the real local stack",
+      },
+      {
+        slug: "readings-newest-window",
+        publish: "img/guide/web/readings-newest-window.webp",
+        frame: "desktop",
+        route: "/platform",
+        async prepare(page) {
+          await openAmbitChart(page, "line", { second: "phi2", threeDays: true });
+          await page.getByText(/newest 100,000 of 237,816 rows/).waitFor({ timeout: 60_000 });
+          await page.locator(".js-plotly-plot").first().waitFor();
+          await assertNoSecretVisible(page);
+        },
+        scope: "The newest readings and yields share a UTC window across three days of sensor data",
       },
       {
         slug: "timed-list-truncation",

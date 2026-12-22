@@ -28,10 +28,9 @@ decrypts stored sign-in codes is the one in `apps/backend/.env.example`. Overrid
 state is recreated under `.auth` for every run. Fixture cleanup only accepts the `openjii_local`
 database on a loopback host unless `E2E_ALLOW_UNSAFE_DATABASE=1` is set.
 
-The Web E2E workflow runs nightly, on manual dispatch, and on pull requests that change the web E2E
-stack. It uses a production build and its standalone server while local development uses `next dev`.
-Playwright owns the CI server processes and waits for the backend health check and rendered login
-page before authentication starts.
+The Web E2E workflow runs nightly at 02:17 UTC and on manual dispatch. It uses a production build
+and its standalone server while local development uses `next dev`. Playwright starts the servers
+and waits for the backend health check and rendered login page before authentication starts.
 
 ## Tests and artifacts
 
@@ -94,6 +93,11 @@ capture shots. Use a disposable local stack with migrations and `db:seed`
 applied. Enable `store-experiment-reads` for the seed identity on the backend.
 The store reader needs the standard grants and experiment row policies.
 
+Web E2E starts the test ClickHouse service with `db:test:data-store:start` and applies
+the migrations, grants and policies with `db:test:store`. It seeds both synthetic datasets
+and runs a local flag server that enables store reads only for the seed user.
+The private suite stays opt-in.
+
 Set `E2E_DATABASE_URL` to that stack's `openjii_local` database and
 `E2E_STORE_URL` to its ClickHouse HTTP URL. The fixture refuses non-loopback
 stores and uses `E2E_STORE_USER` / `E2E_STORE_PASSWORD`, defaulting to
@@ -117,8 +121,7 @@ reference is 38. The cap dataset has one row with 100,001 readings.
 
 The suite verifies picking and saving lists, both chart types, matched scalar
 values, chart and dashboard filters, legacy saves and the expanded cap notice.
-It skips when `E2E_STORE_URL` is unset, so the regular browser suite does not
-require this extra store fixture. Captures stay staged for human review.
+It skips locally when `E2E_STORE_URL` is unset. Captures stay staged for human review.
 
 ### Reading times across time zones
 
@@ -132,13 +135,18 @@ first. The spec skips when `E2E_STORE_URL` is unset.
 ```sh
 pnpm --filter @repo/e2e exec tsx scripts/seed-ambit-over-time-qa.ts
 pnpm --filter @repo/e2e exec playwright test specs/ambit-reading-times.spec.ts --project chromium --no-deps
+pnpm --filter @repo/e2e capture-docs-media --only readings-newest-window
 ```
 
 The fixture replaces only its three named datasets. It holds three synthetic
 sensors over three days: a 45-reading trace every minute and a 180-reading
 flash every ten minutes in daylight, 699,840 readings per list. A second
 dataset counts times from the start of each measurement, and a third holds a
-heartbeat every five minutes for the second-table match.
+heartbeat every five minutes for the second-table match. The suite checks that
+the newest 100,000 rows include the end of day three for both series when
+`trace` is paired with `phi2` or `ref_trace`. With no timestamp on X, the chart
+keeps all 4,536 yields, labels the window as reading times only and explains
+how to align the series.
 
 ### Authorized private traces
 
@@ -150,8 +158,9 @@ folder under `/tmp`. The helper removes the common time origin and loads only th
 row metadata; production identifiers are never needed.
 
 Use the same loopback stack settings as above. The private suite verifies the
-expanded API count, exact plotted time/value pairs, scalar context, screen
-reduction, Show every point, zoom and reload for line and scatter. A parent filter
+expanded API count, exact plotted time/value pairs, scalar context,
+zoom and reload for line and scatter. When the chart reduces a line, the test
+selects **Show every point** before comparing readings. A parent filter
 also checks one complete longest burst. It prints only
 counts and boolean results, and disables browser recordings and failure captures.
 It skips unless both private input and local store settings are provided.

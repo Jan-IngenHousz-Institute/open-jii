@@ -1,4 +1,13 @@
-import { assertSafeFixtureDatabase, findSeedExperiment } from "./helpers.ts";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import {
+  zExperimentVisualization,
+  zExperimentVisualizationList,
+} from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import type { CreateExperimentVisualizationBody } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+
+import { assertSafeFixtureDatabase, findSeedExperiment, locale } from "./helpers.ts";
 import { timedListStore } from "./timed-list-fixtures.ts";
 
 const start = Date.UTC(2025, 10, 27);
@@ -130,4 +139,90 @@ export async function seedAmbitReadings() {
       );
   }
   return experiment;
+}
+
+export const firstAmbitReading = "2025-11-27T09:00:00.000Z";
+const timeColumn = "measurement_time_utc";
+
+interface ChartOptions {
+  second?: "phi2" | "ref_trace";
+  threeDays?: boolean;
+  noX?: boolean;
+  useWebGL?: boolean;
+  reference?: boolean;
+}
+
+export async function openAmbitChart(
+  page: Page,
+  chartType: "line" | "scatter",
+  { second, threeDays, noX, useWebGL = false, reference }: ChartOptions = {},
+) {
+  const experiment = await findSeedExperiment();
+  const api = process.env.E2E_API_URL ?? "http://localhost:3020";
+  const endpoint = `${api}/api/v1/experiments/${experiment.id}/visualizations`;
+  const showYield = second === "phi2" && threeDays && !noX;
+  const name = showYield
+    ? "Fluorescence and yield over time"
+    : [
+        "Ambit UTC",
+        chartType,
+        "trace",
+        second,
+        threeDays && "three days",
+        noX && "without X",
+        useWebGL && "GL",
+        reference && "reference",
+      ]
+        .filter(Boolean)
+        .join(" ");
+  const tableName = absolute;
+  const body: CreateExperimentVisualizationBody = {
+    name,
+    chartType,
+    chartFamily: "basic",
+    config: {
+      ...(showYield && { xAxisTitle: "Time (UTC)", showLegend: true }),
+      xAxisType: noX ? "linear" : "date",
+      mode: chartType === "line" ? "lines" : "markers",
+      useWebGL,
+      referenceLines: reference
+        ? [{ axis: "x", value: Date.parse(firstAmbitReading), label: "Start" }]
+        : undefined,
+    },
+    dataConfig: {
+      tableName,
+      dataSources: [
+        { role: "x", tableName, columnName: noX ? "" : timeColumn },
+        { role: "y", tableName, columnName: "trace", timedList: true, alias: "Fluorescence" },
+      ],
+      filters: [{ column: "device_output", operator: "equals", value: "QA01" }],
+    },
+  };
+  if (!threeDays)
+    body.dataConfig.filters?.push({
+      column: timeColumn,
+      operator: "between",
+      value: [firstAmbitReading, "2025-11-27T14:59:59Z"],
+    });
+  if (second)
+    body.dataConfig.dataSources.push({
+      role: "y",
+      tableName,
+      columnName: second,
+      ...(showYield && { axis: "secondary", alias: "Photosystem II yield" }),
+      timedList: second === "ref_trace" ? true : undefined,
+    });
+  const listed = await page.request.get(endpoint);
+  expect(listed.ok()).toBe(true);
+  const existing = zExperimentVisualizationList
+    .parse(await listed.json())
+    .find((chart) => chart.name === name);
+  const saved = existing
+    ? await page.request.patch(`${endpoint}/${existing.id}`, { data: body })
+    : await page.request.post(endpoint, { data: body });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const chart = zExperimentVisualization.parse(await saved.json());
+  await page.goto(
+    `${process.env.E2E_BASE_URL ?? "http://localhost:3000"}/${locale}/platform/experiments/${experiment.id}/analysis/visualizations/${chart.id}`,
+  );
 }

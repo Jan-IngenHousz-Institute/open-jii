@@ -20,6 +20,7 @@ jobs:
     env:
       DO_NOT_TRACK: 1
       TURBO_TELEMETRY_DISABLED: 1
+      E2E_STORE_URL: http://127.0.0.1:8124
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,8 +51,20 @@ jobs:
           cp -R apps/web/.next/static/. apps/web/.next/standalone/apps/web/.next/static/
           cp -R apps/web/public/. apps/web/.next/standalone/apps/web/public/
 
-      # Playwright starts, probes, and stops both production servers.
+      - name: Prepare the chart fixtures
+        run: |
+          pnpm --filter @repo/database db:test:data-store:start
+          pnpm --filter @repo/database db:test:store
+          pnpm --filter @repo/e2e exec tsx scripts/seed-timed-list-qa.ts
+          pnpm --filter @repo/e2e exec tsx scripts/seed-ambit-over-time-qa.ts
+
       - name: Run Playwright
+        env:
+          SERVING_STORE_URL: ${{ env.E2E_STORE_URL }}
+          SERVING_STORE_USERNAME: openjii_reader
+          SERVING_STORE_PASSWORD: local
+          POSTHOG_HOST: http://127.0.0.1:13577
+          POSTHOG_KEY: phc_e2e
         run: pnpm e2e
 
       - name: Upload Playwright Failure Artifacts
