@@ -1150,7 +1150,14 @@
       "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}.",
       "FAMILY_NEVER_CONNECTS": "A {{productName}} never connects to the broker itself, so it has no credentials to issue.",
       "DEVICE_HAS_CALIBRATION_RUNS": "This device has recorded calibration runs ({{runCount}}), and deleting it would delete them too. Retire the device instead.",
-      "SERIAL_IN_OTHER_ORGANIZATION": "The unit with serial {{serialNumber}} is registered to another organization. Ask its owner to move it."
+      "SERIAL_IN_OTHER_ORGANIZATION": "The unit with serial {{serialNumber}} is registered to another organization. Ask its owner to move it.",
+      "FAMILY_TAKES_NO_SETTINGS_IMAGE": "A {{productName}} takes no settings image. Only an Ambyte is flashed with its credentials and broker settings.",
+      "TIMEZONE_NOT_IN_FIRMWARE": "The unit's firmware does not know the time zone {{timezone}}, so it cannot keep its clock in it. Pick a standard IANA time zone.",
+      "DEVICE_NAME_UNFIT_FOR_UNIT": "The unit keeps a name of at most {{maxLength}} characters, in plain letters, digits, spaces and punctuation without quotes or backslashes. Rename the device first.",
+      "CANNOT_CONTRIBUTE_TO_EXPERIMENT": "Only the experiment's collaborators and managers can onboard a device to it.",
+      "EXPERIMENT_ARCHIVED": "The experiment {{experimentName}} is archived, so no device can be onboarded to it.",
+      "DEVICE_SERVES_HIDDEN_EXPERIMENTS": "This device serves experiments you have no access to, and onboarding it needs access to all of them.",
+      "DEVICE_RETIRED": "This device is retired. Reinstate it before it gets credentials."
     },
     "pageNotFound": "Page not found",
     "pageNotFoundDescription": "This page doesn't seem to exist. <0>Click here</0> to go back to the homepage.",

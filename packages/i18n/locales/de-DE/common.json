@@ -1150,7 +1150,14 @@
       "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}.",
       "FAMILY_NEVER_CONNECTS": "Ein {{productName}} verbindet sich nie selbst mit dem Broker und erhält deshalb keine Zugangsdaten.",
       "DEVICE_HAS_CALIBRATION_RUNS": "Für dieses Gerät sind Kalibrierläufe aufgezeichnet ({{runCount}}). Beim Löschen gingen sie verloren, nehmen Sie das Gerät stattdessen außer Betrieb.",
-      "SERIAL_IN_OTHER_ORGANIZATION": "Das Gerät mit der Seriennummer {{serialNumber}} ist bei einer anderen Organisation registriert. Bitten Sie den Eigentümer, es zu verschieben."
+      "SERIAL_IN_OTHER_ORGANIZATION": "Das Gerät mit der Seriennummer {{serialNumber}} ist bei einer anderen Organisation registriert. Bitten Sie den Eigentümer, es zu verschieben.",
+      "FAMILY_TAKES_NO_SETTINGS_IMAGE": "Ein {{productName}} erhält kein Einstellungsabbild. Nur ein Ambyte wird mit seinen Zugangsdaten und Broker-Einstellungen geflasht.",
+      "TIMEZONE_NOT_IN_FIRMWARE": "Die Firmware des Geräts kennt die Zeitzone {{timezone}} nicht und kann seine Uhr daher nicht danach stellen. Wählen Sie eine Standard-IANA-Zeitzone.",
+      "DEVICE_NAME_UNFIT_FOR_UNIT": "Das Gerät speichert einen Namen mit höchstens {{maxLength}} Zeichen aus einfachen Buchstaben, Ziffern, Leerzeichen und Satzzeichen, ohne Anführungszeichen oder Backslashes. Benennen Sie das Gerät zuerst um.",
+      "CANNOT_CONTRIBUTE_TO_EXPERIMENT": "Nur Mitarbeitende und Verwaltende des Experiments können ihm ein Gerät zuordnen.",
+      "EXPERIMENT_ARCHIVED": "Das Experiment {{experimentName}} ist archiviert, daher kann ihm kein Gerät mehr zugeordnet werden.",
+      "DEVICE_SERVES_HIDDEN_EXPERIMENTS": "Dieses Gerät bedient Experimente, auf die Sie keinen Zugriff haben, und die Zuordnung erfordert Zugriff auf alle davon.",
+      "DEVICE_RETIRED": "Dieses Gerät ist außer Betrieb. Nehmen Sie es wieder in Betrieb, bevor es Zugangsdaten erhält."
     },
     "pageNotFound": "Seite nicht gefunden",
     "pageNotFoundDescription": "Diese Seite scheint nicht zu existieren. <0>Klicken Sie hier</0>, um zur Startseite zurückzukehren.",
