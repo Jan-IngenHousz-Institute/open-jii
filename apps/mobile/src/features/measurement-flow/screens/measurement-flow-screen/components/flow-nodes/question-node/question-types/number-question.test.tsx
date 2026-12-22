@@ -40,6 +40,10 @@ describe("NumberQuestion", () => {
     expect(enter("width 1,5 cm")).toHaveBeenCalledExactlyOnceWith("1.5");
   });
 
+  it("reads several commas as thousands separators", () => {
+    expect(enter("1,234,567")).toHaveBeenCalledExactlyOnceWith("1234567");
+  });
+
   it("keeps the point as the decimal sign when the answer already has one", () => {
     expect(enter("1.5,")).toHaveBeenCalledExactlyOnceWith("1.5");
     expect(enter("1,234.5")).toHaveBeenCalledExactlyOnceWith("1234.5");
