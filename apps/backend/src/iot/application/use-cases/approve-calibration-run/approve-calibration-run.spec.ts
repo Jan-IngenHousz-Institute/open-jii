@@ -1,6 +1,9 @@
 import { Logger } from "@nestjs/common";
+import { readFileSync } from "fs";
+import { resolve } from "path";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import { zCalibrationOutputSchema } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { CalibrationBlocks } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
 import { AppError, assertFailure, assertSuccess, failure } from "../../../../common/utils/fp-utils";
@@ -34,6 +37,19 @@ const OUTPUT_SCHEMA = {
     led: { act: { type: "number" as const } },
   },
 };
+
+// The seeded Ambit factory calibration's bounds, from the file the seed reads.
+const SEEDED_AMBIT_OUTPUT_SCHEMA = zCalibrationOutputSchema.parse(
+  JSON.parse(
+    readFileSync(
+      resolve(
+        import.meta.dirname,
+        "../../../../../../../packages/database/scripts/seed/ambit_factory_calibration_output_schema.json",
+      ),
+      "utf-8",
+    ),
+  ),
+);
 
 describe("ApproveCalibrationRunUseCase", () => {
   const testApp = TestHarness.App;
@@ -177,6 +193,49 @@ describe("ApproveCalibrationRunUseCase", () => {
     const result = await useCase.execute(runId, userId);
     assertFailure(result);
     expect(result.error.message).toContain("above the allowed maximum");
+  });
+
+  // The unit refuses a PAR slope of 0 at the write, so approval refuses it first.
+  it("refuses a PAR slope of 0 under the seeded Ambit calibration's bounds", async () => {
+    const ambit = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambit" });
+    const definition = await testApp.module.get(IotCalibrationDefinitionRepository).create(
+      {
+        family: "ambit",
+        name: `Ambit factory calibration ${crypto.randomUUID()}`,
+        description: null,
+        captureProcedure: PROCEDURE,
+        script: "submit({})",
+        outputSchema: SEEDED_AMBIT_OUTPUT_SCHEMA,
+        minFirmwareVersion: "1.2.0",
+      },
+      userId,
+    );
+    assertSuccess(definition);
+
+    const created = await runRepository.create({
+      definitionId: definition.value[0].id,
+      deviceId: ambit.id,
+      requestedBy: userId,
+      inputSource: "bench_wizard",
+      status: "running",
+    });
+    assertSuccess(created);
+    const saved = await runRepository.saveResult(created.value.id, {
+      status: "computed",
+      blocks: {
+        par: { status: "computed", coefficients: { slope: 0, intercept: 7.5 } },
+        led: { status: "skipped", reason: "no reference connected" },
+        baseline: { status: "skipped", reason: "not covered" },
+      },
+    });
+    assertSuccess(saved);
+
+    const result = await useCase.execute(created.value.id, userId);
+
+    assertFailure(result);
+    expect(result.error.message).toContain(
+      "Coefficient 'par.slope' is below the allowed minimum 0.000001",
+    );
   });
 
   it("refuses a caller without manage rights on the device", async () => {

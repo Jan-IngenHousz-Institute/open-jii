@@ -5,12 +5,11 @@ import unittest
 
 from handler import handler
 
-# The seed's own file, mounted here by test:run, so this runs the script the seed stores.
-SCRIPT_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "seeded",
-    "ambit_factory_calibration.py",
-)
+# The seed's own files, mounted here by test:run, so this runs the script and bounds it stores.
+SEEDED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "seeded")
+
+with open(os.path.join(SEEDED, "ambit_factory_calibration_output_schema.json")) as schema:
+    SCHEMA = json.load(schema)
 
 SPEC_OFFSET = [
     0.00196979, 0.00724927, 0.00319381, 0.001314659, 0.001468153,
@@ -46,18 +45,6 @@ DARK_COUNTS = 40
 
 SLOPE, INTERCEPT = 1.25, 7.5
 SWEEP = [0.4, 0.8, 2.4, 3.0, 4.0, 6.6, 0.0]
-
-SCHEMA = {
-    "blocks": {
-        "par": {
-            "slope": {"type": "number", "min": 0, "max": 100},
-            "intercept": {"type": "number", "min": -500, "max": 500},
-        },
-        "led": {"act": {"type": "number", "min": 0.01, "max": 1}},
-        "baseline": {"channels": {"type": "integer_array", "length": 6, "min": 0, "max": 16777215}},
-    }
-}
-
 
 def f32(value):
     return struct.unpack("<f", struct.pack("<f", value))[0]
@@ -130,7 +117,7 @@ def par_sweep(spoil=None):
 
 
 def run(spoil=None):
-    with open(SCRIPT_PATH) as script:
+    with open(os.path.join(SEEDED, "ambit_factory_calibration.py")) as script:
         source = script.read()
 
     led_settings = [10, 20, 60, 90, 150, 250, 0]

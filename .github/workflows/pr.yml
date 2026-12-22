@@ -78,9 +78,10 @@ jobs:
             echo "Auth contract inputs changed, so @repo/auth is tested"
           fi
           if git diff --name-only "$BASE_SHA" HEAD -- \
-              packages/database/scripts/seed/ambit_factory_calibration.py | grep -q .; then
+              packages/database/scripts/seed/ambit_factory_calibration.py \
+              packages/database/scripts/seed/ambit_factory_calibration_output_schema.json | grep -q .; then
             TEST_APPS=$(echo "$TEST_APPS" | jq -c '. + ["calibration-sandbox"] | unique')
-            echo "The seeded Ambit script changed, so the calibration sandbox tests it"
+            echo "The seeded Ambit calibration changed, so the calibration sandbox tests it"
           fi
           echo "test_apps=$TEST_APPS" >> $GITHUB_OUTPUT
           if [ "$(echo "$TEST_APPS" | jq 'length')" -gt 0 ]; then

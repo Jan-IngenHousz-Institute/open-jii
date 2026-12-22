@@ -153,22 +153,20 @@ else:
     },
   };
 
-  // Kept as a file so the calibration sandbox's tests run the script stored here.
+  // Kept as files so the tests run the script and bounds stored here.
   const ambitFactoryScript = readFileSync(
     resolve(import.meta.dirname, "ambit_factory_calibration.py"),
     "utf-8",
   );
 
-  const ambitOutputSchema = {
-    blocks: {
-      par: {
-        slope: { type: "number", min: 0, max: 100 },
-        intercept: { type: "number", min: -500, max: 500 },
-      },
-      led: { act: { type: "number", min: 0.01, max: 1 } },
-      baseline: { channels: { type: "integer_array", length: 6, min: 0, max: 16777215 } },
-    },
-  };
+  // A minimum is inclusive and the unit refuses a slope of 0, so the slope's minimum is the
+  // smallest value six decimals on the wire carry.
+  const ambitOutputSchema: unknown = JSON.parse(
+    readFileSync(
+      resolve(import.meta.dirname, "ambit_factory_calibration_output_schema.json"),
+      "utf-8",
+    ),
+  );
 
   // Which spectrometer channel sees each LED best, and where its usable range starts.
   const multispeqLedChannels = [
