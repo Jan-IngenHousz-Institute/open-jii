@@ -1,6 +1,6 @@
 import { orpc } from "@/lib/orpc";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { QueryClient } from "@tanstack/react-query";
+import { matchQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 
 import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 
@@ -22,6 +22,63 @@ interface ExperimentVisualizationDeleteProps {
   onSuccess?: () => void;
   onNotFound?: () => void;
   onError?: (error: unknown) => void;
+}
+
+function hideFromLists(client: QueryClient, queryKey: QueryKey, id: string) {
+  const cache = client.getQueryCache();
+  const removed = new Map<Query, { row: ListRows[number]; index: number }>();
+  const hide = (hash: string) => {
+    const query = cache.get(hash);
+    if (!query) return;
+    const rows = client.getQueryData<ListRows>(query.queryKey);
+    if (!rows) return;
+    const index = rows.findIndex((chart) => chart.id === id);
+    if (index < 0) return;
+    removed.set(query, { row: rows[index], index });
+    client.setQueryData(
+      query.queryKey,
+      rows.filter((chart) => chart.id !== id),
+      {
+        updatedAt: query.state.dataUpdatedAt,
+      },
+    );
+  };
+  for (const query of cache.findAll({ queryKey })) hide(query.queryHash);
+
+  // A sibling mutation can refetch while this delete is pending. Keep the
+  // newest version of just this row in case the server rejects the delete.
+  const unsubscribe = cache.subscribe((event) => {
+    if (
+      event.type === "updated" &&
+      event.action.type === "success" &&
+      !event.action.manual &&
+      matchQuery({ queryKey }, event.query)
+    ) {
+      hide(event.query.queryHash);
+    }
+  });
+  return (deleted: boolean) => {
+    unsubscribe();
+    if (deleted) {
+      for (const query of cache.findAll({ queryKey })) hide(query.queryHash);
+      removed.clear();
+      return;
+    }
+    for (const [query, { row, index }] of removed) {
+      if (cache.get(query.queryHash) !== query) continue;
+      client.setQueryData<ListRows>(
+        query.queryKey,
+        (current) => {
+          if (!current || current.some((chart) => chart.id === id)) return undefined;
+          const restored = current.slice();
+          restored.splice(index, 0, row);
+          return restored;
+        },
+        { updatedAt: query.state.dataUpdatedAt },
+      );
+    }
+    removed.clear();
+  };
 }
 
 function beginLinkDelete(client: QueryClient, experimentId: string, id: string) {
@@ -57,45 +114,34 @@ export const useExperimentVisualizationDelete = (props: ExperimentVisualizationD
         // Cancel any outgoing refetches so they don't overwrite our optimistic update
         await queryClient.cancelQueries({ queryKey: listKey });
 
-        const previousLists = queryClient.getQueriesData<ListRows>({
-          queryKey: listKey,
-        });
-        queryClient.setQueriesData<ListRows>({ queryKey: listKey }, (list) =>
-          list?.filter((visualization) => visualization.id !== visualizationId),
-        );
-
-        const finishDelete = beginLinkDelete(queryClient, props.experimentId, visualizationId);
-        return { previousLists, finishDelete };
+        const finishLists = hideFromLists(queryClient, listKey, visualizationId);
+        const finishLink = beginLinkDelete(queryClient, props.experimentId, visualizationId);
+        return {
+          async finishDelete(deleted: boolean) {
+            // Invalidation alone does not stop a prefetch started during the delete.
+            if (deleted) await queryClient.cancelQueries({ queryKey: listKey });
+            finishLists(deleted);
+            finishLink(deleted);
+          },
+        };
       },
-      onError: (error, { visualizationId }, context) => {
+      onError: async (error, _variables, context) => {
         // Another editor may have removed the chart during our request.
         // Keep it out of every list even if the follow-up refresh fails.
         if (getOpenAPIError(error)?.status === 404) {
-          context?.finishDelete(true);
+          await context?.finishDelete(true);
           props.onNotFound?.();
           return;
         }
-        // Other charts may have been deleted or edited while this request was pending.
-        for (const [queryKey, previous] of context?.previousLists ?? []) {
-          if (!previous) continue;
-          const index = previous.findIndex((chart) => chart.id === visualizationId);
-          if (index < 0) continue;
-          queryClient.setQueryData<ListRows>(queryKey, (current) => {
-            if (!current || current.some((chart) => chart.id === visualizationId)) return undefined;
-            const restored = current.slice();
-            restored.splice(index, 0, previous[index]);
-            return restored;
-          });
-        }
-        context?.finishDelete(false);
+        await context?.finishDelete(false);
         props.onError?.(error);
       },
       onSettled: async () => {
         // Always refetch after error or success to make sure cache is in sync with server
         await queryClient.invalidateQueries({ queryKey: listKey });
       },
-      onSuccess: (_data, _variables, context) => {
-        context.finishDelete(true);
+      onSuccess: async (_data, _variables, context) => {
+        await context.finishDelete(true);
         props.onSuccess?.();
       },
     }),

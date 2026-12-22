@@ -206,6 +206,19 @@ describe("zExperimentVisualization + CRUD", () => {
     expect(parsed.offset).toBe(0);
   });
 
+  it("accepts up to 100 linked chart IDs and validates every entry", () => {
+    const ids = Array.from(
+      { length: 100 },
+      (_, i) => `11111111-1111-4111-8111-${String(i).padStart(12, "0")}`,
+    );
+    const parse = (values: string[]) =>
+      zListExperimentVisualizationsQuery.safeParse({ ids: values.join(",") });
+    expect(parse(ids).success).toBe(true);
+    expect(parse([...ids, ids[0]]).success).toBe(false);
+    expect(parse([ids[0], "invalid", ids[1]]).success).toBe(false);
+    expect(parse([ids[0], "", ids[1]]).success).toBe(false);
+  });
+
   it("zExperimentVisualizationPathParam validates both ids", () => {
     expect(() =>
       zExperimentVisualizationPathParam.parse({
