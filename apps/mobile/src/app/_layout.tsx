@@ -1,6 +1,4 @@
-import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { useMigrations } from "drizzle-orm/expo-sqlite/migrator";
-import { useFonts } from "expo-font";
 import {
   DarkTheme,
   DefaultTheme,
@@ -24,7 +22,7 @@ import { db } from "~/shared/db/client";
 import { shouldHideSplash } from "~/shared/device/should-hide-splash";
 import { useI18nReady } from "~/shared/i18n";
 import { createLogger } from "~/shared/observability/logger";
-import { fontFiles } from "~/shared/theme/fonts";
+import { useAppFonts } from "~/shared/theme/hooks/use-app-fonts";
 import { themeFonts } from "~/shared/theme/tokens.generated";
 import { installGlobalErrorHandlers } from "~/shared/ui/error-boundary";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
@@ -110,28 +108,21 @@ export default function RootLayout() {
 }
 
 function MigrationWrapper({ onRetry }: { onRetry: () => void }) {
-  const [loaded, error] = useFonts({
-    ...FontAwesome.font,
-    ...fontFiles,
-  });
-
+  const fontsReady = useAppFonts();
   const { success: migrationsReady, error: migrationsError } = useMigrations(db, migrations);
   const i18nReady = useI18nReady();
 
   useEffect(() => {
-    if (error) {
-      log.error("font load error", { err: error?.message });
-    }
     if (migrationsError) {
       log.error("db migration failed", { err: migrationsError?.message });
     }
-  }, [error, migrationsError]);
+  }, [migrationsError]);
 
   useEffect(() => {
-    if (shouldHideSplash(loaded, migrationsReady, i18nReady, false, migrationsError)) {
+    if (shouldHideSplash(fontsReady, migrationsReady, i18nReady, false, migrationsError)) {
       void SplashScreen.hideAsync();
     }
-  }, [loaded, migrationsReady, i18nReady, migrationsError]);
+  }, [fontsReady, migrationsReady, i18nReady, migrationsError]);
 
   if (migrationsError) {
     // Recovery fallback. i18n init runs in the same wrapper, so when the
@@ -150,7 +141,7 @@ function MigrationWrapper({ onRetry }: { onRetry: () => void }) {
     );
   }
 
-  if (!loaded || !migrationsReady || !i18nReady) {
+  if (!fontsReady || !migrationsReady || !i18nReady) {
     return null;
   }
 
