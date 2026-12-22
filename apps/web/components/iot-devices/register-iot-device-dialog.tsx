@@ -95,6 +95,7 @@ interface RegisterIotDeviceDialogProps {
   /** Prefill for the register stitch: hardware just seen over a local connection. */
   defaultSerialNumber?: string;
   defaultDeviceType?: RegisterIotDeviceFormValues["deviceType"];
+  defaultName?: string;
   /** The four bytes of its address a MultispeQ reported, which the typed address has to hold. */
   reportedAddressPart?: string;
   /** Fixes the organization the device lands in, for a caller that already knows it. */
@@ -110,6 +111,7 @@ export function RegisterIotDeviceDialog({
   onOpenChange,
   defaultSerialNumber,
   defaultDeviceType,
+  defaultName,
   reportedAddressPart,
   organizationId,
   defaultOrganizationId,
@@ -130,7 +132,7 @@ export function RegisterIotDeviceDialog({
     defaultValues: {
       serialNumber: defaultSerialNumber ?? "",
       deviceType: defaultDeviceType,
-      name: "",
+      name: defaultName ?? "",
       organizationId: organizationId ?? defaultOrganizationId,
     },
   });

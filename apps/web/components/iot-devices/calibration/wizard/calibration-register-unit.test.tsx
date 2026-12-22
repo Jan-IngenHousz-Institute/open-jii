@@ -16,6 +16,7 @@ describe("CalibrationRegisterUnit", () => {
         family="minipar"
         unit={{ kind: "registered", serial: device.serialNumber, device }}
         organizationId={null}
+        name="MiniPAR 01"
         onRegistered={vi.fn()}
       />,
     );
@@ -34,6 +35,7 @@ describe("CalibrationRegisterUnit", () => {
         family="minipar"
         unit={{ kind: "unregistered", serial: "FF:EE:DD:CC:BB:AA" }}
         organizationId={null}
+        name="MiniPAR 01"
         onRegistered={onRegistered}
       />,
     );
@@ -43,6 +45,8 @@ describe("CalibrationRegisterUnit", () => {
     expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue(
       "FF:EE:DD:CC:BB:AA",
     );
+    // The dialog starts on the name the sitting gives this turn.
+    expect(screen.getByLabelText("iot.devices.dialog.nameLabel")).toHaveValue("MiniPAR 01");
     await user.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
 
     await waitFor(() => expect(onRegistered).toHaveBeenCalledWith(created));
@@ -56,6 +60,7 @@ describe("CalibrationRegisterUnit", () => {
         family="multispeq"
         unit={{ kind: "partial", reported: "aa:bb:cc:dd", fits: [] }}
         organizationId={null}
+        name="MiniPAR 01"
         onRegistered={vi.fn()}
       />,
     );

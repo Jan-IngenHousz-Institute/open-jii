@@ -74,7 +74,7 @@ import { CalibrationRegisterUnit } from "./calibration-register-unit";
 import { CalibrationReview } from "./calibration-review";
 import { CalibrationSessionRail } from "./calibration-session-rail";
 import { CalibrationSittingPrepare, sittingPrepareFormSchema } from "./calibration-sitting-prepare";
-import type { SittingPrepareValues } from "./calibration-sitting-prepare";
+import type { SittingOrganization, SittingPrepareValues } from "./calibration-sitting-prepare";
 import type { SpotRegistration } from "./calibration-spot-registration";
 import { CalibrationSpotRegistration } from "./calibration-spot-registration";
 import { CalibrationStoredConfiguration } from "./calibration-stored-configuration";
@@ -291,7 +291,14 @@ export function CalibrationWizard({
   const spotSerial = isRegisterInView && onPort.kind === "unregistered" ? onPort.serial : null;
   const isRegisterOffered = isRegisterInView && spotSerial === null;
   // What the sitting did about the unit still on the port, so Register never reaches one unplugged.
-  const spotRegistration = registration?.serial === spotSerial ? registration : null;
+  // Once registered the unit reads as its device, and the name it took stays in view.
+  const isUnitLookedUp = onPort.kind === "unregistered" || onPort.kind === "registered";
+  const isRegistrationOnPort =
+    registration !== null &&
+    isRegisterInView &&
+    isUnitLookedUp &&
+    onPort.serial === registration.serial;
+  const spotRegistration = isRegistrationOnPort ? registration : null;
   const prepareSchema = useMemo(() => sittingPrepareFormSchema(t), [t]);
   const prepare = useForm<SittingPrepareValues>({
     resolver: zodResolver(prepareSchema),
@@ -300,20 +307,21 @@ export function CalibrationWizard({
   });
   const prepared = prepare.watch();
   const myOrganizations = useMyOrganizations({ enabled: isSitting });
-  const memberOrganizationId = myOrganizations.data?.find(
-    (organization) => organization.id === organizationId,
-  )?.id;
-  // New units land in the calibration's organization when the operator belongs to it, until
-  // the operator picks another; a pick is wrapped so that picking the personal workspace counts.
+  // A pick is wrapped so that picking the personal workspace counts as one.
   const [pickedOrganization, setPickedOrganization] = useState<{ id: string | undefined } | null>(
     null,
   );
-  const sittingOrganizationId =
-    pickedOrganization === null ? memberOrganizationId : pickedOrganization.id;
-  const isOrganizationKnown = pickedOrganization !== null || !myOrganizations.isLoading;
+  const sittingOrganization = sittingOrganizationOf();
+  const isOrganizationsLoading = sittingOrganization.status === "loading";
+  // Registration waits for the operator's organizations, so a unit met early is said to wait.
+  const isUnitHeld = spotSerial !== null && isOrganizationsLoading;
   const isNamed = prepareSchema.safeParse(prepared).success;
-  const turnName = `${prepared.prefix.trim()} ${String(turn).padStart(2, "0")}`;
+  const isPrepared = isNamed && sittingOrganization.status === "chosen";
+  const turnName = turnNameOf(turn);
   const unitName = prepared.name.trim() === "" ? turnName : prepared.name.trim();
+  const turnRow = units.find((unit) => unit.turn === turn);
+  const registeredName =
+    turnRow?.steps.registered?.status === "done" ? (turnRow.deviceName ?? turnRow.serial) : null;
   const registerUnit = useRegisterIotDevice();
   // The device this unit is recorded against, however it was named: by its port or by hand.
   const unitDevice = isSitting
@@ -430,23 +438,61 @@ export function CalibrationWizard({
       .then((serial) => setAskedSerial({ connectionId: id, serial }));
   }, [askConnection, isAnswered, writableFamily]);
 
+  /**
+   * The calibration's organization when the operator belongs to it. Otherwise a tray never lands
+   * in a personal workspace by default: an operator with a shared organization picks one.
+   */
+  function sittingOrganizationOf(): SittingOrganization {
+    if (pickedOrganization !== null) return { status: "chosen", id: pickedOrganization.id };
+    if (myOrganizations.isError) return { status: "failed" };
+    if (myOrganizations.isLoading) return { status: "loading" };
+
+    const memberships = myOrganizations.data ?? [];
+    const calibrationOrganization = memberships.find(
+      (organization) => organization.id === organizationId,
+    );
+    if (calibrationOrganization !== undefined) {
+      return { status: "chosen", id: calibrationOrganization.id };
+    }
+    const hasSharedOrganization = memberships.some((organization) => !organization.isPersonal);
+    return hasSharedOrganization ? { status: "unchosen" } : { status: "chosen", id: undefined };
+  }
+
+  function turnNameOf(unitTurn: number): string {
+    return `${prepared.prefix.trim()} ${String(unitTurn).padStart(2, "0")}`;
+  }
+
   /** No dialog: the sitting's organization and the unit's name were settled at the start. */
-  async function registerOnTheSpot(serial: string) {
-    const name = unitName;
+  async function registerOnTheSpot(
+    unit: { serial: string; turn: number; name: string },
+    organizationId: string | undefined,
+  ) {
+    const { serial, name } = unit;
     setRegistration({ status: "registering", serial, name });
     try {
       const device = await registerUnit.mutateAsync({
         serialNumber: serial,
         deviceType: family,
         name,
-        organizationId: sittingOrganizationId,
+        organizationId,
       });
-      setRegistration({ status: "registered", serial, name });
-      carryOnWith(device);
+      setRegistration((current) =>
+        current?.serial === serial ? { status: "registered", serial, name } : current,
+      );
+      noteRegistered(device, unit.turn);
     } catch (error) {
       const refusal = describeApiError(error, t, locale);
-      setRegistration({ status: "refused", serial, name, error: refusal });
-      noteFailure("registered", { source: "platform", error: refusal });
+      setRegistration((current) =>
+        current?.serial === serial ? { status: "refused", serial, name, error: refusal } : current,
+      );
+      setUnits((done) =>
+        withSteps(
+          done,
+          unit.turn,
+          { serial },
+          { registered: { status: "failed", reason: { source: "platform", error: refusal } } },
+        ),
+      );
     }
   }
 
@@ -454,21 +500,40 @@ export function CalibrationWizard({
     setPickedOrganization({ id });
   }
 
-  function registerSpotUnit(serial: string) {
-    void registerOnTheSpot(serial);
+  function retryOrganizations() {
+    void myOrganizations.refetch();
   }
 
-  // A unit is met once. A name settled by then registers it at once; otherwise the operator
-  // registers it, so a prefix half typed never names a device.
+  function registerSpotUnit(serial: string) {
+    if (sittingOrganization.status !== "chosen") return;
+    void registerOnTheSpot({ serial, turn, name: unitName }, sittingOrganization.id);
+  }
+
+  // A unit is met once. A sitting prepared by then registers it at once; otherwise the operator
+  // registers it, so a prefix half typed never names a device. A unit swapped in after another
+  // took this turn starts the next one, so each keeps its own row and name.
   const meetUnit = useEffectEvent((serial: string) => {
     if (registration?.serial === serial) return;
-    if (isNamed) registerSpotUnit(serial);
-    else setRegistration({ status: "waiting", serial });
+
+    setChosenDeviceId(null);
+    const isTurnTaken = turnRow !== undefined || registration?.status === "registering";
+    const unitTurn = isTurnTaken ? turn + 1 : turn;
+    if (isTurnTaken) {
+      setTurn(unitTurn);
+      prepare.resetField("name");
+    }
+
+    if (isPrepared) {
+      const name = isTurnTaken ? turnNameOf(unitTurn) : unitName;
+      void registerOnTheSpot({ serial, turn: unitTurn, name }, sittingOrganization.id);
+    } else {
+      setRegistration({ status: "waiting", serial });
+    }
   });
 
   useEffect(() => {
-    if (spotSerial !== null && isOrganizationKnown) meetUnit(spotSerial);
-  }, [spotSerial, isOrganizationKnown]);
+    if (spotSerial !== null && !isOrganizationsLoading) meetUnit(spotSerial);
+  }, [spotSerial, isOrganizationsLoading]);
 
   /**
    * A unit named by hand counts like one its port named. It keeps the serial it reported, when
@@ -891,16 +956,21 @@ export function CalibrationWizard({
   }
 
   // The new device is the run's at once; the unit's lookup catches up with it by itself.
-  function carryOnWith(device: IotDevice) {
-    setChosenDeviceId(device.id);
+  function noteRegistered(device: IotDevice, unitTurn: number) {
     setUnits((done) =>
       withSteps(
         done,
-        turn,
+        unitTurn,
         { serial: device.serialNumber, deviceId: device.id, deviceName: device.name },
         { registered: { status: "done" } },
       ),
     );
+  }
+
+  /** The port cannot name a unit registered by its typed serial, so it is named by hand. */
+  function carryOnWith(device: IotDevice) {
+    setChosenDeviceId(device.id);
+    noteRegistered(device, turn);
   }
 
   function renderConnect() {
@@ -910,8 +980,10 @@ export function CalibrationWizard({
           <CalibrationSittingPrepare
             form={prepare}
             turnName={turnName}
-            organizationId={sittingOrganizationId}
+            organization={sittingOrganization}
             onOrganizationChange={pickOrganization}
+            onRetryOrganizations={retryOrganizations}
+            registeredName={registeredName}
           />
         )}
         {/* The commonest mistake in a batch is picking a unit off the wrong side of the
@@ -942,10 +1014,15 @@ export function CalibrationWizard({
         />
         {isUnitLookupFailed && <UnitLookupFailed onRetry={retryUnitLookup} />}
         {isUnitUnnamed && renderDeviceChoice()}
+        {isUnitHeld && (
+          <p className="text-muted-foreground text-sm">
+            {t("iot.calibration.sitting.awaitingOrganizations", { serial: spotSerial })}
+          </p>
+        )}
         {spotRegistration !== null && (
           <CalibrationSpotRegistration
             registration={spotRegistration}
-            isNamed={isNamed}
+            isPrepared={isPrepared}
             onRegister={registerSpotUnit}
           />
         )}
@@ -953,7 +1030,10 @@ export function CalibrationWizard({
           <CalibrationRegisterUnit
             family={family}
             unit={onPort}
-            organizationId={sittingOrganizationId ?? null}
+            organizationId={
+              sittingOrganization.status === "chosen" ? (sittingOrganization.id ?? null) : null
+            }
+            name={unitName}
             onRegistered={carryOnWith}
           />
         )}
@@ -1480,7 +1560,8 @@ export function CalibrationWizard({
 
   /** A unit that failed its turn keeps its row and reason; the sitting goes on to the next one. */
   function moveOn() {
-    const failure = describeFailure();
+    // A capture failure outlives its unit, so a turn that never reached capture failed nothing there.
+    const failure = captureStartedRef.current ? describeFailure() : null;
     if (failure !== null) {
       noteFailure("recorded", { source: "bench", ...failure });
     }

@@ -1377,17 +1377,23 @@
         "writeFailed": "The write to the unit broke off.",
         "prepare": {
           "title": "Prepare each unit",
-          "description": "A unit nobody registered is registered as soon as it is plugged in, in the organization and under the name below.",
+          "description": "A unit nobody registered is registered in the organization and under the name below. One that reports its serial is registered as soon as it is plugged in; for one that does not, select Register this unit.",
           "prefixLabel": "Name new units",
           "prefixHint": "Each new unit is named with this and its turn in this sitting, such as {{example}}.",
           "prefixRequired": "Say what to name new units.",
           "nameLabel": "Name for this unit",
-          "nameHint": "Leave it empty to register the unit as {{name}}."
+          "nameHint": "Leave it empty to register the unit as {{name}}.",
+          "nameRegistered": "This unit is registered as {{name}}.",
+          "chooseOrganization": "Choose the organization new units are registered in.",
+          "organizationsFailed": "Your organizations could not be loaded, so new units wait to be registered.",
+          "retryOrganizations": "Load again"
         },
         "registering": "Registering {{serial}} as {{name}}…",
         "registerFailed": "{{serial}} could not be registered as {{name}}.",
         "registerAgain": "Register again",
-        "awaitingName": "No device you can see is registered with serial {{serial}}. Name new units above, then register it."
+        "registeredAs": "{{serial}} is registered as {{name}}.",
+        "awaitingPrepare": "No device you can see is registered with serial {{serial}}. Finish Prepare each unit above, then register it.",
+        "awaitingOrganizations": "{{serial}} is registered once your organizations have loaded."
       },
       "invalid": {
         "number": "Must be a number.",

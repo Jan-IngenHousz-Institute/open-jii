@@ -5,6 +5,8 @@ import type { UseFormReturn } from "react-hook-form";
 import { z } from "zod";
 
 import { useTranslation } from "@repo/i18n";
+import { Alert, AlertDescription } from "@repo/ui/components/alert";
+import { Button } from "@repo/ui/components/button";
 import {
   Form,
   FormControl,
@@ -35,23 +37,76 @@ export function sittingPrepareFormSchema(t: Translate) {
 
 export type SittingPrepareValues = z.infer<ReturnType<typeof sittingPrepareFormSchema>>;
 
+/** Where new units are registered; a `chosen` id of `undefined` is the personal workspace. */
+export type SittingOrganization =
+  | { status: "loading" }
+  | { status: "failed" }
+  | { status: "unchosen" }
+  | { status: "chosen"; id: string | undefined };
+
 interface CalibrationSittingPrepareProps {
   form: UseFormReturn<SittingPrepareValues>;
   /** What the unit in hand is named when its own name is left empty. */
   turnName: string;
-  /** Where new units are registered; `undefined` is the operator's personal workspace. */
-  organizationId: string | undefined;
+  organization: SittingOrganization;
   onOrganizationChange: (organizationId: string | undefined) => void;
+  onRetryOrganizations: () => void;
+  /** What this turn's unit was registered as, once it is; its name no longer changes here. */
+  registeredName: string | null;
 }
 
 /** Asked once at the start and editable throughout: where and as what a new unit is registered. */
 export function CalibrationSittingPrepare({
   form,
   turnName,
-  organizationId,
+  organization,
   onOrganizationChange,
+  onRetryOrganizations,
+  registeredName,
 }: CalibrationSittingPrepareProps) {
   const { t } = useTranslation("iot");
+  const isRegistered = registeredName !== null;
+
+  function renderOrganization() {
+    switch (organization.status) {
+      case "loading":
+        return null;
+      case "failed":
+        return (
+          <Alert variant="destructive">
+            <AlertDescription className="space-y-3">
+              <span className="block">
+                {t("iot.calibration.sitting.prepare.organizationsFailed")}
+              </span>
+              <Button type="button" variant="outline" size="sm" onClick={onRetryOrganizations}>
+                {t("iot.calibration.sitting.prepare.retryOrganizations")}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        );
+      case "unchosen":
+        return (
+          <div className="space-y-1.5">
+            <OrganizationPicker
+              id="sitting-organization"
+              value={null}
+              onChange={onOrganizationChange}
+            />
+            <p className="text-destructive text-sm">
+              {t("iot.calibration.sitting.prepare.chooseOrganization")}
+            </p>
+          </div>
+        );
+      case "chosen":
+        return (
+          <OrganizationPicker
+            id="sitting-organization"
+            value={organization.id}
+            onChange={onOrganizationChange}
+          />
+        );
+    }
+  }
 
   return (
     <section className="space-y-4 rounded-lg border p-4">
@@ -86,10 +141,17 @@ export function CalibrationSittingPrepare({
               <FormItem>
                 <FormLabel>{t("iot.calibration.sitting.prepare.nameLabel")}</FormLabel>
                 <FormControl>
-                  <Input {...field} placeholder={turnName} />
+                  <Input
+                    {...field}
+                    value={registeredName ?? field.value}
+                    placeholder={turnName}
+                    disabled={isRegistered}
+                  />
                 </FormControl>
                 <FormDescription>
-                  {t("iot.calibration.sitting.prepare.nameHint", { name: turnName })}
+                  {isRegistered
+                    ? t("iot.calibration.sitting.prepare.nameRegistered", { name: registeredName })
+                    : t("iot.calibration.sitting.prepare.nameHint", { name: turnName })}
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -97,11 +159,7 @@ export function CalibrationSittingPrepare({
           />
         </div>
       </Form>
-      <OrganizationPicker
-        id="sitting-organization"
-        value={organizationId}
-        onChange={onOrganizationChange}
-      />
+      {renderOrganization()}
     </section>
   );
 }
