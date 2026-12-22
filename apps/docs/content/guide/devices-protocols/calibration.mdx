@@ -239,15 +239,23 @@ top of the **Connect** step, is filled in once for the whole tray:
   today a MiniPAR, shows why, and its tray runs with no release picked.
 
 With a release picked, the **Connect** step offers **Flash** with the release's
-version once the wizard knows which device the unit is. The wizard hands the
-unit's port to the flasher, flashes the release, records the flash on the
-device's **Firmware** tab, and opens the port again for the run, on the port
-the unit came back on. A unit that already reports the release is not flashed
-again, and its row says it was already on that release. Select **Next** to
-measure the unit. A flash that fails shows the step it stopped at and why, and
-anything the unit printed, labelled as coming from the device. That unit is not
-measured: **Next unit** takes the next one. If a unit does not come back on its
-port after the flash, connect it again.
+version once the wizard knows which device the unit is. The bench's other
+instruments can be connected while it runs. The wizard hands the unit's port to
+the flasher, flashes the release, records the flash on the device's **Firmware**
+tab, and opens the port again for the run, on the port the unit came back on. A
+unit that already reports the release is not flashed again, and its row says it
+was already on that release. Select **Next** to measure the unit. A flash that
+fails shows the step it stopped at and why, and anything the unit printed,
+labelled as coming from the device. That unit is not measured: **Next unit**
+takes the next one. If a unit does not come back on its port after the flash,
+connect it again.
+
+A unit that answers nothing on its port, such as one with no firmware yet, is
+offered **Read in the bootloader** while a release is picked. The wizard reads
+the chip's MAC in the unit's bootloader, registers the unit with the MAC as its
+serial, or finds the device already registered under it, and flashes it on the
+same port. If the bootloader does not answer either, the wizard says so and
+**Next unit** takes the next one.
 
 **This sitting**, beside the steps, lists each unit with its steps:
 **Registered**, **Flashed** and **Recorded**, and **Written** once the tray is
