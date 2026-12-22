@@ -20,7 +20,7 @@ import {
 import type { OwnRead } from "../../../experiment-dashboards/dashboard-shared-reads-context";
 import { coerceCell } from "../data/cell-coercion";
 import { dataSourcesByRole, readColumnsOf, timedListsOf } from "../data/data-sources";
-import { normalizeTimestamp } from "../data/reading-time";
+import { isEpochTime, normalizeTimestamp } from "../data/reading-time";
 import { sortRowsByColumn } from "../data/row-order";
 import { useProvidedReadTruncation } from "../provided-read-context";
 
@@ -30,7 +30,9 @@ export interface ChartTruncation {
   total: number;
   missingSeries?: string[];
   /** A timed read can hit the byte limit before any time is returned. */
-  readingWindow?: { from: number; to: number; readingsOnly: boolean } | null;
+  readingWindow?: { from: number; to: number } | null;
+  keptFirst?: boolean;
+  noReadings?: boolean;
 }
 
 export function truncationOf(
@@ -49,10 +51,8 @@ export function truncationOf(
   const lists = timedListsOf(sources);
   if (!lists) return counts;
   const x = sources.find((source) => source.role === "x")?.columnName;
-  const temporalX =
-    x && getColumnKind(data.columns?.find((column) => column.name === x)?.type_text) === "temporal"
-      ? x
-      : undefined;
+  const kind = getColumnKind(data.columns?.find((column) => column.name === x)?.type_text);
+  let keptFirst = false;
   let from = Infinity;
   let to = -Infinity;
 
@@ -62,17 +62,31 @@ export function truncationOf(
   for (const row of data.rows) {
     const tag = row[READING_SERIES];
     present.add(tag);
-    // Only temporal X columns contribute a parent sort time in the expanded read.
-    const raw = tag === "" && temporalX ? row[temporalX] : row[READING_TIME];
-    const value = coerceCell(raw);
+    const parent = tag === "";
+    const value = coerceCell(parent && x ? row[x] : row[READING_TIME]);
+    // Match the server's per-row ordering, independent of how the chart displays X.
+    if (parent && kind !== "temporal") {
+      if (kind !== "numeric") {
+        keptFirst = true;
+        continue;
+      }
+      if (typeof value !== "number" || Number.isNaN(value)) continue;
+      if (!isEpochTime(value)) {
+        keptFirst = true;
+        continue;
+      }
+    }
     const time = typeof value === "string" ? Date.parse(normalizeTimestamp(value) ?? "") : value;
     if (time !== null && Number.isFinite(time)) {
       from = Math.min(from, time);
       to = Math.max(to, time);
     }
   }
-  const readingWindow =
-    from <= to ? { from, to, readingsOnly: lists.includeRows && !temporalX } : null;
+  const result: ChartTruncation = { ...counts, readingWindow: from <= to ? { from, to } : null };
+  if (keptFirst) result.keptFirst = true;
+  if (present.has("") && !lists.columns.some((column) => present.has(column))) {
+    return { ...result, noReadings: true };
+  }
   const missing = new Set<string>();
   for (const source of sources) {
     if (source.role !== "y" || !source.columnName) continue;
@@ -80,7 +94,8 @@ export function truncationOf(
       missing.add(source.alias?.trim() ? source.alias : source.columnName);
     }
   }
-  return { ...counts, readingWindow, ...(missing.size ? { missingSeries: [...missing] } : {}) };
+  if (missing.size) result.missingSeries = [...missing];
+  return result;
 }
 
 export interface UseChartDataResult {

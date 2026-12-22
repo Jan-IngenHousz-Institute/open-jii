@@ -45,6 +45,33 @@ describe("reduceSeries", () => {
     line.x.forEach((x, i) => expect(line.error_y?.array?.[i]).toBe(Number(x) / 10));
   });
 
+  it("keeps every marker setting on its original point when zooming a thinned line", () => {
+    const x = Array.from({ length: 10_000 }, (_, i) => i);
+    const markers = (points: number[]) => ({
+      color: points.map((i) => i / 10),
+      opacity: points.map((i) => (i < 5_000 ? 0 : 1)),
+      size: points.map((i) => i % 10),
+      symbol: points.map((i) => (i % 3 ? "circle" : "star")),
+      line: {
+        color: points.map((i) => (i % 7 ? "red" : "blue")),
+        width: points.map((i) => i % 4),
+      },
+    });
+    const series = [lineSeries({ x, y: x, mode: "lines+markers", marker: markers(x) })];
+    const [line] = reduceSeries(series, [x], () => [7_000, 7_100]).series;
+    expect(line.mode).toBe("lines+markers");
+    expect(line.x).toHaveLength(103);
+    expect(line.marker?.opacity).toHaveLength(103);
+    expect(line.marker).toEqual(markers(x.slice(6999, 7102)));
+  });
+
+  it("leaves scalar marker settings and arrays of another length alone", () => {
+    const marker = { opacity: 0.6, symbol: ["circle", "star"], color: "red", size: [4, 5] };
+    const series = [lineSeries({ marker })];
+    const [line] = reduceSeries(series, positionsOf(series), () => [10, 20]).series;
+    expect(line.marker).toEqual(marker);
+  });
+
   it("follows the axis's zoom", () => {
     const series = [lineSeries()];
 

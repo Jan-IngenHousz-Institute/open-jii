@@ -109,7 +109,10 @@ export function CartesianRenderer({
     [rows, lists, awaitingXType, xColumn, xColumnType, chartConfig.xAxisType],
   );
   const revision = `${visualization.id}:${xColumn ?? ""}${readingAxis ? `:${readingAxis}` : ""}`;
-  const { ranges, onRelayout } = useAxisRanges(chartConfig.facetSharedX !== false, readingAxis);
+  const { ranges, onRelayout } = useAxisRanges(
+    chartConfig.facetSharedX !== false,
+    readingAxis ?? chartConfig.xAxisType,
+  );
 
   // A full read that came back truncated is drawn from buckets as well.
   const zoomReadPlan = useMemo(
@@ -214,13 +217,14 @@ export function CartesianRenderer({
     [chartSeries],
   );
   const isSharedX = subplots?.sharedX === true;
-  const reduction = useMemo(
-    () =>
-      isShowingAll
-        ? { series: chartSeries, isReduced: false }
-        : reduceSeries(chartSeries, positions, (series) => rangeFor(series, ranges, isSharedX)),
-    [chartSeries, positions, ranges, isSharedX, isShowingAll],
-  );
+  const xAxisType =
+    readingAxis === "mixed" || useIndexForX ? "linear" : (readingAxis ?? chartConfig.xAxisType);
+  const reduction = useMemo(() => {
+    if (isShowingAll) return { series: chartSeries, isReduced: false };
+    return reduceSeries(chartSeries, positions, (series) =>
+      rangeFor(series, ranges, isSharedX, xAxisType),
+    );
+  }, [chartSeries, positions, ranges, isSharedX, isShowingAll, xAxisType]);
 
   const isDrawingZoomRead = isZoomReadable && zoomRead.rows !== undefined;
   const resolution: ChartResolution = {
@@ -246,10 +250,7 @@ export function CartesianRenderer({
     () => ({
       ...chartConfig,
       ...(onlyTimedLists ? xAxisWithoutColumn(chartConfig, xColumn, xColumnType) : {}),
-      ...(useIndexForX ? { xAxisType: "linear" as const } : {}),
-      ...(readingAxis
-        ? { xAxisType: readingAxis === "mixed" ? ("linear" as const) : readingAxis }
-        : {}),
+      xAxisType,
       useWebGL: chartConfig.useWebGL === true || isLargeChart,
       referenceLines: chartConfig.referenceLines?.flatMap<ReferenceLineSpec>((line) => {
         if (line.axis === "sloped" && !supportsSloped) return [];
@@ -267,7 +268,7 @@ export function CartesianRenderer({
       onlyTimedLists,
       xColumn,
       xColumnType,
-      useIndexForX,
+      xAxisType,
       isLargeChart,
       supportsSloped,
     ],
@@ -338,7 +339,10 @@ function rangeFor(
   series: CartesianSeries,
   ranges: AxisRanges,
   isSharedX: boolean,
+  xAxisType: PlotlyChartConfig["xAxisType"],
 ): AxisRange | undefined {
   const own = ranges[series.xaxisId ?? "x"];
-  return own ?? (isSharedX ? Object.values(ranges)[0] : undefined);
+  const range = own ?? (isSharedX ? Object.values(ranges)[0] : undefined);
+  // Plotly reports log ranges as exponents. Local reduction compares them with raw X values.
+  return range && xAxisType === "log" ? [10 ** range[0], 10 ** range[1]] : range;
 }

@@ -114,7 +114,7 @@ describe("WorkspaceCanvas", () => {
         })}
       />,
     );
-    expect(await screen.findByText(/charts.newestRows.*charts.missingSeries/)).toBeInTheDocument();
+    expect(await screen.findByText(/charts.keptFirst.*charts.noReadings/)).toBeInTheDocument();
   });
 
   it("shows the no-table placeholder when no tableName is selected", () => {

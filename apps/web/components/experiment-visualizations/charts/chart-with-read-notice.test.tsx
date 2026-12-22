@@ -14,6 +14,7 @@ import {
 } from "@repo/ui/components/charts/figure-export-context";
 
 import { ChartWithReadNotice } from "./chart-with-read-notice";
+import { truncationOf } from "./hooks/use-chart-data";
 import type { ChartTruncation } from "./hooks/use-chart-data";
 
 afterEach(() => {
@@ -71,11 +72,14 @@ it("exports the same UTC window and missing series that the chart shows", async 
     readingWindow: {
       from: Date.UTC(2025, 10, 28, 14, 41),
       to: Date.UTC(2025, 10, 29, 23, 59),
-      readingsOnly: false,
     },
   });
   const notice =
     "Showing the newest 100,000 of 237,816 rows, from 28 Nov 2025 14:41 to 29 Nov 2025 23:59 UTC. The rows shown contain no points for Yield.";
+  expectChartAndExport(notice);
+});
+
+function expectChartAndExport(notice: string) {
   expect(screen.getByText(notice)).toBeVisible();
   screen.getByText("PNG").click();
   expect(exportFigure).toHaveBeenLastCalledWith({
@@ -83,24 +87,104 @@ it("exports the same UTC window and missing series that the chart shows", async 
     dpi: 300,
     truncationNotice: notice,
   });
-});
+}
 
 it("distinguishes a numeric reading range from the other rows", async () => {
   await show("en-US", {
+    keptFirst: true,
     shown: 3,
     total: 7,
-    readingWindow: { from: 250, to: 1000, readingsOnly: true },
+    readingWindow: { from: 250, to: 1000 },
   });
   expect(
-    screen.getByText("Showing the newest 3 of 7 rows. Reading times range from 250 to 1,000."),
+    screen.getByText(
+      "Showing 3 of 7 rows. Rows without a timestamp or Unix-millisecond X are kept first. Times shown range from 250 to 1,000.",
+    ),
   ).toBeVisible();
+});
+
+const start = Date.UTC(2025, 10, 27, 9);
+const parent = (time: number | string | null) => ({ __openjii_reading_series: "", time });
+const reading = { __openjii_reading_series: "burst", __openjii_reading_time: start + 120000 };
+const keptFirst = "Rows without a timestamp or Unix-millisecond X are kept first.";
+const noReadings = "No list readings fit within the limit.";
+
+it.each([
+  {
+    name: "only elapsed parents fit",
+    rows: [parent(250), parent(500)],
+    expected: `Showing 2 of 8 rows. ${keptFirst} ${noReadings}`,
+  },
+  {
+    name: "elapsed, epoch and null parents share the result with readings",
+    rows: [parent(null), parent(start), reading, parent(250)],
+    expected: `Showing 4 of 8 rows. ${keptFirst} Times shown range from 27 Nov 2025 09:00 to 27 Nov 2025 09:02 UTC.`,
+  },
+  {
+    name: "elapsed, epoch and null parents fill the limit",
+    rows: [parent(null), parent(start), parent(start + 60000), parent(250)],
+    expected: `Showing 4 of 8 rows. ${keptFirst} Times shown range from 27 Nov 2025 09:00 to 27 Nov 2025 09:01 UTC. ${noReadings}`,
+  },
+  {
+    name: "only epoch parents fit",
+    rows: [parent(start), parent(start + 60000)],
+    expected: `Showing the newest 2 of 8 rows, from 27 Nov 2025 09:00 to 27 Nov 2025 09:01 UTC. ${noReadings}`,
+  },
+  {
+    name: "text timestamps are kept first even when they look like dates",
+    type: "STRING",
+    rows: [reading, parent("2025-11-27T09:00:00Z")],
+    expected: `Showing 2 of 8 rows. ${keptFirst} Times shown range from 27 Nov 2025 09:02 to 27 Nov 2025 09:02 UTC.`,
+  },
+])("shows the same notice in the chart and PNG when $name", async ({ rows, type, expected }) => {
+  const result = truncationOf(
+    {
+      rows,
+      columns: [{ name: "time", type_text: type ?? "BIGINT" }],
+      totalRows: 8,
+      truncated: true,
+    },
+    [
+      { role: "x", tableName: "readings", columnName: "time" },
+      { role: "y", tableName: "readings", columnName: "temp" },
+      { role: "y", tableName: "readings", columnName: "burst", timedList: true },
+    ],
+  );
+  if (!result) throw new Error("Missing truncation notice");
+  await show("en-US", result);
+  expectChartAndExport(expected);
+});
+
+it("omits a window when a timed read hits the byte limit before any row fits", async () => {
+  await show("en-US", { shown: 0, total: 10, readingWindow: null });
+  expectChartAndExport("Showing 0 of 10 rows.");
+});
+
+it.each([
+  [
+    "de-DE",
+    "Angezeigt werden 3 von 7 Zeilen. Zeilen ohne Zeitstempel oder Unix-Zeit in Millisekunden auf der X-Achse haben Vorrang. Die angezeigten Zeiten reichen von 250 bis 1.000. Für Messwerte aus Listen war kein Platz mehr.",
+  ],
+  [
+    "nl-NL",
+    "Je ziet 3 van 7 rijen. Rijen zonder tijdstempel of Unix-tijd in milliseconden op de X-as krijgen voorrang. De getoonde tijden lopen van 250 tot 1.000. Er was geen ruimte meer voor metingen uit lijsten.",
+  ],
+])("exports the translated priority and no-readings notice in %s", async (locale, expected) => {
+  await show(locale, {
+    shown: 3,
+    total: 7,
+    keptFirst: true,
+    noReadings: true,
+    readingWindow: { from: 250, to: 1000 },
+  });
+  expectChartAndExport(expected);
 });
 
 it("groups the bounds of a capped list and preserves fractional times", async () => {
   await show("en-US", {
     shown: 100000,
     total: 100001,
-    readingWindow: { from: 1.12345, to: 100000, readingsOnly: false },
+    readingWindow: { from: 1.12345, to: 100000 },
   });
   expect(
     screen.getByText("Showing the newest 100,000 of 100,001 rows, from 1.12345 to 100,000."),
@@ -114,7 +198,6 @@ it.each(["de-DE", "nl-NL"])("formats UTC reading times in %s", async (lng) => {
     readingWindow: {
       from: Date.UTC(2025, 10, 28, 14, 41),
       to: Date.UTC(2025, 10, 29, 23, 59),
-      readingsOnly: true,
     },
   });
   expect(screen.getByText(/3\.000.*7\.000.*14:41.*23:59 UTC/)).toBeVisible();
