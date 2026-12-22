@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { MockTransport } from "../testing/mock-transport.ts";
 import { createMockTransport } from "../testing/mock-transport.ts";
 import { AmbyteDriver } from "./driver.ts";
-import { AmbyteRefusal, AmbyteTransportError } from "./errors.ts";
+import { AmbyteRefusal, AmbyteTransportError, AmbyteUnknownOutcome } from "./errors.ts";
 import { crc32 } from "./service-frame.ts";
+import type { AmbyteServiceSession } from "./service-session.ts";
 
 const PROMPT = "ambyte> ";
 const STORE = "0123456789abcdef";
@@ -273,7 +274,7 @@ describe("AmbyteDriver", () => {
     expect(sentPayloads(transport)).toHaveLength(before);
   });
 
-  it("enters service from the console the way the flash GUI does, byte for byte", async () => {
+  it("enters service from the console by discovery, svc, version and bind, byte for byte", async () => {
     const transport = consoleUnit({});
     vi.mocked(transport.send).mockImplementation((payload: string) => {
       const replies: Partial<Record<string, string[]>> = {
@@ -402,7 +403,7 @@ describe("AmbyteDriver", () => {
     return transport;
   }
 
-  it.each(["store_changed", "busy", "corrupt_store"])(
+  it.each(["busy", "corrupt_store"])(
     "reports the service reason %s as a refusal",
     async (reason) => {
       const transport = boundUnit(frame(2, `{"ok":false,"store":"${STORE}","reason":"${reason}"}`));
@@ -436,22 +437,53 @@ describe("AmbyteDriver", () => {
     await expect(driver.enterService()).rejects.toBeInstanceOf(AmbyteTransportError);
   });
 
-  it("drops the binding on not_bound and asks for a fresh one", async () => {
+  /** A bound session whose next `svc.active` is answered with `reply`. */
+  async function sessionAnswering(reply: string): Promise<AmbyteServiceSession> {
     const transport = boundUnit(frame(2, BOUND_BODY));
     const driver = await connected(transport);
     const session = await driver.enterService();
     vi.mocked(transport.send).mockImplementation((payload: string) => {
-      if (payload === frame(3, "svc.active")) {
-        setTimeout(() => {
-          transport.simulateData(frame(3, `{"ok":false,"store":"${STORE}","reason":"not_bound"}`));
-        }, 1);
-      }
+      if (payload === frame(3, "svc.active")) setTimeout(() => transport.simulateData(reply), 1);
       return Promise.resolve();
     });
+    return session;
+  }
 
-    await expect(
-      session.request({ body: "svc.active", read: (response) => response.active }),
-    ).rejects.toMatchObject({ name: "AmbyteRefusal", reason: "not_bound" });
+  const ACTIVE = {
+    body: "svc.active",
+    read: (response: Record<string, unknown>) => response.active,
+  };
+
+  it.each([
+    ["store_changed", frame(3, `{"ok":false,"store":"${STORE}","reason":"store_changed"}`)],
+    [
+      "an answer from another store",
+      frame(3, '{"ok":true,"store":"fedcba9876543210","active":null}'),
+    ],
+  ])("reports %s as an unknown outcome and ends the session", async (_case, reply) => {
+    const session = await sessionAnswering(reply);
+
+    const outcome = await session.request(ACTIVE).catch((error: unknown) => error);
+
+    expect(outcome).toBeInstanceOf(AmbyteUnknownOutcome);
+    expect(outcome).not.toBeInstanceOf(AmbyteRefusal);
+    expect(outcome).toMatchObject({ command: "svc.active" });
+    expect(session.isActive).toBe(false);
+  });
+
+  it("reports not_bound as a transport failure and ends the session", async () => {
+    const session = await sessionAnswering(
+      frame(3, `{"ok":false,"store":"${STORE}","reason":"not_bound"}`),
+    );
+
+    await expect(session.request(ACTIVE)).rejects.toBeInstanceOf(AmbyteTransportError);
+    expect(session.isActive).toBe(false);
+  });
+
+  it("ends the session when the plain console answers in its place", async () => {
+    const session = await sessionAnswering("Unrecognized command\r\n");
+
+    await expect(session.request(ACTIVE)).rejects.toBeInstanceOf(AmbyteTransportError);
     expect(session.isActive).toBe(false);
   });
 

@@ -264,7 +264,11 @@ export type {
   AmbyteConsoleReply,
   AmbyteServiceAction,
 } from "./driver/ambyte/commands.ts";
-export { AmbyteRefusal, AmbyteTransportError } from "./driver/ambyte/errors.ts";
+export {
+  AmbyteRefusal,
+  AmbyteTransportError,
+  AmbyteUnknownOutcome,
+} from "./driver/ambyte/errors.ts";
 export { AmbyteServiceSession } from "./driver/ambyte/service-session.ts";
 export {
   AMBYTE_SERVICE_REASONS,
