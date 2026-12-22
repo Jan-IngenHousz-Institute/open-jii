@@ -1300,6 +1300,12 @@ export function CalibrationWizard({
     const isRegistrationRefused = spotRegistration?.status === "refused";
     const isUnitReady =
       capture.canStart && runDeviceId !== null && !isConfigurationUnread && isVersionPicked;
+    // A flash needs only the unit, so the bench's other roles can be bound while it runs.
+    const isUnitFlashable =
+      connection?.family === family &&
+      capture.unit?.kind !== "mismatch" &&
+      unitDevice !== undefined &&
+      !isConfigurationUnread;
 
     return (
       <CalibrationWizardActions
@@ -1309,12 +1315,12 @@ export function CalibrationWizard({
             {(isRegistrationRefused || isFlashFailed) && renderMoveOn()}
           </>
         }
-        primary={renderConnectPrimary(isUnitReady)}
+        primary={renderConnectPrimary(isUnitReady, isUnitFlashable)}
       />
     );
   }
 
-  function renderConnectPrimary(isUnitReady: boolean) {
+  function renderConnectPrimary(isUnitReady: boolean, isUnitFlashable: boolean) {
     if (isWriteOnly) {
       return (
         <Button
@@ -1333,9 +1339,7 @@ export function CalibrationWizard({
         <Button
           type="button"
           onClick={startFlash}
-          disabled={
-            !isUnitReady || !isPortHeld || unitDevice === undefined || sittingFlash.isFlashing
-          }
+          disabled={!isUnitFlashable || !isPortHeld || sittingFlash.isFlashing}
         >
           {t("iot.calibration.sitting.flash.start", { version: sittingFlash.release.version })}
         </Button>

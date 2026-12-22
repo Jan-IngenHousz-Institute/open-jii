@@ -4184,6 +4184,37 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           expect(screen.getByText("iot.calibration.sitting.step.flashed.done")).toBeInTheDocument();
         });
 
+        it("flashes a unit while the bench's other roles are still unbound, and holds Flash until its port is back", async () => {
+          mountProcedure(AUTOMATED_DEFINITION);
+          plugMiniPar("a4cf12aa93b0", "1.3.0");
+          const unitBack = Promise.withResolvers<UnitReturn>();
+          flashes.script = () =>
+            Promise.resolve({
+              end: { kind: "succeeded", version: "1.4.0" },
+              unitReturn: unitBack.promise,
+            });
+          renderSitting();
+          await openConnect();
+
+          const flash = await screen.findByRole("button", {
+            name: "iot.calibration.sitting.flash.start:v1.4.0",
+          });
+          await userEvent.click(flash);
+
+          // The row has ended, but the unit's port is not back yet.
+          expect(
+            await screen.findByText("iot.groups.bench.flash.row.succeeded"),
+          ).toBeInTheDocument();
+          expect(flash).toBeDisabled();
+          unitBack.resolve({ kind: "source" });
+
+          expect(
+            await screen.findByText("iot.calibration.sitting.step.flashed.done"),
+          ).toBeInTheDocument();
+          expect(flashes.calls).toHaveLength(1);
+          expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+        });
+
         it("does not flash a unit already on the picked release, and says so on its row", async () => {
           plugMiniPar("a4cf12aa93b0", "1.4.0");
           renderSitting();

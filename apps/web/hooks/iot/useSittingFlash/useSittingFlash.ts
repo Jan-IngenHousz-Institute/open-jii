@@ -54,7 +54,8 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
 
   const [flasher] = useState<MemberFlasher>(() => new BenchMemberFlasher());
   const [row, setRow] = useState<GroupFlashRow | null>(null);
-  const isFlashing = row?.kind === "waiting" || row?.kind === "running";
+  // A row ends before the unit's port is handed back, so the run is what counts.
+  const [isFlashing, setIsFlashing] = useState(false);
 
   const pickRelease = useCallback((_family: BenchFlashFamily, tag: string | null) => {
     setPick({ tag });
@@ -79,11 +80,13 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
         },
       });
       setRow({ kind: "waiting" });
+      setIsFlashing(true);
 
       try {
         await run.run();
       } finally {
         await queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceActions.key() });
+        setIsFlashing(false);
       }
       return isEnd(ended.row) ? ended.row : null;
     },
