@@ -16,7 +16,7 @@ import type { UnitOnPort } from "./unit-on-port";
 interface CalibrationRegisterUnitProps {
   family: CalibrationFamily;
   unit: UnitOnPort;
-  /** The calibration's organization, where the unit lands when the operator belongs to it. */
+  /** Where the sitting registers new units, which the dialog starts on when the operator belongs to it. */
   organizationId: string | null;
   onRegistered: (device: IotDevice) => void;
 }

@@ -1374,7 +1374,20 @@
           }
         },
         "notVerified": "Niet elk blok las terug zoals het geschreven werd.",
-        "writeFailed": "Het schrijven naar de unit brak af."
+        "writeFailed": "Het schrijven naar de unit brak af.",
+        "prepare": {
+          "title": "Elke unit voorbereiden",
+          "description": "Een unit die nog niemand registreerde, wordt geregistreerd zodra hij is aangesloten, in de organisatie en onder de naam hieronder.",
+          "prefixLabel": "Nieuwe units noemen",
+          "prefixHint": "Elke nieuwe unit krijgt deze naam met zijn volgnummer in deze sessie, zoals {{example}}.",
+          "prefixRequired": "Geef aan hoe nieuwe units heten.",
+          "nameLabel": "Naam voor deze unit",
+          "nameHint": "Laat dit leeg om de unit te registreren als {{name}}."
+        },
+        "registering": "{{serial}} wordt geregistreerd als {{name}}…",
+        "registerFailed": "{{serial}} kon niet worden geregistreerd als {{name}}.",
+        "registerAgain": "Opnieuw registreren",
+        "awaitingName": "Geen apparaat dat je kunt zien is geregistreerd met serienummer {{serial}}. Geef nieuwe units hierboven een naam en registreer het dan."
       },
       "invalid": {
         "number": "Moet een getal zijn.",

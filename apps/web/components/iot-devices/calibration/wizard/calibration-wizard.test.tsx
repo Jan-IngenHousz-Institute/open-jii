@@ -2904,35 +2904,33 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         return { register, createRun };
       }
 
-      it("offers Register with the family and serial filled in, and runs on the new device", async () => {
+      const REFUSED = {
+        defined: false,
+        code: "CONFLICT",
+        status: 409,
+        message: "Already registered",
+        data: { code: "SERIAL_ALREADY_REGISTERED", details: { serialNumber: "ffeeddccbbaa" } },
+      };
+
+      it("registers a unit the port named under its turn, with no dialog, and runs on it", async () => {
         attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
         const { register, createRun } = mountRegistration();
         renderSitting();
         await openConnect();
 
-        expect(await screen.findByText("iot.calibration.sitting.unregistered")).toBeInTheDocument();
-        // A serial that matches nothing is never pinned on a device picked from a list.
-        expect(screen.queryByText("iot.calibration.sitting.whichDevice")).toBeNull();
-        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
-
-        await userEvent.click(
-          screen.getByRole("button", { name: "iot.calibration.sitting.register" }),
-        );
-        expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue("ffeeddccbbaa");
-        expect(
-          screen.getByRole("combobox", { name: "iot.devices.dialog.typeLabel" }),
-        ).toHaveTextContent("MiniPAR");
-        await userEvent.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
-
         await waitFor(() => {
-          expect(register.body).toMatchObject({
+          expect(register.body).toEqual({
             serialNumber: "ffeeddccbbaa",
             deviceType: "minipar",
+            name: "MiniPAR 01",
           });
         });
-        await waitFor(() => {
-          expect(screen.queryByText("iot.calibration.sitting.unregistered")).toBeNull();
-        });
+        // A serial that matches nothing is never pinned on a device picked from a list.
+        expect(screen.queryByText("iot.calibration.sitting.whichDevice")).toBeNull();
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(
+          screen.queryByRole("button", { name: "iot.calibration.sitting.register" }),
+        ).toBeNull();
         expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
 
         // The unit stays on its port: the run goes ahead with no second Connect.
@@ -2946,6 +2944,112 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           expect(createRun.params.deviceId).toBe(NEW_DEVICE.id);
         });
         expect(createRun.body).toMatchObject({ reportedSerial: "ffeeddccbbaa" });
+        expect(register.callCount).toBe(1);
+        expect(
+          screen.getByText("iot.calibration.sitting.step.registered.done"),
+        ).toBeInTheDocument();
+      });
+
+      it("says why the platform would not register a unit, and registers it again under the name typed", async () => {
+        attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
+        mountRegistration();
+        server.mount(contract.iot.registerIotDevice, { status: 409, body: REFUSED });
+        renderSitting();
+        await openConnect();
+
+        expect(
+          await screen.findByText("iot.calibration.sitting.registerFailed"),
+        ).toBeInTheDocument();
+        expect(
+          screen.getAllByText("errors.reason.SERIAL_ALREADY_REGISTERED:ffeeddccbbaa").length,
+        ).toBeGreaterThan(0);
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+
+        const register = server.mount(contract.iot.registerIotDevice, {
+          status: 201,
+          body: NEW_DEVICE,
+        });
+        await userEvent.type(
+          screen.getByLabelText("iot.calibration.sitting.prepare.nameLabel"),
+          "Shelf 3",
+        );
+        await userEvent.click(
+          screen.getByRole("button", { name: "iot.calibration.sitting.registerAgain" }),
+        );
+
+        await waitFor(() => {
+          expect(register.body).toMatchObject({ serialNumber: "ffeeddccbbaa", name: "Shelf 3" });
+        });
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+        });
+        expect(screen.queryByText("iot.calibration.sitting.registerFailed")).toBeNull();
+      });
+
+      it("keeps a unit the platform would not register, with why, and names the next by the prefix", async () => {
+        attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
+        mountRegistration();
+        const register = server.mount(contract.iot.registerIotDevice, {
+          status: 409,
+          body: REFUSED,
+        });
+        renderSitting();
+        await openConnect();
+        await screen.findByText("iot.calibration.sitting.registerFailed");
+
+        const prefix = screen.getByLabelText("iot.calibration.sitting.prepare.prefixLabel");
+        await userEvent.clear(prefix);
+        await userEvent.type(prefix, "Tray");
+        // Typing names no device: only the next unit met is registered under the prefix.
+        expect(register.callCount).toBe(1);
+        await userEvent.click(
+          screen.getByRole("button", { name: "iot.calibration.sitting.nextUnit" }),
+        );
+
+        expect(await screen.findByText("iot.calibration.connect.connected")).toBeInTheDocument();
+        expect(screen.getByLabelText("iot.calibration.sitting.prepare.nameLabel")).toHaveAttribute(
+          "placeholder",
+          "Tray 02",
+        );
+        expect(
+          screen.getByText("iot.calibration.sitting.step.registered.failed"),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText("errors.reason.SERIAL_ALREADY_REGISTERED:ffeeddccbbaa"),
+        ).toBeInTheDocument();
+      });
+
+      it("leaves a unit met before new units have a name for the operator to register", async () => {
+        attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
+        const lookupHeld = Promise.withResolvers<void>();
+        server.mount(contract.iot.lookupIotDevice, {
+          unblock: lookupHeld.promise,
+          body: { device: null },
+        });
+        const register = server.mount(contract.iot.registerIotDevice, {
+          status: 201,
+          body: NEW_DEVICE,
+        });
+        renderSitting();
+        await chooseProcedure();
+        const prefix = await screen.findByLabelText("iot.calibration.sitting.prepare.prefixLabel");
+        await userEvent.clear(prefix);
+        lookupHeld.resolve();
+
+        expect(await screen.findByText("iot.calibration.sitting.awaitingName")).toBeInTheDocument();
+        const registerUnit = screen.getByRole("button", {
+          name: "iot.calibration.sitting.register",
+        });
+        expect(registerUnit).toBeDisabled();
+
+        await userEvent.type(prefix, "Tray");
+        expect(register.called).toBe(false);
+        await userEvent.click(registerUnit);
+
+        await waitFor(() => {
+          expect(register.body).toMatchObject({ name: "Tray 01" });
+        });
+        expect(register.callCount).toBe(1);
       });
 
       it("never offers Register for a unit a device the operator can see matches", async () => {
@@ -3016,7 +3120,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           vi.mocked(useSession).mockReturnValue(createUseSessionResult());
         });
 
-        async function openRegister(memberships: (typeof LAB)[]) {
+        async function plugInUnit(memberships: (typeof LAB)[]) {
           server.mount(contract.organizations.listMyOrganizations, { body: memberships });
           attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
           const { register } = mountRegistration();
@@ -3028,43 +3132,30 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
             />,
           );
           await openConnect();
-          await userEvent.click(
-            await screen.findByRole("button", { name: "iot.calibration.sitting.register" }),
-          );
           return register;
         }
 
-        async function submitRegister() {
-          await userEvent.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
-        }
-
         it("registers the unit in it when the operator belongs to it", async () => {
-          const register = await openRegister([PERSONAL, LAB]);
-
-          await waitFor(() => {
-            expect(
-              screen.getByRole("combobox", { name: "organizations.picker.label" }),
-            ).toHaveTextContent("Lab A");
-          });
-          await submitRegister();
+          const register = await plugInUnit([PERSONAL, LAB]);
 
           await waitFor(() => {
             expect(register.body).toMatchObject({ organizationId: ORGANIZATION_ID });
           });
+          expect(
+            screen.getByRole("combobox", { name: "organizations.picker.label" }),
+          ).toHaveTextContent("Lab A");
         });
 
-        it("opens on the personal workspace when the operator does not belong to it", async () => {
-          const register = await openRegister([PERSONAL, OTHER_LAB]);
-
-          expect(
-            await screen.findByRole("combobox", { name: "organizations.picker.label" }),
-          ).toHaveTextContent("organizations.picker.personal");
-          await submitRegister();
+        it("registers the unit in the personal workspace when the operator does not belong to it", async () => {
+          const register = await plugInUnit([PERSONAL, OTHER_LAB]);
 
           await waitFor(() => {
             expect(register.called).toBe(true);
           });
           expect(register.body).not.toHaveProperty("organizationId");
+          expect(
+            screen.getByRole("combobox", { name: "organizations.picker.label" }),
+          ).toHaveTextContent("organizations.picker.personal");
         });
       });
 

@@ -1374,7 +1374,20 @@
           }
         },
         "notVerified": "Nicht jeder Block las sich so zurück, wie er geschrieben wurde.",
-        "writeFailed": "Das Schreiben auf die Einheit brach ab."
+        "writeFailed": "Das Schreiben auf die Einheit brach ab.",
+        "prepare": {
+          "title": "Jede Einheit vorbereiten",
+          "description": "Eine Einheit, die noch niemand registriert hat, wird registriert, sobald sie angeschlossen ist, in der Organisation und unter dem Namen unten.",
+          "prefixLabel": "Neue Einheiten benennen",
+          "prefixHint": "Jede neue Einheit erhält diesen Namen mit ihrer Nummer in dieser Sitzung, etwa {{example}}.",
+          "prefixRequired": "Geben Sie an, wie neue Einheiten heißen.",
+          "nameLabel": "Name dieser Einheit",
+          "nameHint": "Leer lassen, um die Einheit als {{name}} zu registrieren."
+        },
+        "registering": "{{serial}} wird als {{name}} registriert…",
+        "registerFailed": "{{serial}} konnte nicht als {{name}} registriert werden.",
+        "registerAgain": "Erneut registrieren",
+        "awaitingName": "Kein für Sie sichtbares Gerät ist mit der Seriennummer {{serial}} registriert. Benennen Sie oben neue Einheiten, und registrieren Sie es dann."
       },
       "invalid": {
         "number": "Muss eine Zahl sein.",
