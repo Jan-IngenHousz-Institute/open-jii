@@ -68,7 +68,7 @@
     --primary-foreground: #04130a;
     --secondary: #232925;
     --secondary-foreground: #ebeeec;
-    --muted: #1d221e;
+    --muted: #1b201d;
     --muted-foreground: #9da5a0;
     --accent: #2b332d;
     --accent-foreground: #ebeeec;
@@ -77,8 +77,8 @@
     --border: #313733;
     --input: #424a44;
     --ring: #4fc678;
-    --chart-1: #3cc6c2;
-    --chart-2: #4fda70;
+    --chart-1: #4fc678;
+    --chart-2: #3cc6c2;
     --chart-3: #5eade2;
     --chart-4: #e6ce57;
     --chart-5: #99c77f;
