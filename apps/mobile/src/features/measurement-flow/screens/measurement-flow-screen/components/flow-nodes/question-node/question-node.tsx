@@ -217,7 +217,7 @@ export function QuestionNode({ node }: QuestionNodeProps) {
           accessibilityLiveRegion="polite"
         >
           <CircleAlert size={16} color={themeColors.destructive} style={{ marginTop: 1 }} />
-          <Text className="text-destructive flex-1 text-sm">
+          <Text className="text-foreground flex-1 text-sm">
             {t("measurementFlow:questionNode.qrNotMatch", { data: qrMismatch })}
           </Text>
           <TouchableOpacity

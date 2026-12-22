@@ -88,7 +88,7 @@ const textVariants = cva("font-semibold text-center", {
       surface: "text-foreground",
       light: "text-foreground",
       tertiary: "text-primary",
-      danger: "text-destructive",
+      danger: "text-foreground",
     },
     size: {
       sm: "text-sm",

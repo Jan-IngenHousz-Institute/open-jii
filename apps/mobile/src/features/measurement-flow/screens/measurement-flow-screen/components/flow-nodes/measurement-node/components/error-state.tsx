@@ -35,7 +35,7 @@ export function ErrorState({ error }: ErrorStateProps) {
           borderColor: colors.destructive + "30",
         }}
       >
-        <Text className="text-center text-base leading-6" style={{ color: colors.destructive }}>
+        <Text className="text-foreground text-center text-base leading-6">
           {error?.message ?? t("measurementFlow:measurementNode.errorState.fallbackMessage")}
         </Text>
       </View>

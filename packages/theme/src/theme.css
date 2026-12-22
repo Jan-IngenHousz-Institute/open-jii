@@ -1,7 +1,9 @@
 /* Every colour, font and radius of the platform is declared here and surfaced as a
  * Tailwind utility by `@theme inline` below. Nothing else defines one.
  *
- * A theme swap is a values edit in this file, with no component changes and no rebuild.
+ * A theme swap is a values edit in this file, with no component changes. The docs and the
+ * status page show it after their next build. The phone app keeps a generated copy, see the
+ * README.
  * Replace the contract from a tweakcn export in BOTH blocks, which are authored
  * independently, then:
  *
@@ -29,7 +31,7 @@
      hover read as a state change. */
   --accent: oklch(0.935 0.018 195);
   --accent-foreground: oklch(0.245 0.03 195);
-  --destructive: oklch(0.59 0.225 28.0171);
+  --destructive: oklch(0.585 0.225 28.0171);
   --destructive-foreground: oklch(1 0 0);
   /* --input sits darker than --border so a field announces itself more than a
      card edge. It is also the Switch off-track and the dark `bg-input/30` wash,
@@ -214,13 +216,15 @@
   --status-featured: oklch(0.308 0.048 196);
   --status-featured-foreground: oklch(0.85 0.075 194);
 
-  /* Same hues, lifted so they carry on a dark card. */
+  /* Same hues, lifted so they carry on a dark card. Measurement is lighter and branch
+     darker than the rest: at one lightness, a red-green colour-blind reader cannot tell
+     them from each other or from --chart-1, and all three are chart series. */
   --node-instruction: oklch(0.74 0.09 245);
   --node-question: oklch(0.76 0.09 350);
-  --node-measurement: oklch(0.74 0.1 120);
+  --node-measurement: oklch(0.87 0.06 130);
   --node-command: oklch(0.74 0.08 195);
   --node-analysis: oklch(0.74 0.11 300);
-  --node-branch: oklch(0.78 0.1 65);
+  --node-branch: oklch(0.68 0.12 65);
 }
 
 @theme inline {
