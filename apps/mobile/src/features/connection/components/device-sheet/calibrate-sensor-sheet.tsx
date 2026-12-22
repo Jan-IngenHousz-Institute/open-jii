@@ -51,13 +51,16 @@ export function CalibrateSensorSheet({ target, title, onClose }: CalibrateSensor
 
   // A version the contract would refuse is left out, and the route then answers the latest release.
   const firmware = zReportedFirmwareVersion.safeParse(target?.identity?.firmwareVersion);
-  const { offer, isLoading, error } = useCalibrationOffer(
+  const { offer, error } = useCalibrationOffer(
     target?.family ?? "minipar",
     firmware.success ? firmware.data : undefined,
     target !== null && online === true,
   );
   const isOffline = online === false;
-  const isBenchOnly = offer.isSettled && offer.offered.length === 0 && offer.refused.length === 0;
+  // Every account may list calibrations, so a refusal here is calibration not switched on for it.
+  const isSwitchedOff = error !== null && calibrationRefusal(error).kind === "forbidden";
+  const hasBenchOnly = offer.benchOnly.length > 0;
+  const hasNone = offer.offered.length === 0 && offer.refused.length === 0 && !hasBenchOnly;
 
   function leaveFor(path: Parameters<typeof router.push>[0]) {
     onClose();
@@ -111,15 +114,19 @@ export function CalibrateSensorSheet({ target, title, onClose }: CalibrateSensor
       return <Text className="text-muted-body text-[13px]">{t("action.offline")}</Text>;
     }
     if (error !== null) {
-      return <Text className="text-error text-[13px]">{t("sheet.loadFailed")}</Text>;
+      return (
+        <Text className="text-error text-[13px]">
+          {t(isSwitchedOff ? "sheet.switchedOff" : "sheet.loadFailed")}
+        </Text>
+      );
     }
-    if (isLoading || !offer.isSettled) {
+    if (!offer.isSettled) {
       return (
         <ActivityIndicator color={themeColors.brand} accessibilityLabel={t("sheet.loading")} />
       );
     }
-    if (isBenchOnly) {
-      return <Text className="text-muted-body text-[13px]">{t("sheet.benchOnly")}</Text>;
+    if (hasNone) {
+      return <Text className="text-muted-body text-[13px]">{t("sheet.none")}</Text>;
     }
     return (
       <View className="gap-2">
@@ -130,6 +137,9 @@ export function CalibrateSensorSheet({ target, title, onClose }: CalibrateSensor
           </Text>
         ) : null}
         {offer.refused.map(renderRefused)}
+        {hasBenchOnly ? (
+          <Text className="text-muted-body mt-1 text-[12px]">{t("sheet.benchOnly")}</Text>
+        ) : null}
       </View>
     );
   }

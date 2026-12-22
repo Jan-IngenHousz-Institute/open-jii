@@ -11,7 +11,9 @@
     "hint": "Kies een kalibratie. De telefoon gebruikt de vrijgegeven versie die past bij de firmware die deze sensor meldt.",
     "loading": "Kalibraties laden…",
     "loadFailed": "De kalibraties konden niet worden geladen. Controleer je verbinding en probeer het opnieuw.",
-    "benchOnly": "De kalibraties van deze sensor hebben een bankinstrument nodig, dus ze lopen op de webbank.",
+    "switchedOff": "Kalibratie is nog niet ingeschakeld voor je account.",
+    "none": "Voor deze sensor is nog geen kalibratie vrijgegeven.",
+    "benchOnly": "Kalibraties die een bankinstrument aansturen, lopen op de webbank.",
     "version": "Versie {{version}}",
     "refusedHeading": "Niet beschikbaar voor deze sensor",
     "history": "Kalibratiegeschiedenis"

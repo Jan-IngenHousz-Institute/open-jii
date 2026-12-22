@@ -25,6 +25,8 @@ export interface CalibrationOffer {
   offered: OfferedCalibration[];
   /** Refused before any run starts, such as for firmware outside every released range. */
   refused: RefusedCalibration[];
+  /** Released and fitting, and left to the web bench since they drive a bench instrument. */
+  benchOnly: CalibrationDefinitionSummary[];
   /** Every calibration has its answer, so an empty offer means the phone has none to run. */
   isSettled: boolean;
 }
@@ -36,14 +38,20 @@ export function needsNoBench(procedure: CaptureProcedure): boolean {
 
 /**
  * The released calibrations of the family the operator can open, as the list route answers
- * them, kept when the version fitting the sensor's firmware needs no bench instrument.
+ * them, kept when the version fitting the sensor's firmware needs no bench instrument. Until
+ * the list route answers, nothing is settled.
  */
 export function calibrationOffer(
-  definitions: readonly CalibrationDefinitionSummary[],
+  definitions: readonly CalibrationDefinitionSummary[] | undefined,
   answers: ReadonlyMap<string, VersionAnswer>,
 ): CalibrationOffer {
   const offered: OfferedCalibration[] = [];
   const refused: RefusedCalibration[] = [];
+  const benchOnly: CalibrationDefinitionSummary[] = [];
+  if (definitions === undefined) {
+    return { offered, refused, benchOnly, isSettled: false };
+  }
+
   let isSettled = true;
 
   for (const definition of definitions) {
@@ -61,8 +69,10 @@ export function calibrationOffer(
 
     if (needsNoBench(answer.version.captureProcedure)) {
       offered.push({ definition, version: answer.version });
+    } else {
+      benchOnly.push(definition);
     }
   }
 
-  return { offered, refused, isSettled };
+  return { offered, refused, benchOnly, isSettled };
 }

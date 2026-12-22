@@ -11,7 +11,9 @@
     "hint": "Pick a calibration. The phone runs its released version that fits the firmware this sensor reports.",
     "loading": "Loading calibrations…",
     "loadFailed": "The calibrations could not be loaded. Check your connection and try again.",
-    "benchOnly": "This sensor's calibrations need a bench instrument, so they run on the web bench.",
+    "switchedOff": "Calibration is not switched on for your account yet.",
+    "none": "No calibration is released for this sensor yet.",
+    "benchOnly": "Calibrations that drive a bench instrument run on the web bench.",
     "version": "Version {{version}}",
     "refusedHeading": "Not available for this sensor",
     "history": "Calibration history"

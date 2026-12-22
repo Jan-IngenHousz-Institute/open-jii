@@ -48,9 +48,5 @@ export function useCalibrationOffer(
     }),
   );
 
-  return {
-    offer: calibrationOffer(definitions.data ?? [], answers),
-    isLoading: definitions.isLoading,
-    error: definitions.error,
-  };
+  return { offer: calibrationOffer(definitions.data, answers), error: definitions.error };
 }
