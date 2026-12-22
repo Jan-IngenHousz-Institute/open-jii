@@ -8,6 +8,7 @@ import type { FlashProgress } from "@repo/iot";
 import { Button } from "@repo/ui/components/button";
 import { Progress } from "@repo/ui/components/progress";
 
+import { FirmwareAmbyteReport } from "./firmware-ambyte-report";
 import { FirmwareFlashFailure } from "./firmware-flash-failure";
 
 interface FirmwareFlashStatusProps {
@@ -16,6 +17,7 @@ interface FirmwareFlashStatusProps {
 }
 
 type RunningState = Extract<BenchFlashState, { kind: "running" }>;
+type DoneState = Extract<BenchFlashState, { kind: "done" }>;
 type ReadingState = Extract<BenchFlashState, { kind: "readingUnit" }>;
 
 export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatusProps) {
@@ -76,6 +78,27 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
     return isPortLost ? renderPortLost(text) : renderStep(text);
   }
 
+  function doneText(done: DoneState) {
+    if (done.unit === undefined) {
+      return t("iot.devices.firmware.flash.done", { version: done.version });
+    }
+    return done.written === "settings"
+      ? t("iot.devices.firmware.flash.ambyte.settingsDone", { version: done.version })
+      : t("iot.devices.firmware.flash.ambyte.done", { version: done.version });
+  }
+
+  function renderDone(done: DoneState) {
+    return (
+      <div className="space-y-3">
+        <p role="status" className="flex items-center gap-2 text-sm">
+          <CheckCircle2 className="text-status-active-foreground size-4" aria-hidden />
+          {doneText(done)}
+        </p>
+        {done.unit !== undefined && <FirmwareAmbyteReport unit={done.unit} />}
+      </div>
+    );
+  }
+
   switch (state.kind) {
     case "idle":
     case "ready":
@@ -87,12 +110,7 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
     case "running":
       return renderRunning(state);
     case "done":
-      return (
-        <p role="status" className="flex items-center gap-2 text-sm">
-          <CheckCircle2 className="text-status-active-foreground size-4" aria-hidden />
-          {t("iot.devices.firmware.flash.done", { version: state.version })}
-        </p>
-      );
+      return renderDone(state);
     case "failed":
       return (
         <div role="alert">

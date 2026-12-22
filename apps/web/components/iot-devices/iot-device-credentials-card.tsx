@@ -8,10 +8,11 @@ import { KeyRound, Loader2, RefreshCw, ShieldOff } from "lucide-react";
 import { useState } from "react";
 
 import type {
-  IotDeviceWithConnectivity,
+  IotDeviceDetail,
   IssueIotCredentialsResponse,
 } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
+import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 import { CopyButton } from "@repo/ui/components/copy-button";
 import { toast } from "@repo/ui/hooks/use-toast";
@@ -19,7 +20,7 @@ import { toast } from "@repo/ui/hooks/use-toast";
 import { CredentialConfirmDialog } from "./credential-confirm-dialog";
 import { IotCredentialsDialog } from "./iot-credentials-dialog";
 
-export function IotDeviceCredentialsCard({ device }: { device: IotDeviceWithConnectivity }) {
+export function IotDeviceCredentialsCard({ device }: { device: IotDeviceDetail }) {
   const { t } = useTranslation("iot");
   const [issued, setIssued] = useState<IssueIotCredentialsResponse | null>(null);
   const [confirmingRotate, setConfirmingRotate] = useState(false);
@@ -61,6 +62,13 @@ export function IotDeviceCredentialsCard({ device }: { device: IotDeviceWithConn
 
   return (
     <SettingsCard title={t("iot.devices.detail.credentials.title")} contentClassName="space-y-4">
+      {device.credentialsNotOnUnit && (
+        <Alert>
+          <AlertTitle>{t("iot.devices.credentials.notOnUnit")}</AlertTitle>
+          <AlertDescription>{t("iot.devices.credentials.notOnUnitHint")}</AlertDescription>
+        </Alert>
+      )}
+
       {device.status === "retired" && (
         <p className="text-muted-foreground text-sm">
           {t("iot.devices.credentials.retiredDescription")}

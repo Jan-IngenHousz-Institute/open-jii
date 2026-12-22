@@ -5,11 +5,15 @@ import type {
   FirmwareRelease,
 } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { DeviceFirmwareVersion } from "@repo/api/domains/iot/iot.schema";
+import { AmbyteFlashBundle } from "@repo/iot";
 
 /** The families flashed at a bench so far; each other family switches on with its releases. */
-export const BENCH_FLASH_FAMILIES = ["ambit"] as const;
+export const BENCH_FLASH_FAMILIES = ["ambit", "ambyte"] as const;
 
 export type BenchFlashFamily = (typeof BENCH_FLASH_FAMILIES)[number];
+
+export const isBenchFlashFamily = (value: string): value is BenchFlashFamily =>
+  BENCH_FLASH_FAMILIES.some((family) => family === value);
 
 /**
  * Whether JII builds and publishes firmware for this device family. Reads the
@@ -67,18 +71,34 @@ export function isFlashableAmbitRelease(release: FirmwareRelease): boolean {
 }
 
 /**
+ * An Ambyte release a bench can flash: its tag is a version number and it carries the firmware's
+ * flash bundle. Schedule and tooling releases share the repository.
+ */
+export function isFlashableAmbyteRelease(release: FirmwareRelease): boolean {
+  return (
+    RELEASE_TAG.test(release.version) &&
+    release.assets.some((asset) => AmbyteFlashBundle.isBundleAsset(asset.name))
+  );
+}
+
+export function isFlashableRelease(family: BenchFlashFamily, release: FirmwareRelease): boolean {
+  return family === "ambyte" ? isFlashableAmbyteRelease(release) : isFlashableAmbitRelease(release);
+}
+
+/**
  * How a release relates to the firmware the unit runs. An Ambit's manifest names no
  * storage-compatible fallback, so a release older than the running one is refused.
  */
 export type FlashChoice = "update" | "reflash" | "older";
 
-const bareVersion = (value: string) => value.trim().replace(/^v/i, "");
+/** A version or tag without the leading `v` a tag carries and a build may not. */
+export const bareFirmwareVersion = (value: string) => value.trim().replace(/^v/i, "");
 
 export function flashChoice(releaseTag: string, running: string | null): FlashChoice {
   const order =
     running === null
       ? null
-      : compareFirmwareVersions(bareVersion(releaseTag), bareVersion(running));
+      : compareFirmwareVersions(bareFirmwareVersion(releaseTag), bareFirmwareVersion(running));
 
   if (order === null || order > 0) {
     return "update";
@@ -91,5 +111,7 @@ export function newerFirmwareVersion(a: string | null, b: string | null): string
   if (a === null || b === null) {
     return a ?? b;
   }
-  return (compareFirmwareVersions(bareVersion(a), bareVersion(b)) ?? 0) >= 0 ? a : b;
+  return (compareFirmwareVersions(bareFirmwareVersion(a), bareFirmwareVersion(b)) ?? 0) >= 0
+    ? a
+    : b;
 }

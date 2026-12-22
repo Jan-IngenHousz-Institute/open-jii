@@ -17,7 +17,15 @@ const FLASH_ID = "22222222-2222-4222-8222-222222222222";
 const SERIAL = "94A9901C2B3D";
 
 const unit = vi.hoisted(() => {
-  const state: { mac: string; version?: string; memory: Map<number, Uint8Array> } = {
+  const state: {
+    chip: string;
+    mac: string;
+    version?: string;
+    /** The thing name an Ambyte's `identity` names, absent for an Ambit. */
+    thingName?: string;
+    memory: Map<number, Uint8Array>;
+  } = {
+    chip: "ESP32-C3",
     mac: "94:a9:90:1c:2b:3d",
     version: "1.3.0",
     memory: new Map(),
@@ -29,7 +37,7 @@ const unit = vi.hoisted(() => {
 vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
   EsptoolBootloader: class {
     connect(): Promise<BootloaderUnit> {
-      return Promise.resolve({ chip: "ESP32-C3", mac: unit.mac });
+      return Promise.resolve({ chip: unit.chip, mac: unit.mac });
     }
     regionMd5(offset: number, size: number) {
       const region = new Uint8Array(size).fill(0xff);
@@ -40,7 +48,8 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
       for (const image of plan.images) {
         unit.memory.set(image.offset, image.data);
       }
-      unit.version = "1.4.0";
+      const isRelease = plan.images.some((image) => image.offset === 0);
+      unit.version = isRelease ? "1.4.0" : unit.version;
       return Promise.resolve();
     }
     leave() {
@@ -56,7 +65,15 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
 vi.mock("./web-serial-access", () => ({
   WebSerialAccess: class {
     read() {
-      return Promise.resolve({ version: unit.version, printed: "" });
+      const identity = unit.thingName && {
+        mac: unit.mac,
+        thingName: unit.thingName,
+        firmware: unit.version ?? null,
+        contract: 1,
+        schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
+        capabilities: ["identity", "rtc"],
+      };
+      return Promise.resolve({ version: unit.version, printed: "", identity });
     }
     grantedPorts() {
       return Promise.resolve([]);
@@ -66,6 +83,15 @@ vi.mock("./web-serial-access", () => ({
     }
     now() {
       return Date.now();
+    }
+  },
+}));
+
+/** The restarted Ambyte's console, which takes the clock. */
+vi.mock("./serial-ambyte-clock", () => ({
+  SerialAmbyteClock: class {
+    set(epochSeconds: number) {
+      return Promise.resolve({ epochSeconds, utc: "2026-12-22 20:00:00" });
     }
   },
 }));
@@ -155,6 +181,8 @@ afterAll(() => {
 });
 
 beforeEach(() => {
+  unit.chip = "ESP32-C3";
+  unit.thingName = undefined;
   unit.mac = "94:a9:90:1c:2b:3d";
   unit.version = "1.3.0";
   unit.memory.clear();
@@ -171,7 +199,7 @@ describe("useBenchFlash", () => {
     const record = serveRecord();
     stubSerial(() => Promise.resolve(port));
     const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
     );
 
     await act(() => result.current.connect());
@@ -185,7 +213,7 @@ describe("useBenchFlash", () => {
     unit.version = undefined;
     stubSerial(() => Promise.resolve(port));
     const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
     );
 
     await act(() => result.current.connect());
@@ -198,7 +226,7 @@ describe("useBenchFlash", () => {
     const record = serveRecord();
     stubSerial(() => Promise.reject(new Error("No port selected by the user.")));
     const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
     );
 
     await act(() => result.current.connect());
@@ -214,14 +242,14 @@ describe("useBenchFlash", () => {
     const requestPort = vi.fn(() => Promise.resolve(port));
     stubSerial(requestPort);
     const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
     );
 
     await act(() => result.current.connect());
     await act(() => result.current.flash(port, createFirmwareRelease({ version: "v1.4.0-rc.3" })));
 
     expect(requestPort).toHaveBeenCalledTimes(1);
-    expect(result.current.state).toEqual({ kind: "done", version: "1.4.0" });
+    expect(result.current.state).toEqual({ kind: "done", version: "1.4.0", written: "release" });
     expect(record.start.body).toEqual({ tag: "v1.4.0-rc.3", version: "1.4.0" });
     expect(record.finish.params).toMatchObject({ deviceId: DEVICE_ID, flashId: FLASH_ID });
     expect(record.finish.body).toEqual({ outcome: "succeeded" });
@@ -241,7 +269,7 @@ describe("useBenchFlash", () => {
     stubSerial(requestPort);
     const handed = { port, grantedBefore: [port] };
     const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }, handed),
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }, handed),
     );
 
     expect(result.current.state).toEqual({ kind: "readingUnit" });
@@ -251,7 +279,7 @@ describe("useBenchFlash", () => {
 
     await act(() => result.current.flash(port, createFirmwareRelease({ version: "v1.4.0" })));
 
-    expect(result.current.state).toEqual({ kind: "done", version: "1.4.0" });
+    expect(result.current.state).toEqual({ kind: "done", version: "1.4.0", written: "release" });
     expect(record.finish.params).toMatchObject({ deviceId: DEVICE_ID });
     expect(requestPort).not.toHaveBeenCalled();
   });
@@ -261,7 +289,7 @@ describe("useBenchFlash", () => {
     const record = serveRecord();
     unit.mac = "94:a9:90:1c:2b:3e";
     const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
     );
 
     await act(() => result.current.flash(port, createFirmwareRelease()));
@@ -284,7 +312,7 @@ describe("useBenchFlash", () => {
     server.mount(contract.iot.downloadIotFirmwareAsset, { status: 404 });
     const record = serveRecord();
     const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
     );
 
     await act(() => result.current.flash(port, createFirmwareRelease()));
@@ -297,12 +325,56 @@ describe("useBenchFlash", () => {
     await serveRelease();
     server.mount(contract.iot.startDeviceFlash, { status: 403 });
     const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }),
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
     );
 
     await act(() => result.current.flash(port, createFirmwareRelease()));
 
     expect(result.current.state).toEqual({ kind: "notStarted", reason: "recordRefused" });
     expect(unit.memory.has(0x0)).toBe(false);
+  });
+
+  it("writes an Ambyte's settings image alone over the release it runs, finishing only the credentials row", async () => {
+    unit.chip = "ESP32-S3";
+    unit.version = "2.2.0";
+    unit.thingName = "ambyte_bench_1";
+    const assets = await serveRelease();
+    const record = serveRecord();
+    const credentials = {
+      start: vi.fn(() => Promise.resolve()),
+      finish: vi.fn(() => Promise.resolve()),
+    };
+    const held = {
+      thingName: "ambyte_bench_1",
+      experimentId: "55555555-5555-4555-8555-555555555555",
+      networkCount: 1,
+      image: { name: "settings", offset: 0x9000, data: new Uint8Array([0x4e, 0x56, 0x53]) },
+    };
+    stubSerial(() => Promise.resolve(port));
+    const { result } = renderHook(() =>
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambyte" }),
+    );
+
+    await act(() => result.current.connect());
+    await act(() => result.current.writeSettings(port, "2.2.0", { held, record: credentials }));
+
+    expect(result.current.state).toEqual({
+      kind: "done",
+      version: "2.2.0",
+      written: "settings",
+      unit: {
+        firmware: "2.2.0",
+        schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
+        clock: { outcome: "set", utc: "2026-12-22 20:00:00" },
+        connection: "notChecked",
+      },
+    });
+    expect(Array.from(unit.memory.get(0x9000) ?? [])).toEqual([0x4e, 0x56, 0x53]);
+    expect(unit.memory.has(0x0)).toBe(false);
+    expect(credentials.finish).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "succeeded" }),
+    );
+    expect(record.start.called).toBe(false);
+    expect(assets.called).toBe(false);
   });
 });

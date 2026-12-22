@@ -5,6 +5,7 @@ import {
   flashChoice,
   hasManagedFirmware,
   isFlashableAmbitRelease,
+  isFlashableAmbyteRelease,
   isSameFirmwareVersion,
   newerFirmwareVersion,
 } from "./firmware-family";
@@ -33,6 +34,39 @@ describe("isSameFirmwareVersion", () => {
   it("keeps a dirty or in-between build distinct from the release", () => {
     expect(isSameFirmwareVersion("1.3.0-2-gabc123", "v1.3.0")).toBe(false);
     expect(isSameFirmwareVersion("1.2.0", "v1.3.0")).toBe(false);
+  });
+});
+
+describe("isFlashableAmbyteRelease", () => {
+  const assets = (...names: string[]) =>
+    names.map((name) => ({
+      name,
+      sizeBytes: 1024,
+      downloadUrl: `https://github.com/org/ambyte/releases/download/v2.9.0/${name}`,
+    }));
+
+  it("takes a version-tagged release that carries the flash bundle", () => {
+    expect(
+      isFlashableAmbyteRelease(
+        createFirmwareRelease({
+          version: "v2.9.0",
+          assets: assets("firmware.bin", "ambyte-iot-v2.9.0.zip"),
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("leaves out schedule releases and releases without the bundle", () => {
+    expect(
+      isFlashableAmbyteRelease(
+        createFirmwareRelease({ version: "schedule-v1.2.0", assets: assets("default.yaml") }),
+      ),
+    ).toBe(false);
+    expect(
+      isFlashableAmbyteRelease(
+        createFirmwareRelease({ version: "v2.9.0", assets: assets("firmware.bin") }),
+      ),
+    ).toBe(false);
   });
 });
 

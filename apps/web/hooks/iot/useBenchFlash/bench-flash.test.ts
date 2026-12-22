@@ -2,11 +2,23 @@ import { FakeAmbitBootloader } from "@/test/fake-ambit-bootloader";
 import { describe, expect, it } from "vitest";
 
 import { zReportedDeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
-import { AmbitManifest, FLASH_FAMILY_SPECS } from "@repo/iot";
+import type { FlashImage } from "@repo/iot";
+import { AmbitManifest, AmbyteFlashBundle, FLASH_FAMILY_SPECS } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
+import type { AmbyteUnitReport } from "./ambyte-unit-check";
 import { BenchFlash, RESTART_WAIT_SECONDS } from "./bench-flash";
-import type { BenchFlashResult, BenchFlashStage, RestartReport, UnitRestart } from "./bench-flash";
+import type {
+  BenchFlashFailure,
+  BenchFlashRecord,
+  BenchFlashRelease,
+  BenchFlashResult,
+  BenchFlashStage,
+  KeptRelease,
+  RestartReport,
+  UnitCheck,
+  UnitRestart,
+} from "./bench-flash";
 import { SerialUnitRestart } from "./serial-unit-restart";
 
 const DEVICE_SERIAL = "94A9901C2B3D";
@@ -76,17 +88,19 @@ async function flashOnce({
       },
     },
     bootloader: unit,
-    record: {
-      start: () => {
-        record.push("start");
-        return Promise.resolve();
+    records: [
+      {
+        start: () => {
+          record.push("start");
+          return Promise.resolve();
+        },
+        finish: (outcome) => {
+          record.push("finish");
+          finished.push(outcome);
+          return Promise.resolve();
+        },
       },
-      finish: (outcome) => {
-        record.push("finish");
-        finished.push(outcome);
-        return Promise.resolve();
-      },
-    },
+    ],
     restart: restart ?? {
       awaitReport: (deadline) => {
         deadlines.push(deadline);
@@ -310,5 +324,148 @@ describe("BenchFlash", () => {
     const { result } = await flashOnce({ report: { printed: "  " } });
 
     expect(failureOf(result)).not.toHaveProperty("deviceMessage");
+  });
+});
+
+/** A tiny Ambyte bundle at the firmware's partition offsets; the bundle names no digests. */
+const AMBYTE_FILES: Record<string, { offset: string; data: Uint8Array<ArrayBuffer> }> = {
+  "bootloader/bootloader.bin": { offset: "0x0", data: image(0xe9, 0x05, 0x02, 0x2f) },
+  "partition_table/partition-table.bin": { offset: "0x8000", data: image(0xaa, 0x50, 0x03) },
+  "ota_data_initial.bin": { offset: "0xf000", data: image(0xff, 0xff, 0xff, 0xff) },
+  "ambyte-iot.bin": { offset: "0x20000", data: image(0xe9, 0x06, 0x02, 0x30, 0x13) },
+};
+
+const AMBYTE_TABLE = image(0xaa, 0x50, 0x03);
+const AMBYTE_MAC = "94:a9:90:1c:2b:3d";
+
+const SETTINGS: FlashImage = { name: "settings", offset: 0x9000, data: image(0x4e, 0x56, 0x53) };
+
+function ambyteRelease(): BenchFlashRelease {
+  const flashFiles = Object.fromEntries(
+    Object.entries(AMBYTE_FILES).map(([file, { offset }]) => [offset, file]),
+  );
+
+  return {
+    manifest: AmbyteFlashBundle.parse({ flash_files: flashFiles }, "2.3.0"),
+    download: (file) => {
+      const entry = new Map(Object.entries(AMBYTE_FILES)).get(file);
+      return entry === undefined
+        ? Promise.reject(new Error("missing"))
+        : Promise.resolve(entry.data);
+    },
+  };
+}
+
+function rowOf(name: string, log: string[]): BenchFlashRecord {
+  return {
+    start: () => {
+      log.push(`${name} start`);
+      return Promise.resolve();
+    },
+    finish: (result) => {
+      log.push(`${name} ${result.outcome}`);
+      return Promise.resolve();
+    },
+  };
+}
+
+interface AmbyteSession {
+  release?: BenchFlashRelease | KeptRelease;
+  report?: RestartReport;
+  check?: UnitCheck;
+}
+
+async function flashAmbyte({
+  release = ambyteRelease(),
+  report = { version: "2.3.0", printed: "" },
+  check,
+}: AmbyteSession = {}) {
+  const unit = new FakeAmbitBootloader(AMBYTE_TABLE);
+  unit.unit = { chip: "ESP32-S3", mac: AMBYTE_MAC };
+  const rows: string[] = [];
+
+  const result = await new BenchFlash({
+    spec: FLASH_FAMILY_SPECS.ambyte,
+    deviceSerial: DEVICE_SERIAL,
+    release,
+    settings: SETTINGS,
+    bootloader: unit,
+    records: [rowOf("credentials", rows), rowOf("flash", rows)],
+    restart: { awaitReport: () => Promise.resolve(report) },
+    check,
+    onStage: () => undefined,
+    onProgress: () => undefined,
+    now: () => 1_000,
+  }).run();
+
+  return { result, rows, unit };
+}
+
+describe("BenchFlash for an Ambyte", () => {
+  it("writes the release and the settings image in one session, and finishes every row", async () => {
+    const { result, rows, unit } = await flashAmbyte();
+
+    expect(result).toEqual({ outcome: "succeeded" });
+    expect(unit.calls).toContain("write 0,8000,9000,f000,20000");
+    expect(unit.memory.get(0x9000)).toEqual(SETTINGS.data);
+    expect(rows).toEqual([
+      "credentials start",
+      "flash start",
+      "credentials succeeded",
+      "flash succeeded",
+    ]);
+  });
+
+  it("writes the settings image alone over the running release, without its partition table", async () => {
+    const { result, unit } = await flashAmbyte({
+      release: { keeps: "2.2.0" },
+      report: { version: "2.2.0", printed: "" },
+    });
+
+    expect(result).toEqual({ outcome: "succeeded" });
+    expect(unit.calls).toEqual(["connect", "write 9000", "md5 9000", "leave", "close"]);
+  });
+
+  it("fails a settings write when the unit comes back on another release", async () => {
+    const { result } = await flashAmbyte({
+      release: { keeps: "2.2.0" },
+      report: { version: "2.3.0", printed: "" },
+    });
+
+    expect(failureOf(result)).toEqual({
+      step: "restart",
+      code: "RESTART_VERSION_MISMATCH",
+      values: { expected: "2.2.0", reported: "2.3.0" },
+    });
+  });
+
+  it("fails every row with the unit check's failure, and succeeds them with what it reported", async () => {
+    const failure: BenchFlashFailure = {
+      step: "check_identity",
+      code: "THING_NAME_MISMATCH",
+      values: { expected: "ambyte-A", reported: "ambyte-B" },
+    };
+    const unitReport: AmbyteUnitReport = {
+      firmware: "2.3.0",
+      schedule: { source: null, sha256: null, workbookVersionId: null, scriptVersion: null },
+      clock: { outcome: "unknown" },
+      connection: "notChecked",
+    };
+
+    const failed = await flashAmbyte({
+      check: { run: () => Promise.resolve({ outcome: "failed", failure }) },
+    });
+    const passed = await flashAmbyte({
+      check: { run: () => Promise.resolve({ outcome: "passed", unit: unitReport }) },
+    });
+
+    expect(failed.result).toEqual({ outcome: "failed", failure });
+    expect(failed.rows).toEqual([
+      "credentials start",
+      "flash start",
+      "credentials failed",
+      "flash failed",
+    ]);
+    expect(passed.result).toEqual({ outcome: "succeeded", unit: unitReport });
   });
 });

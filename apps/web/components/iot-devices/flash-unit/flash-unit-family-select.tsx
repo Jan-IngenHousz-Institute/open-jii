@@ -1,6 +1,6 @@
 "use client";
 
-import { BENCH_FLASH_FAMILIES } from "@/util/firmware-family";
+import { BENCH_FLASH_FAMILIES, isBenchFlashFamily } from "@/util/firmware-family";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 
@@ -17,9 +17,6 @@ interface FlashUnitFamilySelectProps {
   value: BenchFlashFamily;
   onChange: (family: BenchFlashFamily) => void;
 }
-
-const isBenchFlashFamily = (value: string): value is BenchFlashFamily =>
-  BENCH_FLASH_FAMILIES.some((family) => family === value);
 
 /** Families can share a chip, so the operator names the family rather than the unit telling it. */
 export function FlashUnitFamilySelect({ value, onChange }: FlashUnitFamilySelectProps) {

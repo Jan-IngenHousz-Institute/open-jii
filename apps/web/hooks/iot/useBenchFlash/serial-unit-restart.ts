@@ -31,6 +31,7 @@ const BOOT_WAIT_MS = 2000;
  */
 export class SerialUnitRestart implements UnitRestart {
   private offered: SerialPort | undefined;
+  private answered: SerialPort | undefined;
 
   constructor(
     private readonly port: SerialPort,
@@ -46,6 +47,11 @@ export class SerialUnitRestart implements UnitRestart {
     access: SerialAccess,
   ): Promise<SerialUnitRestart> {
     return new SerialUnitRestart(port, await access.grantedPorts(), onRoute, access);
+  }
+
+  /** The port the unit last named its firmware on, for a check that talks to it again. */
+  get answeredOn(): SerialPort | undefined {
+    return this.answered;
   }
 
   /** The port a person chose again after neither route found it. */
@@ -74,6 +80,7 @@ export class SerialUnitRestart implements UnitRestart {
         this.onRoute(answer.route);
 
         if (answer.reply.version !== undefined) {
+          this.answered = answer.port;
           return { port: answer.port, reply: answer.reply };
         }
 
