@@ -306,24 +306,36 @@ describe("CartesianRenderer", () => {
       expect(renderedProps().data[0].mode).toBe("lines+markers");
     });
 
-    it("reduces an ordinary log line in data units and keeps its revision on a scale edit", () => {
-      const chart = (xAxisType: "log" | "linear") => (
-        <CartesianRenderer
-          visualization={buildViz({ id: "ordinary", config: { xAxisType } })}
-          experimentId="exp-1"
-          data={rows.slice(1)}
-          defaultTraceType="line"
-        />
-      );
-      const { rerender } = render(chart("log"));
-      act(() => renderedProps().onRelayout?.({ "xaxis.range": [2, 3] }));
-      expect(renderedProps().data[0].x).toHaveLength(903);
-      expect(renderedProps().data[0].x[0]).toBe(99);
-      const revision = renderedProps().uirevision;
-      rerender(chart("linear"));
-      expect(renderedProps().uirevision).toBe(revision);
-      expect(renderedProps().data[0].x).toEqual([1, 2, 3, 4]);
-    });
+    it.each([
+      { from: "log", to: "linear", zoom: [2, 3], drawn: 903 },
+      { from: "linear", to: "log", zoom: [100, 1000], drawn: 903 },
+    ] as const)(
+      "drops an ordinary line's zoom only when its scale goes from $from to $to",
+      ({ from, to, zoom, drawn }) => {
+        const chart = (xAxisType: "log" | "linear", xAxisTitle?: string) => (
+          <CartesianRenderer
+            visualization={buildViz({ id: "ordinary", config: { xAxisType, xAxisTitle } })}
+            experimentId="exp-1"
+            data={rows.slice(1)}
+            defaultTraceType="line"
+          />
+        );
+        const { rerender } = render(chart(from));
+        const whole = renderedProps().data[0].x;
+        act(() => renderedProps().onRelayout?.({ "xaxis.range": zoom }));
+        const zoomed = renderedProps();
+        expect(zoomed.data[0].x).toHaveLength(drawn);
+        expect(zoomed.data[0].x[0]).toBe(99);
+
+        rerender(chart(from, "Time"));
+        expect(renderedProps().uirevision).toBe(zoomed.uirevision);
+        expect(renderedProps().data[0].x).toEqual(zoomed.data[0].x);
+
+        rerender(chart(to, "Time"));
+        expect(renderedProps().uirevision).not.toBe(zoomed.uirevision);
+        expect(renderedProps().data[0].x).toEqual(whole);
+      },
+    );
 
     it("redraws the zoomed range at full detail", () => {
       renderLongLine();
@@ -1315,6 +1327,38 @@ describe("resolved reading scale", () => {
       );
     },
   );
+
+  it.each([
+    ["line", "9"],
+    ["line", "09"],
+    ["scatter", "9"],
+    ["scatter", "09"],
+  ] as const)("draws a %s of text timestamps with hour %s on the Date axis", async (type, hour) => {
+    server.mount(contract.experiments.getExperimentTableColumns, {
+      body: { columns: [{ name: "time", type_name: "STRING", type_text: "STRING" }] },
+    });
+    const viz = buildViz({ config: { xAxisType: "date" } });
+    viz.dataConfig.dataSources.push(timed);
+    render(
+      <CartesianRenderer
+        visualization={viz}
+        experimentId="exp-1"
+        defaultTraceType={type}
+        data={[
+          { __openjii_reading_series: "", time: `2025-11-27 ${hour}:00:00`, load: 2 },
+          { __openjii_reading_series: "", time: `2025-11-27 ${hour}:02:00`, load: 5 },
+          point(start),
+        ]}
+      />,
+    );
+    await waitFor(() => expect(screen.queryByText("errors.loadingData")).toBeNull());
+    expect(renderedConfig().xAxisType).toBe("date");
+    expect(renderedProps().data.map((series) => series.x)).toEqual([
+      ["2025-11-27T09:00:00.000Z", "2025-11-27T09:02:00.000Z"],
+      ["2025-11-27T09:00:00.000Z"],
+    ]);
+    expect(screen.queryByText("workspace.charts.readingNeedsTimestamp")).not.toBeInTheDocument();
+  });
 
   it("resets zoom when the reading mode changes on the same UTC axis", async () => {
     const viz = buildViz();

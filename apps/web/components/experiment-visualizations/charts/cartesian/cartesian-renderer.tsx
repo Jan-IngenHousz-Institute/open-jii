@@ -112,10 +112,11 @@ export function CartesianRenderer({
   const useIndexForX = usesRowIndex(dataSources, xColumn);
   const xAxisType =
     readingAxis === "mixed" || useIndexForX ? "linear" : (readingAxis ?? chartConfig.xAxisType);
-  const baseRevision = `${visualization.id}:${xColumn ?? ""}`;
+  const baseRevision = `${visualization.id}:${xColumn ?? ""}:${xAxisType ?? ""}`;
   // Plotly and local reduction must discard the same zoom, including on a cached preview change.
+  // Log ranges are exponents, so a zoom never outlives a switch of the scale.
   const revision = lists
-    ? JSON.stringify([baseRevision, xAxisType, readingAxis, onlyTimedLists, useIndexForX])
+    ? JSON.stringify([baseRevision, readingAxis, onlyTimedLists, useIndexForX])
     : baseRevision;
   const { ranges, onRelayout } = useAxisRanges(chartConfig.facetSharedX !== false, revision);
 

@@ -11,7 +11,8 @@ export function normalizeTimestamp(time: string): string | null {
   if (!isoDay.startsWith(calendar)) return null;
   if (time.length === calendar.length) return isoDay;
 
-  const dateTime = time.replace(" ", "T");
+  // Text cells can carry a one-digit hour, which Plotly draws but Date does not parse.
+  const dateTime = time.replace(" ", "T").replace(/T(\d):/, "T0$1:");
   const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(dateTime);
   const instant = new Date(hasZone ? dateTime : `${dateTime}Z`);
   if (!Number.isFinite(instant.getTime())) return null;
