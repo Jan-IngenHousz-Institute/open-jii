@@ -11,7 +11,7 @@ import { Md5 } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import { BenchMemberFlasher } from "./bench-member-flasher";
-import type { GroupFlashMember, MemberFlashReport } from "./group-bench-flash-run";
+import type { GroupFlashMember, MemberFlashReport, MemberFlashed } from "./group-bench-flash-run";
 
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 const FLASH_ID = "22222222-2222-4222-8222-222222222222";
@@ -136,8 +136,11 @@ function fakePort(): SerialPort {
   };
 }
 
-/** The bench's serial ports: which ones answer, on a clock that moves only when the flasher waits. */
-function fakeAccess(answers: (port: SerialPort) => boolean): SerialAccess {
+/**
+ * The bench's serial ports: which ones answer, on a clock that moves only when the flasher waits.
+ * Each wait also waits for `held`, when given.
+ */
+function fakeAccess(answers: (port: SerialPort) => boolean, held?: Promise<void>): SerialAccess {
   let clock = 0;
 
   return {
@@ -148,7 +151,7 @@ function fakeAccess(answers: (port: SerialPort) => boolean): SerialAccess {
     grantedPorts: () => Promise.resolve([]),
     pause: (ms) => {
       clock += ms;
-      return Promise.resolve();
+      return held ?? Promise.resolve();
     },
     now: () => clock,
   };
@@ -164,6 +167,12 @@ function target(port: SerialPort): GroupFlashMember {
     release: V140,
     reported: "1.3.0",
   };
+}
+
+/** The flash's end, with where the unit went once the search for it ended. */
+async function settled(flashing: Promise<MemberFlashed>) {
+  const { end, unitReturn } = await flashing;
+  return { end, unitReturn: await unitReturn };
 }
 
 function reporter() {
@@ -211,10 +220,8 @@ describe("BenchMemberFlasher", () => {
     const port = fakePort();
     const { report, stages } = reporter();
 
-    const flashed = await new BenchMemberFlasher(fakeAccess(() => true)).flash(
-      target(port),
-      V140,
-      report,
+    const flashed = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, report),
     );
 
     expect(flashed).toEqual({
@@ -241,10 +248,8 @@ describe("BenchMemberFlasher", () => {
     const record = serveRecord();
     const port = fakePort();
 
-    const flashed = await new BenchMemberFlasher(fakeAccess(() => true)).flash(
-      target(port),
-      V140,
-      reporter().report,
+    const flashed = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, reporter().report),
     );
 
     expect(flashed.end).toMatchObject({
@@ -260,15 +265,45 @@ describe("BenchMemberFlasher", () => {
     expect(unit.writes).toBe(0);
   });
 
+  it("ends a refused flash before it has searched for the unit's port", async () => {
+    unit.mac = "94:a9:90:1c:2b:ff";
+    await serveRelease();
+    serveRecord();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const flashed = await new BenchMemberFlasher(fakeAccess(() => false, held)).flash(
+      target(fakePort()),
+      V140,
+      reporter().report,
+    );
+    let isSearched = false;
+    void flashed.unitReturn.then(() => {
+      isSearched = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(flashed.end).toMatchObject({ kind: "failed", reason: { code: "UNIT_MISMATCH" } });
+    expect(isSearched).toBe(false);
+
+    release();
+
+    expect(await flashed.unitReturn).toEqual({ kind: "lost" });
+  });
+
   it("records a unit unplugged mid-write as failed at the write, and hands back no port", async () => {
     unit.unplugsAtWrite = true;
     await serveRelease();
     const record = serveRecord();
 
-    const flashed = await new BenchMemberFlasher(fakeAccess(() => false)).flash(
-      target(fakePort()),
-      V140,
-      reporter().report,
+    const flashed = await settled(
+      new BenchMemberFlasher(fakeAccess(() => false)).flash(
+        target(fakePort()),
+        V140,
+        reporter().report,
+      ),
     );
 
     expect(flashed).toEqual({
@@ -297,7 +332,7 @@ describe("BenchMemberFlasher", () => {
       }
     };
 
-    const flashed = await flasher.flash(target(fakePort()), V140, report);
+    const flashed = await settled(flasher.flash(target(fakePort()), V140, report));
 
     expect(needsPerson).toContain(true);
     expect(flashed).toEqual({
@@ -313,10 +348,8 @@ describe("BenchMemberFlasher", () => {
     const record = serveRecord();
     const port = fakePort();
 
-    const flashed = await new BenchMemberFlasher(fakeAccess(() => true)).flash(
-      target(port),
-      V140,
-      reporter().report,
+    const flashed = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, reporter().report),
     );
 
     expect(flashed).toEqual({
@@ -335,10 +368,8 @@ describe("BenchMemberFlasher", () => {
     serveRecord(403);
     const port = fakePort();
 
-    const flashed = await new BenchMemberFlasher(fakeAccess(() => true)).flash(
-      target(port),
-      V140,
-      reporter().report,
+    const flashed = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, reporter().report),
     );
 
     expect(flashed).toEqual({
@@ -353,10 +384,12 @@ describe("BenchMemberFlasher", () => {
     const record = serveRecord();
     const { report, stages } = reporter();
 
-    const flashed = await new BenchMemberFlasher(fakeAccess(() => true)).flash(
-      { ...target(fakePort()), source: { kind: "mock", index: 1, family: "ambit" } },
-      V140,
-      report,
+    const flashed = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(
+        { ...target(fakePort()), source: { kind: "mock", index: 1, family: "ambit" } },
+        V140,
+        report,
+      ),
     );
 
     expect(flashed).toEqual({

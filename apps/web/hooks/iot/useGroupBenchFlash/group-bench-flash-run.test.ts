@@ -1,5 +1,5 @@
 import { createFirmwareRelease } from "@/test/factories";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { FirmwareFamily } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { SerialPort } from "@repo/iot/transport/web";
@@ -8,8 +8,8 @@ import { GroupBenchFlashRun } from "./group-bench-flash-run";
 import type {
   GroupFlashMember,
   GroupFlashRow,
-  MemberFlashEnd,
   MemberFlashReport,
+  MemberFlashed,
   MemberFlasher,
   UnitReturn,
 } from "./group-bench-flash-run";
@@ -47,9 +47,7 @@ function member(
   };
 }
 
-type Script = (
-  report: MemberFlashReport,
-) => Promise<{ end: MemberFlashEnd; unitReturn: UnitReturn }>;
+type Script = (report: MemberFlashReport) => Promise<MemberFlashed>;
 
 const succeeds =
   (port: SerialPort): Script =>
@@ -58,7 +56,7 @@ const succeeds =
     report.onStage("restarting");
     return Promise.resolve({
       end: { kind: "succeeded", version: "1.4.0" },
-      unitReturn: { kind: "port", port },
+      unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port }),
     });
   };
 
@@ -70,7 +68,7 @@ const fails: Script = (report) => {
       reason: { code: "UNIT_MISMATCH", values: { deviceSerial: "a", reportedSerial: "b" } },
       step: "check_unit",
     },
-    unitReturn: { kind: "port", port: fakePort() },
+    unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: fakePort() }),
   });
 };
 
@@ -82,7 +80,7 @@ const losesPort: Script = (report) => {
       reason: { code: "FLASH_WRITE_FAILED", values: {} },
       step: "write",
     },
-    unitReturn: { kind: "lost" },
+    unitReturn: Promise.resolve<UnitReturn>({ kind: "lost" }),
   });
 };
 
@@ -181,6 +179,44 @@ describe("GroupBenchFlashRun", () => {
       reason: { code: "FLASH_WRITE_FAILED" },
     });
     expect(run.last("m1")).toEqual({ kind: "succeeded", version: "1.4.0" });
+  });
+
+  it("ends a failed member's row before the search for its unit's port ends", async () => {
+    let found: (unitReturn: UnitReturn) => void = () => undefined;
+    const run = runOver([member("a1"), member("a2")], {
+      a1: (report) => {
+        report.onStage("connecting");
+        return Promise.resolve({
+          end: {
+            kind: "failed",
+            reason: { code: "UNIT_MISMATCH", values: { deviceSerial: "a", reportedSerial: "b" } },
+            step: "check_unit",
+          },
+          unitReturn: new Promise<UnitReturn>((resolve) => {
+            found = resolve;
+          }),
+        });
+      },
+      a2: succeeds(fakePort()),
+    });
+
+    const running = run.run.run();
+    await vi.waitFor(() => {
+      expect(run.last("a1")).toMatchObject({ kind: "failed", step: "check_unit" });
+    });
+
+    expect(run.events).toEqual(["close unit-a1", "flash a1 v1.4.0"]);
+    found({ kind: "port", port: fakePort() });
+    await running;
+
+    expect(run.events).toEqual([
+      "close unit-a1",
+      "flash a1 v1.4.0",
+      "reopen unit-a1 on port",
+      "close unit-a2",
+      "flash a2 v1.4.0",
+      "reopen unit-a2 on port",
+    ]);
   });
 
   it("shows each member running with the step it is at", async () => {
@@ -302,7 +338,7 @@ describe("GroupBenchFlashRun", () => {
         a1: () =>
           Promise.resolve({
             end: { kind: "succeeded", version: "v1.4.0" },
-            unitReturn: { kind: "source" },
+            unitReturn: Promise.resolve<UnitReturn>({ kind: "source" }),
           }),
       },
     );

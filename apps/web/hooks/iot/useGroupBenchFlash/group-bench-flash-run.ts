@@ -49,13 +49,19 @@ export interface MemberFlashReport {
   onNeedsPerson(needsPerson: boolean): void;
 }
 
+/** How a member's flash ended, and the search for its unit that may still be going on. */
+export interface MemberFlashed {
+  end: MemberFlashEnd;
+  unitReturn: Promise<UnitReturn>;
+}
+
 /** Flashes one member's unit on the port it was handed, recording its flash row. */
 export interface MemberFlasher {
   flash(
     member: GroupFlashMember,
     release: FirmwareRelease,
     report: MemberFlashReport,
-  ): Promise<{ end: MemberFlashEnd; unitReturn: UnitReturn }>;
+  ): Promise<MemberFlashed>;
   /** Hands the waiting restart check a port a person chose again. */
   offer(port: SerialPort): void;
 }
@@ -160,8 +166,9 @@ export class GroupBenchFlashRun {
           onRow(member.deviceId, { kind: "running", stage, needsPerson });
         },
       });
-      unitReturn = flashed.unitReturn;
+      // The row ends with the flash; the next member waits for the unit's port.
       onRow(member.deviceId, flashed.end);
+      unitReturn = await flashed.unitReturn;
     } finally {
       await this.handBack(member, unitReturn);
     }

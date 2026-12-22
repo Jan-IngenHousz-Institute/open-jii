@@ -17,6 +17,7 @@ import type {
   GroupFlashMember,
   MemberFlashEnd,
   MemberFlashReport,
+  MemberFlashed,
   MemberFlasher,
   UnitReturn,
 } from "./group-bench-flash-run";
@@ -33,11 +34,6 @@ const MOCK_STAGES: readonly BenchFlashStage[] = [
 ];
 
 const MOCK_STAGE_MS = 600;
-
-interface Flashed {
-  end: MemberFlashEnd;
-  unitReturn: UnitReturn;
-}
 
 function endOf(result: BenchFlashResult, version: string): MemberFlashEnd {
   if (result.outcome === "succeeded") {
@@ -66,7 +62,7 @@ export class BenchMemberFlasher implements MemberFlasher {
     member: GroupFlashMember,
     release: FirmwareRelease,
     report: MemberFlashReport,
-  ): Promise<Flashed> {
+  ): Promise<MemberFlashed> {
     switch (member.source.kind) {
       case "serial":
         return this.flashPort(member, member.source.port, release, report);
@@ -76,7 +72,7 @@ export class BenchMemberFlasher implements MemberFlasher {
         // No ROM bootloader answers over Bluetooth, so nothing is started.
         return Promise.resolve({
           end: { kind: "failed", reason: { code: "BOOTLOADER_NO_ANSWER", values: {} } },
-          unitReturn: { kind: "source" },
+          unitReturn: Promise.resolve({ kind: "source" }),
         });
     }
   }
@@ -86,7 +82,7 @@ export class BenchMemberFlasher implements MemberFlasher {
     port: SerialPort,
     release: FirmwareRelease,
     report: MemberFlashReport,
-  ): Promise<Flashed> {
+  ): Promise<MemberFlashed> {
     report.onStage("downloading");
 
     const loaded = await readRelease(release.version).catch(() => undefined);
@@ -97,7 +93,7 @@ export class BenchMemberFlasher implements MemberFlasher {
           reason: { code: "RELEASE_DOWNLOAD_FAILED", values: { file: AMBIT_MANIFEST_ASSET } },
           step: "download",
         },
-        unitReturn: { kind: "port", port },
+        unitReturn: Promise.resolve({ kind: "port", port }),
       };
     }
 
@@ -155,7 +151,7 @@ export class BenchMemberFlasher implements MemberFlasher {
     }
 
     const isUntouched = !flow.isStarted || (end.kind === "failed" && end.step === "download");
-    return { end, unitReturn: await this.unitReturn(port, restart, end, isUntouched) };
+    return { end, unitReturn: this.unitReturn(port, restart, end, isUntouched) };
   }
 
   /** The port the unit answered on after the flash, searched again only when nothing has yet. */
@@ -182,12 +178,18 @@ export class BenchMemberFlasher implements MemberFlasher {
     return answer === undefined ? { kind: "lost" } : { kind: "port", port: answer.port };
   }
 
-  private async simulate(release: FirmwareRelease, report: MemberFlashReport): Promise<Flashed> {
+  private async simulate(
+    release: FirmwareRelease,
+    report: MemberFlashReport,
+  ): Promise<MemberFlashed> {
     for (const stage of MOCK_STAGES) {
       report.onStage(stage);
       await this.access.pause(MOCK_STAGE_MS);
     }
 
-    return { end: { kind: "succeeded", version: release.version }, unitReturn: { kind: "source" } };
+    return {
+      end: { kind: "succeeded", version: release.version },
+      unitReturn: Promise.resolve({ kind: "source" }),
+    };
   }
 }

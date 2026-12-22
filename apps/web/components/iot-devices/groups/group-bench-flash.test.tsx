@@ -1,6 +1,6 @@
 import type {
-  MemberFlashEnd,
   MemberFlashReport,
+  MemberFlashed,
   UnitReturn,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type { BenchUnit } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
@@ -31,12 +31,7 @@ import type { SerialPort } from "@repo/iot/transport/web";
 
 import { GroupBenchContent } from "./group-bench-content";
 
-interface Flashed {
-  end: MemberFlashEnd;
-  unitReturn: UnitReturn;
-}
-
-type Script = (report: MemberFlashReport) => Promise<Flashed>;
+type Script = (report: MemberFlashReport) => Promise<MemberFlashed>;
 
 const events = vi.hoisted(() => new Array<string>());
 
@@ -147,7 +142,7 @@ const succeeds: Script = (report) => {
   report.onStage("restarting");
   return Promise.resolve({
     end: { kind: "succeeded", version: "1.4.0" },
-    unitReturn: { kind: "port", port: fakePort() },
+    unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: fakePort() }),
   });
 };
 
@@ -162,7 +157,7 @@ const failsUnitCheck: Script = (report) => {
       },
       step: "check_unit",
     },
-    unitReturn: { kind: "port", port: fakePort() },
+    unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: fakePort() }),
   });
 };
 
@@ -170,7 +165,7 @@ const losesPort: Script = (report) => {
   report.onStage("writing");
   return Promise.resolve({
     end: { kind: "failed", reason: { code: "FLASH_WRITE_FAILED", values: {} }, step: "write" },
-    unitReturn: { kind: "lost" },
+    unitReturn: Promise.resolve<UnitReturn>({ kind: "lost" }),
   });
 };
 
@@ -553,7 +548,7 @@ describe("GroupBenchFlash", () => {
           flasher.onOffer = () => {
             resolve({
               end: { kind: "succeeded", version: "1.4.0" },
-              unitReturn: { kind: "port", port: chosen },
+              unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: chosen }),
             });
           };
         }),
