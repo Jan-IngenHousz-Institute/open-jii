@@ -171,6 +171,15 @@ describe("BenchFlash", () => {
     expect(unit.calls.some((call) => call.startsWith("write"))).toBe(false);
   });
 
+  it("flashes a blank unit, whose erased table region holds no settings to keep", async () => {
+    const bootloader = new FakeAmbitBootloader(new Uint8Array());
+
+    const { result, unit } = await flashOnce({ bootloader });
+
+    expect(result).toEqual({ outcome: "succeeded" });
+    expect(unit.calls).toContain("write 0,8000,e000,10000");
+  });
+
   it("refuses an image whose digest differs from the manifest before touching the unit", async () => {
     const files = {
       ...RELEASE_FILES,
