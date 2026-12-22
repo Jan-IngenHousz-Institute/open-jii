@@ -23,6 +23,7 @@ verify them against the code.
 | `packages/database`                                               | Postgres and ClickHouse schemas and migrations, Postgres seeding.   |
 | `packages/iot`                                                    | Device connectivity and payload handling.                           |
 | `packages/mcp`                                                    | Tool metadata for openJII assistants.                               |
+| `packages/theme`                                                  | Colours, fonts and radii, consumed from source.                     |
 | `packages/ui`                                                     | Shared components, consumed from source.                            |
 | `packages/cms`                                                    | Contentful client and generated types.                              |
 | `packages/i18n` · `packages/analytics` · `packages/transactional` | Translations · logging and product analytics · transactional email. |
@@ -159,8 +160,8 @@ decision actually needs recording. See `docs/agents/domain.md`.
 - Define API changes contracts-first in `packages/api`, then implement both sides against them.
 - `@repo/api`, `@repo/analytics`, and `@repo/mcp` are consumed from build output, so rebuild workspace packages
   after changing them. Analytics types point at `src/` while runtime code points at `dist/`, so the
-  IDE can look current while the running code is stale. `@repo/ui` is consumed from source and needs
-  no rebuild.
+  IDE can look current while the running code is stale. `@repo/ui` and `@repo/theme` are consumed
+  from source and need no rebuild.
 - No barrel files. Import from the owning module's explicit path.
 - Conventional commit subjects; keep each commit focused.
 - Comments are rare here. Explain constraints the code cannot express, nothing else.

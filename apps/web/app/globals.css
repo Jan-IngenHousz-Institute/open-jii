@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@repo/ui/styles/theme.css";
+@import "@repo/theme/theme.css";
 @config "../tailwind.config.ts";
 
 /* Leaflet CSS for map components */

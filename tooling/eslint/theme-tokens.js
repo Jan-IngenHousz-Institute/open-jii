@@ -3,7 +3,7 @@ import * as tseslint from "typescript-eslint";
 
 /**
  * Guard for the token-only theme contract: colour lives in the `:root`/`.dark`
- * blocks of `packages/ui/src/styles/theme.css`, and a class string that names one
+ * blocks of `packages/theme/src/theme.css`, and a class string that names one
  * directly escapes it.
  *
  * Matched against string literals and template chunks rather than parsed class
