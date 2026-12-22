@@ -154,6 +154,32 @@ describe("IotCalibrationRunRepository", () => {
     expect(listed.value.map((row) => row.definitionVersion)).toEqual([null]);
   });
 
+  it("keeps the sitting a run was recorded in, and none for a run outside one", async () => {
+    const sittingId = crypto.randomUUID();
+    const inSitting = await repository.create({
+      definitionId,
+      definitionVersionId,
+      deviceId,
+      requestedBy: userId,
+      inputSource: "bench_wizard",
+      status: "running",
+      sittingId,
+    });
+    assertSuccess(inSitting);
+    const alone = await createComputedRun();
+
+    const found = await repository.findById(inSitting.value.id);
+    const listed = await repository.listByDevice(deviceId);
+
+    assertSuccess(found);
+    expect(found.value?.sittingId).toBe(sittingId);
+    assertSuccess(listed);
+    expect(Object.fromEntries(listed.value.map((row) => [row.id, row.sittingId]))).toEqual({
+      [inSitting.value.id]: sittingId,
+      [alone.id]: null,
+    });
+  });
+
   it("approves a run and supersedes the previous active calibration", async () => {
     const first = await createComputedRun();
     const firstApproved = await repository.approve(first.id, deviceId, APPLIED, userId);

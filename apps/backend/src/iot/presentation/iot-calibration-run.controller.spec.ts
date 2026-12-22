@@ -431,6 +431,37 @@ describe("IotCalibrationRunController", () => {
       expect(list.body[0].instruments).toEqual(instruments);
     });
 
+    it("returns the sitting a run was recorded in, with the run and in the list (200)", async () => {
+      const sittingId = crypto.randomUUID();
+
+      const created: SuperTestResponse<CalibrationRun> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+        .withAuth(userId)
+        .send({ definitionId, payload: PAYLOAD, sittingId })
+        .expect(StatusCodes.CREATED);
+      expect(created.body.sittingId).toBe(sittingId);
+
+      const single: SuperTestResponse<CalibrationRunDetail> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: created.body.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(single.body.sittingId).toBe(sittingId);
+
+      const list: SuperTestResponse<CalibrationRun[]> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrationRuns, { deviceId }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(list.body[0].sittingId).toBe(sittingId);
+    });
+
+    it("returns 400 for a sitting id that is not a UUID", async () => {
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+        .withAuth(userId)
+        .send({ definitionId, payload: PAYLOAD, sittingId: "tray-1" })
+        .expect(StatusCodes.BAD_REQUEST);
+    });
+
     it("returns 400 for a connected bench instrument without its identity line", async () => {
       await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))

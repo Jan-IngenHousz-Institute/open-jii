@@ -15,6 +15,10 @@ interface NotifiedRun {
   requestedBy: string;
 }
 
+interface AwaitingRun extends NotifiedRun {
+  sittingId: string | null;
+}
+
 const logContext = (operation: string, run: NotifiedRun) => ({
   operation,
   errorCode: ErrorCodes.INTERNAL_SERVER_ERROR,
@@ -38,7 +42,11 @@ export class CalibrationRunNotifier {
     private readonly authz: AuthorizationService,
   ) {}
 
-  async runAwaitingApproval(operation: string, run: NotifiedRun): Promise<void> {
+  /**
+   * Once per calibration per sitting: a later unit of the same sitting writes no second row
+   * for anyone who already holds one, so only a manager its device adds hears of it.
+   */
+  async runAwaitingApproval(operation: string, run: AwaitingRun): Promise<void> {
     const context = logContext(operation, run);
 
     const labels = await this.labels(run.id, context);
@@ -62,6 +70,10 @@ export class CalibrationRunNotifier {
       actorId: run.requestedBy,
       resource: { type: "device", id: run.deviceId },
       params: labels,
+      dedupeKey:
+        run.sittingId === null
+          ? undefined
+          : `calibration_run_awaiting_approval:${run.definitionId}:${run.sittingId}`,
     });
     if (dispatched.isFailure()) {
       this.logger.error({

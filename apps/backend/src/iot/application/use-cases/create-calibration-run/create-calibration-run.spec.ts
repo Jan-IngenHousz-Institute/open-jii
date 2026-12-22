@@ -171,6 +171,22 @@ describe("CreateCalibrationRunUseCase", () => {
     expect(sentEvent?.params).toEqual({ lamp_serial: "K-42" });
   });
 
+  it("records the sitting a run belongs to", async () => {
+    const sittingId = crypto.randomUUID();
+
+    const result = await run({ sittingId });
+
+    assertSuccess(result);
+    expect(result.value.sittingId).toBe(sittingId);
+  });
+
+  it("records no sitting for a run on one device", async () => {
+    const result = await run();
+
+    assertSuccess(result);
+    expect(result.value.sittingId).toBeNull();
+  });
+
   it("records a run of a draft as a test run, which names no version", async () => {
     const result = await run();
 
@@ -750,9 +766,9 @@ describe("CreateCalibrationRunUseCase", () => {
       await testApp.releaseCalibrationDefinition(parSweepId, userId);
     });
 
-    const runAsRequester = () =>
+    const runAsRequester = (sittingId?: string) =>
       useCase.execute(
-        { deviceId: audience.deviceId, definitionId: parSweepId, payload: PAYLOAD },
+        { deviceId: audience.deviceId, definitionId: parSweepId, payload: PAYLOAD, sittingId },
         audience.requester,
       );
 
@@ -776,6 +792,17 @@ describe("CreateCalibrationRunUseCase", () => {
           type: "calibration_run_awaiting_approval",
           status: "pending",
         })),
+      );
+    });
+
+    it("tells them once about two units of one sitting", async () => {
+      const sittingId = crypto.randomUUID();
+
+      assertSuccess(await runAsRequester(sittingId));
+      assertSuccess(await runAsRequester(sittingId));
+
+      expect(await calibrationNotifications(testApp, audience)).toEqual(
+        heardBy(audience, ["owner", "manager"], (recipientId) => awaiting(recipientId)),
       );
     });
 

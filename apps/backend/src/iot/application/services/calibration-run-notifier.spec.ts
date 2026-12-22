@@ -14,6 +14,7 @@ import {
   seedCalibrationAudience,
 } from "../../../test/calibration-audience";
 import type { CalibrationAudience } from "../../../test/calibration-audience";
+import { notificationsFor } from "../../../test/resource-audience";
 import { TestHarness } from "../../../test/test-harness";
 import { IotCalibrationDefinitionRepository } from "../../core/repositories/iot-calibration-definition.repository";
 import { IotCalibrationRunRepository } from "../../core/repositories/iot-calibration-run.repository";
@@ -24,7 +25,13 @@ describe("CalibrationRunNotifier", () => {
   let notifier: CalibrationRunNotifier;
   let runRepository: IotCalibrationRunRepository;
   let audience: CalibrationAudience;
-  let run: { id: string; deviceId: string; definitionId: string; requestedBy: string };
+  let run: {
+    id: string;
+    deviceId: string;
+    definitionId: string;
+    requestedBy: string;
+    sittingId: string | null;
+  };
   let error: MockInstance;
   let requesterGrantId: string;
 
@@ -131,6 +138,94 @@ describe("CalibrationRunNotifier", () => {
       ),
     );
     expect(error).not.toHaveBeenCalled();
+  });
+
+  describe("a sitting", () => {
+    const computedRun = async (sittingId?: string, deviceId = audience.deviceId) => {
+      const created = await runRepository.create({
+        definitionId: run.definitionId,
+        deviceId,
+        definitionVersionId: null,
+        requestedBy: audience.requester,
+        inputSource: "bench_wizard",
+        status: "computed",
+        blocks: { par: { status: "computed", coefficients: { spec: 1.19 } } },
+        sittingId,
+      });
+      assertSuccess(created);
+      return created.value;
+    };
+
+    const heardOnce = () =>
+      heardBy(
+        audience,
+        ["owner", "manager"],
+        row("calibration_run_awaiting_approval", audience.requester),
+      );
+
+    it("asks once for two runs of one sitting", async () => {
+      const sittingId = crypto.randomUUID();
+
+      await notifier.runAwaitingApproval("testOperation", await computedRun(sittingId));
+      await notifier.runAwaitingApproval("testOperation", await computedRun(sittingId));
+
+      expect(await calibrationNotifications(testApp, audience)).toEqual(heardOnce());
+      expect(await calibrationDeliveries(testApp, audience)).toEqual(
+        heardBy(audience, ["owner", "manager"], () => ({
+          type: "calibration_run_awaiting_approval",
+          status: "pending",
+        })),
+      );
+    });
+
+    it("asks again for a run of another sitting", async () => {
+      await notifier.runAwaitingApproval("testOperation", await computedRun(crypto.randomUUID()));
+      await notifier.runAwaitingApproval("testOperation", await computedRun(crypto.randomUUID()));
+
+      const held = await calibrationNotifications(testApp, audience);
+      expect(held.owner).toHaveLength(2);
+      expect(held.manager).toHaveLength(2);
+    });
+
+    it("asks for every run that belongs to no sitting", async () => {
+      await notifier.runAwaitingApproval("testOperation", await computedRun());
+      await notifier.runAwaitingApproval("testOperation", await computedRun());
+
+      const held = await calibrationNotifications(testApp, audience);
+      expect(held.owner).toHaveLength(2);
+      expect(held.manager).toHaveLength(2);
+    });
+
+    it("asks a manager only a later unit's device has, once", async () => {
+      const sittingId = crypto.randomUUID();
+      const { id: secondDeviceId } = await testApp.createIotDevice({
+        deviceType: "minipar",
+        createdBy: audience.owner,
+        organizationId: audience.organizationId,
+      });
+      const secondManager = await testApp.createTestUser({ name: "Second Device Manager" });
+      await testApp.addResourceGrant({
+        resourceType: "device",
+        resourceId: secondDeviceId,
+        granteeType: "user",
+        granteeId: secondManager,
+        role: "admin",
+      });
+
+      await notifier.runAwaitingApproval("testOperation", await computedRun(sittingId));
+      await notifier.runAwaitingApproval(
+        "testOperation",
+        await computedRun(sittingId, secondDeviceId),
+      );
+
+      expect(await calibrationNotifications(testApp, audience)).toEqual(heardOnce());
+      expect(await notificationsFor(testApp, secondManager)).toEqual([
+        expect.objectContaining({
+          type: "calibration_run_awaiting_approval",
+          resourceId: secondDeviceId,
+        }),
+      ]);
+    });
   });
 
   it.each(["approved", "rejected"] as const)(
