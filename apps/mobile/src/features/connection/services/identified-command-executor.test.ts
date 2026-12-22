@@ -423,3 +423,36 @@ describe("identification handshake", () => {
     expect(identity.family).toBe("ambit");
   });
 });
+
+describe("readSerialOverInfo", () => {
+  const AMBIT_INFO_REPLY =
+    '{"status":"success","data":{"device_name":"AmbitV003","device_type":"ambit","device_id":"34:85:18:AB:CD:EF","firmware_version":"1.3.0"}}\n';
+
+  function ambitTransport() {
+    const transport = mockTransport();
+    transport.send.mockImplementation((payload: string) => {
+      const answer = payload.startsWith('{"command":"INFO"}')
+        ? AMBIT_INFO_REPLY
+        : "NEW AmbitV003 Ready FW:1.3.0\n";
+      setTimeout(() => transport.simulate(answer), 0);
+      return Promise.resolve();
+    });
+    return transport;
+  }
+
+  it("asks an Ambit for its serial over INFO through the shared read", async () => {
+    const transport = ambitTransport();
+    const executor = createIdentifiedCommandExecutor(transport, { probeTimeoutMs: 50 });
+
+    await expect(executor.readSerialOverInfo()).resolves.toBe("34:85:18:AB:CD:EF");
+    expect(transport.send).toHaveBeenCalledWith('{"command":"INFO"}\n');
+  });
+
+  it("asks a MultispeQ nothing, since it cannot answer INFO", async () => {
+    const transport = mockTransport();
+    const executor = createIdentifiedCommandExecutor(transport, MULTISPEQ);
+
+    await expect(executor.readSerialOverInfo()).resolves.toBeUndefined();
+    expect(transport.send).not.toHaveBeenCalled();
+  });
+});

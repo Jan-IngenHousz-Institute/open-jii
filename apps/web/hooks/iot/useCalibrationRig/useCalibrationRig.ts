@@ -61,6 +61,7 @@ interface ConnectedInstrument {
 
 interface HeldInstrument extends ConnectedInstrument {
   reply: string;
+  serial: string | undefined;
 }
 
 const IDLE: RigRoleStatus = { kind: "idle" };
@@ -255,7 +256,7 @@ export function useCalibrationRig(
           return;
         }
 
-        const { instrument, reply } = identification;
+        const { instrument, reply, serial } = identification;
         const answersToTheRole = handshakeMatches(reply, declared.handshake);
         // A handshake that names one unit of a model says nothing about the model, so a
         // supply answering to a name meant for a reference would otherwise be accepted.
@@ -290,13 +291,19 @@ export function useCalibrationRig(
         });
 
         if (canBeAcceptedByHand) {
-          heldRef.current.set(role, { instrument, transport: port, reply });
+          heldRef.current.set(role, { instrument, transport: port, reply, serial });
           report({ kind: "nameMismatch", model: instrument.model, reply });
           return;
         }
 
         setConnected((previous) => new Map(previous).set(role, { instrument, transport: port }));
-        report({ kind: "connected", model: instrument.model, reply, acceptedByOperator: false });
+        report({
+          kind: "connected",
+          model: instrument.model,
+          reply,
+          acceptedByOperator: false,
+          serial,
+        });
       } catch (error) {
         await releasePort(transport);
         report({ kind: "failed", message: messageOf(error) });
@@ -314,7 +321,7 @@ export function useCalibrationRig(
 
     heldRef.current.delete(role);
 
-    const { instrument, transport, reply } = held;
+    const { instrument, transport, reply, serial } = held;
     setConnected((previous) => new Map(previous).set(role, { instrument, transport }));
     setStatuses((previous) =>
       new Map(previous).set(role, {
@@ -322,6 +329,7 @@ export function useCalibrationRig(
         model: instrument.model,
         reply,
         acceptedByOperator: true,
+        serial,
       }),
     );
   }, []);

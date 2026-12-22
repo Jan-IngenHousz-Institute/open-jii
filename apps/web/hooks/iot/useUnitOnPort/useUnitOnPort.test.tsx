@@ -23,11 +23,52 @@ describe("useUnitOnPort", () => {
 
   it("says nobody registered a unit the lookup did not find", async () => {
     server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+    const list = server.mount(contract.iot.listIotDevices, { body: [] });
 
     const { result } = renderHook(() => useUnitOnPort("ff:ff:ff:ff:ff:ff", "ambit"));
 
     await waitFor(() => {
-      expect(result.current.unit).toEqual({ kind: "unregistered", serial: "ff:ff:ff:ff:ff:ff" });
+      expect(result.current.unit).toEqual({
+        kind: "unregistered",
+        serial: "ff:ff:ff:ff:ff:ff",
+        uncomparable: [],
+      });
+    });
+    expect(list.called).toBe(false);
+  });
+
+  it("reads the device list for a MiniPAR the lookup missed, for those it may be", async () => {
+    const typed = createIotDevice({ deviceType: "minipar", serialNumber: "MP-07" });
+    server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+    server.mount(contract.iot.listIotDevices, { body: [typed] });
+
+    const { result } = renderHook(() => useUnitOnPort("A4:CF:12:6B:3E:01", "minipar"));
+
+    await waitFor(() => {
+      expect(result.current.unit).toMatchObject({
+        kind: "unregistered",
+        uncomparable: [{ id: typed.id }],
+      });
+    });
+  });
+
+  it("asks the device list again on retry once it failed", async () => {
+    server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+    server.mount(contract.iot.listIotDevices, { status: 500 });
+
+    const { result } = renderHook(() => useUnitOnPort("A4:CF:12:6B:3E:01", "minipar"));
+
+    await waitFor(() => {
+      expect(result.current.unit).toMatchObject({ kind: "failed" });
+    });
+
+    server.mount(contract.iot.listIotDevices, { body: [] });
+    act(() => {
+      result.current.retry();
+    });
+
+    await waitFor(() => {
+      expect(result.current.unit).toMatchObject({ kind: "unregistered", uncomparable: [] });
     });
   });
 

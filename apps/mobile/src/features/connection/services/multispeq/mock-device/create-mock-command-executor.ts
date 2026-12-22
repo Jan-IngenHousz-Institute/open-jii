@@ -44,6 +44,9 @@ export function createMockCommandExecutor(deviceId: string): DeviceCommandExecut
         raw: {},
       });
     },
+    readSerialOverInfo() {
+      return Promise.resolve(undefined);
+    },
     onProgress() {
       return () => undefined;
     },

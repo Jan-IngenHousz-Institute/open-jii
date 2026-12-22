@@ -73,7 +73,7 @@ export function CalibrationSessionRail({
     if (unit?.kind === "mismatch") {
       return t("iot.calibration.rail.deviceWrongUnit", { reported: unit.reported });
     }
-    if (unit?.kind === "reported") {
+    if (unit?.kind === "reported" || unit?.kind === "uncomparable") {
       return unit.serial;
     }
     if (unit?.kind === "match") {

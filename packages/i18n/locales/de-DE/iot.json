@@ -919,6 +919,7 @@
         "unitConfirmed": "Seriennummer {{serial}} stimmt mit dem Datensatz dieses Geräts überein.",
         "wrongUnit": "Dieses Gerät meldet die Seriennummer {{reported}}, registriert ist dieses Gerät aber als {{expected}}. Die Koeffizienten gingen an das falsche Gerät, daher kann der Lauf nicht starten.",
         "unnamedUnit": "Das Gerät an diesem Port hat keine Seriennummer gemeldet, daher lässt es sich nicht mit dem Datensatz dieses Geräts abgleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
+        "uncomparableUnit": "Dieses Gerät meldet die Seriennummer {{reported}}, registriert wurde dieses Gerät aber als {{expected}}, bevor die Plattform seine Seriennummer lesen konnte, daher lassen sich die beiden nicht vergleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
         "restartReading": "Dieser Ambit startet neu, damit seine gespeicherte Konfiguration festgehalten wird. Es kann bis zu 20 Sekunden dauern, bis er wieder antwortet.",
         "restartRead": "Die gespeicherte Konfiguration des Ambit ist für diese Sitzung festgehalten.",
         "restartIncomplete": "Ein Teil der Konfiguration des Ambit konnte nicht gelesen werden. Der Datensatz behält, was gelesen wurde, und kennzeichnet ihn als unvollständig.",
@@ -1021,10 +1022,13 @@
           "body": "Damit werden die freigegebenen Koeffizienten auf das Gerät am Port geschrieben. Prüfen Sie vor dem Schreiben, ob es dieses Gerät ist.",
           "unchecked": "Die Plattform kann die Seriennummer eines {{family}} noch nicht lesen und das Gerät am Port daher nicht prüfen.",
           "action": "Schreiben",
-          "unanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet, daher kann die Plattform es nicht prüfen. Ambit-Firmware ab Version 1.3.0 meldet sie."
+          "unanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet, daher kann die Plattform es nicht prüfen.",
+          "uncomparable": "Dieses Gerät wurde registriert, bevor die Plattform seine Seriennummer lesen konnte, daher kann die Plattform das Gerät am Port nicht prüfen."
         },
         "askingSerial": "Das Gerät am Port wird nach seiner Seriennummer gefragt…",
-        "serialUnanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet. Ambit-Firmware ab Version 1.3.0 meldet sie."
+        "serialUnanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet.",
+        "ambitSerialFirmware": "Ambit-Firmware ab Version 1.3.0 meldet sie.",
+        "uncomparable": "Dieses Gerät wurde registriert, bevor die Plattform seine Seriennummer lesen konnte, daher lässt sich das Gerät am Port nicht damit abgleichen."
       },
       "done": {
         "close": "Schließen",
@@ -1353,6 +1357,7 @@
         "whichDevice": "Welches Gerät ist das?",
         "whichDeviceHint": "Die Firmware dieser Einheit meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
         "whichDevicePartHint": "Dieses MultispeQ meldet nur {{reported}}, einen Teil seiner Bluetooth-Adresse, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
+        "whichDeviceUncomparableHint": "Wurde diese Einheit registriert, bevor die Plattform ihre Seriennummer lesen konnte, wählen Sie sie hier aus. Andernfalls registrieren Sie sie.",
         "unregistered": "Kein für Sie sichtbares Gerät ist mit der Seriennummer {{serial}} registriert. Registrieren Sie es hier, dann wird der Lauf ihm zugeordnet.",
         "registerHint": "Nicht in der Liste? Registrieren Sie diese Einheit hier, dann wird der Lauf ihr zugeordnet.",
         "register": "Diese Einheit registrieren"

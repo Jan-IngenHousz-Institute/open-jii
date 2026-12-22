@@ -5,7 +5,7 @@ import type { MiniParTruth } from "../serial-bench/bench-model.ts";
 import { CalibrationApi } from "../serial-bench/calibration-api.ts";
 import { CalibrationWizardPage } from "../serial-bench/calibration-wizard-page.ts";
 import { MiniParConsole } from "../serial-bench/minipar-console.ts";
-import { MINIPAR_PAR_PROCEDURE } from "../serial-bench/seeded-procedures.ts";
+import { MINIPAR_PAR_PROCEDURE, SEEDED_MINIPAR_MAC } from "../serial-bench/seeded-procedures.ts";
 
 test.skip(process.env.E2E_CALIBRATION !== "1", "Calibration specs run when E2E_CALIBRATION=1");
 test.use({ video: "on" });
@@ -17,7 +17,11 @@ const TRUTH: MiniParTruth = {
   channelCoefficients: [
     0.0016, 0.0012, 0.0015, 0.0014, 0.0013, 0.0017, 0.0011, 0.0015, 0.0014, 0.0013,
   ],
+  mac: SEEDED_MINIPAR_MAC,
 };
+
+/** A unit of the same model whose eFuse MAC is not the seeded device's serial. */
+const OTHER_MAC = "A4:CF:12:6B:3E:09";
 
 /** The line the seed records the unit as holding, written and verified, so par and par_raw differ. */
 const HELD_LINE = { slope: 0.96, intercept: -1.08 };
@@ -38,7 +42,7 @@ function relativeError(actual: number, expected: number): number {
   return Math.abs(actual / expected - 1);
 }
 
-test("runs the seeded manual MiniPAR PAR calibration from Connect to Done", async ({
+test("runs the seeded manual MiniPAR PAR calibration from Connect to Done, writing only to the unit whose serial is the device's", async ({
   page,
   serialBench,
 }) => {
@@ -60,7 +64,29 @@ test("runs the seeded manual MiniPAR PAR calibration from Connect to Done", asyn
     await wizard.recordReference(model.referencePar);
   }
 
-  await wizard.approveAndWrite(1);
+  await wizard.approve(1);
+  await wizard.expectUnitSerial(SEEDED_MINIPAR_MAC, SEEDED_MINIPAR_MAC);
+
+  // Another unit swapped onto the port is refused before anything is written to it.
+  serialBench.plug(
+    new MiniParConsole("minipar-02", model.miniParSensor({ ...TRUTH, mac: OTHER_MAC })),
+  );
+  await serialBench.unplug("minipar-01");
+  await wizard.reconnectForWrite(serialBench, "minipar-02");
+  await expect(
+    page.getByText(
+      `The unit on the port reports serial ${OTHER_MAC}, but these coefficients belong to the device registered as ${SEEDED_MINIPAR_MAC}.`,
+      { exact: false },
+    ),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Write to device" })).toHaveCount(0);
+  expect(serialBench.written("minipar-02")).not.toContain("cal_par");
+
+  await serialBench.unplug("minipar-02");
+  serialBench.plug(unit);
+  await wizard.reconnectForWrite(serialBench, "minipar-01");
+  await wizard.expectUnitSerial(SEEDED_MINIPAR_MAC, SEEDED_MINIPAR_MAC);
+  await wizard.write(1);
   await wizard.waitForPrompt("Keep both sensors in the same light for the check reading.");
   model.setLight(CHECK_PAR);
   await wizard.continue();

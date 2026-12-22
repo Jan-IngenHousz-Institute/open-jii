@@ -6,10 +6,19 @@ import { GenericDeviceDriver } from "../driver/generic/driver.ts";
 import { MiniParDriver } from "../driver/minipar/driver.ts";
 import { MultispeqDriver } from "../driver/multispeq/driver.ts";
 import type { ITransportAdapter } from "../transport/interface.ts";
-import { createConnectorForFamily, identifyDevice, readSerialOverInfo } from "./identify-device.ts";
+import {
+  createConnectorForFamily,
+  identifyDevice,
+  readSerialOverInfo,
+  readsSerialOnIdentify,
+} from "./identify-device.ts";
 
 const HELLO = "hello\r\n";
 const INFO = '{"command":"INFO"}\n';
+
+const MINIPAR_SERIAL_REQUEST = '[{"label":"hello"}]\n';
+const MINIPAR_SERIAL_REPLY =
+  '{"device_name":"MiniPAR","device_version":"1.1","device_id":"A4:CF:12:6B:3E:01","device_battery":"NaN","device_firmware":1.05,"sample":[{"protocol_id":"NaN","set":[{"device":"MiniPAR","version":"1.1"}]}]}7A1E3AA1\n';
 
 const MULTISPEQ_DEVICE_INFO =
   '{"device_name":"MultispeQ","device_version":"2","device_id":"aa:bb:cc:dd","device_battery":87,"device_firmware":"2.311"}CAFEBABE\n';
@@ -111,6 +120,9 @@ describe("identifyDevice", () => {
       if (payload === HELLO) reply('{"device":"MiniPAR","version":"1.1"}');
       if (payload === "hello\n") reply("MiniPAR,1.1,1.04\n");
       if (payload === "get_name\n") reply("Bench PAR 2\n");
+      if (payload === MINIPAR_SERIAL_REQUEST) {
+        reply(MINIPAR_SERIAL_REPLY.replace('"device_id":"A4:CF:12:6B:3E:01",', ""));
+      }
     });
 
     const identified = await identifyDevice(transport, { probeTimeoutMs: 50 });
@@ -119,6 +131,7 @@ describe("identifyDevice", () => {
     expect(identified.connector).toBeInstanceOf(MiniParDriver);
     expect(identified.info.name).toBe("Bench PAR 2");
     expect(identified.info.firmwareVersion).toBe("1.04");
+    expect(identified.info.deviceId).toBeUndefined();
   });
 
   it("prefers the name key of a JSON hello and keeps it through enrichment", async () => {
@@ -127,6 +140,7 @@ describe("identifyDevice", () => {
       if (payload === HELLO) reply(jsonHello);
       if (payload === "hello\n") reply(jsonHello + "\n");
       if (payload === "get_name\n") reply("NoName\n");
+      if (payload === MINIPAR_SERIAL_REQUEST) reply("error:unknown_command\r\n");
     });
 
     const identified = await identifyDevice(transport, { probeTimeoutMs: 50 });
@@ -134,6 +148,7 @@ describe("identifyDevice", () => {
     expect(identified.family).toBe("minipar");
     expect(identified.info.name).toBe("Roof PAR");
     expect(identified.info.firmwareVersion).toBe("1.1");
+    expect(identified.info.deviceId).toBeUndefined();
   });
 
   it("classifies the miniPAR CSV hello as minipar with the firmware column", async () => {
@@ -141,6 +156,7 @@ describe("identifyDevice", () => {
       if (payload === HELLO) reply("MiniPAR,1.1,1.04");
       if (payload === "hello\n") reply("MiniPAR,1.1,1.04\n");
       if (payload === "get_name\n") reply("NoName\n");
+      if (payload === MINIPAR_SERIAL_REQUEST) reply(MINIPAR_SERIAL_REPLY);
     });
 
     const identified = await identifyDevice(transport, { probeTimeoutMs: 50 });
@@ -148,6 +164,8 @@ describe("identifyDevice", () => {
     expect(identified.family).toBe("minipar");
     expect(identified.info.name).toBe("MiniPAR");
     expect(identified.info.firmwareVersion).toBe("1.04");
+    expect(identified.info.deviceId).toBe("A4:CF:12:6B:3E:01");
+    expect(transport.sent).not.toContain("reboot\n");
   });
 
   it("classifies the Ambit '<name> Ready' hello as ambit and enriches through the AmbitDriver", async () => {
@@ -388,5 +406,15 @@ describe("readSerialOverInfo", () => {
 
     await expect(readSerialOverInfo(driver, "minipar")).resolves.toBeUndefined();
     expect(transport.sent).toEqual([]);
+  });
+});
+
+describe("readsSerialOnIdentify", () => {
+  it("names the MiniPAR, whose driver reads its serial while identifying it", () => {
+    expect(readsSerialOnIdentify("minipar")).toBe(true);
+  });
+
+  it.each(["ambit", "multispeq", "generic"] as const)("leaves out %s", (family) => {
+    expect(readsSerialOnIdentify(family)).toBe(false);
   });
 });

@@ -13,6 +13,8 @@ import { Button } from "~/shared/ui/Button";
 
 import type { DeviceIdentity } from "@repo/iot";
 
+import { SensorRegistrationAction } from "./sensor-registration-action";
+
 interface ConnectedDeviceRowProps {
   device: Device;
   identity?: DeviceIdentity;
@@ -31,6 +33,7 @@ export function ConnectedDeviceRow({
   const Icon = device.type === "bluetooth-classic" ? Bluetooth : Usb;
   const presentation = presentMobileDevice(device, identity);
   const title = mobileDevicePrimaryLabel(presentation, t("identity.unknownDevice"));
+  const reportedName = presentation.provenance === "name" ? presentation.primary : "";
   const secondary = mobileDeviceSecondaryParts(presentation, {
     measurementDevice: t("identity.measurementDevice"),
     identifier: (id) => t("identity.identifier", { id }),
@@ -73,6 +76,12 @@ export function ConnectedDeviceRow({
           onPress={() => onDisconnect(device)}
         />
       </View>
+      <SensorRegistrationAction
+        device={device}
+        identity={identity}
+        title={title}
+        reportedName={reportedName}
+      />
     </View>
   );
 }

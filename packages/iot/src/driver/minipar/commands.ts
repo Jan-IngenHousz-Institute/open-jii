@@ -42,3 +42,10 @@ export const MINIPAR_COMMANDS = {
   SET_SPEC_COEFF:    "set_spec_coeff",    // set_spec_coeff,<ch>,<v>: {"spectrometer_coeff":{"channel":<ch>,"value":<6dp>}}
   GET_SPEC_COEFF:    "get_spec_coeff",    // all 18 channel coefficients as CSV, 6dp
 } as const;
+
+/**
+ * One-command JSON protocol whose envelope header carries `device_id`, the eFuse MAC as
+ * `AA:BB:CC:DD:EE:FF`. JSON `hello` answers the name and version only: nothing is measured
+ * and the unit does not restart.
+ */
+export const MINIPAR_SERIAL_PROTOCOL = [{ label: MINIPAR_COMMANDS.HELLO }];

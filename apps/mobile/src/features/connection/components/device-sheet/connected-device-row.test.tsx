@@ -5,6 +5,8 @@ import type { Device } from "~/shared/types/device";
 
 import { ConnectedDeviceRow } from "./connected-device-row";
 
+vi.mock("./sensor-registration-action", () => ({ SensorRegistrationAction: () => null }));
+
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string, values?: Record<string, unknown>) => {

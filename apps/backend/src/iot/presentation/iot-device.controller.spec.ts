@@ -172,6 +172,56 @@ describe("IotDeviceController", () => {
       expect(response.body.device?.thingArn).toBeNull();
     });
 
+    it("answers a MultispeQ's four bytes with the devices they fit and no device (200)", async () => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "multispeq",
+        serialNumber: "11:22:A0:B1:C2:D3",
+      });
+      const outsiderId = await testApp.createTestUser({ name: "Outsider" });
+      await testApp.createIotDevice({
+        createdBy: outsiderId,
+        deviceType: "multispeq",
+        serialNumber: "A0:B1:C2:D3:E4:F5",
+        organizationId: await testApp.createOrganization(),
+      });
+
+      const response: SuperTestResponse<{ device: IotDevice | null; fits?: IotDevice[] }> =
+        await testApp
+          .get(lookupPath({ deviceType: "multispeq", serialNumber: "A0:B1:C2:D3" }))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+
+      expect(response.body.device).toBeNull();
+      expect(response.body.fits?.map((fit) => fit.id)).toEqual([device.id]);
+    });
+
+    it("answers an unmatched MiniPAR with the visible ones under a typed serial and no device (200)", async () => {
+      const typed = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: "MP-0042",
+      });
+      const outsiderId = await testApp.createTestUser({ name: "Outsider" });
+      await testApp.createIotDevice({
+        createdBy: outsiderId,
+        deviceType: "minipar",
+        serialNumber: "MP-0043",
+        organizationId: await testApp.createOrganization(),
+      });
+
+      const response: SuperTestResponse<{
+        device: IotDevice | null;
+        uncomparable?: IotDevice[];
+      }> = await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF:12:6B:3E:01" }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.device).toBeNull();
+      expect(response.body.uncomparable?.map((device) => device.id)).toEqual([typed.id]);
+    });
+
     it("is not read as a device id by the {deviceId} route", async () => {
       await testApp
         .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF" }))

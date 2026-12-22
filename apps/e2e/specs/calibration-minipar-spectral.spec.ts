@@ -4,7 +4,10 @@ import type { MiniParTruth } from "../serial-bench/bench-model.ts";
 import { CalibrationWizardPage } from "../serial-bench/calibration-wizard-page.ts";
 import { MiniParConsole } from "../serial-bench/minipar-console.ts";
 import { BENCH_FILTERS } from "../serial-bench/optical-filter.ts";
-import { MINIPAR_SPECTRAL_PROCEDURE } from "../serial-bench/seeded-procedures.ts";
+import {
+  MINIPAR_SPECTRAL_PROCEDURE,
+  SEEDED_MINIPAR_MAC,
+} from "../serial-bench/seeded-procedures.ts";
 import { SpectralSweep } from "../serial-bench/spectral-sweep.ts";
 
 test.skip(process.env.E2E_CALIBRATION !== "1", "Calibration specs run when E2E_CALIBRATION=1");
@@ -17,6 +20,7 @@ const TRUTH: MiniParTruth = {
   channelCoefficients: [
     0.0016, 0.0012, 0.0015, 0.0014, 0.0013, 0.0017, 0.0011, 0.0015, 0.0014, 0.0013,
   ],
+  mac: SEEDED_MINIPAR_MAC,
 };
 
 /** The seeded sweep: the bare lamp, its ten filters and the dark cap. */

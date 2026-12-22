@@ -3,6 +3,7 @@
 import { Hand, Loader2, Play, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  mayBeUncomparableDevice,
   offersRegister,
   registerPrefill,
 } from "~/components/iot-devices/calibration/wizard/unit-on-port";
@@ -82,7 +83,10 @@ export function IotProtocolRunner({
     enabled: !mismatch,
   });
   const isUnitMatched = sensorFamily !== "mobile" && !mismatch;
-  const isRegisterOffered = isUnitMatched && offersRegister(onPort);
+  // Nothing here can name a device, so a unit that may be one registered under a serial it
+  // cannot be held against is offered nothing rather than a second record.
+  const isRegisterOffered =
+    isUnitMatched && offersRegister(onPort) && !mayBeUncomparableDevice(onPort);
   const isUnitLookupFailed = isUnitMatched && onPort.kind === "failed";
   // A unit that reports no serial cannot be looked up, so the link may sit under a registered one.
   const registerLabel =

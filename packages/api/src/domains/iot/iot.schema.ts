@@ -4,6 +4,7 @@ import { zReasonRefusal } from "../../shared/errors.ts";
 import { zListFilter, zListSort, zPaginated, zPaginationQuery } from "../../shared/listing.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zCommandFormat, zExperiment } from "../experiment/experiment.schema.ts";
+import type { SensorFamily } from "../protocol/protocol.schema.ts";
 import { zProtocolFamily, zSensorFamily } from "../protocol/protocol.schema.ts";
 
 // --- Iot Credentials ---
@@ -153,6 +154,19 @@ export function isMultispeqAddress(serial: string): boolean {
   return /^[0-9a-f]{12}$/.test(normalizedSerial(serial));
 }
 
+/** Whether a family's devices may be registered under a serial its units cannot be held against. */
+export function mayHoldUncomparableSerial(family: SensorFamily): boolean {
+  return family === "minipar";
+}
+
+/**
+ * Whether a registered serial can be held against the one a unit reports. A MiniPAR reports its
+ * MAC, so one registered under a serial typed before it did is compared to nothing.
+ */
+export function isComparableSerial(registered: string, family: SensorFamily): boolean {
+  return !mayHoldUncomparableSerial(family) || /^[0-9a-f]{12}$/.test(normalizedSerial(registered));
+}
+
 /** The four bytes of its address a MultispeQ reports over USB, never a registration key. */
 export function isMultispeqAddressPart(serial: string): boolean {
   return /^[0-9a-f]{8}$/.test(normalizedSerial(serial));
@@ -205,6 +219,18 @@ export const zLookupIotDeviceQuery = z.object({
 /** The device with that family and serial when the caller can see it, otherwise null. */
 export const zLookupIotDeviceResponse = z.object({
   device: zIotDevice.nullable(),
+  fits: z
+    .array(zIotDevice)
+    .optional()
+    .describe(
+      "Only for a MultispeQ asked by the four bytes it reports over USB, which never name one device: the MultispeQs the caller can see whose address holds them at one end. `device` is then null.",
+    ),
+  uncomparable: z
+    .array(zIotDevice)
+    .optional()
+    .describe(
+      "Only when no device matches and the family may hold a serial its units cannot be held against, such as a MiniPAR registered before it reported its MAC: the devices of that family the caller can see under such a serial. Any of them may be the unit asked about.",
+    ),
 });
 
 // Bulk registration: one hardware batch (single family), many serials. Grouping
