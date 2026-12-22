@@ -5,7 +5,7 @@ import {
   useReportAutosaveStatus,
 } from "@/components/shared/autosave/autosave-status-context";
 import { orpc } from "@/lib/orpc";
-import { createVisualization } from "@/test/factories";
+import { createVisualization, createVisualizationSummary } from "@/test/factories";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import {
@@ -17,6 +17,7 @@ import {
   userEvent,
   waitFor,
 } from "@/test/test-utils";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
@@ -24,6 +25,8 @@ import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
+import { useExperimentVisualizationDelete } from "../useExperimentVisualizationDelete/useExperimentVisualizationDelete";
+import { allExperimentVisualizationsOptions } from "../useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 import { useExperimentVisualizationDuplicate } from "./useExperimentVisualizationDuplicate";
 
 const source = createVisualization({
@@ -70,6 +73,65 @@ describe("useExperimentVisualizationDuplicate", () => {
       dataConfig: source.dataConfig,
     });
   });
+
+  it.each([
+    { warm: false, observed: false },
+    { warm: true, observed: false },
+    { warm: false, observed: true },
+    { warm: true, observed: true },
+  ])(
+    "keeps the fresh name check when another chart is deleted (warm: $warm, observed: $observed)",
+    async ({ warm, observed }) => {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const summaries = allExperimentVisualizationsOptions("exp-1");
+      const original = createVisualizationSummary({ id: source.id, name: source.name });
+      const names = [original, createVisualizationSummary({ name: "Growth (copy)" })];
+      if (warm) queryClient.setQueryData(summaries.queryKey, [original]);
+      const heldDelete = Promise.withResolvers<void>();
+      const heldNames = Promise.withResolvers<void>();
+      const deletion = server.mount(contract.experiments.deleteExperimentVisualization, {
+        status: 204,
+        unblock: heldDelete.promise,
+      });
+      server.mount(contract.experiments.getExperimentVisualization, { body: source });
+      const lookup = server.mount(contract.experiments.listExperimentVisualizationSummaries, {
+        body: names,
+        unblock: heldNames.promise,
+      });
+      const create = server.mount(contract.experiments.createExperimentVisualization, {
+        body: createVisualization({ name: "Growth (copy) 2" }),
+      });
+      const { result } = renderHook(
+        () => ({
+          remove: useExperimentVisualizationDelete({ experimentId: "exp-1" }).mutateAsync,
+          copy: useExperimentVisualizationDuplicate("exp-1", source.id).duplicate,
+        }),
+        { queryClient },
+      );
+      const deleting = result.current.remove({ id: "exp-1", visualizationId: "other" });
+      await waitFor(() => expect(deletion.called).toBe(true));
+      let copying: ReturnType<typeof result.current.copy> | undefined;
+      act(() => {
+        copying = result.current.copy();
+      });
+      await waitFor(() => expect(lookup.called).toBe(true));
+      server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: names });
+      const observer = new QueryObserver(queryClient, summaries);
+      const unsubscribe = observed ? observer.subscribe(() => undefined) : undefined;
+      await act(async () => {
+        try {
+          heldDelete.resolve();
+          await deleting;
+        } finally {
+          heldNames.resolve();
+          await copying;
+          unsubscribe?.();
+        }
+      });
+      expect(create.callCount).toBe(1);
+      expect(create.body).toMatchObject({ name: "Growth (copy) 2" });
+    },
+  );
 
   it("duplicates the newer chart when the source read returns an older version", async () => {
     mountSource();

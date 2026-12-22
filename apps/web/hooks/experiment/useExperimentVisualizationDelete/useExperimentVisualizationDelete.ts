@@ -1,6 +1,6 @@
 import { orpc } from "@/lib/orpc";
 import { matchQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
+import type { Query, QueryClient } from "@tanstack/react-query";
 
 import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 
@@ -9,6 +9,7 @@ import {
   visualizationDetailKey,
 } from "../useExperimentVisualization/visualization-detail";
 import {
+  linkedKey,
   linkStatusKey,
   updateCachedLinks,
 } from "../useExperimentVisualizationIndex/visualization-links";
@@ -24,7 +25,12 @@ interface ExperimentVisualizationDeleteProps {
   onError?: (error: unknown) => void;
 }
 
-function hideFromLists(client: QueryClient, queryKey: QueryKey, id: string) {
+const visualizationListKey = (id: string) =>
+  orpc.experiments.listExperimentVisualizations.key({ input: { id } });
+
+function hideFromLists(client: QueryClient, experimentId: string, id: string) {
+  const queryKey = visualizationListKey(experimentId);
+  const linked = { queryKey: linkedKey(experimentId) };
   const cache = client.getQueryCache();
   const removed = new Map<Query, { row: ListRows[number]; index: number }>();
   const hide = (hash: string) => {
@@ -33,7 +39,12 @@ function hideFromLists(client: QueryClient, queryKey: QueryKey, id: string) {
     const rows = client.getQueryData<ListRows>(query.queryKey);
     if (!rows) return;
     const index = rows.findIndex((chart) => chart.id === id);
-    if (index < 0) return;
+    if (index < 0) {
+      // Linked batches intentionally hide a pending delete. Other successful
+      // lists supersede the rollback row even when they no longer contain it.
+      if (!matchQuery(linked, query)) removed.delete(query);
+      return;
+    }
     removed.set(query, { row: rows[index], index });
     client.setQueryData(
       query.queryKey,
@@ -103,9 +114,7 @@ function beginLinkDelete(client: QueryClient, experimentId: string, id: string) 
 
 export const useExperimentVisualizationDelete = (props: ExperimentVisualizationDeleteProps) => {
   const queryClient = useQueryClient();
-  const listKey = orpc.experiments.listExperimentVisualizations.key({
-    input: { id: props.experimentId },
-  });
+  const listKey = visualizationListKey(props.experimentId);
 
   return useMutation(
     orpc.experiments.deleteExperimentVisualization.mutationOptions({
@@ -114,7 +123,7 @@ export const useExperimentVisualizationDelete = (props: ExperimentVisualizationD
         // Cancel any outgoing refetches so they don't overwrite our optimistic update
         await queryClient.cancelQueries({ queryKey: listKey });
 
-        const finishLists = hideFromLists(queryClient, listKey, visualizationId);
+        const finishLists = hideFromLists(queryClient, props.experimentId, visualizationId);
         const finishLink = beginLinkDelete(queryClient, props.experimentId, visualizationId);
         return {
           async finishDelete(deleted: boolean) {

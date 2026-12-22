@@ -52,7 +52,13 @@ export function useExperimentVisualizationDuplicate(
       const source = queryClient.getQueryData(detail.queryKey) ?? fetched;
       const charts = await queryClient.fetchQuery({
         ...allExperimentVisualizationsOptions(experimentId),
+        // A concurrent delete cancels list refreshes. The copy still needs
+        // the complete server response to avoid choosing a name in use.
+        queryKey: orpc.experiments.listExperimentVisualizationSummaries.key({
+          input: { id: experimentId },
+        }),
         staleTime: 0,
+        gcTime: 0,
       });
       const names = new Set(charts.map((chart) => chart.name));
       return await create({

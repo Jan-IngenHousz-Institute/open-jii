@@ -167,6 +167,62 @@ describe("useExperimentVisualizationDelete", () => {
     },
   );
 
+  it("respects a later omission in lists first opened during a failed delete", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const x = createVisualization();
+    const z = createVisualization();
+    const summaryX = createVisualizationSummary({ id: x.id });
+    const summaryZ = createVisualizationSummary({ id: z.id });
+    const held = Promise.withResolvers<void>();
+    const deletion = server.mount(contract.experiments.deleteExperimentVisualization, {
+      status: 500,
+      unblock: held.promise,
+    });
+    const { result } = renderHook(
+      () => useExperimentVisualizationDelete({ experimentId: "exp-1" }),
+      { queryClient },
+    );
+    const pending = result.current.mutateAsync({ id: "exp-1", visualizationId: x.id });
+    await waitFor(() => expect(deletion.called).toBe(true));
+
+    server.mount(contract.experiments.listExperimentVisualizationSummaries, {
+      body: [summaryX, summaryZ],
+    });
+    server.mount(contract.experiments.listExperimentVisualizations, { body: [x, z] });
+    const { result: lists } = renderHook(
+      () => {
+        const summaries = useQuery({
+          ...allExperimentVisualizationsOptions("exp-1"),
+          retry: false,
+        });
+        const full = useQuery(experimentVisualizationIndexOptions("exp-1"));
+        return { summaries, full, failed: summaries.isRefetchError && full.isRefetchError };
+      },
+      { queryClient },
+    );
+    try {
+      await waitFor(() => {
+        expect(lists.current.summaries.data).toEqual([summaryZ]);
+        expect(lists.current.full.data).toEqual([z]);
+      });
+      server.mount(contract.experiments.listExperimentVisualizationSummaries, { body: [summaryZ] });
+      server.mount(contract.experiments.listExperimentVisualizations, { body: [z] });
+      await act(async () => {
+        await Promise.all([lists.current.summaries.refetch(), lists.current.full.refetch()]);
+      });
+    } finally {
+      server.mount(contract.experiments.listExperimentVisualizationSummaries, { status: 500 });
+      server.mount(contract.experiments.listExperimentVisualizations, { status: 500 });
+      await act(async () => {
+        held.resolve();
+        await expect(pending).rejects.toBeDefined();
+      });
+    }
+    await waitFor(() => expect(lists.current.failed).toBe(true));
+    expect.soft(lists.current.summaries.data).toEqual([summaryZ]);
+    expect(lists.current.full.data).toEqual([z]);
+  });
+
   it("discards a list request started during a delete that finishes after confirmation", async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const full = experimentVisualizationIndexOptions("exp-1");
