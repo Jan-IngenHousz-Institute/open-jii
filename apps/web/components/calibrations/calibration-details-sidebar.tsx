@@ -67,12 +67,14 @@ export function CalibrationDetailsSidebar({
   const waitMs = capture.waitMs + verify.waitMs;
   const hasOperatorSteps = capture.stops + verify.stops > 0;
 
-  async function save(changes: UpdateCalibrationDefinitionBody) {
+  async function save(changes: UpdateCalibrationDefinitionBody): Promise<boolean> {
     try {
       await update({ definitionId, ...changes });
       toast({ description: t("iot.calibration.sidebar.saved") });
+      return true;
     } catch (error) {
       toast({ description: parseApiError(error)?.message, variant: "destructive" });
+      return false;
     }
   }
 
@@ -81,23 +83,26 @@ export function CalibrationDetailsSidebar({
     void save({ family: zCalibrationFamily.parse(value) });
   }
 
-  function handleFirmwareBlur() {
+  // A refused value goes back to the saved one, or every later blur would send it again.
+  async function handleFirmwareBlur() {
     const next = firmware === "" ? null : firmware;
     if (isFirmwareMalformed || next === definition.minFirmwareVersion) {
       return;
     }
 
-    void save({ minFirmwareVersion: next });
+    const isSaved = await save({ minFirmwareVersion: next });
+    if (!isSaved) setFirmware(definition.minFirmwareVersion ?? "");
   }
 
   // The server holds both ends against each other, so an inverted range comes back as its refusal.
-  function handleNewestBlur() {
+  async function handleNewestBlur() {
     const next = newest === "" ? null : newest;
     if (isNewestMalformed || next === definition.maxFirmwareVersion) {
       return;
     }
 
-    void save({ maxFirmwareVersion: next });
+    const isSaved = await save({ maxFirmwareVersion: next });
+    if (!isSaved) setNewest(definition.maxFirmwareVersion ?? "");
   }
 
   function renderFamilyOption(family: CalibrationFamily) {
@@ -146,7 +151,7 @@ export function CalibrationDetailsSidebar({
             id={firmwareId}
             value={firmware}
             onChange={(event) => setFirmware(event.target.value)}
-            onBlur={handleFirmwareBlur}
+            onBlur={() => void handleFirmwareBlur()}
             disabled={isUpdating}
             placeholder={t("iot.calibration.sidebar.firmwarePlaceholder")}
             aria-invalid={isFirmwareMalformed}
@@ -175,7 +180,7 @@ export function CalibrationDetailsSidebar({
             id={newestId}
             value={newest}
             onChange={(event) => setNewest(event.target.value)}
-            onBlur={handleNewestBlur}
+            onBlur={() => void handleNewestBlur()}
             disabled={isUpdating}
             placeholder={t("iot.calibration.sidebar.firmwarePlaceholder")}
             aria-invalid={isNewestMalformed}
