@@ -125,6 +125,7 @@ export class ProtocolController {
       const { id, ...body } = input;
 
       const updateDto = {
+        expectedRevision: body.expectedRevision,
         name: body.name,
         description: body.description,
         // See the note in createProtocol: jsonb serializes this, we must not.

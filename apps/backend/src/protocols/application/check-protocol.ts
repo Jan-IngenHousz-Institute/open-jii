@@ -5,7 +5,8 @@ import { checkProtocol } from "@repo/api/domains/protocol/protocol-validator";
 import { AppError, ProtocolValidationError } from "../../common/utils/fp-utils";
 
 export function validateWrite(code: unknown, family: string, strict: boolean, logger: Logger) {
-  if (code == null) return AppError.badRequest("Protocol code is required");
+  if (code == null)
+    return AppError.badRequest("Protocol code is required", "PROTOCOL_CODE_REQUIRED");
   const result = checkProtocol(code, family, strict);
   if (result.issues.length) {
     logger.warn({

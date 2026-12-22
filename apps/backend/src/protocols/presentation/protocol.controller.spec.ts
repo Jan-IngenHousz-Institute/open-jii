@@ -1,8 +1,10 @@
 import { faker } from "@faker-js/faker";
 import { StatusCodes } from "http-status-codes";
+import { z } from "zod";
 
 import { contract } from "@repo/api/contract";
 import type { ProtocolMacroList } from "@repo/api/domains/protocol/protocol.schema";
+import { zRowRevision } from "@repo/api/shared/revision";
 import { eq, protocols, macros, protocolMacros } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
@@ -319,6 +321,27 @@ describe("ProtocolController - read and update endpoints", () => {
       .expect(StatusCodes.FORBIDDEN);
   });
 
+  it("accepts only one concurrent protocol save per revision", async () => {
+    const userId = await testApp.createTestUser();
+    const resource = await testApp.createProtocol({ createdBy: userId, name: "Original" });
+    expect(resource.revision).toBe("1");
+    const path = testApp.resolveOrpcPath(contract.protocols.updateProtocol, { id: resource.id });
+    const update = (name: string | undefined, expectedRevision?: string) =>
+      testApp.patch(path).withAuth(userId).send({ name, expectedRevision });
+    await update(undefined, "1").expect(400);
+    const results = await Promise.all([update("First", "1"), update("Second", "1")]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(results.find((r) => r.status === 409)?.body).toMatchObject({
+      code: "stale_source",
+      message: expect.stringMatching(/Refresh/) as unknown,
+    });
+    const read = z.object({ name: z.string(), revision: zRowRevision });
+    const winner = read.parse(results.find((r) => r.status === 200)?.body);
+    expect(winner.revision).toBe("2");
+    await update("Invalid", "999999999999999999999999").expect(409);
+    expect(read.parse((await testApp.get(path).withAuth(userId).expect(200)).body)).toEqual(winner);
+    expect(read.parse((await update("Legacy").expect(200)).body).revision).toBe("3");
+  });
   describe("setVisibility", () => {
     const visibilityPath = (id: string) =>
       testApp.resolveOrpcPath(contract.protocols.setVisibility, { id });

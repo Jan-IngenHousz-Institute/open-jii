@@ -46,6 +46,11 @@ const provider = mcp({
   loginPage: oauthLoginPage,
   consentPage: oauthConsentPage,
   scopes: oauthScopes,
+  customAccessTokenClaims: ({ referenceId }) => {
+    if (!referenceId) return {};
+    const [grantId, version] = referenceId.split(":");
+    return { openjii_grant_id: grantId, openjii_grant_version: Number(version) };
+  },
   grantTypes: ["authorization_code", "refresh_token"],
   accessTokenExpiresIn: 15 * 60,
   storeTokens: "hashed",
@@ -58,6 +63,8 @@ const provider = mcp({
   clientPrivileges: () => false,
   resourcePrivileges: () => false,
   clientRegistrationDefaultScopes: defaultOAuthScopes,
+  // Better Auth stores this entire set for apps identified by a metadata document, so
+  // it only bounds what they may ask for. The researcher grants each API permission.
   clientRegistrationAllowedScopes: oauthScopes,
 });
 
@@ -245,7 +252,12 @@ export const auth = betterAuth({
       endpoints: { ...provider.endpoints, getOAuthConsents },
     },
     cimd({
-      fetchClientMetadataResource,
+      // Firewalls, ours included, refuse a request without a User-Agent.
+      fetchClientMetadataResource: (input, init) => {
+        const headers = new Headers(init?.headers);
+        headers.set("User-Agent", "openJII");
+        return fetchClientMetadataResource(input, { ...init, headers });
+      },
       metadataProfile: "mcp-2026-07-28",
     }),
     lastLoginMethod({

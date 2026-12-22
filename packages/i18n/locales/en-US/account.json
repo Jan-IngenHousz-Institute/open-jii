@@ -61,7 +61,16 @@
       "linkLabelMissing": "Give the link a label",
       "linkAddressInvalid": "Enter a full address that starts with https:// or http://",
       "countOfMax": "{{count}} of {{max}}",
-      "tooLong": "Keep it to {{max}} characters. This is {{count}}."
+      "tooLong": "Keep it to {{max}} characters. This is {{count}}.",
+      "affiliationSuggestions": "Organizations in ROR",
+      "affiliationHelp": "Suggestions come from the Research Organization Registry (ROR). You can also keep what you type.",
+      "affiliationUseTyped": "Use “{{text}}” as typed",
+      "affiliationNotLinked": "Not linked to a ROR record",
+      "affiliationUnreachable": "Suggestions are unavailable right now. Your affiliation saves as typed.",
+      "affiliationTooLongForOpenJii": "Too long for openJII, which holds {{max}} characters",
+      "affiliationPickUnreachable": "ROR could not be reached, so your affiliation was not saved. You can keep it as typed.",
+      "affiliationPickChanged": "ROR's name for this organization has changed. Search again.",
+      "affiliationPickFailed": "Your affiliation could not be saved."
     },
     "MemberOfCard": {
       "title": "Member of",
@@ -348,7 +357,23 @@
     "disconnect": "Disconnect",
     "disconnectNamed": "Disconnect {{name}}, connected on {{date}}",
     "disconnectTitle": "Disconnect app?",
-    "disconnectConfirm": "You connected <app/> on {{date}}. This app will lose access to your account within 15 minutes. It will need to ask to connect again.",
+    "writable": "Can write",
+    "noWrites": "No write access",
+    "activity": "Recent changes",
+    "actor": "{{app}} on your behalf",
+    "activityLoading": "Loading recent changes…",
+    "activityError": "Could not load recent changes.",
+    "disconnected": "Recently disconnected",
+    "activityEmpty": "No changes in the past 90 days.",
+    "newer": "Newer",
+    "older": "Older",
+    "disconnectConfirm": "You connected <app/> on {{date}}. Disconnecting stops new changes immediately. A change already sent may still finish. If Recent changes shows an unknown outcome, check the item before trying again. Earlier changes stay in place. Basic read access ends within 15 minutes.",
+    "outcomes": {
+      "pending": "Outcome unknown",
+      "partial": "Partially completed",
+      "succeeded": "Succeeded",
+      "failed": "Failed"
+    },
     "disconnecting": "Disconnecting…",
     "disconnectError": "Could not disconnect the app. Please try again."
   },

@@ -296,6 +296,9 @@ export const oauthConsents = pgTable(
     resources: text("resources").array(),
     requestedUserInfoClaims: text("requested_user_info_claims").array(),
     scopes: text("scopes").array().notNull(),
+    writeGrantVersion: integer("write_grant_version").notNull().default(1),
+    writePolicyVersion: integer("write_policy_version").notNull().default(1),
+    writeDeclined: boolean("write_declined").notNull().default(false),
     createdAt: timestamp("created_at").notNull(),
     updatedAt: timestamp("updated_at").notNull(),
   },
@@ -1070,10 +1073,19 @@ export const notificationDeliveries = pgTable(
   ],
 );
 
+// The database advances these on every UPDATE, including writes outside Drizzle.
+const rowRevision = customType<{ data: string; driverData: string }>({
+  dataType: () => "bigint",
+  fromDriver: String,
+});
+
 // Protocols Table
 export const protocols = pgTable(
   "protocols",
   {
+    revision: rowRevision("revision")
+      .default(sql`1`)
+      .notNull(),
     id: uuid("id").primaryKey().defaultRandom(),
     name: varchar("name", { length: 255 }).notNull().unique(),
     description: text("description"),
@@ -1110,6 +1122,9 @@ export const macroLanguageEnum = pgEnum("macro_language", ["python", "r", "javas
 export const macros = pgTable(
   "macros",
   {
+    revision: rowRevision("revision")
+      .default(sql`1`)
+      .notNull(),
     id: uuid("id").primaryKey().defaultRandom(),
     name: varchar("name", { length: 255 }).notNull().unique(),
     filename: varchar("filename", { length: 255 }).notNull().unique(),
@@ -1340,6 +1355,9 @@ export const experimentVisualizations = pgTable(
 export const workbooks = pgTable(
   "workbooks",
   {
+    revision: rowRevision("revision")
+      .default(sql`1`)
+      .notNull(),
     id: uuid("id").primaryKey().defaultRandom(),
     name: varchar("name", { length: 255 }).notNull(),
     description: text("description"),
@@ -1717,5 +1735,54 @@ export const deviceCalibrations = pgTable(
       .on(t.deviceId)
       .where(sql`${t.supersededAt} IS NULL`),
     index("device_calibrations_run_id_idx").on(t.runId),
+  ],
+);
+
+export const agentWrites = pgTable(
+  "agent_writes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    clientId: text("client_id").notNull(),
+    clientName: text("client_name").notNull(),
+    operation: text("operation").notNull(),
+    outcome: text("outcome", { enum: ["pending", "succeeded", "failed", "partial"] })
+      .default("pending")
+      .notNull(),
+    requestId: text("request_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .default(sql`statement_timestamp()`)
+      .notNull(),
+  },
+  (t) => [
+    check(
+      "agent_writes_outcome",
+      sql`${t.outcome} IN ('pending', 'failed', 'succeeded', 'partial')`,
+    ),
+    index("agent_writes_by_client").on(t.userId, t.clientId, t.createdAt, t.id),
+    index("agent_writes_retention").on(t.createdAt),
+  ],
+);
+
+export const agentCreateRequests = pgTable(
+  "agent_create_requests",
+  {
+    userId: uuid("user_id").notNull(),
+    clientId: text("client_id").notNull(),
+    operation: text("operation").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    writeId: uuid("write_id")
+      .notNull()
+      .references(() => agentWrites.id, { onDelete: "cascade" }),
+    requestHash: text("request_hash").notNull(),
+  },
+  (t) => [
+    primaryKey({
+      name: "agent_create_request_key",
+      columns: [t.userId, t.clientId, t.operation, t.idempotencyKey],
+    }),
+    unique("agent_create_requests_write").on(t.writeId),
   ],
 );

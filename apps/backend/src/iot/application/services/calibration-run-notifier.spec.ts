@@ -1,7 +1,7 @@
 import { Logger } from "@nestjs/common";
 import type { MockInstance } from "vitest";
 
-import { eq, iotDevices } from "@repo/database";
+import { calibrationDefinitions, eq, iotDevices } from "@repo/database";
 
 import { AuthorizationService } from "../../../authorization/authorization.service";
 import { AppError, assertSuccess, failure } from "../../../common/utils/fp-utils";
@@ -128,6 +128,32 @@ describe("CalibrationRunNotifier", () => {
         row("calibration_run_awaiting_approval", audience.requester),
       ),
     );
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  // The owner wrote the calibration and keeps it private; the device's other manager has
+  // to approve the run all the same, but without learning what the calibration is called.
+  it("leaves the name out for a manager who cannot open a private calibration", async () => {
+    await testApp.database
+      .update(calibrationDefinitions)
+      .set({ visibility: "private" })
+      .where(eq(calibrationDefinitions.id, run.definitionId));
+
+    await notifier.runAwaitingApproval("testOperation", run);
+
+    const notifications = await calibrationNotifications(testApp, audience);
+    expect(notifications.owner).toEqual([
+      expect.objectContaining({
+        type: "calibration_run_awaiting_approval",
+        params: { deviceName: "Test device", definitionName: "PAR sweep" },
+      }),
+    ]);
+    expect(notifications.manager).toEqual([
+      expect.objectContaining({
+        type: "calibration_run_awaiting_approval",
+        params: { deviceName: "Test device" },
+      }),
+    ]);
     expect(error).not.toHaveBeenCalled();
   });
 

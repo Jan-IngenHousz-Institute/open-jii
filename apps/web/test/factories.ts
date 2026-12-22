@@ -9,6 +9,8 @@
  * const exp = createExperiment({ name: "My test", status: "archived" });
  * ```
  */
+import type { EditableProfile } from "~/components/account-settings/profile-information-card";
+import type { PickerRow } from "~/components/people/picking/picking-rule";
 import type { useAccountInfo } from "~/hooks/auth/useAccountInfo/useAccountInfo";
 import type { useLinkedAccounts } from "~/hooks/auth/useLinkedAccounts/useLinkedAccounts";
 import type { usePasskeys } from "~/hooks/auth/usePasskeys/usePasskeys";
@@ -473,6 +475,22 @@ export function createUserProfileResponse(
     links: [],
     researchInterests: [],
     orcidImportedAt: null,
+    ...overrides,
+  };
+}
+
+/** The profile as the account page edits it: the name always set, every other field empty. */
+export function createEditableProfile(overrides: Partial<EditableProfile> = {}): EditableProfile {
+  return {
+    firstName: "Test",
+    lastName: "User",
+    bio: "",
+    position: null,
+    affiliation: null,
+    affiliationRor: null,
+    country: null,
+    links: [],
+    researchInterests: [],
     ...overrides,
   };
 }
@@ -1554,6 +1572,27 @@ export function createDeviceCalibration(
     verification: null,
     createdAt: "2026-09-01T10:05:00.000Z",
     updatedAt: "2026-09-01T10:05:00.000Z",
+    ...overrides,
+  };
+}
+
+// ── Picking ─────────────────────────────────────────────────────
+
+let pickerRowSeq = 0;
+
+/** An organization row as a picker lists it, pickable, with its key as its value. */
+export function createPickerRow(overrides: Partial<PickerRow<string>> = {}): PickerRow<string> {
+  pickerRowSeq++;
+  const key = overrides.key ?? `org-${pickerRowSeq}`;
+  return {
+    key,
+    kind: "organization",
+    label: `Organization ${pickerRowSeq}`,
+    person: null,
+    identityLine: "Wageningen, The Netherlands",
+    badges: [],
+    unavailableReason: null,
+    value: key,
     ...overrides,
   };
 }

@@ -1,7 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 
 import type { FeatureFlagKey, FlagUser } from "@repo/analytics";
-import { flagPersonProperties } from "@repo/analytics";
+import { FEATURE_FLAGS, flagPersonProperties } from "@repo/analytics";
 
 import { AuthorizationService } from "../../../authorization/authorization.service";
 import type { AnalyticsPort } from "../../../protocols/core/ports/analytics.port";
@@ -47,7 +47,7 @@ export class AnalyticsAdapter implements AnalyticsPort {
   async isFeatureFlagEnabled(flagKey: FeatureFlagKey, user: FlagUser): Promise<boolean> {
     // The same person the web server checks. The browser identifies users by id once they accept
     // cookies and evaluates cookieless before that, so only 0% and 100% rollouts and organization
-    // conditions always agree between the browser and the servers.
+    // and environment conditions always agree between the browser and the servers.
     const distinctId = user.email || user.id;
 
     // Unconfigured, FlagsService answers every flag with its default, so the lookup would be wasted.
@@ -64,7 +64,11 @@ export class AnalyticsAdapter implements AnalyticsPort {
     return this.flagsService.isFeatureFlagEnabled(
       flagKey,
       distinctId,
-      flagPersonProperties({ email: user.email, organizationIds }),
+      flagPersonProperties({
+        email: user.email,
+        organizationIds,
+        environment: this.configService.environment,
+      }),
     );
   }
 
@@ -78,8 +82,15 @@ export class AnalyticsAdapter implements AnalyticsPort {
     flagKey: FeatureFlagKey,
     { allowStale = true } = {},
   ): Promise<boolean> {
-    const properties = { environment: this.configService.environment };
-    const distinctId = AnalyticsAdapter.ENVIRONMENT_DISTINCT_ID;
+    const properties: Record<string, string> = { environment: this.configService.environment };
+    let distinctId: string = AnalyticsAdapter.ENVIRONMENT_DISTINCT_ID;
+    if (flagKey === FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS) {
+      // A shared flag can reach prod before its backend deploys. Keep this capability off the
+      // identity used by older builds, since PostHog may also evaluate stored properties.
+      const capability = "mcp-api-consent-v1";
+      properties.backend_capability = capability;
+      distinctId += `-${capability}`;
+    }
     return allowStale
       ? this.flagsService.isFeatureFlagEnabledOrStale(flagKey, distinctId, properties)
       : this.flagsService.isFeatureFlagEnabled(flagKey, distinctId, properties);

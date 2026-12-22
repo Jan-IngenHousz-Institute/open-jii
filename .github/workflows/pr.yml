@@ -552,6 +552,22 @@ jobs:
           macro-sb-test-key: ${{ secrets.MACRO_SB_TEST_KEY }}
           skip-coverage: ${{ github.actor == 'dependabot[bot]' }}
 
+      # The ordinary shards cover the default, read-only setting. Repeat just
+      # the flag-sensitive suites once, preserving the original coverage files.
+      - name: Test MCP with agent writes enabled
+        if: matrix.task == 'test' && contains(matrix.filters, 'backend') && (matrix.shard == '' || startsWith(matrix.shard, '1/'))
+        working-directory: apps/backend
+        shell: bash
+        env:
+          AGENT_WRITES_ENABLED: "true"
+        run: |
+          trap 'pnpm run test:teardown' EXIT
+          pnpm run test:setup
+          pnpm exec vitest run --no-coverage \
+            src/common/modules/mcp/services/auth/api-grant.spec.ts \
+            src/common/modules/mcp/services/catalogue/api-parity.integration.spec.ts \
+            src/common/modules/mcp/services/dispatch/conditional-writes.spec.ts
+
       - name: Save coverage artifacts for main branch upload
         if: matrix.task == 'test'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -783,17 +799,35 @@ jobs:
       - name: OpenTofu Init and Validate
         uses: ./.github/actions/tofu/tofu-init-validate
 
-      # A plan that adds, replaces or forgets the workspace prints its deployment name, which this
-      # public log must not show. The URL is a secret this job reads, so it is masked, but the name
-      # is only a part of it.
-      - name: Mask the workspace's address
+      # A plan that adds, replaces or forgets the workspace or a service principal prints the
+      # workspace's deployment name and the principals' application IDs, which this public log must
+      # not show. They are secrets, but only the ones a job reads are masked, and the deployment name
+      # is only part of one. An unset secret would skip its mask, so prod, which holds all three,
+      # stops here instead. Dev forgets nothing any more, and dev-plan holds no application ID.
+      - name: Mask the workspace's address and the principals' IDs
         env:
-          WORKSPACE_HOST: ${{ secrets.DATABRICKS_HOST }}
+          TARGET_ENV: ${{ matrix.environment }}
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_NODE_CLIENT_ID: ${{ secrets.DATABRICKS_NODE_CLIENT_ID }}
+          DATABRICKS_GHA_CLIENT_ID: ${{ secrets.DATABRICKS_GHA_CLIENT_ID }}
         run: |
-          if [[ -n "$WORKSPACE_HOST" ]]; then
-            deployment="${WORKSPACE_HOST#https://}"
+          if [[ "$TARGET_ENV" == prod ]]; then
+            for name in DATABRICKS_HOST DATABRICKS_NODE_CLIENT_ID DATABRICKS_GHA_CLIENT_ID; do
+              if [[ -z "${!name}" ]]; then
+                echo "::error::The prod-plan environment has no $name secret, so the plan would print it unmasked."
+                exit 1
+              fi
+            done
+          fi
+          if [[ -n "$DATABRICKS_HOST" ]]; then
+            deployment="${DATABRICKS_HOST#https://}"
             echo "::add-mask::${deployment%%.*}"
           fi
+          for id in "$DATABRICKS_NODE_CLIENT_ID" "$DATABRICKS_GHA_CLIENT_ID"; do
+            if [[ -n "$id" ]]; then
+              echo "::add-mask::$id"
+            fi
+          done
 
       # The plans pass no Grafana token, which the read-only roles cannot create, and no PostHog key,
       # so the plan environments hold none. Without a refresh, those providers call their APIs only

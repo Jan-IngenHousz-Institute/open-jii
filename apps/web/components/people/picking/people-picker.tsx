@@ -1,17 +1,17 @@
 "use client";
 
-import { Building2, Mail, Search, Users, X } from "lucide-react";
+import { Mail, Search, X } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { useRef, useState } from "react";
 
 import { useTranslation } from "@repo/i18n";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
-import { Popover, PopoverAnchor, PopoverContent } from "@repo/ui/components/popover";
+import { Popover, PopoverAnchor } from "@repo/ui/components/popover";
 import { cn } from "@repo/ui/lib/utils";
 
-import { NameLine, PersonIdentity } from "../person-identity";
+import { PickerDropdown } from "./picker-dropdown";
+import { PickerExtraRow } from "./picker-extra-row";
 import type { EmailInviteReason, PickerRow } from "./picking-rule";
 import type { SearchStatus } from "./use-people-search";
 
@@ -80,22 +80,15 @@ export function PeoplePicker<V>({
   };
 
   const inviteRow = emailInvite?.offer && (
-    <Button
-      type="button"
-      variant="ghost"
-      onMouseDown={(e) => e.preventDefault()}
+    <PickerExtraRow
+      icon={Mail}
+      title={email}
+      detail={emailInvite.label}
       onClick={() => {
         emailInvite.onPick(email);
         close();
       }}
-      className="hover:bg-muted flex h-auto w-full items-start gap-3 whitespace-normal px-3 py-2.5 text-left"
-    >
-      <IconCircle icon={Mail} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium">{email}</div>
-        <div className="text-muted-foreground text-xs">{emailInvite.label}</div>
-      </div>
-    </Button>
+    />
   );
   const note =
     emailInvite?.reason === "invited"
@@ -103,66 +96,6 @@ export function PeoplePicker<V>({
       : emailInvite?.reason === "member"
         ? emailInvite.messages.member
         : undefined;
-
-  const list = () => {
-    if (!browsable && email.length < 2) {
-      return <ListMessage>{t("common.searchMinCharacters")}</ListMessage>;
-    }
-    if (status.isLoading) return <ListMessage>{t("common.loading")}</ListMessage>;
-    // A failed search has no rows either, and "nothing found" would be a claim nobody made.
-    if (status.isError) {
-      return (
-        <div className="flex flex-col items-center gap-2 p-4 text-center">
-          <p className="text-destructive break-words text-sm">
-            {errorMessage ?? t("common.searchFailed")}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={status.onRetry}
-          >
-            {t("errors.tryAgain")}
-          </Button>
-        </div>
-      );
-    }
-    if (rows.length === 0) {
-      return inviteRow ? (
-        <div className="py-1">{inviteRow}</div>
-      ) : (
-        <ListMessage>
-          {status.isOwnAddress ? t("common.ownEmail") : (note ?? emptyMessage)}
-        </ListMessage>
-      );
-    }
-    return (
-      <div className="py-2">
-        {rows.map((row) => (
-          <Button
-            key={row.key}
-            type="button"
-            variant="ghost"
-            disabled={disabled || row.unavailableReason !== null}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              onPick(row.value);
-              close();
-            }}
-            // The Button base is nowrap, and a row's badges and reasons have to wrap.
-            className="hover:bg-muted flex h-auto w-full items-start gap-3 whitespace-normal px-3 py-2.5 text-left disabled:opacity-60"
-          >
-            <RowBody row={row} />
-          </Button>
-        ))}
-        {inviteRow ? (
-          <div className="border-border border-t">{inviteRow}</div>
-        ) : note ? (
-          <p className="border-border text-muted-foreground border-t px-3 py-2.5 text-xs">{note}</p>
-        ) : null}
-      </div>
-    );
-  };
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -211,69 +144,22 @@ export function PeoplePicker<V>({
           </div>
         </div>
       </PopoverAnchor>
-      <PopoverContent
-        align="start"
-        className="max-h-[300px] w-[var(--radix-popover-trigger-width)] min-w-[min(18rem,calc(100vw_-_2rem))] max-w-[calc(100vw_-_2rem)] overflow-y-auto p-0"
-        onOpenAutoFocus={(e) => e.preventDefault()}
-        // The opening focus reaches the outside listener, and an anchor has no trigger exemption.
-        onInteractOutside={(event) => {
-          if (event.target instanceof Node && searchRef.current?.contains(event.target)) {
-            event.preventDefault();
-          }
+      <PickerDropdown
+        anchorRef={searchRef}
+        term={term}
+        browsable={browsable}
+        status={status}
+        errorMessage={errorMessage}
+        rows={rows}
+        onPick={(value) => {
+          onPick(value);
+          close();
         }}
-      >
-        {list()}
-      </PopoverContent>
+        disabled={disabled}
+        emptyMessage={emptyMessage}
+        extraRow={inviteRow}
+        note={note}
+      />
     </Popover>
-  );
-}
-
-function RowBody<V>({ row }: { row: PickerRow<V> }) {
-  const badges =
-    row.badges.length > 0 &&
-    row.badges.map((badge) => (
-      <Badge key={badge} variant="outline" className="text-xs font-normal">
-        {badge}
-      </Badge>
-    ));
-  const reason = row.unavailableReason && (
-    <div className="text-muted-foreground text-xs">{row.unavailableReason}</div>
-  );
-
-  if (row.person) {
-    return (
-      <PersonIdentity person={row.person} identityLine={row.identityLine} badges={badges}>
-        {reason}
-      </PersonIdentity>
-    );
-  }
-
-  return (
-    <>
-      <IconCircle icon={row.kind === "team" ? Users : Building2} />
-      <div className="flex min-h-9 min-w-0 flex-1 flex-col justify-center">
-        <NameLine badges={badges}>
-          <span className="min-w-0 break-words text-sm font-medium">{row.label}</span>
-        </NameLine>
-        {row.identityLine && (
-          <div className="text-muted-foreground text-xs">{row.identityLine}</div>
-        )}
-        {reason}
-      </div>
-    </>
-  );
-}
-
-function IconCircle({ icon: Icon }: { icon: typeof Mail }) {
-  return (
-    <div className="bg-muted flex h-9 w-9 shrink-0 items-center justify-center rounded-full border">
-      <Icon className="text-muted-foreground h-4 w-4" />
-    </div>
-  );
-}
-
-function ListMessage({ children }: { children: ReactNode }) {
-  return (
-    <div className="text-muted-foreground break-words p-4 text-center text-sm">{children}</div>
   );
 }

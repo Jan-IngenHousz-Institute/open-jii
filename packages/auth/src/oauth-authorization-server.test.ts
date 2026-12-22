@@ -3,11 +3,12 @@ import { toNodeHandler } from "better-auth/node";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer, request as httpRequest } from "node:http";
 import type { Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 
 import type { Transaction } from "@repo/database";
 import {
+  agentWrites,
   createSecondaryDatabase,
   db,
   eq,
@@ -20,8 +21,15 @@ import {
   sql,
   verifications,
 } from "@repo/database";
+import { API_READ, API_WRITE, API_POLICY } from "@repo/mcp/tool-registry";
 
-import { defaultOAuthScopes, mcpResource, MCP_SCOPES } from "./mcp.ts";
+import {
+  agentWritesEnabled,
+  defaultOAuthScopes,
+  localAppMetadata,
+  mcpResource,
+  MCP_SCOPES,
+} from "./mcp.ts";
 import type { OAuthApprovalWrite } from "./oauth-approval-write.ts";
 import { readOAuthApprovalWrite } from "./oauth-approval-write.ts";
 import { removeAuthorizationCodes } from "./oauth-consent-storage.ts";
@@ -34,6 +42,17 @@ const serverPool = vi.hoisted(() => {
   vi.stubEnv("PGAPPNAME", name);
   return name;
 });
+
+// Metadata documents by client ID, in place of the HTTPS fetch.
+const documents = vi.hoisted(() => new Map<string, object>());
+vi.mock("@better-auth/cimd/node", () => ({
+  fetchClientMetadataResource: (url: string, init?: RequestInit) =>
+    Promise.resolve(
+      new Headers(init?.headers).has("User-Agent")
+        ? Response.json(documents.get(url))
+        : new Response(null, { status: 403 }),
+    ),
+}));
 
 const basePath = auth.options.basePath;
 const webOrigin = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
@@ -60,11 +79,29 @@ interface Answer {
 
 let server: Server;
 let port: number;
+const defaultHandler = toNodeHandler(auth);
+let alternateHandler: typeof defaultHandler;
+let handle = defaultHandler;
 const approvalWrites = new Map<string, OAuthApprovalWrite | undefined>();
+
+function useIssuer(writesEnabled: boolean) {
+  handle = writesEnabled === agentWritesEnabled ? defaultHandler : alternateHandler;
+  onTestFinished(() => {
+    handle = defaultHandler;
+  });
+}
 
 beforeAll(async () => {
   vi.unstubAllEnvs();
-  const handle = toNodeHandler(auth);
+  // Scopes are fixed at boot. Load the opposite issuer configuration once for the same database.
+  vi.stubEnv("AGENT_WRITES_ENABLED", String(!agentWritesEnabled));
+  vi.resetModules();
+  try {
+    alternateHandler = toNodeHandler((await import("./server.ts")).auth);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
   // Each request gets its own request state, which Better Auth's endpoints then share.
   server = createServer((incoming, outgoing) => {
     void runWithRequestState(new WeakMap(), async () => {
@@ -179,9 +216,21 @@ async function consentPage(
   return location;
 }
 
-function choose(endpoint: "consent" | "continue", location: URL, cookie: string, request = "") {
-  const body = { accept: true, selected: true, oauth_query: location.search.slice(1) };
-  const headers = { cookie, ...answers, ...(request ? { "x-test-request": request } : {}) };
+function choose(
+  endpoint: "consent" | "continue",
+  location: URL,
+  cookie: string,
+  request = "",
+  scope?: string,
+  policy?: string,
+) {
+  const body = { accept: true, selected: true, scope, oauth_query: location.search.slice(1) };
+  const headers = {
+    cookie,
+    ...answers,
+    ...(policy ? { "x-openjii-write-policy": policy } : {}),
+    ...(request ? { "x-test-request": request } : {}),
+  };
   return overHttp("POST", `/oauth2/${endpoint}`, headers, JSON.stringify(body));
 }
 
@@ -199,6 +248,7 @@ async function exchangeParams(
   cookie: string,
   scopes: string[],
   extra: Record<string, string | null | undefined> = {},
+  policy?: string,
 ) {
   const verifier = randomBytes(32).toString("base64url");
   const location = await consentPage(clientId, cookie, scopes.join(" "), {
@@ -206,7 +256,14 @@ async function exchangeParams(
     prompt: "consent",
     code_challenge: hash(verifier),
   });
-  const approved = await choose("consent", location, cookie);
+  const approved = await choose(
+    "consent",
+    location,
+    cookie,
+    "",
+    scopes.join(" "),
+    policy ?? (scopes.includes(API_READ) ? String(API_POLICY) : undefined),
+  );
   expect(approved.status, approved.text).toBe(200);
   const { url } = z.object({ url: z.string() }).parse(JSON.parse(approved.text));
   const code = new URL(url).searchParams.get("code");
@@ -307,8 +364,355 @@ describe("OAuth authorization server over HTTP", () => {
     expect(answer.status, answer.text).toBe(200);
     const document = JSON.parse(answer.text) as Record<string, unknown>;
     expect(document).toHaveProperty("authorization_endpoint");
-    expect(document.scopes_supported).not.toContain("openjii:write");
+    expect(z.array(z.string()).parse(document.scopes_supported).includes(MCP_SCOPES.write)).toBe(
+      agentWritesEnabled,
+    );
+    expect(defaultOAuthScopes).not.toContain(MCP_SCOPES.write);
     expect(document).not.toHaveProperty("dpop_signing_alg_values_supported");
+  });
+
+  it("does not grant API reads when an earlier form sends no policy", async () => {
+    const { cookie, userId } = await signIn();
+    const requested = [...scopes, API_READ];
+    const clientId = await seedClient({ scopes: requested });
+    const form = await consentPage(clientId, cookie, requested.join(" "));
+    expect((await choose("consent", form, cookie, "", requested.join(" "))).status).toBe(400);
+    expect(await approvals(userId)).toHaveLength(0);
+  });
+
+  it("keeps an existing narrow approval narrow when an app asks silently for API reads", async () => {
+    const { cookie, userId } = await signIn();
+    const requested = [...scopes, API_READ];
+    const clientId = await seedClient({ scopes: requested });
+    const basic = await postToken(await exchangeParams(clientId, cookie, scopes));
+    const refresh = z.object({ refresh_token: z.string() }).parse(JSON.parse(basic.text));
+    const attempt = await authorize(clientId, cookie, requested.join(" "), { prompt: "none" });
+    const target = new URL(attempt.location ?? "");
+    expect(target.searchParams.has("code")).toBe(false);
+    expect(target.searchParams.has("error")).toBe(true);
+    expect((await approvals(userId))[0].scopes).toEqual(scopes);
+    const result = await postToken({
+      client_id: clientId,
+      grant_type: "refresh_token",
+      ...refresh,
+    });
+    expect(result.status).toBe(200);
+    expect(JSON.parse(result.text)).toMatchObject({ scope: scopes.join(" ") });
+  });
+
+  it.each([true, false])(
+    "lists only this account's effective grants (writes %s)",
+    async (enabled) => {
+      useIssuer(enabled);
+      const { cookie, userId } = await signIn();
+      const requested = [...scopes, API_READ, MCP_SCOPES.write, API_WRITE];
+      const clientId = await seedClient({ scopes: requested });
+      const disabled = await seedClient({ scopes: requested, disabled: true });
+      const grant = {
+        userId,
+        clientId,
+        scopes: requested,
+        resources: [mcpResource],
+        writePolicyVersion: API_POLICY,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      const [active] = await db
+        .insert(oauthConsents)
+        .values([
+          grant,
+          { ...grant, userId: (await signIn()).userId },
+          { ...grant, clientId: disabled },
+        ])
+        .returning();
+
+      const list = async (query = "") => {
+        const result = await overHttp("GET", "/oauth2/get-consents" + query, { cookie });
+        expect(result.status).toBe(200);
+        return z.array(z.record(z.string(), z.unknown())).parse(JSON.parse(result.text));
+      };
+      const rows = await list();
+      expect(rows).toHaveLength(2);
+      expect(rows.find((row) => row.clientId === disabled)).toMatchObject({
+        userId,
+        scopes,
+        hasWriteGrant: false,
+        writePolicyVersion: null,
+      });
+      const filtered = await list("?clientId=" + clientId);
+      expect(filtered).toMatchObject([
+        {
+          userId,
+          clientId,
+          appName: "Research app",
+          writesEnabled: enabled,
+          hasWriteGrant: true,
+          scopes: enabled ? requested : [...scopes, API_READ],
+          writePolicyVersion: API_POLICY,
+        },
+      ]);
+      expect(filtered[0]).not.toHaveProperty("writeGrantVersion");
+      expect(await list(`?clientId=${clientId}&after=${active.id}`)).toEqual([]);
+    },
+  );
+
+  it.each([true, false])("honors opt-in through refresh (writes %s)", async (enabled) => {
+    useIssuer(enabled);
+    const { cookie, userId } = await signIn();
+    const requested = [...scopes, API_READ, MCP_SCOPES.write, API_WRITE];
+    const clientId = await seedClient({ scopes: requested });
+    const writeOnly = await authorize(clientId, cookie, MCP_SCOPES.write);
+    expect(writeOnly.status).toBe(302);
+    const target = new URL(writeOnly.location ?? "");
+    expect(target.origin).toBe(new URL(redirectUri).origin);
+    expect(target.searchParams.get("error")).toBe("invalid_scope");
+    expect(target.searchParams.has("code")).toBe(false);
+    if (!enabled) {
+      const initial = await consentPage(clientId, cookie, requested.join(" "));
+      const reads = [...scopes, API_READ];
+      expect(initial.searchParams.get("scope")).toBe(reads.join(" "));
+      const grant = await exchangeParams(clientId, cookie, reads);
+      const issued = await postToken(grant);
+      const { refresh_token } = z
+        .object({ refresh_token: z.string() })
+        .parse(JSON.parse(issued.text));
+      const renewed = await postToken({
+        client_id: clientId,
+        grant_type: "refresh_token",
+        refresh_token,
+        scope: requested.join(" "),
+      });
+      expect(renewed.status).toBe(200);
+      expect(JSON.parse(renewed.text)).toMatchObject({ scope: reads.join(" ") });
+      return;
+    }
+    const page = await consentPage(clientId, cookie, requested.join(" "));
+    expect((await choose("consent", page, cookie)).status).toBe(400);
+    expect(await approvals(userId)).toHaveLength(0);
+    const readOnly = await consentPage(clientId, cookie, requested.join(" "));
+    expect((await choose("consent", readOnly, cookie, "", scopes.join(" "))).status).toBe(200);
+    expect((await approvals(userId))[0].scopes).toEqual(scopes);
+    const retry = await consentPage(clientId, cookie, requested.join(" "));
+    expect(retry.searchParams.get("scope")).toBe([...scopes, API_READ].join(" "));
+    for (const prompt of [undefined, "none"]) {
+      const verifier = randomBytes(32).toString("base64url");
+      const silent = await authorize(clientId, cookie, scopes.join(" "), {
+        prompt,
+        code_challenge: hash(verifier),
+      });
+      const code = new URL(silent.location ?? "").searchParams.get("code");
+      if (!code) throw new Error("Expected a read-only authorization code");
+      const token = await postToken({
+        client_id: clientId,
+        grant_type: "authorization_code",
+        redirect_uri: redirectUri,
+        code,
+        code_verifier: verifier,
+      });
+      expect(token.status).toBe(200);
+      expect(JSON.parse(token.text)).toMatchObject({ scope: scopes.join(" ") });
+    }
+    const first = await postToken(await exchangeParams(clientId, cookie, requested));
+    const [approval] = await approvals(userId);
+    expect(approval.scopes).toContain(MCP_SCOPES.write);
+    const check = (answer: Answer) => {
+      expect(answer.status).toBe(200);
+      const issued = z
+        .object({ access_token: z.string(), refresh_token: z.string() })
+        .parse(JSON.parse(answer.text));
+      const claims = JSON.parse(
+        Buffer.from(issued.access_token.split(".")[1], "base64url").toString("utf8"),
+      ) as Record<string, unknown>;
+      expect(claims.openjii_grant_id).toBe(approval.id);
+      expect(claims.openjii_grant_version).toBe(approval.writeGrantVersion);
+      expect(claims.scope).toContain(MCP_SCOPES.write);
+      return issued.refresh_token;
+    };
+    const rotated = check(
+      await postToken({
+        client_id: clientId,
+        grant_type: "refresh_token",
+        refresh_token: check(first),
+      }),
+    );
+    const renewed = await consentPage(clientId, cookie, requested.join(" "), { prompt: "consent" });
+    const [pending] = await db
+      .insert(agentWrites)
+      .values({
+        userId,
+        clientId,
+        clientName: "Research app",
+        operation: "workbooks.createWorkbook",
+        requestId: randomUUID(),
+      })
+      .returning();
+    // Revocation commits before the response waits for the app's in-flight change.
+    let finished = false;
+    const narrowing = choose("consent", renewed, cookie, "", scopes.join(" ")).finally(() => {
+      finished = true;
+    });
+    await vi.waitFor(async () => expect((await approvals(userId))[0].scopes).toEqual(scopes));
+    expect(finished).toBe(false);
+    await db
+      .update(agentWrites)
+      .set({ outcome: "succeeded" })
+      .where(eq(agentWrites.id, pending.id));
+    const narrowed = await narrowing;
+    expect(narrowed.status).toBe(200);
+    const withdrawn = await postToken({
+      client_id: clientId,
+      grant_type: "refresh_token",
+      refresh_token: rotated,
+    });
+    expect(withdrawn.status).toBe(400);
+    expect((await approvals(userId))[0].writeGrantVersion).toBe(approval.writeGrantVersion + 1);
+    await exchangeParams(clientId, cookie, requested);
+    expect((await approvals(userId))[0].writeGrantVersion).toBe(approval.writeGrantVersion + 2);
+  });
+
+  it.each([true, false])(
+    "lets the researcher choose what an app without a registration may do (writes %s)",
+    async (enabled) => {
+      useIssuer(enabled);
+      const { cookie, userId } = await signIn();
+      const clientId = `https://research-app.example/${randomUUID()}.json`;
+      documents.set(clientId, {
+        client_id: clientId,
+        client_name: "Research app",
+        redirect_uris: [redirectUri],
+        token_endpoint_auth_method: "none",
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+      });
+      const reads = [...scopes, API_READ];
+      const requested = [...reads, MCP_SCOPES.write, API_WRITE];
+      const offered = enabled ? requested : reads;
+
+      // An app that names no permissions is offered basic reads.
+      const basic = await consentPage(clientId, cookie, null);
+      expect(basic.searchParams.get("scope")).toBe(scopes.join(" "));
+      const page = await consentPage(clientId, cookie, requested.join(" "));
+      expect(page.searchParams.get("scope")).toBe(offered.join(" "));
+      expect(await approvals(userId)).toHaveLength(0);
+
+      // Asking for everything grants only what the researcher ticks.
+      for (const chosen of [scopes, reads, offered]) {
+        const consent = await consentPage(clientId, cookie, requested.join(" "), {
+          prompt: "consent",
+        });
+        const policy = chosen.includes(API_READ) ? String(API_POLICY) : undefined;
+        const answer = await choose("consent", consent, cookie, "", chosen.join(" "), policy);
+        expect(answer.status, answer.text).toBe(200);
+        expect((await approvals(userId))[0].scopes).toEqual(chosen);
+      }
+      const issued = await postToken(await exchangeParams(clientId, cookie, offered));
+      expect(issued.status, issued.text).toBe(200);
+      expect(JSON.parse(issued.text)).toMatchObject({ scope: offered.join(" ") });
+    },
+  );
+
+  it("accepts openJII's own metadata for apps on the user's computer", async () => {
+    const { cookie } = await signIn();
+    // The provider accepts only a public HTTPS address as a client ID.
+    const clientId = `https://api.example.org/${randomUUID()}.json`;
+    documents.set(clientId, { ...localAppMetadata, client_id: clientId });
+    for (const callback of [
+      "http://localhost:8787/callback",
+      "http://127.0.0.1:8989/oauth/callback",
+      "http://127.0.0.1:1456/mcp/oauth/callback",
+      "http://127.0.0.1:33418/",
+    ]) {
+      const page = await consentPage(clientId, cookie, scopes.join(" "), {
+        redirect_uri: callback,
+      });
+      expect(page.searchParams.get("redirect_uri")).toBe(callback);
+    }
+  });
+
+  it("asks again for each app that uses openJII's own metadata", async () => {
+    const { cookie } = await signIn();
+    const shared = await seedClient({ clientId: localAppMetadata.client_id });
+    onTestFinished(async () => {
+      await db.delete(oauthClients).where(eq(oauthClients.clientId, shared));
+    });
+    const own = await seedClient();
+    for (const clientId of [shared, own]) await approveFor(clientId, cookie, scopes);
+
+    // An app with its own client ID connects again without a page.
+    const repeated = await authorize(own, cookie);
+    expect(new URL(repeated.location ?? "").searchParams.has("code")).toBe(true);
+
+    for (const scope of [scopes.join(" "), null]) await consentPage(shared, cookie, scope);
+    const silent = await authorize(shared, cookie, undefined, { prompt: "none" });
+    expect(silent.status).toBe(400);
+    expect(JSON.parse(silent.text)).toMatchObject({ error: "consent_required" });
+  });
+
+  it("offers changes to an app stored before it could ask for them", async () => {
+    useIssuer(true);
+    const { cookie } = await signIn();
+    const clientId = `https://research-app.example/${randomUUID()}.json`;
+    await seedClient({ clientId, clientDiscoveryId: "cimd", scopes: scopesWithProfile });
+    documents.set(clientId, {
+      client_id: clientId,
+      client_name: "Research app",
+      redirect_uris: [redirectUri],
+      token_endpoint_auth_method: "none",
+    });
+    const requested = [...scopes, API_READ, MCP_SCOPES.write, API_WRITE];
+    const page = await consentPage(clientId, cookie, requested.join(" "));
+    expect(page.searchParams.get("scope")).toBe(requested.join(" "));
+  });
+
+  describe("with changes enabled", () => {
+    beforeEach(() => useIssuer(true));
+
+    it("rejects an unknown policy without changing earlier permissions", async () => {
+      const { cookie, userId } = await signIn();
+      const requested = [...scopes, API_READ, MCP_SCOPES.write, API_WRITE];
+      const clientId = await seedClient({ scopes: requested });
+      await exchangeParams(clientId, cookie, requested);
+      const [before] = await approvals(userId);
+      expect(before.writePolicyVersion).toBe(API_POLICY);
+      const renewal = await consentPage(clientId, cookie, requested.join(" "), {
+        prompt: "consent",
+      });
+      const answer = await choose("consent", renewal, cookie, "", requested.join(" "), "999");
+      expect(answer.status).toBe(400);
+      expect(await approvals(userId)).toEqual([before]);
+    });
+
+    it("binds API reads and rotates on expansion and narrowing, including stale codes", async () => {
+      const { cookie, userId } = await signIn();
+      const reads = [...scopes, API_READ];
+      const requested = [...reads, MCP_SCOPES.write, API_WRITE];
+      const clientId = await seedClient({ scopes: requested });
+      const first = await postToken(await exchangeParams(clientId, cookie, reads));
+      const refresh = z.object({ refresh_token: z.string() }).parse(JSON.parse(first.text));
+      const staleCode = await exchangeParams(clientId, cookie, reads);
+      const [before] = await approvals(userId);
+      expect(before.writePolicyVersion).toBe(API_POLICY);
+      const fresh = await exchangeParams(clientId, cookie, requested);
+      const [after] = await approvals(userId);
+      expect(after).toMatchObject({
+        scopes: requested,
+        writePolicyVersion: API_POLICY,
+        writeGrantVersion: before.writeGrantVersion + 1,
+      });
+      expect((await postToken(staleCode)).status).toBe(400);
+      expect(
+        (await postToken({ client_id: clientId, grant_type: "refresh_token", ...refresh })).status,
+      ).toBe(400);
+      expect((await postToken(fresh)).status).toBe(200);
+      await exchangeParams(clientId, cookie, requested);
+      expect((await approvals(userId))[0].writeGrantVersion).toBe(after.writeGrantVersion);
+      await exchangeParams(clientId, cookie, reads);
+      expect((await approvals(userId))[0]).toMatchObject({
+        scopes: reads,
+        writePolicyVersion: API_POLICY,
+        writeGrantVersion: after.writeGrantVersion + 1,
+      });
+    });
   });
 
   it("asks for the default scopes when an authorization names none", async () => {

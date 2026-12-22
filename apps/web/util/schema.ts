@@ -14,7 +14,8 @@ export const editExperimentFormSchema = zUpdateExperimentBody
 
 export type EditExperimentForm = z.infer<typeof editExperimentFormSchema>;
 
-export const editProtocolFormSchema = zUpdateProtocolRequestBody
+export const editProtocolFormSchema = z
+  .object(zUpdateProtocolRequestBody.shape)
   .required({
     name: true,
     family: true,
@@ -25,7 +26,8 @@ export const editProtocolFormSchema = zUpdateProtocolRequestBody
 
 export type EditProtocolForm = z.infer<typeof editProtocolFormSchema>;
 
-export const editMacroFormSchema = zUpdateMacroRequestBody
+export const editMacroFormSchema = z
+  .object(zUpdateMacroRequestBody.shape)
   .required({
     name: true,
     language: true,

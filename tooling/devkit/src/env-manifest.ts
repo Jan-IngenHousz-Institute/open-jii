@@ -40,6 +40,7 @@ export const envManifest: readonly EnvVar[] = [
   // The pair gives one address a fixed sign-in code; a dummy value would switch that on.
   env("AUTH_PLAY_REVIEW_EMAIL", unset, undefined, backend),
   env("AUTH_PLAY_REVIEW_OTP", unset, undefined, backend),
+  env("AGENT_WRITES_ENABLED", unset, undefined, backend),
   env("ENVIRONMENT_PREFIX", set, "dev", backend),
   env("NEXT_PUBLIC_BASE_URL", set, "http://localhost:3000", both),
   env("NEXT_PUBLIC_API_URL", set, "http://localhost:3020", both),
@@ -50,8 +51,8 @@ export const envManifest: readonly EnvVar[] = [
   env("DATABRICKS_HOST", set, "http://127.0.0.1:9", backend),
   env("DATABRICKS_CLIENT_ID", set, "local-disabled", backend),
   env("DATABRICKS_CLIENT_SECRET", set, "local-disabled", backend),
-  env("DATABRICKS_DATA_EXPORT_JOB_ID", set, "0", backend),
-  env("DATABRICKS_DATA_UPLOAD_JOB_ID", set, "0", backend),
+  env("DATABRICKS_DATA_EXPORT_JOB_NAME", set, "local-disabled", backend),
+  env("DATABRICKS_DATA_UPLOAD_JOB_NAME", set, "local-disabled", backend),
   env("DATABRICKS_WAREHOUSE_ID", set, "local-disabled", backend),
   env("DATABRICKS_CATALOG_NAME", set, "local", backend),
   env("DATABRICKS_CENTRUM_SCHEMA_NAME", set, "local", backend),

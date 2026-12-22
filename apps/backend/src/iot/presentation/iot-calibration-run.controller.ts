@@ -6,6 +6,7 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { iotCalibrationContract } from "@repo/api/domains/iot/calibration/iot-calibration.contract";
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
@@ -41,8 +42,11 @@ export class IotCalibrationRunController {
     private readonly reportDeviceCalibrationWriteUseCase: ReportDeviceCalibrationWriteUseCase,
   ) {}
 
-  // "contribute": a run adds data about the device without altering it; writing coefficients stays "manage".
-  @CanAccess({ resource: "device", action: "contribute", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.calibrate.access,
+    param: "deviceId",
+  })
   @Implement(iotCalibrationContract.createCalibrationRun)
   createCalibrationRun(@Session() session: UserSession) {
     return implement(iotCalibrationContract.createCalibrationRun).handler(async ({ input }) => {
@@ -58,7 +62,11 @@ export class IotCalibrationRunController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "contribute", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.calibrate.access,
+    param: "deviceId",
+  })
   @Implement(iotCalibrationContract.createExternalCalibrationRun)
   createExternalCalibrationRun(@Session() session: UserSession) {
     return implement(iotCalibrationContract.createExternalCalibrationRun).handler(
@@ -79,7 +87,11 @@ export class IotCalibrationRunController {
     );
   }
 
-  @CanAccess({ resource: "device", action: "read", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.viewCalibrationHistory.access,
+    param: "deviceId",
+  })
   @Implement(iotCalibrationContract.listDeviceCalibrationRuns)
   listDeviceCalibrationRuns(@Session() session: UserSession) {
     return implement(iotCalibrationContract.listDeviceCalibrationRuns).handler(
@@ -142,7 +154,11 @@ export class IotCalibrationRunController {
     });
   }
 
-  @CanAccess({ resource: "device", action: "read", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.viewCalibrationHistory.access,
+    param: "deviceId",
+  })
   @Implement(iotCalibrationContract.getActiveDeviceCalibration)
   getActiveDeviceCalibration(@Session() session: UserSession) {
     return implement(iotCalibrationContract.getActiveDeviceCalibration).handler(
@@ -160,7 +176,11 @@ export class IotCalibrationRunController {
     );
   }
 
-  @CanAccess({ resource: "device", action: "read", param: "deviceId" })
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.viewCalibrationHistory.access,
+    param: "deviceId",
+  })
   @Implement(iotCalibrationContract.listDeviceCalibrations)
   listDeviceCalibrations(@Session() session: UserSession) {
     return implement(iotCalibrationContract.listDeviceCalibrations).handler(async ({ input }) => {

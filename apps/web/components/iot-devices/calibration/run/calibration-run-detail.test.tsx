@@ -4,7 +4,7 @@ import {
   createDeviceCalibration,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen } from "@/test/test-utils";
+import { render, screen, waitFor } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,7 +27,13 @@ const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 
 function renderDetail(onBack = vi.fn()) {
   render(
-    <CalibrationRunDetail runId={RUN_ID} deviceId={DEVICE_ID} canManage={false} onBack={onBack} />,
+    <CalibrationRunDetail
+      runId={RUN_ID}
+      deviceId={DEVICE_ID}
+      mayApprove={false}
+      mayReject={false}
+      onBack={onBack}
+    />,
   );
   return onBack;
 }
@@ -37,7 +43,8 @@ function renderManaged(onWriteToDevice = vi.fn()) {
     <CalibrationRunDetail
       runId={RUN_ID}
       deviceId={DEVICE_ID}
-      canManage
+      mayApprove
+      mayReject
       onBack={vi.fn()}
       onWriteToDevice={onWriteToDevice}
     />,
@@ -248,11 +255,37 @@ describe("CalibrationRunDetail", () => {
       });
     });
 
+    it.each([
+      { mayApprove: true, mayReject: false, shown: "approve", hidden: "reject" },
+      { mayApprove: false, mayReject: true, shown: "reject", hidden: "approve" },
+    ])(
+      "offers only $shown when only its row allows it",
+      async ({ mayApprove, mayReject, shown, hidden }) => {
+        render(
+          <CalibrationRunDetail
+            runId={RUN_ID}
+            deviceId={DEVICE_ID}
+            mayApprove={mayApprove}
+            mayReject={mayReject}
+            onBack={vi.fn()}
+          />,
+        );
+
+        expect(
+          await screen.findByRole("button", { name: `iot.calibration.review.${shown}` }),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole("button", { name: `iot.calibration.review.${hidden}` }),
+        ).toBeNull();
+      },
+    );
+
     it("offers no decision without device manage rights", async () => {
       renderDetail();
 
       expect(await screen.findByText("MiniPAR bench v1")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "iot.calibration.review.approve" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "iot.calibration.review.reject" })).toBeNull();
     });
 
     it("offers no decision once the run has been decided", async () => {
@@ -289,6 +322,41 @@ describe("CalibrationRunDetail", () => {
         calibration: applied,
         definitionId: APPROVED.definitionId,
       });
+    });
+
+    it("offers no write without device manage rights", async () => {
+      server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
+      server.mount(contract.iot.listDeviceCalibrations, {
+        body: [createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null })],
+      });
+      renderDetail();
+
+      expect(await screen.findByText("iot.calibration.run.writeNever")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      ).toBeNull();
+    });
+
+    // The write is checked against the procedure, so a manager who cannot open it is not
+    // sent into a write that would leave the check out.
+    it("offers nothing to write while the procedure cannot be read", async () => {
+      server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
+      server.mount(contract.iot.listDeviceCalibrations, {
+        body: [createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null })],
+      });
+      const definitionRead = server.mount(contract.iot.getCalibrationDefinition, {
+        status: 403,
+        body: { message: "Forbidden" },
+      });
+      renderManaged();
+
+      expect(await screen.findByText("iot.calibration.run.writeNever")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(definitionRead.called).toBe(true);
+      });
+      expect(
+        screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      ).toBeNull();
     });
 
     it("offers nothing to write once the coefficients are on the device", async () => {

@@ -11,7 +11,7 @@ import type { NextFunction, Request, Response } from "express";
 import { ServerResponse } from "node:http";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
-import { MCP_SCOPES, mcpResource } from "@repo/auth/mcp";
+import { MCP_SCOPES, mcpResource, mcpScopesSupported } from "@repo/auth/mcp";
 
 import { runAsAgent } from "../../../../config/agent-requests";
 import { AnalyticsAdapter } from "../../../analytics/analytics.adapter";
@@ -22,10 +22,10 @@ import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./mcp-routes";
 export const MCP_READ_SCOPES = [MCP_SCOPES.read];
 
 const resource = new URL(mcpResource);
-const challengeOptions = {
-  requiredScopes: MCP_READ_SCOPES,
-  resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resource),
-};
+const resourceMetadataUrl = getOAuthProtectedResourceMetadataUrl(resource);
+// MCP SDK apps ask for exactly the scopes named here. Naming only the required one would leave
+// their users no way to allow more. The user still picks each permission on the consent page.
+const challengeOptions = { requiredScopes: mcpScopesSupported, resourceMetadataUrl };
 
 @Injectable()
 export class McpAvailabilityMiddleware implements NestMiddleware {
@@ -85,7 +85,7 @@ export class McpAvailabilityMiddleware implements NestMiddleware {
         throw new OAuthError(OAuthErrorCode.InvalidToken, "Invalid token");
       }
       caller = await verifyBearerToken(request.headers.authorization, {
-        ...challengeOptions,
+        requiredScopes: MCP_READ_SCOPES,
         expectedResource: resource,
         verifier: {
           verifyAccessToken: async (token) => {

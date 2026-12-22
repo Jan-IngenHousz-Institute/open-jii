@@ -47,6 +47,7 @@ export class UpdateMacroUseCase {
 
     const macros = updateResult.value;
     if (macros.length === 0) {
+      if (data.expectedRevision !== undefined) return failure(AppError.staleSource());
       this.logger.error({
         msg: "Failed to update macro",
         errorCode: ErrorCodes.MACRO_UPDATE_FAILED,

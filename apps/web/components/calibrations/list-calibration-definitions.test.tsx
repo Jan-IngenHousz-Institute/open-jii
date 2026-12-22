@@ -31,6 +31,17 @@ describe("ListCalibrationDefinitions", () => {
     expect(screen.getAllByRole("row")).toHaveLength(3);
   });
 
+  it("marks a private calibration Private", async () => {
+    server.mount(contract.iot.listCalibrationDefinitions, {
+      body: [createCalibrationDefinitionSummary({ name: "PAR bench", visibility: "private" })],
+    });
+
+    render(<ListCalibrationDefinitions />);
+
+    await screen.findByText("PAR bench");
+    expect(screen.getAllByText("resourceVisibility.privateStatus").length).toBeGreaterThan(0);
+  });
+
   it("narrows to one device family", async () => {
     server.mount(contract.iot.listCalibrationDefinitions, {
       body: [
@@ -191,7 +202,11 @@ describe("ListCalibrationDefinitions", () => {
     });
 
     await waitFor(() => {
-      expect(spy.body).toMatchObject({ name: "Untitled calibration", family: "minipar" });
+      expect(spy.body).toMatchObject({
+        name: "Untitled calibration",
+        family: "minipar",
+        visibility: "private",
+      });
     });
     // The starter has to satisfy the contract's required artefacts on its own.
     expect(spy.body).toHaveProperty("captureProcedure");

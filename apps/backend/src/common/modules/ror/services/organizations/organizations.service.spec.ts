@@ -165,6 +165,86 @@ describe("RorOrganizationsService", () => {
       expect(result.error.code).toBe("ROR_UNAVAILABLE");
     });
 
+    describe("its logs", () => {
+      const TERM = "Nyankpala";
+      const SEARCHED = `${TERM} Farmers' Research Group`;
+      const ECHO = `parse_exception: Encountered "${SEARCHED.toLowerCase()}"`;
+
+      /** Every object passed to the logger, at any level, during `act`. */
+      async function logged(act: () => Promise<unknown>): Promise<string> {
+        const levels = ["log", "warn", "error", "debug", "verbose", "fatal"] as const;
+        const spies = levels.map((level) => vi.spyOn(Logger.prototype, level));
+        await act();
+        return JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
+      }
+
+      it.each([
+        [
+          "a 400 with a message",
+          () =>
+            nock(ROR)
+              .get(SEARCH_PATH)
+              .query(true)
+              .reply(400, { message: ECHO, errors: [ECHO] }),
+        ],
+        [
+          "a 200 with errors",
+          () =>
+            nock(ROR)
+              .get(SEARCH_PATH)
+              .query(true)
+              .reply(200, { errors: [ECHO] }),
+        ],
+        [
+          "a 502 with a message",
+          () => nock(ROR).get(SEARCH_PATH).query(true).reply(502, { message: ECHO }),
+        ],
+        ["a network error", () => nock(ROR).get(SEARCH_PATH).query(true).replyWithError(ECHO)],
+      ])(
+        "logs %s with the status and the error code, never the text searched for",
+        async (_, stub) => {
+          stub();
+
+          const lines = await logged(() => service.search(SEARCHED));
+
+          expect(lines).toMatch(/searchRor/);
+          expect(lines).not.toMatch(new RegExp(TERM, "i"));
+        },
+      );
+
+      it("logs the status and code of a failed search", async () => {
+        nock(ROR).get(SEARCH_PATH).query(true).reply(502, { message: ECHO });
+        const error = vi.spyOn(Logger.prototype, "error");
+
+        await service.search(SEARCHED);
+
+        expect(error).toHaveBeenCalledWith({
+          msg: "ROR search failed",
+          operation: "searchRor",
+          rorStatus: 502,
+          error: "ERR_BAD_RESPONSE",
+        });
+      });
+
+      it("logs a failing cache with the key's kind, never the text searched for", async () => {
+        const cache = testApp.module.get<Cache>(ROR_CACHE);
+        vi.spyOn(cache, "get").mockRejectedValue(new Error(`no entry for ror-search:${TERM}`));
+        vi.spyOn(cache, "set").mockRejectedValue(new Error(`cannot store ror-search:${TERM}`));
+        nock(ROR)
+          .get(SEARCH_PATH)
+          .query(true)
+          .reply(200, { items: [record()] });
+        const warn = vi.spyOn(Logger.prototype, "warn");
+
+        const lines = await logged(() => service.search(SEARCHED));
+
+        expect(warn).toHaveBeenCalledWith(
+          expect.objectContaining({ msg: "Cache write failed", key: "ror-search:" }),
+        );
+        expect(lines).not.toMatch(new RegExp(TERM, "i"));
+      });
+    });
+
     it("treats a timeout as unreachable", async () => {
       service.requestTimeoutMs = 50;
       nock(ROR).get(SEARCH_PATH).query(true).delay(500).reply(200, { items: [] });
@@ -396,6 +476,167 @@ describe("RorOrganizationsService", () => {
 
       assertFailure(result);
       expect(result.error.statusCode).toBe(503);
+    });
+  });
+
+  describe("a fresh record read", () => {
+    const renamed = () =>
+      record({ names: [{ lang: "en", types: ["ror_display"], value: "Wageningen UR" }] });
+
+    /** Caches a search for "wageningen" and, with it, a copy of its record. */
+    async function searchedOnce() {
+      nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, { items: [record()] });
+      assertSuccess(await service.search("wageningen"));
+    }
+
+    it("asks ROR although a copy is cached, and its answer replaces the copy", async () => {
+      await searchedOnce();
+      const scope = nock(ROR).get(`${SEARCH_PATH}/04qw24q55`).reply(200, renamed());
+
+      const fresh = await service.getRecord("04qw24q55", { fresh: true });
+      const cachedAfter = await service.getRecord("04qw24q55");
+
+      expect(scope.isDone()).toBe(true);
+      assertSuccess(fresh);
+      expect(fresh.value.organization.name).toBe("Wageningen UR");
+      assertSuccess(cachedAfter);
+      expect(cachedAfter.value.organization.name).toBe("Wageningen UR");
+    });
+
+    it("writes a 404 over the copy", async () => {
+      await searchedOnce();
+      nock(ROR).get(`${SEARCH_PATH}/04qw24q55`).reply(404, {});
+
+      const fresh = await service.getRecord("04qw24q55", { fresh: true });
+      const cachedAfter = await service.getRecord("04qw24q55");
+
+      assertFailure(fresh);
+      expect(fresh.error.code).toBe("ROR_RECORD_NOT_FOUND");
+      assertFailure(cachedAfter);
+      expect(cachedAfter.error.code).toBe("ROR_RECORD_NOT_FOUND");
+    });
+
+    it.each([
+      ["with a copy cached", true],
+      ["with no copy cached", false],
+    ])("drops no cached search, %s", async (_, withCopy) => {
+      await searchedOnce();
+      if (!withCopy) await testApp.module.get<Cache>(ROR_CACHE).del("ror-record:04qw24q55");
+      nock(ROR).get(`${SEARCH_PATH}/04qw24q55`).reply(200, renamed());
+      assertSuccess(await service.getRecord("04qw24q55", { fresh: true }));
+      const again = nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, { items: [renamed()] });
+
+      const searched = await service.search("wageningen");
+
+      assertSuccess(searched);
+      expect(searched.value[0]?.name).toBe("Wageningen University & Research");
+      expect(again.isDone()).toBe(false);
+    });
+
+    it("is refused while ROR has paused us, without asking", async () => {
+      await searchedOnce();
+      service.pausedUntil = Date.now() + 60_000;
+      const scope = nock(ROR).get(`${SEARCH_PATH}/04qw24q55`).reply(200, renamed());
+
+      const fresh = await service.getRecord("04qw24q55", { fresh: true });
+
+      assertFailure(fresh);
+      expect(fresh.error.code).toBe("ROR_UNAVAILABLE");
+      expect(scope.isDone()).toBe(false);
+    });
+
+    it("marks a failure as a cached read does, and does not ask again at once", async () => {
+      await searchedOnce();
+      let calls = 0;
+      nock(ROR)
+        .get(`${SEARCH_PATH}/04qw24q55`)
+        .times(2)
+        .reply(() => {
+          calls += 1;
+          return [500, {}];
+        });
+
+      const first = await service.getRecord("04qw24q55", { fresh: true });
+      const second = await service.getRecord("04qw24q55", { fresh: true });
+
+      assertFailure(first);
+      expect(first.error.code).toBe("ROR_UNAVAILABLE");
+      assertFailure(second);
+      expect(second.error.code).toBe("ROR_UNAVAILABLE");
+      expect(calls).toBe(1);
+    });
+  });
+
+  describe("a fresh search", () => {
+    const renamed = () =>
+      record({ names: [{ lang: "en", types: ["ror_display"], value: "Wageningen UR" }] });
+
+    beforeEach(async () => {
+      nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, { items: [record()] });
+      assertSuccess(await service.search("wageningen"));
+    });
+
+    it("asks ROR with an answer cached, and its answer replaces the answer and the record copy", async () => {
+      const asked = nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, { items: [renamed()] });
+
+      const fresh = await service.search("wageningen", { fresh: true });
+
+      expect(asked.isDone()).toBe(true);
+      assertSuccess(fresh);
+      expect(fresh.value.map((organization) => organization.name)).toEqual(["Wageningen UR"]);
+      const ordinary = await service.search("Wageningen");
+      assertSuccess(ordinary);
+      expect(ordinary.value.map((organization) => organization.name)).toEqual(["Wageningen UR"]);
+      const copy = await service.getRecord("04qw24q55");
+      assertSuccess(copy);
+      expect(copy.value.organization.name).toBe("Wageningen UR");
+      expect(nock.pendingMocks()).toHaveLength(0);
+    });
+
+    it("is refused while ROR has paused us, without asking", async () => {
+      service.pausedUntil = Date.now() + 60_000;
+      const asked = nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .reply(200, { items: [renamed()] });
+
+      const fresh = await service.search("wageningen", { fresh: true });
+
+      assertFailure(fresh);
+      expect(fresh.error.code).toBe("ROR_UNAVAILABLE");
+      expect(asked.isDone()).toBe(false);
+    });
+
+    it("keeps the back-off after a failed search, and does not ask again at once", async () => {
+      let calls = 0;
+      nock(ROR)
+        .get(SEARCH_PATH)
+        .query(true)
+        .times(2)
+        .reply(() => {
+          calls += 1;
+          return [502, {}];
+        });
+
+      const first = await service.search("wageningen", { fresh: true });
+      const second = await service.search("wageningen", { fresh: true });
+
+      assertFailure(first);
+      assertFailure(second);
+      expect(second.error.code).toBe("ROR_UNAVAILABLE");
+      expect(calls).toBe(1);
     });
   });
 

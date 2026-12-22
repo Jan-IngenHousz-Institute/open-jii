@@ -3,6 +3,13 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../shared/basic-read.ts";
+import { nameConflict } from "../../shared/errors.ts";
+import {
+  editError,
+  requireEdit,
+  staleSourceError,
+  withoutUnsupportedWriteOptions,
+} from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zAddCompatibleProtocolsBody,
@@ -45,12 +52,23 @@ export const macroContract = {
     .input(zMacroIdPathParam)
     .output(zMacroDetail),
   createMacro: oc
+    .errors(nameConflict)
     .meta(openapi({ method: "POST", path: "/api/v1/macros", successStatus: 201 }))
-    .input(zCreateMacroRequestBody)
+    .input(withoutUnsupportedWriteOptions(zCreateMacroRequestBody))
     .output(zMacro),
   updateMacro: oc
-    .meta(openapi({ method: "PUT", path: "/api/v1/macros/{id}", successStatus: 200 }))
-    .input(zMacroIdPathParam.merge(zUpdateMacroRequestBody))
+    .errors({ ...editError, ...nameConflict, ...staleSourceError })
+    .meta(
+      openapi({
+        method: "PUT",
+        path: "/api/v1/macros/{id}",
+        successStatus: 200,
+        spec: requireEdit,
+      }),
+    )
+    .input(
+      withoutUnsupportedWriteOptions(zUpdateMacroRequestBody.safeExtend(zMacroIdPathParam.shape)),
+    )
     .output(zMacro),
   deleteMacro: oc
     .meta(openapi({ method: "DELETE", path: "/api/v1/macros/{id}", successStatus: 204 }))
@@ -86,7 +104,15 @@ export const macroContract = {
     .input(zMacroIdPathParam.merge(zMacroExecutionRequestBody))
     .output(zMacroExecutionResponse),
   executeMacroBatch: oc
-    .meta(openapi({ method: "POST", path: "/api/v1/macros/execute-batch", successStatus: 200 }))
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/macros/execute-batch",
+        successStatus: 200,
+        description:
+          "Batch macro execution requires an externally signed HMAC webhook request. An MCP grant alone is insufficient.",
+      }),
+    )
     .input(zMacroBatchExecutionRequestBody)
     .output(zMacroBatchExecutionResponse),
 };

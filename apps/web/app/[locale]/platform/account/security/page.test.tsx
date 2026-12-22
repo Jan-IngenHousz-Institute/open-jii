@@ -16,6 +16,9 @@ describe("SecurityPage", () => {
       http.get(`${auth}/list-accounts`, () => HttpResponse.json([])),
       http.get(`${auth}/passkey/list-user-passkeys`, () => HttpResponse.json([])),
       http.get(`${auth}/oauth2/get-consents`, () => HttpResponse.json([])),
+      http.get(`${env.NEXT_PUBLIC_API_URL}/api/v1/agent-changes/disconnected`, () =>
+        HttpResponse.json([]),
+      ),
     );
     vi.mocked(usePathname).mockReturnValue("/en-US/platform/account/security");
     vi.mocked(useSearchParams).mockReturnValue(new ReadonlyURLSearchParams("connected=orcid"));

@@ -5,6 +5,7 @@ import type { MacroPreviewBlocker } from "~/features/recent-measurements/utils/r
 import { resolveMacroPreviewSource } from "~/features/recent-measurements/utils/resolve-macro-preview-source";
 import type { StoredMeasurement } from "~/shared/db/measurements-storage";
 
+import { snapshotFor } from "@repo/api/domains/workbook/workbook-reference";
 import type { WorkbookVersion } from "@repo/api/domains/workbook/workbook-version.schema";
 
 export interface MacroPreview {
@@ -123,9 +124,11 @@ function findMacroSnapshot(
   version: WorkbookVersion | undefined,
   macroId: string,
 ): { code: string; language: string } | undefined {
-  const snapshot = version?.entitySnapshots?.macros?.[macroId];
+  const snapshot = snapshotFor(version?.entitySnapshots?.macros, macroId);
   if (!snapshot?.code) return undefined;
-  const cell = version?.cells?.find((c) => c.type === "macro" && c.payload.macroId === macroId);
+  const cell = version?.cells?.find(
+    (c) => c.type === "macro" && c.payload.macroId.toLowerCase() === macroId.toLowerCase(),
+  );
   if (cell?.type !== "macro") return undefined;
   return { code: snapshot.code, language: snapshot.language ?? cell.payload.language };
 }

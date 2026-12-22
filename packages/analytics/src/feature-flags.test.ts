@@ -24,30 +24,29 @@ describe("feature flags", () => {
     expect(keysOf(managedFlags).sort()).toEqual(Object.values(FEATURE_FLAGS).sort());
   });
 
-  it("requires each external-agent rollout group to target one environment", () => {
+  it("keeps dev access and requires the consent-capable backend for any prod rollout", () => {
     const rollout = z.object({
       [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: z.object({
-        filters: z.object({
-          groups: z
-            .array(
-              z.object({
-                properties: z.tuple([
-                  z.object({
-                    key: z.literal("environment"),
-                    type: z.literal("person"),
-                    value: z.enum(["dev", "prod", "dr", "local"]),
-                    operator: z.literal("exact"),
-                  }),
-                ]),
-                rollout_percentage: z.literal(100),
-              }),
-            )
-            .min(1),
-        }),
+        filters: z.object({ groups: z.array(z.unknown()) }),
       }),
     });
+    const flags = rollout.parse(managedFlags);
+    const { groups } = flags[FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS].filters;
+    const exact = (key: string, value: string) => ({
+      key,
+      type: "person",
+      value,
+      operator: "exact",
+    });
+    const dev = { properties: [exact("environment", "dev")], rollout_percentage: 100 };
+    const prod = {
+      properties: [exact("environment", "prod"), exact("backend_capability", "mcp-api-consent-v1")],
+      rollout_percentage: 100,
+    };
 
-    expect(rollout.safeParse(managedFlags).error).toBeUndefined();
+    // Rolling back to just the dev group must stay possible.
+    expect(groups).toContainEqual(dev);
+    for (const group of groups) expect([dev, prod]).toContainEqual(group);
   });
 
   it("defaults external agent access to off", () => {
@@ -58,13 +57,18 @@ describe("feature flags", () => {
 describe("flagPersonProperties", () => {
   it("joins the organization ids into one string a 'contains' condition can match", () => {
     expect(
-      flagPersonProperties({ email: "ana@example.com", organizationIds: ["org-qa", "org-lab"] }),
-    ).toEqual({ email: "ana@example.com", organization_ids: "org-qa,org-lab" });
+      flagPersonProperties({
+        email: "ana@example.com",
+        organizationIds: ["org-qa", "org-lab"],
+        environment: "dev",
+      }),
+    ).toEqual({ email: "ana@example.com", organization_ids: "org-qa,org-lab", environment: "dev" });
   });
 
   it("leaves the email out when there is none to send", () => {
-    expect(flagPersonProperties({ organizationIds: ["org-qa"] })).toEqual({
+    expect(flagPersonProperties({ organizationIds: ["org-qa"], environment: "prod" })).toEqual({
       organization_ids: "org-qa",
+      environment: "prod",
     });
   });
 });

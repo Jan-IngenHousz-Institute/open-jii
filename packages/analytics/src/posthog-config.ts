@@ -32,7 +32,7 @@ export interface PostHogSessionRecordingConfig {
 
 /**
  * Replay records every request's URL as it was sent, and the personal-data masking covers only
- * the page addresses, so the unsubscribe token is taken out of each request here.
+ * the page addresses, so each request's URL is redacted here as the logs redact it.
  */
 const maskRecordedRequest = <T extends RecordedNetworkRequest>(request: T): T => ({
   ...request,

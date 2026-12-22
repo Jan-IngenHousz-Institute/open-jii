@@ -37,6 +37,34 @@ describe("redactRequestUrl", () => {
     expect(redactRequestUrl(url)).toBe(redacted);
   });
 
+  describe("on the ROR search", () => {
+    const API = "https://api.openjii.org/api/v1/ror/organizations";
+
+    it.each([
+      [`${API}?query=nyankpala`, `${API}?query=[redacted]`],
+      [
+        `${API}?limit=10&query=nyankpala%20farmers&page=2`,
+        `${API}?limit=10&query=[redacted]&page=2`,
+      ],
+      [`${API}?query=Nyankpala+Farmers%27+Group#top`, `${API}?query=[redacted]#top`],
+      [`${API}/?query=nyankpala`, `${API}/?query=[redacted]`],
+      [`${API}?query=nyankpala&fresh=true`, `${API}?query=[redacted]&fresh=true`],
+      [`${API}?fresh=true&query=nyankpala`, `${API}?fresh=true&query=[redacted]`],
+      ["/API/V1/ROR/Organizations?query=nyankpala", "/API/V1/ROR/Organizations?query=[redacted]"],
+    ])("redacts what was typed in %s", (url, redacted) => {
+      expect(redactRequestUrl(url)).toBe(redacted);
+    });
+
+    it.each([
+      "/api/v1/users/search?query=nyankpala",
+      "/api/v1/ror/organizations/04qw24q55?query=nyankpala",
+      "/api/v1/ror/organizations?subquery=nyankpala",
+      "/api/v1/ror/organizationsx?query=nyankpala",
+    ])("leaves %s untouched", (url) => {
+      expect(redactRequestUrl(url)).toBe(url);
+    });
+  });
+
   it.each([
     "/api/v1/notifications/preferences",
     "/api/v1/notifications/email/unsubscribe",

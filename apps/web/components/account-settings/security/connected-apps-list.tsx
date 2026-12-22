@@ -3,6 +3,7 @@ import { useRef } from "react";
 import type { RefObject } from "react";
 import { useConnectedApps } from "~/hooks/auth/useConnectedApps/useConnectedApps";
 import { useLocale } from "~/hooks/useLocale";
+import { connectedAppName } from "~/util/connected-app-name";
 import { formatShortDate } from "~/util/date";
 
 import { useTranslation } from "@repo/i18n";
@@ -55,7 +56,7 @@ export function ConnectedAppsList({ heading }: { heading: RefObject<HTMLHeadingE
 
   const counts = new Map<string, number>();
   const entries = apps.data.map((app) => {
-    const name = app.name ?? t("notifications:unnamedApp");
+    const name = connectedAppName(app.name, t("notifications:unnamedApp"));
     const date = formatShortDate(app.createdAt, locale);
     const label = JSON.stringify([name, date]);
     counts.set(label, (counts.get(label) ?? 0) + 1);
@@ -74,7 +75,11 @@ export function ConnectedAppsList({ heading }: { heading: RefObject<HTMLHeadingE
         <ConnectedAppRow
           key={app.id}
           app={app}
-          name={counts.get(app.label) === 1 ? app.name : `${app.name} (${app.clientId})`}
+          name={
+            counts.get(app.label) === 1
+              ? app.name
+              : `${app.name} (${connectedAppName(app.clientId, t("notifications:unnamedApp"))})`
+          }
           setTrigger={(button) => {
             if (button) triggers.current.set(app.id, button);
             else triggers.current.delete(app.id);

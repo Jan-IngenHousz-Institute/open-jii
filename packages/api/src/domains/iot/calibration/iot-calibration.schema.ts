@@ -192,6 +192,9 @@ export const zCreateCalibrationDefinitionBody = z.object({
   minFirmwareVersion: zFirmwareVersion.optional(),
   // Defaults to the creator's personal org; the caller must be a member.
   organizationId: z.string().guid().optional(),
+  visibility: zVisibility
+    .optional()
+    .describe("Defaults to private. Public is one-way: it cannot be made private again"),
 });
 
 /**

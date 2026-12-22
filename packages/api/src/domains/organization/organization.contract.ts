@@ -2,7 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 
 import { basicRead } from "../../shared/basic-read.ts";
-import { firstPartyOnly } from "../../shared/disclosure.ts";
+import { excludedFromBasicReads } from "../../shared/disclosure.ts";
 import {
   zGranteeTeamList,
   zGranteeTeamsPathParams,
@@ -67,7 +67,7 @@ export const organizationContract = {
    * Organizations the caller belongs to, personal workspace included and flagged.
    * Declared on the users domain path because it is a fact about the caller.
    */
-  listMyOrganizations: firstPartyOnly("account")
+  listMyOrganizations: excludedFromBasicReads("account")
     .meta(openapi({ method: "GET", path: "/api/v1/users/me/organizations", successStatus: 200 }))
     .output(zMyOrganizationList),
   /**
@@ -117,7 +117,7 @@ export const organizationContract = {
    * Owner-only, because deleting is: it answers the same question the delete guard
    * asks, so the danger zone can refuse up front instead of after a confirmation.
    */
-  getOrganizationDeletionBlockers: firstPartyOnly("administration")
+  getOrganizationDeletionBlockers: excludedFromBasicReads("administration")
     .meta(
       openapi({
         method: "GET",
@@ -132,7 +132,7 @@ export const organizationContract = {
    * Answers are cached, so a record can lag ROR by up to a day. 503 when ROR cannot be
    * reached.
    */
-  searchRorOrganizations: firstPartyOnly("external-request")
+  searchRorOrganizations: excludedFromBasicReads("external-request")
     .meta(openapi({ method: "GET", path: "/api/v1/ror/organizations", successStatus: 200 }))
     .input(zRorSearchQuery)
     .output(zRorSearchResults),
@@ -140,7 +140,7 @@ export const organizationContract = {
    * One ROR record by its identifier, whatever its status, for any signed-in person; 404
    * when ROR does not know it. Cached like the search, and 503 when ROR cannot be reached.
    */
-  getRorOrganization: firstPartyOnly("external-request")
+  getRorOrganization: excludedFromBasicReads("external-request")
     .meta(openapi({ method: "GET", path: "/api/v1/ror/organizations/{rorId}", successStatus: 200 }))
     .input(zRorIdPathParam)
     .output(zRorOrganization),
@@ -173,7 +173,7 @@ export const organizationContract = {
    * callers want it that way — the teams grid needs a count on every card at once,
    * and a team's own page is a filter over the same answer.
    */
-  listOrganizationTeamGrants: firstPartyOnly("administration")
+  listOrganizationTeamGrants: excludedFromBasicReads("administration")
     .meta(
       openapi({
         method: "GET",

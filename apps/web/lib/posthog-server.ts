@@ -141,7 +141,7 @@ function isFeatureFlagEnabledForPerson(
   return isFeatureFlagEnabled(
     flagKey,
     email || id,
-    flagPersonProperties({ email, organizationIds }),
+    flagPersonProperties({ email, organizationIds, environment: env.NEXT_PUBLIC_ENVIRONMENT }),
   );
 }
 
@@ -166,7 +166,11 @@ export async function isFeatureFlagEnabledForSession(
   const decision = await evaluateFeatureFlagBase(
     flagKey,
     email || id,
-    flagPersonProperties({ email, organizationIds: organizationIds ?? [] }),
+    flagPersonProperties({
+      email,
+      organizationIds: organizationIds ?? [],
+      environment: env.NEXT_PUBLIC_ENVIRONMENT,
+    }),
   );
 
   // A fallback, from memberships that failed to load or a PostHog that did not answer, is used

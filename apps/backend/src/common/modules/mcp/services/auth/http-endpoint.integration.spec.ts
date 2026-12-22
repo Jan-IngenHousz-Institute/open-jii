@@ -6,7 +6,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { request } from "node:http";
 import type { IncomingMessage } from "node:http";
 
-import { MCP_SCOPES, mcpIssuer, mcpResource } from "@repo/auth/mcp";
+import { mcpIssuer, mcpResource, mcpScopesSupported } from "@repo/auth/mcp";
 import { eq, jwks } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
@@ -38,19 +38,19 @@ async function expectChallenge(request: ReturnType<typeof listTools>) {
   expect(challenge).toMatch(/^Bearer /);
   expect(challenge).not.toMatch(/\bDPoP\b|\balgs\s*=/i);
   expect(challenge).toContain(`resource_metadata="${new URL(resourceMetadataPath, mcpResource)}"`);
-  expect(challenge).toContain(`scope="${MCP_SCOPES.read}"`);
+  expect(challenge).toContain(`scope="${mcpScopesSupported.join(" ")}"`);
   expect(app.sessionLookup).not.toHaveBeenCalled();
   return response;
 }
 
 describe("MCP HTTP endpoint", () => {
-  it("lets the MCP client discover the read scope and issuer from the challenge", async () => {
+  it("lets the MCP client discover every scope a user can allow, and the issuer, from the challenge", async () => {
     const origin = await app.application.getUrl();
     const challenge = await fetch(new URL(MCP_PATH, origin), { method: "POST", redirect: "error" });
     expect(challenge.status).toBe(401);
     const { resourceMetadataUrl, scope } = extractWWWAuthenticateParams(challenge);
     expect(resourceMetadataUrl?.href).toBe(new URL(resourceMetadataPath, mcpResource).href);
-    expect(scope).toBe(MCP_SCOPES.read);
+    expect(scope?.split(" ")).toEqual(mcpScopesSupported);
 
     const { resourceMetadata, authorizationServerMetadata } = await discoverOAuthServerInfo(
       mcpResource,
@@ -68,18 +68,20 @@ describe("MCP HTTP endpoint", () => {
       },
     );
     expect(resourceMetadata?.resource).toBe(mcpResource);
-    expect(resourceMetadata?.scopes_supported).toEqual([scope]);
+    expect(resourceMetadata?.scopes_supported).toEqual(mcpScopesSupported);
     expect(authorizationServerMetadata?.issuer).toBe(mcpIssuer);
-    expect(authorizationServerMetadata?.scopes_supported).toContain(scope);
+    expect(authorizationServerMetadata?.scopes_supported).toEqual(
+      expect.arrayContaining(mcpScopesSupported),
+    );
   });
 
-  it("publishes bearer header authentication and only the read scope at both discovery addresses", async () => {
+  it("publishes bearer header authentication and the configured scopes at both discovery addresses", async () => {
     for (const path of [resourceMetadataPath, MCP_RESOURCE_METADATA_PATH]) {
       const response = await app.get(path).expect(200).expect("Cache-Control", "no-store");
       expect(response.body).toMatchObject({
         resource: mcpResource,
         authorization_servers: [mcpIssuer],
-        scopes_supported: [MCP_SCOPES.read],
+        scopes_supported: mcpScopesSupported,
         bearer_methods_supported: ["header"],
       });
       expect(response.body).not.toHaveProperty("dpop_signing_alg_values_supported");
@@ -100,7 +102,7 @@ describe("MCP HTTP endpoint", () => {
       expect(missing.body).toEqual({ error: "invalid_token", error_description: "Invalid token" });
       expect(missing.get("WWW-Authenticate")).toBe(
         'Bearer error="invalid_token", error_description="Invalid token", ' +
-          `scope="${MCP_SCOPES.read}", resource_metadata="${new URL(resourceMetadataPath, mcpResource)}"`,
+          `scope="${mcpScopesSupported.join(" ")}", resource_metadata="${new URL(resourceMetadataPath, mcpResource)}"`,
       );
 
       const invalid = await expectChallenge(

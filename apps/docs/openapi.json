@@ -118,16 +118,20 @@
                           "maximum": 180
                         },
                         "country": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 100
                         },
                         "region": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 100
                         },
                         "municipality": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 100
                         },
                         "postalCode": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 20
                         },
                         "addressLabel": {
                           "type": "string"
@@ -453,6 +457,40 @@
                     "updatedAt"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The experiment name is taken. Choose a different name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/BadRequest"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Check whether the name is taken. Choose a different name if needed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Conflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
                 }
               }
             }
@@ -1365,6 +1403,7 @@
       },
       "patch": {
         "operationId": "experiments.updateExperiment",
+        "description": "Update experiment details. To replace locations, use PUT /api/v1/experiments/{id}/locations with manage access.",
         "parameters": [
           {
             "in": "path",
@@ -1415,48 +1454,7 @@
                     "description": "When true, the API rewrites contributor name/avatar/id to deterministic pseudonyms before responding"
                   },
                   "locations": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "name": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 255
-                        },
-                        "latitude": {
-                          "type": "number",
-                          "minimum": -90,
-                          "maximum": 90
-                        },
-                        "longitude": {
-                          "type": "number",
-                          "minimum": -180,
-                          "maximum": 180
-                        },
-                        "country": {
-                          "type": "string"
-                        },
-                        "region": {
-                          "type": "string"
-                        },
-                        "municipality": {
-                          "type": "string"
-                        },
-                        "postalCode": {
-                          "type": "string"
-                        },
-                        "addressLabel": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "name",
-                        "latitude",
-                        "longitude"
-                      ]
-                    },
-                    "description": "Updated locations associated with the experiment"
+                    "not": {}
                   }
                 }
               }
@@ -1761,6 +1759,23 @@
                     "updatedAt"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Check whether the name is taken. Choose a different name if needed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Conflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
                 }
               }
             }
@@ -4948,16 +4963,20 @@
                           "maximum": 180
                         },
                         "country": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 100
                         },
                         "region": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 100
                         },
                         "municipality": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 100
                         },
                         "postalCode": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 20
                         },
                         "addressLabel": {
                           "type": "string"
@@ -5093,16 +5112,20 @@
                           "maximum": 180
                         },
                         "country": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 100
                         },
                         "region": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 100
                         },
                         "municipality": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 100
                         },
                         "postalCode": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 20
                         },
                         "addressLabel": {
                           "type": "string"
@@ -8784,6 +8807,26 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Refresh the changed resource and reapply your edit to its current revision., Replace or remove the cell that references the missing protocol or macro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/StaleSource"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MissingWorkbookSource"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -9101,6 +9144,23 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Refresh the changed resource and reapply your edit to its current revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/StaleSource"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -9154,6 +9214,26 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Refresh the changed resource and reapply your edit to its current revision., Replace or remove the cell that references the missing protocol or macro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/StaleSource"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MissingWorkbookSource"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -9181,6 +9261,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "expectedVersionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
                   "versionId": {
                     "type": "string",
                     "format": "uuid",
@@ -9224,6 +9309,23 @@
                     "version"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refresh the changed resource and reapply your edit to its current revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/StaleSource"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
                 }
               }
             }
@@ -15362,6 +15464,23 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The join request is no longer pending or the requester already has access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Conflict2"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -15512,6 +15631,23 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The join request is no longer pending or the requester already has access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Conflict2"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -15547,6 +15683,23 @@
           "204": {
             "description": "OK",
             "content": {}
+          },
+          "409": {
+            "description": "The join request is no longer pending or the requester already has access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Conflict2"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -16106,6 +16259,7 @@
     "/api/v1/webhooks/project-transfer": {
       "post": {
         "operationId": "experiments.projectTransfer",
+        "description": "Project transfer requires an externally signed HMAC webhook request. An MCP grant alone is insufficient.",
         "requestBody": {
           "required": true,
           "content": {
@@ -16151,16 +16305,20 @@
                               "maximum": 180
                             },
                             "country": {
-                              "type": "string"
+                              "type": "string",
+                              "maxLength": 100
                             },
                             "region": {
-                              "type": "string"
+                              "type": "string",
+                              "maxLength": 100
                             },
                             "municipality": {
-                              "type": "string"
+                              "type": "string",
+                              "maxLength": 100
                             },
                             "postalCode": {
-                              "type": "string"
+                              "type": "string",
+                              "maxLength": 20
                             },
                             "addressLabel": {
                               "type": "string"
@@ -22417,6 +22575,14 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "public"
+                    ],
+                    "description": "Defaults to private. Public is one-way: it cannot be made private again"
                   }
                 },
                 "required": [
@@ -29822,6 +29988,11 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "organizationId": {
                       "anyOf": [
                         {
@@ -29862,6 +30033,23 @@
                     "visibility"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Check whether the name is taken. Choose a different name if needed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Conflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
                 }
               }
             }
@@ -29955,6 +30143,11 @@
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
                     },
                     "organizationId": {
                       "anyOf": [
@@ -30050,11 +30243,17 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
+                  "expectedRevision": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$",
+                    "description": "Monotonic row revision in decimal"
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -30074,10 +30273,33 @@
                   "code": {
                     "type": "string"
                   }
-                }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "name"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "description"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "language"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "code"
+                    ]
+                  }
+                ]
               }
             }
-          }
+          },
+          "description": "Provide at least one editable field besides expectedRevision."
         },
         "responses": {
           "200": {
@@ -30151,6 +30373,11 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "organizationId": {
                       "anyOf": [
                         {
@@ -30191,6 +30418,43 @@
                     "visibility"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Provide at least one editable field besides expectedRevision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/BadRequest2"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Check whether the name is taken. Choose a different name if needed., Refresh the changed resource and reapply your edit to its current revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Conflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/StaleSource"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
                 }
               }
             }
@@ -30600,6 +30864,7 @@
     "/api/v1/macros/execute-batch": {
       "post": {
         "operationId": "macros.executeMacroBatch",
+        "description": "Batch macro execution requires an externally signed HMAC webhook request. An MCP grant alone is insufficient.",
         "requestBody": {
           "required": true,
           "content": {
@@ -33437,6 +33702,19 @@
             "allowEmptyValue": true,
             "allowReserved": true,
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "fresh",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ],
+              "description": "Asks ROR instead of answering from a cached search; sent once after a pick ROR refused"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {
@@ -35042,6 +35320,11 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "organizationId": {
                       "anyOf": [
                         {
@@ -35087,13 +35370,30 @@
             }
           },
           "400": {
-            "description": "400",
+            "description": "Check the protocol code and device family.",
             "content": {
               "application/json": {
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/BadRequest"
+                      "$ref": "#/components/schemas/BadRequest3"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Check whether the name is taken. Choose a different name if needed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Conflict"
                     },
                     {
                       "$ref": "#/components/schemas/UndefinedError"
@@ -35192,6 +35492,11 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "organizationId": {
                       "anyOf": [
                         {
@@ -35286,11 +35591,17 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
+                  "expectedRevision": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$",
+                    "description": "Monotonic row revision in decimal"
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -35312,10 +35623,33 @@
                       "ambit"
                     ]
                   }
-                }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "name"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "description"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "code"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "family"
+                    ]
+                  }
+                ]
               }
             }
-          }
+          },
+          "description": "Provide at least one editable field besides expectedRevision."
         },
         "responses": {
           "200": {
@@ -35388,6 +35722,11 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "organizationId": {
                       "anyOf": [
                         {
@@ -35433,13 +35772,33 @@
             }
           },
           "400": {
-            "description": "400",
+            "description": "Check protocol code and provide at least one editable field besides expectedRevision.",
             "content": {
               "application/json": {
                 "schema": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/BadRequest"
+                      "$ref": "#/components/schemas/BadRequest4"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Check whether the name is taken. Choose a different name if needed., Refresh the changed resource and reapply your edit to its current revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Conflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/StaleSource"
                     },
                     {
                       "$ref": "#/components/schemas/UndefinedError"
@@ -40270,6 +40629,92 @@
         }
       }
     },
+    "/api/v1/users/me/affiliation": {
+      "put": {
+        "operationId": "users.setAffiliationFromRor",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rorId": {
+                    "type": "string",
+                    "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                    "description": "Bare ROR identifier, such as 04qw24q55"
+                  },
+                  "shownName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "description": "ROR's name for the record as the caller was shown it; refused with 409 when ROR's name is now different"
+                  },
+                  "expectedAffiliation": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The affiliation this pick started from; refused with 409 when the stored affiliation is different"
+                  },
+                  "expectedAffiliationRor": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The ROR identifier stored with the affiliation this pick started from; refused with 409 when the stored identifier is different"
+                  }
+                },
+                "required": [
+                  "rorId",
+                  "shownName",
+                  "expectedAffiliation",
+                  "expectedAffiliationRor"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "affiliation": {
+                      "type": "string",
+                      "description": "ROR's name for the record, as stored"
+                    },
+                    "affiliationRor": {
+                      "type": "string",
+                      "pattern": "^0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$",
+                      "description": "Bare ROR identifier, such as 04qw24q55"
+                    }
+                  },
+                  "required": [
+                    "affiliation",
+                    "affiliationRor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/{id}/deletion-blockers": {
       "get": {
         "operationId": "users.getDeletionBlockers",
@@ -42464,6 +42909,11 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "isUpgradable": {
                       "type": "boolean"
                     },
@@ -43119,6 +43569,11 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "isUpgradable": {
                       "type": "boolean"
                     },
@@ -43195,11 +43650,17 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
+                  "expectedRevision": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$",
+                    "description": "Monotonic row revision in decimal"
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -43719,10 +44180,33 @@
                     },
                     "additionalProperties": {}
                   }
-                }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "name"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "description"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "cells"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "metadata"
+                    ]
+                  }
+                ]
               }
             }
-          }
+          },
+          "description": "Provide at least one editable field besides expectedRevision."
         },
         "responses": {
           "200": {
@@ -44335,6 +44819,11 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*$",
+                      "description": "Monotonic row revision in decimal"
+                    },
                     "isUpgradable": {
                       "type": "boolean"
                     },
@@ -44357,6 +44846,40 @@
                     "updatedAt"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Provide at least one editable field besides expectedRevision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/BadRequest2"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refresh the changed resource and reapply your edit to its current revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/StaleSource"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
                 }
               }
             }
@@ -44535,6 +45058,22 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedRevision": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$",
+                    "description": "Monotonic row revision in decimal"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -45175,6 +45714,26 @@
                     "createdBy"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refresh the changed resource and reapply your edit to its current revision., Replace or remove the cell that references the missing protocol or macro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/StaleSource"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MissingWorkbookSource"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UndefinedError"
+                    }
+                  ]
                 }
               }
             }
@@ -45857,6 +46416,107 @@
   },
   "components": {
     "schemas": {
+      "UndefinedError": {
+        "title": "UndefinedError",
+        "type": "object",
+        "properties": {
+          "defined": {
+            "const": false
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {},
+          "status": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "status"
+        ]
+      },
+      "Conflict": {
+        "title": "CONFLICT",
+        "type": "object",
+        "properties": {
+          "defined": {
+            "const": true
+          },
+          "code": {
+            "const": "CONFLICT"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "REPOSITORY_DUPLICATE"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "const": 409
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data",
+          "status"
+        ]
+      },
+      "BadRequest": {
+        "title": "BAD_REQUEST",
+        "type": "object",
+        "properties": {
+          "defined": {
+            "const": true
+          },
+          "code": {
+            "const": "BAD_REQUEST"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "EXPERIMENT_NAME_TAKEN"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "const": 400
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data",
+          "status"
+        ]
+      },
       "ExperimentListResponse": {
         "anyOf": [
           {
@@ -46344,6 +47004,110 @@
           }
         ]
       },
+      "StaleSource": {
+        "title": "stale_source",
+        "type": "object",
+        "properties": {
+          "defined": {
+            "const": true
+          },
+          "code": {
+            "const": "stale_source"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {},
+          "status": {
+            "const": 409
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "status"
+        ]
+      },
+      "MissingWorkbookSource": {
+        "title": "missing_workbook_source",
+        "type": "object",
+        "properties": {
+          "defined": {
+            "const": true
+          },
+          "code": {
+            "const": "missing_workbook_source"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "protocol",
+                  "macro"
+                ]
+              },
+              "referenceId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+              },
+              "cellNumber": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "description": "One-based position in the workbook sidebar, excluding output cells"
+              }
+            },
+            "required": [
+              "kind",
+              "referenceId",
+              "cellNumber"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "const": 409
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data",
+          "status"
+        ]
+      },
+      "Conflict2": {
+        "title": "CONFLICT",
+        "type": "object",
+        "properties": {
+          "defined": {
+            "const": true
+          },
+          "code": {
+            "const": "CONFLICT"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {},
+          "status": {
+            "const": 409
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "status"
+        ]
+      },
       "JsonValue": {
         "description": "Any JSON value."
       },
@@ -46689,6 +47453,11 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
+          "revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "description": "Monotonic row revision in decimal"
+          },
           "organizationId": {
             "anyOf": [
               {
@@ -46772,6 +47541,57 @@
           "visibility"
         ],
         "additionalProperties": false
+      },
+      "BadRequest2": {
+        "title": "BAD_REQUEST",
+        "type": "object",
+        "properties": {
+          "defined": {
+            "const": true
+          },
+          "code": {
+            "const": "BAD_REQUEST"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "issues": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "const": "Provide at least one editable field besides expectedRevision."
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "issues"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "const": 400
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data",
+          "status"
+        ]
       },
       "OrganizationDirectoryEntry": {
         "type": "object",
@@ -46996,6 +47816,11 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
+          "revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "description": "Monotonic row revision in decimal"
+          },
           "organizationId": {
             "anyOf": [
               {
@@ -47081,32 +47906,7 @@
         ],
         "additionalProperties": false
       },
-      "UndefinedError": {
-        "title": "UndefinedError",
-        "type": "object",
-        "properties": {
-          "defined": {
-            "const": false
-          },
-          "code": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {},
-          "status": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "defined",
-          "code",
-          "message",
-          "status"
-        ]
-      },
-      "BadRequest": {
+      "BadRequest3": {
         "title": "BAD_REQUEST",
         "type": "object",
         "properties": {
@@ -47120,35 +47920,161 @@
             "type": "string"
           },
           "data": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string"
-              },
-              "issues": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "rule": {
-                      "type": "string"
-                    },
-                    "path": {
-                      "type": "string"
-                    }
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "const": "BAD_REQUEST"
                   },
-                  "required": [
-                    "rule",
-                    "path"
-                  ],
-                  "additionalProperties": false
-                }
+                  "issues": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "rule": {
+                          "type": "string"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "rule",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "code",
+                  "issues"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "const": "PROTOCOL_CODE_REQUIRED"
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
               }
-            },
-            "required": [
-              "code"
-            ],
-            "additionalProperties": false
+            ]
+          },
+          "status": {
+            "const": 400
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "message",
+          "data",
+          "status"
+        ]
+      },
+      "BadRequest4": {
+        "title": "BAD_REQUEST",
+        "type": "object",
+        "properties": {
+          "defined": {
+            "const": true
+          },
+          "code": {
+            "const": "BAD_REQUEST"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "const": "BAD_REQUEST"
+                      },
+                      "issues": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "rule": {
+                              "type": "string"
+                            },
+                            "path": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "rule",
+                            "path"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "issues"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "const": "PROTOCOL_CODE_REQUIRED"
+                      }
+                    },
+                    "required": [
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "issues": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "message": {
+                          "type": "string",
+                          "const": "Provide at least one editable field besides expectedRevision."
+                        }
+                      },
+                      "required": [
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "issues"
+                ],
+                "additionalProperties": false
+              }
+            ]
           },
           "status": {
             "const": 400
@@ -47293,6 +48219,11 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$",
+            "description": "Monotonic row revision in decimal"
           },
           "isUpgradable": {
             "type": "boolean"

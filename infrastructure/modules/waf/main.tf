@@ -51,6 +51,10 @@ resource "aws_wafv2_web_acl" "main" {
 
   lifecycle {
     precondition {
+      condition     = !var.allow_agents || contains(["backend", "opennext"], var.service_name)
+      error_message = "Agent routes are defined only on the backend and OpenNext ACLs."
+    }
+    precondition {
       condition     = !var.enable_mcp_rate_limit || contains(var.protected_request_headers, local.mcp_rate_header)
       error_message = "The MCP rate limit requires data protection for the authorization header."
     }
@@ -130,6 +134,17 @@ resource "aws_wafv2_web_acl" "main" {
           }
         }
 
+        # Matching label rules immediately restore the blocks outside the agent paths.
+        dynamic "rule_action_override" {
+          for_each = local.agent_guards
+          content {
+            name = rule_action_override.value.managed
+            action_to_use {
+              count {}
+            }
+          }
+        }
+
         # BlockNoUserAgentRule decides on this rule's label instead
         dynamic "rule_action_override" {
           for_each = var.allow_page_regeneration ? [1] : []
@@ -200,12 +215,143 @@ resource "aws_wafv2_web_acl" "main" {
     }
   }
 
+  dynamic "rule" {
+    for_each = var.allow_agents ? [1] : []
+    content {
+      name     = "BlockMetadataAddress"
+      priority = 2
+
+      action {
+        block {}
+      }
+
+      statement {
+        and_statement {
+          statement {
+            or_statement {
+              statement {
+                label_match_statement {
+                  scope = "LABEL"
+                  key   = "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_QueryArguments"
+                }
+              }
+              statement {
+                label_match_statement {
+                  scope = "LABEL"
+                  key   = "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_Body"
+                }
+              }
+            }
+          }
+          statement {
+            or_statement {
+              statement {
+                regex_match_statement {
+                  regex_string = local.metadata_address
+                  field_to_match {
+                    query_string {}
+                  }
+                  text_transformation {
+                    priority = 0
+                    type     = "URL_DECODE"
+                  }
+                  text_transformation {
+                    priority = 1
+                    type     = "URL_DECODE"
+                  }
+                  text_transformation {
+                    priority = 2
+                    type     = "LOWERCASE"
+                  }
+                }
+              }
+              statement {
+                regex_match_statement {
+                  regex_string = local.metadata_address
+                  field_to_match {
+                    body {
+                      oversize_handling = "CONTINUE"
+                    }
+                  }
+                  text_transformation {
+                    priority = 0
+                    type     = "URL_DECODE"
+                  }
+                  text_transformation {
+                    priority = 1
+                    type     = "URL_DECODE"
+                  }
+                  text_transformation {
+                    priority = 2
+                    type     = "LOWERCASE"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "BlockMetadataAddressMetric"
+        sampled_requests_enabled   = false
+      }
+    }
+  }
+
+  dynamic "rule" {
+    for_each = local.agent_guards
+    iterator = guard
+    content {
+      name     = guard.key
+      priority = guard.value.priority
+
+      action {
+        block {}
+      }
+
+      statement {
+        and_statement {
+          statement {
+            label_match_statement {
+              scope = "LABEL"
+              key   = "awswaf:managed:aws:core-rule-set:${guard.value.label}"
+            }
+          }
+          statement {
+            not_statement {
+              statement {
+                regex_match_statement {
+                  regex_string = guard.value.paths
+                  field_to_match {
+                    uri_path {}
+                  }
+                  text_transformation {
+                    priority = 0
+                    type     = "NONE"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "${guard.key}Metric"
+        sampled_requests_enabled   = false
+      }
+    }
+  }
+
   # AWS Managed Known Bad Inputs Rule Set - blocks requests with malicious patterns
   # Protects against known malicious inputs, exploit attempts, and vulnerability scanners
   # Complements the Core Rule Set with additional threat intelligence
   rule {
     name     = "AWSManagedRulesKnownBadInputsRuleSet"
-    priority = 2
+    priority = 2 + local.priority_shift
 
     override_action {
       none {}
@@ -282,7 +428,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = var.enable_bot_control ? [1] : []
     content {
       name     = "AWSManagedRulesBotControlRuleSet"
-      priority = 3 # After known bad inputs, before geo-blocking
+      priority = 3 + local.priority_shift # After known bad inputs, before geo-blocking
 
       override_action {
         count {} # Monitor bot traffic without blocking to start - adjust based on observed traffic and false positives
@@ -314,7 +460,7 @@ resource "aws_wafv2_web_acl" "main" {
   # client can send its own.
   rule {
     name     = "RateLimitRule"
-    priority = 4
+    priority = 4 + local.priority_shift
 
     action {
       dynamic "block" {
@@ -387,7 +533,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = var.read_rate_limit == null ? [] : [var.read_rate_limit]
     content {
       name     = "ReadRateLimitRule"
-      priority = 8
+      priority = 8 + local.priority_shift
 
       action {
         dynamic "block" {
@@ -449,12 +595,12 @@ resource "aws_wafv2_web_acl" "main" {
   dynamic "rule" {
     for_each = var.enable_mcp_rate_limit ? {
       McpIpRateLimitRule = {
-        priority           = 9
+        priority           = 9 + local.priority_shift
         limit              = var.mcp_ip_rate_limit
         aggregate_key_type = "IP"
       }
       McpRateLimitRule = {
-        priority           = 10
+        priority           = 10 + local.priority_shift
         limit              = var.mcp_rate_limit
         aggregate_key_type = "CUSTOM_KEYS"
       }
@@ -535,7 +681,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = length(var.blocked_countries) > 0 ? [1] : []
     content {
       name     = "GeoBlockRule"
-      priority = 5
+      priority = 5 + local.priority_shift
 
       action {
         block {}
@@ -563,7 +709,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = var.allow_page_regeneration ? [1] : []
     content {
       name     = "BlockNoUserAgentRule"
-      priority = 7
+      priority = 7 + local.priority_shift
 
       action {
         block {}
@@ -632,7 +778,7 @@ resource "aws_wafv2_web_acl" "main" {
     for_each = length(var.large_body_bypass_routes) > 0 ? [1] : []
     content {
       name     = "AllowLargeBodyRule"
-      priority = 6 # Run after all security checks including geographic blocking
+      priority = 6 + local.priority_shift # Run after all security checks including geographic blocking
 
       action {
         allow {}

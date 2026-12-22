@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { zRorId } from "../../shared/ror-id.ts";
 import { zExperimentStatus } from "../experiment/experiment.schema.ts";
 import { zShareableRole, zSharingResourceType } from "../sharing/sharing.schema.ts";
 import { COUNTRY_CODES } from "./country-codes.ts";
@@ -87,8 +88,8 @@ export const zProfileInterests = z
     });
   });
 
-// What a list edit started from. Looser than the list rules, so a list stored under an older
-// rule can still be sent back as it is; only bounded in size.
+// What an edit started from. Looser than the field rules, so a value stored under an older rule
+// can still be sent back as it is; only bounded in size.
 export const PROFILE_EXPECTED_ITEMS_MAX = 50;
 const PROFILE_EXPECTED_TEXT_MAX = 1000;
 export const zExpectedText = z.string().max(PROFILE_EXPECTED_TEXT_MAX);
@@ -131,6 +132,32 @@ export const zCreateUserProfileBody = z.object({
 });
 
 export const zCreateUserProfileResponse = z.object({});
+
+export const zSetAffiliationFromRorBody = z.object({
+  rorId: zRorId,
+  shownName: z
+    .string()
+    .min(1)
+    .max(PROFILE_EXPECTED_TEXT_MAX)
+    .describe(
+      "ROR's name for the record as the caller was shown it; refused with 409 when ROR's name is now different",
+    ),
+  expectedAffiliation: zExpectedText
+    .nullable()
+    .describe(
+      "The affiliation this pick started from; refused with 409 when the stored affiliation is different",
+    ),
+  expectedAffiliationRor: zExpectedText
+    .nullable()
+    .describe(
+      "The ROR identifier stored with the affiliation this pick started from; refused with 409 when the stored identifier is different",
+    ),
+});
+
+export const zSetAffiliationFromRorResponse = z.object({
+  affiliation: z.string().describe("ROR's name for the record, as stored"),
+  affiliationRor: zRorId,
+});
 
 export const zUserProfile = z.object({
   userId: z.string().guid(),
@@ -248,6 +275,8 @@ export type ProfileFields = Required<
   >
 >;
 export type CreateUserProfileResponse = z.infer<typeof zCreateUserProfileResponse>;
+export type SetAffiliationFromRorBody = z.infer<typeof zSetAffiliationFromRorBody>;
+export type SetAffiliationFromRorResponse = z.infer<typeof zSetAffiliationFromRorResponse>;
 export type WebhookAuthHeader = z.infer<typeof zWebhookAuthHeader>;
 export type UserMetadata = z.infer<typeof zUserMetadata>;
 export type WebhookSuccessResponse = z.infer<typeof zWebhookSuccessResponse>;

@@ -44,6 +44,7 @@ export class UpdateWorkbookUseCase {
     }
 
     if (updateResult.value.length === 0) {
+      if (data.expectedRevision !== undefined) return failure(AppError.staleSource());
       this.logger.error({
         msg: "Failed to update workbook",
         errorCode: ErrorCodes.WORKBOOK_UPDATE_FAILED,

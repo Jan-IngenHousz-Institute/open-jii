@@ -45,6 +45,7 @@ import { OrganizationModule } from "./organizations/organization.module";
 import { ProtocolModule } from "./protocols/protocol.module";
 import { SearchModule } from "./search/search.module";
 import { SharingModule } from "./sharing/sharing.module";
+import { AgentWritesModule } from "./users/agent-writes.module";
 import { UserToolsModule } from "./users/user-tools.module";
 import { UserModule } from "./users/user.module";
 import { VisibilityModule } from "./visibility/visibility.module";
@@ -86,6 +87,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     }),
     AnalyticsModule,
     AuthorizationModule,
+    AgentWritesModule,
     VisibilityModule,
     DatabaseModule,
     ExperimentModule,

@@ -49,6 +49,22 @@ export function rorSearchQuery(text: string): string {
   return PREFIX_WORD.test(lastWord) ? `${escaped} ${lastWord}*` : escaped;
 }
 
+/**
+ * What a failed call to ROR is logged with. A search's text, and ROR's own error text that
+ * can repeat it, stay out of every log line.
+ */
+function describe(error: unknown): { rorStatus?: number; error: string } {
+  if (isAxiosError(error)) {
+    return { rorStatus: error.response?.status, error: error.code ?? "AxiosError" };
+  }
+  return { error: error instanceof Error ? error.name : "Unknown error" };
+}
+
+/** A cache key's kind, without the search text or identifier after it. */
+function keyKind(key: string): string {
+  return key.slice(0, key.indexOf(":") + 1);
+}
+
 /** A record ROR does not know is cached as `null`, so a 404 is an answer and not a failure. */
 interface CachedRecord {
   record: RorRecord | null;
@@ -73,11 +89,14 @@ export class RorOrganizationsService {
     private readonly cache: Cache,
   ) {}
 
-  async search(text: string): Promise<Result<RorSearchItem[]>> {
+  /** `fresh` asks ROR even with an answer cached, still within the pause and a failure's back-off. */
+  async search(text: string, { fresh = false } = {}): Promise<Result<RorSearchItem[]>> {
     // Lower-cased so a capital AND, OR or NOT in a name is a word, not an operator.
     const query = text.trim().toLowerCase();
 
-    const cached = await this.readCache<RorSearchItem[]>(`${SEARCH_PREFIX}${query}`);
+    const cached = fresh
+      ? undefined
+      : await this.readCache<RorSearchItem[]>(`${SEARCH_PREFIX}${query}`);
     if (cached) {
       return success(cached);
     }
@@ -89,7 +108,7 @@ export class RorOrganizationsService {
     }
 
     let items: RorRecordPayload[] = [];
-    let refusal: string | undefined;
+    let refusal: { rorStatus?: number; error: string } | undefined;
     try {
       const response = await this.httpService.axiosRef.get<RorSearchPayload>(ROR_API, {
         params: { query: rorSearchQuery(query) },
@@ -98,7 +117,7 @@ export class RorOrganizationsService {
       });
       // ROR answers a query it cannot parse with 200 and `errors` in place of `items`.
       if (response.data.errors && !response.data.items) {
-        refusal = JSON.stringify(response.data.errors);
+        refusal = { rorStatus: response.status, error: "ErrorsInAnswer" };
       } else {
         // Only what ROR marks active: a missing status is not taken as active.
         items = (response.data.items ?? [])
@@ -110,24 +129,18 @@ export class RorOrganizationsService {
         return failure(this.pause(error));
       }
       if (!(isAxiosError(error) && error.response?.status === 400)) {
-        this.logger.error({
-          msg: "ROR search failed",
-          operation: "searchRor",
-          query,
-          error: getAxiosErrorMessage(error),
-        });
+        this.logger.error({ msg: "ROR search failed", operation: "searchRor", ...describe(error) });
         await this.writeCache(`${SEARCH_FAILED_PREFIX}${query}`, true, FAILURE_TTL_MS);
         return failure(this.unavailable());
       }
-      refusal = getAxiosErrorMessage(error);
+      refusal = describe(error);
     }
 
     if (refusal !== undefined) {
       this.logger.warn({
         msg: "ROR refused a search, answering it as no results",
         operation: "searchRor",
-        query,
-        error: refusal,
+        ...refusal,
       });
       await this.writeCache(`${SEARCH_PREFIX}${query}`, [], SEARCH_TTL_MS);
       return success([]);
@@ -154,8 +167,11 @@ export class RorOrganizationsService {
     return success(organizations);
   }
 
-  async getRecord(rorId: string): Promise<Result<RorRecord>> {
-    const cached = await this.readCache<CachedRecord>(`${RECORD_PREFIX}${rorId}`);
+  /** `fresh` asks ROR even with a copy cached, still within the pause and a failure's back-off. */
+  async getRecord(rorId: string, { fresh = false } = {}): Promise<Result<RorRecord>> {
+    const cached = fresh
+      ? undefined
+      : await this.readCache<CachedRecord>(`${RECORD_PREFIX}${rorId}`);
     if (cached) {
       return this.found(cached.record, rorId);
     }
@@ -234,7 +250,11 @@ export class RorOrganizationsService {
     try {
       return (await this.cache.get<T>(key)) ?? undefined;
     } catch (error) {
-      this.logger.warn({ msg: "Cache read failed, treating as miss", key, error });
+      this.logger.warn({
+        msg: "Cache read failed, treating as miss",
+        key: keyKind(key),
+        error: describe(error).error,
+      });
       return undefined;
     }
   }
@@ -243,7 +263,11 @@ export class RorOrganizationsService {
     try {
       await this.cache.set(key, value, ttlMs);
     } catch (error) {
-      this.logger.warn({ msg: "Cache write failed", key, error });
+      this.logger.warn({
+        msg: "Cache write failed",
+        key: keyKind(key),
+        error: describe(error).error,
+      });
     }
   }
 }

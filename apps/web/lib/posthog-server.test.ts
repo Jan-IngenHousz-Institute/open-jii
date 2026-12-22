@@ -308,7 +308,11 @@ describe("posthog-server", () => {
         FEATURE_FLAGS.MULTI_LANGUAGE,
         "ana@example.com",
         {
-          personProperties: { email: "ana@example.com", organization_ids: "org-qa,org-lab" },
+          personProperties: {
+            email: "ana@example.com",
+            organization_ids: "org-qa,org-lab",
+            environment: "dev",
+          },
           sendFeatureFlagEvents: false,
         },
       );
@@ -350,7 +354,11 @@ describe("posthog-server", () => {
         FEATURE_FLAGS.CALIBRATION,
         "ana@example.com",
         {
-          personProperties: { email: "ana@example.com", organization_ids: "org-qa" },
+          personProperties: {
+            email: "ana@example.com",
+            organization_ids: "org-qa",
+            environment: "dev",
+          },
           sendFeatureFlagEvents: false,
         },
       );

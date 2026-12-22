@@ -13,8 +13,12 @@ import { usePostHog } from "../providers/posthog-context";
 import { usePostHogAuth } from "./usePostHogAuth";
 
 const session = createSession({ user: { id: "user-ana", email: "ana@example.com", name: "Ana" } });
-const flagProperties = { email: "ana@example.com", organization_ids: "org-qa,org-lab" };
-const membershipProperties = { organization_ids: "org-qa,org-lab" };
+const flagProperties = {
+  email: "ana@example.com",
+  organization_ids: "org-qa,org-lab",
+  environment: "local",
+};
+const membershipProperties = { organization_ids: "org-qa,org-lab", environment: "local" };
 
 // jsdom serves http, where the Secure consent cookie cannot be stored, so read it as an https
 // browser would and let setConsentStatus announce the change.
@@ -151,7 +155,7 @@ describe("usePostHogAuth", () => {
 
     await waitFor(() => {
       expect(posthog.setPersonPropertiesForFlags).toHaveBeenCalledWith(
-        { organization_ids: "" },
+        { organization_ids: "", environment: "local" },
         true,
       );
     });

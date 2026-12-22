@@ -3,6 +3,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { verificationSeriesIssue } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { ReportDeviceCalibrationWriteBody } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
@@ -40,10 +41,32 @@ export class ReportDeviceCalibrationWriteUseCase {
     const decision = await this.authz.can(userId, {
       resourceType: "device",
       resourceId: applied.deviceId,
-      action: "manage",
+      action: DEVICE_ACTION_ACCESS.writeCalibration.access,
     });
     if (!decision.allow) {
       return failure(AppError.forbidden("Reporting a write requires device manage rights"));
+    }
+
+    const run = await this.runRepository.findById(applied.runId);
+    if (run.isFailure()) {
+      return failure(run.error);
+    }
+    if (!run.value) {
+      return failure(AppError.notFound("Calibration run not found"));
+    }
+    const { definitionId } = run.value;
+
+    // The write is checked against the calibration's own procedure, which someone who
+    // cannot read it never saw.
+    const readable = await this.authz.can(userId, {
+      resourceType: "calibration_definition",
+      resourceId: definitionId,
+      action: "read",
+    });
+    if (!readable.allow) {
+      return failure(
+        AppError.forbidden("Recording a calibration write requires read access to it"),
+      );
     }
 
     // The unit that took the write said who it is; a write onto another unit is not this
@@ -76,7 +99,7 @@ export class ReportDeviceCalibrationWriteUseCase {
     }
 
     if (verification) {
-      const verificationIssue = await this.checkVerificationSeries(applied.runId, verification);
+      const verificationIssue = await this.checkVerificationSeries(definitionId, verification);
       if (verificationIssue.isFailure()) {
         return failure(verificationIssue.error);
       }
@@ -96,17 +119,10 @@ export class ReportDeviceCalibrationWriteUseCase {
 
   /** Only series the procedure's verify phase produces; anything else is not this calibration's check. */
   private async checkVerificationSeries(
-    runId: string,
+    definitionId: string,
     verification: NonNullable<ReportDeviceCalibrationWriteBody["verification"]>,
   ): Promise<Result<void>> {
-    const run = await this.runRepository.findById(runId);
-    if (run.isFailure()) {
-      return failure(run.error);
-    }
-    if (!run.value) {
-      return failure(AppError.notFound("Calibration run not found"));
-    }
-    const definition = await this.definitionRepository.findById(run.value.definitionId);
+    const definition = await this.definitionRepository.findById(definitionId);
     if (definition.isFailure()) {
       return failure(definition.error);
     }
@@ -131,8 +147,10 @@ export class ReportDeviceCalibrationWriteUseCase {
     }
     if (!serialsMatch(reportedSerial, device.value.serialNumber)) {
       return failure(
-        AppError.badRequest(
+        AppError.reason(
           `The connected device reports serial "${reportedSerial}", not this device's "${device.value.serialNumber}"`,
+          "UNIT_MISMATCH",
+          { deviceSerial: device.value.serialNumber, reportedSerial },
         ),
       );
     }

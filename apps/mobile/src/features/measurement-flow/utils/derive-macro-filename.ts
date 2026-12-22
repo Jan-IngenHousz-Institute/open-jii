@@ -1,7 +1,7 @@
 import { SHA256, enc } from "crypto-js";
 
 // Mirrors backend generateHashedFilename (macros/core/models/macro.model.ts):
-// filename = sha256(id) hex, so the app derives it offline without a fetch.
+// The backend hashes a lowercase UUID even when the workbook spells it differently.
 export function deriveMacroFilename(macroId: string): string {
-  return `macro_${SHA256(macroId).toString(enc.Hex).substring(0, 12)}`;
+  return `macro_${SHA256(macroId.toLowerCase()).toString(enc.Hex).substring(0, 12)}`;
 }

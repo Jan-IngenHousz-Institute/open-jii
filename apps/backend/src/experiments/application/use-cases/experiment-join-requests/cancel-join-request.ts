@@ -55,6 +55,10 @@ export class CancelJoinRequestUseCase {
       return failure(AppError.internal("Failed to cancel join request"));
     }
 
+    if (!cancelResult.value) {
+      return failure(AppError.conflict("Join request is no longer pending", ErrorCodes.CONFLICT));
+    }
+
     return success(undefined);
   }
 }

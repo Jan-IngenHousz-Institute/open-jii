@@ -88,6 +88,41 @@ pnpm --filter backend mcp:check
 For the disabled case, restart the primary backend with the example
 `POSTHOG_KEY` and run `pnpm --filter backend mcp:check --flag-off`.
 
+### Check a desktop client on DEV
+
+Follow [Connect an assistant](../docs/content/guide/get-started/connect-an-assistant.mdx)
+in an empty client profile with a DEV test account. Use `openjii-dev` as the
+server name throughout and `https://api.dev.openjii.org/mcp` as the endpoint.
+Keep the local database checks above off DEV.
+
+Test Codex and Claude Code separately in a signed-out browser. An empty client
+profile can still open a browser that is already signed in. The DEV checks
+for #2723 stopped at the sign-in form or used an existing browser session.
+They left the transition from sign-in to consent unverified.
+
+1. Use a fresh browser profile and a DEV test account that has yet to
+   approve the client. Start the connection from the desktop client.
+   Confirm the browser shows the openJII sign-in form.
+2. Complete sign-in in that browser. Repeat from a clean start for an email
+   code, a passkey, GitHub and ORCID where available. For social sign-in,
+   follow the provider redirect back to openJII.
+3. Check that consent names the expected client and local return address.
+   Approve basic reads only. Confirm the browser returns to the desktop
+   client and the client lists the MCP tools without calling one.
+4. Record the client version, method and last completed step. Mark unavailable
+   methods or a skipped sign-in or consent screen as unverified. Keep codes,
+   tokens and sign-in URLs out of the report. Disconnect only the test connection.
+
+The offline tests in `packages/auth/src/clients/client.web-oauth.test.ts`
+check how the web client sends the signed request and follows redirects with
+mock responses. They cannot verify the deployed sign-in flow.
+
+Basic access uses `openjii:read`. For a separate API test, the client must
+request `openjii:api:read` alongside basic access. Changes also require
+`openjii:write` and `openjii:api:write`, with writes enabled on DEV. The tester
+must approve the corresponding options in openJII. If a required option is
+missing, record that test as blocked.
+
 To verify the deployed dev edge, use an access token from an app already approved
 for a dev test account. Pass it in `MCP_DEV_ACCESS_TOKEN` and run
 `pnpm --filter backend mcp:check --dev-edge`. This checks the 401 and uses

@@ -1,9 +1,11 @@
 import { faker } from "@faker-js/faker";
 import { StatusCodes } from "http-status-codes";
+import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
 import type { MacroProtocolList } from "@repo/api/domains/macro/macro.schema";
+import { zRowRevision } from "@repo/api/shared/revision";
 import { eq, macros, protocols, protocolMacros } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
@@ -80,6 +82,7 @@ describe("MacroController", () => {
       const macroId = faker.string.uuid();
 
       const mockMacro: MacroDto = {
+        revision: "1",
         id: macroId,
         name: macroData.name,
         filename: generateHashedFilename(macroId),
@@ -199,6 +202,7 @@ describe("MacroController", () => {
       // Arrange
       const macroId = faker.string.uuid();
       const mockMacro: MacroDto = {
+        revision: "1",
         id: macroId,
         name: "Test Macro",
         filename: generateHashedFilename(macroId),
@@ -379,6 +383,7 @@ describe("MacroController", () => {
       const macroIds = [faker.string.uuid(), faker.string.uuid()];
       const mockMacros: MacroDto[] = [
         {
+          revision: "1",
           id: macroIds[0],
           name: "Test Macro 1",
           filename: generateHashedFilename(macroIds[0]),
@@ -395,6 +400,7 @@ describe("MacroController", () => {
           createdByName: "Test User",
         },
         {
+          revision: "1",
           id: macroIds[1],
           name: "Test Macro 2",
           filename: generateHashedFilename(macroIds[1]),
@@ -435,6 +441,7 @@ describe("MacroController", () => {
     it("leaves each macro's code out of a summary list, and keeps it otherwise", async () => {
       const id = faker.string.uuid();
       const macro: MacroDto = {
+        revision: "1",
         id,
         name: "Summary Macro",
         filename: generateHashedFilename(id),
@@ -549,6 +556,27 @@ describe("MacroController", () => {
     });
   });
 
+  it("accepts only one concurrent macro save per revision", async () => {
+    const userId = await testApp.createTestUser();
+    const resource = await testApp.createMacro({ createdBy: userId, name: "Original" });
+    expect(resource.revision).toBe("1");
+    const path = testApp.resolveOrpcPath(contract.macros.updateMacro, { id: resource.id });
+    const update = (name: string | undefined, expectedRevision?: string) =>
+      testApp.put(path).withAuth(userId).send({ name, expectedRevision });
+    await update(undefined, "1").expect(400);
+    const results = await Promise.all([update("First", "1"), update("Second", "1")]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(results.find((r) => r.status === 409)?.body).toMatchObject({
+      code: "stale_source",
+      message: expect.stringMatching(/Refresh/) as unknown,
+    });
+    const read = z.object({ name: z.string(), revision: zRowRevision });
+    const winner = read.parse(results.find((r) => r.status === 200)?.body);
+    expect(winner.revision).toBe("2");
+    await update("Invalid", "999999999999999999999999").expect(409);
+    expect(read.parse((await testApp.get(path).withAuth(userId).expect(200)).body)).toEqual(winner);
+    expect(read.parse((await update("Legacy").expect(200)).body).revision).toBe("3");
+  });
   describe("updateMacro", () => {
     it("should successfully update a macro", async () => {
       // Arrange
@@ -560,6 +588,7 @@ describe("MacroController", () => {
       };
 
       const mockUpdatedMacro: MacroDto = {
+        revision: "1",
         id: macroId,
         name: "Updated Macro",
         filename: generateHashedFilename(macroId),
@@ -626,6 +655,7 @@ describe("MacroController", () => {
       };
 
       const mockUpdatedMacro: MacroDto = {
+        revision: "1",
         id: macroId,
         name: updateData.name,
         filename: generateHashedFilename(macroId),

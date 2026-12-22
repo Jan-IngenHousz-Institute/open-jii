@@ -184,6 +184,23 @@ function focusSearchState(
   (search && !search.disabled ? search : (saveFirstRef.current ?? titleRef.current))?.focus();
 }
 
+/** A ROR search result as a picker row: its name, then its city and country. */
+export function rorPickerRow(
+  record: RorSearchItem,
+  unavailableReason: string | null = null,
+): PickerRow<RorSearchItem> {
+  return {
+    key: record.rorId,
+    kind: "organization",
+    label: record.name,
+    person: null,
+    identityLine: record.location,
+    badges: [],
+    unavailableReason,
+    value: record,
+  };
+}
+
 function RorSearch({
   onPick,
   inputRef,
@@ -197,19 +214,8 @@ function RorSearch({
   const [term, setTerm] = useState("");
   const search = useRorSearch(term);
 
-  const rows: PickerRow<RorSearchItem>[] =
-    search.status === "results"
-      ? search.organizations.map((record) => ({
-          key: record.rorId,
-          kind: "organization",
-          label: record.name,
-          person: null,
-          identityLine: record.location,
-          badges: [],
-          unavailableReason: null,
-          value: record,
-        }))
-      : [];
+  const rows =
+    search.status === "results" ? search.organizations.map((record) => rorPickerRow(record)) : [];
 
   return (
     <PeoplePicker

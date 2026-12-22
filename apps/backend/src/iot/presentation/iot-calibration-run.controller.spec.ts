@@ -10,7 +10,9 @@ import type {
   ActiveDeviceCalibration,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { experimentDevices } from "@repo/database";
 
+import { AuthorizationService } from "../../authorization/authorization.service";
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { AwsAdapter } from "../../common/modules/aws/aws.adapter";
 import { success } from "../../common/utils/fp-utils";
@@ -137,14 +139,56 @@ describe("IotCalibrationRunController", () => {
         .expect(StatusCodes.BAD_REQUEST);
     });
 
+    // A public procedure, so the device is the only thing the outsider cannot reach.
     it("returns 403 for a run on another user's private device", async () => {
       const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
+      const publicDefinitionId = (
+        await createDefinition({ ...DEFINITION_BODY, visibility: "public" })
+      ).body.id;
 
+      await testApp
+        .get(
+          testApp.resolveOrpcPath(contract.iot.getCalibrationDefinition, {
+            definitionId: publicDefinitionId,
+          }),
+        )
+        .withAuth(outsider)
+        .expect(StatusCodes.OK);
       await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
         .withAuth(outsider)
-        .send({ definitionId, payload: PAYLOAD })
+        .send({ definitionId: publicDefinitionId, payload: PAYLOAD })
         .expect(StatusCodes.FORBIDDEN);
+    });
+
+    describe("in production", () => {
+      beforeEach(() => {
+        vi.stubEnv("NODE_ENV", "production");
+      });
+
+      afterEach(() => {
+        vi.unstubAllEnvs();
+      });
+
+      it("returns 400 UNIT_MISMATCH with both serials for another unit's run", async () => {
+        const device = await testApp.createIotDevice({
+          createdBy: userId,
+          deviceType: "minipar",
+          serialNumber: "A4:CF:12:AA:93:B0",
+        });
+
+        const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+          .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId: device.id }))
+          .withAuth(userId)
+          .send({ definitionId, payload: PAYLOAD, reportedSerial: "a4cf12aa93b1" })
+          .expect(StatusCodes.BAD_REQUEST);
+
+        expect(response.body.message).toContain("reports serial");
+        expect(response.body.data).toEqual({
+          code: "UNIT_MISMATCH",
+          details: { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" },
+        });
+      });
     });
 
     // An external bench brings its own blocks; the platform records them
@@ -377,6 +421,230 @@ describe("IotCalibrationRunController", () => {
         .withAuth(userId)
         .send({ writeResults: { led: { verified: true } } })
         .expect(StatusCodes.BAD_REQUEST);
+    });
+
+    // The calibration starts private, so a colleague who manages the device but was never
+    // given the calibration cannot record a write against its procedure.
+    describe("a Can edit grantee on the device", () => {
+      let grantee: string;
+      let calibrationId: string;
+
+      const reportWrite = () =>
+        testApp
+          .post(
+            testApp.resolveOrpcPath(contract.iot.reportDeviceCalibrationWrite, { calibrationId }),
+          )
+          .withAuth(grantee)
+          .send({ writeResults: { par: { verified: true } } });
+
+      beforeEach(async () => {
+        grantee = await testApp.createTestUser({ name: "Cora Colleague" });
+        await testApp.addResourceGrant({
+          resourceType: "device",
+          resourceId: deviceId,
+          granteeType: "user",
+          granteeId: grantee,
+          role: "admin",
+        });
+        const run = await createRun(definitionId);
+        calibrationId = (await approveRun(run.body.id)).body.id;
+      });
+
+      it("is refused the write report without read on the calibration (403)", async () => {
+        await reportWrite().expect(StatusCodes.FORBIDDEN);
+
+        const history: SuperTestResponse<DeviceCalibration[]> = await testApp
+          .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrations, { deviceId }))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        expect(history.body).toEqual([
+          expect.objectContaining({ id: calibrationId, writtenToDeviceAt: null }),
+        ]);
+      });
+
+      it("records the write once the calibration is shared with them (200)", async () => {
+        await testApp.addResourceGrant({
+          resourceType: "calibration_definition",
+          resourceId: definitionId,
+          granteeType: "user",
+          granteeId: grantee,
+          role: "viewer",
+        });
+
+        const response: SuperTestResponse<DeviceCalibration> = await reportWrite().expect(
+          StatusCodes.OK,
+        );
+
+        expect(response.body.writtenToDeviceAt).not.toBeNull();
+      });
+    });
+  });
+
+  describe("authorization", () => {
+    // Nobody holds contribute on a device without manage, so no grantee's outcome tells the
+    // two apart: only the action the guard asks for catches a run route asking for less.
+    it.each([
+      { name: "a run", route: contract.iot.createCalibrationRun },
+      { name: "an external run", route: contract.iot.createExternalCalibrationRun },
+    ])("requires manage access to record $name", async ({ route }) => {
+      const canSpy = vi
+        .spyOn(testApp.module.get(AuthorizationService), "can")
+        .mockResolvedValue({ allow: false, reason: "forbidden", organizationId: null });
+
+      await testApp
+        .post(testApp.resolveOrpcPath(route, { deviceId }))
+        .withAuth(userId)
+        .send({})
+        .expect(StatusCodes.FORBIDDEN);
+
+      expect(canSpy).toHaveBeenCalledWith(userId, {
+        resourceType: "device",
+        resourceId: deviceId,
+        action: "manage",
+      });
+    });
+  });
+
+  describe("device action access", () => {
+    let definitionId: string;
+    let viewer: string;
+    let editor: string;
+
+    async function grant(
+      resourceType: "device" | "experiment" | "calibration_definition",
+      resourceId: string,
+      granteeId: string,
+      role: "viewer" | "admin",
+    ) {
+      await testApp.addResourceGrant({
+        resourceType,
+        resourceId,
+        granteeType: "user",
+        granteeId,
+        role,
+      });
+    }
+
+    beforeEach(async () => {
+      definitionId = (await createDefinition()).body.id;
+      viewer = await testApp.createTestUser({ name: "Vera Viewer" });
+      editor = await testApp.createTestUser({ name: "Eddie Editor" });
+      await grant("device", deviceId, viewer, "viewer");
+      await grant("device", deviceId, editor, "admin");
+      await grant("calibration_definition", definitionId, viewer, "viewer");
+      await grant("calibration_definition", definitionId, editor, "viewer");
+    });
+
+    it("refuses a Can view grantee a run (403) and records a Can edit grantee's (201)", async () => {
+      const path = testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId });
+      const run = { definitionId, payload: PAYLOAD };
+
+      await testApp.post(path).withAuth(viewer).send(run).expect(StatusCodes.FORBIDDEN);
+      await testApp.post(path).withAuth(editor).send(run).expect(StatusCodes.CREATED);
+    });
+
+    it("refuses a Can view grantee an external run (403) and records a Can edit grantee's (201)", async () => {
+      const path = testApp.resolveOrpcPath(contract.iot.createExternalCalibrationRun, {
+        deviceId,
+      });
+      const run = { definitionId, blocks: COMPUTED.blocks };
+
+      await testApp.post(path).withAuth(viewer).send(run).expect(StatusCodes.FORBIDDEN);
+      await testApp.post(path).withAuth(editor).send(run).expect(StatusCodes.CREATED);
+    });
+
+    it("refuses a Can edit grantee a run on a calibration they cannot view (403)", async () => {
+      const unseen = await testApp.createCalibrationDefinition({
+        name: "Private PAR",
+        createdBy: userId,
+        visibility: "private",
+      });
+
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+        .withAuth(editor)
+        .send({ definitionId: unseen.id, payload: PAYLOAD })
+        .expect(StatusCodes.FORBIDDEN);
+    });
+
+    it("shows the calibration history to a Can view grantee and a Can edit grantee (200)", async () => {
+      const run = await createRun(definitionId);
+      const paths = [
+        testApp.resolveOrpcPath(contract.iot.listDeviceCalibrationRuns, { deviceId }),
+        testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: run.body.id }),
+        testApp.resolveOrpcPath(contract.iot.getActiveDeviceCalibration, { deviceId }),
+        testApp.resolveOrpcPath(contract.iot.listDeviceCalibrations, { deviceId }),
+      ];
+
+      for (const grantee of [viewer, editor]) {
+        for (const path of paths) {
+          await testApp.get(path).withAuth(grantee).expect(StatusCodes.OK);
+        }
+      }
+    });
+
+    it("refuses a Can view grantee approval (403) and approves for a Can edit grantee (201)", async () => {
+      const run = await createRun(definitionId);
+      const path = testApp.resolveOrpcPath(contract.iot.approveCalibrationRun, {
+        runId: run.body.id,
+      });
+
+      await testApp.post(path).withAuth(viewer).send({}).expect(StatusCodes.FORBIDDEN);
+      await testApp.post(path).withAuth(editor).send({}).expect(StatusCodes.CREATED);
+    });
+
+    it("refuses a Can view grantee rejection (403) and rejects for a Can edit grantee (200)", async () => {
+      const run = await createRun(definitionId);
+      const path = testApp.resolveOrpcPath(contract.iot.rejectCalibrationRun, {
+        runId: run.body.id,
+      });
+
+      await testApp.post(path).withAuth(viewer).send({}).expect(StatusCodes.FORBIDDEN);
+      await testApp.post(path).withAuth(editor).send({}).expect(StatusCodes.OK);
+    });
+
+    it("refuses a Can view grantee a write (403) and records a Can edit grantee's (200)", async () => {
+      const applied = await approveRun((await createRun(definitionId)).body.id);
+      const path = testApp.resolveOrpcPath(contract.iot.reportDeviceCalibrationWrite, {
+        calibrationId: applied.body.id,
+      });
+      const write = {
+        writeResults: { par: { verified: true } },
+        verification: { par_check: [{ par: 402.9 }] },
+      };
+
+      await testApp.post(path).withAuth(viewer).send(write).expect(StatusCodes.FORBIDDEN);
+      await testApp.post(path).withAuth(editor).send(write).expect(StatusCodes.OK);
+    });
+
+    it("allows no run or approval through a public calibration or a bound experiment (403)", async () => {
+      const collaborator = await testApp.createTestUser({ name: "Cleo Collaborator" });
+      const publicDefinition = await testApp.createCalibrationDefinition({
+        name: "Public PAR",
+        createdBy: userId,
+        visibility: "public",
+      });
+      const { experiment } = await testApp.createExperiment({ name: "Bound", userId });
+      await testApp.database
+        .insert(experimentDevices)
+        .values({ experimentId: experiment.id, deviceId, addedBy: userId });
+      await grant("experiment", experiment.id, collaborator, "viewer");
+      const run = await createRun(definitionId);
+
+      await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrationRuns, { deviceId }))
+        .withAuth(collaborator)
+        .expect(StatusCodes.OK);
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+        .withAuth(collaborator)
+        .send({ definitionId: publicDefinition.id, payload: PAYLOAD })
+        .expect(StatusCodes.FORBIDDEN);
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.approveCalibrationRun, { runId: run.body.id }))
+        .withAuth(collaborator)
+        .send({})
+        .expect(StatusCodes.FORBIDDEN);
     });
   });
 

@@ -1,16 +1,19 @@
 locals {
-  # The pipeline wheels, installed through the cluster policies.
-  pipeline_libraries = [
-    {
-      whl = "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/enrich-0.1.0-py3-none-any.whl"
-    },
-    {
-      whl = "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/openjii-0.1.0-py3-none-any.whl"
-    },
-    {
-      whl = "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/data_repair-0.1.0-py3-none-any.whl"
-    }
+  # The wheels the classic pipelines take as environment dependencies and the store reload as
+  # task libraries.
+  pipeline_wheels = [
+    "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/enrich-0.1.0-py3-none-any.whl",
+    "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/openjii-0.1.0-py3-none-any.whl",
+    "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/data_repair-0.1.0-py3-none-any.whl",
   ]
+
+  # The store reload's policy fixes these and its job sets them, so a job update passes the policy.
+  serving_store_reload_aws_attributes = {
+    availability           = "SPOT_WITH_FALLBACK"
+    first_on_demand        = 2
+    zone_id                = "auto"
+    spot_bid_price_percent = 100
+  }
 
   # Each consumer's webhook stays in state, because the resource that posts with it holds it. A
   # webhook per consumer keeps a leaked one to one consumer's channel (rotate-a-secret.md).
@@ -18,6 +21,13 @@ locals {
     databricks = var.slack_webhook_url_databricks != "" ? var.slack_webhook_url_databricks : var.slack_webhook_url
     grafana    = var.slack_webhook_url_grafana != "" ? var.slack_webhook_url_grafana : var.slack_webhook_url
   }
+
+  # The workspace and the service principals belong to foundation/prod (foundation.tf). The
+  # application IDs are sensitive there, to keep them out of the foundation's logs; the grants here
+  # name them, so they are unwrapped.
+  databricks_workspace_id                      = data.terraform_remote_state.foundation.outputs.databricks_workspace_id
+  node_service_principal_application_id        = nonsensitive(data.terraform_remote_state.foundation.outputs.node_service_principal_application_id)
+  github_cicd_service_principal_application_id = nonsensitive(data.terraform_remote_state.foundation.outputs.github_cicd_service_principal_application_id)
 
   databricks_cost_components = {
     centrum        = { dlt_pipeline_id = module.centrum_pipeline.pipeline_id }

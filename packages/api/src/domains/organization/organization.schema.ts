@@ -371,6 +371,12 @@ export const zRorSearchQuery = z.object({
     .min(2)
     .max(200)
     .describe("Name, identifier or ror.org address to search for"),
+  fresh: z
+    .enum(["true"])
+    .optional()
+    .describe(
+      "Asks ROR instead of answering from a cached search; sent once after a pick ROR refused",
+    ),
 });
 
 export const zRorSearchResults = z.object({

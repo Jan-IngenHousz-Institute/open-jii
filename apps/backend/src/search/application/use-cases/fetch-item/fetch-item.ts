@@ -20,6 +20,7 @@ import { CanAccessGuard } from "../../../../authorization/can-access.guard";
 import { AppError, failure, Result, success } from "../../../../common/utils/fp-utils";
 import { GetExperimentAccessUseCase } from "../../../../experiments/application/use-cases/get-experiment-access/get-experiment-access";
 import { GetMacroUseCase } from "../../../../macros/application/use-cases/get-macro/get-macro";
+import { macroCodeHash } from "../../../../macros/core/models/macro.model";
 import { parseProtocolCode } from "../../../../protocols/application/parse-protocol-code";
 import { GetProtocolUseCase } from "../../../../protocols/application/use-cases/get-protocol/get-protocol";
 import { GetWorkbookUseCase } from "../../../../workbooks/application/use-cases/get-workbook/get-workbook";
@@ -192,6 +193,7 @@ export class FetchItemUseCase {
             forkedFrom: protocol.forkedFrom,
             createdAt: protocol.createdAt,
             updatedAt: protocol.updatedAt,
+            revision: protocol.revision,
             code: parseProtocolCode(protocol.code, this.logger),
           },
         });
@@ -212,6 +214,8 @@ export class FetchItemUseCase {
             forkedFrom: macro.forkedFrom,
             createdAt: macro.createdAt,
             updatedAt: macro.updatedAt,
+            revision: macro.revision,
+            codeHash: macroCodeHash(macro.code),
             code: bytesToText(Buffer.from(macro.code, "base64")),
           },
         });
@@ -231,6 +235,7 @@ export class FetchItemUseCase {
             forkedFrom: workbook.forkedFrom,
             createdAt: workbook.createdAt,
             updatedAt: workbook.updatedAt,
+            revision: workbook.revision,
             metadata: workbook.metadata,
             cells: zWorkbookCellArray.parse(workbook.cells),
           },

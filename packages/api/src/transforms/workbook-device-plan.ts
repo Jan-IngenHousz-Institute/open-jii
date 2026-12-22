@@ -6,6 +6,7 @@ import type {
   DeviceProcedure,
 } from "../domains/iot/iot.schema.ts";
 import type { zWorkbookCellArray } from "../domains/workbook/workbook-cells.schema.ts";
+import { snapshotFor } from "../domains/workbook/workbook-reference.ts";
 import type { EntitySnapshots } from "../domains/workbook/workbook-version.schema.ts";
 
 type WorkbookCells = z.infer<typeof zWorkbookCellArray>;
@@ -28,12 +29,12 @@ export function compileDevicePlan(cells: WorkbookCells, snapshots: EntitySnapsho
 
   for (const cell of cells) {
     if (cell.type === "protocol") {
-      if (!(cell.payload.protocolId in snapshots.protocols)) {
+      const snapshot = snapshotFor(snapshots.protocols, cell.payload.protocolId);
+      if (!snapshot) {
         missingProtocolIds.push(cell.payload.protocolId);
         continue;
       }
 
-      const snapshot = snapshots.protocols[cell.payload.protocolId];
       procedures.push({
         type: "protocol",
         protocolId: cell.payload.protocolId,

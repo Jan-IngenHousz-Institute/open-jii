@@ -116,6 +116,14 @@ describe("environment manifest", () => {
     );
   });
 
+  it("leaves agent writes disabled in the local backend example", () => {
+    const backendExample = renderEnvExample("backend");
+    expect(backendExample).not.toMatch(/^AGENT_WRITES_ENABLED=/m);
+    expect(backendExample).toContain(
+      '# - AGENT_WRITES_ENABLED: Agent writes are off unless this is exactly "true".',
+    );
+  });
+
   it("leaves optional firmware repositories unset locally", () => {
     const backendExample = renderEnvExample("backend");
 
@@ -123,7 +131,7 @@ describe("environment manifest", () => {
   });
 
   it("contains every in-scope application environment read", async () => {
-    expect(envManifest).toHaveLength(98);
+    expect(envManifest).toHaveLength(99);
     expect(envByKey.size).toBe(envManifest.length);
     expect(
       envReads("const url = `https://host/${process.env.URL_KEY}`; // process.env.NOPE"),

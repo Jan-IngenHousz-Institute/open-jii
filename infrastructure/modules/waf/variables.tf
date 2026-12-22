@@ -141,6 +141,12 @@ variable "count_generic_rfi_query_and_body" {
   default     = false
 }
 
+variable "allow_agents" {
+  description = "Let AI apps sign in with a local callback and send code, HTML and file paths in tool calls. Only for the backend and OpenNext ACLs."
+  type        = bool
+  default     = false
+}
+
 variable "allow_page_regeneration" {
   description = "Let OpenNext's page regeneration requests through NoUserAgent_HEADER: HEAD requests with Next's x-prerender-revalidate header. Every other request without a User-Agent is still blocked."
   type        = bool

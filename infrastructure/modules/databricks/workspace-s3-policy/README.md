@@ -81,9 +81,9 @@ module "databricks_workspace_s3" {
   }
 }
 
-# Step 3: Use the bucket in your Databricks workspace
+# Step 3: Use the bucket as the workspace's root storage
 module "databricks_workspace" {
-  source      = "../../modules/databricks/workspace"
+  source      = "../../modules/databricks/account-workspace"
   bucket_name = module.databricks_workspace_s3.bucket_id
   # Add any other workspace configuration...
 }

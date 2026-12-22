@@ -96,6 +96,7 @@
     "resource_moved_organization_personal": "{{actor}} heeft {{resourceName}} verplaatst naar hun persoonlijke werkruimte",
     "workbook_version_published": "Versie {{version}} van {{workbookName}} is beschikbaar voor {{experimentName}}",
     "calibration_run_awaiting_approval": "Een {{definitionName}}-kalibratie van {{deviceName}} wacht op goedkeuring",
+    "calibration_run_awaiting_approval_unnamed": "Een kalibratie van {{deviceName}} wacht op goedkeuring",
     "calibration_run_approved": "{{actor}} heeft de {{definitionName}}-kalibratie van {{deviceName}} goedgekeurd",
     "calibration_run_rejected": "{{actor}} heeft de {{definitionName}}-kalibratie van {{deviceName}} afgewezen",
     "api_key_created": "Er is een nieuwe API-sleutel aan je account toegevoegd: {{keyName}}",

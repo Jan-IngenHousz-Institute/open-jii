@@ -28,16 +28,19 @@ export function readPolicy({ procedure }: ContractOperation) {
     return "Unsupported route template";
   if (getAsyncIteratorObjectSchemasDetails(procedure["~orpc"].outputSchemas))
     return "Streaming response";
-  if ("disclosure" in meta) return "First-party disclosure";
-  if (route.method !== "GET" && !(route.method === "POST" && "basicRead" in meta))
-    return "Non-GET operation";
+  const query = route.method === "POST" && "query" in meta && meta.query === true;
+  if (route.method !== "GET" && !query) return "Non-GET operation";
   if (!("basicRead" in meta)) return "Not approved for basic reads";
   const declared = zBasicRead.safeParse(meta.basicRead);
   if (!declared.success) return "Invalid basic read declaration";
   const { description, projection } = declared.data;
   if (Boolean(route.deprecated) !== (projection === "legacy")) return "Superseded collection";
   // Unknown metadata can change resource, effect or transport semantics.
-  if (Object.keys(meta).some((key) => key !== "~openapi" && key !== "basicRead"))
+  if (
+    Object.keys(meta).some(
+      (key) => key !== "~openapi" && key !== "basicRead" && !(query && key === "query"),
+    )
+  )
     return "Unsupported procedure metadata";
   if (projection && projection !== "legacy") return { description, projection };
   if (route.method !== "GET") return "Non-GET operation";

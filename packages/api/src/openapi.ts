@@ -174,7 +174,9 @@ export async function generateOpenApiDocument(): Promise<OpenAPIDocument<"3.1.1"
     }
   }
 
-  return openApiDocument;
+  // Keep the generated reference stable when adding the first documented error response.
+  const { components, ...document } = openApiDocument;
+  return { ...document, components };
 }
 
 async function generate() {

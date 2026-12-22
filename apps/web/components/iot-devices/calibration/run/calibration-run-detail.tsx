@@ -27,10 +27,10 @@ import { CalibrationWriteRecord } from "./calibration-write-record";
 interface CalibrationRunDetailProps {
   runId: string;
   deviceId: string;
-  /** Deciding a run and writing it to hardware both need device manage rights. */
-  canManage: boolean;
+  mayApprove: boolean;
+  mayReject: boolean;
   onBack: () => void;
-  /** Absent where the family has no writer, which the wizard says for itself. */
+  /** Absent when the caller may not write to the device. */
   onWriteToDevice?: (session: CalibrationWriteSession) => void;
 }
 
@@ -57,7 +57,8 @@ function formatInfoValue(value: unknown): string {
 export function CalibrationRunDetail({
   runId,
   deviceId,
-  canManage,
+  mayApprove,
+  mayReject,
   onBack,
   onWriteToDevice,
 }: CalibrationRunDetailProps) {
@@ -82,6 +83,8 @@ export function CalibrationRunDetail({
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isUndecided = run?.status === "computed";
   const isUnwritten = applied?.writtenToDeviceAt === null;
+  // A write is checked against the calibration's procedure, so it waits until the viewer can read it.
+  const canReadDefinition = definition.data !== undefined;
 
   async function approve() {
     try {
@@ -155,15 +158,15 @@ export function CalibrationRunDetail({
     );
   }
 
-  // A run carries at most one invitation: decide it, or carry what was decided to the
-  // hardware it never reached.
-  function renderRecordAction() {
-    if (!canManage) {
+  function renderDecision() {
+    const mayDecide = mayApprove || mayReject;
+    if (!mayDecide) {
       return undefined;
     }
-    if (isUndecided) {
-      return (
-        <div className="flex flex-wrap gap-2">
+
+    return (
+      <div className="flex flex-wrap gap-2">
+        {mayReject && (
           <Button
             type="button"
             variant="outline"
@@ -174,14 +177,24 @@ export function CalibrationRunDetail({
             {rejectRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
             {t("iot.calibration.review.reject")}
           </Button>
+        )}
+        {mayApprove && (
           <Button type="button" size="sm" onClick={() => void approve()} disabled={isDeciding}>
             {approveRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
             {t("iot.calibration.review.approve")}
           </Button>
-        </div>
-      );
+        )}
+      </div>
+    );
+  }
+
+  // A run carries at most one invitation: decide it, or carry what was decided to the
+  // hardware it never reached.
+  function renderRecordAction() {
+    if (isUndecided) {
+      return renderDecision();
     }
-    if (isUnwritten && onWriteToDevice !== undefined) {
+    if (isUnwritten && canReadDefinition && onWriteToDevice !== undefined) {
       return (
         <Button type="button" size="sm" onClick={writeToDevice}>
           {t("iot.calibration.run.writeToDevice")}

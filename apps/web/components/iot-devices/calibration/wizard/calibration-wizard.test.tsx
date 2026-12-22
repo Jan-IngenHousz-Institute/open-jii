@@ -8,7 +8,7 @@ import {
   createIotDevice,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, waitFor, within } from "@/test/test-utils";
+import { act, createTestQueryClient, render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -995,6 +995,82 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     });
   });
 
+  describe("a refusal from the platform", () => {
+    const serials = { deviceSerial: "A4:CF:12:AA:93:B0", reportedSerial: "a4cf12aa93b1" };
+    const unitMismatchSentence = "errors.reason.UNIT_MISMATCH:A4:CF:12:AA:93:B0:a4cf12aa93b1";
+
+    function refusal(code: string, message: string, details?: unknown) {
+      return { defined: false, code: "BAD_REQUEST", status: 400, message, data: { code, details } };
+    }
+
+    it("names both serials when recording a run is refused for another unit", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 400,
+        body: refusal("UNIT_MISMATCH", "Wrong unit", serials),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+
+      expect(await screen.findByText(unitMismatchSentence)).not.toHaveClass("font-mono");
+      expect(screen.queryByText("Wrong unit")).not.toBeInTheDocument();
+    });
+
+    it("names both serials when reporting a write is refused for another unit", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 201,
+        body: createDeviceCalibration({ deviceId: DEVICE_ID }),
+      });
+      server.mount(contract.iot.reportDeviceCalibrationWrite, {
+        status: 400,
+        body: refusal("UNIT_MISMATCH", "Wrong unit", serials),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.write.action" }),
+      );
+
+      expect(await screen.findByText(unitMismatchSentence)).toBeInTheDocument();
+    });
+
+    it("shows another error's message as it is", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 400,
+        body: refusal("BAD_REQUEST", "The payload misses a series"),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+
+      expect(await screen.findByText("The payload misses a series")).toHaveClass("font-mono");
+    });
+
+    it("shows the message when a unit refusal arrives without both serials", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 400,
+        body: refusal("UNIT_MISMATCH", "Wrong unit"),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+
+      expect(await screen.findByText("Wrong unit")).toBeInTheDocument();
+    });
+  });
+
   // The coefficients are on the hardware by the time the report can fail. Writing again to
   // fix a failure that never involved the device would put them there twice.
   it("records a write again without writing to the device again", async () => {
@@ -1031,6 +1107,52 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     });
     expect(device.sent).toEqual(afterWrite);
     expect(reportSpy.params.calibrationId).toBe(applied.id);
+  });
+
+  it("keeps the session open while a retried report is pending, and shows its failure", async () => {
+    const device = attachMiniPar([420, 150, 8.33]);
+    server.mount(contract.iot.createCalibrationRun, {
+      status: 201,
+      body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+    });
+    server.mount(contract.iot.approveCalibrationRun, {
+      status: 201,
+      body: createDeviceCalibration({ deviceId: DEVICE_ID }),
+    });
+    server.mount(contract.iot.reportDeviceCalibrationWrite, { status: 500 });
+    renderWizard();
+
+    await captureThreePoints();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "iot.calibration.write.action" }),
+    );
+    expect(await screen.findByText("iot.calibration.write.reportFailed")).toBeInTheDocument();
+    const afterWrite = [...device.sent];
+
+    let release: () => void = () => undefined;
+    const reportSpy = server.mount(contract.iot.reportDeviceCalibrationWrite, {
+      status: 500,
+      unblock: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "iot.calibration.write.retryReport" }),
+    );
+
+    await waitFor(() => {
+      expect(reportSpy.called).toBe(true);
+    });
+    expect(screen.getByRole("button", { name: "iot.calibration.done.close" })).toBeDisabled();
+
+    release();
+
+    expect(await screen.findByText("iot.calibration.write.reportFailed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "iot.calibration.write.retryReport" })).toBeEnabled();
+    expect(device.sent).toEqual(afterWrite);
   });
 
   // A run left approved when the tab closed had no later path to the hardware at all.
@@ -1073,6 +1195,65 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
       expect(reportSpy.params.calibrationId).toBe(applied.id);
       expect(device.sent).toContain("get_cal_par");
+    });
+
+    // The check after a write is the procedure's own, so a manager who cannot open the
+    // procedure would otherwise write with that check silently left out.
+    it("writes nothing and says why when the procedure cannot be read", async () => {
+      const device = attachMiniPar([]);
+      server.mount(contract.iot.getCalibrationDefinition, {
+        status: 403,
+        body: { message: "Forbidden" },
+      });
+      const applied = createDeviceCalibration({ deviceId: DEVICE_ID, writtenToDeviceAt: null });
+      const reportSpy = server.mount(contract.iot.reportDeviceCalibrationWrite, { body: applied });
+      render(
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="minipar"
+          serialNumber={SERIAL}
+          writeSession={{ calibration: applied, definitionId: DEFINITION_ID }}
+          onClose={vi.fn()}
+        />,
+      );
+
+      expect(
+        await screen.findByText("iot.calibration.write.procedureUnreadable"),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "iot.calibration.write.action" })).toBeNull();
+      expect(reportSpy.called).toBe(false);
+      expect(device.sent).not.toContain("get_cal_par");
+    });
+
+    it("stops offering the write when a later read of the procedure is refused", async () => {
+      attachMiniPar([]);
+      const queryClient = createTestQueryClient();
+      const applied = createDeviceCalibration({ deviceId: DEVICE_ID, writtenToDeviceAt: null });
+      render(
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="minipar"
+          serialNumber={SERIAL}
+          writeSession={{ calibration: applied, definitionId: DEFINITION_ID }}
+          onClose={vi.fn()}
+        />,
+        { queryClient },
+      );
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+      });
+
+      server.mount(contract.iot.getCalibrationDefinition, {
+        status: 403,
+        body: { message: "Forbidden" },
+      });
+      await act(() => queryClient.refetchQueries());
+
+      expect(
+        await screen.findByText("iot.calibration.write.procedureUnreadable"),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
     });
   });
 
