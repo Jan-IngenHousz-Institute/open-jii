@@ -454,7 +454,7 @@ describe("A chart read from the serving store", () => {
         .withAuth(ben)
         .send({
           tableName,
-          columns: `day,${list}`,
+          columns: `day,device_name,${list}`,
           orderBy,
           limit: 2,
           timedLists: { columns: [list], includeRows: true },
@@ -494,6 +494,113 @@ describe("A chart read from the serving store", () => {
         [2, ""],
       ]);
     }
+  });
+
+  it("restores numeric parent order after both cuts without moving readings", async () => {
+    const tableName = "parent-order";
+    const low = Date.UTC(2000, 0, 1);
+    const high = Date.UTC(10000, 0, 1) - 1;
+    const values = [null, "nan", "-inf", low - 1, low, low, high, high + 1, "inf"];
+    const timestamp = "2027-01-02 00:00:00";
+    await testApp.store.insert({
+      table: "macro_results",
+      format: "JSONEachRow",
+      values: values.flatMap((latitude, index) => {
+        const id = index + 1;
+        const trace =
+          id === 6 ? [low - 1, low, low, high].map((t, i) => ({ t, v: (i + 1) * 10 })) : [];
+        const row = {
+          experiment_id: experimentId,
+          id,
+          raw_id: id,
+          timestamp,
+          latitude,
+          device_name: String(id),
+          workbook_version_id: "wv-timed",
+          questions_data: {},
+          annotations: [],
+          _commit_version: 1,
+          _commit_timestamp: timestamp,
+        };
+        return [
+          {
+            ...row,
+            macro_id: tableName,
+            macro_output: { trace },
+            macro_output_text: JSON.stringify({ trace }),
+          },
+          {
+            ...row,
+            macro_id: "matched",
+            macro_output: { label: id },
+            macro_output_text: JSON.stringify({ label: id }),
+          },
+        ];
+      }),
+    });
+    await testApp.store.insert({
+      table: "payload_schemas",
+      format: "JSONEachRow",
+      values: [
+        {
+          experiment_id: experimentId,
+          table_type: "macro",
+          identifier: tableName,
+          payload: "macro_output",
+          schema: "OBJECT<trace: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>>",
+          _commit_version: 1,
+        },
+        {
+          experiment_id: experimentId,
+          table_type: "macro",
+          identifier: "matched",
+          payload: "macro_output",
+          schema: "OBJECT<label: INT>",
+          _commit_version: 1,
+        },
+      ],
+    });
+    const read = async (limit: number, orderDirection = "ASC", joined = false) => {
+      const result: SuperTestResponse<ExperimentDataResponse> = await testApp
+        .post(`/api/v1/experiments/${experimentId}/data/query`)
+        .withAuth(ben)
+        .send({
+          tableName,
+          columns: joined ? "id,second__latitude,second__label,trace" : "id,latitude,trace",
+          orderBy: joined ? "second__latitude" : "latitude",
+          orderDirection,
+          limit,
+          timedLists: { columns: ["trace"], includeRows: true },
+          join: joined
+            ? {
+                tableName: "matched",
+                matchColumn: "device_name",
+                primaryTimeColumn: "timestamp",
+                secondaryTimeColumn: "timestamp",
+                toleranceMinutes: 5,
+              }
+            : undefined,
+        })
+        .expect(200);
+      const data = result.body[0].data;
+      expect(data?.totalRows).toBe(13);
+      return data?.rows.map((row) => {
+        if (joined) expect(Number(row.second__label)).toBe(Number(row.id));
+        return row.__openjii_reading_series === ""
+          ? Number(row.id)
+          : -Number(row.__openjii_reading_value);
+      });
+    };
+    // Parent ids are positive, reading values negative. The two readings at low stay in list order.
+    const all = [1, 2, -10, 3, 4, -20, -30, 5, -40, 6, 7, 8, 9];
+    const cut = [3, -20, -30, 4, -40, 6, 7, 8, 9];
+    expect.soft(await read(20)).toEqual(all);
+    expect.soft(await read(20, "DESC")).toEqual([9, 8, -10, 7, 5, -20, -30, 6, -40, 4, 3, 2, 1]);
+    expect.soft(await read(9)).toEqual(cut);
+    expect.soft(await read(9, "DESC")).toEqual([9, -20, -30, 8, -40, 7, 6, 4, 3]);
+    expect.soft(await read(9, "ASC", true)).toEqual(cut);
+    vi.spyOn(PageBytes, "fitting").mockImplementation((rows) => rows.slice(0, 9));
+    expect(await read(20)).toEqual(cut);
   });
 
   it("keeps the newest shared window of parents and two lists over three days", async () => {

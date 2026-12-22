@@ -61,7 +61,7 @@ import type { DatabricksPort } from "../ports/databricks.port";
 import type { ExperimentTableReads, TableQuery } from "../ports/experiment-table-reads.port";
 import { READING_ORDER } from "../ports/experiment-table-reads.port";
 import { STORE_QUERY_TOO_LARGE } from "../ports/serving-store.port";
-import { timedListRead } from "./timed-list-query";
+import { restoreParentOrder, timedListRead } from "./timed-list-query";
 
 type ReadMode =
   | "aggregation"
@@ -1238,6 +1238,7 @@ export class ExperimentDataRepository {
           ? build()
           : this.countQuery(experimentId, shape, { ...counted, isChartRead: true }),
       newestFirst: query.timedLists !== undefined,
+      parentOrder: query.timedLists?.includeRows ? ordering : undefined,
       ceiling,
       read,
     });
@@ -1431,6 +1432,7 @@ export class ExperimentDataRepository {
     query: TableQuery;
     countQuery: () => Promise<Result<TableQuery>>;
     newestFirst: boolean;
+    parentOrder?: QueryOrdering;
     ceiling: number;
     read: ReadTrace;
   }): Promise<Result<TableDataDto[]>> {
@@ -1445,6 +1447,7 @@ export class ExperimentDataRepository {
     const rows = dataResult.value.rows.slice(0, ceiling);
     // The engine and the byte guard both keep a prefix. Restore chart order only after both cuts.
     if (params.newestFirst) rows.reverse();
+    if (params.parentOrder) restoreParentOrder(rows, dataResult.value.columns, params.parentOrder);
     const truncated = dataResult.value.rows.length > ceiling || dataResult.value.truncated;
 
     const carriesTotal = query.carriesTotal === true;

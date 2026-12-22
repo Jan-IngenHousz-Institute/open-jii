@@ -24,6 +24,7 @@ const metadata: ExperimentDataColumn[] = [
 const queryInput = { sql: "SELECT * FROM filtered_rows", columns: [], distinct: false };
 const columns = ["x", "ordinary", "second.value", "burst", "leaf's"];
 const lists = { columns: ["burst", "leaf's"], includeRows: true };
+const burstWithRows = { columns: ["burst"], includeRows: true };
 const parent = `(
 SELECT 1 AS id, '2' AS x, 42 AS ordinary, 84 AS \`second.value\`,
   array(named_struct('t', CAST(NULL AS DOUBLE), 'v', 9D), named_struct('t', 2D, 'v', 20D), named_struct('t', 1D, 'v', 10D)) AS burst,
@@ -141,6 +142,23 @@ describe("timed list queries", () => {
     if (plan.isFailure()) throw plan.error;
     expect(warehouseTimedListsQuery(queryInput, plan.value).sql).toContain("unix_millis");
     expect(storeTimedListsQuery(queryInput, plan.value).sql).toContain("toUnixTimestamp64Milli");
+  });
+
+  it.each([
+    ["the exact spelling first", "Day", ["TIMESTAMP", "BIGINT"], "temporal"],
+    ["another spelling of one column", "DAY", ["TIMESTAMP"], "temporal"],
+    ["no column when the spelling is ambiguous", "DAY", ["TIMESTAMP", "BIGINT"], undefined],
+  ])("orders parent rows by %s", (_name, column, types, parentTime) => {
+    const spelled = types.map((type_text, index) => ({
+      name: index === 0 ? "Day" : "day",
+      type_name: type_text,
+      type_text,
+    }));
+    const plan = timedListRead(["burst", "Day"], burstWithRows, [...metadata, ...spelled], 4, {
+      column,
+    });
+    if (plan.isFailure()) throw plan.error;
+    expect(plan.value.parentTime).toBe(parentTime);
   });
 
   it("keeps filtering inside expansion and places the cap after a single expansion", () => {
