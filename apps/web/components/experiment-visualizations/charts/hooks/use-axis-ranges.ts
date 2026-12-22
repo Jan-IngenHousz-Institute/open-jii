@@ -11,15 +11,15 @@ import type { AxisRanges } from "../cartesian/relayout-ranges";
  */
 export function useAxisRanges(
   isSharedX = false,
-  scale: string | null = null,
+  revision: string | null = null,
 ): {
   ranges: AxisRanges;
   onRelayout: (event: Readonly<Record<string, unknown>>) => void;
 } {
   const [ranges, setRanges] = useState<AxisRanges>({});
-  const [previousScale, setPreviousScale] = useState(scale);
-  if (previousScale !== scale) {
-    setPreviousScale(scale);
+  const [previousRevision, setPreviousRevision] = useState(revision);
+  if (previousRevision !== revision) {
+    setPreviousRevision(revision);
     setRanges({});
   }
   const onRelayout = useCallback(

@@ -21,7 +21,7 @@ import { useAxisRanges } from "../hooks/use-axis-ranges";
 import { useChartData } from "../hooks/use-chart-data";
 import { useZoomRead } from "../hooks/use-zoom-read";
 import type { ChartRendererProps } from "../types";
-import { transformCartesianData } from "./cartesian-transform";
+import { transformCartesianData, usesRowIndex } from "./cartesian-transform";
 import { resolveReadingAxis } from "./reading-axis";
 import type { AxisRanges } from "./relayout-ranges";
 import { axisPosition, reduceSeries } from "./series-reduction";
@@ -101,18 +101,23 @@ export function CartesianRenderer({
   const onlyTimedLists = lists?.includeRows === false;
   // Never send a provisional mix of numeric and date X values while metadata is in flight.
   const awaitingXType = !!lists?.includeRows && !!xColumn && isColumnsLoading;
-  const { axis: readingAxis, needsTimestamp } = useMemo(
+  const readingScale = useMemo(
     () =>
       awaitingXType
         ? { axis: null }
         : resolveReadingAxis(rows, lists, chartConfig.xAxisType, xColumn, xColumnType),
     [rows, lists, awaitingXType, xColumn, xColumnType, chartConfig.xAxisType],
   );
-  const revision = `${visualization.id}:${xColumn ?? ""}${readingAxis ? `:${readingAxis}` : ""}`;
-  const { ranges, onRelayout } = useAxisRanges(
-    chartConfig.facetSharedX !== false,
-    readingAxis ?? chartConfig.xAxisType,
-  );
+  const { axis: readingAxis, needsTimestamp } = readingScale;
+  const useIndexForX = usesRowIndex(dataSources, xColumn);
+  const xAxisType =
+    readingAxis === "mixed" || useIndexForX ? "linear" : (readingAxis ?? chartConfig.xAxisType);
+  const baseRevision = `${visualization.id}:${xColumn ?? ""}`;
+  // Plotly and local reduction must discard the same zoom, including on a cached preview change.
+  const revision = lists
+    ? JSON.stringify([baseRevision, xAxisType, readingAxis, onlyTimedLists, useIndexForX])
+    : baseRevision;
+  const { ranges, onRelayout } = useAxisRanges(chartConfig.facetSharedX !== false, revision);
 
   // A full read that came back truncated is drawn from buckets as well.
   const zoomReadPlan = useMemo(
@@ -163,19 +168,19 @@ export function CartesianRenderer({
 
   // KEEP IN SYNC with field reads in `transformCartesianData` and its helpers.
   // Re-derive: `grep -oE 'chartConfig\\.[a-zA-Z_]+' cartesian-transform.ts | sort -u`.
-  const { chartSeries, subplots, colorAxis, useIndexForX } = useMemo(() => {
+  const { chartSeries, subplots, colorAxis } = useMemo(() => {
     return transformCartesianData(drawnRows, dataSources, chartConfig, {
       defaultTraceType,
       supportsContinuousColor,
       supportsSize,
       colorColumnType,
       markerShapePerGroup,
-      readingAxis,
+      readingScale,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
   }, [
     drawnRows,
-    readingAxis,
+    readingScale,
     dataSources,
     defaultTraceType,
     supportsContinuousColor,
@@ -217,8 +222,6 @@ export function CartesianRenderer({
     [chartSeries],
   );
   const isSharedX = subplots?.sharedX === true;
-  const xAxisType =
-    readingAxis === "mixed" || useIndexForX ? "linear" : (readingAxis ?? chartConfig.xAxisType);
   const reduction = useMemo(() => {
     if (isShowingAll) return { series: chartSeries, isReduced: false };
     return reduceSeries(chartSeries, positions, (series) =>

@@ -306,10 +306,10 @@ describe("CartesianRenderer", () => {
       expect(renderedProps().data[0].mode).toBe("lines+markers");
     });
 
-    it("reduces an ordinary log line in data units and clears the zoom on a linear axis", () => {
+    it("reduces an ordinary log line in data units and keeps its revision on a scale edit", () => {
       const chart = (xAxisType: "log" | "linear") => (
         <CartesianRenderer
-          visualization={buildViz({ config: { xAxisType } })}
+          visualization={buildViz({ id: "ordinary", config: { xAxisType } })}
           experimentId="exp-1"
           data={rows.slice(1)}
           defaultTraceType="line"
@@ -319,8 +319,10 @@ describe("CartesianRenderer", () => {
       act(() => renderedProps().onRelayout?.({ "xaxis.range": [2, 3] }));
       expect(renderedProps().data[0].x).toHaveLength(903);
       expect(renderedProps().data[0].x[0]).toBe(99);
+      const revision = renderedProps().uirevision;
       rerender(chart("linear"));
-      expect(renderedProps().data[0].x.at(-1)).toBe(39_999);
+      expect(renderedProps().uirevision).toBe(revision);
+      expect(renderedProps().data[0].x).toEqual([1, 2, 3, 4]);
     });
 
     it("redraws the zoomed range at full detail", () => {
@@ -1028,7 +1030,10 @@ describe("timed readings on the X axis", () => {
         />,
       );
       await waitFor(() => expect(renderedProps().data).toHaveLength(2));
-      expect(renderedConfig()).toMatchObject({ xAxisType, xAxisTitle });
+      expect(renderedConfig()).toMatchObject({
+        xAxisType: xAxisType === "date" ? "linear" : xAxisType,
+        xAxisTitle,
+      });
     },
   );
 });
@@ -1083,6 +1088,83 @@ describe("resolved reading scale", () => {
       ]);
     },
   );
+
+  it.each([
+    { kind: "none", type: "", values: [undefined] },
+    { kind: "numeric epoch", type: "BIGINT", values: [String(start)] },
+    { kind: "numeric other", type: "DOUBLE", values: [250] },
+    { kind: "numeric mixed", type: "DOUBLE", values: [start, 250] },
+    { kind: "text timestamp", type: "STRING", values: [new Date(start).toISOString(), "250"] },
+    { kind: "other text", type: "STRING", values: ["Site 12", "250"] },
+    { kind: "temporal", type: "TIMESTAMP", values: ["2025-11-27 09:00:00"] },
+  ])("never passes numbers to a date axis with $kind X", async ({ kind, type, values }) => {
+    server.mount(contract.experiments.getExperimentTableColumns, {
+      body: { columns: [{ name: "time", type_name: type, type_text: type }] },
+    });
+    const chart = (xAxisType: "linear" | "log" | "date" | "category", times: number[]) => {
+      const viz = buildViz({ config: { xAxisType } });
+      if (!type) viz.dataConfig.dataSources.shift();
+      viz.dataConfig.dataSources.push(timed);
+      const parents = values.map((time) => ({ __openjii_reading_series: "", time, load: 5 }));
+      return (
+        <CartesianRenderer
+          visualization={viz}
+          experimentId="exp-1"
+          defaultTraceType="line"
+          data={[...parents, ...times.map(point)]}
+        />
+      );
+    };
+    const { rerender } = render(chart("linear", [start]));
+    await waitFor(() => expect(screen.queryByText("errors.loadingData")).toBeNull());
+    for (const saved of ["linear", "log", "category", "date"] as const) {
+      for (const times of [[start], [250], [start, 250]]) {
+        rerender(chart(saved, times));
+        const { config, data } = renderedProps();
+        const label = `${kind} / ${saved} / ${times.join(", ")}`;
+        expect(data, label).toHaveLength(2);
+        if (config.xAxisType === "date") {
+          expect(
+            data.flatMap((s) => s.x).every((x) => x === null || typeof x === "string"),
+            label,
+          ).toBe(true);
+          expect(data[1].x, label).toEqual([new Date(start).toISOString()]);
+          if (kind === "text timestamp")
+            expect(data[0].x).toEqual([new Date(start).toISOString(), null]);
+        }
+        if (kind === "other text" && saved === "date" && times[0] === start && times.length === 1) {
+          expect(config.xAxisType).toBe("date");
+          expect(data[0].x).toEqual([null, null]);
+        }
+      }
+    }
+  });
+
+  it("uses a numeric fallback and shows UTC hover only for absolute X values", async () => {
+    server.mount(contract.experiments.getExperimentTableColumns, {
+      body: { columns: [{ name: "time", type_name: "DOUBLE", type_text: "DOUBLE" }] },
+    });
+    const viz = buildViz({ config: { xAxisType: "date" } });
+    viz.dataConfig.dataSources.push(timed);
+    render(
+      <CartesianRenderer
+        visualization={viz}
+        experimentId="exp-1"
+        defaultTraceType="scatter"
+        data={[
+          { __openjii_reading_series: "", time: start, load: 5 },
+          point(start),
+          { __openjii_reading_series: "", time: 250, load: 6 },
+        ]}
+      />,
+    );
+    await waitFor(() => expect(screen.queryByText("errors.loadingData")).toBeNull());
+    expect(renderedConfig().xAxisType).toBe("linear");
+    expect(renderedProps().data.map((s) => s.x)).toEqual([[start, 250], [start]]);
+    const utc = new Date(start).toISOString();
+    expect(renderedProps().data.map((s) => s.customdata)).toEqual([[utc, 250], [utc]]);
+    expect(screen.getByText("workspace.charts.readingNeedsTimestamp")).toBeVisible();
+  });
 
   it("shows a read error for a backend that returned only unexpanded rows", () => {
     const viz = buildViz({ dataConfig: { tableName: "readings", dataSources: [timed] } });
@@ -1233,6 +1315,39 @@ describe("resolved reading scale", () => {
       );
     },
   );
+
+  it("resets zoom when the reading mode changes on the same UTC axis", async () => {
+    const viz = buildViz();
+    const [x, scalar] = viz.dataConfig.dataSources;
+    const rows = Array.from({ length: 10_000 }, (_, i) => point(start + i));
+    const chart = (include: boolean) => (
+      <CartesianRenderer
+        visualization={{
+          ...viz,
+          dataConfig: { ...viz.dataConfig, dataSources: include ? [x, timed, scalar] : [x, timed] },
+        }}
+        experimentId="exp-1"
+        defaultTraceType="line"
+        data={
+          include
+            ? [
+                ...rows,
+                { __openjii_reading_series: "", time: new Date(start).toISOString(), load: 5 },
+              ]
+            : rows
+        }
+      />
+    );
+    const { rerender } = render(chart(true));
+    await waitFor(() => expect(renderedConfig().xAxisType).toBe("date"));
+    const revision = renderedProps().uirevision;
+    act(() => renderedProps().onRelayout?.({ "xaxis.range": [start + 10, start + 20] }));
+    expect(renderedProps().data[0].x).toHaveLength(13);
+    rerender(chart(false));
+    expect(renderedConfig().xAxisType).toBe("date");
+    expect(renderedProps().uirevision).not.toBe(revision);
+    expect(renderedProps().data[0].x[0]).toBe(new Date(start).toISOString());
+  });
 
   it("uses the displayed scale for log zoom, reset and fallback to a linear axis", () => {
     const viz = buildViz({

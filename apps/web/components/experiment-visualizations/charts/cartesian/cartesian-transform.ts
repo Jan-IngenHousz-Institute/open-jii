@@ -21,11 +21,10 @@ import { resolveColorMode } from "../colors/color-mode";
 import { getCategoryColor, withAlpha } from "../colors/palettes";
 import { aggregateAliasForSource } from "../data/aggregation";
 import { coerceCell, toBucketKey } from "../data/cell-coercion";
-import type { IndexedDataSource } from "../data/data-sources";
 import { dataSourcesByRole, timedListsOf } from "../data/data-sources";
 import { isEpochTime } from "../data/reading-time";
 import { GROUP_MARKER_SYMBOLS } from "./marker-symbols";
-import type { ReadingAxis } from "./reading-axis";
+import type { ResolvedReadingAxis } from "./reading-axis";
 import { readingHover, readingX, resolveReadingAxis } from "./reading-axis";
 import { canUseHorizontalBars, effectiveSeriesAxis, effectiveSeriesTraceType } from "./series-axis";
 import { alignMarker, sitsOnOneSpot } from "./series-reduction";
@@ -40,7 +39,7 @@ export interface CartesianTransformOptions {
   colorColumnType?: string;
   markerShapePerGroup?: boolean;
   /** The renderer resolves the scale before zoom. Without metadata, infer it from the rows. */
-  readingAxis?: ReadingAxis | null;
+  readingScale?: ResolvedReadingAxis;
 }
 
 export interface CartesianTransformResult {
@@ -73,11 +72,11 @@ export function transformCartesianData(
 ): CartesianTransformResult {
   const { defaultTraceType, supportsContinuousColor, supportsSize } = options;
   const xColumn = dataSourcesByRole(dataSources, "x")[0]?.source.columnName;
-  const yEntries = dataSourcesByRole(dataSources, "y");
+  const effectiveYEntries = dataSourcesByRole(dataSources, "y");
   const colorColumn = dataSourcesByRole(dataSources, "color")[0]?.source.columnName;
   const facetColumn = dataSourcesByRole(dataSources, "facet")[0]?.source.columnName;
 
-  const { effectiveYEntries, useIndexForX } = resolveSeries(yEntries, xColumn);
+  const useIndexForX = usesRowIndex(dataSources, xColumn);
   const horizontalBars =
     chartConfig.orientation === "h" && canUseHorizontalBars(effectiveYEntries, defaultTraceType);
   const axes = effectiveYEntries.map(({ source }, index) =>
@@ -101,14 +100,10 @@ export function transformCartesianData(
   // different aggregates land in separate columns. Without an aggregate
   // the source's column name is the row key directly.
   const hasTimedLists = dataSources.some((source) => source.timedList && source.columnName);
-  const {
-    readingAxis = resolveReadingAxis(
-      rows,
-      timedListsOf(dataSources),
-      chartConfig.xAxisType,
-      xColumn,
-    ).axis,
-  } = options;
+  const readingScale =
+    options.readingScale ??
+    resolveReadingAxis(rows, timedListsOf(dataSources), chartConfig.xAxisType, xColumn);
+  const readingAxis = readingScale.axis;
   const seriesData = (rows: Record<string, unknown>[], source: ExperimentDataSourceConfig) => {
     if (!hasTimedLists) return { rows, config: chartConfig };
     const tag = source.timedList ? source.columnName : "";
@@ -141,7 +136,7 @@ export function transformCartesianData(
   const seriesX = (rows: Record<string, unknown>[], source: ExperimentDataSourceConfig) => {
     if (readingAxis) {
       const key = source.timedList ? READING_TIME : xColumn;
-      return rows.map((row) => (key ? readingX(row[key], !!source.timedList, readingAxis) : null));
+      return rows.map((row) => (key ? readingX(row[key], !!source.timedList, readingScale) : null));
     }
     return source.timedList
       ? buildXValues(rows, READING_TIME, false)
@@ -238,7 +233,7 @@ export function transformCartesianData(
     Array.isArray(chartConfig.color) ? chartConfig.color[seriesOrdinal] : chartConfig.color;
 
   const buildCellSeries = (args: BuildSeriesArgs) =>
-    readingHover(buildSeries(args), readingAxis, !!args.source.timedList);
+    readingHover(buildSeries(args), readingScale, !!args.source.timedList);
 
   // Continuous color: one trace per Y series, per-point colorscale.
   const buildContinuousColorCellSeries = (
@@ -578,16 +573,14 @@ interface BuildSeriesArgs {
   y: (string | number | null)[];
 }
 
-function resolveSeries(
-  yEntries: IndexedDataSource[],
-  xColumn: string | undefined,
-): { effectiveYEntries: IndexedDataSource[]; useIndexForX: boolean } {
-  return {
-    effectiveYEntries: yEntries,
-    useIndexForX:
-      !xColumn &&
-      yEntries.some(({ source }) => !source.timedList && (source.columnName || source.aggregate)),
-  };
+export function usesRowIndex(sources: ExperimentDataSourceConfig[], xColumn: string | undefined) {
+  return (
+    !xColumn &&
+    sources.some(
+      (source) =>
+        source.role === "y" && !source.timedList && (source.columnName || source.aggregate),
+    )
+  );
 }
 
 const LINE_MODES = new Set<CartesianSeries["mode"]>(["lines", "lines+markers", "none"]);

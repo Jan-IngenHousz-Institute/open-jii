@@ -14,6 +14,12 @@ import type { TimeScale } from "../data/reading-time";
 
 export type ReadingAxis = TimeScale | "log";
 
+export interface ResolvedReadingAxis {
+  axis: ReadingAxis | null;
+  needsTimestamp?: boolean;
+  parentX?: "numeric" | "text";
+}
+
 function* drawableTimes(rows: Record<string, unknown>[], columns: string[]) {
   const selected = new Set(columns);
   for (const row of rows) {
@@ -30,7 +36,7 @@ export function resolveReadingAxis(
   savedType: ChartFormConfig["xAxisType"],
   xColumn: string | undefined,
   xColumnType?: string,
-): { axis: ReadingAxis | null; needsTimestamp?: boolean } {
+): ResolvedReadingAxis {
   if (!lists) return { axis: null };
   const times = drawableTimes(rows, lists.columns);
   if (!lists.includeRows) {
@@ -38,6 +44,7 @@ export function resolveReadingAxis(
     return { axis: scale !== "mixed" && savedType === "log" ? "log" : scale };
   }
 
+  const timestampAxis = () => (readingTimeScale(times, "date") === "date" ? "date" : "mixed");
   const kind = getColumnKind(xColumnType);
   if (kind !== "temporal") {
     const first = xColumn && rows.find((row) => row[xColumn] != null)?.[xColumn];
@@ -55,20 +62,29 @@ export function resolveReadingAxis(
       typeof first === "string" &&
       normalizeTimestamp(first) !== null;
     if (epoch && savedType !== "date") return { axis: null };
+    if (xColumn && savedType === "date" && !epoch) {
+      if (numeric) return { axis: "mixed", parentX: "numeric", needsTimestamp: true };
+      return { axis: timestampAxis(), parentX: "text", needsTimestamp: !timestamp };
+    }
     if (!epoch && !timestamp)
       return { axis: null, needsTimestamp: readingTimeScale(times) !== "linear" };
   }
-  return { axis: readingTimeScale(times, "date") === "date" ? "date" : "mixed" };
+  return { axis: timestampAxis() };
 }
 
-export function readingX(raw: unknown, timed: boolean, scale: ReadingAxis): number | string | null {
+export function readingX(
+  raw: unknown,
+  timed: boolean,
+  { axis: scale, parentX }: ResolvedReadingAxis,
+): number | string | null {
   const value = coerceCell(raw);
   if (!timed && typeof value === "string") {
     const utc = normalizeTimestamp(value);
     return utc && scale === "mixed" ? Date.parse(utc) : utc;
   }
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  if (scale !== "date" && timed) return value;
+  if (!timed && parentX === "text") return null;
+  if (scale !== "date" && (timed || parentX === "numeric")) return value;
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return null;
   return scale === "date" ? date.toISOString() : value;
@@ -76,7 +92,7 @@ export function readingX(raw: unknown, timed: boolean, scale: ReadingAxis): numb
 
 export function readingHover(
   series: CartesianSeries,
-  scale: ReadingAxis | null,
+  { axis: scale, parentX }: ResolvedReadingAxis,
   timed: boolean,
 ): CartesianSeries {
   if (scale !== "mixed" && !(scale === "date" && timed)) return series;
@@ -84,7 +100,9 @@ export function readingHover(
     scale === "date"
       ? series.x
       : series.x.map((x) =>
-          typeof x === "number" && (!timed || isEpochTime(x)) ? new Date(x).toISOString() : x,
+          typeof x === "number" && ((!timed && parentX !== "numeric") || isEpochTime(x))
+            ? new Date(x).toISOString()
+            : x,
         );
   return {
     ...series,
