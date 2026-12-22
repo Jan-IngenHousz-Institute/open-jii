@@ -115,10 +115,10 @@ export function RecentMeasurementsScreen() {
   }, [navigation, confirmSyncAll, confirmDeleteAllSynced]);
 
   const handleEndReached = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) {
+    if (hasNextPage && !isFetchingNextPage && !isError) {
       void fetchNextPage();
     }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
 
   const locale = luxonLocale(i18n.language);
 

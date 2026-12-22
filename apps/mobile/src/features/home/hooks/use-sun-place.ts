@@ -12,7 +12,7 @@ function isNear(a: Place, b: Place) {
   return Math.max(Math.abs(a.latitude - b.latitude), Math.abs(a.longitude - b.longitude)) < NEAR;
 }
 
-/** After a long journey the last position can still be the old one. The clock is then more right. */
+/** After a short flight the last position can still be the old one. The clock is then more right. */
 function fitsClock({ longitude }: Place) {
   const hours = Math.abs(longitude / 15 + new Date().getTimezoneOffset() / 60) % 24;
   return Math.min(hours, 24 - hours) < 3.5;
@@ -25,7 +25,7 @@ function readZone() {
   };
 }
 
-/** The phone's last known position if it may be read, otherwise the main city of its time zone. */
+/** The phone's last known position if it is recent and it may be read, otherwise the main city of its time zone. */
 export function useSunPlace(focused: boolean): Place {
   const [zone, setZone] = useState(readZone);
   /** With the time zone it was read in. In another one the phone has travelled since. */
@@ -38,8 +38,9 @@ export function useSunPlace(focused: boolean): Place {
       const here = readZone();
       setZone((old) => (old.name === here.name && old.offset === here.offset ? old : here));
       const next = await getLastKnownPlace();
-      if (!active || !next || !fitsClock(next)) return;
+      if (!active) return;
       setKnown((old) => {
+        if (!next || !fitsClock(next)) return null;
         const place = old && isNear(old.place, next) ? old.place : next;
         return old?.place === place && old.zone === here.name ? old : { place, zone: here.name };
       });

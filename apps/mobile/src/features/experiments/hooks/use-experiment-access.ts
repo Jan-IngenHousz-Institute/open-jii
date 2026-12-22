@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { isApiStatus } from "~/features/experiments/utils/api-error";
 import { orpc } from "~/shared/api/orpc";
 
@@ -12,7 +13,7 @@ function isUnavailableError(error: unknown): boolean {
 }
 
 export function useExperimentAccess(id: string | undefined) {
-  const { data, isLoading, isPaused, error, refetch, isRefetching } = useQuery(
+  const { data, isLoading, isPaused, isSuccess, error, refetch, isRefetching } = useQuery(
     orpc.experiments.getExperimentAccess.queryOptions({
       input: { id: id ?? "" },
       enabled: !!id,
@@ -26,6 +27,13 @@ export function useExperimentAccess(id: string | undefined) {
     }),
   );
 
+  // Asking again clears the error when nothing is cached. The refusal stays
+  // until the server gives access, so the saved listing does not flash up.
+  const [refusedId, setRefusedId] = useState<string>();
+  const isRefused = isUnavailableError(error) || (!!id && refusedId === id && !isSuccess);
+  const nextRefusedId = isRefused ? id : undefined;
+  if (refusedId !== nextRefusedId) setRefusedId(nextRefusedId);
+
   return {
     access: data,
     experiment: data?.experiment,
@@ -35,7 +43,7 @@ export function useExperimentAccess(id: string | undefined) {
     error,
     // TanStack keeps the last good `data` when a refetch fails, so callers must
     // check this before trusting `experiment`.
-    isUnavailable: isUnavailableError(error),
+    isUnavailable: isRefused,
     refetch,
     isRefetching,
   };
