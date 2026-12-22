@@ -1,38 +1,30 @@
 {
   "filters": {
     "all": "Alle",
-    "synced": "Gesynchroniseerd",
-    "unsynced": "Niet gesynchroniseerd"
+    "synced": "Geüpload",
+    "unsynced": "Niet geüpload"
   },
   "sectionHeader": {
     "today": "Vandaag · {{date}}",
     "yesterday": "Gisteren · {{date}}",
     "other": "{{date}}"
   },
-  "tag": {
-    "synced": "Gesynchroniseerd",
-    "queued": "In wachtrij",
-    "uploading": "Uploaden",
-    "failed": "Mislukt"
-  },
   "toolbar": {
-    "deleteAllSyncedAccessibilityLabel": "Alle gesynchroniseerde metingen verwijderen",
-    "deleteAllSyncedAccessibilityHint": "Verwijdert metingen die al zijn geüpload",
-    "syncAllAccessibilityLabel": "Alle metingen synchroniseren",
-    "syncAllAccessibilityHint": "Uploadt alle niet-gesynchroniseerde metingen"
+    "deleteAllSyncedAccessibilityLabel": "Alle geüploade metingen verwijderen",
+    "deleteAllSyncedAccessibilityHint": "Verwijdert geüploade metingen van deze telefoon",
+    "syncAllAccessibilityLabel": "Alle metingen uploaden",
+    "syncAllAccessibilityHint": "Uploadt elke meting die nog alleen op deze telefoon staat"
   },
   "list": {
     "swipeHint": "Veeg",
-    "emptyTitle": "Geen metingen gevonden",
-    "emptyHintAll": "Begin met meten om je gegevens hier te zien",
-    "emptyHintSynced": "Nog geen gesynchroniseerde metingen",
-    "emptyHintUnsynced": "Alle metingen zijn gesynchroniseerd",
+    "emptyTitle": "Hier staan nog geen metingen",
+    "emptyHintAll": "Doe een meting om die hier te zien.",
+    "emptyHintSynced": "Geen geüploade metingen op deze telefoon",
+    "emptyHintUnsynced": "Alles is geüpload",
     "exportButton": "Metingen exporteren",
     "noQuestionsAnswered": "Geen vragen beantwoord",
     "runMeasurementCount_one": "{{count}} meting",
-    "runMeasurementCount_other": "{{count}} metingen",
-    "expandRun": "Workbookrun uitklappen",
-    "collapseRun": "Workbookrun inklappen"
+    "runMeasurementCount_other": "{{count}} metingen"
   },
   "swipe": {
     "uploadButton": "Uploaden",
@@ -77,32 +69,36 @@
     "uploadMeasurementError": "Kon meting niet uploaden. Probeer het opnieuw.",
     "deleteMeasurementTitle": "Meting verwijderen",
     "removeMeasurementTitle": "Meting verwijderen",
-    "deleteMeasurementMessage": "Weet je zeker dat je \"{{name}}\" uit lokale opslag wilt verwijderen?",
-    "removeMeasurementMessage": "Weet je zeker dat je \"{{name}}\" wilt verwijderen? Dit verwijdert het uit lokale opslag.",
+    "deleteMeasurementMessage": "\"{{name}}\" is nog niet geüpload. Als je de meting hier verwijdert, is ze weg.",
+    "removeMeasurementMessage": "\"{{name}}\" van deze telefoon verwijderen? De meting is al geüpload.",
     "removeButton": "Verwijderen",
     "deleteMeasurementError": "Kon meting niet verwijderen. Probeer het opnieuw.",
     "uploadRunTitle": "Workbookrun uploaden",
-    "uploadRunMessage_one": "{{count}} niet-gesynchroniseerde meting uit deze \"{{name}}\"-run uploaden?",
-    "uploadRunMessage_other": "{{count}} niet-gesynchroniseerde metingen uit deze \"{{name}}\"-run uploaden?",
+    "uploadRunMessage_one": "{{count}} meting uit deze \"{{name}}\"-run uploaden?",
+    "uploadRunMessage_other": "{{count}} metingen uit deze \"{{name}}\"-run uploaden?",
     "deleteRunTitle": "Workbookrun verwijderen",
-    "deleteRunMessage_one": "Deze meting van de \"{{name}}\"-run uit lokale opslag verwijderen?",
-    "deleteRunMessage_other": "Deze {{count}} metingen van de \"{{name}}\"-run uit lokale opslag verwijderen?",
+    "deleteRunMessage_one": "Deze meting van de \"{{name}}\"-run van deze telefoon verwijderen? Ze is al geüpload.",
+    "deleteRunMessage_other": "Deze {{count}} metingen van de \"{{name}}\"-run van deze telefoon verwijderen? Ze zijn al geüpload.",
     "uploadAllTitle": "Alle metingen uploaden",
-    "uploadAllMessage_one": "Weet je zeker dat je {{count}} niet-gesynchroniseerde meting wilt synchroniseren?",
-    "uploadAllMessage_other": "Weet je zeker dat je {{count}} niet-gesynchroniseerde metingen wilt synchroniseren?",
+    "uploadAllMessage_one": "{{count}} meting uploaden die nog alleen op deze telefoon staat?",
+    "uploadAllMessage_other": "{{count}} metingen uploaden die nog alleen op deze telefoon staan?",
     "uploadAllButton": "Alles uploaden",
-    "uploadAllError": "Synchronisatie mislukt. Probeer het opnieuw.",
-    "deleteAllSyncedTitle": "Alle gesynchroniseerde metingen verwijderen",
-    "deleteAllSyncedMessage": "Weet je zeker dat je alle {{count}} gesynchroniseerde metingen uit lokale opslag wilt verwijderen?",
-    "deleteAllSyncedError": "Kon gesynchroniseerde metingen niet verwijderen",
+    "uploadAllError": "Uploaden mislukt. Probeer het opnieuw.",
+    "deleteAllSyncedTitle": "Alle geüploade metingen verwijderen",
+    "deleteAllSyncedMessage": "Alle {{count}} geüploade metingen van deze telefoon verwijderen?",
+    "deleteAllSyncedError": "Kon geüploade metingen niet verwijderen",
     "exportError": "Export mislukt. Probeer het opnieuw.",
     "saveErrorTitle": "Er ging iets mis",
     "saveErrorMessage": "Kon de meting niet opslaan. Wil je deze in plaats daarvan als bestand opslaan?",
     "saveToFileButton": "Opslaan als bestand",
     "saveToFileError": "Kon meting niet opslaan. Probeer het opnieuw.",
-    "commentSaveError": "Kon de opmerking niet opslaan. Probeer het opnieuw."
+    "commentSaveError": "Kon de opmerking niet opslaan. Probeer het opnieuw.",
+    "deleteUnsentRunMessage_one": "Deze meting van de \"{{name}}\"-run is nog niet geüpload. Als je ze hier verwijdert, is ze weg.",
+    "deleteUnsentRunMessage_other": "Deze {{count}} metingen van de \"{{name}}\"-run zijn nog niet geüpload. Als je ze hier verwijdert, zijn ze weg."
   },
   "accessibility": {
+    "comment": "Met opmerking",
+    "curve": "Curve van {{name}}",
     "expandRun_one": "Workbookrun uitklappen: {{name}}, {{count}} meting",
     "expandRun_other": "Workbookrun uitklappen: {{name}}, {{count}} metingen",
     "collapseRun_one": "Workbookrun inklappen: {{name}}, {{count}} meting",
@@ -115,10 +111,34 @@
     "savedQueued": "Opgeslagen. Wordt op de achtergrond geüpload."
   },
   "failureReason": {
-    "connection": "Server niet bereikbaar. Veeg om opnieuw te proberen.",
-    "credentials": "Je sessie is verlopen. Meld je opnieuw aan om te uploaden.",
-    "permission": "Je kunt niet meer uploaden naar dit experiment.",
-    "rejected": "De server heeft deze meting niet geaccepteerd.",
-    "unknown": "Uploaden mislukt. Veeg om opnieuw te proberen."
+    "connection": "openJII is niet bereikbaar. De app probeert het vanzelf opnieuw zodra je online bent.",
+    "credentials": "Je aanmelding is verlopen. Meld je opnieuw aan, dan wordt de meting geüpload.",
+    "permission": "Je hebt geen toegang meer tot dit experiment. Vraag opnieuw toegang en probeer het daarna nog eens.",
+    "rejected": "openJII heeft deze meting niet geaccepteerd. Exporteer ze en stuur ze naar de organisator van het experiment.",
+    "unknown": "Uploaden mislukt. Probeer het opnieuw, of exporteer de meting voor de zekerheid."
+  },
+  "group": {
+    "failed": {
+      "title_one": "{{count}} mislukt",
+      "title_other": "{{count}} mislukt",
+      "hint": "Nog op deze telefoon. Tik op een meting om te zien wat je kunt doen."
+    },
+    "pending": {
+      "title_one": "{{count}} wacht",
+      "title_other": "{{count}} wachten",
+      "hint": "Wordt vanzelf geüpload zodra je online bent."
+    },
+    "successful": {
+      "title_one": "{{count}} geüpload",
+      "title_other": "{{count}} geüpload",
+      "hint": "Aangekomen bij openJII. Verwerken kan langer duren. Blijft 7 dagen op deze telefoon."
+    }
+  },
+  "failedPanel": {
+    "title": "Niet geüpload",
+    "kept": "De meting blijft op deze telefoon tot ze is geüpload of jij ze verwijdert.",
+    "export": "Deze meting exporteren",
+    "openExperiment": "Experiment openen",
+    "retry": "Opnieuw proberen"
   }
 }

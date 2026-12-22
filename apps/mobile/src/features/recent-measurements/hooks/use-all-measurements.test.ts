@@ -5,20 +5,27 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   useAllMeasurements,
+  useExperimentMeasurementsOnPhone,
   useHasAnyMeasurements,
   useMeasurementCounts,
 } from "~/features/recent-measurements/hooks/use-all-measurements";
 
-const { mockGetMeasurementsList, mockCountMeasurementsByStatus, mockGetMeasurementById } =
-  vi.hoisted(() => ({
-    mockGetMeasurementsList: vi.fn().mockResolvedValue([]),
-    mockCountMeasurementsByStatus: vi
-      .fn()
-      .mockResolvedValue({ pending: 0, failed: 0, successful: 0 }),
-    mockGetMeasurementById: vi.fn().mockResolvedValue(null),
-  }));
+const {
+  mockGetByStatus,
+  mockGetMeasurementsList,
+  mockCountMeasurementsByStatus,
+  mockGetMeasurementById,
+} = vi.hoisted(() => ({
+  mockGetByStatus: vi.fn().mockResolvedValue([]),
+  mockGetMeasurementsList: vi.fn().mockResolvedValue([]),
+  mockCountMeasurementsByStatus: vi
+    .fn()
+    .mockResolvedValue({ pending: 0, failed: 0, successful: 0 }),
+  mockGetMeasurementById: vi.fn().mockResolvedValue(null),
+}));
 
 vi.mock("~/shared/db/measurements-storage", () => ({
+  getMeasurementsByStatus: mockGetByStatus,
   getMeasurementsList: mockGetMeasurementsList,
   countMeasurementsByStatus: mockCountMeasurementsByStatus,
   getMeasurementById: mockGetMeasurementById,
@@ -71,6 +78,7 @@ function rowsFor(rows: ListRow[], requested: StorageStatus[]) {
 describe("useAllMeasurements", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetByStatus.mockResolvedValue([]);
     mockGetMeasurementsList.mockResolvedValue([]);
     mockCountMeasurementsByStatus.mockResolvedValue({
       pending: 0,
@@ -90,13 +98,13 @@ describe("useAllMeasurements", () => {
   // ---------------------------------------------------------------------------
 
   describe("data fetching", () => {
-    it("fetches all four statuses when filter is 'all'", async () => {
+    it("asks for failed, then waiting, then uploaded when filter is 'all'", async () => {
       renderHook(() => useAllMeasurements("all"), { wrapper });
 
       await waitFor(() =>
-        expect(mockGetMeasurementsList).toHaveBeenCalledWith(["pending", "failed", "successful"], {
+        expect(mockGetByStatus).toHaveBeenCalledWith(["failed", "pending", "successful"], {
           limit: 50,
-          offset: 0,
+          after: undefined,
         }),
       );
     });
@@ -104,22 +112,19 @@ describe("useAllMeasurements", () => {
     it("queries only 'successful' when filter is 'synced'", async () => {
       renderHook(() => useAllMeasurements("synced"), { wrapper });
       await waitFor(() =>
-        expect(mockGetMeasurementsList).toHaveBeenCalledWith(["successful"], expect.any(Object)),
+        expect(mockGetByStatus).toHaveBeenCalledWith(["successful"], expect.any(Object)),
       );
     });
 
-    it("queries pending + failed when filter is 'unsynced'", async () => {
+    it("queries failed, then pending when filter is 'unsynced'", async () => {
       renderHook(() => useAllMeasurements("unsynced"), { wrapper });
       await waitFor(() =>
-        expect(mockGetMeasurementsList).toHaveBeenCalledWith(
-          ["pending", "failed"],
-          expect.any(Object),
-        ),
+        expect(mockGetByStatus).toHaveBeenCalledWith(["failed", "pending"], expect.any(Object)),
       );
     });
 
     it("hands the raw storage status through to MeasurementItem (no lossy mapping)", async () => {
-      mockGetMeasurementsList.mockResolvedValueOnce([
+      mockGetByStatus.mockResolvedValueOnce([
         row("p1", "pending", "2026-01-01T11:00:00Z", "P"),
         row("f1", "failed", "2026-01-01T10:00:00Z", "F"),
         row("s1", "successful", "2026-01-01T12:00:00Z", "S"),
@@ -134,10 +139,10 @@ describe("useAllMeasurements", () => {
       expect(byKey.get("s1")).toBe("successful");
     });
 
-    it("preserves the SQL row order (already sorted DESC by timestamp)", async () => {
+    it("preserves the SQL row order (status first, then newest)", async () => {
       // The hook does NOT re-sort; SQL ORDER BY does it. Provide rows already
       // sorted newest-first and verify they come out the same way.
-      mockGetMeasurementsList.mockResolvedValueOnce([
+      mockGetByStatus.mockResolvedValueOnce([
         row("new", "successful", "2026-01-01T12:00:00Z", "New"),
         row("old", "failed", "2026-01-01T08:00:00Z", "Old"),
       ]);
@@ -151,7 +156,7 @@ describe("useAllMeasurements", () => {
 
     it("passes through hasComment and questions from the lean SELECT (no Zod)", async () => {
       const questions = [{ question_label: "q", question_text: "Q?", question_answer: "A" }];
-      mockGetMeasurementsList.mockResolvedValueOnce([
+      mockGetByStatus.mockResolvedValueOnce([
         row("k1", "failed", "2026-01-01T10:00:00Z", "E", { questions, hasComment: true }),
       ]);
 
@@ -181,7 +186,7 @@ describe("useAllMeasurements", () => {
         row("s1", "successful", "2026-01-01T12:00:00Z", "Synced 1"),
         row("s2", "successful", "2026-01-01T08:00:00Z", "Synced 2"),
       ];
-      mockGetMeasurementsList.mockImplementation((statuses: StorageStatus[]) =>
+      mockGetByStatus.mockImplementation((statuses: StorageStatus[]) =>
         Promise.resolve(rowsFor(fixture, statuses)),
       );
     });
@@ -211,15 +216,15 @@ describe("useAllMeasurements", () => {
       );
 
       await waitFor(() =>
-        expect(mockGetMeasurementsList).toHaveBeenCalledWith(
-          ["pending", "failed", "successful"],
+        expect(mockGetByStatus).toHaveBeenCalledWith(
+          ["failed", "pending", "successful"],
           expect.any(Object),
         ),
       );
 
       rerender({ filter: "synced" });
       await waitFor(() =>
-        expect(mockGetMeasurementsList).toHaveBeenCalledWith(["successful"], expect.any(Object)),
+        expect(mockGetByStatus).toHaveBeenCalledWith(["successful"], expect.any(Object)),
       );
     });
   });
@@ -262,7 +267,7 @@ describe("useAllMeasurements", () => {
 
   describe("pagination", () => {
     it("reports hasNextPage=true when the first page is full", async () => {
-      mockGetMeasurementsList.mockResolvedValueOnce(
+      mockGetByStatus.mockResolvedValueOnce(
         Array.from({ length: 50 }, (_, i) =>
           row(`k${i}`, "successful", `2026-01-01T10:00:${String(i).padStart(2, "0")}Z`, "E"),
         ),
@@ -275,7 +280,7 @@ describe("useAllMeasurements", () => {
     });
 
     it("reports hasNextPage=false when a partial page comes back", async () => {
-      mockGetMeasurementsList.mockResolvedValueOnce(
+      mockGetByStatus.mockResolvedValueOnce(
         Array.from({ length: 17 }, (_, i) =>
           row(`k${i}`, "successful", `2026-01-01T10:00:${String(i).padStart(2, "0")}Z`, "E"),
         ),
@@ -287,8 +292,8 @@ describe("useAllMeasurements", () => {
       expect(result.current.hasNextPage).toBe(false);
     });
 
-    it("fetchNextPage requests offset=50 after a full first page", async () => {
-      mockGetMeasurementsList
+    it("fetchNextPage continues behind the last loaded row", async () => {
+      mockGetByStatus
         .mockResolvedValueOnce(
           Array.from({ length: 50 }, (_, i) =>
             row(`a${i}`, "successful", `2026-01-01T10:00:${String(i).padStart(2, "0")}Z`, "E"),
@@ -309,10 +314,46 @@ describe("useAllMeasurements", () => {
       });
 
       await waitFor(() => expect(result.current.measurements).toHaveLength(60));
-      expect(mockGetMeasurementsList).toHaveBeenLastCalledWith(
-        ["pending", "failed", "successful"],
-        { limit: 50, offset: 50 },
-      );
+      expect(mockGetByStatus).toHaveBeenLastCalledWith(["failed", "pending", "successful"], {
+        limit: 50,
+        after: { status: "successful", timestamp: "2026-01-01T10:00:49Z", id: "a49" },
+      });
+    });
+  });
+
+  it("shows a row once when it settled and came back in a later page", async () => {
+    mockGetByStatus
+      .mockResolvedValueOnce(
+        Array.from({ length: 50 }, (_, i) =>
+          row(`p${i}`, "pending", `2026-01-01T10:00:${String(i).padStart(2, "0")}Z`, "E"),
+        ),
+      )
+      .mockResolvedValueOnce([row("p3", "successful", "2026-01-01T10:00:03Z", "E")]);
+
+    const { result } = renderHook(() => useAllMeasurements("all"), { wrapper });
+    await waitFor(() => expect(result.current.measurements).toHaveLength(50));
+    await act(async () => {
+      await result.current.fetchNextPage();
+    });
+
+    expect(result.current.measurements).toHaveLength(50);
+  });
+
+  describe("useExperimentMeasurementsOnPhone", () => {
+    it("reads one experiment, every status, newest first", async () => {
+      mockGetMeasurementsList.mockResolvedValueOnce([
+        row("a", "successful", "2026-01-02T10:00:00Z", "E"),
+        row("b", "failed", "2026-01-01T10:00:00Z", "E"),
+      ]);
+
+      const { result } = renderHook(() => useExperimentMeasurementsOnPhone("exp-1"), { wrapper });
+
+      await waitFor(() => expect(result.current.measurements).toHaveLength(2));
+      expect(mockGetMeasurementsList).toHaveBeenCalledWith(["failed", "pending", "successful"], {
+        limit: 50,
+        offset: 0,
+        experimentId: "exp-1",
+      });
     });
   });
 

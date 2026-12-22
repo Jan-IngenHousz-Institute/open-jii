@@ -13,6 +13,7 @@ import {
 } from "~/shared/db/measurements-storage";
 import type { Measurement, MeasurementStatus } from "~/shared/db/measurements-storage";
 import { UNSYNCED_STATUSES } from "~/shared/db/measurements-storage";
+import { pruneReadingPreviews } from "~/shared/db/reading-previews";
 import {
   buildAnnotations,
   getFlagTypeFromMeasurementResult,
@@ -71,6 +72,7 @@ export function useMeasurements() {
   const removeMeasurement = useCallback(
     async (key: string) => {
       await removeMeasurementFromStorage(key);
+      void pruneReadingPreviews();
       await queryClient.invalidateQueries({ queryKey: queryKeys.root });
     },
     [queryClient],
@@ -80,6 +82,7 @@ export function useMeasurements() {
     async (keys: readonly string[]) => {
       if (keys.length === 0) return;
       await removeMeasurementsFromStorage(keys);
+      void pruneReadingPreviews();
       await queryClient.invalidateQueries({ queryKey: queryKeys.root });
     },
     [queryClient],
@@ -87,6 +90,7 @@ export function useMeasurements() {
 
   const clearSyncedMeasurements = useCallback(async () => {
     await clearMeasurements("successful");
+    void pruneReadingPreviews();
     await queryClient.invalidateQueries({ queryKey: queryKeys.root });
   }, [queryClient]);
 

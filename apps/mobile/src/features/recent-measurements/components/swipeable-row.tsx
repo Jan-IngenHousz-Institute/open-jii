@@ -1,5 +1,5 @@
 import { MessageSquare, Trash2, UploadCloud } from "lucide-react-native";
-import React, { memo, useEffect } from "react";
+import React, { memo, useEffect, useMemo } from "react";
 import { View, TouchableOpacity } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -23,6 +23,26 @@ const SPRING_CONFIG = { damping: 40, stiffness: 350 };
 const ACTIVATE_OFFSET_X = 8;
 /** Width of each full-height swipe action segment (icon-only, so narrow). */
 const SEGMENT_WIDTH = 52;
+
+// Uploaded readings have no upload action and need no connectivity subscription.
+function UploadAction({ onPress }: { onPress: () => void }) {
+  const { data: online } = useIsOnline();
+  const colors = useThemeColors();
+  const { t } = useTranslation("recentMeasurements");
+  if (online === false) return null;
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.7}
+      className="items-center justify-center"
+      style={{ width: SEGMENT_WIDTH }}
+      accessibilityRole="button"
+      accessibilityLabel={t("swipe.uploadButton")}
+    >
+      <UploadCloud size={22} color={colors.primary} strokeWidth={1.8} />
+    </TouchableOpacity>
+  );
+}
 
 interface SwipeableRowProps {
   /** Row identity: a measurement id, or `run:<scope>:<id>` for a collapsed run. */
@@ -57,15 +77,13 @@ export const SwipeableRow = memo(function SwipeableRow({
 }: SwipeableRowProps) {
   const colors = useThemeColors();
   const { t } = useTranslation("recentMeasurements");
-  const { data: online } = useIsOnline();
   const translateX = useSharedValue(0);
   const startX = useSharedValue(0);
   const actionWidthSV = useSharedValue(0);
 
   const canFlag = status === "pending" || status === "failed";
   const showComment = canFlag && !!onComment;
-  // Hide the upload action when offline: it can't sync anyway.
-  const showSync = canFlag && !!onSync && online !== false;
+  const showSync = canFlag && !!onSync;
   const showDelete = !!onDelete;
 
   // Reset swipe offset when status changes AND on recycle (id change): FlashList
@@ -84,32 +102,36 @@ export const SwipeableRow = memo(function SwipeableRow({
     translateX.value = withDelay(
       1000,
       withSequence(
-        withTiming(-36, { duration: 650, easing: Easing.out(Easing.cubic) }),
-        withDelay(650, withTiming(0, { duration: 450, easing: Easing.inOut(Easing.cubic) })),
+        withTiming(-36, { duration: 210, easing: Easing.out(Easing.cubic) }),
+        withDelay(180, withTiming(0, { duration: 240, easing: Easing.inOut(Easing.cubic) })),
       ),
     );
   }, [peekToken, translateX]);
 
-  const panGesture = Gesture.Pan()
-    .activeOffsetX([-ACTIVATE_OFFSET_X, ACTIVATE_OFFSET_X])
-    .failOffsetY([-10, 10])
-    .onStart(() => {
-      startX.value = translateX.value;
-    })
-    .onUpdate((e) => {
-      const next = startX.value + e.translationX;
-      translateX.value = Math.min(0, Math.max(-actionWidthSV.value, next));
-    })
-    .onEnd((e) => {
-      translateX.value = withSpring(
-        resolveSwipeSnap({
-          translateX: translateX.value,
-          velocityX: e.velocityX,
-          actionWidth: actionWidthSV.value,
+  const panGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetX([-ACTIVATE_OFFSET_X, ACTIVATE_OFFSET_X])
+        .failOffsetY([-10, 10])
+        .onStart(() => {
+          startX.value = translateX.value;
+        })
+        .onUpdate((e) => {
+          const next = startX.value + e.translationX;
+          translateX.value = Math.min(0, Math.max(-actionWidthSV.value, next));
+        })
+        .onEnd((e) => {
+          translateX.value = withSpring(
+            resolveSwipeSnap({
+              translateX: translateX.value,
+              velocityX: e.velocityX,
+              actionWidth: actionWidthSV.value,
+            }),
+            SPRING_CONFIG,
+          );
         }),
-        SPRING_CONFIG,
-      );
-    });
+    [startX, translateX, actionWidthSV],
+  );
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
@@ -155,21 +177,10 @@ export const SwipeableRow = memo(function SwipeableRow({
           "border-border absolute bottom-0 right-0 top-0 flex-row border-t",
           // Match the row being swiped, or the actions flash a mismatched
           // background from under a tinted run.
-          expanded ? "bg-secondary" : indented ? "bg-muted" : "bg-card",
+          expanded ? "bg-secondary" : indented ? "bg-secondary/50" : "bg-card",
         )}
       >
-        {showSync && (
-          <TouchableOpacity
-            onPress={handleSync}
-            activeOpacity={0.7}
-            className="items-center justify-center"
-            style={{ width: SEGMENT_WIDTH }}
-            accessibilityRole="button"
-            accessibilityLabel={t("swipe.uploadButton")}
-          >
-            <UploadCloud size={22} color={colors.statusPublishedForeground} strokeWidth={1.8} />
-          </TouchableOpacity>
-        )}
+        {showSync && <UploadAction onPress={handleSync} />}
 
         {showComment && (
           <TouchableOpacity

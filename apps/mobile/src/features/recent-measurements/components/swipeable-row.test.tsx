@@ -163,7 +163,7 @@ describe("SwipeableRow", () => {
   it("tints the action layer to match the row being swiped", () => {
     const cases = [
       { props: {}, tint: "bg-card" },
-      { props: { indented: true }, tint: "bg-muted" },
+      { props: { indented: true }, tint: "bg-secondary/50" },
       { props: { expanded: true }, tint: "bg-secondary" },
     ] as const;
     for (const { props, tint } of cases) {

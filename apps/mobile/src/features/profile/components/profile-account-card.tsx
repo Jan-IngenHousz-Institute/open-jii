@@ -1,14 +1,21 @@
 import { router } from "expo-router";
-import { Compass, ExternalLink, HelpCircle, SlidersHorizontal } from "lucide-react-native";
+import {
+  Building2,
+  ExternalLink,
+  HelpCircle,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react-native";
 import React from "react";
 import { Linking, View } from "react-native";
+import { useWhatsNew } from "~/features/release-notes/hooks/use-whats-new";
+import { useWhatsNewSheetStore } from "~/features/release-notes/stores/use-whats-new-sheet-store";
 import { useTranslation } from "~/shared/i18n";
 import { getEnvVar } from "~/shared/stores/environment-store";
 import { showAlert } from "~/shared/ui/AlertDialog";
-import { Card } from "~/shared/ui/Card";
 import { RowItem } from "~/shared/ui/RowItem";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
-import { Text } from "~/shared/ui/text";
+import { SectionHeading } from "~/shared/ui/section-heading";
 
 interface ProfileAccountCardProps {
   onOpenAppSettings: () => void;
@@ -16,7 +23,8 @@ interface ProfileAccountCardProps {
 
 export function ProfileAccountCard({ onOpenAppSettings }: ProfileAccountCardProps) {
   const colors = useThemeColors();
-  const { t } = useTranslation(["common", "profile"]);
+  const { t } = useTranslation(["common", "profile", "whatsNew"]);
+  const { unreadCount } = useWhatsNew();
 
   const openExternal = async (url: string) => {
     const canOpen = await Linking.canOpenURL(url);
@@ -33,40 +41,42 @@ export function ProfileAccountCard({ onOpenAppSettings }: ProfileAccountCardProp
   const handleOpenHelp = () => openExternal("https://docs.openjii.org/docs/introduction/overview");
 
   return (
-    <View className="mb-4">
-      <Text className="text-muted-foreground mb-2 px-1 text-[12px] font-bold uppercase tracking-wider">
-        {t("profile:account.section")}
-      </Text>
-      <Card padded={false}>
-        <RowItem
-          icon={<Compass size={18} color={colors.secondaryForeground} />}
-          iconBackgroundClassName="bg-secondary"
-          title={t("profile:account.discover")}
-          subtitle={t("profile:account.discoverSub")}
-          onPress={() => router.push("/discover")}
-        />
-        <RowItem
-          icon={<SlidersHorizontal size={18} color={colors.secondaryForeground} />}
-          iconBackgroundClassName="bg-secondary"
-          title={t("profile:account.appSettings")}
-          subtitle={t("profile:account.appSettingsSub")}
-          onPress={onOpenAppSettings}
-        />
-        <RowItem
-          icon={<HelpCircle size={18} color={colors.secondaryForeground} />}
-          iconBackgroundClassName="bg-secondary"
-          title={t("profile:account.helpFeedback")}
-          onPress={handleOpenHelp}
-        />
-        <RowItem
-          icon={<ExternalLink size={18} color={colors.secondaryForeground} />}
-          iconBackgroundClassName="bg-secondary"
-          title={t("profile:openWebProfile")}
-          subtitle={t("profile:account.openWebProfileSub")}
-          onPress={() => void handleOpenWebProfile()}
-          isLast
-        />
-      </Card>
+    <View className="mb-8">
+      <SectionHeading title={t("profile:account.section")} />
+      <RowItem
+        icon={<Building2 size={22} color={colors.primary} />}
+        title={t("profile:account.organizations")}
+        subtitle={t("profile:account.organizationsSub")}
+        onPress={() => router.push("/discover?tab=organizations")}
+      />
+      <RowItem
+        icon={<SlidersHorizontal size={22} color={colors.primary} />}
+        title={t("profile:account.appSettings")}
+        subtitle={t("profile:account.appSettingsSub")}
+        onPress={onOpenAppSettings}
+      />
+      <RowItem
+        icon={<Sparkles size={22} color={colors.primary} />}
+        title={t("whatsNew:card.title")}
+        subtitle={
+          unreadCount > 0
+            ? t("whatsNew:card.subtitleUnread", { count: unreadCount })
+            : t("whatsNew:card.subtitleCaughtUp")
+        }
+        onPress={() => useWhatsNewSheetStore.getState().open()}
+      />
+      <RowItem
+        icon={<HelpCircle size={22} color={colors.primary} />}
+        title={t("profile:account.helpFeedback")}
+        onPress={handleOpenHelp}
+      />
+      <RowItem
+        icon={<ExternalLink size={22} color={colors.primary} />}
+        title={t("profile:openWebProfile")}
+        subtitle={t("profile:account.openWebProfileSub")}
+        onPress={() => void handleOpenWebProfile()}
+        isLast
+      />
     </View>
   );
 }

@@ -1,10 +1,14 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { countMeasurementsByStatus, getMeasurementsList } from "~/shared/db/measurements-storage";
-import type { MeasurementCounts } from "~/shared/db/measurements-storage";
+import {
+  countMeasurementsByStatus,
+  getMeasurementsByStatus,
+  getMeasurementsList,
+} from "~/shared/db/measurements-storage";
+import type { MeasurementCounts, MeasurementsCursor } from "~/shared/db/measurements-storage";
 
 import { queryKeys, statusesForFilter } from "../services/measurement-list-cache";
-import type { MeasurementFilter } from "../services/measurement-list-cache";
+import type { MeasurementFilter, MeasurementItem } from "../services/measurement-list-cache";
 
 export type { MeasurementStatus } from "~/shared/db/measurements-storage";
 export type { MeasurementFilter, MeasurementItem } from "../services/measurement-list-cache";
@@ -17,6 +21,13 @@ const EMPTY_COUNTS: MeasurementCounts = {
   successful: 0,
 };
 
+// A row that settled after it was loaded comes back with the uploaded rows.
+function withoutRepeats(rows: MeasurementItem[]): MeasurementItem[] {
+  const seen = new Set<string>();
+  const unique = rows.filter((row) => !seen.has(row.key) && seen.add(row.key));
+  return unique.length === rows.length ? rows : unique;
+}
+
 export function useAllMeasurements(filter: MeasurementFilter = "all") {
   const queryClient = useQueryClient();
 
@@ -25,16 +36,17 @@ export function useAllMeasurements(filter: MeasurementFilter = "all") {
   const listQuery = useInfiniteQuery({
     queryKey: queryKeys.list(filter),
     queryFn: async ({ pageParam }) => {
-      const rows = await getMeasurementsList(statusesForFilter(filter), {
+      const rows = await getMeasurementsByStatus(statusesForFilter(filter), {
         limit: PAGE_SIZE,
-        offset: pageParam,
+        after: pageParam,
       });
       return rows.map((r) => ({ ...r, key: r.id }));
     },
-    initialPageParam: 0,
-    getNextPageParam: (lastPage, _allPages, lastPageParam) => {
+    initialPageParam: undefined as MeasurementsCursor | undefined,
+    getNextPageParam: (lastPage) => {
       if (!lastPage || lastPage.length < PAGE_SIZE) return undefined;
-      return lastPageParam + PAGE_SIZE;
+      const { status, timestamp, id } = lastPage[lastPage.length - 1];
+      return { status, timestamp, id };
     },
     networkMode: "always",
     refetchOnMount: true,
@@ -42,7 +54,10 @@ export function useAllMeasurements(filter: MeasurementFilter = "all") {
 
   // Memoize the flattened page list so referentially-stable consumers
   // (FlatList, memoized child rows) don't re-render every parent render.
-  const measurements = useMemo(() => listQuery.data?.pages.flat() ?? [], [listQuery.data?.pages]);
+  const measurements = useMemo(
+    () => withoutRepeats(listQuery.data?.pages.flat() ?? []),
+    [listQuery.data?.pages],
+  );
 
   // Stable identity: row-action callbacks hang off this, and a new closure
   // per render would break the memo on every visible row.
@@ -56,6 +71,36 @@ export function useAllMeasurements(filter: MeasurementFilter = "all") {
     hasNextPage: listQuery.hasNextPage,
     isFetchingNextPage: listQuery.isFetchingNextPage,
     invalidate,
+  };
+}
+
+/** Every reading of one experiment that is still on this phone, newest first. */
+export function useExperimentMeasurementsOnPhone(experimentId: string) {
+  const query = useInfiniteQuery({
+    queryKey: queryKeys.experimentList(experimentId),
+    queryFn: async ({ pageParam }) => {
+      const rows = await getMeasurementsList(statusesForFilter("all"), {
+        limit: PAGE_SIZE,
+        offset: pageParam,
+        experimentId,
+      });
+      return rows.map((r) => ({ ...r, key: r.id }));
+    },
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, _allPages, lastPageParam) =>
+      lastPage.length < PAGE_SIZE ? undefined : lastPageParam + PAGE_SIZE,
+    networkMode: "always",
+    refetchOnMount: true,
+  });
+
+  const measurements = useMemo(() => query.data?.pages.flat() ?? [], [query.data?.pages]);
+
+  return {
+    measurements,
+    isLoading: query.isLoading,
+    fetchNextPage: query.fetchNextPage,
+    hasNextPage: query.hasNextPage,
+    isFetchingNextPage: query.isFetchingNextPage,
   };
 }
 

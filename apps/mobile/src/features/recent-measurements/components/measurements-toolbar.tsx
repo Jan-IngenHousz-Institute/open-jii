@@ -36,7 +36,7 @@ export function MeasurementsToolbar({ filter, onFilterChange }: Props) {
   ];
 
   return (
-    <View className="px-4 pt-2">
+    <View className="px-[22px] pt-2">
       <TabBar variant="underline" tabs={tabs} activeTab={filter} onTabChange={onFilterChange} />
     </View>
   );

@@ -12,20 +12,20 @@
     "devices": "Devices",
     "devicesSubConnected": "{{name}}",
     "devicesSubDisconnected": "Not connected",
-    "dataSync": "Data & sync",
-    "dataSyncSubQueued_one": "{{count}} queued upload · last sync {{lastSync}}",
-    "dataSyncSubQueued_other": "{{count}} queued uploads · last sync {{lastSync}}",
-    "dataSyncSubAllSynced": "All caught up · last sync {{lastSync}}",
+    "dataSync": "Data & uploads",
+    "dataSyncSubQueued_one": "{{count}} reading not uploaded · last upload {{lastSync}}",
+    "dataSyncSubQueued_other": "{{count}} readings not uploaded · last upload {{lastSync}}",
+    "dataSyncSubAllSynced": "Everything uploaded · last upload {{lastSync}}",
     "dataSyncSubNever": "No uploads yet"
   },
   "account": {
     "section": "Account",
-    "discover": "Find experiments and organizations",
-    "discoverSub": "Public experiments, organizations, or a join code",
     "appSettings": "App settings",
-    "appSettingsSub": "Theme, units, offline mode",
+    "appSettingsSub": "Theme and language",
     "helpFeedback": "Help & feedback",
-    "openWebProfileSub": "View your researcher profile online"
+    "openWebProfileSub": "View your researcher profile online",
+    "organizations": "Organizations",
+    "organizationsSub": "Find an organization and ask to join"
   },
   "signOut": {
     "title": "Sign out",
