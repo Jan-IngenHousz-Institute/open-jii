@@ -569,8 +569,17 @@ are available on trace charts, but are not offered here.
 Use **Add series** to combine up to 20 distinct timed list columns with
 ordinary columns, including columns from a second table. Ordinary series use
 the chart's **X axis** column. Each timed list uses its own `t` values, so you
-can leave X empty when every series is a timed list. Keep the time units
-consistent across series.
+can leave X empty when every series is a timed list.
+
+With only timed lists, **Automatic** shows UTC dates if every time falls
+between the start of 2000 and the end of 9999 in Unix milliseconds. The same
+rule applies when ordinary series use a date or timestamp column for X.
+Hover over a reading to see its UTC time to the millisecond.
+
+If any time falls outside that range, the axis shows numbers. A time of
+`250` means 250 on that axis. The chart never adds it to the row's time.
+If the chart also includes timestamps, it shows them as Unix milliseconds.
+Hover over a timestamp to see its UTC time.
 
 Chart and dashboard filters select rows first. The chart then expands the
 lists in those rows and skips readings with no time. A burst of 45 readings

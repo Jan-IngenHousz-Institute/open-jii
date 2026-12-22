@@ -316,7 +316,10 @@
       "expandLabel": "Configuration"
     },
     "shelves": {
-      "timedListHint": "Each reading uses its own time (t) and value (v). Filters select rows before readings are expanded.",
+      "timedListHint": "Each reading uses its own time (t) and value (v). The chart never adds t to the row time. Filters select rows before readings are expanded.",
+      "readingXHelp": "Each list supplies its own reading times.",
+      "mixedReadingAxisHelp": "With a timestamp column and a timed list, the reading times set the axis type. This setting has no effect.",
+      "readingAxisHelp": "Unix milliseconds appear as UTC dates, other times as numbers.",
       "xAxis": "X axis",
       "xAxisNone": "None",
       "xAxisNoneHelp": "X synthesised from row index.",
@@ -455,6 +458,7 @@
       "temporalChangeSeriesName": "{{column}} change (s)"
     },
     "axisTypes": {
+      "automatic": "Automatic",
       "linear": "Linear",
       "log": "Logarithmic",
       "date": "Date",
@@ -908,6 +912,7 @@
       "traceTime": "Time",
       "traceRowsSkipped_one": "{{count}} row skipped because it has no usable samples or uses a different sample format.",
       "traceRowsSkipped_other": "{{count}} rows skipped because they have no usable samples or use a different sample format.",
+      "readingMixedTimes": "Some reading times are not Unix milliseconds. The axis shows numbers. Hover over a timestamp to see its UTC time.",
       "traceMixedTimes": "Elapsed times and timestamps can sit far apart on this axis. Hover over a timestamp to see its exact UTC time.",
       "traceDrawingLimit_one": "1 curve exceeds this chart's drawing limit. Apply filters to see other curves.",
       "traceDrawingLimit_other": "{{count}} curves exceed this chart's drawing limit. Apply filters to see other curves.",

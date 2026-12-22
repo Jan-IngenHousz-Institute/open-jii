@@ -32,7 +32,7 @@ export function axisPosition(value: string | number | Date | null): number {
   if (typeof value === "string") {
     const asNumber = Number(value);
     const isNumeric = value.trim() !== "" && Number.isFinite(asNumber);
-    return isNumeric ? asNumber : Date.parse(value);
+    return isNumeric ? asNumber : rangeEdgePosition(value);
   }
   return Number.NaN;
 }
@@ -53,7 +53,11 @@ export function rangeEdgePosition(value: unknown): number {
   if (isDateOnly) {
     return Date.parse(`${value}T00:00:00Z`);
   }
-  return isZoneless ? Date.parse(`${value.replace(" ", "T")}Z`) : Date.parse(value);
+  if (isZoneless) {
+    const utc = Date.parse(`${value.replace(" ", "T")}Z`);
+    if (Number.isFinite(utc)) return utc;
+  }
+  return Date.parse(value);
 }
 
 /**

@@ -34,6 +34,7 @@ import {
   dataSourcesByRole,
   firstDataSourceByRole,
   makeDataSource,
+  timedListsOf,
 } from "../../charts/data/data-sources";
 
 const BUCKET_NONE = "__none__";
@@ -69,6 +70,9 @@ export function XAxisShelf({
 
   const sources = useWatch({ control: form.control, name: "dataConfig.dataSources" });
   const aggregation = useWatch({ control: form.control, name: "dataConfig.aggregation" });
+  const lists = timedListsOf(sources);
+  const onlyTimedLists = lists?.includeRows === false;
+  const xAxisType = useWatch({ control: form.control, name: "config.xAxisType" });
   const indexed = firstDataSourceByRole(sources, "x");
   const xColumnName = indexed?.source.columnName ?? "";
   const xColumn = columns.find((c) => c.name === xColumnName);
@@ -176,12 +180,14 @@ export function XAxisShelf({
                 <span className="text-muted-foreground italic">
                   {t("workspace.shelves.xAxisNone")}
                 </span>
-                <Badge
-                  variant="outline"
-                  className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
-                >
-                  INDEX
-                </Badge>
+                {!onlyTimedLists && (
+                  <Badge
+                    variant="outline"
+                    className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
+                  >
+                    INDEX
+                  </Badge>
+                )}
               </div>
             </SelectItem>
           )}
@@ -202,7 +208,7 @@ export function XAxisShelf({
       </Select>
       {isNone && (
         <p className="text-muted-foreground text-xs italic">
-          {t("workspace.shelves.xAxisNoneHelp")}
+          {t(onlyTimedLists ? "workspace.shelves.readingXHelp" : "workspace.shelves.xAxisNoneHelp")}
         </p>
       )}
       <FormMessage />
@@ -289,17 +295,36 @@ export function XAxisShelf({
                   <FormLabel className="text-xs font-medium">
                     {t("workspace.shelves.axisType")}
                   </FormLabel>
-                  <Select value={String(field.value ?? "linear")} onValueChange={field.onChange}>
+                  <Select
+                    value={
+                      onlyTimedLists && field.value !== "log"
+                        ? "linear"
+                        : String(field.value ?? "linear")
+                    }
+                    onValueChange={field.onChange}
+                  >
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="linear">{t("workspace.axisTypes.linear")}</SelectItem>
+                      <SelectItem value="linear">
+                        {t(
+                          onlyTimedLists
+                            ? "workspace.axisTypes.automatic"
+                            : "workspace.axisTypes.linear",
+                        )}
+                      </SelectItem>
                       <SelectItem value="log">{t("workspace.axisTypes.log")}</SelectItem>
-                      <SelectItem value="date">{t("workspace.axisTypes.date")}</SelectItem>
-                      <SelectItem value="category">{t("workspace.axisTypes.category")}</SelectItem>
+                      {!onlyTimedLists && (
+                        <SelectItem value="date">{t("workspace.axisTypes.date")}</SelectItem>
+                      )}
+                      {!onlyTimedLists && (
+                        <SelectItem value="category">
+                          {t("workspace.axisTypes.category")}
+                        </SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                   <FormMessage />
@@ -308,6 +333,14 @@ export function XAxisShelf({
             />
           )}
         </div>
+      )}
+      {onlyTimedLists && !hideAxisType && xAxisType !== "log" && (
+        <p className="text-muted-foreground text-xs">{t("workspace.shelves.readingAxisHelp")}</p>
+      )}
+      {lists?.includeRows && isTemporal && !hideAxisType && (
+        <p className="text-muted-foreground text-xs">
+          {t("workspace.shelves.mixedReadingAxisHelp")}
+        </p>
       )}
     </section>
   );

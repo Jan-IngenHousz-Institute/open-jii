@@ -306,7 +306,10 @@
       "expandLabel": "Configuration"
     },
     "shelves": {
-      "timedListHint": "Elke meting gebruikt zijn eigen tijd (t) en waarde (v). Filters selecteren rijen voordat de metingen worden uitgeklapt.",
+      "timedListHint": "Elke meting heeft een eigen tijd (t) en waarde (v). De grafiek telt t nooit op bij de tijd van de rij. Filters selecteren rijen voordat de metingen worden uitgeklapt.",
+      "readingXHelp": "Elke lijst levert haar eigen meettijden.",
+      "mixedReadingAxisHelp": "Bij een kolom met tijdstempels en een lijst met meettijden bepalen de meettijden het astype. Deze instelling heeft geen effect.",
+      "readingAxisHelp": "Unix-ms zie je als UTC-datums, andere tijden als getallen.",
       "xAxis": "X-as",
       "yAxis": "Y-as",
       "barYAxisHelp": "Optioneel. Laat leeg om rijen per X-waarde te tellen.",
@@ -402,6 +405,7 @@
       "colorScaleHeatmap": "Heatmap color scale"
     },
     "axisTypes": {
+      "automatic": "Automatisch",
       "linear": "Linear",
       "log": "Logarithmic",
       "date": "Date"
@@ -854,6 +858,7 @@
       "traceTime": "Tijd",
       "traceRowsSkipped_one": "{{count}} rij overgeslagen omdat die geen geldige meetpunten bevat of een ander formaat gebruikt.",
       "traceRowsSkipped_other": "{{count}} rijen overgeslagen omdat ze geen geldige meetpunten bevatten of een ander formaat gebruiken.",
+      "readingMixedTimes": "Sommige meettijden zijn geen Unix-milliseconden. De as toont getallen. Wijs een tijdstempel aan om de UTC-tijd te zien.",
       "traceMixedTimes": "Verstreken tijden en tijdstempels kunnen ver uit elkaar liggen op deze as. Wijs een tijdstempel aan om de exacte UTC-tijd te zien.",
       "traceDrawingLimit_one": "1 curve valt buiten de tekenlimiet van deze grafiek. Gebruik filters om andere curves te zien.",
       "traceDrawingLimit_other": "{{count}} curves vallen buiten de tekenlimiet van deze grafiek. Gebruik filters om andere curves te zien.",

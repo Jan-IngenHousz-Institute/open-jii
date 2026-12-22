@@ -447,3 +447,52 @@ it("keeps raw siblings raw when adding then removing a bucket around a row windo
   expect(form.getValues("dataConfig.aggregation.groupBy")).toBeUndefined();
   expect(form.getValues("dataConfig.dataSources.2.aggregate")).toBeUndefined();
 });
+
+describe("reading time controls", () => {
+  const timed = { tableName: "readings", columnName: "burst", role: "y", timedList: true } as const;
+  it.each(["date", "category", "linear"] as const)(
+    "shows saved %s as Automatic and stores the existing values",
+    async (xAxisType) => {
+      const user = userEvent.setup();
+      const { form } = renderWithForm<ChartFormValues>(
+        (form) => <XAxisShelf form={form} columns={columns} allowNone />,
+        {
+          useFormProps: {
+            defaultValues: defaults({
+              config: { ...lineChartType.defaultConfig(), xAxisType },
+              dataConfig: { tableName: "readings", dataSources: [timed] },
+            }),
+          },
+        },
+      );
+      const picker = screen.getByRole("combobox", { name: "workspace.shelves.axisType" });
+      expect(picker).toHaveTextContent("workspace.axisTypes.automatic");
+      expect(screen.getByText("workspace.shelves.readingXHelp")).toBeVisible();
+      expect(screen.getByText("workspace.shelves.readingAxisHelp")).toBeVisible();
+      expect(screen.queryByText("INDEX")).toBeNull();
+      await user.click(picker);
+      expect(screen.getAllByRole("option")).toHaveLength(2);
+      await user.click(screen.getByRole("option", { name: "workspace.axisTypes.log" }));
+      expect(form.getValues("config.xAxisType")).toBe("log");
+      expect(screen.queryByText("workspace.shelves.readingAxisHelp")).toBeNull();
+      await user.click(picker);
+      await user.click(screen.getByRole("option", { name: "workspace.axisTypes.automatic" }));
+      expect(form.getValues("config.xAxisType")).toBe("linear");
+    },
+  );
+
+  it("keeps all four choices when an ordinary series is present", async () => {
+    const user = userEvent.setup();
+    const values = defaults({ config: {} });
+    values.dataConfig.dataSources.push(timed);
+    renderWithForm<ChartFormValues>((form) => <XAxisShelf form={form} columns={columns} />, {
+      useFormProps: { defaultValues: values },
+    });
+    expect(screen.getByText("workspace.shelves.mixedReadingAxisHelp")).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "workspace.shelves.axisType" })).toHaveTextContent(
+      "workspace.axisTypes.linear",
+    );
+    await user.click(screen.getByRole("combobox", { name: "workspace.shelves.axisType" }));
+    expect(screen.getAllByRole("option")).toHaveLength(4);
+  });
+});
