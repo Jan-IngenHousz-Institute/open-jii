@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight, MessageCircleMore } from "lucide-react-native";
 import React, { memo } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import {
   answersTextStyle,
   STATUS_ICON,
@@ -12,7 +12,8 @@ import { useTranslation } from "~/shared/i18n";
 import { AnswerData } from "~/shared/measurements/convert-cycle-answers-to-array";
 import { formatTimeAgo } from "~/shared/time/format-time-ago";
 import { cn } from "~/shared/ui/cn";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface MeasurementRunItemProps {
   /** Run row id (`run:<dayKey>:<runId>`, see groupMeasurementsByRun), passed back by the toggle. */
@@ -48,7 +49,7 @@ export const MeasurementRunItem = memo(function MeasurementRunItem({
   expanded,
   onToggle,
 }: MeasurementRunItemProps) {
-  const { colors } = useTheme();
+  const colors = useThemeColors();
   const { t } = useTranslation(["common", "recentMeasurements"]);
   const hasAnswers = questions && questions.length > 0;
   const answersText = hasAnswers ? questions.map((q) => q.question_answer).join(" | ") : null;
@@ -57,10 +58,10 @@ export const MeasurementRunItem = memo(function MeasurementRunItem({
   return (
     <Pressable
       className={cn(
-        "border-divider flex-row items-start border-t py-3 pl-1 pr-4",
+        "border-border flex-row items-start border-t py-3 pl-1 pr-4",
         // An open run is tinted so the header plus its children read as one
         // block rather than as more measurement rows.
-        expanded ? "bg-jii-mint" : "bg-card",
+        expanded ? "bg-secondary" : "bg-card",
       )}
       onPress={() => onToggle(id)}
       accessibilityRole="button"
@@ -82,7 +83,7 @@ export const MeasurementRunItem = memo(function MeasurementRunItem({
       }
     >
       <View className="w-7 items-center pt-0.5">
-        <Chevron size={18} color={colors.inactive} />
+        <Chevron size={18} color={colors.mutedForeground} />
       </View>
 
       <View className="flex-1">
@@ -90,7 +91,7 @@ export const MeasurementRunItem = memo(function MeasurementRunItem({
         <Text
           className={cn(
             answersTextStyle({ state: hasAnswers }),
-            hasAnswers ? "text-on-surface" : "text-muted-body",
+            hasAnswers ? "text-foreground" : "text-muted-foreground",
           )}
           numberOfLines={1}
         >
@@ -100,21 +101,21 @@ export const MeasurementRunItem = memo(function MeasurementRunItem({
         {/* Bottom row: experiment name + run size on the left, time + status right */}
         <View className="flex-row items-center justify-between">
           <View className="mr-2 flex-1 flex-row items-center gap-1">
-            <Text className="text-muted-body shrink text-sm font-normal" numberOfLines={1}>
+            <Text className="text-muted-foreground shrink text-sm font-normal" numberOfLines={1}>
               {experimentName}
             </Text>
-            {hasComment && <MessageCircleMore size={14} color={colors.inactive} />}
+            {hasComment && <MessageCircleMore size={14} color={colors.mutedForeground} />}
           </View>
 
           <View className="flex-row items-center gap-1.5">
             {/* Inverse of the row tint, so the pill stays visible collapsed or
                 expanded, in either scheme. */}
-            <View className={cn("rounded-full px-2 py-0.5", expanded ? "bg-card" : "bg-surface")}>
-              <Text className="text-muted-body text-[11px] font-bold">
+            <View className={cn("rounded-full px-2 py-0.5", expanded ? "bg-card" : "bg-muted")}>
+              <Text className="text-muted-foreground text-[11px] font-bold">
                 {t("recentMeasurements:list.runMeasurementCount", { count })}
               </Text>
             </View>
-            <Text className="text-muted-body shrink-0 text-sm" numberOfLines={1}>
+            <Text className="text-muted-foreground shrink-0 text-sm" numberOfLines={1}>
               {formatTimeAgo(timestamp)}
             </Text>
             {STATUS_ICON[status](colors)}

@@ -88,9 +88,6 @@ vi.mock("~/shared/location/measurement-location", () => ({
 }));
 vi.mock("./experiment-card", () => ({ ExperimentCard: () => <View testID="experiment-card" /> }));
 vi.mock("./offline-mode-indicator", () => ({ OfflineModeIndicator: () => null }));
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ brand: "#005e5e", inactive: "#777777", onSurface: "#121212" }),
-}));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string) =>

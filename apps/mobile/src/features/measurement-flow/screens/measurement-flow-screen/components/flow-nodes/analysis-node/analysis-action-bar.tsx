@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
 const SCROLL_THRESHOLD = 100;
 
@@ -43,7 +43,7 @@ export function AnalysisActionBar({
   onRetry,
   onUpload,
 }: AnalysisActionBarProps) {
-  const { colors } = useTheme();
+  const colors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
 
   return (
@@ -55,10 +55,10 @@ export function AnalysisActionBar({
           activeOpacity={0.8}
           className="absolute -top-20 right-0 h-14 w-14 items-center justify-center rounded-full shadow-md"
           style={{
-            backgroundColor: `${colors.surface}CC`,
+            backgroundColor: `${colors.muted}CC`,
           }}
         >
-          <ChevronUp size={20} color={`${colors.onSurface}CC`} />
+          <ChevronUp size={20} color={`${colors.foreground}CC`} />
         </TouchableOpacity>
       )}
       <View className="flex-row gap-4">

@@ -1,6 +1,8 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { Avatar } from "~/shared/ui/Avatar";
+import { Text } from "~/shared/ui/text";
 
 interface ProfileIdentityProps {
   name?: string;
@@ -23,17 +25,17 @@ export function ProfileIdentity({ name, email, imageUri }: ProfileIdentityProps)
         uri={imageUri}
         initials={initialsFrom(name)}
         size={80}
-        backgroundClassName="bg-jii-mint"
-        textClassName="text-jii-darker-green"
+        backgroundClassName="bg-secondary"
+        textClassName="text-secondary-foreground"
       />
       <Text
-        className="text-on-surface mb-1 mt-3"
-        style={{ fontFamily: "Poppins-Bold", fontSize: 18 }}
+        className="text-foreground mb-1 mt-3"
+        style={{ fontFamily: themeFonts.bold, fontSize: 18 }}
         numberOfLines={1}
       >
         {name}
       </Text>
-      <Text className="text-muted-body text-[13px]" numberOfLines={1}>
+      <Text className="text-muted-foreground text-[13px]" numberOfLines={1}>
         {email}
       </Text>
     </View>

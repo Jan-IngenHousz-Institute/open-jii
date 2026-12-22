@@ -1,6 +1,6 @@
 import { CircleAlert, Repeat2, Search, X, Bookmark, ScanQrCode } from "lucide-react-native";
 import React, { useState } from "react";
-import { View, Text, ScrollView, TouchableOpacity, Keyboard } from "react-native";
+import { View, ScrollView, TouchableOpacity, Keyboard } from "react-native";
 import { advanceWithAnswer } from "~/features/measurement-flow/services/flow-actions";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
@@ -10,6 +10,7 @@ import { Checkbox } from "~/shared/ui/Checkbox";
 import { Input } from "~/shared/ui/Input";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { QRScannerModal } from "~/shared/ui/qr-scanner/qr-scanner-modal";
+import { Text } from "~/shared/ui/text";
 
 import { AutoProceededSummary } from "./auto-proceeded-summary";
 import { MultipleChoiceQuestion } from "./question-types/multiple-choice-question";
@@ -151,7 +152,7 @@ export function QuestionNode({ node }: QuestionNodeProps) {
               value={isRememberAnswerEnabled(node.id)}
               text={t("measurementFlow:questionNode.rememberAnswer")}
               textSize="sm"
-              icon={<Bookmark size={16} color={themeColors.onSurface} />}
+              icon={<Bookmark size={16} color={themeColors.foreground} />}
               onChange={(enabled) => {
                 setRememberAnswer(node.id, enabled);
                 if (enabled) {
@@ -163,7 +164,7 @@ export function QuestionNode({ node }: QuestionNodeProps) {
               value={isAutoincrementEnabled(node.id)}
               text={t("measurementFlow:questionNode.autoProceed")}
               textSize="sm"
-              icon={<Repeat2 size={16} color={themeColors.onSurface} />}
+              icon={<Repeat2 size={16} color={themeColors.foreground} />}
               onChange={(enabled) => {
                 setAutoincrement(node.id, enabled);
                 if (enabled) {
@@ -177,7 +178,7 @@ export function QuestionNode({ node }: QuestionNodeProps) {
             value={isRememberAnswerEnabled(node.id)}
             text={t("measurementFlow:questionNode.rememberAnswer")}
             textSize="sm"
-            icon={<Bookmark size={16} color={themeColors.onSurface} />}
+            icon={<Bookmark size={16} color={themeColors.foreground} />}
             onChange={(enabled) => setRememberAnswer(node.id, enabled)}
           />
         )}
@@ -188,21 +189,18 @@ export function QuestionNode({ node }: QuestionNodeProps) {
           value={searchTerm}
           onChangeText={setSearchTerm}
           placeholder={t("measurementFlow:questionNode.searchPlaceholder")}
-          leftIcon={<Search size={18} color={themeColors.inactive} />}
+          leftIcon={<Search size={18} color={themeColors.mutedForeground} />}
           rightElement={
             searchTerm.length > 0 ? (
               <TouchableOpacity
-                className="bg-gray-background mr-2 rounded-md p-1"
+                className="bg-muted mr-2 rounded-md p-1"
                 onPress={() => setSearchTerm("")}
               >
-                <X size={20} color={themeColors.onSurface} />
+                <X size={20} color={themeColors.foreground} />
               </TouchableOpacity>
             ) : (
-              <TouchableOpacity
-                className="bg-gray-background mr-2 rounded-md p-1"
-                onPress={openQrScanner}
-              >
-                <ScanQrCode size={20} color={themeColors.onSurface} />
+              <TouchableOpacity className="bg-muted mr-2 rounded-md p-1" onPress={openQrScanner}>
+                <ScanQrCode size={20} color={themeColors.foreground} />
               </TouchableOpacity>
             )
           }
@@ -218,7 +216,7 @@ export function QuestionNode({ node }: QuestionNodeProps) {
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
-          <CircleAlert size={16} color="hsl(0, 84%, 60%)" style={{ marginTop: 1 }} />
+          <CircleAlert size={16} color={themeColors.destructive} style={{ marginTop: 1 }} />
           <Text className="text-destructive flex-1 text-sm">
             {t("measurementFlow:questionNode.qrNotMatch", { data: qrMismatch })}
           </Text>
@@ -227,7 +225,7 @@ export function QuestionNode({ node }: QuestionNodeProps) {
             hitSlop={8}
             accessibilityLabel={t("measurementFlow:questionNode.qrDismissLabel")}
           >
-            <X size={16} color={themeColors.inactive} />
+            <X size={16} color={themeColors.mutedForeground} />
           </TouchableOpacity>
         </View>
       )}

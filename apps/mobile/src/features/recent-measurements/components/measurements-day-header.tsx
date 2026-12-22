@@ -1,7 +1,8 @@
 import React, { memo } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import type { MeasurementDaySection } from "~/features/recent-measurements/utils/group-measurements-by-day";
 import { useTranslation } from "~/shared/i18n";
+import { Text } from "~/shared/ui/text";
 
 interface Props {
   section: MeasurementDaySection;
@@ -18,7 +19,7 @@ export const MeasurementsDayHeader = memo(function MeasurementsDayHeader({ secti
   return (
     <View className="bg-background px-4 pb-1.5 pt-3">
       <Text
-        className="text-muted-body text-[12px] font-bold uppercase"
+        className="text-muted-foreground text-[12px] font-bold uppercase"
         style={{ letterSpacing: 0.6 }}
       >
         {t(i18nKey, { date: section.dateLabel })}

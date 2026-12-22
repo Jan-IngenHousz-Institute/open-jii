@@ -1,10 +1,11 @@
 import React, { useEffect, useRef } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useDeviceSheetStore } from "~/features/connection/stores/use-device-sheet-store";
 import { BackButton } from "~/features/measurement-flow/screens/measurement-flow-screen/components/back-button";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
+import { Text } from "~/shared/ui/text";
 
 export function NoDeviceState() {
   const { t } = useTranslation("measurementFlow");

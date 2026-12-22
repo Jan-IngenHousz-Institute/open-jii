@@ -1,6 +1,6 @@
 import { BottomSheetBackdrop, BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet";
 import React, { forwardRef, useCallback, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   JOIN_MESSAGE_MAX_LENGTH,
@@ -8,10 +8,12 @@ import {
 } from "~/features/organizations/domain/join-message";
 import { useRequestJoinOrganization } from "~/features/organizations/hooks/use-request-join-organization";
 import { useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { Button } from "~/shared/ui/Button";
 import { Input } from "~/shared/ui/Input";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface JoinRequestSheetProps {
   organizationId: string;
@@ -61,17 +63,17 @@ export const JoinRequestSheet = forwardRef<BottomSheetModal, JoinRequestSheetPro
         ref={ref}
         enableDynamicSizing
         backdropComponent={renderBackdrop}
-        handleIndicatorStyle={{ backgroundColor: themeColors.inactive }}
+        handleIndicatorStyle={{ backgroundColor: themeColors.mutedForeground }}
         backgroundStyle={{ backgroundColor: themeColors.card }}
         stackBehavior="push"
         keyboardBehavior="interactive"
         android_keyboardInputMode="adjustResize"
       >
         <BottomSheetView className="bg-card px-4" style={{ paddingBottom: insets.bottom + 16 }}>
-          <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 17 }}>
+          <Text className="text-foreground" style={{ fontFamily: themeFonts.bold, fontSize: 17 }}>
             {t("organizations:join.sheetTitle", { name: organizationName })}
           </Text>
-          <Text className="text-muted-body mt-1 text-[12.5px]">
+          <Text className="text-muted-foreground mt-1 text-[12.5px]">
             {t("organizations:join.sheetHint")}
           </Text>
 
@@ -90,7 +92,7 @@ export const JoinRequestSheet = forwardRef<BottomSheetModal, JoinRequestSheetPro
               containerStyle={{ marginBottom: 0 }}
               style={{ height: 88 }}
             />
-            <Text className="text-muted-body mt-1 text-right text-[11px]">
+            <Text className="text-muted-foreground mt-1 text-right text-[11px]">
               {t("organizations:join.messageCounter", {
                 n: message.length,
                 max: JOIN_MESSAGE_MAX_LENGTH,
@@ -107,7 +109,7 @@ export const JoinRequestSheet = forwardRef<BottomSheetModal, JoinRequestSheetPro
               size="lg"
             />
             {isOffline ? (
-              <Text className="text-muted-body text-center text-[12px]">
+              <Text className="text-muted-foreground text-center text-[12px]">
                 {t("organizations:join.offlineHint")}
               </Text>
             ) : null}

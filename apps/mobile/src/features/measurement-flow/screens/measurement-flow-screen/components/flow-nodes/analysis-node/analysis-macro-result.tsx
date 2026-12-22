@@ -1,12 +1,11 @@
-import { clsx } from "clsx";
 import React from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
 import { useMacroOutputs } from "~/features/measurement-flow/hooks/use-macro-outputs";
 import { useTranslation } from "~/shared/i18n";
 import type { ResolvedMacro } from "~/shared/measurements/flow-node";
 import type { MacroOutput } from "~/shared/measurements/macro-output";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
 import { MeasurementResult } from "~/shared/ui/measurement/measurement-result";
+import { Text } from "~/shared/ui/text";
 
 interface AnalysisMacroResultProps {
   macro: ResolvedMacro | undefined;
@@ -32,7 +31,6 @@ export function AnalysisMacroResult({
   onProcessed,
   onCommentPress,
 }: AnalysisMacroResultProps) {
-  const { classes } = useTheme();
   const { t } = useTranslation("measurementFlow");
   // code is undefined only while the resume gate is still re-hydrating.
   const runnableMacro = macro?.code !== undefined ? { ...macro, code: macro.code } : undefined;
@@ -51,10 +49,10 @@ export function AnalysisMacroResult({
   if (!scanResult) {
     return (
       <View className="items-center py-8">
-        <Text className={clsx("mb-4 text-center text-lg font-semibold", classes.text)}>
+        <Text className="text-foreground mb-4 text-center text-lg font-semibold">
           {t("measurementFlow:analysis.macroResult.noDataTitle")}
         </Text>
-        <Text className={clsx("mb-6 text-center", classes.textSecondary)}>
+        <Text className="text-muted-foreground mb-6 text-center">
           {t("measurementFlow:analysis.macroResult.noDataMessage")}
         </Text>
       </View>
@@ -64,7 +62,7 @@ export function AnalysisMacroResult({
   if (isLoading) {
     return (
       <View className="items-center py-8">
-        <Text className={clsx("mb-4 text-center text-lg font-semibold", classes.text)}>
+        <Text className="text-foreground mb-4 text-center text-lg font-semibold">
           {t("measurementFlow:analysis.macroResult.loadingMacro")}
         </Text>
       </View>
@@ -74,10 +72,10 @@ export function AnalysisMacroResult({
   if (!macro) {
     return (
       <View className="items-center py-8">
-        <Text className={clsx("mb-4 text-center text-lg font-semibold", classes.text)}>
+        <Text className="text-foreground mb-4 text-center text-lg font-semibold">
           {t("measurementFlow:analysis.macroResult.macroNotFound")}
         </Text>
-        <Text className={clsx("mb-6 text-center", classes.textSecondary)}>
+        <Text className="text-muted-foreground mb-6 text-center">
           {t("measurementFlow:analysis.macroResult.macroIdLabel", { macroId })}
         </Text>
       </View>

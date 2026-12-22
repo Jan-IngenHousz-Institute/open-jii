@@ -1,6 +1,7 @@
 import * as React from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { createLogger } from "~/shared/observability/logger";
+import { Text } from "~/shared/ui/text";
 
 const log = createLogger("error-boundary");
 
@@ -45,7 +46,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
             them only in development; the full stack is always logged via
             componentDidCatch regardless. */}
         {__DEV__ ? (
-          <ScrollView className="bg-surface mb-4 max-h-96 rounded-lg p-3">
+          <ScrollView className="bg-muted mb-4 max-h-96 rounded-lg p-3">
             <Text className="text-onSurface text-xs" selectable>
               {error.stack}
             </Text>

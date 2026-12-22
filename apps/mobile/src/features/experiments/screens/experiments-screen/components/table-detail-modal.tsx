@@ -1,11 +1,12 @@
 import React from "react";
-import { Modal, ScrollView, Text, View } from "react-native";
+import { Modal, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ParsedTableData } from "~/features/experiments/utils/parse-experiment-data";
 import { useTranslation } from "~/shared/i18n";
 import { Chart } from "~/shared/ui/measurement/chart";
 import { KeyValue } from "~/shared/ui/measurement/key-value";
 import { MeasurementHeader } from "~/shared/ui/measurement/measurement-header";
+import { Text } from "~/shared/ui/text";
 
 interface TableDetailModalProps {
   visible: boolean;
@@ -98,7 +99,7 @@ export function TableDetailModal({ visible, table, onClose }: TableDetailModalPr
           contentContainerStyle={{ paddingBottom: 20 }}
         >
           <View className="p-4">
-            <Text className="text-on-surface mb-4 text-center text-base font-semibold">
+            <Text className="text-foreground mb-4 text-center text-base font-semibold">
               {t("experiments:tableDetail.summary", {
                 rowCount: table.totalRows,
                 columnCount: table.columns.length,
@@ -107,7 +108,7 @@ export function TableDetailModal({ visible, table, onClose }: TableDetailModalPr
 
             {table.rows.map((row, rowIndex) => (
               <View key={rowIndex} className="mb-6">
-                <Text className="text-on-surface mb-3 text-lg font-bold">
+                <Text className="text-foreground mb-3 text-lg font-bold">
                   {t("experiments:tableDetail.row", { index: rowIndex + 1 })}
                 </Text>
                 <View className="gap-2">

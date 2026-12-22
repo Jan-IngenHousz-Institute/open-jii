@@ -4,13 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ScanningState } from "./scanning-state";
 
-vi.mock("~/shared/ui/hooks/use-theme", () => ({
-  useTheme: () => ({
-    classes: { text: "", textMuted: "" },
-    colors: { brand: "#000" },
-  }),
-}));
-
 const translate = vi.hoisted(() => vi.fn((key: string) => key));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({ t: translate }),

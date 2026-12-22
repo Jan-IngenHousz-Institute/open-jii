@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { Flag, MessageCircleMore } from "lucide-react-native";
 import React, { useRef, useState } from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import { TouchableOpacity, View } from "react-native";
 import { useSession } from "~/features/auth/hooks/use-session";
 import { useExperiments } from "~/features/experiments/hooks/use-experiments";
 import { resolveExperimentName } from "~/features/measurement-flow/domain/experiment-name";
@@ -15,9 +15,10 @@ import { FLAG_TYPE_LABELS } from "~/shared/measurements/measurement-annotations"
 import { createLogger } from "~/shared/observability/logger";
 import { getSyncedLocalISO, getSyncedUtcISO, getTimeSyncState } from "~/shared/time/time-sync";
 import { Button } from "~/shared/ui/Button";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { CommentModal } from "~/shared/ui/measurement/comment-modal";
 import { FlagTypeModal } from "~/shared/ui/measurement/flag-type-modal";
+import { Text } from "~/shared/ui/text";
 
 import type { ExperimentAnnotationFlagType } from "@repo/api/domains/experiment/data-annotations/experiment-data-annotations.schema";
 
@@ -37,7 +38,7 @@ export function QuestionsOnlySubmitNode() {
     navigateToQuestionFromOverview,
   } = useMeasurementFlowStore();
   const finishAndExit = useFinishFlow();
-  const { classes, colors } = useTheme();
+  const colors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
   const { experiments } = useExperiments();
   const { session } = useSession();
@@ -135,9 +136,14 @@ export function QuestionsOnlySubmitNode() {
         >
           <MessageCircleMore
             size={18}
-            color={trimmedComment ? colors.onSurface : colors.inactive}
+            color={trimmedComment ? colors.foreground : colors.mutedForeground}
           />
-          <Text className={clsx("text-sm", trimmedComment ? classes.text : classes.textMuted)}>
+          <Text
+            className={clsx(
+              "text-sm",
+              trimmedComment ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
             {trimmedComment
               ? t("measurementFlow:questionsSubmit.editComment")
               : t("measurementFlow:questionsSubmit.addComment")}
@@ -149,8 +155,8 @@ export function QuestionsOnlySubmitNode() {
           className="flex-row items-center gap-1.5 py-1"
           activeOpacity={0.7}
         >
-          <Flag size={18} color={flagType ? colors.semantic.error : colors.inactive} />
-          <Text className={clsx("text-sm", flagType ? classes.text : classes.textMuted)}>
+          <Flag size={18} color={flagType ? colors.destructive : colors.mutedForeground} />
+          <Text className={clsx("text-sm", flagType ? "text-foreground" : "text-muted-foreground")}>
             {flagType ? FLAG_TYPE_LABELS[flagType] : t("measurementFlow:questionsSubmit.flag")}
           </Text>
         </TouchableOpacity>

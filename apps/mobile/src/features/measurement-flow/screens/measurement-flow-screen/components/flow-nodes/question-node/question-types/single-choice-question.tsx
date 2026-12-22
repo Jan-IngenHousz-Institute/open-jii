@@ -1,9 +1,9 @@
 import { clsx } from "clsx";
 import React from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, TouchableOpacity } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { QuestionContent } from "~/shared/measurements/flow-node";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { Text } from "~/shared/ui/text";
 
 export interface SingleChoiceQuestionProps {
   content: QuestionContent;
@@ -16,7 +16,6 @@ export function SingleChoiceQuestion({
   selectedValue,
   onSelect,
 }: SingleChoiceQuestionProps) {
-  const { classes } = useTheme();
   const { t } = useTranslation("measurementFlow");
   const handleOptionSelect = (value: string) => {
     onSelect(value);
@@ -30,10 +29,7 @@ export function SingleChoiceQuestion({
             key={index}
             className={clsx(
               "flex-row items-center rounded-lg border p-3",
-              classes.border,
-              selectedValue === option
-                ? clsx("border-blue-500 bg-blue-50 dark:bg-blue-900/20", classes.card)
-                : classes.card,
+              selectedValue === option ? "border-primary bg-primary/10" : "border-border bg-card",
             )}
             onPress={() => handleOptionSelect(option)}
             activeOpacity={0.7}
@@ -41,17 +37,17 @@ export function SingleChoiceQuestion({
             <View
               className={clsx(
                 "mr-3 h-5 w-5 items-center justify-center rounded-full border-2",
-                selectedValue === option
-                  ? "border-blue-500 bg-blue-500"
-                  : "border-gray-300 dark:border-gray-600",
+                selectedValue === option ? "border-primary bg-primary" : "border-input",
               )}
             >
-              {selectedValue === option && <View className="h-2 w-2 rounded-full bg-white" />}
+              {selectedValue === option && (
+                <View className="bg-primary-foreground h-2 w-2 rounded-full" />
+              )}
             </View>
             <Text
               className={clsx(
                 "flex-1 text-base",
-                selectedValue === option ? classes.text : classes.textSecondary,
+                selectedValue === option ? "text-foreground" : "text-muted-foreground",
               )}
             >
               {option}

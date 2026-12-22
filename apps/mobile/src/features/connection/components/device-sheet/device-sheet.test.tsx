@@ -24,9 +24,6 @@ vi.mock("react-native-safe-area-context", () => ({
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-vi.mock("~/shared/ui/hooks/use-theme", () => ({
-  useTheme: () => ({ colors: { inactive: "#999", card: "#fff", onSurface: "#000" } }),
-}));
 vi.mock("~/shared/ui/hooks/use-bottom-sheet-controller", () => ({
   useBottomSheetController: () => ({ sheetRef: { current: null }, renderBackdrop: () => null }),
 }));

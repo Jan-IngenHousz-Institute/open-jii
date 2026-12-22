@@ -1,10 +1,12 @@
 import { cva } from "class-variance-authority";
-import { Text, TouchableOpacity, ActivityIndicator, View } from "react-native";
+import { TouchableOpacity, ActivityIndicator, View } from "react-native";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 const bigActionButton = cva("mt-6 w-full items-center justify-center rounded-full py-6 shadow-lg", {
   variants: {
     disabled: {
-      true: "bg-inactive",
+      true: "bg-muted",
       false: "bg-primary active:opacity-80",
     },
   },
@@ -20,6 +22,7 @@ const buttonText = cva("text-2xl font-bold", {
 });
 
 export function BigActionButton({ onPress, text, disabled = false, loading = false }) {
+  const colors = useThemeColors();
   const isDisabled = disabled || loading;
 
   return (
@@ -30,7 +33,7 @@ export function BigActionButton({ onPress, text, disabled = false, loading = fal
     >
       <View style={{ height: 30 }} className="items-center justify-center">
         {loading ? (
-          <ActivityIndicator size="small" color="#ffffff" />
+          <ActivityIndicator size="small" color={colors.mutedForeground} />
         ) : (
           <Text className={buttonText({ disabled: isDisabled })}>{text}</Text>
         )}

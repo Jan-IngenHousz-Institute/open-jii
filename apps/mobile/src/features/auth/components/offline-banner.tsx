@@ -1,10 +1,11 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import React from "react";
-import { Linking, Text, View } from "react-native";
+import { Linking, View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { useEnvVar } from "~/shared/stores/environment-store";
 import { Button } from "~/shared/ui/Button";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface OfflineBannerProps {
   online: boolean | undefined;
@@ -13,7 +14,7 @@ interface OfflineBannerProps {
 }
 
 export function OfflineBanner({ online, checking, onRetry }: OfflineBannerProps) {
-  const { warningFg } = useThemeColors();
+  const { statusStaleForeground } = useThemeColors();
   const { t } = useTranslation();
   const statusUri = useEnvVar("STATUS_URI");
   if (online !== false) return null;
@@ -21,23 +22,20 @@ export function OfflineBanner({ online, checking, onRetry }: OfflineBannerProps)
   const openStatusPage = () => void Linking.openURL(statusUri);
 
   return (
-    <View className="bg-warning/10 mb-6 w-full gap-3 rounded-lg p-4">
+    <View className="bg-status-stale mb-6 w-full gap-3 rounded-lg p-4">
       <View className="flex-row items-start gap-3" accessibilityLiveRegion="polite">
-        <MaterialIcons name="wifi-off" size={24} color={warningFg} />
-        <Text className="flex-1 text-base text-amber-800 dark:text-amber-200">
+        <MaterialIcons name="wifi-off" size={24} color={statusStaleForeground} />
+        <Text className="text-status-stale-foreground flex-1 text-base">
           {t("serverUnreachable")}
         </Text>
       </View>
       {checking && (
-        <Text
-          className="text-sm text-amber-800 dark:text-amber-200"
-          accessibilityLiveRegion="polite"
-        >
+        <Text className="text-status-stale-foreground text-sm" accessibilityLiveRegion="polite">
           {t("checkingConnection")}
         </Text>
       )}
       <Text
-        className="text-sm text-amber-800 underline dark:text-amber-200"
+        className="text-status-stale-foreground text-sm underline"
         onPress={openStatusPage}
         accessibilityRole="link"
       >

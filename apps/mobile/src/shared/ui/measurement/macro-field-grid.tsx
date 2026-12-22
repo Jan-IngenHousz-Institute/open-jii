@@ -1,7 +1,8 @@
 import { ChevronDown, ChevronRight } from "lucide-react-native";
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface MacroFieldGridProps {
   fields: { name: string; value?: string }[];
@@ -26,7 +27,7 @@ export function MacroFieldGrid({ fields, muted = false }: MacroFieldGridProps) {
           </Text>
           <Text
             className={
-              muted ? "text-muted-foreground text-sm" : "text-on-surface text-[15px] font-semibold"
+              muted ? "text-muted-foreground text-sm" : "text-foreground text-[15px] font-semibold"
             }
             numberOfLines={2}
           >
@@ -58,7 +59,7 @@ export function MacroFieldDisclosure({ label, children }: MacroFieldDisclosurePr
         accessibilityState={{ expanded: open }}
         accessibilityLabel={label}
       >
-        <Chevron size={16} color={colors.inactive} />
+        <Chevron size={16} color={colors.mutedForeground} />
         <Text className="text-muted-foreground text-sm font-semibold">{label}</Text>
       </Pressable>
       {open && <View className="px-3 pb-3">{children}</View>}

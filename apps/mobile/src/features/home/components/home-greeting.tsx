@@ -1,9 +1,11 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useSession } from "~/features/auth/hooks/use-session";
 import { useGreeting } from "~/features/home/hooks/use-greeting";
 import { useGetUserProfile } from "~/features/profile/hooks/use-get-user-profile";
 import { useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
+import { Text } from "~/shared/ui/text";
 
 export function HomeGreeting() {
   const { t } = useTranslation("home");
@@ -22,12 +24,12 @@ export function HomeGreeting() {
   return (
     <View className="pb-3 pt-1">
       <Text
-        className="text-on-surface"
-        style={{ fontFamily: "Poppins-Bold", fontSize: 28, lineHeight: 34 }}
+        className="text-foreground"
+        style={{ fontFamily: themeFonts.bold, fontSize: 28, lineHeight: 34 }}
       >
         {t("greeting.addressee", { greeting, name: firstName })}
       </Text>
-      <Text className="text-muted-body mt-1 text-[14px]">{weekdayAndDate}</Text>
+      <Text className="text-muted-foreground mt-1 text-[14px]">{weekdayAndDate}</Text>
     </View>
   );
 }
