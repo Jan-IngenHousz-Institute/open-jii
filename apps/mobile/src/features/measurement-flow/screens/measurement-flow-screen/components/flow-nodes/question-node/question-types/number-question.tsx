@@ -17,7 +17,9 @@ export function NumberQuestion({ content, value, onChange }: NumberQuestionProps
   const { t } = useTranslation("measurementFlow");
 
   const handleTextChange = (text: string) => {
-    const numericValue = text.replace(/[^0-9.-]/g, "");
+    // Some keyboards type a comma as the decimal sign.
+    const withPoint = text.includes(".") ? text : text.replace(",", ".");
+    const numericValue = withPoint.replace(/[^0-9.-]/g, "");
     onChange(numericValue);
   };
 
