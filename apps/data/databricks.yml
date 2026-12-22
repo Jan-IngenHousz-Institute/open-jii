@@ -191,7 +191,7 @@ targets:
       env_upper: PROD
       workspace_id: "3969991335717520"
       pipeline_environment: PROD
-      centrum_shuffle_partitions: "12"
+      centrum_shuffle_partitions: "8"
       macro_worker_node_type: m5a.xlarge
       macro_shuffle_partitions: "4"
       reload_worker_node_type: r6id.4xlarge
