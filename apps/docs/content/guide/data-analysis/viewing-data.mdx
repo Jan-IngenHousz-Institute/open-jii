@@ -574,7 +574,10 @@ can leave X empty when every series is a timed list.
 With only timed lists, **Automatic** shows UTC dates if every time falls
 between the start of 2000 and the end of 9999 in Unix milliseconds. The same
 rule applies when ordinary series use a date or timestamp column for X.
-Hover over a reading to see its UTC time to the millisecond.
+Hover over a reading to see its UTC time to the millisecond. If X contains
+Unix milliseconds as numbers, choose **Date** to show both series in UTC.
+With a row index, a category or a different number scale on X, the other
+series do not line up with the readings. Choose a timestamp column for X.
 
 If any time falls outside that range, the axis shows numbers. A time of
 `250` means 250 on that axis. The chart never adds it to the row's time.
@@ -583,10 +586,11 @@ Hover over a timestamp to see its UTC time.
 
 Chart and dashboard filters select rows first. The chart then expands the
 lists in those rows and skips readings with no time. A burst of 45 readings
-with times counts as 45 rows toward the read limit. If the chart reaches the
-limit, a notice shows how many rows the chart received and names any series
-missing from those rows. A series may fall beyond the limit or have no readings
-that match the filters.
+with times counts as 45 rows toward the read limit. At the limit, the chart
+keeps the newest readings across all series. A notice shows how many rows
+the chart received, the time range they cover and any missing series. If
+ordinary rows have no date or timestamp column on X, the range covers only
+the readings. Filter by time to see earlier readings.
 
 Timed lists use raw readings. To aggregate readings or group them into time
 buckets, remove the timed lists first. For long lists, the chart draws fewer

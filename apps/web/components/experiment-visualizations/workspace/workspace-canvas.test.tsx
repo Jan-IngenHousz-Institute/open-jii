@@ -85,7 +85,7 @@ describe("WorkspaceCanvas", () => {
       columns: ["burst"],
       includeRows: false,
     });
-    expect(screen.getByText("charts.truncated")).toBeInTheDocument();
+    expect(screen.getByText("charts.newestWindow")).toBeInTheDocument();
   });
 
   it("warns when the preview hits the limit before a timed series appears", async () => {
@@ -114,7 +114,7 @@ describe("WorkspaceCanvas", () => {
         })}
       />,
     );
-    expect(await screen.findByText(/charts.truncated.*charts.missingSeries/)).toBeInTheDocument();
+    expect(await screen.findByText(/charts.newestRows.*charts.missingSeries/)).toBeInTheDocument();
   });
 
   it("shows the no-table placeholder when no tableName is selected", () => {

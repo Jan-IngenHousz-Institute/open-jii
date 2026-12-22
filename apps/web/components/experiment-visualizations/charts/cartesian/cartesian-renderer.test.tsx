@@ -1034,6 +1034,79 @@ describe("resolved reading scale", () => {
     __openjii_reading_value: time % 17,
   });
 
+  it.each([
+    ["", undefined, "linear", true],
+    ["STRING", "Site 12", "category", true],
+    ["DOUBLE", 25, "linear", true],
+    ["DOUBLE", String(start), "linear", false],
+    ["DOUBLE", String(start), "date", false],
+  ] as const)(
+    "checks ordinary %s X (%s) beside Unix times on %s",
+    async (type, time, xAxisType, warn) => {
+      server.mount(contract.experiments.getExperimentTableColumns, {
+        body: { columns: [{ name: "time", type_name: type, type_text: type }] },
+      });
+      const viz = buildViz({ config: { xAxisType } });
+      if (!type) viz.dataConfig.dataSources.shift();
+      viz.dataConfig.dataSources.push(timed);
+      render(
+        <CartesianRenderer
+          visualization={viz}
+          experimentId="exp-1"
+          defaultTraceType="line"
+          data={[{ __openjii_reading_series: "", time, load: 5 }, point(start)]}
+        />,
+      );
+      await waitFor(() => expect(screen.queryByText("errors.loadingData")).toBeNull());
+      expect(!!screen.queryByText("workspace.charts.readingNeedsTimestamp")).toBe(warn);
+      const expected = xAxisType === "date" ? new Date(start).toISOString() : start;
+      expect(renderedProps().data.map((s) => s.x)).toEqual([
+        [warn ? (time ?? 0) : expected],
+        [expected],
+      ]);
+    },
+  );
+
+  it("shows a read error for a backend that returned only unexpanded rows", () => {
+    const viz = buildViz({ dataConfig: { tableName: "readings", dataSources: [timed] } });
+    render(
+      <CartesianRenderer
+        visualization={viz}
+        experimentId="exp-1"
+        defaultTraceType="line"
+        data={[{ burst: [{ t: start, v: 5 }] }]}
+      />,
+    );
+    expect(screen.getByText("errors.failedToLoadData")).toBeVisible();
+  });
+
+  it("reduces interleaved lists in ascending order and keeps both ends of each", () => {
+    const viz = buildViz({
+      dataConfig: { tableName: "readings", dataSources: [timed, { ...timed, columnName: "ref" }] },
+    });
+    const rows = Array.from({ length: 10000 }, (_, i) => [
+      { ...point(start + i), __openjii_reading_series: "ref" },
+      point(start + i),
+    ]).flat();
+    render(
+      <CartesianRenderer
+        visualization={viz}
+        experimentId="exp-1"
+        defaultTraceType="line"
+        data={rows}
+      />,
+    );
+    expect(renderedProps().data).toHaveLength(2);
+    for (const { x } of renderedProps().data) {
+      expect(x.length).toBeLessThan(10000);
+      expect(x).toEqual([...x].sort());
+      expect([x[0], x.at(-1)]).toEqual([
+        new Date(start).toISOString(),
+        new Date(start + 9999).toISOString(),
+      ]);
+    }
+  });
+
   it("only converts vertical reference lines for a resolved reading date axis", () => {
     const vertical = { axis: "x", value: start, label: "Start" };
     const horizontal = { axis: "y", value: 9 };

@@ -107,7 +107,7 @@ export function transformCartesianData(
       timedListsOf(dataSources),
       chartConfig.xAxisType,
       xColumn,
-    ),
+    ).axis,
   } = options;
   const seriesData = (rows: Record<string, unknown>[], source: ExperimentDataSourceConfig) => {
     if (!hasTimedLists) return { rows, config: chartConfig };
@@ -135,7 +135,21 @@ export function transformCartesianData(
       config.error_x = { ...config.error_x, array: aligned(config.error_x.array) };
     if (config.error_y)
       config.error_y = { ...config.error_y, array: aligned(config.error_y.array) };
-    if (config.marker) config.marker = { ...config.marker, color: aligned(config.marker.color) };
+    const marker = config.marker;
+    if (marker) {
+      config.marker = {
+        ...marker,
+        color: aligned(marker.color),
+        size: aligned(marker.size),
+        opacity: aligned(marker.opacity),
+        symbol: aligned(marker.symbol),
+        line: marker.line && {
+          ...marker.line,
+          color: aligned(marker.line.color),
+          width: aligned(marker.line.width),
+        },
+      };
+    }
     return { rows: placed, config };
   };
   const seriesX = (rows: Record<string, unknown>[], source: ExperimentDataSourceConfig) => {

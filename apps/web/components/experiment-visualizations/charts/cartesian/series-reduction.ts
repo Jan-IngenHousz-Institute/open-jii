@@ -54,8 +54,8 @@ export function rangeEdgePosition(value: unknown): number {
     return Date.parse(`${value}T00:00:00Z`);
   }
   if (isZoneless) {
-    const utc = Date.parse(`${value.replace(" ", "T")}Z`);
-    if (Number.isFinite(utc)) return utc;
+    const padded = value.replace(/[ T](\d):/, "T0$1:");
+    return Date.parse(`${padded.replace(" ", "T")}Z`);
   }
   return Date.parse(value);
 }
