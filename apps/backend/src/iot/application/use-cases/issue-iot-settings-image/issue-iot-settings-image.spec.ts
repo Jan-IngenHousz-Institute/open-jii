@@ -14,6 +14,7 @@ import { ExperimentDeviceRepository } from "../../../core/repositories/experimen
 import { IotDeviceActionRepository } from "../../../core/repositories/iot-device-action.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { AmbyteSettingsImage } from "../../services/ambyte-settings-image";
+import { OnboardDeviceUseCase } from "../onboard-device/onboard-device";
 import { IssueIotSettingsImageUseCase } from "./issue-iot-settings-image";
 
 const ENDPOINT = "a1b2c3d4e5f6g7-ats.iot.eu-central-1.amazonaws.com";
@@ -200,6 +201,50 @@ describe("IssueIotSettingsImageUseCase", () => {
 
     assertFailure(result);
     expect(await credentialsWritesOf(device.id)).toEqual([]);
+  });
+
+  it("marks the device when onboarding fails after its certificate was rotated", async () => {
+    const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
+    const device = await createCertifiedAmbyte();
+    vi.spyOn(bindings, "addExperiments").mockResolvedValue(
+      failure(AppError.internal("The bindings could not be written")),
+    );
+
+    const result = await useCase.execute(device.id, body(experiment.id), userId);
+
+    assertFailure(result);
+    expect(setCertificateStatus).toHaveBeenCalledWith(OLD_CERTIFICATE_ID, "REVOKED");
+    const writes = await credentialsWritesOf(device.id);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({
+      outcome: "failed",
+      failure: { step: "issue", code: "SETTINGS_IMAGE_NOT_BUILT", values: {} },
+      written: { experimentId: experiment.id, certificateId: CERT.certificateId },
+    });
+    const marked = await actions.findCredentialsNotOnUnit([device.id]);
+    assertSuccess(marked);
+    expect(marked.value.has(device.id)).toBe(true);
+  });
+
+  it("keeps the reason code of an onboarding refusal that follows the rotation", async () => {
+    const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
+    const device = await createCertifiedAmbyte();
+    vi.spyOn(testApp.module.get(OnboardDeviceUseCase), "execute").mockResolvedValue(
+      failure(
+        AppError.reason("Archived meanwhile", "EXPERIMENT_ARCHIVED", { experimentName: "Canopy" }),
+      ),
+    );
+
+    const result = await useCase.execute(device.id, body(experiment.id), userId);
+
+    assertFailure(result);
+    expect(result.error.code).toBe("EXPERIMENT_ARCHIVED");
+    const [write] = await credentialsWritesOf(device.id);
+    expect(write.failure).toEqual({
+      step: "issue",
+      code: "EXPERIMENT_ARCHIVED",
+      values: { experimentName: "Canopy" },
+    });
   });
 
   it("rotates an Ambyte's certificate, revoking the old one at once", async () => {

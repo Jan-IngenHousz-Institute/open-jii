@@ -3,7 +3,6 @@ import { StatusCodes } from "http-status-codes";
 import { assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
 import { IotDeviceActionRepository } from "../../../core/repositories/iot-device-action.repository";
-import { StartDeviceCredentialsWriteUseCase } from "../start-device-credentials-write/start-device-credentials-write";
 import { FinishDeviceCredentialsWriteUseCase } from "./finish-device-credentials-write";
 
 const FAILURE = {
@@ -41,9 +40,15 @@ describe("FinishDeviceCredentialsWriteUseCase", () => {
       certificateId: CERTIFICATE_ID,
     });
     deviceId = device.id;
-    const started = await testApp.module
-      .get(StartDeviceCredentialsWriteUseCase)
-      .execute({ deviceId, experimentId: experiment.id }, userId);
+    const started = await actions.startCredentialsWrite({
+      deviceId,
+      performedBy: userId,
+      written: {
+        thingName: device.thingName,
+        experimentId: experiment.id,
+        certificateId: CERTIFICATE_ID,
+      },
+    });
     assertSuccess(started);
     writeId = started.value.id;
   });

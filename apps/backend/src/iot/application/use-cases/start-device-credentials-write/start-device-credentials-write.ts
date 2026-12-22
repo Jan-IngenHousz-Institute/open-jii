@@ -1,23 +1,21 @@
 import { Injectable, Logger } from "@nestjs/common";
 
 import type { StartDeviceCredentialsWriteBody } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
-import { DEVICE_PROFILES } from "@repo/api/domains/iot/device-profile";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { AppError, Result, failure } from "../../../../common/utils/fp-utils";
 import type { CredentialsActionDto } from "../../../core/models/iot-device-action.model";
 import { IotDeviceActionRepository } from "../../../core/repositories/iot-device-action.repository";
-import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 
-/** A retry writes the settings image the page still holds, so it issues nothing. */
+/**
+ * A retry writes the settings image the page still holds, so it issues nothing. Its row copies
+ * what the earlier write of that image carried, which only an Ambyte's issue starts.
+ */
 @Injectable()
 export class StartDeviceCredentialsWriteUseCase {
   private readonly logger = new Logger(StartDeviceCredentialsWriteUseCase.name);
 
-  constructor(
-    private readonly deviceRepository: IotDeviceRepository,
-    private readonly actionRepository: IotDeviceActionRepository,
-  ) {}
+  constructor(private readonly actionRepository: IotDeviceActionRepository) {}
 
   async execute(
     body: StartDeviceCredentialsWriteBody,
@@ -27,44 +25,32 @@ export class StartDeviceCredentialsWriteUseCase {
       msg: "Starting a credentials write at the bench",
       operation: "startDeviceCredentialsWrite",
       deviceId: body.deviceId,
-      experimentId: body.experimentId,
+      retriedWriteId: body.retriedWriteId,
       userId,
     });
 
-    const deviceResult = await this.deviceRepository.findById(body.deviceId);
-    if (deviceResult.isFailure()) {
-      return failure(deviceResult.error);
-    }
-    const device = deviceResult.value;
-    if (!device) {
-      return failure(
-        AppError.notFound(
-          `IotDevice with ID ${body.deviceId} not found`,
-          ErrorCodes.IOT_DEVICE_NOT_FOUND,
-        ),
-      );
+    const retriedResult = await this.actionRepository.findCredentialsWrite(
+      body.deviceId,
+      body.retriedWriteId,
+    );
+    if (retriedResult.isFailure()) {
+      return failure(retriedResult.error);
     }
 
-    const takesSettingsImage = device.deviceType === "ambyte";
-    if (!takesSettingsImage) {
-      const productName = DEVICE_PROFILES[device.deviceType].productName ?? device.deviceType;
+    const retried = retriedResult.value;
+    if (!retried) {
       return failure(
-        AppError.reason(
-          `A ${productName} takes no settings image`,
-          "FAMILY_TAKES_NO_SETTINGS_IMAGE",
-          { productName },
+        AppError.notFound(
+          `The device has no credentials write with ID ${body.retriedWriteId}`,
+          ErrorCodes.IOT_DEVICE_CREDENTIALS_WRITE_NOT_FOUND,
         ),
       );
     }
 
     return this.actionRepository.startCredentialsWrite({
-      deviceId: device.id,
+      deviceId: body.deviceId,
       performedBy: userId,
-      written: {
-        thingName: device.thingName,
-        experimentId: body.experimentId,
-        certificateId: device.certificateId,
-      },
+      written: retried.written,
     });
   }
 }

@@ -9,8 +9,10 @@ import type {
 import { deviceActions } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
+import { assertSuccess } from "../../common/utils/fp-utils";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
+import { IotDeviceActionRepository } from "../core/repositories/iot-device-action.repository";
 
 const RELEASE = { tag: "v1.4.0-rc.3", version: "1.4.0" };
 
@@ -220,10 +222,20 @@ describe("IotDeviceActionController", () => {
   describe("credential writes", () => {
     let ambyteId: string;
     let experimentId: string;
+    let issuedWriteId: string;
 
     beforeEach(async () => {
-      ambyteId = (await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" })).id;
+      const ambyte = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
+      ambyteId = ambyte.id;
       experimentId = (await testApp.createExperiment({ name: "Canopy", userId })).experiment.id;
+
+      const issued = await testApp.module.get(IotDeviceActionRepository).startCredentialsWrite({
+        deviceId: ambyteId,
+        performedBy: userId,
+        written: { thingName: ambyte.thingName, experimentId, certificateId: null },
+      });
+      assertSuccess(issued);
+      issuedWriteId = issued.value.id;
     });
 
     function startWritePath() {
@@ -243,7 +255,7 @@ describe("IotDeviceActionController", () => {
       return testApp
         .post(startWritePath())
         .withAuth(userId)
-        .send({ experimentId })
+        .send({ retriedWriteId: issuedWriteId })
         .expect(StatusCodes.CREATED);
     }
 
@@ -301,7 +313,7 @@ describe("IotDeviceActionController", () => {
       await testApp
         .post(startWritePath())
         .withAuth(viewer)
-        .send({ experimentId })
+        .send({ retriedWriteId: issuedWriteId })
         .expect(StatusCodes.FORBIDDEN);
       await testApp
         .patch(finishWritePath(write.body.id))
