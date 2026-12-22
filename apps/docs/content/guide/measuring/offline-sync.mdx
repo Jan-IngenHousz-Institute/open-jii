@@ -78,9 +78,11 @@ to three times, about 1, 4 and 15 seconds apart, before marking the reading
 failed. A problem that trying again cannot fix, such as an expired session,
 marks it failed at once.
 
-A failed reading is not given up on. The app tries every reading that is not
-uploaded again, failed ones included, when it starts, when the connection returns, and when you
-bring it back to the foreground.
+A failed reading is not given up on. The app tries the readings that are not
+uploaded again, failed ones included, when it starts, when the connection
+returns, and when you bring it back to the foreground. When you
+only switch back to the app, it does this at most once every 10 seconds, so a
+quick return can skip it.
 
 ### Why an upload failed
 

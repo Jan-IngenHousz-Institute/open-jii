@@ -178,7 +178,7 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
         set((state) => ({ ...dismissQuestionsSubmitState(state), workbookRunId: uuidv4() })),
 
       navigateToQuestionFromOverview: (questionIndex) =>
-        set(navigateToQuestionFromOverviewState(questionIndex)),
+        set((state) => navigateToQuestionFromOverviewState(state, questionIndex)),
 
       returnToOverview: () => set(returnToOverviewState),
     }),
@@ -218,6 +218,7 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
         producerCellId: state.producerCellId,
         cellOutputs: state.cellOutputs,
         isFromOverview: state.isFromOverview,
+        overviewReturnStep: state.overviewReturnStep,
         cells: state.cells,
         edges: state.edges,
         branchVisitCounts: state.branchVisitCounts,

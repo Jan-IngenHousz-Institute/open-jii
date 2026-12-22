@@ -32,6 +32,7 @@ export function useScrollToTop() {
 interface AnalysisActionBarProps {
   hasScrolled: boolean;
   isUploading: boolean;
+  canAccept: boolean;
   onScrollToTop: () => void;
   onRetry: () => void;
   onUpload: () => void;
@@ -40,6 +41,7 @@ interface AnalysisActionBarProps {
 export function AnalysisActionBar({
   hasScrolled,
   isUploading,
+  canAccept,
   onScrollToTop,
   onRetry,
   onUpload,
@@ -67,7 +69,7 @@ export function AnalysisActionBar({
             : t("measurementFlow:analysis.actionBar.acceptData")
         }
         onPress={onUpload}
-        isDisabled={isUploading}
+        isDisabled={isUploading || !canAccept}
         size="lg"
       />
       <Button

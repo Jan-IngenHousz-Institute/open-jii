@@ -476,6 +476,26 @@ describe("AnalysisNode upload with a command in the flow", () => {
     expect(useMeasurementFlowStore.getState().currentFlowStep).toBe(step - 1);
   });
 
+  it("has nothing to accept without a reading, and goes back", async () => {
+    const uploadMeasurements = vi.fn(() => Promise.resolve());
+    renderReadyToAccept(uploadMeasurements);
+    act(() => {
+      useMeasurementFlowStore.setState({ scanResult: undefined });
+    });
+    const props = actionBarProps.mock.lastCall?.[0] as {
+      canAccept: boolean;
+      onUpload: () => Promise<void>;
+      onRetry: () => void;
+    };
+    expect(props.canAccept).toBe(false);
+
+    await act(async () => props.onUpload());
+    act(() => props.onRetry());
+
+    expect(uploadMeasurements).not.toHaveBeenCalled();
+    expect(useMeasurementFlowStore.getState().currentFlowStep).toBe(1);
+  });
+
   it("does not move a flow that was started while the scan was saved", async () => {
     const save = deferred<void>();
     const props = renderReadyToAccept(vi.fn(() => save.promise));

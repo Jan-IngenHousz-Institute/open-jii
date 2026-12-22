@@ -28,7 +28,8 @@ function isRememberEnabled(answers: AnswersSnapshot, name: string): boolean {
  * Skips:
  * - instruction steps on iterations > 0
  * - question steps with auto-increment or remember enabled,
- *   unless the question is required and has no value yet
+ *   unless the question is required and has no value yet, or auto-increment
+ *   found no next value for the last answer
  * Returns `flowNodes.length` if no mandatory step remains.
  */
 export function findNextMandatoryStep(args: {
@@ -45,7 +46,11 @@ export function findNextMandatoryStep(args: {
       const isAutoOrRemember =
         isAutoincrementEnabled(answers, node.id) || isRememberEnabled(answers, node.id);
       const hasValue = !!answerOf(answers, iterationCount, node.id)?.trim();
-      if (isAutoOrRemember && (!node.content.required || hasValue)) continue;
+      const isLost =
+        !hasValue &&
+        isAutoincrementEnabled(answers, node.id) &&
+        !!answerOf(answers, iterationCount - 1, node.id)?.trim();
+      if (isAutoOrRemember && !isLost && (!node.content.required || hasValue)) continue;
     }
     return i;
   }
@@ -54,7 +59,7 @@ export function findNextMandatoryStep(args: {
 
 // On entering iteration `iterationCount`, carry forward remembered /
 // auto-incremented answers from the previous iteration, as they are now and
-// under the settings that are on now. Values are stored trimmed.
+// under the settings that are on now. A remembered value is stored trimmed.
 export function carryForwardAnswers(args: {
   flowNodes: FlowNode[];
   iterationCount: number;
@@ -74,7 +79,7 @@ export function carryForwardAnswers(args: {
     if (content.kind === "multi_choice" && isAutoincrementEnabled(answers, node.id)) {
       const options = content.options ?? [];
       if (!options.length) continue;
-      const idx = options.indexOf(previous);
+      const idx = options.findIndex((option) => option.trim() === previous);
       // Unknown or old value: ask again rather than jump to the first option.
       if (idx < 0) continue;
       carried[node.id] = options[(idx + 1) % options.length];

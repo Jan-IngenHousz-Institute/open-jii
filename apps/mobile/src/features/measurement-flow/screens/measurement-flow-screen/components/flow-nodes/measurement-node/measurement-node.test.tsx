@@ -14,7 +14,6 @@ const {
   refetchConnectedDevices,
   nextStep,
   setScanResults,
-  navigateToQuestionFromOverview,
   openDeviceSheet,
   toastError,
   playSound,
@@ -39,7 +38,6 @@ const {
     refetchConnectedDevices: vi.fn(),
     nextStep: vi.fn(),
     setScanResults: vi.fn(),
-    navigateToQuestionFromOverview: vi.fn(),
     openDeviceSheet: vi.fn(),
     toastError: vi.fn(),
     playSound: vi.fn(),
@@ -81,7 +79,6 @@ vi.mock("~/features/measurement-flow/stores/use-measurement-flow-store", () => (
     () => ({
       nextStep,
       setScanResults,
-      navigateToQuestionFromOverview,
     }),
     { getState: () => ({ workbookRunId: "run-1", currentFlowStep: 0 }) },
   ),
@@ -105,7 +102,15 @@ vi.mock("~/shared/i18n", () => ({
 
 // The render-state children touch other stores; stub them so the tests focus on
 // the Start button + start-scan guards that live in MeasurementNode itself.
-vi.mock("./components/ready-state", () => ({ ReadyState: () => null }));
+const readyProps = vi.hoisted(() => vi.fn());
+vi.mock("./components/ready-state", () => ({
+  ReadyState: (props: { onCardPress: (index: number) => void }) => {
+    readyProps(props);
+    return null;
+  },
+}));
+const openAnswer = vi.hoisted(() => vi.fn());
+vi.mock("~/features/measurement-flow/services/flow-actions", () => ({ openAnswer }));
 vi.mock("./components/error-state", () => ({ ErrorState: () => null }));
 vi.mock("./components/scanning-state", () => ({ ScanningState: () => null }));
 vi.mock("./components/no-device-state", () => ({ NoDeviceState: () => null }));
@@ -134,6 +139,12 @@ beforeEach(() => {
   scanState.lastRound = undefined;
   useConnectedDevices.mockReturnValue({ data: [DEVICE], refetch: refetchConnectedDevices });
   refetchConnectedDevices.mockResolvedValue({ data: [DEVICE] });
+});
+
+it("opens an answer through the action that also cancels a running scan", () => {
+  render(<MeasurementNode content={content} nodeId="m1" />);
+  readyProps.mock.lastCall?.[0].onCardPress(1);
+  expect(openAnswer).toHaveBeenCalledWith(1);
 });
 
 describe("MeasurementNode start-scan guards", () => {

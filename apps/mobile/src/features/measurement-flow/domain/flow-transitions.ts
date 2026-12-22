@@ -79,6 +79,8 @@ export interface FlowState {
   // can read them on-device (the web runtime stores these as output cells).
   cellOutputs: Record<string, unknown>;
   isFromOverview: boolean;
+  // The step whose overview opened the question. Absent in flows paused by older versions.
+  overviewReturnStep?: number;
   // Workbook-derived data for on-device branch evaluation; empty for legacy
   // flow-only experiments. Persisted so a resumed branching flow keeps routing.
   cells: WorkbookCell[];
@@ -110,6 +112,7 @@ export const initialFlowState: FlowState = {
   producerCellId: undefined,
   cellOutputs: {},
   isFromOverview: false,
+  overviewReturnStep: undefined,
   cells: [],
   edges: [],
   lastMatchedPath: undefined,
@@ -147,7 +150,7 @@ function firstMeasurementStep(flowNodes: FlowNode[]): number {
 
 export function nextStepState(state: FlowState): Partial<FlowState> {
   if (state.isFromOverview) {
-    return { currentFlowStep: firstMeasurementStep(state.flowNodes), isFromOverview: false };
+    return returnToOverviewState(state);
   }
   if (state.experimentId && state.flowNodes.length > 0) {
     // Skip dispatch targets the last device round already executed, each once.
@@ -184,7 +187,7 @@ export function nextStepState(state: FlowState): Partial<FlowState> {
 
 export function previousStepState(state: FlowState): Partial<FlowState> {
   if (state.isFromOverview) {
-    return { currentFlowStep: firstMeasurementStep(state.flowNodes), isFromOverview: false };
+    return returnToOverviewState(state);
   }
   if (state.experimentId && state.flowNodes.length > 0) {
     if (state.isQuestionsSubmitPending) {
@@ -268,21 +271,32 @@ export function dismissQuestionsSubmitState(state: FlowState): Partial<FlowState
   };
 }
 
-export function navigateToQuestionFromOverviewState(questionIndex: number): Partial<FlowState> {
+export function navigateToQuestionFromOverviewState(
+  state: FlowState,
+  questionIndex: number,
+): Partial<FlowState> {
   return {
     currentFlowStep: questionIndex,
+    overviewReturnStep: state.currentFlowStep,
     isFromOverview: true,
     isQuestionsSubmitPending: false,
     branchReturnStack: [],
   };
 }
 
+// Back to the step the question was opened from. A branch in between that has
+// routed in this iteration decides again, because the answer may have changed.
 export function returnToOverviewState(state: FlowState): Partial<FlowState> {
   if (isQuestionsOnlyFlow(state.flowNodes)) {
     return { isQuestionsSubmitPending: true, isFromOverview: false, branchReturnStack: [] };
   }
+  const from = state.overviewReturnStep ?? firstMeasurementStep(state.flowNodes);
+  const branch = state.flowNodes.findIndex(
+    (n, i) =>
+      n.type === "branch" && i > state.currentFlowStep && i < from && state.branchVisitCounts[n.id],
+  );
   return {
-    currentFlowStep: firstMeasurementStep(state.flowNodes),
+    currentFlowStep: branch === -1 ? from : branch,
     isFromOverview: false,
     branchReturnStack: [],
   };

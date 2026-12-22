@@ -69,6 +69,20 @@ vi.mock("~/shared/i18n", () => ({
   }),
 }));
 
+const modalOpened = vi.hoisted(() => vi.fn());
+vi.mock("~/shared/ui/measurement/comment-modal", () => ({
+  CommentModal: ({ visible }: { visible: boolean }) => {
+    if (visible) modalOpened("comment");
+    return null;
+  },
+}));
+vi.mock("~/shared/ui/measurement/flag-type-modal", () => ({
+  FlagTypeModal: ({ visible }: { visible: boolean }) => {
+    if (visible) modalOpened("flag");
+    return null;
+  },
+}));
+
 const makeQuestion = (id: string, text = `${id} text`): FlowNode =>
   ({
     id,
@@ -98,6 +112,7 @@ beforeEach(() => {
   });
   uploadQuestions.mockReset();
   finishAndExit.mockReset();
+  modalOpened.mockReset();
   useExperiments.mockReturnValue({
     experiments: [{ value: "exp-1", label: "Amazing Experiment" }],
   });
@@ -296,6 +311,26 @@ describe("QuestionsOnlySubmitNode", () => {
         expect(finishAndExit).not.toHaveBeenCalled();
       },
     );
+
+    it.each(["q1 text", "Add comment", "Flag"])("does not open '%s'", async (target) => {
+      const navigateToQuestionFromOverview = vi.fn();
+      useMeasurementFlowStore.setState({ navigateToQuestionFromOverview });
+      const save = renderReview();
+      fireEvent.press(screen.getByText("Finish"));
+      fireEvent.press(screen.getByText(target));
+
+      expect(navigateToQuestionFromOverview).not.toHaveBeenCalled();
+      expect(modalOpened).not.toHaveBeenCalled();
+
+      await act(async () => {
+        save.reject(new Error("storage full"));
+        await save.promise.catch(() => undefined);
+      });
+      fireEvent.press(screen.getByText(target));
+      expect(
+        navigateToQuestionFromOverview.mock.calls.length + modalOpened.mock.calls.length,
+      ).toBeGreaterThan(0);
+    });
 
     it("saves again after a save that failed", async () => {
       const save = renderReview();

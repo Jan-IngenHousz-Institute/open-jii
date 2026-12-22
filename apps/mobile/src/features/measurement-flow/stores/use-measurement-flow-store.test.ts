@@ -35,6 +35,7 @@ function resetStore() {
     scanResults: undefined,
     scanResult: undefined,
     isFromOverview: false,
+    overviewReturnStep: undefined,
     cells: [],
     edges: [],
     lastMatchedPath: undefined,

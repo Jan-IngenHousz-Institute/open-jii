@@ -30,14 +30,27 @@ export function advanceFromQuestion(): void {
   }
 }
 
+function cancelRunningScan(): void {
+  const scanner = useScannerCommandExecutorStore.getState();
+  if (scanner.isExecuting) void scanner.cancelAll();
+}
+
+/**
+ * Opens an answer from the overview. A scan can still run there after a pause. It
+ * belongs to the answers as they were, so it is cancelled.
+ */
+export function openAnswer(questionIndex: number): void {
+  cancelRunningScan();
+  useMeasurementFlowStore.getState().navigateToQuestionFromOverview(questionIndex);
+}
+
 /**
  * Tear down the whole flow session: active flow, its persisted snapshots,
  * answer history, and the experiment selection. A scan that still runs is
  * cancelled, because its result has no place to go.
  */
 export function teardownFlow(): void {
-  const scanner = useScannerCommandExecutorStore.getState();
-  if (scanner.isExecuting) void scanner.cancelAll();
+  cancelRunningScan();
   useMeasurementFlowStore.getState().resetFlow();
   useFlowSnapshotsStore.getState().clear();
   useFlowAnswersStore.getState().clearHistory();
