@@ -7,6 +7,8 @@ import { getSensorFamilyLabel } from "~/util/sensor-family";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import type { DeviceIdentity, IDeviceDriver, ITransportAdapter } from "@repo/iot";
 import { identifyDevice } from "@repo/iot";
+import { WebSerialAdapter } from "@repo/iot/transport/web";
+import type { SerialPort } from "@repo/iot/transport/web";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { createAdapter } from "../useIotCommunication/useIotCommunication";
@@ -29,6 +31,8 @@ export interface IotDeviceConnection {
   /** Structured identity from the handshake (name, id, firmware, battery). */
   identity: DeviceIdentity;
   driver: IDeviceDriver;
+  /** The serial port the connection opened, which a caller can hand on and open again. */
+  port?: SerialPort;
 }
 
 export interface IotConnectionsOptions {
@@ -76,8 +80,9 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
     setConnections((prev) => prev.filter((c) => c.id !== id));
   }, []);
 
+  /** `port` opens a serial port already granted, with no chooser. */
   const connect = useCallback(
-    async (connectionType: WorkbookConnectionType) => {
+    async (connectionType: WorkbookConnectionType, port?: SerialPort) => {
       setIsConnecting(true);
       setError(null);
 
@@ -90,8 +95,9 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
           const families = parseMockFamilies();
           adapter = new MockTransportAdapter(index, families[(index - 1) % families.length]);
         } else {
-          adapter = await createAdapter(sensorFamily, connectionType);
+          adapter = await createAdapter(sensorFamily, connectionType, port);
         }
+        const opened = adapter instanceof WebSerialAdapter ? adapter.serialPort : null;
 
         // Identification handshake: probe who actually answered, and let that
         // outrank the toolbar family.
@@ -128,7 +134,15 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
         connectCounterRef.current = index;
         setConnections((prev) => [
           ...prev,
-          { id, label, ordinal: index, family, identity, driver: connector },
+          {
+            id,
+            label,
+            ordinal: index,
+            family,
+            identity,
+            driver: connector,
+            port: opened ?? undefined,
+          },
         ]);
       } catch (err) {
         // eslint-disable-next-line @typescript-eslint/no-empty-function

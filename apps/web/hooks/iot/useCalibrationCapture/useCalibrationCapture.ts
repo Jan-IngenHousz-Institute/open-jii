@@ -14,6 +14,7 @@ import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.
 import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
 import type { CaptureProcedure, CapturePayload, ProcedureProgress } from "@repo/iot";
 import { ProcedureAborted, runCaptureProcedure, runVerificationProcedure } from "@repo/iot";
+import type { SerialPort } from "@repo/iot/transport/web";
 
 /** The interpreter never yields null cells in practice; the contract has no room for them. */
 export function toRunPayload(payload: CapturePayload): CalibrationRunPayload {
@@ -261,6 +262,8 @@ export function useCalibrationCapture(
     isConnecting: connections.isConnecting,
     connectError: connections.error,
     connect: () => void connections.connect("serial"),
+    /** Opens the unit again on a port it was handed back on, with no chooser. */
+    connectPort: (port: SerialPort) => connections.connect("serial", port),
     disconnect: () => void connections.disconnectAll(),
     rig,
     operator,
