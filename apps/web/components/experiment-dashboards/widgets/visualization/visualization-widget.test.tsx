@@ -283,6 +283,70 @@ describe("VisualizationWidgetView", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 
+  it.each([
+    { status: 204, refresh: 500, listed: true },
+    { status: 500, refresh: 500, listed: true },
+    { status: 204, refresh: 200, listed: true },
+    { status: 500, refresh: 200, listed: true },
+    { status: 404, refresh: 500, listed: false },
+  ])(
+    "keeps a second dashboard consistent through delete $status and refresh $refresh (listed: $listed)",
+    async ({ status, refresh, listed }) => {
+      const queryClient = dashboardClient();
+      const x = createVisualization({
+        name: "Being deleted",
+        dataConfig: { tableName: "first", dataSources: [] },
+      });
+      const y = createVisualization();
+      const z = createVisualization({ dataConfig: { tableName: "third", dataSources: [] } });
+      const first = experimentVisualizationIndexOptions("exp-1", [x.id, y.id].sort());
+      server.mount(contract.experiments.getExperimentTables, { body: [] });
+      server.mount(contract.experiments.listExperimentVisualizations, { body: [x, y] });
+      const { rerender } = render(<LinkedCharts ids={[x.id, y.id]} />, { queryClient });
+      await screen.findByText(x.name);
+
+      const held = Promise.withResolvers<void>();
+      server.mount(contract.experiments.deleteExperimentVisualization, {
+        status,
+        unblock: held.promise,
+      });
+      const { result } = renderHook(
+        () => useExperimentVisualizationDelete({ experimentId: "exp-1" }),
+        { queryClient },
+      );
+      act(() => result.current.mutate({ id: "exp-1", visualizationId: x.id }));
+      await screen.findByText("widget.missingVisualization");
+
+      server.mount(contract.experiments.listExperimentVisualizations, {
+        body: listed ? [x, z] : [z],
+      });
+      rerender(<LinkedCharts key="second" ids={[x.id, z.id]} />);
+      await screen.findByText(z.name);
+      expect.soft(screen.queryByText(x.name)).not.toBeInTheDocument();
+      expect.soft(screen.getByRole("status").textContent).toBe("third");
+
+      const deleted = status === 204;
+      const missing = deleted || !listed;
+      const updated = server.mount(contract.experiments.listExperimentVisualizations, {
+        status: refresh,
+        body: missing ? [z] : [x, z],
+      });
+      held.resolve();
+      await waitFor(() => expect(result.current.status).toBe(deleted ? "success" : "error"));
+      expect(updated.callCount).toBe(1);
+      expect(queryClient.getQueryData(first.queryKey)).toEqual(missing ? [y] : [x, y]);
+      expect(screen.getByText(z.name)).toBeInTheDocument();
+      if (missing) {
+        expect(screen.queryByText(x.name)).not.toBeInTheDocument();
+        expect(screen.getByText("widget.missingVisualization")).toBeInTheDocument();
+        expect(screen.getByRole("status").textContent).toBe("third");
+      } else {
+        await screen.findByText(x.name);
+        expect(screen.getByRole("status").textContent).toBe("first,third");
+      }
+    },
+  );
+
   it("does not apply an older omission to a newer match on another dashboard", async () => {
     const client = dashboardClient();
     const x = createVisualization();
@@ -300,6 +364,51 @@ describe("VisualizationWidgetView", () => {
     held.resolve();
     expect(await first).toEqual([x]);
     expect(client.getQueryData(later.queryKey)).toEqual([x, b]);
+  });
+
+  it("keeps a newer inspector read when an older linked batch omits the chart", async () => {
+    const queryClient = dashboardClient();
+    const x = createVisualization({ dataConfig: { tableName: "readable", dataSources: [] } });
+    const b = createVisualization();
+    const held = Promise.withResolvers<void>();
+    server.mount(contract.experiments.getExperimentTables, { body: [] });
+    const batch = server.mount(contract.experiments.listExperimentVisualizations, {
+      body: [b],
+      unblock: held.promise,
+    });
+    render(<LinkedCharts ids={[x.id, b.id]} />, { queryClient });
+    await waitFor(() => expect(batch.called).toBe(true));
+    const detail = server.mount(contract.experiments.getExperimentVisualization, { body: x });
+    const { result } = renderHook(() => useExperimentVisualization(x.id, "exp-1"), { queryClient });
+    await waitFor(() => expect(result.current.data).toEqual(x));
+
+    held.resolve();
+    await screen.findByText(b.name);
+    expect(screen.getByText(x.name)).toBeInTheDocument();
+    expect(screen.getByRole("status").textContent).toBe("readable,test_table");
+    expect(detail.callCount).toBe(1);
+  });
+
+  it("does not undo a newer omission when an old inspector read finishes last", async () => {
+    const queryClient = dashboardClient();
+    const x = createVisualization({ dataConfig: { tableName: "removed", dataSources: [] } });
+    const b = createVisualization();
+    const held = Promise.withResolvers<void>();
+    const detail = server.mount(contract.experiments.getExperimentVisualization, {
+      body: x,
+      unblock: held.promise,
+    });
+    const { result } = renderHook(() => useExperimentVisualization(x.id, "exp-1"), { queryClient });
+    await waitFor(() => expect(detail.called).toBe(true));
+    server.mount(contract.experiments.getExperimentTables, { body: [] });
+    server.mount(contract.experiments.listExperimentVisualizations, { body: [b] });
+    render(<LinkedCharts ids={[x.id, b.id]} />, { queryClient });
+    await screen.findByText(b.name);
+    held.resolve();
+    await waitFor(() => expect(result.current.isFetching).toBe(false));
+    expect(screen.getByText("widget.missingVisualization")).toBeInTheDocument();
+    expect(screen.getByRole("status").textContent).toBe("test_table");
+    expect(result.current.data).toBeUndefined();
   });
 
   it("keeps a complete omission when the same dashboard's background refresh fails", async () => {
@@ -532,6 +641,63 @@ describe("VisualizationWidgetView", () => {
     await screen.findByText(x.name);
     expect(screen.getByRole("status")).toHaveTextContent(x.dataConfig.tableName);
   });
+
+  it.each([
+    { status: 404, recovery: "batch" },
+    { status: 403, recovery: "batch" },
+    { status: 404, recovery: "detail" },
+  ])(
+    "keeps a cold inspector's $status until a newer $recovery succeeds",
+    async ({ status, recovery }) => {
+      const queryClient = dashboardClient();
+      const x = createVisualization({
+        name: "Obsolete",
+        dataConfig: { tableName: "old", dataSources: [] },
+      });
+      const b = createVisualization();
+      const ids = [x.id, b.id].sort();
+      const { queryKey } = experimentVisualizationIndexOptions("exp-1", ids);
+      const held = Promise.withResolvers<void>();
+      server.mount(contract.experiments.getExperimentTables, { body: [] });
+      const batch = server.mount(contract.experiments.listExperimentVisualizations, {
+        body: [x, b],
+        unblock: held.promise,
+      });
+      render(<LinkedCharts ids={[x.id, b.id]} />, { queryClient });
+      await waitFor(() => expect(batch.called).toBe(true));
+      const detail = server.mount(contract.experiments.getExperimentVisualization, { status });
+      const { result } = renderHook(() => useExperimentVisualization(x.id, "exp-1"), {
+        queryClient,
+      });
+      await waitFor(() => expect(result.current.error).toMatchObject({ status }));
+      held.resolve();
+      await screen.findByText(b.name);
+      expect(result.current.data).toBeUndefined();
+      expect(result.current.error).toMatchObject({ status });
+      expect(screen.getByText("widget.missingVisualization")).toBeInTheDocument();
+      expect(screen.queryByText(x.name)).not.toBeInTheDocument();
+      expect(screen.getByRole("status").textContent).toBe("test_table");
+
+      const recovered = {
+        ...x,
+        name: "Readable",
+        dataConfig: { tableName: "new", dataSources: [] },
+      };
+      if (recovery === "batch") {
+        server.mount(contract.experiments.listExperimentVisualizations, { body: [recovered, b] });
+        await act(() => queryClient.refetchQueries({ queryKey, exact: true }));
+      } else {
+        server.mount(contract.experiments.getExperimentVisualization, { body: recovered });
+        await act(async () => {
+          await result.current.refetch();
+        });
+      }
+      await waitFor(() => expect(result.current.data).toEqual(recovered));
+      expect(screen.getByText(recovered.name)).toBeInTheDocument();
+      expect(screen.getByRole("status").textContent).toBe("new,test_table");
+      expect(detail.callCount).toBe(1);
+    },
+  );
 
   it("resets zoom only when the chart inside the same widget changes", async () => {
     const user = userEvent.setup();

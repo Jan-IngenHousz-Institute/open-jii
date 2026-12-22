@@ -6,8 +6,8 @@ import { dashboardVisualizationIds } from "./dashboard-shared-reads-context";
 
 /**
  * The tables a dashboard's charts and table widgets read, so its freshness
- * reports their newest data rather than the whole experiment's. Undefined
- * while no widget names a table yet.
+ * reports their newest data. An unresolved link needs an empty list,
+ * since undefined selects every table in the experiment.
  */
 export function useDashboardTableNames(
   experimentId: string,
@@ -36,5 +36,5 @@ export function useDashboardTableNames(
   };
 
   const names = [...new Set(widgets.flatMap((widget) => tableOf(widget) ?? []))];
-  return names.length > 0 ? names : undefined;
+  return names.length > 0 || ids.length > 0 ? names : undefined;
 }

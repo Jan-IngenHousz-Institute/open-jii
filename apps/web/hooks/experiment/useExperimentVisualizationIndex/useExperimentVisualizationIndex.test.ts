@@ -60,6 +60,28 @@ describe("useExperimentVisualizationIndex", () => {
     expect(result.current.data).toEqual(charts);
   });
 
+  it.each([false, true])(
+    "restarts once for a stale internal cursor on the first page (repeated: %s)",
+    async (repeated) => {
+      const charts = [createVisualizationSummary()];
+      const cursors: (string | null)[] = [];
+      server.use(
+        http.get(`${API_URL}/api/v1/experiments/:id/visualization-summaries`, ({ request }) => {
+          cursors.push(new URL(request.url).searchParams.get("afterId"));
+          return cursors.length === 1 || (repeated && cursors.length === 2)
+            ? staleCursor()
+            : HttpResponse.json(charts);
+        }),
+      );
+      const lookup = createTestQueryClient().fetchQuery(
+        allExperimentVisualizationsOptions("exp-1"),
+      );
+      if (repeated) await expect(lookup).rejects.toMatchObject({ status: 409 });
+      else await expect(lookup).resolves.toEqual(charts);
+      expect(cursors).toEqual([null, null]);
+    },
+  );
+
   it("discards the partial list and restarts once when the last chart of a page disappears", async () => {
     const charts = Array.from({ length: 1001 }, () => createVisualizationSummary());
     const remaining = [...charts.slice(0, 999), charts[1000]];

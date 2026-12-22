@@ -6,6 +6,8 @@ import type { Query, QueryClient, QueryFunctionContext } from "@tanstack/react-q
 import { zExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
+import { recordLinkedDetail } from "../useExperimentVisualizationIndex/visualization-links";
+
 const version = zExperimentVisualization.pick({ updatedAt: true });
 
 // A transient refetch failure replaces the error but keeps the chart.
@@ -47,8 +49,13 @@ export function visualizationDetailOptions(experimentId: string, visualizationId
   return {
     ...options,
     async queryFn(context: QueryFunctionContext<typeof options.queryKey>) {
+      const lookup = beginLinkedLookup();
       try {
-        return await options.queryFn(context);
+        const chart = await options.queryFn(context);
+        if (!context.signal.aborted) {
+          recordLinkedDetail(context.client, experimentId, chart, lookup);
+        }
+        return chart;
       } catch (error) {
         if (!context.signal.aborted && isExperimentReadDenied(error)) {
           const query = context.client.getQueryCache().get(hashKey(context.queryKey));
@@ -76,15 +83,15 @@ export function cacheVisualization(
 ) {
   const key = visualizationDetailKey(experimentId, chart.id);
   const current = client.getQueryData(key);
-  if (current) {
-    const difference = Date.parse(chart.updatedAt) - Date.parse(current.updatedAt);
-    if (difference < 0) return current;
-    if (source !== "save") {
-      // Only a lookup started after the denial can restore the chart.
-      // Otherwise keep the original freshness window for unchanged data.
-      const denial = visualizationReadDenial(client, experimentId, chart.id);
-      if (denial ? source.lookup <= denial.lookup : difference === 0) return current;
-    }
+  const difference = current
+    ? Date.parse(chart.updatedAt) - Date.parse(current.updatedAt)
+    : undefined;
+  if (difference !== undefined && difference < 0) return current;
+  if (source !== "save") {
+    // A detail read can fail before the first batch seeds the cache.
+    // Only a lookup started after that denial can restore the chart.
+    const denial = visualizationReadDenial(client, experimentId, chart.id);
+    if (denial ? source.lookup <= denial.lookup : difference === 0) return current;
   }
   client.setQueryData(key, chart);
   return chart;

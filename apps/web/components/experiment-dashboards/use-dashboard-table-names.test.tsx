@@ -6,7 +6,7 @@ import {
   createVisualizationWidget,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { renderHook, waitFor } from "@/test/test-utils";
+import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -64,6 +64,25 @@ describe("useDashboardTableNames", () => {
     expect(list.callCount).toBe(1);
     expect(list.calls[0]?.query.ids).toBe(linked.id);
     expect(detail.called).toBe(false);
+  });
+
+  it("never widens an unresolved or failed chart lookup to the whole experiment", async () => {
+    const queryClient = createTestQueryClient();
+    const chart = createVisualization();
+    const widget = createVisualizationWidget({
+      config: { visualizationId: chart.id, showTitle: true, showDescription: false },
+    });
+    const held = Promise.withResolvers<void>();
+    const batch = server.mount(contract.experiments.listExperimentVisualizations, {
+      status: 500,
+      unblock: held.promise,
+    });
+    const { result } = renderHook(() => useDashboardTableNames("exp-1", [widget]), { queryClient });
+    await waitFor(() => expect(batch.called).toBe(true));
+    expect.soft(result.current).toEqual([]);
+    held.resolve();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(result.current).toEqual([]);
   });
 
   it("names nothing while no widget reads a table", () => {

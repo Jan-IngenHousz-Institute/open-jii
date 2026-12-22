@@ -27,6 +27,16 @@ describe("DataFreshness", () => {
     expect(await screen.findByText("experimentData.freshness.noRows")).toBeInTheDocument();
   });
 
+  it("keeps live controls without reporting unrelated rows while the dashboard tables are unknown", async () => {
+    server.mount(contract.experiments.getExperimentTables, {
+      body: [createExperimentTable({ latestRowAt: "2026-09-22T10:05:00.000Z" })],
+    });
+    render(<DataFreshness experimentId="exp-1" tableNames={[]} />);
+    await screen.findByRole("button", { name: "experimentData.freshness.pause" });
+    expect(screen.queryByText("experimentData.freshness.newestData")).not.toBeInTheDocument();
+    expect(screen.queryByText("experimentData.freshness.noRows")).not.toBeInTheDocument();
+  });
+
   it("pauses and resumes live updates", async () => {
     server.mount(contract.experiments.getExperimentTables, {
       body: [createExperimentTable({ latestRowAt: "2026-09-22T10:05:00.000Z" })],

@@ -18,7 +18,7 @@ const DOT_CLASS: Record<DataFreshnessStatus, string> = {
 
 interface DataFreshnessProps {
   experimentId: string;
-  /** Whose newest data to report; omitted, the newest in the experiment. */
+  /** Omit for all tables. An empty list keeps the controls while the scope is unknown. */
   tableNames?: string[];
 }
 
@@ -65,8 +65,12 @@ export function DataFreshness({ experimentId, tableNames }: DataFreshnessProps) 
     <div className="text-muted-foreground inline-flex items-center gap-1.5 text-xs">
       {statusIcon}
       <span>{statusLabel}</span>
-      <span aria-hidden="true">·</span>
-      <span>{newestLabel}</span>
+      {tableNames?.length !== 0 && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span>{newestLabel}</span>
+        </>
+      )}
       <Button
         type="button"
         variant="ghost"

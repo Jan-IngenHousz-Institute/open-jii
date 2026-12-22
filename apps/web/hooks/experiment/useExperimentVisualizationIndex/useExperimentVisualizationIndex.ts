@@ -19,33 +19,13 @@ import {
   visualizationDetailKey,
   visualizationDetailOptions,
 } from "../useExperimentVisualization/visualization-detail";
+import { linkedKey, linkStatusKey, updateCachedLinks } from "./visualization-links";
+import type { LinkStatus } from "./visualization-links";
 
 const STALE_TIME = 2 * 60 * 1000;
 const VISUALIZATION_PAGE_SIZE = 100;
 
 export const DashboardVisualizationIds = createContext<string[] | undefined>(undefined);
-
-function linkedKey(experimentId: string) {
-  return [
-    ...orpc.experiments.listExperimentVisualizations.key({ input: { id: experimentId } }),
-    "linked",
-  ];
-}
-
-// An omission has no updatedAt. Order successful lookups by when they
-// started, independently for each link shared by overlapping dashboards.
-interface LinkStatus {
-  lookup: number;
-  missing: boolean;
-}
-
-function linkStatusKey(experimentId: string, id: string | undefined) {
-  return [
-    ...orpc.experiments.getExperimentVisualization.key({ input: { id: experimentId } }),
-    "dashboard-link",
-    id,
-  ] as const;
-}
 
 export function useMissingLink(experimentId: string, id: string | undefined) {
   return useQuery({
@@ -53,23 +33,8 @@ export function useMissingLink(experimentId: string, id: string | undefined) {
     queryFn: skipToken,
     // Notifying on the first positive match would mount individual charts
     // before the provider has received the complete set to plan their read.
-    select: (status: LinkStatus) => status.missing || undefined,
+    select: (status: LinkStatus) => status.missing || status.deleting,
   }).data;
-}
-
-function isDeletingLink(client: QueryClient, experimentId: string, id: string) {
-  return (
-    client.isMutating({
-      mutationKey: orpc.experiments.deleteExperimentVisualization.mutationKey(),
-      predicate: ({ state: { variables } }) =>
-        typeof variables === "object" &&
-        variables !== null &&
-        "id" in variables &&
-        variables.id === experimentId &&
-        "visualizationId" in variables &&
-        variables.visualizationId === id,
-    }) > 0
-  );
 }
 
 function reconcileLinks(
@@ -85,29 +50,33 @@ function reconcileLinks(
   for (const id of ids) {
     const key = linkStatusKey(experimentId, id);
     const latest = client.getQueryData<LinkStatus>(key);
-    if (latest && latest.lookup > lookup) {
-      if (latest.missing) {
-        found.delete(id);
-      } else if (!found.has(id)) {
-        const chart = client.getQueryData(visualizationDetailKey(experimentId, id));
-        if (chart) found.set(id, chart);
-      }
-      continue;
-    }
-    if (latest?.missing && found.has(id) && isDeletingLink(client, experimentId, id)) {
+    const superseded = latest && latest.lookup > lookup;
+    if (superseded && (latest.missing || latest.deleting)) {
       found.delete(id);
       continue;
     }
+    // Cache even offscreen charts, but never offer an obsolete row as
+    // initial data when an inspector has already confirmed it is missing.
+    const row = found.get(id);
+    const chart = row
+      ? cacheVisualization(client, experimentId, row, { lookup })
+      : superseded && client.getQueryData(visualizationDetailKey(experimentId, id));
+    if (latest?.deleting) {
+      // Remember what the server returned in case the delete rolls back.
+      client.setQueryData<LinkStatus>(key, { lookup, missing: !chart, deleting: true });
+      found.delete(id);
+      continue;
+    }
+    if (chart) found.set(id, chart);
+    else found.delete(id);
+    if (superseded) continue;
+
     const omitted = !found.has(id);
     if (omitted) missing.add(id);
     else if (latest?.missing) recovered.add(id);
     client.setQueryData<LinkStatus>(key, { lookup, missing: omitted });
   }
-  // Include charts below the fold. A different dashboard can load a
-  // newer version before a widget mounts for the first time.
-  const current = Array.from(found.values(), (chart) =>
-    cacheVisualization(client, experimentId, chart, { lookup }),
-  );
+  const current = Array.from(found.values());
   if (missing.size || recovered.size) {
     updateCachedLinks(
       client,
@@ -117,33 +86,6 @@ function reconcileLinks(
     );
   }
   return current;
-}
-
-function updateCachedLinks(
-  client: QueryClient,
-  experimentId: string,
-  missing: Set<string>,
-  recovered: ExperimentVisualizationList,
-) {
-  // Only restore a confirmed omission in lists that requested that ID.
-  // A row could also be absent because a delete is still in progress.
-  const batches = client.getQueryCache().findAll({ queryKey: linkedKey(experimentId) });
-  for (const { queryKey, state } of batches) {
-    const ids = queryKey.at(-1);
-    if (!Array.isArray(ids) || !state.data) continue;
-    client.setQueryData<ExperimentVisualizationList>(
-      queryKey,
-      (previous) => {
-        if (!previous) return undefined;
-        const restored = recovered.filter(
-          (item) => ids.includes(item.id) && !previous.some((row) => row.id === item.id),
-        );
-        if (!restored.length && !previous.some((chart) => missing.has(chart.id))) return undefined;
-        return [...previous.filter((chart) => !missing.has(chart.id)), ...restored];
-      },
-      { updatedAt: state.dataUpdatedAt },
-    );
-  }
 }
 
 export function experimentVisualizationIndexOptions(experimentId: string, ids?: string[]) {

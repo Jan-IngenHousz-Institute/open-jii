@@ -26,7 +26,8 @@ export async function collectSummaries<T extends { id: string }>(
     try {
       page = await loadPage({ limit: SUMMARY_PAGE_SIZE, afterId });
     } catch (error) {
-      if (!afterId || restarted || parseApiError(error)?.code !== STALE_LIST_CURSOR) throw error;
+      // The server can advance past unreadable rows within the first page.
+      if (restarted || parseApiError(error)?.code !== STALE_LIST_CURSOR) throw error;
       restarted = true;
       rows.clear();
       afterId = undefined;
