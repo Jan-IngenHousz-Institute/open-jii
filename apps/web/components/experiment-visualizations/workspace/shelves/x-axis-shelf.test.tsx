@@ -481,6 +481,21 @@ describe("reading time controls", () => {
     },
   );
 
+  it("advises a timestamp instead of an index for mixed series without X", () => {
+    const values = defaults();
+    values.dataConfig.dataSources.shift();
+    values.dataConfig.dataSources.push(timed);
+    renderWithForm<ChartFormValues>(
+      (form) => <XAxisShelf form={form} columns={columns} allowNone />,
+      {
+        useFormProps: { defaultValues: values },
+      },
+    );
+    expect(screen.getByText("workspace.shelves.mixedReadingXHelp")).toBeVisible();
+    expect(screen.queryByText("INDEX")).toBeNull();
+    expect(screen.queryByText("workspace.shelves.xAxisNoneHelp")).toBeNull();
+  });
+
   it("keeps all four choices when an ordinary series is present", async () => {
     const user = userEvent.setup();
     const values = defaults({ config: {} });

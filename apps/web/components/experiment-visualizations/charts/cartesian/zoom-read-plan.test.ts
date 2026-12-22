@@ -102,6 +102,14 @@ describe("drawsFromBuckets", () => {
     expect(drawsFromBuckets(line, BUCKETED_ROWS)).toBe(false);
   });
 
+  it("keeps a large timed list on the expanded read even with a bucketable X", () => {
+    const data = dataConfig();
+    data.dataSources[1].timedList = true;
+    const chart = createVisualization({ chartType: "line", dataConfig: data });
+    expect(drawsFromBuckets(chart, BUCKETED_ROWS + 1)).toBe(false);
+    expect(zoomReadPlanOf(data, CONFIG, "line", "time")).toBeUndefined();
+  });
+
   it("cannot tell before the table's size is known", () => {
     expect(drawsFromBuckets(line, undefined)).toBeUndefined();
   });

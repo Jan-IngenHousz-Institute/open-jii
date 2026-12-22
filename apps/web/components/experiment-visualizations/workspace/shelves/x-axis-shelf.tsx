@@ -180,7 +180,7 @@ export function XAxisShelf({
                 <span className="text-muted-foreground italic">
                   {t("workspace.shelves.xAxisNone")}
                 </span>
-                {!onlyTimedLists && (
+                {!lists && (
                   <Badge
                     variant="outline"
                     className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
@@ -208,7 +208,13 @@ export function XAxisShelf({
       </Select>
       {isNone && (
         <p className="text-muted-foreground text-xs italic">
-          {t(onlyTimedLists ? "workspace.shelves.readingXHelp" : "workspace.shelves.xAxisNoneHelp")}
+          {t(
+            onlyTimedLists
+              ? "workspace.shelves.readingXHelp"
+              : lists
+                ? "workspace.shelves.mixedReadingXHelp"
+                : "workspace.shelves.xAxisNoneHelp",
+          )}
         </p>
       )}
       <FormMessage />

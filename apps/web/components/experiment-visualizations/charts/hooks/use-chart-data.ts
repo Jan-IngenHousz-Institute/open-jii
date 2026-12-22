@@ -2,9 +2,13 @@
 
 import { useMemo } from "react";
 
-import { READING_SERIES } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  READING_SERIES,
+  READING_TIME,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import { getColumnKind } from "@repo/api/transforms/column-type-utils";
 
 import { useExperimentVisualizationData } from "../../../../hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
 import type { VisualizationDataConfig } from "../../../../hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
@@ -14,7 +18,9 @@ import {
   useDashboardSharedRead,
 } from "../../../experiment-dashboards/dashboard-shared-reads-context";
 import type { OwnRead } from "../../../experiment-dashboards/dashboard-shared-reads-context";
+import { coerceCell } from "../data/cell-coercion";
 import { dataSourcesByRole, readColumnsOf, timedListsOf } from "../data/data-sources";
+import { normalizeTimestamp } from "../data/reading-time";
 import { sortRowsByColumn } from "../data/row-order";
 import { useProvidedReadTruncation } from "../provided-read-context";
 
@@ -23,20 +29,50 @@ export interface ChartTruncation {
   shown: number;
   total: number;
   missingSeries?: string[];
+  /** A timed read can hit the byte limit before any time is returned. */
+  readingWindow?: { from: number; to: number; readingsOnly: boolean } | null;
 }
 
 export function truncationOf(
-  data: { rows: Record<string, unknown>[]; totalRows: number; truncated: boolean } | undefined,
+  data:
+    | {
+        columns?: { name: string; type_text: string }[];
+        rows: Record<string, unknown>[];
+        totalRows: number;
+        truncated: boolean;
+      }
+    | undefined,
   sources: ExperimentVisualization["dataConfig"]["dataSources"] = [],
 ): ChartTruncation | undefined {
   if (!data?.truncated) return undefined;
   const counts = { shown: data.rows.length, total: data.totalRows };
-  if (!timedListsOf(sources)) return counts;
+  const lists = timedListsOf(sources);
+  if (!lists) return counts;
+  const x = sources.find((source) => source.role === "x")?.columnName;
+  const temporalX =
+    x && getColumnKind(data.columns?.find((column) => column.name === x)?.type_text) === "temporal"
+      ? x
+      : undefined;
+  let from = Infinity;
+  let to = -Infinity;
 
   // The cap applies across series. A missing marker can also mean the list was
   // empty after filtering, so only report what is absent from the returned rows.
   const present = new Set<unknown>();
-  for (const row of data.rows) present.add(row[READING_SERIES]);
+  for (const row of data.rows) {
+    const tag = row[READING_SERIES];
+    present.add(tag);
+    // Only temporal X columns contribute a parent sort time in the expanded read.
+    const raw = tag === "" && temporalX ? row[temporalX] : row[READING_TIME];
+    const value = coerceCell(raw);
+    const time = typeof value === "string" ? Date.parse(normalizeTimestamp(value) ?? "") : value;
+    if (time !== null && Number.isFinite(time)) {
+      from = Math.min(from, time);
+      to = Math.max(to, time);
+    }
+  }
+  const readingWindow =
+    from <= to ? { from, to, readingsOnly: lists.includeRows && !temporalX } : null;
   const missing = new Set<string>();
   for (const source of sources) {
     if (source.role !== "y" || !source.columnName) continue;
@@ -44,7 +80,7 @@ export function truncationOf(
       missing.add(source.alias?.trim() ? source.alias : source.columnName);
     }
   }
-  return missing.size ? { ...counts, missingSeries: [...missing] } : counts;
+  return { ...counts, readingWindow, ...(missing.size ? { missingSeries: [...missing] } : {}) };
 }
 
 export interface UseChartDataResult {

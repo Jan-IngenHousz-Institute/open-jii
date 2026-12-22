@@ -210,6 +210,6 @@ it("reads zone-less timestamps in the UTC frame of Plotly ranges", () => {
 
 it("keeps a parseable one-digit hour on the axis and at the range edge", () => {
   const value = "2025-11-27 9:00:00";
-  expect(rangeEdgePosition(value)).toBe(Date.parse(value));
-  expect(axisPosition(value)).toBe(Date.parse(value));
+  expect(rangeEdgePosition(value)).toBe(1764234000000);
+  expect(axisPosition(value)).toBe(1764234000000);
 });

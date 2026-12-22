@@ -1088,6 +1088,26 @@ describe("reading time axes", () => {
     expect(chartSeries.map((s) => s.x)).toEqual([[instant], [instant]]);
   });
 
+  it("keeps marker styles on the surviving reading after dropping a gap", () => {
+    const { chartSeries } = transformCartesianData(
+      [reading(250, null), reading(epoch)],
+      [timed],
+      {
+        marker: {
+          opacity: [0, 1],
+          symbol: ["circle", "square"],
+          line: { color: ["red", "green"], width: [0, 2] },
+        },
+      },
+      baseOptions,
+    );
+    expect(chartSeries[0].marker).toMatchObject({
+      opacity: [1],
+      symbol: ["square"],
+      line: { color: ["green"], width: [2] },
+    });
+  });
+
   it("keeps configured point colours and error bars aligned and leaves scalar text alone", () => {
     const {
       chartSeries: [series],

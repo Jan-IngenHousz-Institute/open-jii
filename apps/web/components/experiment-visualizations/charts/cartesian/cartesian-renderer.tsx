@@ -5,6 +5,7 @@ import { useColumnMetadata } from "@/hooks/experiment/useColumnMetadata/useColum
 import { useTableRowCounts } from "@/hooks/experiment/useTableRowCounts/useTableRowCounts";
 import { useCallback, useMemo, useState } from "react";
 
+import { READING_SERIES } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentSeriesTraceType } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { supportsSlopedReferenceLines } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { useTranslation } from "@repo/i18n";
@@ -100,10 +101,10 @@ export function CartesianRenderer({
   const onlyTimedLists = lists?.includeRows === false;
   // Never send a provisional mix of numeric and date X values while metadata is in flight.
   const awaitingXType = !!lists?.includeRows && !!xColumn && isColumnsLoading;
-  const readingAxis = useMemo(
+  const { axis: readingAxis, needsTimestamp } = useMemo(
     () =>
       awaitingXType
-        ? null
+        ? { axis: null }
         : resolveReadingAxis(rows, lists, chartConfig.xAxisType, xColumn, xColumnType),
     [rows, lists, awaitingXType, xColumn, xColumnType, chartConfig.xAxisType],
   );
@@ -152,7 +153,10 @@ export function CartesianRenderer({
     (isBucketPath
       ? zoomRead.rows === undefined && !zoomRead.error && !zoomRead.hasNoRange
       : chartData.isLoading);
-  const error = isBucketPath ? zoomRead.error : chartData.error;
+  // An older server may ignore timedLists and return the unexpanded table.
+  const unexpanded =
+    !!lists && rows.length > 0 && !rows.some((row) => typeof row[READING_SERIES] === "string");
+  const error = isBucketPath ? zoomRead.error : (chartData.error ?? unexpanded);
 
   // KEEP IN SYNC with field reads in `transformCartesianData` and its helpers.
   // Re-derive: `grep -oE 'chartConfig\\.[a-zA-Z_]+' cartesian-transform.ts | sort -u`.
@@ -291,7 +295,13 @@ export function CartesianRenderer({
       hasRows={drawnRows.length > 0}
       truncation={isDrawingZoomRead ? zoomRead.truncation : truncation}
       resolution={resolution}
-      notice={readingAxis === "mixed" ? t("workspace.charts.readingMixedTimes") : undefined}
+      notice={
+        needsTimestamp
+          ? t("workspace.charts.readingNeedsTimestamp")
+          : readingAxis === "mixed"
+            ? t("workspace.charts.readingMixedTimes")
+            : undefined
+      }
     >
       <div className="flex h-full w-full flex-col">
         <CartesianChart

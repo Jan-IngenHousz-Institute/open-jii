@@ -30,23 +30,35 @@ export function resolveReadingAxis(
   savedType: ChartFormConfig["xAxisType"],
   xColumn: string | undefined,
   xColumnType?: string,
-): ReadingAxis | null {
-  if (!lists) return null;
-  if (lists.includeRows) {
-    if (!xColumn) return null;
-    const kind = getColumnKind(xColumnType);
-    if (kind !== "temporal") {
-      if (kind && !(savedType === "date" && isStringType(xColumnType))) return null;
-      const first = rows.find((row) => row[xColumn] != null)?.[xColumn];
-      if (typeof first !== "string" || normalizeTimestamp(first) === null) return null;
-    }
+): { axis: ReadingAxis | null; needsTimestamp?: boolean } {
+  if (!lists) return { axis: null };
+  const times = drawableTimes(rows, lists.columns);
+  if (!lists.includeRows) {
+    const scale = readingTimeScale(times);
+    return { axis: scale !== "mixed" && savedType === "log" ? "log" : scale };
   }
-  const scale = readingTimeScale(
-    drawableTimes(rows, lists.columns),
-    lists.includeRows ? "date" : "linear",
-  );
-  if (lists.includeRows) return scale === "date" ? "date" : "mixed";
-  return scale !== "mixed" && savedType === "log" ? "log" : scale;
+
+  const kind = getColumnKind(xColumnType);
+  if (kind !== "temporal") {
+    const first = xColumn && rows.find((row) => row[xColumn] != null)?.[xColumn];
+    const numeric = kind === "numeric" || (!kind && typeof coerceCell(first) === "number");
+    const epoch =
+      xColumn &&
+      numeric &&
+      isEpochTime(Number(first)) &&
+      rows.every(
+        (row) =>
+          row[READING_SERIES] !== "" || row[xColumn] == null || isEpochTime(Number(row[xColumn])),
+      );
+    const timestamp =
+      (!kind || (savedType === "date" && isStringType(xColumnType))) &&
+      typeof first === "string" &&
+      normalizeTimestamp(first) !== null;
+    if (epoch && savedType !== "date") return { axis: null };
+    if (!epoch && !timestamp)
+      return { axis: null, needsTimestamp: readingTimeScale(times) !== "linear" };
+  }
+  return { axis: readingTimeScale(times, "date") === "date" ? "date" : "mixed" };
 }
 
 export function readingX(raw: unknown, timed: boolean, scale: ReadingAxis): number | string | null {

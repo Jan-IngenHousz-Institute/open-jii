@@ -13,6 +13,7 @@ import type { SkippedFilter } from "../../experiment-dashboards/dashboard-filter
 import { SkippedFiltersNotice } from "../../experiment-dashboards/widgets/shell/skipped-filters-notice";
 import { ChartResolutionNotice } from "./chart-resolution-notice";
 import type { ChartResolution } from "./chart-resolution-notice";
+import { isEpochTime } from "./data/reading-time";
 import type { ChartTruncation } from "./hooks/use-chart-data";
 
 interface ChartWithReadNoticeProps {
@@ -33,16 +34,29 @@ export function ChartWithReadNotice({
 }: ChartWithReadNoticeProps) {
   const { t } = useTranslation("experimentVisualizations");
   const locale = useLocale();
-  const counts = truncation
-    ? t("charts.truncated", {
-        shown: formatLocaleNumber(truncation.shown, locale),
-        total: formatLocaleNumber(truncation.total, locale),
-      })
-    : undefined;
+  const counts = truncation && {
+    shown: formatLocaleNumber(truncation.shown, locale),
+    total: formatLocaleNumber(truncation.total, locale),
+  };
+  const readingWindow = truncation?.readingWindow;
+  let message: string | undefined;
+  if (readingWindow) {
+    const { from, to, readingsOnly } = readingWindow;
+    const utc = isEpochTime(from) && isEpochTime(to);
+    const format = (time: number) =>
+      utc ? formatUtc(time, locale) : time.toLocaleString(locale, { maximumSignificantDigits: 17 });
+    message = t(readingsOnly ? "charts.newestReadings" : "charts.newestWindow", {
+      ...counts,
+      from: format(from),
+      to: format(to) + (utc ? " UTC" : ""),
+    });
+  } else if (counts) {
+    message = t(readingWindow === null ? "charts.newestRows" : "charts.truncated", counts);
+  }
 
   const truncationNotice = truncation?.missingSeries?.length
-    ? `${counts} ${t("charts.missingSeries", { series: truncation.missingSeries.join(", ") })}`
-    : counts;
+    ? `${message} ${t("charts.missingSeries", { series: truncation.missingSeries.join(", ") })}`
+    : message;
 
   const registerFigure = useContext(ChartFigureRegistration);
   const noticeRef = useRef(truncationNotice);
@@ -85,4 +99,15 @@ export function ChartWithReadNotice({
       {notice && <p className="text-muted-foreground shrink-0 px-3 py-2 text-xs">{notice}</p>}
     </div>
   );
+}
+
+function formatUtc(time: number, locale: string) {
+  const date = new Date(time);
+  const day = date.toLocaleDateString(locale === "en-US" ? "en-GB" : locale, {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return `${day} ${date.toISOString().slice(11, 16)}`;
 }
