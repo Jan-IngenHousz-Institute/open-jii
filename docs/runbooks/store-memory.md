@@ -60,7 +60,7 @@ LIMIT 10;
 - **Large inserts or merges,** when `system.merges` or the pipelines' inserts lead the list. They
   pass when the batch or the merge finishes.
 - **The data outgrew the instance,** when nothing stands out and memory follows the data. Raise
-  `instance_type` in the store's inputs in `infrastructure/env/<env>/main.tf`. AWS stops and starts
+  `instance_type` in the store's inputs in `infrastructure/platform/main.tf`. AWS stops and starts
   the same instance with its data volume, and `store-answers` fires while it is down.
 
 ## Closing

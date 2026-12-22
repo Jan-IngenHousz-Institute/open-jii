@@ -1,5 +1,5 @@
-# Prod's Databricks workspace, its network, storage and credential configurations, the USER
-# assignments and the two service principals belong to foundation/prod, which imported them
+# The environment's Databricks workspace, its network, storage and credential configurations, the
+# USER assignments and the two service principals belong to foundation/<env>, which imported them
 # (OJD-2123). This root reads their IDs from the foundation's state.
 data "terraform_remote_state" "foundation" {
   backend = "s3"
@@ -12,7 +12,7 @@ data "terraform_remote_state" "foundation" {
 }
 
 # These blocks drop the moved objects from this root's state. Without `destroy = false`, removing
-# them would delete the live workspace and principals. Delete this half once prod has applied it.
+# them would delete the live workspace and principals. Delete this half once both environments have applied it.
 removed {
   from = module.databricks_workspace.databricks_mws_workspaces.this
   lifecycle {

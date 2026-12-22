@@ -12,8 +12,38 @@ data "aws_iam_openid_connect_provider" "github" {
   arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
 }
 
+module "backup" {
+  source = "../modules/backup"
+
+  vault_name  = "open-jii-${var.environment}-backup-vault"
+  environment = var.environment
+
+  aurora_cluster_arns = [module.aurora_db.cluster_arn]
+
+  dynamodb_table_arns = [
+    data.aws_dynamodb_table.terraform_state_lock.arn,
+  ]
+
+  backup_retention_days    = 14
+  dr_backup_retention_days = 30
+
+  providers = {
+    aws    = aws
+    aws.dr = aws.dr
+  }
+
+  tags = {
+    Environment = var.environment
+    Project     = "open-jii"
+    ManagedBy   = "terraform"
+    Component   = "disaster-recovery"
+  }
+
+  depends_on = [module.aurora_db]
+}
+
 module "cloudwatch" {
-  source                 = "../../modules/cloudwatch"
+  source                 = "../modules/cloudwatch"
   aws_region             = var.aws_region
   log_retention_days     = 60
   cloudwatch_role_name   = "open_jii_${var.environment}_iot_logging_role"
@@ -22,8 +52,8 @@ module "cloudwatch" {
 
 # Access logs bucket
 module "logs_bucket" {
-  source      = "../../modules/s3"
-  bucket_name = "open-jii-${var.environment}-access-logs"
+  source      = "../modules/s3"
+  bucket_name = var.access_logs_bucket_name
 
   # Configure for logging purposes
   enable_versioning = false
@@ -41,7 +71,7 @@ module "logs_bucket" {
   }]
 
   tags = {
-    Environment = "prod"
+    Environment = var.environment
     Project     = "open-jii"
     ManagedBy   = "Terraform"
     Component   = "logging"
@@ -54,7 +84,7 @@ module "logs_bucket" {
 }
 
 module "docusaurus_s3" {
-  source                      = "../../modules/s3"
+  source                      = "../modules/s3"
   enable_versioning           = false
   bucket_name                 = "open-jii-docs-public-${var.environment}"
   cloudfront_distribution_arn = module.docs_cloudfront.cloudfront_distribution_arn
@@ -67,7 +97,7 @@ module "docusaurus_s3" {
 }
 
 module "status_public_s3" {
-  source                      = "../../modules/s3"
+  source                      = "../modules/s3"
   enable_versioning           = false
   bucket_name                 = "open-jii-status-public-${var.environment}"
   cloudfront_distribution_arn = module.status_cloudfront.cloudfront_distribution_arn
@@ -80,7 +110,7 @@ module "status_public_s3" {
 }
 
 module "status_state_s3" {
-  source            = "../../modules/s3"
+  source            = "../modules/s3"
   enable_versioning = true
   bucket_name       = "open-jii-status-state-${var.environment}"
 
@@ -99,18 +129,20 @@ module "status_state_s3" {
 }
 
 module "kinesis" {
-  source      = "../../modules/kinesis"
+  source      = "../modules/kinesis"
   stream_name = "open-jii-${var.environment}-data-ingest-stream"
 
-  shard_count = 3
+  shard_count = var.kinesis_shard_count
 
-  retention_period_hours = 72
+  # Under pipeline hours the pipelines that read it are stopped from Friday evening to Monday
+  # morning, so the stream keeps a week.
+  retention_period_hours = var.kinesis_retention_hours
 
   workspace_kinesis_credential_id = var.kinesis_credential_id
 }
 
 module "iot_raw_archive_s3" {
-  source      = "../../modules/s3"
+  source      = "../modules/s3"
   bucket_name = "open-jii-iot-raw-archive-${var.environment}"
 
   enable_versioning = false
@@ -142,7 +174,7 @@ module "iot_raw_archive_s3" {
 }
 
 module "large_iot_s3" {
-  source      = "../../modules/s3"
+  source      = "../modules/s3"
   bucket_name = "open-jii-large-iot-${var.environment}"
 
   enable_versioning = false
@@ -174,7 +206,7 @@ module "large_iot_s3" {
 }
 
 module "iot_firehose" {
-  source = "../../modules/firehose"
+  source = "../modules/firehose"
 
   delivery_stream_name   = "open-jii-${var.environment}-iot-raw-archive"
   destination_bucket_arn = module.iot_raw_archive_s3.bucket_arn
@@ -193,7 +225,7 @@ module "iot_firehose" {
 }
 
 module "firmware_s3" {
-  source      = "../../modules/s3"
+  source      = "../modules/s3"
   bucket_name = "open-jii-firmware-${var.environment}"
 
   # Versioned: a released artifact is immutable evidence of what a device was
@@ -214,7 +246,7 @@ module "firmware_s3" {
 }
 
 module "iot_core" {
-  source      = "../../modules/iot-core"
+  source      = "../modules/iot-core"
   environment = var.environment
 
   iot_kinesis_role_name   = "open_jii_${var.environment}_iot_kinesis_role"
@@ -222,7 +254,8 @@ module "iot_core" {
   kinesis_stream_name     = module.kinesis.kinesis_stream_name
   kinesis_stream_arn      = module.kinesis.kinesis_stream_arn
 
-  cloudwatch_role_arn    = module.cloudwatch.iot_cloudwatch_role_arn
+  cloudwatch_role_arn = module.cloudwatch.iot_cloudwatch_role_arn
+
   s3_archive_bucket_name = module.iot_raw_archive_s3.bucket_id
   s3_archive_bucket_arn  = module.iot_raw_archive_s3.bucket_arn
   iot_s3_role_name       = "open_jii_${var.environment}_iot_s3_role"
@@ -240,10 +273,12 @@ module "iot_core" {
 
   firmware_bucket_arn  = module.firmware_s3.bucket_arn
   enable_firmware_jobs = true
+
+  payload_sample_percent = var.iot_payload_sample_percent
 }
 
 module "firmware_rollout_role" {
-  source = "../../modules/iam-firmware-rollout"
+  source = "../modules/iam-firmware-rollout"
 
   aws_region          = var.aws_region
   environment         = var.environment
@@ -253,19 +288,23 @@ module "firmware_rollout_role" {
 }
 
 module "cognito" {
-  source             = "../../modules/cognito"
+  source             = "../modules/cognito"
   region             = var.aws_region
   environment        = var.environment
   identity_pool_name = "open-jii-${var.environment}-iot-identity-pool"
 }
 
 module "vpc" {
-  source      = "../../modules/vpc"
+  source      = "../modules/vpc"
   environment = var.environment
+
+  # Null keeps a gateway in each zone. One gateway is cheaper, but a zone's outage may cut the
+  # outbound traffic.
+  nat_gateway_count = var.nat_gateway_count
 }
 
 module "vpc_endpoints" {
-  source = "../../modules/vpc-endpoints"
+  source = "../modules/vpc-endpoints"
 
   aws_region  = var.aws_region
   environment = var.environment
@@ -285,7 +324,7 @@ module "vpc_endpoints" {
 }
 
 module "macro_sandbox" {
-  source = "../../modules/macro-sandbox"
+  source = "../modules/macro-sandbox"
 
   aws_region          = var.aws_region
   environment         = var.environment
@@ -302,10 +341,11 @@ module "macro_sandbox" {
 
   image_tag = var.release_sha
 
-  log_retention_days      = 30
-  flow_log_retention_days = 30
+  force_delete            = var.sandbox_force_delete
+  log_retention_days      = var.sandbox_log_retention_days
+  flow_log_retention_days = var.macro_sandbox_flow_log_retention_days
 
-  reserved_concurrent_executions = 20
+  reserved_concurrent_executions = var.macro_sandbox_reserved_concurrency
 
   tags = {
     Environment = var.environment
@@ -315,7 +355,7 @@ module "macro_sandbox" {
 }
 
 module "calibration_sandbox" {
-  source = "../../modules/calibration-sandbox"
+  source = "../modules/calibration-sandbox"
 
   aws_region          = var.aws_region
   environment         = var.environment
@@ -331,9 +371,10 @@ module "calibration_sandbox" {
 
   image_tag = var.release_sha
 
-  log_retention_days = 30
+  force_delete       = var.sandbox_force_delete
+  log_retention_days = var.sandbox_log_retention_days
 
-  reserved_concurrent_executions = 10
+  reserved_concurrent_executions = var.calibration_sandbox_reserved_concurrency
 
   tags = {
     Environment = var.environment
@@ -343,12 +384,12 @@ module "calibration_sandbox" {
 }
 
 module "databricks_workspace_s3_policy" {
-  source      = "../../modules/databricks/workspace-s3-policy"
+  source      = "../modules/databricks/workspace-s3-policy"
   bucket_name = "open-jii-databricks-root-bucket-${var.environment}"
 }
 
 module "databricks_workspace_s3" {
-  source             = "../../modules/s3"
+  source             = "../modules/s3"
   bucket_name        = "open-jii-databricks-root-bucket-${var.environment}"
   enable_versioning  = true # required by CRR
   custom_policy_json = module.databricks_workspace_s3_policy.policy_json
@@ -363,10 +404,10 @@ module "databricks_workspace_s3" {
   }
 }
 
-# The workspace, its configurations and the service principals are in foundation/prod
+# The workspace, its configurations and the service principals are in foundation/<env>
 # (foundation.tf). This keeps the role Databricks assumes and the workspace's Kinesis credential.
 module "databricks_workspace" {
-  source = "../../modules/databricks/workspace-environment"
+  source = "../modules/databricks/workspace-environment"
 
   environment           = var.environment
   databricks_account_id = var.databricks_account_id
@@ -380,13 +421,13 @@ module "databricks_workspace" {
 }
 
 # Workers keep 8 GB per core: Python UDF workers run outside Spark's heap and cannot
-# spill, and the end state has not yet run on long-lived clusters. r6id is the newest
-# r generation the disk cache runs on, and spot rarely reclaims it. The driver runs no
-# tasks, so it skips local NVMe, but it needs four cores: on two, the Spark driver often
-# misses its 300-second startup timeout. It needs 32 GB too: on 16 it ran in swap, and its
-# full garbage collections paused every flow for seconds.
+# spill, and the end state has not yet run on long-lived clusters. r6id, and r7gd its
+# Graviton counterpart, have local NVMe for the disk cache, and spot rarely reclaims
+# either. The driver runs no tasks, so it skips local NVMe, but it needs four cores: on
+# two, the Spark driver often misses its 300-second startup timeout. It needs 32 GB too:
+# on 16 it ran in swap, and its full garbage collections paused every flow for seconds.
 module "node_cluster_policy" {
-  source = "../../modules/databricks/cluster-policy"
+  source = "../modules/databricks/cluster-policy"
 
   name        = "centrum-pipeline-cluster-policy-${var.environment}"
   description = "Cluster policy for centrum pipeline with pre-installed libraries and cost controls"
@@ -398,11 +439,11 @@ module "node_cluster_policy" {
     }
     node_type_id = {
       type  = "fixed"
-      value = "r6id.large"
+      value = var.centrum_compute.node_type_id
     }
     driver_node_type_id = {
       type  = "fixed"
-      value = "r7i.xlarge"
+      value = var.centrum_compute.driver_node_type_id
     }
     # Ranges above what the pipelines run, so workers can be added without a policy edit.
     num_workers = {
@@ -423,18 +464,16 @@ module "node_cluster_policy" {
       maxValue   = 8
       isOptional = true
     }
-    # The driver and the first worker on demand, the rest on spot falling back to on
-    # demand. With every worker on spot, one reclaim took them all and stopped every
-    # flow, bronze included; the on-demand worker keeps the flows running meanwhile.
-    # Matches the pipeline's own aws_attributes, since a policy's fixed values are not
-    # documented to reach pipeline clusters.
+    # Workers on spot, falling back to on-demand, behind an on-demand driver. first_on_demand counts
+    # the driver, so 2 also keeps the first worker on demand: with every worker on spot, one reclaim
+    # took them all and stopped every flow, bronze included.
     "aws_attributes.availability" = {
       type  = "fixed"
       value = "SPOT_WITH_FALLBACK"
     }
     "aws_attributes.first_on_demand" = {
       type  = "fixed"
-      value = 2
+      value = var.centrum_compute.first_on_demand
     }
     "aws_attributes.zone_id" = {
       type  = "fixed"
@@ -465,11 +504,11 @@ module "node_cluster_policy" {
 # The macro tasks mostly wait on the sandbox over HTTP, so cores are bought as task
 # slots at the lowest price. Each slot keeps three requests in flight, and the slots
 # stay within the sandbox's reserved concurrency, which is why the worker is fixed. The
-# driver takes four cores for the same startup timeout as Centrum's. The one worker is
-# on-demand all the same (first_on_demand counts the driver), since a spot reclaim stops
-# every macro until a replacement starts, 8 to 14 minutes each time.
+# driver takes four cores for the same startup timeout as Centrum's. With first_on_demand at 2 the
+# one worker is on-demand too (first_on_demand counts the driver), since a spot reclaim stops every
+# macro until a replacement starts, 8 to 14 minutes each time.
 module "macro_cluster_policy" {
-  source = "../../modules/databricks/cluster-policy"
+  source = "../modules/databricks/cluster-policy"
 
   name        = "macro-pipeline-cluster-policy-${var.environment}"
   description = "Cluster policy for the macro execution pipeline with pre-installed libraries and cost controls"
@@ -481,7 +520,7 @@ module "macro_cluster_policy" {
     }
     node_type_id = {
       type  = "fixed"
-      value = "m5a.xlarge"
+      value = var.macro_compute.node_type_id
     }
     driver_node_type_id = {
       type  = "fixed"
@@ -497,7 +536,7 @@ module "macro_cluster_policy" {
     }
     "aws_attributes.first_on_demand" = {
       type  = "fixed"
-      value = 2
+      value = var.macro_compute.first_on_demand
     }
     "aws_attributes.zone_id" = {
       type  = "fixed"
@@ -527,7 +566,7 @@ module "macro_cluster_policy" {
 
 # Create Slack notification destination
 module "slack_notification_destination" {
-  source = "../../modules/databricks/notification-destination"
+  source = "../modules/databricks/notification-destination"
 
   display_name      = "slack-notifications-${var.environment}"
   slack_webhook_url = local.slack_webhooks.databricks
@@ -539,7 +578,7 @@ module "slack_notification_destination" {
 
 # Create secret scope for Event Hooks
 module "event_hooks_secret_scope" {
-  source = "../../modules/databricks/secret_scope"
+  source = "../modules/databricks/secret_scope"
 
   scope_name = "event-hooks-${var.environment}"
 
@@ -559,7 +598,7 @@ module "event_hooks_secret_scope" {
 
 # Create storage credential for accessing centralized metastore
 module "storage_credential" {
-  source = "../../modules/databricks/workspace-storage-credential"
+  source = "../modules/databricks/workspace-storage-credential"
 
   credential_name = "open-jii-${var.environment}-metastore-access"
   role_name       = "open-jii-${var.environment}-uc-access"
@@ -654,7 +693,7 @@ resource "aws_iam_policy" "databricks_file_events" {
 
 # Create external location for this environment
 module "external_location" {
-  source = "../../modules/databricks/external-location"
+  source = "../modules/databricks/external-location"
 
   external_location_name  = "external-${var.environment}"
   bucket_name             = var.centralized_metastore_bucket_name
@@ -682,7 +721,7 @@ module "external_location" {
 }
 
 module "large_iot_external_location" {
-  source = "../../modules/databricks/external-location"
+  source = "../modules/databricks/external-location"
 
   external_location_name  = "large-iot-${var.environment}"
   bucket_name             = module.large_iot_s3.bucket_id
@@ -709,7 +748,7 @@ module "large_iot_external_location" {
 }
 
 module "device_lifecycle_external_location" {
-  source = "../../modules/databricks/external-location"
+  source = "../modules/databricks/external-location"
 
   external_location_name  = "device-lifecycle-events-${var.environment}"
   bucket_name             = module.iot_raw_archive_s3.bucket_id
@@ -737,7 +776,7 @@ module "device_lifecycle_external_location" {
 
 # webhook_api_key_id and webhook_secret are set with `pnpm secrets:set`.
 module "experiment_secret_scope" {
-  source = "../../modules/databricks/secret_scope"
+  source = "../modules/databricks/secret_scope"
 
   scope_name = "node-webhook-secret-scope-${var.environment}"
   secrets = {
@@ -753,14 +792,14 @@ module "experiment_secret_scope" {
 }
 
 module "backend_warehouse" {
-  source = "../../modules/databricks/sql-warehouse"
+  source = "../modules/databricks/sql-warehouse"
 
   name             = "Backend API"
-  cluster_size     = "2X-Small"
-  max_num_clusters = 2
+  cluster_size     = var.backend_warehouse.cluster_size
+  max_num_clusters = var.backend_warehouse.max_num_clusters
   # A stopped warehouse takes about 12 s to answer, so a researcher's first page after a quiet
-  # minute would wait for it.
-  auto_stop_mins = 5
+  # minute waits for it.
+  auto_stop_mins = var.backend_warehouse.auto_stop_mins
 
   providers = {
     databricks.workspace = databricks.workspace
@@ -769,7 +808,7 @@ module "backend_warehouse" {
 
 # For people's own queries, which would otherwise keep the backend's warehouse awake.
 module "investigations_warehouse" {
-  source = "../../modules/databricks/sql-warehouse"
+  source = "../modules/databricks/sql-warehouse"
 
   name           = "Investigations"
   can_use_groups = ["users"]
@@ -780,7 +819,7 @@ module "investigations_warehouse" {
 }
 
 module "databricks_catalog" {
-  source       = "../../modules/databricks/catalog"
+  source       = "../modules/databricks/catalog"
   catalog_name = "open_jii_${var.environment}"
 
   external_bucket_id     = var.centralized_metastore_bucket_name
@@ -812,14 +851,11 @@ module "databricks_catalog" {
     #
     # Declared at CATALOG level on purpose. `databricks_grants.centrum_schema`
     # below is authoritative over the schema, so a schema-scoped grant to any
-    # principal it does not list is deleted on the next apply. That is exactly
-    # what happened on 2026-08-20: the SP had been granted USE_SCHEMA on centrum
-    # by hand, an apply reclaimed it, and maize-ambit-2026-gold and
-    # barley-nergena-2026-gold then failed every 15 minutes for eight days.
-    #
-    # The catalog module uses `databricks_grant` (singular, additive), so a grant
-    # here is not subject to that, and USE_SCHEMA cascades down to centrum. This
-    # mirrors how dev has always worked — which is why dev never broke.
+    # principal it does not list is deleted on the next apply. That is what
+    # happened in prod on 2026-08-20: the SP had been granted USE_SCHEMA on
+    # centrum by hand, an apply reclaimed it, and two gold pipelines failed every
+    # 15 minutes for eight days. The catalog module's grant is additive, and
+    # USE_SCHEMA cascades down to centrum.
     data_platform_deploy_sp = {
       principal = var.data_platform_sp_application_id
       privileges = [
@@ -856,36 +892,36 @@ resource "databricks_grants" "centrum_schema" {
 }
 
 module "centrum_pipeline" {
-  source = "../../modules/databricks/pipeline"
+  source = "../modules/databricks/pipeline"
 
-  name         = "Centrum-DLT-Pipeline-PROD"
+  name         = "Centrum-DLT-Pipeline-${local.name_suffix}"
   schema_name  = "centrum"
   catalog_name = module.databricks_catalog.catalog_name
 
   notebook_paths = concat([
     # bronze
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/bronze/raw_data",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/bronze/raw_imported_data",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/bronze/raw_uploaded_data",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/bronze/raw_large_data",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/bronze/raw_device_lifecycle_events",
+    "${local.bundle_notebooks}/pipelines/centrum/bronze/raw_data",
+    "${local.bundle_notebooks}/pipelines/centrum/bronze/raw_imported_data",
+    "${local.bundle_notebooks}/pipelines/centrum/bronze/raw_uploaded_data",
+    "${local.bundle_notebooks}/pipelines/centrum/bronze/raw_large_data",
+    "${local.bundle_notebooks}/pipelines/centrum/bronze/raw_device_lifecycle_events",
     # silver
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/silver/clean_data",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/silver/clean_device_lifecycle_events",
+    "${local.bundle_notebooks}/pipelines/centrum/silver/clean_data",
+    "${local.bundle_notebooks}/pipelines/centrum/silver/clean_device_lifecycle_events",
     # gold
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/gold/experiment_raw_data",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/gold/experiment_devices",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/gold/experiment_uploaded_data",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/gold/experiment_table_metadata",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/gold/experiment_contributors",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/gold/bridge_experiment_contributor",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/gold/bridge_experiment_device",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/gold/experiment_device_keys",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/gold/experiment_raw_data_schemas",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/gold/experiment_uploaded_data_schemas",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/gold/sources",
+    "${local.bundle_notebooks}/pipelines/centrum/gold/experiment_raw_data",
+    "${local.bundle_notebooks}/pipelines/centrum/gold/experiment_devices",
+    "${local.bundle_notebooks}/pipelines/centrum/gold/experiment_uploaded_data",
+    "${local.bundle_notebooks}/pipelines/centrum/gold/experiment_table_metadata",
+    "${local.bundle_notebooks}/pipelines/centrum/gold/experiment_contributors",
+    "${local.bundle_notebooks}/pipelines/centrum/gold/bridge_experiment_contributor",
+    "${local.bundle_notebooks}/pipelines/centrum/gold/bridge_experiment_device",
+    "${local.bundle_notebooks}/pipelines/centrum/gold/experiment_device_keys",
+    "${local.bundle_notebooks}/pipelines/centrum/gold/experiment_raw_data_schemas",
+    "${local.bundle_notebooks}/pipelines/centrum/gold/experiment_uploaded_data_schemas",
+    "${local.bundle_notebooks}/pipelines/centrum/gold/sources",
     # event hooks
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/centrum/hooks",
+    "${local.bundle_notebooks}/pipelines/centrum/hooks",
   ], local.centrum_feed_notebooks, local.ingest_healthcheck_notebooks)
 
   # Use Databricks per-flow trigger defaults; notebooks may override individual tables.
@@ -897,7 +933,7 @@ module "centrum_pipeline" {
     "KINESIS_STREAM_NAME"             = module.kinesis.kinesis_stream_name
     "SERVICE_CREDENTIAL_NAME"         = "unity-catalog-kinesis-role-${var.environment}"
     "CHECKPOINT_PATH"                 = "/Volumes/${module.databricks_catalog.catalog_name}/centrum/checkpoints/kinesis"
-    "ENVIRONMENT"                     = upper(var.environment)
+    "ENVIRONMENT"                     = var.pipeline_environment_setting
     "MONITORING_SLACK_CHANNEL"        = var.slack_channel
     "LARGE_IOT_S3_PATH"               = "s3://${module.large_iot_s3.bucket_id}/"
     "DEVICE_LIFECYCLE_EVENTS_S3_PATH" = "s3://${module.iot_raw_archive_s3.bucket_id}/device-lifecycle-events/"
@@ -905,7 +941,7 @@ module "centrum_pipeline" {
     "pipelines.enableSharedReplsForAllPythonPipeline" = "true"
     # Opts the pipeline into the default publishing mode, which cannot be undone.
     "pipelines.enableDPMForExistingPipeline" = "true"
-  }, local.serving_store_feed_settings)
+  }, var.auto_loader_file_events ? { "AUTO_LOADER_FILE_EVENTS" = "true" } : {}, local.serving_store_feed_settings)
 
   # Neither AUTO CDC nor expectations, so CORE is enough.
   edition = "CORE"
@@ -915,24 +951,23 @@ module "centrum_pipeline" {
   development_mode = false
   serverless       = false
 
-  node_type_id        = "r6id.large"
-  driver_node_type_id = "r7i.xlarge"
-  # Fixed, because a resize took longer than the bursts it answered, and every worker it
-  # replaced was a new VM for AWS Config and Security Hub to record.
-  num_workers = 4
-  policy_id   = module.node_cluster_policy.policy_id
-  aws_attributes = {
+  node_type_id        = var.centrum_compute.node_type_id
+  driver_node_type_id = var.centrum_compute.driver_node_type_id
+  num_workers         = var.centrum_compute.num_workers
+  policy_id           = module.node_cluster_policy.policy_id
+  # Matches the policy, since a policy's fixed values are not documented to reach pipeline clusters.
+  aws_attributes = var.centrum_compute.pipeline_aws_attributes ? {
     availability           = "SPOT_WITH_FALLBACK"
-    first_on_demand        = 2
+    first_on_demand        = var.centrum_compute.first_on_demand
     zone_id                = "auto"
     spot_bid_price_percent = 100
-  }
+  } : null
 
   environment_dependencies = local.pipeline_wheels
 
   spark_conf = {
     # Streaming skips AQE, so shuffles run at one per worker core.
-    "spark.sql.shuffle.partitions" = "8"
+    "spark.sql.shuffle.partitions" = var.centrum_compute.shuffle_partitions
     # Adds the Python and other processes' memory to the driver's metrics, which the
     # JVM heap figures leave out.
     "spark.executor.processTreeMetrics.enabled" = "true"
@@ -978,15 +1013,15 @@ module "centrum_pipeline" {
 # slots the Kinesis reader needs for its prefetch job. In September that starved
 # ingestion for days.
 module "macro_execution_pipeline" {
-  source = "../../modules/databricks/pipeline"
+  source = "../modules/databricks/pipeline"
 
-  name         = "Macro-Execution-DLT-Pipeline-PROD"
+  name         = "Macro-Execution-DLT-Pipeline-${local.name_suffix}"
   schema_name  = "centrum"
   catalog_name = module.databricks_catalog.catalog_name
 
   notebook_paths = concat([
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/macros/experiment_macro_data",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/macros/experiment_macro_data_schemas",
+    "${local.bundle_notebooks}/pipelines/macros/experiment_macro_data",
+    "${local.bundle_notebooks}/pipelines/macros/experiment_macro_data_schemas",
   ], local.macro_feed_notebooks)
 
   configuration = merge({
@@ -995,7 +1030,7 @@ module "macro_execution_pipeline" {
     "MACRO_EXECUTION_PARTITIONS"  = "16"
     "CATALOG_NAME"                = module.databricks_catalog.catalog_name
     "CENTRUM_SCHEMA_NAME"         = "centrum"
-    "ENVIRONMENT"                 = upper(var.environment)
+    "ENVIRONMENT"                 = var.pipeline_environment_setting
     # Lets the macro results id widen from INT to BIGINT in place. Set on one table only, the
     # tables that stream from it refuse the new type and the update stops.
     "pipelines.enableTypeWidening" = "true"
@@ -1010,7 +1045,7 @@ module "macro_execution_pipeline" {
   development_mode = false
   serverless       = false
 
-  node_type_id        = "m5a.xlarge"
+  node_type_id        = var.macro_compute.node_type_id
   driver_node_type_id = "m7i.xlarge"
   num_workers         = 1
   policy_id           = module.macro_cluster_policy.policy_id
@@ -1019,7 +1054,7 @@ module "macro_execution_pipeline" {
 
   spark_conf = {
     # Streaming skips AQE, so shuffles run at one per worker core.
-    "spark.sql.shuffle.partitions" = "4"
+    "spark.sql.shuffle.partitions" = var.macro_compute.shuffle_partitions
     # Adds the Python and other processes' memory to the driver's metrics, which the
     # JVM heap figures leave out.
     "spark.executor.processTreeMetrics.enabled" = "true"
@@ -1051,28 +1086,116 @@ module "macro_execution_pipeline" {
   depends_on = [module.macro_cluster_policy, module.centrum_pipeline]
 }
 
-module "metrics_pipeline" {
-  source = "../../modules/databricks/pipeline"
+# Only where var.pipeline_hours is set. Centrum and the macro pipeline stay continuous, so inside the
+# hours the environment behaves as one without them does. Nothing else starts them: a stopped
+# continuous pipeline waits for a start or a change to its settings.
+module "pipeline_hours" {
+  source = "../modules/databricks/job"
+  count  = var.pipeline_hours == null ? 0 : 1
 
-  name         = "Metrics-DLT-Pipeline-PROD"
+  name        = "Pipeline-Hours-${local.name_suffix}"
+  description = "Starts the always-on pipelines on weekday mornings and stops them in the evening"
+
+  # On the hour and the half hour at the start, at the stop, and at 01:00 for a pipeline that a
+  # deploy or a person started after hours. The half hours are for the macro pipeline.
+  # Format: "seconds minutes hours day-of-month month day-of-week"
+  schedule          = "0 0/30 1,${var.pipeline_hours.start_hour},${var.pipeline_hours.stop_hour} * * ?"
+  schedule_timezone = var.pipeline_hours.timezone
+
+  max_concurrent_runs           = 1
+  use_serverless                = true
+  continuous                    = false
+  serverless_performance_target = "STANDARD"
+
+  run_as = {
+    service_principal_name = local.node_service_principal_application_id
+  }
+
+  task_retry_config = {
+    retries                   = 2
+    min_retry_interval_millis = 60000
+    retry_on_timeout          = true
+  }
+
+  environments = [
+    {
+      environment_key = "pipeline_hours"
+      spec = {
+        environment_version = "4"
+        dependencies = [
+          "/Workspace/Shared/.bundle/open-jii/${var.environment}/artifacts/.internal/openjii-0.1.0-py3-none-any.whl"
+        ]
+      }
+    }
+  ]
+
+  tasks = [
+    {
+      key           = "keep_pipeline_hours"
+      task_type     = "notebook"
+      compute_type  = "serverless"
+      notebook_path = "${local.bundle_notebooks}/tasks/pipeline_hours_task"
+
+      parameters = {
+        # Minutes behind the hours. The macro pipeline reads what Centrum writes, so it starts once
+        # Centrum is up and stops once it has worked through what Centrum left.
+        "PIPELINES" = jsonencode({
+          (module.centrum_pipeline.pipeline_id)         = 0
+          (module.macro_execution_pipeline.pipeline_id) = 30
+        })
+        "START_HOUR" = tostring(var.pipeline_hours.start_hour)
+        "STOP_HOUR"  = tostring(var.pipeline_hours.stop_hour)
+        "TIMEZONE"   = var.pipeline_hours.timezone
+      }
+    }
+  ]
+
+  # A missed start leaves the environment without new data for the day, so a failed run has to reach
+  # someone.
+  webhook_notifications = {
+    on_failure = [
+      module.slack_notification_destination.notification_destination_id
+    ]
+  }
+
+  permissions = [
+    {
+      principal_application_id = local.node_service_principal_application_id
+      permission_level         = "CAN_MANAGE_RUN"
+    },
+    {
+      principal_application_id = local.github_cicd_service_principal_application_id
+      permission_level         = "CAN_MANAGE"
+    }
+  ]
+
+  providers = {
+    databricks.workspace = databricks.workspace
+  }
+}
+
+module "metrics_pipeline" {
+  source = "../modules/databricks/pipeline"
+
+  name         = "Metrics-DLT-Pipeline-${local.name_suffix}"
   schema_name  = "metrics"
   catalog_name = module.databricks_catalog.catalog_name
 
   notebook_paths = [
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/metrics/platform_totals",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/metrics/daily_activity",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/metrics/family_totals",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/metrics/hourly_activity",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/metrics/activity_windows",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/metrics/parameter_stats",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/metrics/pool_facts",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/metrics/daily_activity_by_experiment",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/metrics/experiment_contributors_window",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/metrics/experiment_devices_window",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/metrics/daily_activity_by_resource",
+    "${local.bundle_notebooks}/pipelines/metrics/platform_totals",
+    "${local.bundle_notebooks}/pipelines/metrics/daily_activity",
+    "${local.bundle_notebooks}/pipelines/metrics/family_totals",
+    "${local.bundle_notebooks}/pipelines/metrics/hourly_activity",
+    "${local.bundle_notebooks}/pipelines/metrics/activity_windows",
+    "${local.bundle_notebooks}/pipelines/metrics/parameter_stats",
+    "${local.bundle_notebooks}/pipelines/metrics/pool_facts",
+    "${local.bundle_notebooks}/pipelines/metrics/daily_activity_by_experiment",
+    "${local.bundle_notebooks}/pipelines/metrics/experiment_contributors_window",
+    "${local.bundle_notebooks}/pipelines/metrics/experiment_devices_window",
+    "${local.bundle_notebooks}/pipelines/metrics/daily_activity_by_resource",
     # ops: read by the heartbeat export, never by the public endpoint
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/metrics/ops_device_silence",
-    "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/pipelines/metrics/ops_ingest_quality",
+    "${local.bundle_notebooks}/pipelines/metrics/ops_device_silence",
+    "${local.bundle_notebooks}/pipelines/metrics/ops_ingest_quality",
   ]
 
   environment_dependencies = [
@@ -1089,7 +1212,7 @@ module "metrics_pipeline" {
   }
 
   continuous_mode  = false
-  development_mode = false
+  development_mode = var.metrics_pipeline_development_mode
   serverless       = true
 
   run_as = {
@@ -1115,14 +1238,13 @@ module "metrics_pipeline" {
 }
 
 module "metrics_pipeline_scheduler" {
-  source = "../../modules/databricks/job"
+  source = "../modules/databricks/job"
 
-  name        = "Metrics-Pipeline-Scheduler-PROD"
+  name        = "Metrics-Pipeline-Scheduler-${local.name_suffix}"
   description = "Triggers the public metrics pipeline refresh"
 
-  # Schedule: hourly, which is how often the backend reads the figures
-  # Format: "seconds minutes hours day-of-month month day-of-week"
-  schedule = "0 0 * * * ?"
+  schedule          = local.metrics_refresh_schedule
+  schedule_timezone = local.pipeline_schedule_timezone
 
   max_concurrent_runs           = 1
   use_serverless                = true
@@ -1185,14 +1307,13 @@ module "metrics_pipeline_scheduler" {
 # write when the parent run was skipped, so collector silence and scheduler skew were
 # indistinguishable. Standing alone, its absence means the collector is gone.
 module "metrics_heartbeat_export" {
-  source = "../../modules/databricks/job"
+  source = "../modules/databricks/job"
 
-  name        = "Metrics-Heartbeat-Export-PROD"
+  name        = "Metrics-Heartbeat-Export-${local.name_suffix}"
   description = "Exports lakehouse observability and usage signals for the platform heartbeat"
 
-  # Every 30 minutes. These are slow-moving counts and one cycle sits well inside the
-  # dead-man window.
-  schedule = "0 0/30 * * * ?"
+  schedule          = local.heartbeat_export_schedule
+  schedule_timezone = local.pipeline_schedule_timezone
 
   max_concurrent_runs           = 1
   use_serverless                = true
@@ -1226,7 +1347,7 @@ module "metrics_heartbeat_export" {
       key           = "export_platform_heartbeat"
       task_type     = "notebook"
       compute_type  = "serverless"
-      notebook_path = "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/tasks/metrics_heartbeat_task"
+      notebook_path = "${local.bundle_notebooks}/tasks/metrics_heartbeat_task"
 
       parameters = {
         "CATALOG_NAME"   = module.databricks_catalog.catalog_name
@@ -1286,7 +1407,7 @@ resource "databricks_grant" "node_system_billing" {
 
 # Backups are kept apart from the metastore bucket that holds the data they copy.
 module "lakehouse_backup_s3" {
-  source      = "../../modules/s3"
+  source      = "../modules/s3"
   bucket_name = "open-jii-lakehouse-backups-${var.environment}"
 
   lifecycle_rules = [
@@ -1314,7 +1435,7 @@ module "lakehouse_backup_s3" {
 }
 
 module "lakehouse_backup_external_location" {
-  source = "../../modules/databricks/external-location"
+  source = "../modules/databricks/external-location"
 
   external_location_name  = "lakehouse-backups-${var.environment}"
   bucket_name             = module.lakehouse_backup_s3.bucket_id
@@ -1339,9 +1460,9 @@ module "lakehouse_backup_external_location" {
 }
 
 module "centrum_backup_job" {
-  source = "../../modules/databricks/job"
+  source = "../modules/databricks/job"
 
-  name        = "Centrum-Backup-Job-PROD"
+  name        = "Centrum-Backup-Job-${local.name_suffix}"
   description = "Backs up raw_data from centrum schema every 8 hours to dedicated backup location"
 
   # Schedule: Every 8 hours at 00:00, 08:00, and 16:00 UTC
@@ -1369,7 +1490,7 @@ module "centrum_backup_job" {
       key           = "backup_centrum_raw_data"
       task_type     = "notebook"
       compute_type  = "serverless"
-      notebook_path = "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/tasks/centrum_backup_task"
+      notebook_path = "${local.bundle_notebooks}/tasks/centrum_backup_task"
 
       parameters = {
         "CATALOG_NAME"    = module.databricks_catalog.catalog_name
@@ -1410,9 +1531,9 @@ module "centrum_backup_job" {
 }
 
 module "data_upload_job" {
-  source = "../../modules/databricks/job"
+  source = "../modules/databricks/job"
 
-  name        = "Data-Upload-Job-PROD"
+  name        = "Data-Upload-Job-${local.name_suffix}"
   description = "Dispatches user-initiated data uploads (CSV, ambyte, …) to the right processor and writes parquet into the data-imports volume for the centrum pipeline to ingest"
 
   max_concurrent_runs           = 5
@@ -1456,7 +1577,7 @@ module "data_upload_job" {
       key           = "process_upload"
       task_type     = "notebook"
       compute_type  = "serverless"
-      notebook_path = "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/tasks/data_upload_task"
+      notebook_path = "${local.bundle_notebooks}/tasks/data_upload_task"
 
       parameters = {
         SOURCE_KIND       = "{{SOURCE_KIND}}"
@@ -1499,7 +1620,7 @@ module "data_upload_job" {
 }
 
 module "data_downloads_volume" {
-  source = "../../modules/databricks/volume"
+  source = "../modules/databricks/volume"
 
   catalog_name = module.databricks_catalog.catalog_name
   schema_name  = "centrum"
@@ -1524,7 +1645,7 @@ module "data_downloads_volume" {
 # GetObject URLs for them. Records expire after 30 days; the files a day later,
 # since S3 counts from when each part was written and rounds up to midnight UTC
 module "data_exports_s3" {
-  source      = "../../modules/s3"
+  source      = "../modules/s3"
   bucket_name = "open-jii-data-exports-${var.environment}"
 
   enable_versioning = false
@@ -1553,14 +1674,14 @@ module "data_exports_s3" {
 }
 
 module "data_exports" {
-  source = "../../modules/data-exports"
+  source = "../modules/data-exports"
 
   environment = var.environment
   bucket_arn  = module.data_exports_s3.bucket_arn
 }
 
 module "data_exports_external_location" {
-  source = "../../modules/databricks/external-location"
+  source = "../modules/databricks/external-location"
 
   external_location_name  = "data-exports-${var.environment}"
   bucket_name             = module.data_exports_s3.bucket_id
@@ -1578,7 +1699,7 @@ module "data_exports_external_location" {
 }
 
 module "data_exports_volume" {
-  source = "../../modules/databricks/volume"
+  source = "../modules/databricks/volume"
 
   catalog_name     = module.databricks_catalog.catalog_name
   schema_name      = "centrum"
@@ -1601,7 +1722,7 @@ module "data_exports_volume" {
 }
 
 module "data_imports_volume" {
-  source = "../../modules/databricks/volume"
+  source = "../modules/databricks/volume"
 
   catalog_name = module.databricks_catalog.catalog_name
   schema_name  = "centrum"
@@ -1623,7 +1744,7 @@ module "data_imports_volume" {
 }
 
 module "data_legacy_volume" {
-  source = "../../modules/databricks/volume"
+  source = "../modules/databricks/volume"
 
   catalog_name = module.databricks_catalog.catalog_name
   schema_name  = "centrum"
@@ -1647,7 +1768,7 @@ module "data_legacy_volume" {
 # The heartbeat reads only the latest hours of these logs, and two weeks covers looking back at an
 # incident.
 module "pipeline_logs_s3" {
-  source      = "../../modules/s3"
+  source      = "../modules/s3"
   bucket_name = "open-jii-pipeline-logs-${var.environment}"
 
   enable_versioning = false
@@ -1676,7 +1797,7 @@ module "pipeline_logs_s3" {
 }
 
 module "pipeline_logs_external_location" {
-  source = "../../modules/databricks/external-location"
+  source = "../modules/databricks/external-location"
 
   external_location_name  = "pipeline-logs-${var.environment}"
   bucket_name             = module.pipeline_logs_s3.bucket_id
@@ -1694,7 +1815,7 @@ module "pipeline_logs_external_location" {
 }
 
 module "cluster_logs_volume" {
-  source = "../../modules/databricks/volume"
+  source = "../modules/databricks/volume"
 
   catalog_name     = module.databricks_catalog.catalog_name
   schema_name      = "centrum"
@@ -1721,7 +1842,7 @@ module "cluster_logs_volume" {
 # ──────────────────────────────────────────────────────────────────────────────
 
 module "openjii_project_transfer_requests_table" {
-  source = "../../modules/databricks/sql-table"
+  source = "../modules/databricks/sql-table"
 
   catalog_name = module.databricks_catalog.catalog_name
   schema_name  = "centrum"
@@ -1761,7 +1882,7 @@ module "openjii_project_transfer_requests_table" {
 }
 
 module "experiment_annotations_table" {
-  source = "../../modules/databricks/sql-table"
+  source = "../modules/databricks/sql-table"
 
   catalog_name = module.databricks_catalog.catalog_name
   schema_name  = "centrum"
@@ -1799,7 +1920,7 @@ module "experiment_annotations_table" {
 }
 
 module "contributor_profiles_table" {
-  source = "../../modules/databricks/sql-table"
+  source = "../modules/databricks/sql-table"
 
   catalog_name = module.databricks_catalog.catalog_name
   schema_name  = "centrum"
@@ -1829,7 +1950,7 @@ module "contributor_profiles_table" {
 }
 
 module "device_registry_table" {
-  source = "../../modules/databricks/sql-table"
+  source = "../modules/databricks/sql-table"
 
   catalog_name = module.databricks_catalog.catalog_name
   schema_name  = "centrum"
@@ -1862,7 +1983,7 @@ module "device_registry_table" {
 }
 
 module "experiment_export_metadata_table" {
-  source = "../../modules/databricks/sql-table"
+  source = "../modules/databricks/sql-table"
 
   catalog_name = module.databricks_catalog.catalog_name
   schema_name  = "centrum"
@@ -1899,7 +2020,7 @@ module "experiment_export_metadata_table" {
 }
 
 module "experiment_upload_metadata_table" {
-  source = "../../modules/databricks/sql-table"
+  source = "../modules/databricks/sql-table"
 
   catalog_name = module.databricks_catalog.catalog_name
   schema_name  = "centrum"
@@ -1937,7 +2058,7 @@ module "experiment_upload_metadata_table" {
 }
 
 module "experiment_custom_metadata_table" {
-  source = "../../modules/databricks/sql-table"
+  source = "../modules/databricks/sql-table"
 
   catalog_name = module.databricks_catalog.catalog_name
   schema_name  = "centrum"
@@ -1980,7 +2101,7 @@ module "experiment_custom_metadata_table" {
 # names of the materialized views they replaced. The provider cannot rename a view,
 # so a name change here must come with a new address to replace it.
 module "enriched_views" {
-  source = "../../modules/databricks/sql-table"
+  source = "../modules/databricks/sql-table"
   for_each = toset([
     "enriched_experiment_raw_data",
     "enriched_experiment_macro_data",
@@ -1992,7 +2113,7 @@ module "enriched_views" {
   name         = each.key
   table_type   = "VIEW"
   view_definition = templatefile(
-    "${path.root}/../../../apps/data/src/views/${each.key}.sql",
+    "${path.root}/../../apps/data/src/views/${each.key}.sql",
     { catalog = module.databricks_catalog.catalog_name },
   )
   warehouse_id = var.backend_databricks_warehouse_id
@@ -2011,7 +2132,7 @@ module "enriched_views" {
 # The device and experiment status, computed when someone reads, under the names of
 # the pipeline tables they replaced. No flow keeps them, so nothing in centrum merges.
 module "status_views" {
-  source = "../../modules/databricks/sql-table"
+  source = "../modules/databricks/sql-table"
   for_each = toset([
     "device_last_activity",
     "experiment_status",
@@ -2023,7 +2144,7 @@ module "status_views" {
   name         = each.key
   table_type   = "VIEW"
   view_definition = templatefile(
-    "${path.root}/../../../apps/data/src/views/${each.key}.sql",
+    "${path.root}/../../apps/data/src/views/${each.key}.sql",
     { catalog = module.databricks_catalog.catalog_name },
   )
   warehouse_id = var.backend_databricks_warehouse_id
@@ -2035,7 +2156,7 @@ module "status_views" {
 
 # Read-time counts under the names the backend reads.
 module "serving_views" {
-  source = "../../modules/databricks/sql-table"
+  source = "../modules/databricks/sql-table"
   for_each = toset([
     "experiment_table_metadata",
     "experiment_device_data",
@@ -2046,7 +2167,7 @@ module "serving_views" {
   name         = "${each.key}_view"
   table_type   = "VIEW"
   view_definition = templatefile(
-    "${path.root}/../../../apps/data/src/views/${each.key}.sql",
+    "${path.root}/../../apps/data/src/views/${each.key}.sql",
     { catalog = module.databricks_catalog.catalog_name },
   )
   warehouse_id = var.backend_databricks_warehouse_id
@@ -2059,9 +2180,9 @@ module "serving_views" {
 }
 
 module "data_export_job" {
-  source = "../../modules/databricks/job"
+  source = "../modules/databricks/job"
 
-  name        = "Data-Export-Job-PROD"
+  name        = "Data-Export-Job-${local.name_suffix}"
   description = "Exports experiment table data in multiple formats (CSV, NDJSON, JSON Array, Parquet, Excel) to Unity Catalog volumes"
 
   max_concurrent_runs           = 5
@@ -2095,7 +2216,7 @@ module "data_export_job" {
 
   # Configure task retries
   task_retry_config = {
-    retries                   = 2
+    retries                   = var.data_export_retries
     min_retry_interval_millis = 30000
     retry_on_timeout          = true
   }
@@ -2105,7 +2226,7 @@ module "data_export_job" {
       key           = "export_data"
       task_type     = "notebook"
       compute_type  = "serverless"
-      notebook_path = "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/tasks/data_export_task"
+      notebook_path = "${local.bundle_notebooks}/tasks/data_export_task"
 
       parameters = {
         EXPERIMENT_ID = "{{EXPERIMENT_ID}}"
@@ -2142,15 +2263,15 @@ module "data_export_job" {
 }
 
 module "project_transfer_job" {
-  source = "../../modules/databricks/job"
+  source = "../modules/databricks/job"
 
-  name        = "Project-Transfer-Job-PROD"
+  name        = "Project-Transfer-Job-${local.name_suffix}"
   description = "Validates pending project transfer requests, calls the backend webhook for approved transfers, and writes enriched measurement data to the data-imports volume"
 
   max_concurrent_runs           = 1
   use_serverless                = true
   continuous                    = false
-  serverless_performance_target = "STANDARD"
+  serverless_performance_target = var.project_transfer_performance_target
 
   # Enable job queueing
   queue = {
@@ -2195,7 +2316,7 @@ module "project_transfer_job" {
       key           = "transfer_project_data"
       task_type     = "notebook"
       compute_type  = "serverless"
-      notebook_path = "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/tasks/project_transfer_task"
+      notebook_path = "${local.bundle_notebooks}/tasks/project_transfer_task"
 
       parameters = {
         catalog_name        = module.databricks_catalog.catalog_name
@@ -2229,7 +2350,7 @@ module "project_transfer_job" {
 }
 
 module "aurora_db" {
-  source                 = "../../modules/aurora_db"
+  source                 = "../modules/aurora_db"
   cluster_identifier     = "open-jii-${var.environment}-db-cluster"
   database_name          = "openjii_${var.environment}_db"
   master_username        = "openjii_${var.environment}_admin"
@@ -2238,15 +2359,15 @@ module "aurora_db" {
 
   environment              = var.environment
   max_capacity             = 1.0
-  min_capacity             = 0
-  seconds_until_auto_pause = 1800
-  backup_retention_period  = 6
-  skip_final_snapshot      = false
+  min_capacity             = 0    # At 0, auto-pause is on
+  seconds_until_auto_pause = 1800 # Auto-pause after 30 minutes of inactivity
+  backup_retention_period  = var.aurora_backup_retention_days
+  skip_final_snapshot      = var.aurora_skip_final_snapshot
 }
 
 # The ClickHouse store the app reads measurement data from, fed by the pipelines
 module "serving_store" {
-  source = "../../modules/serving-store"
+  source = "../modules/serving-store"
 
   environment       = var.environment
   subnet_id         = module.vpc.private_subnets[0]
@@ -2256,7 +2377,8 @@ module "serving_store" {
   instance_type = "r7g.large"
   # Room for a reload of all beside the rows it replaces, and for the merge after it, which needs
   # twice its largest month free (docs/runbooks/procedures/serving-store-reload.md).
-  data_volume_size_gb = 400
+  data_volume_size_gb = var.serving_store_volume_size_gb
+  log_retention_days  = var.serving_store_log_retention_days
 
   tags = {
     Environment = var.environment
@@ -2271,7 +2393,7 @@ module "serving_store" {
 # and can already write them, so a scope of its own would narrow nothing. writer-password and
 # reloader-password are set with `pnpm secrets:set`, from the store's own secrets.
 module "serving_store_secret_scope" {
-  source = "../../modules/databricks/secret_scope"
+  source = "../modules/databricks/secret_scope"
 
   scope_name = "serving-store-${var.environment}"
   secrets = {
@@ -2288,13 +2410,13 @@ module "serving_store_secret_scope" {
   }
 }
 
-# One worker behind a driver that only collects counts. The worker's 16 cores send all four of the
-# writer's partitions to the store at once, where dev's two-core worker sends two and leaves the
-# store's second core to its merges and reads. Prod's first load ran that way into a store nobody
-# read; a reload while users read it is not measured. Both are r6id, whose local disk a job cluster
-# needs: Databricks refuses a node type without one, such as m7i, unless EBS is attached.
+# One worker behind a driver that only collects counts. The worker's local disk holds the load's
+# shuffle, which for a reload of all is every row of a gold table, and its cores set how many write
+# partitions reach the store at once: a two-core worker sends two and leaves the store's second
+# core to its merges and reads. Both are r6id, whose local disk a job cluster needs: Databricks
+# refuses a node type without one, such as m7i, unless EBS is attached.
 module "serving_store_reload_cluster_policy" {
-  source = "../../modules/databricks/cluster-policy"
+  source = "../modules/databricks/cluster-policy"
 
   name        = "serving-store-reload-cluster-policy-${var.environment}"
   description = "Cluster policy for the serving store reload job with pre-installed libraries"
@@ -2304,11 +2426,9 @@ module "serving_store_reload_cluster_policy" {
       type  = "fixed"
       value = "job"
     }
-    # The worker's local disk holds the load's shuffle, which for a reload of all is every row of a
-    # gold table. Prod's tables need more than r6id.large's 118 GB.
     node_type_id = {
       type  = "fixed"
-      value = "r6id.4xlarge"
+      value = var.serving_store_reload_worker_type
     }
     driver_node_type_id = {
       type  = "fixed"
@@ -2359,9 +2479,9 @@ module "serving_store_reload_cluster_policy" {
 # Run by an operator, never on a schedule (docs/runbooks/procedures/serving-store-reload.md).
 # Classic compute, since only the VPC reaches the store.
 module "serving_store_reload_job" {
-  source = "../../modules/databricks/job"
+  source = "../modules/databricks/job"
 
-  name        = "Serving-Store-Reload-PROD"
+  name        = "Serving-Store-Reload-${local.name_suffix}"
   description = "Replaces the serving store's rows for one experiment, or every experiment, with gold's"
 
   max_concurrent_runs = 1
@@ -2383,9 +2503,9 @@ module "serving_store_reload_job" {
       key           = "reload_serving_store"
       task_type     = "notebook"
       compute_type  = "new_cluster"
-      notebook_path = "/Workspace/Shared/.bundle/open-jii/prod/notebooks/src/tasks/serving_store_reload_task"
+      notebook_path = "${local.bundle_notebooks}/tasks/serving_store_reload_task"
 
-      node_type_id        = "r6id.4xlarge"
+      node_type_id        = var.serving_store_reload_worker_type
       driver_node_type_id = "r6id.large"
       num_workers         = 1
       data_security_mode  = "SINGLE_USER"
@@ -2432,7 +2552,7 @@ module "serving_store_reload_job" {
 }
 
 module "secrets_rotation_trigger" {
-  source = "../../modules/secrets-manager-rotation/secrets-rotation-trigger"
+  source = "../modules/secrets-manager-rotation/secrets-rotation-trigger"
 
   ecs_cluster_name = module.backend_ecs.ecs_cluster_name
   ecs_service_name = module.backend_ecs.ecs_service_name
@@ -2441,38 +2561,8 @@ module "secrets_rotation_trigger" {
   environment      = var.environment
 }
 
-module "backup" {
-  source = "../../modules/backup"
-
-  vault_name  = "open-jii-${var.environment}-backup-vault"
-  environment = var.environment
-
-  aurora_cluster_arns = [module.aurora_db.cluster_arn]
-
-  dynamodb_table_arns = [
-    data.aws_dynamodb_table.terraform_state_lock.arn,
-  ]
-
-  backup_retention_days    = 14
-  dr_backup_retention_days = 30
-
-  providers = {
-    aws    = aws
-    aws.dr = aws.dr
-  }
-
-  tags = {
-    Environment = var.environment
-    Project     = "open-jii"
-    ManagedBy   = "terraform"
-    Component   = "disaster-recovery"
-  }
-
-  depends_on = [module.aurora_db]
-}
-
 module "cloud_trail" {
-  source = "../../modules/cloudtrail"
+  source = "../modules/cloudtrail"
 
   project_name = "open-jii"
   environment  = var.environment
@@ -2481,7 +2571,7 @@ module "cloud_trail" {
 }
 
 module "play_review_sign_in" {
-  source = "../../modules/play-review-sign-in"
+  source = "../modules/play-review-sign-in"
 
   enabled        = true
   environment    = var.environment
@@ -2497,7 +2587,7 @@ module "play_review_sign_in" {
 
 # Authentication secrets
 module "auth_secrets" {
-  source = "../../modules/secrets-manager/container"
+  source = "../modules/secrets-manager/container"
 
   name        = "openjii-auth-secrets-${var.environment}"
   description = "Authentication and OAuth secrets for the openJII services"
@@ -2516,7 +2606,7 @@ module "auth_secrets" {
 # The backend's Databricks credential and the webhook key it shares with the pipelines, set with
 # `pnpm secrets:set`. The ids beside them are plain settings on the backend task.
 module "databricks_secrets" {
-  source = "../../modules/secrets-manager/container"
+  source = "../modules/secrets-manager/container"
 
   name        = "openjii-databricks-secrets-${var.environment}"
   description = "Databricks connection secrets for the openJII services"
@@ -2534,7 +2624,7 @@ module "databricks_secrets" {
 
 # Contentful secrets
 module "contentful_secrets" {
-  source = "../../modules/secrets-manager/container"
+  source = "../modules/secrets-manager/container"
 
   name        = "openjii-contentful-secrets-${var.environment}"
   description = "Contentful API secrets for the openJII services"
@@ -2552,7 +2642,7 @@ module "contentful_secrets" {
 
 # Mailchimp secrets
 module "mailchimp_secrets" {
-  source = "../../modules/secrets-manager/container"
+  source = "../modules/secrets-manager/container"
 
   name        = "openjii-mailchimp-secrets-${var.environment}"
   description = "Mailchimp API secrets for the openJII backend service"
@@ -2570,18 +2660,18 @@ module "mailchimp_secrets" {
 
 # SES Email Service for transactional emails
 module "ses" {
-  source = "../../modules/ses"
+  source = "../modules/ses"
 
   region                 = var.aws_region
   domain_name            = var.domain_name
   subdomain              = "mail"
   environment            = var.environment
-  use_environment_prefix = false
+  use_environment_prefix = var.use_environment_prefix
   route53_zone_id        = module.route53.route53_zone_id
 
   allowed_from_addresses = [
-    "auth@mail.${var.domain_name}",
-    "notifications@mail.${var.domain_name}",
+    "auth@mail.${local.site_domain}",
+    "notifications@mail.${local.site_domain}",
   ]
 
   create_smtp_user            = true
@@ -2595,11 +2685,12 @@ module "ses" {
     ManagedBy   = "terraform"
     Component   = "email"
   }
+
 }
 
 # The SMTP address with the access key in it, set with `pnpm secrets:ses-smtp`.
 module "ses_secrets" {
-  source = "../../modules/secrets-manager/container"
+  source = "../modules/secrets-manager/container"
 
   name        = "openjii-ses-secrets-${var.environment}"
   description = "SES SMTP credentials for transactional email sending"
@@ -2615,14 +2706,14 @@ module "ses_secrets" {
 
 # WAF for OpenNext Web Application
 module "opennext_waf" {
-  source = "../../modules/waf"
+  source = "../modules/waf"
 
   count_generic_rfi_query_and_body = true
   allow_agents                     = true
 
   service_name       = "opennext"
   environment        = var.environment
-  rate_limit         = 2500
+  rate_limit         = var.web_rate_limit
   rate_limit_action  = "count"
   log_retention_days = 365
   enable_bot_control = true
@@ -2640,7 +2731,7 @@ module "opennext_waf" {
 
 # OpenNext Next.js Application Infrastructure
 module "opennext" {
-  source = "../../modules/opennext"
+  source = "../modules/opennext"
 
   project_name = "open-jii"
   environment  = var.environment
@@ -2663,10 +2754,10 @@ module "opennext" {
   # Secrets Manager integration
   contentful_secret_arn = module.contentful_secrets.secret_arn
 
-  server_environment_variables = {
-    COOKIE_DOMAIN = ".${var.domain_name}"
-    NODE_ENV      = "production"
-  }
+  server_environment_variables = merge(
+    { NODE_ENV = "production" },
+    var.web_sets_cookie_domain ? { COOKIE_DOMAIN = ".${local.site_domain}" } : {},
+  )
 
   # Performance configuration
   enable_lambda_warming = true
@@ -2700,7 +2791,7 @@ module "opennext" {
 }
 
 module "migration_runner_ecr" {
-  source = "../../modules/ecr"
+  source = "../modules/ecr"
 
   aws_region  = var.aws_region
   environment = var.environment
@@ -2711,7 +2802,7 @@ module "migration_runner_ecr" {
   encryption_type               = "KMS"
   image_tag_mutability          = "IMMUTABLE"
 
-  #ci_cd_role_arn = module.iam_oidc.role_arn
+  ci_cd_role_arn = var.ecr_grants_deploy_role ? data.aws_iam_role.github_actions_deploy.arn : null
 
   tags = {
     Environment = var.environment
@@ -2723,7 +2814,7 @@ module "migration_runner_ecr" {
 
 # The web app's OpenNext build, packed as an image so it stays private. Only CI reads and writes it.
 module "web_ecr" {
-  source = "../../modules/ecr"
+  source = "../modules/ecr"
 
   aws_region  = var.aws_region
   environment = var.environment
@@ -2744,7 +2835,7 @@ module "web_ecr" {
 }
 
 module "ecr_replication" {
-  source = "../../modules/ecr-replication"
+  source = "../modules/ecr-replication"
 
   dr_region = var.dr_region
   repository_names = [
@@ -2754,7 +2845,7 @@ module "ecr_replication" {
 }
 
 module "migration_runner_ecs" {
-  source = "../../modules/ecs"
+  source = "../modules/ecs"
 
   region      = var.aws_region
   environment = var.environment
@@ -2826,7 +2917,7 @@ module "migration_runner_ecs" {
 }
 
 module "backend_ecr" {
-  source = "../../modules/ecr"
+  source = "../modules/ecr"
 
   aws_region                    = var.aws_region
   environment                   = var.environment
@@ -2836,7 +2927,7 @@ module "backend_ecr" {
   encryption_type               = "KMS"
   image_tag_mutability          = "IMMUTABLE"
 
-  #ci_cd_role_arn = module.iam_oidc.role_arn
+  ci_cd_role_arn = var.ecr_grants_deploy_role ? data.aws_iam_role.github_actions_deploy.arn : null
 
   tags = {
     Environment = var.environment
@@ -2846,12 +2937,8 @@ module "backend_ecr" {
   }
 }
 
-# The API's load balancer moves to private subnets (OJD-2125). This one runs beside backend_alb
-# until CloudFront's origin is switched to its VPC origin; backend_alb and the shared header are
-# removed after that. It reuses the ALB security group, which admits only CloudFront's
-# origin-facing prefix list on 443, and the ECS group already admits that security group.
 module "backend_alb_private" {
-  source = "../../modules/alb"
+  source = "../modules/alb"
 
   service_name    = "backend-private"
   internal        = true
@@ -2887,7 +2974,7 @@ module "backend_alb_private" {
 }
 
 module "backend_ecs" {
-  source = "../../modules/ecs"
+  source = "../modules/ecs"
 
   region      = var.aws_region
   environment = var.environment
@@ -2925,7 +3012,7 @@ module "backend_ecs" {
 
   # Mixed capacity strategy for cost optimization and stability
   enable_mixed_capacity = true
-  fargate_spot_weight   = 0.8 # 80% of tasks on Spot for dev environment (cost saving)
+  fargate_spot_weight   = 0.8 # 80% of tasks on Spot (cost saving)
   fargate_base_count    = 1   # Keep at least 1 task on regular Fargate for stability 
   desired_count         = 1
 
@@ -3048,7 +3135,7 @@ module "backend_ecs" {
   environment_variables = [
     {
       name  = "AUTH_EMAIL_FROM"
-      value = "auth@mail.${var.domain_name}"
+      value = "auth@mail.${local.site_domain}"
     },
     {
       name  = "DATABRICKS_CLIENT_ID"
@@ -3069,11 +3156,11 @@ module "backend_ecs" {
     },
     {
       name  = "DATABRICKS_DATA_UPLOAD_JOB_NAME"
-      value = "Data-Upload-Job-PROD"
+      value = "Data-Upload-Job-${local.name_suffix}"
     },
     {
       name  = "DATABRICKS_DATA_EXPORT_JOB_NAME"
-      value = "Data-Export-Job-PROD"
+      value = "Data-Export-Job-${local.name_suffix}"
     },
     {
       name  = "DATABRICKS_WAREHOUSE_ID"
@@ -3081,7 +3168,7 @@ module "backend_ecs" {
     },
     {
       name  = "EMAIL_FROM"
-      value = "notifications@mail.${var.domain_name}"
+      value = "notifications@mail.${local.site_domain}"
     },
     {
       name  = "DATABRICKS_CATALOG_NAME"
@@ -3141,7 +3228,7 @@ module "backend_ecs" {
     },
     {
       name  = "COOKIE_DOMAIN"
-      value = ".${var.domain_name}"
+      value = ".${local.site_domain}"
     },
     {
       name  = "ENVIRONMENT_PREFIX"
@@ -3158,10 +3245,6 @@ module "backend_ecs" {
     {
       name  = "AWS_LOCATION_PLACE_INDEX_NAME"
       value = module.location_service.place_index_name
-    },
-    {
-      name  = "EMAIL_BASE_URL"
-      value = "https://${module.route53.environment_domain}"
     },
     {
       name  = "AWS_REGION"
@@ -3209,6 +3292,10 @@ module "backend_ecs" {
     {
       name  = "AWS_IOT_DEVICE_THING_GROUP_NAME"
       value = module.iot_core.device_thing_group_name
+    },
+    {
+      name  = "EMAIL_BASE_URL"
+      value = "https://${module.route53.environment_domain}"
     },
     {
       name  = "POSTHOG_KEY"
@@ -3354,7 +3441,7 @@ resource "aws_cloudwatch_log_metric_filter" "pipeline_call_rejections_by_reason"
 }
 
 module "backend_waf" {
-  source = "../../modules/waf"
+  source = "../modules/waf"
 
   count_generic_rfi_query_and_body = true
   allow_agents                     = true
@@ -3398,14 +3485,13 @@ module "backend_waf" {
   }
 }
 
-# # CloudFront distribution in front of the backend API
+# CloudFront distribution in front of the backend API
 module "backend_cloudfront" {
-  source = "../../modules/backend-cloudfront"
+  source = "../modules/backend-cloudfront"
 
   service_name = "backend"
   environment  = var.environment
 
-  # The internal ALB, reached through its VPC origin.
   alb_domain_name = module.backend_alb_private.alb_dns_name
   vpc_origin_id   = module.backend_alb_private.vpc_origin_id
 
@@ -3434,7 +3520,7 @@ module "backend_cloudfront" {
 
 # WAF for Documentation Site
 module "docs_waf" {
-  source = "../../modules/waf"
+  source = "../modules/waf"
 
   service_name       = "docs"
   environment        = var.environment
@@ -3450,9 +3536,9 @@ module "docs_waf" {
   }
 }
 
-# # CloudFront distribution for documentation site
+# CloudFront distribution for documentation site
 module "docs_cloudfront" {
-  source          = "../../modules/cloudfront"
+  source          = "../modules/cloudfront"
   aws_region      = var.aws_region
   bucket_name     = module.docusaurus_s3.bucket_name
   certificate_arn = module.route53.cloudfront_certificate_arns["docs"]
@@ -3462,14 +3548,14 @@ module "docs_cloudfront" {
   # Fumadocs static export: legacy 301 redirects + clean-URL rewrite + real 404.
   enable_redirect_function  = true
   enable_spa_error_response = false
-  redirect_map              = jsondecode(file("${path.module}/../../../apps/docs/redirects.json"))
+  redirect_map              = jsondecode(file("${path.module}/../../apps/docs/redirects.json"))
 
   # TODO: Add tags, logging configuration
 }
 
 # WAF for the public status page
 module "status_waf" {
-  source = "../../modules/waf"
+  source = "../modules/waf"
 
   service_name = "status"
   environment  = var.environment
@@ -3488,7 +3574,7 @@ module "status_waf" {
 
 # CloudFront distribution for the public status page
 module "status_cloudfront" {
-  source          = "../../modules/cloudfront"
+  source          = "../modules/cloudfront"
   aws_region      = var.aws_region
   bucket_name     = module.status_public_s3.bucket_name
   certificate_arn = module.route53.cloudfront_certificate_arns["status"]
@@ -3506,18 +3592,20 @@ module "status_cloudfront" {
 
 # Route53 configuration for openJII services
 module "route53" {
-  source = "../../modules/route53"
+  source = "../modules/route53"
 
-  domain_name            = var.domain_name
-  environment            = var.environment
-  use_environment_prefix = false # Prod owns the root domain (openjii.org)
+  domain_name = var.domain_name
+  environment = var.environment
+
+  # With the prefix the zone is dev.<domain>; without it the environment owns the root domain.
+  use_environment_prefix = var.use_environment_prefix
 
   # Input for CloudFront domains that need us-east-1 certificates
   cloudfront_domain_configs = {
-    "api"    = "api.${var.domain_name}"
-    "docs"   = "docs.${var.domain_name}"
-    "status" = "status.${var.domain_name}"
-    "web"    = var.domain_name
+    "api"    = "api.${local.site_domain}"    # For the backend API
+    "docs"   = "docs.${local.site_domain}"   # For the Docusaurus static site
+    "status" = "status.${local.site_domain}" # For the public status page
+    "web"    = local.site_domain             # For the OpenNext frontend
   }
 
   cloudfront_records = {
@@ -3551,20 +3639,20 @@ module "route53" {
   }
 }
 
-# Create NS delegation record for dev.domain_name in prod's hosted zone
+# The NS records that hand dev.<domain> to dev's own hosted zone, in the root domain's zone. Only
+# the environment that owns the root domain sets them.
 module "dev_subdomain_delegation" {
-  source = "../../modules/route53-delegation"
+  source = "../modules/route53-delegation"
+  count  = length(var.dev_zone_name_servers) > 0 ? 1 : 0
 
   parent_zone_id = module.route53.route53_zone_id
   subdomain      = "dev.${var.domain_name}"
-
-  # Use hardcoded nameservers from tfvars
-  name_servers = split(",", var.dev_nameservers)
+  name_servers   = var.dev_zone_name_servers
 }
 
 # AWS Location Service for search and geocoding
 module "location_service" {
-  source = "../../modules/location-service"
+  source = "../modules/location-service"
 
   place_index_name = "open-jii-${var.environment}-places-index"
   data_source      = "Esri"
@@ -3582,7 +3670,7 @@ module "location_service" {
 
 # OpenNext Infrastructure Outputs
 module "ssm_opennext_outputs" {
-  source = "../../modules/ssm-parameter"
+  source = "../modules/ssm-parameter"
 
   parameters = {
     assets_bucket = {
@@ -3729,12 +3817,12 @@ module "ssm_opennext_outputs" {
 }
 
 module "managed_grafana_workspace" {
-  source      = "../../modules/grafana/workspace"
+  source      = "../modules/grafana/workspace"
   environment = var.environment
 }
 
 module "grafana_dashboard" {
-  source = "../../modules/grafana/dashboard"
+  source = "../modules/grafana/dashboard"
 
   aws_region  = var.aws_region
   environment = var.environment
@@ -3758,6 +3846,8 @@ module "grafana_dashboard" {
   }
   posthog_grafana_api_key    = var.posthog_grafana_api_key
   serving_store_feed_enabled = local.serving_store_feed
+  pipeline_quiet_hours       = local.pipeline_quiet_hours
+  heartbeat_quiet_hours      = local.heartbeat_quiet_hours
 
   # Passed in rather than interpolated: a rule watching a misspelled function is NoData
   # forever, which is either permanently firing or permanently silent.
@@ -3768,8 +3858,11 @@ module "grafana_dashboard" {
   ingest_healthcheck_alerting      = local.ingest_healthcheck_alerting
   status_publisher_function_name   = module.status_publisher.function_name
   revalidation_dlq_name            = module.opennext.sqs_dlq_name
-  status_slack_function_name       = local.status_slack_enabled ? module.status_slack[0].function_name : ""
+  status_slack_function_name       = var.status_slack_enabled ? module.status_slack[0].function_name : ""
   db_cluster_identifier            = "open-jii-${var.environment}-db-cluster"
+
+  ingest_lag_threshold_ms              = var.ingest_lag_threshold_ms
+  experiment_latency_threshold_seconds = var.experiment_latency_threshold_seconds
 
   # IoT and Kinesis monitoring
   kinesis_stream_name = module.kinesis.kinesis_stream_name
@@ -3790,7 +3883,7 @@ module "grafana_dashboard" {
 }
 
 module "grafana_metrics_publisher" {
-  source = "../../modules/grafana/metrics-publisher"
+  source = "../modules/grafana/metrics-publisher"
 
   aws_region  = var.aws_region
   environment = var.environment
@@ -3805,13 +3898,13 @@ module "grafana_metrics_publisher" {
 }
 
 module "cost_publisher" {
-  source = "../../modules/grafana/cost-publisher"
+  source = "../modules/grafana/cost-publisher"
 
   environment = var.environment
 }
 
 module "ingest_healthcheck" {
-  source = "../../modules/monitoring/ingest-healthcheck"
+  source = "../modules/monitoring/ingest-healthcheck"
 
   environment        = var.environment
   publishing_enabled = local.ingest_healthcheck_publishing
@@ -3819,7 +3912,7 @@ module "ingest_healthcheck" {
 
 # The status publisher's own Contentful credentials: the delivery token only, never the preview ones.
 module "status_contentful_secrets" {
-  source = "../../modules/secrets-manager/container"
+  source = "../modules/secrets-manager/container"
 
   name        = "openjii-status-contentful-${var.environment}"
   description = "Contentful delivery credentials for the status publisher"
@@ -3834,7 +3927,7 @@ module "status_contentful_secrets" {
 }
 
 module "status_publisher" {
-  source = "../../modules/monitoring/status-publisher"
+  source = "../modules/monitoring/status-publisher"
 
   environment = var.environment
 
@@ -3855,12 +3948,15 @@ module "status_publisher" {
   # An ARN is not a secret, and a sensitive one would hide the role policy's diff.
   contentful_secret_arn = nonsensitive(module.status_contentful_secrets.secret_arn)
   page_url              = "https://${module.route53.status_domain}"
+
+  pipeline_quiet_hours  = local.pipeline_quiet_hours
+  heartbeat_quiet_hours = local.heartbeat_quiet_hours
 }
 
 # The webhook is the whole secret value, a plain address and not JSON.
 module "status_slack_secrets" {
-  count  = local.status_slack_enabled ? 1 : 0
-  source = "../../modules/secrets-manager/container"
+  count  = var.status_slack_enabled ? 1 : 0
+  source = "../modules/secrets-manager/container"
 
   name        = "openjii-status-slack-${var.environment}"
   description = "Slack incoming webhook for the status channel"
@@ -3879,8 +3975,8 @@ module "status_slack_secrets" {
 }
 
 module "status_slack" {
-  count  = local.status_slack_enabled ? 1 : 0
-  source = "../../modules/monitoring/status-slack"
+  count  = var.status_slack_enabled ? 1 : 0
+  source = "../modules/monitoring/status-slack"
 
   environment      = var.environment
   events_topic_arn = module.status_publisher.events_topic_arn
@@ -3890,7 +3986,7 @@ module "status_slack" {
 }
 
 module "heartbeat_metrics_s3" {
-  source      = "../../modules/s3"
+  source      = "../modules/s3"
   bucket_name = "open-jii-heartbeat-${var.environment}"
 
   enable_versioning = false
@@ -3918,7 +4014,7 @@ module "heartbeat_metrics_s3" {
 }
 
 module "metrics_forwarder" {
-  source = "../../modules/monitoring/metrics-forwarder"
+  source = "../modules/monitoring/metrics-forwarder"
 
   aws_region  = var.aws_region
   environment = var.environment
@@ -3928,7 +4024,7 @@ module "metrics_forwarder" {
 }
 
 module "heartbeat_external_location" {
-  source = "../../modules/databricks/external-location"
+  source = "../modules/databricks/external-location"
 
   external_location_name  = "heartbeat-${var.environment}"
   bucket_name             = module.heartbeat_metrics_s3.bucket_id
@@ -3953,6 +4049,6 @@ module "heartbeat_external_location" {
 }
 
 module "aws_inspector" {
-  source         = "../../modules/inspector"
+  source         = "../modules/inspector"
   resource_types = ["ECR", "LAMBDA", "LAMBDA_CODE"]
 }

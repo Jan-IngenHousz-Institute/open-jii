@@ -37,11 +37,10 @@ provider "aws" {
   region = var.aws_region
 }
 
-# DR provider alias — required by the S3 module (configuration_aliases).
-# Dev has no DR features enabled; this alias is wiring only.
+# The DR region, for the backups and replicas that cross into it.
 provider "aws" {
   alias  = "dr"
-  region = "eu-west-1"
+  region = var.dr_region
 }
 
 provider "databricks" {
@@ -69,9 +68,11 @@ provider "grafana" {
   auth  = var.grafana_auth_service_token
 }
 
-# The one openJII project, which every environment shares; posthog.tf says why it is applied here.
+# The one openJII project, which every environment shares; posthog.tf says why only dev applies it.
+# OpenTofu configures the provider even where module.posthog has no instance, and the provider
+# refuses an empty key, so an environment that manages no PostHog passes a placeholder.
 provider "posthog" {
   host       = "https://eu.posthog.com"
   project_id = "80726"
-  api_key    = var.posthog_tofu_api_key
+  api_key    = var.manage_posthog ? var.posthog_tofu_api_key : "unused-without-posthog"
 }

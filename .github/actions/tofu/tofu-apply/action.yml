@@ -2,7 +2,7 @@ name: "OpenTofu Apply"
 description: "Runs OpenTofu apply"
 inputs:
   root:
-    description: "Directory under infrastructure/ that holds the environment roots: env or foundation"
+    description: "Which root: env, the one root both environments plan from (infrastructure/platform), or foundation, one per environment"
     required: false
     default: "env"
   plan_file:
@@ -22,13 +22,15 @@ runs:
         fi
     - name: OpenTofu Apply
       shell: bash
-      working-directory: infrastructure/${{ inputs.root }}/${{ env.RESOLVED_ENV }}
+      working-directory: ${{ inputs.root == 'env' && 'infrastructure/platform' || format('infrastructure/{0}/{1}', inputs.root, env.RESOLVED_ENV) }}
       env:
         PLAN_FILE: ${{ inputs.plan_file }}
+        VAR_FILE: ${{ inputs.root == 'env' && format('{0}.tfvars', env.RESOLVED_ENV) || '' }}
       # A saved plan applies as it was approved, and OpenTofu refuses it once the state has moved on.
+      # It carries its variables, so only an apply without one reads the variables file.
       run: |
         if [ -n "$PLAN_FILE" ]; then
           tofu apply -input=false "$PLAN_FILE"
         else
-          tofu apply -input=false -auto-approve
+          tofu apply -input=false -auto-approve ${VAR_FILE:+-var-file="$VAR_FILE"}
         fi

@@ -481,8 +481,8 @@ no copy of annotations: a read filtered by flags takes the flagged rows from Pos
 - **The run fails with `EXECUTOR_DISK_OUT_OF_SPACE`.** The worker's local disk could not hold the
   load's shuffle, which for a reload of `all` is every row of a gold table: prod's macro results,
   41 GB in gold, wrote 172 GB of shuffle and spilled 158 GB more. Nothing is deleted before a
-  table's load has passed. Give the job's worker a node type with more local disk, in the cluster
-  policy and the job (`infrastructure/env/<env>/main.tf`), and run it again.
+  table's load has passed. Give the job's worker a node type with more local disk,
+  `serving_store_reload_worker_type` in `infrastructure/platform/<env>.tfvars`, and run it again.
 - **Rows not sent after six attempts.** The store could not take the load; `store-answers` and
   `store-memory` cover why. Run it again once the store answers: the dedup tokens drop what already
   landed.

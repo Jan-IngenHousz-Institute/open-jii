@@ -95,8 +95,25 @@ function terraformString(expression: string, references: ReadonlyMap<string, str
     : literal.replace(/\$\{([^}]+)\}/g, (_, reference: string) => resolveReference(reference));
 }
 
+/** A flag that is either a literal or a variable whose value the references hold. */
+function terraformBool(expression: string, references: ReadonlyMap<string, string>) {
+  const value =
+    expression === "true" || expression === "false" ? expression : references.get(expression);
+  if (value !== "true" && value !== "false") {
+    throw new Error(relied(`Unsupported Terraform flag ${expression}.`));
+  }
+  return value === "true";
+}
+
+/** Resolves `var.<flag> ? <then> : <else>`, the shape the domain expressions take. */
+function terraformConditional(expression: string, references: ReadonlyMap<string, string>) {
+  const branches = /^(var\.[a-z_]+)\s*\?\s*(.+?)\s*:\s*(.+)$/.exec(expression);
+  if (!branches) throw new Error(relied(`Unsupported Terraform expression ${expression}.`));
+  return terraformString(branches[terraformBool(branches[1], references) ? 2 : 3], references);
+}
+
 function readRoute53Domains(source: string, module: string, env: ReadonlyMap<string, string>) {
-  const modulePath = "../../modules/route53";
+  const modulePath = "../modules/route53";
   if (terraformString(terraformAttribute(module, "source"), env) !== modulePath) {
     throw new Error(relied(`Expected the route53 module to use ${modulePath}.`));
   }
@@ -107,14 +124,14 @@ function readRoute53Domains(source: string, module: string, env: ReadonlyMap<str
       terraformString(terraformAttribute(module, name), env),
     ]),
   );
-  const usePrefix = terraformAttribute(module, "use_environment_prefix");
+  const usePrefix = terraformBool(terraformAttribute(module, "use_environment_prefix"), env);
+  inputs.set("var.use_environment_prefix", String(usePrefix));
   const locals = terraformBlock(readTerraform(join(route53Path, "main.tf")), "locals");
   const baseDomain = terraformAttribute(locals, "base_domain");
-  const branches = /^var\.use_environment_prefix\s*\?\s*(.+?)\s*:\s*(.+)$/.exec(baseDomain);
-  if (!branches || (usePrefix !== "true" && usePrefix !== "false")) {
-    throw new Error(relied(`Unsupported Route53 base_domain expression or prefix flag.`));
+  if (!baseDomain.startsWith("var.use_environment_prefix ?")) {
+    throw new Error(relied(`Unsupported Route53 base_domain expression.`));
   }
-  inputs.set("local.base_domain", terraformString(branches[usePrefix === "true" ? 1 : 2], inputs));
+  inputs.set("local.base_domain", terraformConditional(baseDomain, inputs));
 
   const outputs = readTerraform(join(route53Path, "outputs.tf"));
   return ["environment_domain", "api_domain"].map((name) => {
@@ -127,14 +144,21 @@ function readRoute53Domains(source: string, module: string, env: ReadonlyMap<str
 }
 
 function readDeployedAuthEnv(environment: DeployedEnvironment) {
-  const source = resolve(import.meta.dirname, `../../../infrastructure/env/${environment}`);
+  // Both environments plan from one root, and each one's values are in <environment>.tfvars.
+  const source = resolve(import.meta.dirname, "../../../infrastructure/platform");
   const main = readTerraform(join(source, "main.tf"));
   const variables = readTerraform(join(source, "variables.tf"));
-  const references = new Map(
-    ["domain_name", "environment"].map((name) => {
-      const block = terraformBlock(variables, `variable "${name}"`);
-      return [`var.${name}`, terraformString(terraformAttribute(block, "default"), new Map())];
-    }),
+  const tfvars = readTerraform(join(source, `${environment}.tfvars`));
+  const domain = terraformBlock(variables, 'variable "domain_name"');
+  const references = new Map([
+    ["var.domain_name", terraformString(terraformAttribute(domain, "default"), new Map())],
+    ["var.environment", terraformString(terraformAttribute(tfvars, "environment"), new Map())],
+    ["var.use_environment_prefix", terraformAttribute(tfvars, "use_environment_prefix")],
+  ]);
+  const locals = terraformBlock(readTerraform(join(source, "locals.tf")), "locals");
+  references.set(
+    "local.site_domain",
+    terraformConditional(terraformAttribute(locals, "site_domain"), references),
   );
   const route53 = terraformBlock(main, 'module "route53"');
   for (const [name, value] of readRoute53Domains(source, route53, references)) {

@@ -195,7 +195,7 @@ A later release drops the column.
 ## Rolling back
 
 Deploy the previous release with its infrastructure, not only its backend and bundle. OpenTofu
-applies the enriched views (`module "enriched_views"` in `infrastructure/env/<env>/main.tf`), and
+applies the enriched views (`module "enriched_views"` in `infrastructure/platform/main.tf`), and
 this release's views name an annotation's author from `contributor_profiles`, which the previous
 backend no longer updates. Without the infrastructure, the views, and every export, keep reading it.
 The previous release's plan also destroys `contributor_profiles` and `device_registry`, which it

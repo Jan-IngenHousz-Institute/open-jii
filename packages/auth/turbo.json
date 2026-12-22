@@ -7,10 +7,12 @@
         "$TURBO_DEFAULT$",
         ".env*",
         "$TURBO_ROOT$/vitest.config.ts",
-        "$TURBO_ROOT$/infrastructure/env/dev/main.tf",
-        "$TURBO_ROOT$/infrastructure/env/dev/variables.tf",
-        "$TURBO_ROOT$/infrastructure/env/prod/main.tf",
-        "$TURBO_ROOT$/infrastructure/env/prod/variables.tf",
+        "$TURBO_ROOT$/infrastructure/platform/main.tf",
+        "$TURBO_ROOT$/infrastructure/platform/locals.tf",
+        "$TURBO_ROOT$/infrastructure/platform/variables.tf",
+        "$TURBO_ROOT$/infrastructure/platform/environment.tf",
+        "$TURBO_ROOT$/infrastructure/platform/dev.tfvars",
+        "$TURBO_ROOT$/infrastructure/platform/prod.tfvars",
         "$TURBO_ROOT$/infrastructure/modules/route53/main.tf",
         "$TURBO_ROOT$/infrastructure/modules/route53/outputs.tf"
       ]
@@ -20,10 +22,12 @@
         "$TURBO_DEFAULT$",
         ".env*",
         "$TURBO_ROOT$/vitest.config.ts",
-        "$TURBO_ROOT$/infrastructure/env/dev/main.tf",
-        "$TURBO_ROOT$/infrastructure/env/dev/variables.tf",
-        "$TURBO_ROOT$/infrastructure/env/prod/main.tf",
-        "$TURBO_ROOT$/infrastructure/env/prod/variables.tf",
+        "$TURBO_ROOT$/infrastructure/platform/main.tf",
+        "$TURBO_ROOT$/infrastructure/platform/locals.tf",
+        "$TURBO_ROOT$/infrastructure/platform/variables.tf",
+        "$TURBO_ROOT$/infrastructure/platform/environment.tf",
+        "$TURBO_ROOT$/infrastructure/platform/dev.tfvars",
+        "$TURBO_ROOT$/infrastructure/platform/prod.tfvars",
         "$TURBO_ROOT$/infrastructure/modules/route53/main.tf",
         "$TURBO_ROOT$/infrastructure/modules/route53/outputs.tf"
       ]

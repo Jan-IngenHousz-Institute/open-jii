@@ -2,7 +2,7 @@ name: "OpenTofu Init and Validate"
 description: "Initializes OpenTofu and validates the configuration"
 inputs:
   root:
-    description: "Directory under infrastructure/ that holds the environment roots: env or foundation"
+    description: "Which root: env, the one root both environments plan from (infrastructure/platform), or foundation, one per environment"
     required: false
     default: "env"
 
@@ -20,10 +20,18 @@ runs:
 
     - name: OpenTofu Init
       shell: bash
-      working-directory: infrastructure/${{ inputs.root }}/${{ env.RESOLVED_ENV }}
-      run: tofu init -lockfile=readonly
+      working-directory: ${{ inputs.root == 'env' && 'infrastructure/platform' || format('infrastructure/{0}/{1}', inputs.root, env.RESOLVED_ENV) }}
+      env:
+        ROOT: ${{ inputs.root }}
+      # The environment root reads its state bucket from the environment's backend file.
+      run: |
+        if [[ "$ROOT" == env ]]; then
+          tofu init -lockfile=readonly -backend-config="$RESOLVED_ENV.s3.tfbackend"
+        else
+          tofu init -lockfile=readonly
+        fi
 
     - name: OpenTofu Validate
       shell: bash
-      working-directory: infrastructure/${{ inputs.root }}/${{ env.RESOLVED_ENV }}
+      working-directory: ${{ inputs.root == 'env' && 'infrastructure/platform' || format('infrastructure/{0}/{1}', inputs.root, env.RESOLVED_ENV) }}
       run: tofu validate

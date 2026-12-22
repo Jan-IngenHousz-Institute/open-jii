@@ -72,6 +72,9 @@ crash.log
 crash.*.log
 *.tfvars
 !example.tfvars
+# What differs between dev and prod. They hold no secrets; those come in as TF_VAR_* only.
+!infrastructure/platform/dev.tfvars
+!infrastructure/platform/prod.tfvars
 .terraformrc
 terraform.rc
 

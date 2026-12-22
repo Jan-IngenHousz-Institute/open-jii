@@ -157,7 +157,7 @@ export function parseArgs(given: string[]): ReplayArgs {
   };
 }
 
-/** Where an environment's rule streams and archives messages, as `infrastructure/env` names them. */
+/** Where an environment's rule streams and archives messages, as `infrastructure/platform` names them. */
 export function targetsOf(environment: Environment) {
   return {
     bucket: `open-jii-iot-raw-archive-${environment}`,

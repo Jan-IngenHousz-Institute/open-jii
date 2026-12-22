@@ -79,8 +79,8 @@ Rows the store could not read never stall the feed: they go to `store.feed_rejec
 
 ## Switching the feed off and on
 
-The feed is on in an environment when `local.serving_store_feed_start_versions` in
-`infrastructure/env/<env>/locals.tf` holds a start version for each table, and off when it holds
+The feed is on in an environment when `serving_store_feed_start_versions` in
+`infrastructure/platform/<env>.tfvars` holds a start version for each table, and off when it holds
 none; the pipelines carry the feed's notebook and settings only while it is on. Only `device_events`
 may be left empty while others hold a version, which keeps its own sink off. Every other table needs
 its start version once the feed is on: one left empty fails the pipeline whose sink reads it at

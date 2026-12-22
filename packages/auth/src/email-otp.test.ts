@@ -37,7 +37,7 @@ const everythingLogged = (log: ReturnType<typeof vi.fn>) => inspect(log.mock.cal
 
 const repoRoot = resolve(import.meta.dirname, "../../..");
 const playReviewModulePath = "infrastructure/modules/play-review-sign-in/main.tf";
-const backendEnvPaths = ["infrastructure/env/dev/main.tf", "infrastructure/env/prod/main.tf"];
+const backendEnvPaths = ["infrastructure/platform/main.tf"];
 
 type RequestHookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
 

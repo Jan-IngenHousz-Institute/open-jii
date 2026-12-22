@@ -138,10 +138,10 @@ A Lambda that runs three times a day, reads Cost Explorer, and publishes yesterd
 #### Step 1: Create AMG Workspace
 
 ```bash
-cd infrastructure/env/dev
+cd infrastructure/platform
 
 # Apply only the workspace module
-tofu apply -target=module.managed_grafana_workspace
+tofu apply -var-file=dev.tfvars -target=module.managed_grafana_workspace
 
 # Note the workspace URL from outputs
 tofu output
@@ -219,18 +219,18 @@ Alert notifications require a Slack webhook:
    - Create new webhook for your alerts channel
    - Copy the webhook URL
 
-2. **Add to Terraform Variables**:
+2. **Pass it to OpenTofu** as an environment variable. The variables files are committed, so a
+   webhook never goes into one:
 
-   ```hcl
-   # infrastructure/env/dev/terraform.tfvars
-   slack_webhook_url = "https://hooks.slack.com/services/YOUR/WEBHOOK/URL"
+   ```bash
+   export TF_VAR_slack_webhook_url="https://hooks.slack.com/services/YOUR/WEBHOOK/URL"
    ```
 
 3. **Apply Configuration**:
 
    ```bash
-   cd infrastructure/env/dev
-   tofu apply -target=module.grafana_dashboard
+   cd infrastructure/platform
+   tofu apply -var-file=dev.tfvars -target=module.grafana_dashboard
    ```
 
 4. **Test Alerts**:
@@ -305,8 +305,8 @@ colour. Throughput and storage is laid out in `dashboard/throughput.tf`, and Cos
    panels in `dashboard/flows.tf`
 2. Apply changes:
    ```bash
-   cd infrastructure/env/dev
-   tofu apply -target=module.grafana_dashboard
+   cd infrastructure/platform
+   tofu apply -var-file=dev.tfvars -target=module.grafana_dashboard
    ```
 
 ### Adding New Metrics

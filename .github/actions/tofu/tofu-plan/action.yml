@@ -2,7 +2,7 @@ name: "OpenTofu Plan"
 description: "Runs OpenTofu plan"
 inputs:
   root:
-    description: "Directory under infrastructure/ that holds the environment roots: env or foundation"
+    description: "Which root: env, the one root both environments plan from (infrastructure/platform), or foundation, one per environment"
     required: false
     default: "env"
   lock:
@@ -30,11 +30,12 @@ runs:
         fi
     - name: OpenTofu Plan
       shell: bash
-      working-directory: infrastructure/${{ inputs.root }}/${{ env.RESOLVED_ENV }}
+      working-directory: ${{ inputs.root == 'env' && 'infrastructure/platform' || format('infrastructure/{0}/{1}', inputs.root, env.RESOLVED_ENV) }}
       env:
         LOCK: ${{ inputs.lock }}
         REFRESH: ${{ inputs.refresh }}
         OUT: ${{ inputs.out }}
+        VAR_FILE: ${{ inputs.root == 'env' && format('{0}.tfvars', env.RESOLVED_ENV) || '' }}
       run: |
         exec 2>&1
-        tofu plan -input=false -lock="$LOCK" -refresh="$REFRESH" ${OUT:+-out="$OUT"}
+        tofu plan -input=false -lock="$LOCK" -refresh="$REFRESH" ${VAR_FILE:+-var-file="$VAR_FILE"} ${OUT:+-out="$OUT"}

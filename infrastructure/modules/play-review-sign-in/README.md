@@ -14,7 +14,7 @@ module "play_review_sign_in" {
 }
 ```
 
-Add `ecs_secrets` to the backend task's `secrets`, as `infrastructure/env/prod/main.tf` does. With `enabled = false` there is no secret and the list is empty, so the backend gets neither setting and review sign-in stays off. Turning it off deletes the secret after the usual recovery window, and the address and code with it. A change of `enabled` reaches the backend only when it next deploys, because the ECS service ignores task definition changes, so run the backend deployment right after the apply. In an incident, rotate the code and revoke as below rather than turning it off. The metric filter exists either way.
+Add `ecs_secrets` to the backend task's `secrets`, as `infrastructure/platform/main.tf` does. With `enabled = false` there is no secret and the list is empty, so the backend gets neither setting and review sign-in stays off. Turning it off deletes the secret after the usual recovery window, and the address and code with it. A change of `enabled` reaches the backend only when it next deploys, because the ECS service ignores task definition changes, so run the backend deployment right after the apply. In an incident, rotate the code and revoke as below rather than turning it off. The metric filter exists either way.
 
 ## Inputs
 

@@ -23,7 +23,7 @@ still catching up with.
   serialisation, a CPU-bound transform, a loop over a big result. The Latency chart on Platform
   shows the API's p95 rising with it, and the backend logs name the operation.
 - **Three tasks and still high.** That is a capacity decision: raise `max_capacity` or the task
-  size for the backend service in `infrastructure/env/<env>/main.tf`. Confirm it recurs before
+  size for the backend service in `infrastructure/platform/main.tf`. Confirm it recurs before
   paying for it.
 
 ## Closing

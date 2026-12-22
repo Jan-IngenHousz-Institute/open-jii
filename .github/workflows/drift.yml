@@ -140,7 +140,7 @@ jobs:
       # Prod's configuration is planned from a checkout of the release under deployed/, which also
       # holds the files it reads from outside infrastructure/, such as the SQL views and the metrics
       # catalog.
-      ROOT_DIR: ${{ format('{0}infrastructure/{1}/{2}', matrix.environment == 'prod' && 'deployed/' || '', matrix.root, matrix.environment) }}
+      CHECKOUT: ${{ matrix.environment == 'prod' && 'deployed/' || '' }}
       LABEL: ${{ matrix.environment }} ${{ matrix.root == 'env' && 'environment root' || 'foundation' }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
@@ -181,10 +181,28 @@ jobs:
           aws_region: ${{ secrets.AWS_REGION }}
           wrapper: "false"
 
+      # Both environments plan the environment root from infrastructure/platform with their own
+      # backend and variables files. A prod release cut before that (OJD-2127) still has a root per
+      # environment, so it is planned the old way until the next prod release.
+      - name: Find the root
+        env:
+          ROOT: ${{ matrix.root }}
+          ENVIRONMENT: ${{ matrix.environment }}
+        run: |
+          if [[ "$ROOT" == env && -d "${CHECKOUT}infrastructure/platform" ]]; then
+            {
+              echo "ROOT_DIR=${CHECKOUT}infrastructure/platform"
+              echo "INIT_ARGS=-backend-config=$ENVIRONMENT.s3.tfbackend"
+              echo "PLAN_ARGS=-var-file=$ENVIRONMENT.tfvars"
+            } >> "$GITHUB_ENV"
+          else
+            echo "ROOT_DIR=${CHECKOUT}infrastructure/$ROOT/$ENVIRONMENT" >> "$GITHUB_ENV"
+          fi
+
       - name: OpenTofu Init and Validate
         working-directory: ${{ env.ROOT_DIR }}
         run: |
-          tofu init -input=false -lockfile=readonly
+          tofu init -input=false -lockfile=readonly $INIT_ARGS
           tofu validate
 
       - name: Create a Grafana token for this run
@@ -205,7 +223,7 @@ jobs:
           TF_VAR_grafana_auth_service_token: ${{ steps.grafana.outputs.token }}
         run: |
           set +e
-          tofu plan -input=false -no-color -lock=false -detailed-exitcode \
+          tofu plan -input=false -no-color -lock=false -detailed-exitcode $PLAN_ARGS \
             -out="$RUNNER_TEMP/drift.tfplan" > "$RUNNER_TEMP/drift-plan.txt" 2> "$RUNNER_TEMP/drift-errors.txt"
           code=$?
           set -e

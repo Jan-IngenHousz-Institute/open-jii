@@ -7,17 +7,9 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Resolve Environment
-      shell: bash
-      run: |
-        if [[ "${{ env.environment }}" == "prod" ]]; then
-          echo "RESOLVED_ENV=prod" >> "$GITHUB_ENV"
-        else
-          echo "RESOLVED_ENV=dev" >> "$GITHUB_ENV"
-        fi
     - name: Check new functions' images
       shell: bash
-      working-directory: infrastructure/env/${{ env.RESOLVED_ENV }}
+      working-directory: infrastructure/platform
       env:
         PLAN_FILE: ${{ inputs.plan_file }}
       # Lambda refuses to create a function from an image its repository does not hold, and the apply

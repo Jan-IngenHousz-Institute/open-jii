@@ -29,7 +29,7 @@ retries run out, which shows as macro errors or missing macro results.
   reserved.
 
 The fix is either side of the same sum: raise the function's reserved concurrency in
-`infrastructure/env/<env>/main.tf`, which costs nothing while idle, or send fewer requests at once.
+`infrastructure/platform/<env>.tfvars`, which costs nothing while idle, or send fewer requests at once.
 
 ## Closing
 

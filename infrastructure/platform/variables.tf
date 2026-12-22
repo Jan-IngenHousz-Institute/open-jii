@@ -5,9 +5,19 @@ variable "aws_region" {
 }
 
 variable "environment" {
-  description = "Environment of the deployment (e.g., 'dev')"
+  description = "The environment this plan is for, set by its variables file"
   type        = string
-  default     = "dev"
+
+  validation {
+    condition     = contains(["dev", "prod"], var.environment)
+    error_message = "environment must be dev or prod."
+  }
+}
+
+variable "dr_region" {
+  description = "AWS region used for disaster recovery backups and data replication"
+  type        = string
+  default     = "eu-west-1"
 }
 
 variable "databricks_account_id" {
@@ -49,7 +59,7 @@ variable "databricks_host" {
 }
 
 variable "slack_webhook_url" {
-  description = "The Slack incoming webhook for this environment: Databricks job events, Grafana alerts, and PostHog's error alerts for every environment"
+  description = "The Slack incoming webhook for this environment: Databricks job events, Grafana alerts, and in dev PostHog's error alerts for every environment"
   type        = string
   sensitive   = true
 }
@@ -140,8 +150,9 @@ variable "grafana_auth_service_token" {
 }
 
 variable "posthog_tofu_api_key" {
-  description = "PostHog personal API key OpenTofu manages the openJII project with"
+  description = "PostHog personal API key OpenTofu manages the openJII project with; only where manage_posthog is on"
   type        = string
+  default     = null
   sensitive   = true
   ephemeral   = true
 }

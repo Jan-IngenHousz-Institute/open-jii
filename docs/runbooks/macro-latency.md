@@ -14,8 +14,8 @@ The macro pipeline runs on one spot worker. When AWS reclaims it, results pause 
 minutes until a replacement starts. One reclaim makes one slow half hour, which this alert lets
 pass. Open `Macro-Execution-DLT-Pipeline-<ENV>`, open its cluster's event log, and look for
 `NODES_LOST` with `SPOT_INSTANCE_TERMINATION`. Reclaims that keep coming are the case for keeping
-that worker on demand, which means raising `first_on_demand` in `macro_cluster_policy` in
-`infrastructure/env/<env>/main.tf`. That costs money, so it is the owner's call.
+that worker on demand, which means raising `macro_compute.first_on_demand` in
+`infrastructure/platform/<env>.tfvars`. That costs money, so it is the owner's call.
 
 ## Then the backend
 

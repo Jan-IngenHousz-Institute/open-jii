@@ -68,10 +68,12 @@ jobs:
           fi
           # Keep the session-contract paths in sync with packages/auth/turbo.json.
           if git diff --name-only "$BASE_SHA" HEAD -- \
-              infrastructure/env/dev/main.tf \
-              infrastructure/env/dev/variables.tf \
-              infrastructure/env/prod/main.tf \
-              infrastructure/env/prod/variables.tf \
+              infrastructure/platform/main.tf \
+              infrastructure/platform/locals.tf \
+              infrastructure/platform/variables.tf \
+              infrastructure/platform/environment.tf \
+              infrastructure/platform/dev.tfvars \
+              infrastructure/platform/prod.tfvars \
               infrastructure/modules/route53/main.tf \
               infrastructure/modules/route53/outputs.tf | grep -q .; then
             TEST_APPS=$(echo "$TEST_APPS" | jq -c '. + ["@repo/auth"] | unique')

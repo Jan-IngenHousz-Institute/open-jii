@@ -24,7 +24,7 @@ LIMIT 10;
   (`backend-5xx`).
 - **Load past 1 ACU.** When no single query dominates and CPU follows traffic, the cluster needs a
   higher maximum capacity (`max_capacity` in the Aurora inputs in
-  `infrastructure/env/<env>/main.tf`). It costs more only while the capacity is used.
+  `infrastructure/platform/main.tf`). It costs more only while the capacity is used.
 
 The cluster also pauses after 30 idle minutes, and the first connection after a pause waits while it
 resumes; one dev request took 19 seconds. On dev on 9 October, all five spells above 80% CPU came

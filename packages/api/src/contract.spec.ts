@@ -109,9 +109,9 @@ describe("backend WAF read paths", () => {
   ];
 
   /** The read pattern an environment's backend WAF names, as its HCL string holds it. */
-  function readPathRegex(environment: string): RegExp {
+  function readPathRegex(root: string): RegExp {
     const terraform = readFileSync(
-      resolve(__dirname, `../../../infrastructure/env/${environment}/main.tf`),
+      resolve(__dirname, `../../../infrastructure/${root}/main.tf`),
       "utf8",
     );
     const patterns = [
@@ -121,8 +121,9 @@ describe("backend WAF read paths", () => {
     return new RegExp(patterns[0] ?? "");
   }
 
-  it.each(["dev", "prod", "dr"])("in %s, match the reads and no other route", (environment) => {
-    const pattern = readPathRegex(environment);
+  // Dev and prod plan from platform; DR has a root of its own.
+  it.each(["platform", "env/dr"])("in %s, match the reads and no other route", (root) => {
+    const pattern = readPathRegex(root);
     const matched = procedures
       .map(({ procedure }) => getOpenAPIMeta(procedure) ?? {})
       .filter(({ path }) => pattern.test((path ?? "").replace(/\{\w+\}/g, UUID)))

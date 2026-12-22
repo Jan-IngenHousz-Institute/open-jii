@@ -42,7 +42,7 @@ sudo du -xh --max-depth=2 /var/lib/clickhouse | sort -h | tail
 
 ## Grow the volume
 
-1. Raise `data_volume_size_gb` in the store's inputs in `infrastructure/env/<env>/main.tf` and
+1. Raise `serving_store_volume_size_gb` in `infrastructure/platform/<env>.tfvars` and
    deploy. EBS resizes the volume in place, while it stays attached.
 2. Wait until the modification is `optimizing` or `completed`:
 

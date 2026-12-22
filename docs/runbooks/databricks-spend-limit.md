@@ -22,7 +22,7 @@ ORDER BY usage_date
 ```
 
 Run it on the Investigations warehouse. `databricks_cost_components` in
-`infrastructure/env/<env>/main.tf` lists the id each component bills under, which the heartbeat job
+`infrastructure/platform/locals.tf` lists the id each component bills under, which the heartbeat job
 receives as `COST_COMPONENTS`.
 
 `jobs` and `other` have no single id: `jobs` is every job run, and `other` is the rest of the

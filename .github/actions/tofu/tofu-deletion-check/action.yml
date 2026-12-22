@@ -2,7 +2,7 @@ name: "OpenTofu Deletion Check"
 description: "Stops a saved plan that deletes or replaces a resource holding data, unless the run allows that resource"
 inputs:
   root:
-    description: "Directory under infrastructure/ that holds the environment roots: env or foundation"
+    description: "Which root: env, the one root both environments plan from (infrastructure/platform), or foundation, one per environment"
     required: false
     default: "env"
   plan_file:
@@ -29,7 +29,7 @@ runs:
         fi
     - name: Check for deleted stored data
       shell: bash
-      working-directory: infrastructure/${{ inputs.root }}/${{ env.RESOLVED_ENV }}
+      working-directory: ${{ inputs.root == 'env' && 'infrastructure/platform' || format('infrastructure/{0}/{1}', inputs.root, env.RESOLVED_ENV) }}
       env:
         PLAN_FILE: ${{ inputs.plan_file }}
         ALLOWED: ${{ inputs.allowed }}
