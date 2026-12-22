@@ -22,12 +22,7 @@ export class CalibrationApi {
 
   /** The line the device's latest bench session fitted for one block, as the run records it. */
   async latestFit(deviceId: string, block: string): Promise<{ slope: number; intercept: number }> {
-    const runs = await this.runs(deviceId);
-    const latest = runs.reduce<CalibrationRun | undefined>(
-      (newest, run) => (newest === undefined || run.createdAt > newest.createdAt ? run : newest),
-      undefined,
-    );
-    const fitted: CalibrationBlock | undefined = latest?.blocks?.[block];
+    const fitted = await this.latestBlock(deviceId, block);
     const slope = fitted?.coefficients?.slope;
     const intercept = fitted?.coefficients?.intercept;
     if (typeof slope !== "number" || typeof intercept !== "number") {
@@ -35,6 +30,34 @@ export class CalibrationApi {
     }
 
     return { slope, intercept };
+  }
+
+  /** The SPAD coefficients the device's latest bench session fitted, as the run records them. */
+  async latestSpadFit(deviceId: string): Promise<{ offset: number; scale: number; yint: number }> {
+    const fitted = await this.latestBlock(deviceId, "spad");
+    const offset = fitted?.coefficients?.offset;
+    const scale = fitted?.coefficients?.scale;
+    const yint = fitted?.coefficients?.yint;
+    if (typeof offset !== "number" || typeof scale !== "number" || typeof yint !== "number") {
+      throw new Error(
+        `The latest bench session on ${deviceId} recorded no fitted SPAD coefficients`,
+      );
+    }
+
+    return { offset, scale, yint };
+  }
+
+  private async latestBlock(
+    deviceId: string,
+    block: string,
+  ): Promise<CalibrationBlock | undefined> {
+    const runs = await this.runs(deviceId);
+    const latest = runs.reduce<CalibrationRun | undefined>(
+      (newest, run) => (newest === undefined || run.createdAt > newest.createdAt ? run : newest),
+      undefined,
+    );
+
+    return latest?.blocks?.[block];
   }
 
   /** How many of the device's bench sessions of one procedure were approved. */
