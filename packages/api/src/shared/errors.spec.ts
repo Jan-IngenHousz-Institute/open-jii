@@ -26,6 +26,7 @@ import {
   zSerialInOtherOrganizationDetails,
   zSerialAlreadyRegisteredDetails,
   zTestRunNotApprovableDetails,
+  zThingNameMismatchDetails,
   zTimezoneNotInFirmwareDetails,
   zUnitMismatchDetails,
   zWrongChipDetails,
@@ -63,6 +64,9 @@ describe("REASON_CODES", () => {
       "EXPERIMENT_ARCHIVED",
       "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
       "DEVICE_RETIRED",
+      "THING_NAME_MISMATCH",
+      "THING_NAME_UNREADABLE",
+      "CREDENTIALS_WRITE_ALREADY_FINISHED",
     ]);
     expect(REASON_CODES.UNIT_MISMATCH).toBe(zUnitMismatchDetails);
     expect(REASON_CODES.NO_FIRMWARE_FOR_FAMILY).toBe(zNoFirmwareForFamilyDetails);
@@ -112,6 +116,12 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.DEVICE_NAME_MISSING).toBe(zDeviceNameMissingDetails);
     expect(REASON_CODES.DEVICE_NAME_UNFIT_FOR_UNIT).toBe(zDeviceNameUnfitForUnitDetails);
     expect(REASON_CODES.DEVICE_RETIRED).toBe(zDeviceRetiredDetails);
+  });
+
+  it("lists the bench credentials failures with their values schemas", () => {
+    expect(REASON_CODES.THING_NAME_MISMATCH).toBe(zThingNameMismatchDetails);
+    expect(REASON_CODES.THING_NAME_UNREADABLE).toBe(zNoDetails);
+    expect(REASON_CODES.CREDENTIALS_WRITE_ALREADY_FINISHED).toBe(zNoDetails);
   });
 
   it("lists the onboarding refusals with their values schemas", () => {
@@ -176,6 +186,14 @@ describe("zTestRunNotApprovableDetails", () => {
     });
 
     expect(result.success && result.data).toEqual({ definitionName: "MiniPAR PAR calibration" });
+  });
+});
+
+describe("zThingNameMismatchDetails", () => {
+  it("keeps both thing names and drops any other field", () => {
+    expect(
+      zThingNameMismatchDetails.parse({ expected: "ambyte_A", reported: "ambyte_B", mac: "x" }),
+    ).toEqual({ expected: "ambyte_A", reported: "ambyte_B" });
   });
 });
 

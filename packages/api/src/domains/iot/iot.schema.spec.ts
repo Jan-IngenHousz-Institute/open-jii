@@ -360,6 +360,7 @@ describe("Iot Schema", () => {
       deviceType: "ambyte" as const,
       status: "registered" as const,
       boundExperimentCount: 0,
+      credentialsNotOnUnit: false,
       certificateId: null,
       certificateArn: null,
       createdBy: "22222222-2222-4222-8222-222222222222",
@@ -394,6 +395,14 @@ describe("Iot Schema", () => {
       expect(
         zIotDeviceDetail.safeParse({ ...validDevice, capabilities, connectivity: null }).success,
       ).toBe(true);
+    });
+
+    it("requires whether the credentials are not on the unit yet", () => {
+      const { credentialsNotOnUnit: _omitted, ...withoutMark } = validDevice;
+
+      expect(
+        zIotDeviceDetail.safeParse({ ...withoutMark, capabilities, connectivity }).success,
+      ).toBe(false);
     });
 
     it("keeps the list response free of capabilities, which cost a resolution per row", () => {

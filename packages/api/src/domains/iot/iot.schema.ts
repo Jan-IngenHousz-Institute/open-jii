@@ -126,6 +126,9 @@ export type IotDeviceListResponse = z.infer<typeof zIotDeviceListResponse>;
  */
 export const zIotDeviceDetail = zIotDeviceWithConnectivity.extend({
   capabilities: zResourceCapabilities,
+  credentialsNotOnUnit: z
+    .boolean()
+    .describe("The device's latest credentials write at a bench has not succeeded"),
 });
 
 /**
@@ -418,6 +421,10 @@ export const zIotSettingsImage = z.object({
     .describe("How many of the networks sent the image holds, in their order"),
   offset: z.number().int().nonnegative().describe("Flash address the image is written at"),
   image: z.string().describe("The settings partition, base64"),
+  credentialsWriteId: z
+    .string()
+    .guid()
+    .describe("The credentials write this image starts, finished once it is on the unit"),
 });
 
 // The experiments a device serves, for the device-detail view.

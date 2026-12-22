@@ -3,10 +3,13 @@ import { openapi } from "@orpc/openapi";
 
 import { firstPartyOnly } from "../../../shared/disclosure.ts";
 import {
+  zCredentialsAction,
   zDeviceActionList,
   zDeviceActionListQuery,
+  zFinishDeviceCredentialsWriteBody,
   zFinishDeviceFlashBody,
   zFlashAction,
+  zStartDeviceCredentialsWriteBody,
   zStartDeviceFlashBody,
 } from "./iot-device-action.schema.ts";
 
@@ -33,6 +36,28 @@ export const iotDeviceActionContract = {
     )
     .input(zFinishDeviceFlashBody)
     .output(zFlashAction),
+  // The settings image route starts the first write's row; a retry of the bytes the page holds
+  // starts its own here.
+  startDeviceCredentialsWrite: oc
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/devices/{deviceId}/credential-writes",
+        successStatus: 201,
+      }),
+    )
+    .input(zStartDeviceCredentialsWriteBody)
+    .output(zCredentialsAction),
+  finishDeviceCredentialsWrite: oc
+    .meta(
+      openapi({
+        method: "PATCH",
+        path: "/api/v1/devices/{deviceId}/credential-writes/{writeId}",
+        successStatus: 200,
+      }),
+    )
+    .input(zFinishDeviceCredentialsWriteBody)
+    .output(zCredentialsAction),
   listDeviceActions: firstPartyOnly("device-state")
     .meta(
       openapi({

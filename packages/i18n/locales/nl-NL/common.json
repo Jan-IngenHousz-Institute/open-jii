@@ -1175,7 +1175,10 @@
       "CANNOT_CONTRIBUTE_TO_EXPERIMENT": "Alleen medewerkers en beheerders van het experiment kunnen er een apparaat aan koppelen.",
       "EXPERIMENT_ARCHIVED": "Het experiment {{experimentName}} is gearchiveerd, dus er kan geen apparaat meer aan worden gekoppeld.",
       "DEVICE_SERVES_HIDDEN_EXPERIMENTS": "Dit apparaat bedient experimenten waar u geen toegang toe hebt, en koppelen vraagt toegang tot al die experimenten.",
-      "DEVICE_RETIRED": "Dit apparaat is buiten gebruik gesteld. Zet het weer in gebruik voordat het inloggegevens krijgt."
+      "DEVICE_RETIRED": "Dit apparaat is buiten gebruik gesteld. Zet het weer in gebruik voordat het inloggegevens krijgt.",
+      "THING_NAME_MISMATCH": "Het herstarte exemplaar meldt thing-naam {{reported}}, niet {{expected}}, dus het gebruikt de zojuist geschreven inloggegevens niet.",
+      "THING_NAME_UNREADABLE": "Het herstarte exemplaar meldt geen thing-naam, dus de zojuist geschreven inloggegevens konden niet worden bevestigd.",
+      "CREDENTIALS_WRITE_ALREADY_FINISHED": "Deze schrijfactie van inloggegevens heeft al een resultaat en kan niet nog eens worden afgerond."
     },
     "firmwareRange": {
       "between": "{{oldest}} tot en met {{newest}}",

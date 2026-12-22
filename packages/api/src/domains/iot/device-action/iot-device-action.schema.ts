@@ -71,8 +71,22 @@ export const zFlashAction = zDeviceActionRecord.extend({
   written: zFlashWritten,
 });
 
+/**
+ * What a credentials write at a bench put on the unit. The private key and the Wi-Fi networks
+ * went only into the settings image, so the row keeps neither.
+ */
+export const zCredentialsWritten = z.object({
+  thingName: z.string(),
+  experimentId: z.string().guid().describe("The experiment the image points the unit at"),
+});
+
+export const zCredentialsAction = zDeviceActionRecord.extend({
+  kind: z.literal("credentials"),
+  written: zCredentialsWritten,
+});
+
 /** What an action wrote is shaped per kind; a kind joins the union with its first writer. */
-export const zDeviceAction = z.discriminatedUnion("kind", [zFlashAction]);
+export const zDeviceAction = z.discriminatedUnion("kind", [zFlashAction, zCredentialsAction]);
 
 export const zDeviceActionList = zPaginated(zDeviceAction);
 
@@ -97,6 +111,25 @@ export const zFinishDeviceFlashBody = zDeviceFlashPathParam
     path: ["failure"],
   });
 
+/** A write of a settings image the page already holds, so the row is started without issuing. */
+export const zStartDeviceCredentialsWriteBody = zIotDevicePathParam.extend({
+  experimentId: z.string().guid(),
+});
+
+export const zDeviceCredentialsWritePathParam = zIotDevicePathParam.extend({
+  writeId: z.string().guid(),
+});
+
+export const zFinishDeviceCredentialsWriteBody = zDeviceCredentialsWritePathParam
+  .extend({
+    outcome: zDeviceActionResult,
+    failure: zReportedDeviceActionFailure.optional(),
+  })
+  .refine((body) => (body.outcome === "failed") === (body.failure !== undefined), {
+    message: "A failure is reported exactly when the write failed",
+    path: ["failure"],
+  });
+
 export type DeviceActionKind = z.infer<typeof zDeviceActionKind>;
 export type DeviceActionChannel = z.infer<typeof zDeviceActionChannel>;
 export type DeviceActionOutcome = z.infer<typeof zDeviceActionOutcome>;
@@ -104,8 +137,12 @@ export type DeviceActionResult = z.infer<typeof zDeviceActionResult>;
 export type FlashWritten = z.infer<typeof zFlashWritten>;
 export type DeviceActionFailure = z.infer<typeof zDeviceActionFailure>;
 export type FlashAction = z.infer<typeof zFlashAction>;
+export type CredentialsWritten = z.infer<typeof zCredentialsWritten>;
+export type CredentialsAction = z.infer<typeof zCredentialsAction>;
 export type DeviceAction = z.infer<typeof zDeviceAction>;
 export type DeviceActionList = z.infer<typeof zDeviceActionList>;
 export type DeviceActionListQuery = z.infer<typeof zDeviceActionListQuery>;
 export type StartDeviceFlashBody = z.infer<typeof zStartDeviceFlashBody>;
 export type FinishDeviceFlashBody = z.infer<typeof zFinishDeviceFlashBody>;
+export type StartDeviceCredentialsWriteBody = z.infer<typeof zStartDeviceCredentialsWriteBody>;
+export type FinishDeviceCredentialsWriteBody = z.infer<typeof zFinishDeviceCredentialsWriteBody>;

@@ -1175,7 +1175,10 @@
       "CANNOT_CONTRIBUTE_TO_EXPERIMENT": "Nur Mitarbeitende und Verwaltende des Experiments können ihm ein Gerät zuordnen.",
       "EXPERIMENT_ARCHIVED": "Das Experiment {{experimentName}} ist archiviert, daher kann ihm kein Gerät mehr zugeordnet werden.",
       "DEVICE_SERVES_HIDDEN_EXPERIMENTS": "Dieses Gerät bedient Experimente, auf die Sie keinen Zugriff haben, und die Zuordnung erfordert Zugriff auf alle davon.",
-      "DEVICE_RETIRED": "Dieses Gerät ist außer Betrieb. Nehmen Sie es wieder in Betrieb, bevor es Zugangsdaten erhält."
+      "DEVICE_RETIRED": "Dieses Gerät ist außer Betrieb. Nehmen Sie es wieder in Betrieb, bevor es Zugangsdaten erhält.",
+      "THING_NAME_MISMATCH": "Das neu gestartete Gerät meldet den Thing-Namen {{reported}}, nicht {{expected}}, und verwendet die soeben geschriebenen Zugangsdaten daher nicht.",
+      "THING_NAME_UNREADABLE": "Das neu gestartete Gerät meldet keinen Thing-Namen, daher konnten die soeben geschriebenen Zugangsdaten nicht bestätigt werden.",
+      "CREDENTIALS_WRITE_ALREADY_FINISHED": "Dieser Schreibvorgang der Zugangsdaten hat bereits ein Ergebnis und kann nicht erneut abgeschlossen werden."
     },
     "firmwareRange": {
       "between": "{{oldest}} bis {{newest}}",

@@ -127,6 +127,12 @@ export const zDeviceServesHiddenExperimentsDetails = z.object({});
 /** A `DEVICE_RETIRED` refusal carries no values. */
 export const zDeviceRetiredDetails = z.object({});
 
+/** The values of a `THING_NAME_MISMATCH` failure: the device's thing name and the unit's. */
+export const zThingNameMismatchDetails = z.object({
+  expected: z.string(),
+  reported: z.string(),
+});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -164,6 +170,9 @@ export const REASON_CODES = {
   EXPERIMENT_ARCHIVED: zExperimentArchivedDetails,
   DEVICE_SERVES_HIDDEN_EXPERIMENTS: zDeviceServesHiddenExperimentsDetails,
   DEVICE_RETIRED: zDeviceRetiredDetails,
+  THING_NAME_MISMATCH: zThingNameMismatchDetails,
+  THING_NAME_UNREADABLE: zNoDetails,
+  CREDENTIALS_WRITE_ALREADY_FINISHED: zNoDetails,
 } satisfies Record<string, z.ZodObject>;
 
 export const zReasonCode = z.object(REASON_CODES).keyof();
