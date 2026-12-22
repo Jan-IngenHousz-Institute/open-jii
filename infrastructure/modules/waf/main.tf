@@ -51,8 +51,8 @@ resource "aws_wafv2_web_acl" "main" {
 
   lifecycle {
     precondition {
-      condition     = var.oauth_loopback_api_domain == null || contains(["backend", "opennext"], var.service_name)
-      error_message = "Desktop OAuth routes are defined only on the backend and OpenNext ACLs."
+      condition     = !var.allow_agents || contains(["backend", "opennext"], var.service_name)
+      error_message = "Agent routes are defined only on the backend and OpenNext ACLs."
     }
     precondition {
       condition     = !var.enable_mcp_rate_limit || contains(var.protected_request_headers, local.mcp_rate_header)
@@ -134,9 +134,9 @@ resource "aws_wafv2_web_acl" "main" {
           }
         }
 
-        # Matching label rules immediately restore the blocks outside desktop OAuth.
+        # Matching label rules immediately restore the blocks outside the agent paths.
         dynamic "rule_action_override" {
-          for_each = local.oauth_guards
+          for_each = local.agent_guards
           content {
             name = rule_action_override.value.managed
             action_to_use {
@@ -215,10 +215,93 @@ resource "aws_wafv2_web_acl" "main" {
     }
   }
 
-  # The API and web ACLs have separate routes and payloads. Every matching
-  # request still goes through the remaining managed rules and the OAuth provider.
   dynamic "rule" {
-    for_each = local.oauth_guards
+    for_each = var.allow_agents ? [1] : []
+    content {
+      name     = "BlockMetadataAddress"
+      priority = 2
+
+      action {
+        block {}
+      }
+
+      statement {
+        and_statement {
+          statement {
+            or_statement {
+              statement {
+                label_match_statement {
+                  scope = "LABEL"
+                  key   = "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_QueryArguments"
+                }
+              }
+              statement {
+                label_match_statement {
+                  scope = "LABEL"
+                  key   = "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_Body"
+                }
+              }
+            }
+          }
+          statement {
+            or_statement {
+              statement {
+                regex_match_statement {
+                  regex_string = local.metadata_address
+                  field_to_match {
+                    query_string {}
+                  }
+                  text_transformation {
+                    priority = 0
+                    type     = "URL_DECODE"
+                  }
+                  text_transformation {
+                    priority = 1
+                    type     = "URL_DECODE"
+                  }
+                  text_transformation {
+                    priority = 2
+                    type     = "LOWERCASE"
+                  }
+                }
+              }
+              statement {
+                regex_match_statement {
+                  regex_string = local.metadata_address
+                  field_to_match {
+                    body {
+                      oversize_handling = "CONTINUE"
+                    }
+                  }
+                  text_transformation {
+                    priority = 0
+                    type     = "URL_DECODE"
+                  }
+                  text_transformation {
+                    priority = 1
+                    type     = "URL_DECODE"
+                  }
+                  text_transformation {
+                    priority = 2
+                    type     = "LOWERCASE"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "BlockMetadataAddressMetric"
+        sampled_requests_enabled   = false
+      }
+    }
+  }
+
+  dynamic "rule" {
+    for_each = local.agent_guards
     iterator = guard
     content {
       name     = guard.key
@@ -236,115 +319,17 @@ resource "aws_wafv2_web_acl" "main" {
               key   = "awswaf:managed:aws:core-rule-set:${guard.value.label}"
             }
           }
-          dynamic "statement" {
-            for_each = guard.value.routes
-            iterator = route
-            content {
-              not_statement {
-                statement {
-                  and_statement {
-                    statement {
-                      byte_match_statement {
-                        search_string         = route.value.method
-                        positional_constraint = "EXACTLY"
-                        field_to_match {
-                          method {}
-                        }
-                        text_transformation {
-                          priority = 0
-                          type     = "NONE"
-                        }
-                      }
-                    }
-                    dynamic "statement" {
-                      for_each = local.oauth_web ? [] : [route.value.path]
-                      content {
-                        byte_match_statement {
-                          search_string         = statement.value
-                          positional_constraint = "EXACTLY"
-                          field_to_match {
-                            uri_path {}
-                          }
-                          text_transformation {
-                            priority = 0
-                            type     = "NONE"
-                          }
-                        }
-                      }
-                    }
-                    dynamic "statement" {
-                      for_each = local.oauth_web ? [route.value.path] : []
-                      content {
-                        regex_match_statement {
-                          regex_string = statement.value
-                          field_to_match {
-                            uri_path {}
-                          }
-                          text_transformation {
-                            priority = 0
-                            type     = "NONE"
-                          }
-                        }
-                      }
-                    }
-                    dynamic "statement" {
-                      for_each = guard.value.body ? [1] : []
-                      content {
-                        byte_match_statement {
-                          search_string         = route.value.path == local.oauth_token_path ? "application/x-www-form-urlencoded" : "application/json"
-                          positional_constraint = "EXACTLY"
-                          field_to_match {
-                            single_header {
-                              name = "content-type"
-                            }
-                          }
-                          text_transformation {
-                            priority = 0
-                            type     = "NONE"
-                          }
-                        }
-                      }
-                    }
-                    dynamic "statement" {
-                      for_each = guard.value.body ? [1] : []
-                      content {
-                        size_constraint_statement {
-                          comparison_operator = "EQ"
-                          size                = 0
-                          field_to_match {
-                            query_string {}
-                          }
-                          text_transformation {
-                            priority = 0
-                            type     = "NONE"
-                          }
-                        }
-                      }
-                    }
-                    dynamic "statement" {
-                      for_each = route.value.patterns
-                      content {
-                        regex_match_statement {
-                          regex_string = statement.value
-                          field_to_match {
-                            dynamic "query_string" {
-                              for_each = guard.value.body ? [] : [1]
-                              content {}
-                            }
-                            dynamic "body" {
-                              for_each = guard.value.body ? [1] : []
-                              content {
-                                oversize_handling = "NO_MATCH"
-                              }
-                            }
-                          }
-                          text_transformation {
-                            priority = 0
-                            type     = "NONE"
-                          }
-                        }
-                      }
-                    }
+          statement {
+            not_statement {
+              statement {
+                regex_match_statement {
+                  regex_string = guard.value.paths
+                  field_to_match {
+                    uri_path {}
+                  }
+                  text_transformation {
+                    priority = 0
+                    type     = "NONE"
                   }
                 }
               }

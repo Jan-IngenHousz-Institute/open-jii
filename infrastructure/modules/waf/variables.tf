@@ -141,15 +141,10 @@ variable "count_generic_rfi_query_and_body" {
   default     = false
 }
 
-variable "oauth_loopback_api_domain" {
-  description = "API domain for desktop OAuth sign-in on the backend or OpenNext ACL. Leave null on all other ACLs."
-  type        = string
-  default     = null
-
-  validation {
-    condition     = var.oauth_loopback_api_domain == null ? true : can(regex("^[a-z0-9-]+(?:\\.[a-z0-9-]+)+$", var.oauth_loopback_api_domain))
-    error_message = "Use the API hostname without a scheme, port or path."
-  }
+variable "allow_agents" {
+  description = "Let AI apps sign in with a local callback and send code, HTML and file paths in tool calls. Only for the backend and OpenNext ACLs."
+  type        = bool
+  default     = false
 }
 
 variable "allow_page_regeneration" {

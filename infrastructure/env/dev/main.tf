@@ -2694,7 +2694,7 @@ module "opennext_waf" {
   source = "../../modules/waf"
 
   count_generic_rfi_query_and_body = true
-  oauth_loopback_api_domain        = module.route53.api_domain
+  allow_agents                     = true
 
   service_name       = "opennext"
   environment        = var.environment
@@ -3428,7 +3428,7 @@ module "backend_waf" {
   source = "../../modules/waf"
 
   count_generic_rfi_query_and_body = true
-  oauth_loopback_api_domain        = module.route53.api_domain
+  allow_agents                     = true
 
   service_name       = "backend"
   environment        = var.environment
