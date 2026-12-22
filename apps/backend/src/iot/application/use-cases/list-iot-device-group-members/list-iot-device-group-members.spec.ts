@@ -1,3 +1,5 @@
+import { faker } from "@faker-js/faker";
+
 import { and, deviceGroupMembers, eq } from "@repo/database";
 
 import { AwsAdapter } from "../../../../common/modules/aws/aws.adapter";
@@ -9,7 +11,9 @@ import {
   success,
 } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
+import { zCredentialsWrite } from "../../../core/models/iot-device-action.model";
 import { ExperimentDeviceRepository } from "../../../core/repositories/experiment-device.repository";
+import { IotDeviceActionRepository } from "../../../core/repositories/iot-device-action.repository";
 import { IotDeviceGroupRepository } from "../../../core/repositories/iot-device-group.repository";
 import { CreateIotDeviceGroupUseCase } from "../create-iot-device-group/create-iot-device-group";
 import { ListIotDeviceGroupMembersUseCase } from "./list-iot-device-group-members";
@@ -100,6 +104,72 @@ describe("ListIotDeviceGroupMembersUseCase", () => {
 
     assertSuccess(result);
     expect(result.value).toEqual([]);
+  });
+
+  it("marks only the members whose latest credentials write has not reached their unit, in one read", async () => {
+    const actions = testApp.module.get(IotDeviceActionRepository);
+    const findNotOnUnit = vi.spyOn(actions, "findCredentialsNotOnUnit");
+    const benchAmbyte = (name: string) =>
+      testApp.createIotDevice({
+        createdBy: userId,
+        name,
+        deviceType: "ambyte",
+        status: "active",
+        certificateId: `cert-${name}`,
+      });
+    const startWrite = async (deviceId: string, certificateId: string) => {
+      const started = await actions.startCredentialsWrite({
+        deviceId,
+        performedBy: userId,
+        written: { thingName: "ambyte_1", experimentId: faker.string.uuid(), certificateId },
+      });
+      assertSuccess(started);
+      return started.value.id;
+    };
+
+    const failed = await benchAmbyte("failed");
+    const written = await benchAmbyte("written");
+    const untouched = await benchAmbyte("untouched");
+    await groupRepository.addMembers(groupId, [failed.id, written.id, untouched.id], userId);
+
+    const failedWrite = await startWrite(failed.id, "cert-failed");
+    assertSuccess(
+      await actions.finish(
+        failedWrite,
+        { outcome: "failed", failure: { step: "write", code: "FLASH_WRITE_FAILED", values: {} } },
+        zCredentialsWrite,
+      ),
+    );
+    const succeededWrite = await startWrite(written.id, "cert-written");
+    assertSuccess(
+      await actions.finish(succeededWrite, { outcome: "succeeded", failure: null }, zCredentialsWrite),
+    );
+
+    const result = await useCase.execute(groupId);
+
+    assertSuccess(result);
+    const marks = new Map(
+      result.value.map((member) => [member.deviceId, member.credentialsNotOnUnit]),
+    );
+    expect(marks).toEqual(
+      new Map([
+        [failed.id, true],
+        [written.id, false],
+        [untouched.id, false],
+      ]),
+    );
+    expect(findNotOnUnit).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails when the credentials marks cannot be read", async () => {
+    const member = await testApp.createIotDevice({ createdBy: userId, name: "Marked" });
+    await groupRepository.addMembers(groupId, [member.id], userId);
+    vi.spyOn(
+      testApp.module.get(IotDeviceActionRepository),
+      "findCredentialsNotOnUnit",
+    ).mockResolvedValueOnce(failure(AppError.internal("db down")));
+
+    assertFailure(await useCase.execute(groupId));
   });
 
   it("fails when the binding count cannot be read, rather than listing every member as provisioned", async () => {

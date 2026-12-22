@@ -70,11 +70,28 @@ describe("zIotDeviceGroupMember", () => {
         deviceType: "ambyte",
         status: "active",
         boundExperimentCount: 0,
+        credentialsNotOnUnit: false,
         connected: null,
         lastSeenAt: null,
         addedAt: new Date().toISOString(),
       }).success,
     ).toBe(true);
+  });
+
+  it("requires whether the member's credentials are on its unit", () => {
+    expect(
+      zIotDeviceGroupMember.safeParse({
+        deviceId: DEVICE_ID,
+        name: null,
+        serialNumber: "E8:F6:0A",
+        deviceType: "ambyte",
+        status: "active",
+        boundExperimentCount: 0,
+        connected: null,
+        lastSeenAt: null,
+        addedAt: new Date().toISOString(),
+      }).success,
+    ).toBe(false);
   });
 
   it("requires the last-seen alongside the connected flag", () => {
@@ -86,6 +103,7 @@ describe("zIotDeviceGroupMember", () => {
         deviceType: "ambyte",
         status: "active",
         boundExperimentCount: 0,
+        credentialsNotOnUnit: false,
         connected: false,
         addedAt: new Date().toISOString(),
       }).success,

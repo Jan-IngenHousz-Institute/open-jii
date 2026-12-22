@@ -1740,6 +1740,7 @@ export function createDeviceGroupMember(
     deviceType: "ambyte",
     status: "active",
     boundExperimentCount: 0,
+    credentialsNotOnUnit: false,
     connected: null,
     lastSeenAt: null,
     addedAt: new Date().toISOString(),
