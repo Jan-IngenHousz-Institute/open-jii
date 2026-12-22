@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
 import { MockTransportAdapter } from "~/lib/iot/mock-devices";
 
-import type { DeviceIdentity, IdentifyDeviceOptions, SensorFamily } from "@repo/iot";
+import type {
+  DeviceIdentity,
+  IdentifiedDevice,
+  IdentifyDeviceOptions,
+  ITransportAdapter,
+  SensorFamily,
+} from "@repo/iot";
 import {
   AmbyteDriver,
   AmbyteRefusal,
@@ -119,6 +125,46 @@ function wireSilent(silent: ReturnType<typeof plugSilent>, asAmbyte: () => Promi
   mockIdentifyDevice.mockImplementation((_adapter, options) =>
     options?.assumeFamily === "ambyte" ? asAmbyte() : Promise.resolve(silent.identified),
   );
+}
+
+/**
+ * An Ambyte caught mid-boot: a log line saying "ready" answers the hello, the INFO probe meets
+ * silence, and then its console shows its prompt and answers `identity`.
+ */
+function bootingAmbyte(logLine: string) {
+  let deliver: (data: string) => void = () => undefined;
+  const identity = JSON.stringify({
+    mac: AMBYTE_MAC,
+    thing_name: "ambyte_bench",
+    fw: "2.10.0",
+    contract: 1,
+    schedule: { source: "NONE", sha256: null, workbookVersionId: null, script_version: null },
+    capabilities: ["identity"],
+  });
+  const answers: Partial<Record<string, string>> = {
+    "hello\r\n": `${logLine}\r\n`,
+    "\r\n": "\r\nambyte> ",
+    "identity\r\n": `identity\r\n\r\r\n${identity}\r\r\nambyte> `,
+  };
+
+  return {
+    ...makeAdapter(),
+    onDataReceived: (callback: (data: string) => void) => {
+      deliver = callback;
+    },
+    send: vi.fn((text: string) => {
+      const answer = answers[text];
+      if (answer !== undefined) setTimeout(() => deliver(answer), 0);
+      return Promise.resolve();
+    }),
+  };
+}
+
+interface ActualIdentify {
+  identifyDevice: (
+    transport: ITransportAdapter,
+    options?: IdentifyDeviceOptions,
+  ) => Promise<IdentifiedDevice>;
 }
 
 /** A reply that arrives only when the test says, as an Ambyte's prompt does after its restart. */
@@ -647,6 +693,26 @@ describe("useIotGroupConnections", () => {
     expect(mockIdentifyDevice).toHaveBeenCalledTimes(1);
     expect(result.current.units[0]?.state).toMatchObject({ kind: "connected", family: "generic" });
   });
+
+  it("asks a unit that first answered with a boot log line saying ready again as an Ambyte", async () => {
+    const { identifyDevice } = await vi.importActual<ActualIdentify>("@repo/iot");
+    const unit = bootingAmbyte("I (5321) app_main: Persistence layer ready (internal store)");
+    const port = makePort();
+    mockRequestPort.mockResolvedValueOnce(port);
+    mockSerialConnect.mockResolvedValueOnce(unit);
+    mockIdentifyDevice.mockImplementation((_adapter, options) => identifyDevice(unit, options));
+
+    const { result } = renderHook(() => useIotGroupConnections(WITH_AMBYTE));
+    await act(() => result.current.connect("serial"));
+
+    expect(mockIdentifyDevice).toHaveBeenLastCalledWith(unit, { assumeFamily: "ambyte" });
+    expect(result.current.units[0]?.state).toMatchObject({
+      kind: "connected",
+      family: "ambyte",
+      serial: AMBYTE_MAC,
+    });
+    expect(unit.send).toHaveBeenCalledWith("identity\r\n");
+  }, 10_000);
 
   it("never asks a device that named itself over hello again as an Ambyte", async () => {
     const named = plugSilent();
