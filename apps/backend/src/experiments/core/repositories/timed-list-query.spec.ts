@@ -9,15 +9,19 @@ import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/exp
 
 import { SqlQueryBuilder } from "../../../common/modules/databricks/services/query-builder/query-builder.base";
 import type { QueryOrdering } from "../../../common/modules/databricks/services/query-builder/query-builder.types";
+import { warehouseTimedListsQuery } from "../../../common/modules/databricks/services/query-builder/timed-lists-query";
+import { storeTimedListsQuery } from "../../../common/modules/serving-store/services/query-builder/timed-lists-query";
 import { assertFailure } from "../../../common/utils/fp-utils";
 import { dataFixture } from "../../../test/data-fixtures";
-import { expandTimedLists, READING_ORDER } from "./timed-list-query";
+import { READING_ORDER } from "../ports/experiment-table-reads.port";
+import { timedListRead } from "./timed-list-query";
 
 const metadata: ExperimentDataColumn[] = [
   { name: "burst", type_name: "ARRAY", type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>" },
   { name: "leaf's", type_name: "ARRAY", type_text: "ARRAY<STRUCT<V: DOUBLE, T: DOUBLE>>" },
   { name: "plain", type_name: "ARRAY", type_text: "ARRAY<DOUBLE>" },
 ];
+const queryInput = { sql: "SELECT * FROM filtered_rows", columns: [], distinct: false };
 const columns = ["x", "ordinary", "second.value", "burst", "leaf's"];
 const lists = { columns: ["burst", "leaf's"], includeRows: true };
 const parent = `(
@@ -38,16 +42,16 @@ function warehouse(
   const selected = timedOnly ? ["burst"] : columns;
   const builder = new SqlQueryBuilder(columns)
     .select(selected)
-    .from(`(SELECT *, named_struct('id', x) AS contributor FROM ${parent}) rows_with_contributor`)
+    .from(
+      `(SELECT *, named_struct('id', x) AS contributor, if(id = 1, double('NaN'), 1D) AS height FROM ${parent}) rows_with_contributor`,
+    )
     .where("keep = true");
   const ordering =
     limit === undefined
       ? undefined
       : { ...sort, rowId: sort.column === "id" ? undefined : "id", projectKeysAs: READING_ORDER };
   if (ordering) builder.orderBy(ordering);
-  const result = expandTimedLists(
-    { sql: builder.build(), columns: [], distinct: false },
-    "warehouse",
+  const result = timedListRead(
     selected,
     timedOnly ? { columns: selected, includeRows: false } : lists,
     metadata,
@@ -55,45 +59,100 @@ function warehouse(
     ordering,
   );
   if (result.isFailure()) throw result.error;
-  return result.value;
+  return warehouseTimedListsQuery(
+    { sql: builder.build(), columns: [], distinct: false },
+    result.value,
+  );
+}
+
+function days(limit?: number, type: "TIMESTAMP" | "DATE" = "TIMESTAMP") {
+  const parentSql = `SELECT days.id, reference.ordinary,
+      array(named_struct('t', days.t, 'v', 1D)) AS burst,
+      array(named_struct('V', 2D, 'T', days.t)) AS \`leaf's\`
+      ${limit === undefined ? "" : `, named_struct('value', CAST(timestamp_millis(days.t) AS ${type}), 'rowId', days.id) AS ${READING_ORDER}`}
+    FROM (SELECT id, 1798761600000L + (id-1)*86400000L AS t FROM range(1,4)) AS days
+    LEFT JOIN (SELECT id, id * 10 AS ordinary FROM range(1,4)) AS reference ON days.id = reference.id`;
+  const plan = timedListRead(
+    ["id", "ordinary", "burst", "leaf's"],
+    lists,
+    [...metadata, { name: "day", type_name: type, type_text: type }],
+    limit,
+    limit === undefined ? undefined : { column: "day", rowId: "id" },
+  );
+  if (plan.isFailure()) throw plan.error;
+  return warehouseTimedListsQuery({ sql: parentSql, columns: [], distinct: false }, plan.value).sql;
+}
+
+function withoutX() {
+  const plan = timedListRead(
+    ["phi2", "trace"],
+    { columns: ["trace"], includeRows: true },
+    [{ name: "trace", type_name: "ARRAY", type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>" }],
+    5,
+    { column: "id" },
+  );
+  if (plan.isFailure()) throw plan.error;
+  const sql = `SELECT id * 10 AS phi2, array(named_struct('t', id, 'v', id)) AS trace,
+    named_struct('value', id) AS ${READING_ORDER} FROM range(1,4)`;
+  return warehouseTimedListsQuery({ sql, columns: [], distinct: false }, plan.value).sql;
 }
 
 describe("timed list queries", () => {
-  it("keeps filtering inside expansion and places the cap outside the union", () => {
+  it("uses a timestamp without a time zone to place parent rows in the window", () => {
+    const plan = timedListRead(
+      columns,
+      lists,
+      [...metadata, { name: "day", type_name: "TIMESTAMP_NTZ", type_text: "TIMESTAMP_NTZ" }],
+      4,
+      { column: "day" },
+    );
+    if (plan.isFailure()) throw plan.error;
+    expect(warehouseTimedListsQuery(queryInput, plan.value).sql).toContain("unix_millis");
+    expect(storeTimedListsQuery(queryInput, plan.value).sql).toContain("toUnixTimestamp64Milli");
+  });
+
+  it("keeps filtering inside expansion and places the cap after a single expansion", () => {
     const query = warehouse(4);
     expect(query.sql).toContain("WHERE keep = true");
-    expect(query.sql.match(/POSEXPLODE\(/g)).toHaveLength(2);
+    expect(query.sql.match(/EXPLODE\(/g)).toHaveLength(1);
+    expect(warehouse().sql).toContain("size(filter(");
     expect(query.sql.match(/LIMIT/g)).toHaveLength(1);
     expect(query.sql).toMatch(/LIMIT 4$/);
     expect(query.sql).not.toContain("OVER (");
     expect(warehouse().sql).not.toContain("LIMIT");
     expect(warehouse().sql).not.toContain("ORDER BY");
-    expect(warehouse().sql).not.toMatch(/POSEXPLODE|__openjii_reading_(position|order)/);
+    expect(warehouse().sql).not.toMatch(/EXPLODE|__openjii_reading_(position|order)/);
     expect(query.sql).toContain(
-      "`__openjii_reading_order`.rowId ASC, `__openjii_reading_position`",
+      "`__openjii_reading_order`.rowId DESC, __openjii_reading_point.pos DESC",
     );
   });
 
   it("keeps the warehouse SQL executed by the Spark parity test current", () => {
     const fixture = {
+      withoutX: withoutX(),
       full: warehouse(10).sql,
       capped: warehouse(5).sql,
       tied: warehouse(2, { column: "id" }, true).sql,
-      contributor: warehouse(4, {
+      days: days(10),
+      daysCapped: days(4),
+      dateCapped: days(4, "DATE"),
+      daysCount: days(),
+      nan: warehouse(2, { column: "height", direction: "DESC" }, true).sql,
+      contributor: warehouse(10, {
         column: "contributor.id",
         mode: { kind: "pseudonym", salt: "test" },
       }).sql,
-      count: `SELECT COUNT(*) AS total FROM (${warehouse().sql}) counted`,
+      count: warehouse().sql,
       expected: [
-        ["2", 42, 84, "", null, null],
-        ["2", 44, 86, "", null, null],
-        ["3", 45, 87, "", null, null],
-        ["10", 43, 85, "", null, null],
         ["2", 42, 84, "burst", 1, 10],
         ["10", 43, 85, "burst", 1, 40],
         ["10", 43, 85, "burst", 1, 30],
         ["2", 42, 84, "burst", 2, 20],
         ["2", 42, 84, "leaf's", 50, 5],
+        ["2", 42, 84, "", null, null],
+        ["2", 44, 86, "", null, null],
+        ["3", 45, 87, "", null, null],
+        ["10", 43, 85, "", null, null],
       ],
     };
     const path = dataFixture("timed-list-queries.json");
@@ -103,28 +162,26 @@ describe("timed list queries", () => {
   });
 
   it("projects numeric points and context for the store decoder, retaining field case", () => {
-    const query = expandTimedLists(
+    const plan = timedListRead(columns, lists, metadata, 4);
+    if (plan.isFailure()) throw plan.error;
+    const query = storeTimedListsQuery(
       {
         sql: "SELECT * FROM filtered_rows",
         columns: columns.map((name) => ({ name, type: "STRING" })),
         distinct: false,
         experiment: "e",
       },
-      "store",
-      columns,
-      lists,
-      metadata,
-      4,
+      plan.value,
     );
-    if (query.isFailure()) throw query.error;
-    expect(query.value.sql.match(/ARRAY JOIN/g)).toHaveLength(2);
-    expect(query.value.sql.match(/arrayEnumerate/g)).toHaveLength(2);
-    expect(query.value.sql).toContain(
-      "`__openjii_reading_position`, `__openjii_reading_value` ASC NULLS LAST",
-    );
-    expect(query.value.sql).toContain("'T', 'Nullable(Float64)'");
-    expect(query.value.experiment).toBe("e");
-    expect(query.value.columns).toEqual([
+    expect(query.sql.match(/ARRAY JOIN/g)).toHaveLength(1);
+    expect(query.sql.match(/arrayEnumerate/g)).toHaveLength(2);
+    expect(query.sql).toContain("__openjii_reading_value DESC NULLS FIRST");
+    expect(query.sql).toContain("Tuple(T Nullable(Float64), V Nullable(Float64))");
+    const count = storeTimedListsQuery(queryInput, { ...plan.value, limit: undefined });
+    expect(count.sql).not.toMatch(/ARRAY JOIN|ORDER BY|arrayEnumerate|v Nullable/i);
+    expect(count.sql.match(/arrayCount/g)).toHaveLength(2);
+    expect(query.experiment).toBe("e");
+    expect(query.columns).toEqual([
       ...columns.slice(0, 3).map((name) => ({ name, type: "STRING" })),
       { name: READING_SERIES, type: "STRING" },
       { name: READING_TIME, type: "DOUBLE" },
@@ -132,28 +189,41 @@ describe("timed list queries", () => {
     ]);
   });
 
-  it("excludes regular rows for a list-only chart", () => {
-    const query = expandTimedLists(
-      { sql: parent, columns: [], distinct: false },
-      "warehouse",
-      columns,
-      { ...lists, includeRows: false },
-      metadata,
+  it("reverses numeric nulls and row ids along with the sort direction", () => {
+    const ordering: QueryOrdering = { column: "height", mode: { kind: "number" }, rowId: "id" };
+    const plan = timedListRead(columns, lists, metadata, 4, ordering);
+    if (plan.isFailure()) throw plan.error;
+    expect(new SqlQueryBuilder().from("filtered_rows").orderBy(ordering).build()).toContain(
+      "ORDER BY `height` ASC NULLS LAST, `id` ASC",
     );
-    if (query.isFailure()) throw query.error;
-    expect(query.value.sql).not.toContain("'' AS `__openjii_reading_series`");
+    expect(warehouseTimedListsQuery(queryInput, plan.value).sql).toContain(
+      "`__openjii_reading_order`.value DESC NULLS FIRST, `__openjii_reading_order`.rowId DESC",
+    );
+    expect(storeTimedListsQuery(queryInput, plan.value).sql).toContain(
+      "`__openjii_reading_order`.1 DESC NULLS FIRST, `__openjii_reading_order`.2 DESC",
+    );
+  });
+
+  it("sorts unselected DOUBLE keys with NaN above finite values", () => {
+    const result = timedListRead(
+      columns,
+      lists,
+      [...metadata, { name: "height", type_name: "DOUBLE", type_text: "DOUBLE" }],
+      3,
+      { column: "height", direction: "DESC", rowId: "id" },
+    );
+    if (result.isFailure()) throw result.error;
+    expect(storeTimedListsQuery(queryInput, result.value).sql).toContain("isNaN(");
+  });
+
+  it("counts empty lists without including regular rows for a list-only chart", () => {
+    expect(warehouse(undefined, { column: "id" }, true).sql).not.toContain(" + 1");
   });
 
   it.each([READING_SERIES, READING_ORDER.toUpperCase()])(
     "rejects a column that would shadow the reading output or sort keys: %s",
     (name) => {
-      const result = expandTimedLists(
-        { sql: parent, columns: [], distinct: false },
-        "warehouse",
-        [...columns, name],
-        lists,
-        metadata,
-      );
+      const result = timedListRead([...columns, name], lists, metadata);
       assertFailure(result);
       expect(result.error.statusCode).toBe(400);
       expect(result.error.message).toBe("Reading output names are reserved");
@@ -163,9 +233,7 @@ describe("timed list queries", () => {
   it.each(["plain", "missing", "burst' OR true"])(
     "rejects an untyped or unselected list: %s",
     (column) => {
-      const query = expandTimedLists(
-        { sql: parent, columns: [], distinct: false },
-        "warehouse",
+      const query = timedListRead(
         [...columns, "plain"],
         { columns: [column], includeRows: false },
         metadata,

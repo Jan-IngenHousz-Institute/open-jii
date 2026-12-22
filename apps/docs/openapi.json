@@ -2569,7 +2569,8 @@
             "in": "query",
             "name": "timedLists",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "description": "JSON-encoded. Expand the selected lists of {t, v} pairs after filtering and time matching. Readings without a time are skipped. The reserved output columns __openjii_reading_series, __openjii_reading_time and __openjii_reading_value contain the list name, time and value. With includeRows, each parent row also appears with an empty series name and null time and value. The limit counts readings and included parent rows together and keeps the newest across all series. Parent rows use a timestamp or date orderBy column. Otherwise all parent rows are kept before any reading. Paging or aggregation returns HTTP 400."
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -2935,7 +2936,8 @@
                     "required": [
                       "columns",
                       "includeRows"
-                    ]
+                    ],
+                    "description": "Expand the selected lists of {t, v} pairs after filtering and time matching. Readings without a time are skipped. The reserved output columns __openjii_reading_series, __openjii_reading_time and __openjii_reading_value contain the list name, time and value. With includeRows, each parent row also appears with an empty series name and null time and value. The limit counts readings and included parent rows together and keeps the newest across all series. Parent rows use a timestamp or date orderBy column. Otherwise all parent rows are kept before any reading. Paging or aggregation returns HTTP 400."
                   },
                   "page": {
                     "type": "integer",

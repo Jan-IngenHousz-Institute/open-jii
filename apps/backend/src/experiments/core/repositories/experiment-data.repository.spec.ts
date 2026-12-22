@@ -176,7 +176,7 @@ describe("ExperimentDataRepository", () => {
       expect(databricksPort.getExperimentTableColumns).not.toHaveBeenCalled();
     });
 
-    it("uses list position and value for tied readings on a warehouse view without row ids", async () => {
+    it("returns the newest suffix in ascending order after warehouse byte truncation without row ids", async () => {
       vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(
         success([
           {
@@ -196,19 +196,42 @@ describe("ExperimentDataRepository", () => {
       vi.spyOn(repository, "getTableColumns").mockResolvedValue(success([burst]));
       const execute = vi
         .spyOn(databricksPort, "executeSqlQuery")
-        .mockResolvedValue(success({ columns: [], rows: [], totalRows: 0, truncated: false }));
+        .mockResolvedValueOnce(
+          success({
+            columns: [
+              {
+                name: "__openjii_reading_time",
+                type_text: "DOUBLE",
+                type_name: "DOUBLE",
+                position: 0,
+              },
+            ],
+            rows: [["3"], ["2"]],
+            totalRows: 2,
+            truncated: true,
+          }),
+        )
+        .mockResolvedValueOnce(
+          success({ columns: [], rows: [["3"]], totalRows: 1, truncated: false }),
+        );
       const result = await repository.getTableData({
         ...baseParams,
         tableName: "macro_1",
         columns: ["burst"],
-        limit: 1,
+        limit: 10,
         timedLists: { columns: ["burst"], includeRows: false },
       });
       assertSuccess(result);
+      expect(result.value[0].data).toMatchObject({
+        rows: [{ __openjii_reading_time: "2" }, { __openjii_reading_time: "3" }],
+        truncated: true,
+        totalRows: 3,
+      });
+      expect(execute.mock.calls[1][1]).toContain("size(filter(");
       const sql = execute.mock.calls[0][1];
       expect(sql).not.toContain("__openjii_reading_order");
       expect(sql).toContain(
-        "`__openjii_reading_time`, `__openjii_reading_position`, `__openjii_reading_value` ASC NULLS LAST",
+        "__openjii_reading_point.pos DESC, __openjii_reading_point.v DESC NULLS FIRST",
       );
     });
 
@@ -3926,9 +3949,7 @@ describe("ExperimentDataRepository", () => {
         const checked = vi
           .spyOn(ServingStoreClientService.prototype, "fitsQuerySize")
           .mockImplementation(
-            (sql) =>
-              !sql.includes("ARRAY JOIN") ||
-              (part === "count" && !sql.startsWith("SELECT toString(count())")),
+            (sql) => !sql.includes(part === "count" ? "arrayCount(" : "ARRAY JOIN"),
           );
         const sent = vi
           .spyOn(ServingStoreClientService.prototype, "stream")
@@ -3951,7 +3972,7 @@ describe("ExperimentDataRepository", () => {
 
         expect(checked.mock.calls.some(([sql]) => !sql.includes("ARRAY JOIN"))).toBe(true);
         const expanded = checked.mock.calls.at(-1)?.[0];
-        expect(expanded).toContain("ARRAY JOIN");
+        expect(expanded).toContain(part === "count" ? "arrayCount(" : "ARRAY JOIN");
         if (part === "count") {
           expect(expanded).not.toMatch(
             /arrayEnumerate|__openjii_reading_(position|order)|ORDER BY/,
@@ -3965,7 +3986,7 @@ describe("ExperimentDataRepository", () => {
           expect(warehouse).not.toHaveBeenCalled();
         } else {
           assertSuccess(result);
-          expect(warehouse.mock.calls[0][1]).toContain("LATERAL VIEW POSEXPLODE");
+          expect(warehouse.mock.calls[0][1]).toContain("LATERAL VIEW EXPLODE");
         }
       },
     );
@@ -4912,13 +4933,13 @@ describe("ExperimentDataRepository", () => {
       assertSuccess(result);
       const sql = execute.mock.calls[0][1];
       expect(sql).toContain(
-        "SELECT `id`, `annotations`, `payload_annotations`, `__openjii_reading_series`",
+        "SELECT `id`, `annotations`, `payload_annotations`, __openjii_reading_point.series AS __openjii_reading_series",
       );
-      expect(sql).toContain(
-        "SELECT `id`, `annotations`, `payload_annotations`, `__openjii_reading_order`, 'burst' AS",
-      );
+      expect(sql).toContain("struct('burst' AS series");
       expect(sql).toContain("named_struct('value', `id`) AS `__openjii_reading_order`");
-      expect(sql).toContain("`__openjii_reading_order`.value ASC, `__openjii_reading_position`");
+      expect(sql).toContain(
+        "`__openjii_reading_order`.value DESC, __openjii_reading_point.pos DESC",
+      );
       const data = result.value[0].data;
       expect(data?.columns.map(({ name }) => name)).not.toContain("payload_annotations");
       expect(data?.rows).toHaveLength(2);

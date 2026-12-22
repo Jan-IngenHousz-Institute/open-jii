@@ -59,8 +59,9 @@ import type { CachePort } from "../ports/cache.port";
 import { DATABRICKS_PORT } from "../ports/databricks.port";
 import type { DatabricksPort } from "../ports/databricks.port";
 import type { ExperimentTableReads, TableQuery } from "../ports/experiment-table-reads.port";
+import { READING_ORDER } from "../ports/experiment-table-reads.port";
 import { STORE_QUERY_TOO_LARGE } from "../ports/serving-store.port";
-import { expandTimedLists, READING_ORDER } from "./timed-list-query";
+import { timedListRead } from "./timed-list-query";
 
 type ReadMode =
   | "aggregation"
@@ -1208,15 +1209,10 @@ export class ExperimentDataRepository {
         ? success(shape.columns)
         : await this.getTableColumns({ experimentId, tableName, source: shape.source });
       if (metadata.isFailure()) return metadata;
-      return expandTimedLists(
-        built.value,
-        shape.source,
-        columns,
-        query.timedLists,
-        metadata.value,
-        limit,
-        sort,
-      );
+      const plan = timedListRead(columns, query.timedLists, metadata.value, limit, sort);
+      return plan.isFailure()
+        ? plan
+        : success(this.reads(shape).timedListsQuery(built.value, plan.value));
     };
     const queryResult = await build(ceiling + 1);
     if (queryResult.isFailure()) {
@@ -1232,14 +1228,11 @@ export class ExperimentDataRepository {
       experiment,
       shape,
       query: queryResult.value,
-      countQuery: async () => {
-        if (!query.timedLists)
-          return this.countQuery(experimentId, shape, { ...counted, isChartRead: true });
-        const expanded = await build();
-        return expanded.isFailure()
-          ? expanded
-          : success(this.reads(shape).countQuery(expanded.value));
-      },
+      countQuery: () =>
+        query.timedLists
+          ? build()
+          : this.countQuery(experimentId, shape, { ...counted, isChartRead: true }),
+      newestFirst: query.timedLists !== undefined,
       ceiling,
       read,
     });
@@ -1432,6 +1425,7 @@ export class ExperimentDataRepository {
     shape: TableShape;
     query: TableQuery;
     countQuery: () => Promise<Result<TableQuery>>;
+    newestFirst: boolean;
     ceiling: number;
     read: ReadTrace;
   }): Promise<Result<TableDataDto[]>> {
@@ -1444,6 +1438,8 @@ export class ExperimentDataRepository {
     }
 
     const rows = dataResult.value.rows.slice(0, ceiling);
+    // The engine and the byte guard both keep a prefix. Restore chart order only after both cuts.
+    if (params.newestFirst) rows.reverse();
     const truncated = dataResult.value.rows.length > ceiling || dataResult.value.truncated;
 
     const carriesTotal = query.carriesTotal === true;
