@@ -170,6 +170,18 @@ export class IssueIotSettingsImageUseCase {
       return failure(onboardingResult.error);
     }
 
+    // Issuing refuses this too, but only after the broker endpoint is looked up.
+    const isRetired = device.status === "retired";
+    if (isRetired) {
+      return failure(
+        AppError.reason(
+          "A retired device cannot be issued a certificate. Reinstate it first.",
+          "DEVICE_RETIRED",
+          {},
+        ),
+      );
+    }
+
     const deviceName = device.name?.trim() ?? "";
     const isNameMissing = deviceName === "";
     if (isNameMissing) {

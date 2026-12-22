@@ -372,7 +372,17 @@ describe("IssueIotSettingsImageUseCase", () => {
     expectNothingIssued();
   });
 
-  it("refuses a retired Ambyte with DEVICE_RETIRED", async () => {
+  it("refuses a retired Ambyte with DEVICE_RETIRED before the endpoint is looked up", async () => {
+    const lookup = vi
+      .spyOn(awsAdapter, "getIotDataEndpoint")
+      .mockResolvedValue(
+        failure(
+          AppError.internal(
+            "AWS IoT refused the call",
+            ErrorCodes.AWS_IOT_DESCRIBE_ENDPOINT_FAILED,
+          ),
+        ),
+      );
     const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
     const device = await createAmbyte({ createdBy: userId, status: "retired" });
 
@@ -380,6 +390,7 @@ describe("IssueIotSettingsImageUseCase", () => {
 
     assertFailure(result);
     expect(result.error.code).toBe("DEVICE_RETIRED");
+    expect(lookup).not.toHaveBeenCalled();
     expectNothingIssued();
   });
 });
