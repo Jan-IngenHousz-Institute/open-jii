@@ -9,7 +9,7 @@ description: "Why Centrum and the macro pipeline run on the node types, editions
 
 **Date:** 2026-09-23  
 **Status:** Accepted  
-**Amended:** 2026-09-24, larger drivers, and streaming shuffles sized to the workers. 2026-09-29, auto compaction off on every Centrum table.
+**Amended:** 2026-09-24, larger drivers, and streaming shuffles sized to the workers. 2026-09-29, auto compaction off on every Centrum table. 2026-12-22, Centrum stays on x86.
 
 ## Context
 
@@ -25,6 +25,7 @@ Both pipelines shared one cluster policy that put every node on `r5d.large`, a t
 Each pipeline has its own cluster policy, which pins these types.
 
 - **Centrum workers keep 8 GB per core.** Python UDF workers run outside Spark's heap and cannot spill. `r6id` has local NVMe for the disk cache, and spot rarely reclaims it.
+- **Centrum stays on x86.** Graviton's `r7gd.large` and `r7g.xlarge` match the cores, memory and disk cache of `r6id.large` and `r7i.xlarge`, but Databricks bills them 0.63 and 1.26 DBUs an hour against 0.51 and 1.12. A day on dev in December 2026 cost the same per hour and ran slightly slower, and production's four workers would cost more.
 - **Drivers get four cores.** On two, the Spark driver often misses its startup timeout, and clusters took over ten minutes to start or never did.
 - **Centrum's driver gets 32 GB.** On 16 GB it ran in swap, and its garbage collections froze every flow for seconds at a time.
 - **Streaming shuffles match the workers' cores.** Stateful streaming operators skip adaptive execution, so the default of 200 partitions turned a few rows into 200 tasks per trigger.
