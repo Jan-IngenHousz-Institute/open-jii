@@ -1355,7 +1355,26 @@
         "whichDevicePartHint": "Deze MultispeQ meldt alleen {{reported}}, een deel van zijn Bluetooth-adres, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst.",
         "unregistered": "Geen apparaat dat je kunt zien is geregistreerd met serienummer {{serial}}. Registreer het hier, dan wordt de meting erop vastgelegd.",
         "registerHint": "Staat het er niet tussen? Registreer deze unit hier, dan wordt de meting erop vastgelegd.",
-        "register": "Deze unit registreren"
+        "register": "Deze unit registreren",
+        "step": {
+          "registered": {
+            "done": "Geregistreerd",
+            "already": "Al geregistreerd",
+            "failed": "Niet geregistreerd"
+          },
+          "recorded": {
+            "done": "Vastgelegd",
+            "already": "Al vastgelegd",
+            "failed": "Niet vastgelegd"
+          },
+          "written": {
+            "done": "Geschreven",
+            "already": "Al geschreven",
+            "failed": "Niet geschreven"
+          }
+        },
+        "notVerified": "Niet elk blok las terug zoals het geschreven werd.",
+        "writeFailed": "Het schrijven naar de unit brak af."
       },
       "invalid": {
         "number": "Moet een getal zijn.",

@@ -2600,6 +2600,99 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(next).not.toBe(first);
     });
 
+    describe("each unit's steps", () => {
+      function failedRun(message: string) {
+        return { defined: false, code: "BAD_REQUEST", status: 400, message, data: {} };
+      }
+
+      it("lists a unit the platform knew as registered before the sitting, and recorded", async () => {
+        attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+        renderSitting();
+
+        await captureThreePoints();
+        await screen.findByText("iot.calibration.sitting.recorded");
+
+        expect(
+          screen.getByText("iot.calibration.sitting.step.registered.already"),
+        ).toBeInTheDocument();
+        expect(screen.getByText("iot.calibration.sitting.step.recorded.done")).toBeInTheDocument();
+      });
+
+      it("keeps a unit whose run the platform refused, with its reason, and takes the next", async () => {
+        attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+        server.mount(contract.iot.createCalibrationRun, {
+          status: 400,
+          body: failedRun("The sandbox is unavailable"),
+        });
+        renderSitting();
+
+        await captureThreePoints();
+        await screen.findByText("iot.calibration.capture.submitFailed");
+        await userEvent.click(
+          screen.getByRole("button", { name: "iot.calibration.sitting.nextUnit" }),
+        );
+
+        expect(await screen.findByText("iot.calibration.connect.connected")).toBeInTheDocument();
+        expect(
+          screen.getByText("iot.calibration.sitting.step.recorded.failed"),
+        ).toBeInTheDocument();
+        expect(screen.getByText("The sandbox is unavailable")).toBeInTheDocument();
+        // A unit that recorded nothing is not a run to review.
+        expect(screen.getByText("iot.calibration.sitting.recordedOf")).toBeInTheDocument();
+      });
+
+      it("keeps a unit whose capture broke off, with why, and takes the next", async () => {
+        attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+        const createRun = server.mount(contract.iot.createCalibrationRun, {
+          status: 201,
+          body: createCalibrationRun({ deviceId: REGISTERED.id, definitionId: DEFINITION_ID }),
+        });
+        renderSitting();
+
+        await chooseProcedure();
+        await screen.findByText("iot.calibration.connect.connected");
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+        await userEvent.click(
+          await screen.findByRole("button", { name: "iot.calibration.prompt.decline" }),
+        );
+        await screen.findByText("iot.calibration.capture.aborted");
+        await userEvent.click(
+          screen.getByRole("button", { name: "iot.calibration.sitting.nextUnit" }),
+        );
+
+        expect(await screen.findByText("iot.calibration.connect.connected")).toBeInTheDocument();
+        expect(
+          screen.getByText("iot.calibration.sitting.step.recorded.failed"),
+        ).toBeInTheDocument();
+        expect(screen.getByText("iot.calibration.capture.aborted")).toBeInTheDocument();
+        expect(createRun.called).toBe(false);
+      });
+
+      it("marks the reviewed unit written once the write to it is confirmed", async () => {
+        attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+        const applied = createDeviceCalibration({ deviceId: REGISTERED.id });
+        server.mount(contract.iot.approveCalibrationRun, { status: 201, body: applied });
+        server.mount(contract.iot.reportDeviceCalibrationWrite, {
+          body: { ...applied, writtenToDeviceAt: "2026-09-01T10:06:00.000Z" },
+        });
+        renderSitting();
+
+        await captureThreePoints();
+        await userEvent.click(
+          await screen.findByRole("button", { name: "iot.calibration.sitting.review" }),
+        );
+        await userEvent.click(
+          await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+        );
+        expect(screen.queryByText("iot.calibration.sitting.step.written.done")).toBeNull();
+        await writeToDevice();
+
+        expect(
+          await screen.findByText("iot.calibration.sitting.step.written.done"),
+        ).toBeInTheDocument();
+      });
+    });
+
     it("keeps the sitting's tally so a unit is not run twice", async () => {
       attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
       renderSitting();
@@ -2903,6 +2996,9 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         });
         // The serial was typed, not reported, so the run claims nothing about the unit.
         expect(createRun.body).not.toHaveProperty("reportedSerial");
+        expect(
+          await screen.findByText("iot.calibration.sitting.step.registered.done"),
+        ).toBeInTheDocument();
       });
 
       describe("the calibration's organization", () => {

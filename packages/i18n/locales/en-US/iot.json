@@ -1355,7 +1355,26 @@
         "whichDevicePartHint": "This MultispeQ reports only {{reported}}, part of its Bluetooth address, so the run has to be recorded against a device you name.",
         "unregistered": "No device you can see is registered with serial {{serial}}. Register it here, and the run is recorded against it.",
         "registerHint": "Not in the list? Register this unit here, and the run is recorded against it.",
-        "register": "Register this unit"
+        "register": "Register this unit",
+        "step": {
+          "registered": {
+            "done": "Registered",
+            "already": "Already registered",
+            "failed": "Not registered"
+          },
+          "recorded": {
+            "done": "Recorded",
+            "already": "Already recorded",
+            "failed": "Not recorded"
+          },
+          "written": {
+            "done": "Written",
+            "already": "Already written",
+            "failed": "Not written"
+          }
+        },
+        "notVerified": "Not every block read back as it was written.",
+        "writeFailed": "The write to the unit broke off."
       },
       "invalid": {
         "number": "Must be a number.",

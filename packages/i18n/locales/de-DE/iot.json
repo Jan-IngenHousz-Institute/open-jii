@@ -1355,7 +1355,26 @@
         "whichDevicePartHint": "Dieses MultispeQ meldet nur {{reported}}, einen Teil seiner Bluetooth-Adresse, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
         "unregistered": "Kein für Sie sichtbares Gerät ist mit der Seriennummer {{serial}} registriert. Registrieren Sie es hier, dann wird der Lauf ihm zugeordnet.",
         "registerHint": "Nicht in der Liste? Registrieren Sie diese Einheit hier, dann wird der Lauf ihr zugeordnet.",
-        "register": "Diese Einheit registrieren"
+        "register": "Diese Einheit registrieren",
+        "step": {
+          "registered": {
+            "done": "Registriert",
+            "already": "Bereits registriert",
+            "failed": "Nicht registriert"
+          },
+          "recorded": {
+            "done": "Erfasst",
+            "already": "Bereits erfasst",
+            "failed": "Nicht erfasst"
+          },
+          "written": {
+            "done": "Geschrieben",
+            "already": "Bereits geschrieben",
+            "failed": "Nicht geschrieben"
+          }
+        },
+        "notVerified": "Nicht jeder Block las sich so zurück, wie er geschrieben wurde.",
+        "writeFailed": "Das Schreiben auf die Einheit brach ab."
       },
       "invalid": {
         "number": "Muss eine Zahl sein.",

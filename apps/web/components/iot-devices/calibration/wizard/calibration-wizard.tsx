@@ -75,8 +75,8 @@ import type { UncheckedReason } from "./calibration-write-confirm-dialog";
 import { CalibrationWriteConfirmDialog } from "./calibration-write-confirm-dialog";
 import type { SerialAsk } from "./calibration-write-step";
 import { CalibrationWriteStep } from "./calibration-write-step";
-import type { SessionUnit } from "./session-unit";
-import { unitAlreadyDone } from "./session-unit";
+import type { SessionUnit, StepOutcome, StepReason, UnitFacts } from "./session-unit";
+import { isRecorded, unitAlreadyDone, withRecorded, withSteps, withWritten } from "./session-unit";
 import { writeReportOf } from "./write-report";
 
 type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "write" | "done";
@@ -215,6 +215,8 @@ export function CalibrationWizard({
   const [verifyOutcome, setVerifyOutcome] = useState<PhaseResult | null>(null);
   const [hasChecked, setHasChecked] = useState(false);
   const [units, setUnits] = useState<SessionUnit[]>([]);
+  // The unit in hand's place in the tray, which its row is kept under.
+  const [turn, setTurn] = useState(1);
   // An Ambit's MAC is only in its boot dump, which costs a reboot, so that family is named
   // by the operator rather than by the port.
   const [chosenDeviceId, setChosenDeviceId] = useState<string | null>(null);
@@ -390,6 +392,35 @@ export function CalibrationWizard({
       .then((serial) => setAskedSerial({ connectionId: id, serial }));
   }, [askConnection, isAnswered, writableFamily]);
 
+  /**
+   * A unit named by hand counts like one its port named. It keeps the serial it reported, when
+   * it reported one; otherwise its registered serial stands in.
+   */
+  function unitFacts(): UnitFacts {
+    if (unitDevice === undefined) {
+      return "serial" in onPort ? { serial: onPort.serial } : {};
+    }
+    return {
+      serial: "serial" in onPort ? onPort.serial : unitDevice.serialNumber,
+      deviceId: unitDevice.id,
+      deviceName: unitDevice.name,
+    };
+  }
+
+  /** A device's own page keeps no tray, so only a sitting notes how a unit's step went. */
+  function noteFailure(step: "registered" | "recorded", reason: StepReason) {
+    if (!isSitting) return;
+    setUnits((done) =>
+      withSteps(done, turn, unitFacts(), { [step]: { status: "failed", reason } }),
+    );
+  }
+
+  function noteWritten(written: StepOutcome) {
+    if (!isSitting || run === null) return;
+    const runId = run.id;
+    setUnits((done) => withWritten(done, runId, written));
+  }
+
   async function submitRun(readings: CalibrationRunPayload, notRun: SkippedSeriesList) {
     // A run records which device it was taken on, so a unit the fleet does not hold has
     // nowhere to be recorded and the bench says so rather than posting it somewhere.
@@ -414,23 +445,14 @@ export function CalibrationWizard({
         sittingId,
       });
       setRun(created);
-      // A unit named by hand counts like one its port named. It keeps the serial it reported,
-      // when it reported one; otherwise its registered serial stands in.
-      if (unitDevice !== undefined) {
-        setUnits((done) => [
-          ...done,
-          {
-            serial: "serial" in onPort ? onPort.serial : unitDevice.serialNumber,
-            deviceId: unitDevice.id,
-            deviceName: unitDevice.name,
-            runId: created.id,
-            outcome: "recorded",
-          },
-        ]);
+      if (isSitting) {
+        setUnits((done) => withRecorded(done, turn, { ...unitFacts(), runId: created.id }));
       }
       setStep(isSitting ? "recorded" : "review");
     } catch (error) {
-      setSubmitError(describeApiError(error, t, locale));
+      const refusal = describeApiError(error, t, locale);
+      setSubmitError(refusal);
+      noteFailure("recorded", { source: "platform", error: refusal });
     } finally {
       setIsSubmitting(false);
     }
@@ -535,9 +557,20 @@ export function CalibrationWizard({
         reportedSerial: serial,
       });
       setIsReported(true);
+      const isConfirmed = Object.values(results).every((result) => result.verified);
+      noteWritten(
+        isConfirmed
+          ? { status: "done" }
+          : {
+              status: "failed",
+              reason: { source: "bench", headline: t("iot.calibration.sitting.notVerified") },
+            },
+      );
       return true;
     } catch (error) {
-      setReportError(describeApiError(error, t, locale));
+      const refusal = describeApiError(error, t, locale);
+      setReportError(refusal);
+      noteWritten({ status: "failed", reason: { source: "platform", error: refusal } });
       return false;
     }
   }
@@ -580,7 +613,16 @@ export function CalibrationWizard({
         await recordWrite(id, results, state, serial, checked);
       }
     } catch (error) {
-      setWriteError(messageOf(error));
+      const message = messageOf(error);
+      setWriteError(message);
+      noteWritten({
+        status: "failed",
+        reason: {
+          source: "bench",
+          headline: t("iot.calibration.sitting.writeFailed"),
+          detail: message,
+        },
+      });
     } finally {
       setIsWriting(false);
     }
@@ -773,6 +815,14 @@ export function CalibrationWizard({
   // The new device is the run's at once; the unit's lookup catches up with it by itself.
   function carryOnWith(device: IotDevice) {
     setChosenDeviceId(device.id);
+    setUnits((done) =>
+      withSteps(
+        done,
+        turn,
+        { serial: device.serialNumber, deviceId: device.id, deviceName: device.name },
+        { registered: { status: "done" } },
+      ),
+    );
   }
 
   function renderConnect() {
@@ -917,6 +967,16 @@ export function CalibrationWizard({
     );
   }
 
+  // A sitting can leave a unit that failed and take the next one, rather than only leaving.
+  function renderFailureExits() {
+    return (
+      <>
+        {renderCancel()}
+        {isSitting && renderMoveOn()}
+      </>
+    );
+  }
+
   function renderCaptureActions() {
     // Stopping is the only control while the bench is running, and it has to be there
     // throughout: a sweep with a fault in it is otherwise only escapable by leaving.
@@ -937,7 +997,7 @@ export function CalibrationWizard({
     if (submitError !== null) {
       return (
         <CalibrationWizardActions
-          secondary={renderCancel()}
+          secondary={renderFailureExits()}
           primary={
             <Button type="button" onClick={retrySubmit}>
               {t("iot.calibration.capture.retrySubmit")}
@@ -950,7 +1010,7 @@ export function CalibrationWizard({
 
     return (
       <CalibrationWizardActions
-        secondary={renderCancel()}
+        secondary={renderFailureExits()}
         primary={
           <Button type="button" onClick={retryCapture}>
             {t("iot.calibration.capture.retry")}
@@ -1271,7 +1331,7 @@ export function CalibrationWizard({
 
   /** Nothing is decided here: a batch is measured first and reviewed together. */
   function renderRecorded() {
-    const just = units.at(-1);
+    const just = units.find((unit) => unit.turn === turn);
 
     return (
       <div className="space-y-3">
@@ -1311,8 +1371,26 @@ export function CalibrationWizard({
   /** The rig stays bound; only the hardware in the operator's hands changes. */
   async function nextUnit() {
     forgetUnit();
+    setTurn((current) => current + 1);
     await capture.releaseUnit();
     setStep("connect");
+  }
+
+  /** A unit that failed its turn keeps its row and reason; the sitting goes on to the next one. */
+  function moveOn() {
+    const failure = describeFailure();
+    if (failure !== null) {
+      noteFailure("recorded", { source: "bench", ...failure });
+    }
+    void nextUnit();
+  }
+
+  function renderMoveOn() {
+    return (
+      <Button type="button" variant="outline" onClick={moveOn}>
+        {t("iot.calibration.sitting.nextUnit")}
+      </Button>
+    );
   }
 
   function renderRecordedActions() {
@@ -1320,7 +1398,7 @@ export function CalibrationWizard({
       <CalibrationWizardActions
         secondary={
           <Button type="button" variant="outline" onClick={() => setStep("review")}>
-            {t("iot.calibration.sitting.review", { count: units.length })}
+            {t("iot.calibration.sitting.review", { count: units.filter(isRecorded).length })}
           </Button>
         }
         primary={
