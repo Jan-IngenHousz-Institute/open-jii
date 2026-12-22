@@ -49,14 +49,15 @@ run "backend_agents" {
       BlockMetadataBody                    = 4
       BlockScriptBody                      = 5
       BlockFilePathBody                    = 6
-      AWSManagedRulesKnownBadInputsRuleSet = 7
-      AWSManagedRulesBotControlRuleSet     = 8
-      RateLimitRule                        = 9
-      GeoBlockRule                         = 10
-      AllowLargeBodyRule                   = 11
-      ReadRateLimitRule                    = 13
-      McpIpRateLimitRule                   = 14
-      McpRateLimitRule                     = 15
+      BlockMissingUserAgent                = 7
+      AWSManagedRulesKnownBadInputsRuleSet = 8
+      AWSManagedRulesBotControlRuleSet     = 9
+      RateLimitRule                        = 10
+      GeoBlockRule                         = 11
+      AllowLargeBodyRule                   = 12
+      ReadRateLimitRule                    = 14
+      McpIpRateLimitRule                   = 15
+      McpRateLimitRule                     = 16
     }
     error_message = "Block the counted labels before the other managed groups, limits and upload allow."
   }
@@ -71,6 +72,7 @@ run "backend_agents" {
         EC2MetaDataSSRF_BODY           = ["count"]
         CrossSiteScripting_BODY        = ["count"]
         GenericLFI_BODY                = ["count"]
+        NoUserAgent_HEADER             = ["count"]
         GenericRFI_QUERYARGUMENTS      = ["count"]
         GenericRFI_BODY                = ["count"]
         SizeRestrictions_BODY          = ["count"]
@@ -87,10 +89,11 @@ run "backend_agents" {
         rule.statement[0].and_statement[0].statement[1].not_statement[0].statement[0].regex_match_statement[0].regex_string,
       ] if contains(keys(local.agent_guards), rule.name)
       } == {
-      BlockMetadataQuery = [1, "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_QueryArguments", "^/api/v1/auth/"]
-      BlockMetadataBody  = [1, "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_Body", "^/(?:api/v1/auth/|mcp$)"]
-      BlockScriptBody    = [1, "awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body", "^/mcp$"]
-      BlockFilePathBody  = [1, "awswaf:managed:aws:core-rule-set:GenericLFI_Body", "^/mcp$"]
+      BlockMetadataQuery    = [1, "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_QueryArguments", "^/api/v1/auth/"]
+      BlockMetadataBody     = [1, "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_Body", "^/(?:api/v1/auth/|mcp$)"]
+      BlockScriptBody       = [1, "awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body", "^/mcp$"]
+      BlockFilePathBody     = [1, "awswaf:managed:aws:core-rule-set:GenericLFI_Body", "^/mcp$"]
+      BlockMissingUserAgent = [1, "awswaf:managed:aws:core-rule-set:NoUserAgent_Header", "^/(?:\\.well-known/|api/v1/auth/|mcp$)"]
     }
     error_message = "Block each counted label again outside its own paths."
   }
@@ -123,6 +126,21 @@ run "backend_agents" {
       } : can(regex(local.agent_guards.BlockMetadataBody.paths, path)) == allowed
     ])
     error_message = "Accept a local address in the sign-in and MCP requests only."
+  }
+
+  assert {
+    condition = alltrue([
+      for path, allowed in {
+        "/.well-known/oauth-protected-resource/mcp"           = true
+        "/.well-known/oauth-authorization-server/api/v1/auth" = true
+        "/api/v1/auth/oauth2/token"                           = true
+        "/mcp"                                                = true
+        "/api/v1/experiments"                                 = false
+        "/x/.well-known/oauth-protected-resource"             = false
+        "/"                                                   = false
+      } : can(regex(local.agent_guards.BlockMissingUserAgent.paths, path)) == allowed
+    ])
+    error_message = "Accept a missing User-Agent in app discovery, sign-in and MCP requests only."
   }
 
   assert {

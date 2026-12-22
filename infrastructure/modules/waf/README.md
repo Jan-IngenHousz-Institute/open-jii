@@ -119,16 +119,17 @@ To block, set `rate_limit_action = "block"`, the default, on the environment's W
 
 Set `allow_agents = true` on the backend and OpenNext ACLs so people can connect any AI app that publishes its metadata. The rules go by path, so an app can choose its own callback path, field order, state format and optional fields.
 
-A desktop app asks the browser to return to a local address. That address travels through authorization, the login, registration and consent pages, every sign-in method and the token exchange. AWS reads it as a request for instance metadata. AWS also reads HTML, file paths and local addresses in a tool call as attacks.
+A desktop app asks the browser to return to a local address. That address travels through authorization, the login, registration and consent pages, every sign-in method and the token exchange. AWS reads it as a request for instance metadata. AWS also reads HTML, file paths and local addresses in a tool call as attacks. The Python MCP SDK, and apps built on it such as LangChain, sends no User-Agent while it signs in.
 
 The managed rule group counts these matches, and the next rules block them again outside the paths that expect them:
 
-| Rule                 | Label                            | Where the label is accepted                                                           |
-| -------------------- | -------------------------------- | ------------------------------------------------------------------------------------- |
-| `BlockMetadataQuery` | `EC2MetaDataSSRF_QueryArguments` | `/api/v1/auth/` on the backend, the login, registration and consent pages on OpenNext |
-| `BlockMetadataBody`  | `EC2MetaDataSSRF_Body`           | The same paths, and `/mcp`                                                            |
-| `BlockScriptBody`    | `CrossSiteScripting_Body`        | `/mcp`                                                                                |
-| `BlockFilePathBody`  | `GenericLFI_Body`                | `/mcp`                                                                                |
+| Rule                    | Label                            | Where the label is accepted                                                           |
+| ----------------------- | -------------------------------- | ------------------------------------------------------------------------------------- |
+| `BlockMetadataQuery`    | `EC2MetaDataSSRF_QueryArguments` | `/api/v1/auth/` on the backend, the login, registration and consent pages on OpenNext |
+| `BlockMetadataBody`     | `EC2MetaDataSSRF_Body`           | The same paths, and `/mcp`                                                            |
+| `BlockScriptBody`       | `CrossSiteScripting_Body`        | `/mcp`                                                                                |
+| `BlockFilePathBody`     | `GenericLFI_Body`                | `/mcp`                                                                                |
+| `BlockMissingUserAgent` | `NoUserAgent_Header`             | `/.well-known/`, `/api/v1/auth/` and `/mcp` on the backend                            |
 
 `BlockMetadataAddress` blocks real metadata services such as `169.254.169.254` on every path. All later rules still run.
 

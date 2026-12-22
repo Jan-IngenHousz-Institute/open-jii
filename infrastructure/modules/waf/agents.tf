@@ -14,6 +14,8 @@ locals {
       var.service_name == "opennext" ? [] : [
         { name = "BlockScriptBody", managed = "CrossSiteScripting_BODY", label = "CrossSiteScripting_Body", paths = "^/mcp$" },
         { name = "BlockFilePathBody", managed = "GenericLFI_BODY", label = "GenericLFI_Body", paths = "^/mcp$" },
+        # The Python MCP SDK sends discovery, token and refresh requests without a User-Agent.
+        { name = "BlockMissingUserAgent", managed = "NoUserAgent_HEADER", label = "NoUserAgent_Header", paths = "^/(?:\\.well-known/|api/v1/auth/|mcp$)" },
       ],
     ) : guard.name => merge(guard, { priority = priority + 3 })
   }
