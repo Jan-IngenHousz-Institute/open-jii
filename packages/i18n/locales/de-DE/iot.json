@@ -922,6 +922,8 @@
           "devicesDescription": "Jedes Mitglied, das einem Gerät an diesem Computer zugeordnet ist, und ob Flashen es erreicht.",
           "devicesEmpty": "Noch kein Mitglied ist an diesem Computer. Verbinden Sie oben ein Gerät.",
           "reaches": "Flashen erreicht es",
+          "notFlashed": "Nicht geflasht",
+          "checking": "Wird geprüft",
           "ineligible": {
             "twoStageUpdater": "Ein MultispeQ wartet auf den zweistufigen Updater seiner Firmware und wird daher hier nicht geflasht.",
             "noFirmware": "JII veröffentlicht keine Firmware für dieses Gerät.",

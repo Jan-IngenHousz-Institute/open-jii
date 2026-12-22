@@ -922,6 +922,8 @@
           "devicesDescription": "Elk lid dat aan een exemplaar op deze computer is gekoppeld, en of Flashen het bereikt.",
           "devicesEmpty": "Er staat nog geen lid op deze computer. Verbind hierboven een apparaat.",
           "reaches": "Flashen bereikt het",
+          "notFlashed": "Niet geflasht",
+          "checking": "Controleren",
           "ineligible": {
             "twoStageUpdater": "Een MultispeQ wacht op de updater in twee stappen voor zijn firmware, dus hij wordt hier niet geflasht.",
             "noFirmware": "JII publiceert geen firmware voor dit apparaat.",

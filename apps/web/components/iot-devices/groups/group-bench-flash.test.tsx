@@ -305,8 +305,29 @@ describe("GroupBenchFlash", () => {
     expect(
       within(deviceRow("Board")).getByText("iot.groups.bench.flash.ineligible.noFirmware"),
     ).toBeVisible();
+    for (const left of ["Leaf 2", "PAR 1", "MultispeQ 1", "Board"]) {
+      expect(within(deviceRow(left)).getByText("iot.groups.bench.flash.notFlashed")).toBeVisible();
+    }
+    expect(
+      within(deviceRow("Leaf 1")).queryByText("iot.groups.bench.flash.notFlashed"),
+    ).not.toBeInTheDocument();
     expect(devicesList().queryByText("Leaf 3")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "iot.groups.bench.flash.start:1" })).toBeEnabled();
+  });
+
+  it("says it is still checking the operator's access to a member", async () => {
+    const leaf = ambit("Leaf 1", 1);
+    mountBench({ members: [leaf], units: [unitFor(leaf)] });
+    server.mount(contract.iot.getIotDevice, {
+      body: createIotDeviceDetail({ id: leaf.deviceId }),
+      delay: "infinite",
+    });
+
+    render(<GroupBenchContent />);
+
+    const row = await waitFor(() => deviceRow("Leaf 1"));
+    expect(within(row).getByText("iot.groups.bench.flash.checking")).toBeVisible();
+    expect(within(row).getByText("iot.groups.bench.flash.ineligible.readingAccess")).toBeVisible();
   });
 
   it("flashes the members of two families in turn, going on past a failure and an unplug", async () => {

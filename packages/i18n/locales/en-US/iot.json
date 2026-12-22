@@ -922,6 +922,8 @@
           "devicesDescription": "Each member matched to a unit on this computer, and whether Flash reaches it.",
           "devicesEmpty": "No member is on this computer yet. Connect a device above.",
           "reaches": "Flash reaches it",
+          "notFlashed": "Not flashed",
+          "checking": "Checking",
           "ineligible": {
             "twoStageUpdater": "A MultispeQ waits for its firmware's two-stage updater, so it is not flashed here.",
             "noFirmware": "JII publishes no firmware for this device.",
