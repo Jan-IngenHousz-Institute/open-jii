@@ -17,10 +17,16 @@ interface CalibrationBlockCardProps {
 /** One block of the fit: its verdict first, then each coefficient beside the one in force. */
 export function CalibrationBlockCard({ name, block, inForce }: CalibrationBlockCardProps) {
   const { t } = useTranslation("calibration");
-  const isSkipped = block.status === "skipped";
-  const isPassed = block.status === "computed" && block.quality?.passed !== false;
+  const passed = block.quality?.passed;
+  // Only a script that judged the block gives it a verdict; any other block shows its status.
+  const hasVerdict = typeof passed === "boolean";
+  const isPassed = hasVerdict && passed;
+  const isFailed = (hasVerdict && !passed) || block.status === "rejected";
   const reasons = Array.isArray(block.quality?.reasons) ? block.quality.reasons.map(String) : [];
-  const verdict = isSkipped ? t("review.skipped") : t(isPassed ? "review.passed" : "review.failed");
+  const verdict = hasVerdict
+    ? t(passed ? "review.passed" : "review.failed")
+    : t(`review.block.${block.status}`);
+  const tagVariant = isPassed ? "synced" : isFailed ? "failed" : "default";
 
   function renderCoefficient([coefficient, value]: [string, number | number[]]) {
     const previous = inForce?.[coefficient];
@@ -51,7 +57,7 @@ export function CalibrationBlockCard({ name, block, inForce }: CalibrationBlockC
     <Card className="gap-2">
       <View className="flex-row items-center justify-between">
         <Text className="text-on-surface text-[15px] font-bold">{name}</Text>
-        <Tag variant={isPassed ? "synced" : isSkipped ? "default" : "failed"}>{verdict}</Tag>
+        <Tag variant={tagVariant}>{verdict}</Tag>
       </View>
       {Object.entries(block.coefficients ?? {}).map(renderCoefficient)}
       {block.reason === undefined ? null : renderReason(block.reason)}

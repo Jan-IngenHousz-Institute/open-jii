@@ -52,7 +52,11 @@
     "title": "Review the fit",
     "passed": "Quality gates passed",
     "failed": "Quality gates failed",
-    "skipped": "Skipped",
+    "block": {
+      "computed": "Computed",
+      "rejected": "Rejected",
+      "skipped": "Skipped"
+    },
     "computeFailed": "The calibration's script did not produce coefficients, so there is nothing to approve.",
     "testRun": "This run tried a draft, so it cannot be approved.",
     "inForce": "now {{value}}",

@@ -52,7 +52,11 @@
     "title": "Controleer de fit",
     "passed": "Kwaliteitscontroles geslaagd",
     "failed": "Kwaliteitscontroles niet geslaagd",
-    "skipped": "Overgeslagen",
+    "block": {
+      "computed": "Berekend",
+      "rejected": "Afgekeurd",
+      "skipped": "Overgeslagen"
+    },
     "computeFailed": "Het script van de kalibratie leverde geen coëfficiënten op, dus er is niets goed te keuren.",
     "testRun": "Deze run probeerde een concept, dus hij kan niet worden goedgekeurd.",
     "inForce": "nu {{value}}",
