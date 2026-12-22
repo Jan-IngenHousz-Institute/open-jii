@@ -262,7 +262,7 @@ const timedListShots: readonly Shot[] = process.env.E2E_STORE_URL
               });
             await page
               .getByText(
-                "Each reading uses its own time (t) and value (v). Filters select rows before readings are expanded.",
+                "Each reading uses its own time (t) and value (v). The chart never adds t to the row time. Filters select rows before readings are expanded.",
               )
               .first()
               .waitFor();
