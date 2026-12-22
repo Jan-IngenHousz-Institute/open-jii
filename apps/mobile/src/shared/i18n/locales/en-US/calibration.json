@@ -40,7 +40,7 @@
     "decline": "I can't do this step",
     "confirmLabel": "Type {{token}} to continue",
     "valueLabel": "Value",
-    "invalidNumber": "Enter a number.",
+    "invalidNumber": "Enter a number, with \"{{separator}}\" as the decimal separator.",
     "record": "Record",
     "confirmReading": "Keep this reading?",
     "confirmReadingAt": "Keep this reading at {{stimulus}}?",

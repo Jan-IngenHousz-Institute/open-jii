@@ -40,7 +40,7 @@
     "decline": "Deze stap lukt me niet",
     "confirmLabel": "Typ {{token}} om door te gaan",
     "valueLabel": "Waarde",
-    "invalidNumber": "Voer een getal in.",
+    "invalidNumber": "Voer een getal in, met \"{{separator}}\" als decimaalteken.",
     "record": "Vastleggen",
     "confirmReading": "Deze meting bewaren?",
     "confirmReadingAt": "Deze meting bij {{stimulus}} bewaren?",
