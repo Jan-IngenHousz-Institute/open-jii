@@ -76,6 +76,7 @@ export interface BenchHandOver {
   isConnected(unitId: string): boolean;
   close(unitId: string): Promise<void>;
   reopen(unitId: string, port?: SerialPort): Promise<void>;
+  remove(unitId: string): Promise<void>;
 }
 
 export interface GroupBenchFlashRunParts {
@@ -184,12 +185,19 @@ export class GroupBenchFlashRun {
     }
   }
 
+  /** A unit that did not come back is dropped, so Reconnect opens its port when it returns. */
   private async handBack(member: GroupFlashMember, unitReturn: UnitReturn): Promise<void> {
-    if (unitReturn.kind === "port") {
-      await this.parts.bench.reopen(member.unitId, unitReturn.port);
-    }
-    if (unitReturn.kind === "source") {
-      await this.parts.bench.reopen(member.unitId);
+    const { bench } = this.parts;
+    switch (unitReturn.kind) {
+      case "port":
+        await bench.reopen(member.unitId, unitReturn.port);
+        return;
+      case "source":
+        await bench.reopen(member.unitId);
+        return;
+      case "lost":
+        await bench.remove(member.unitId);
+        return;
     }
   }
 }

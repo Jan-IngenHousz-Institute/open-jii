@@ -50,7 +50,10 @@ const bench = vi.hoisted(() => ({
     events.push(port === undefined ? `reopen ${unitId}` : `reopen ${unitId} on port`);
     return Promise.resolve();
   }),
-  remove: vi.fn(),
+  remove: vi.fn((unitId: string) => {
+    events.push(`remove ${unitId}`);
+    return Promise.resolve();
+  }),
   reconnectKnown: vi.fn(),
 }));
 
@@ -344,6 +347,7 @@ describe("GroupBenchFlash", () => {
       "reopen unit-Leaf 2 on port",
       "close unit-Leaf 3",
       `flash ${third.deviceId} v1.4.0`,
+      "remove unit-Leaf 3",
       "close unit-PAR 1",
       `flash ${par.deviceId} v2.0.0`,
       "reopen unit-PAR 1 on port",

@@ -425,6 +425,29 @@ describe("useIotGroupConnections", () => {
     expect(result.current.units.map((unit) => unit.link)).toEqual(["bluetooth"]);
   });
 
+  it("drops a closed unit on Remove, so Reconnect opens its port again", async () => {
+    const unit = plug("ambit", "94:A9:90:1C:2B:3D");
+    wire(unit);
+    mockRequestPort.mockResolvedValueOnce(unit.port);
+    mockKnownPorts.mockResolvedValueOnce([unit.port]);
+
+    const { result } = renderHook(() => useIotGroupConnections());
+    await act(() => result.current.connect("serial"));
+    const id = result.current.units[0]?.id ?? "";
+    await act(() => result.current.close(id));
+    await act(() => result.current.remove(id));
+
+    expect(result.current.units).toEqual([]);
+
+    await act(() => result.current.reconnectKnown(() => true, USB_ONLY));
+
+    expect(mockSerialConnect).toHaveBeenCalledTimes(2);
+    expect(mockSerialConnect).toHaveBeenLastCalledWith(unit.port);
+    expect(result.current.units).toHaveLength(1);
+    expect(result.current.units[0]?.id).not.toBe(id);
+    expect(result.current.units[0]?.state).toMatchObject({ kind: "connected" });
+  });
+
   it("leaves alone the ports it already holds when it reconnects", async () => {
     const unit = plug("minipar", "A4:CF:12:6B:3E:01");
     wire(unit);

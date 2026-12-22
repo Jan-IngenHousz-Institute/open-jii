@@ -120,6 +120,10 @@ function fakeBench(events: string[], gone: Set<string>) {
       events.push(port === undefined ? `reopen ${unitId}` : `reopen ${unitId} on port`);
       return Promise.resolve();
     },
+    remove: (unitId: string) => {
+      events.push(`remove ${unitId}`);
+      return Promise.resolve();
+    },
   };
 }
 
@@ -142,7 +146,7 @@ function runOver(members: GroupFlashMember[], scripts: Record<string, Script>) {
 }
 
 describe("GroupBenchFlashRun", () => {
-  it("flashes members in turn on one port each, going on past a failure and a lost port", async () => {
+  it("flashes members in turn on one port each, going on past a failure and a lost unit, which it drops", async () => {
     const back = fakePort();
     const run = runOver([member("a1"), member("a2"), member("a3"), member("m1", "minipar")], {
       a1: succeeds(back),
@@ -162,6 +166,7 @@ describe("GroupBenchFlashRun", () => {
       "reopen unit-a2 on port",
       "close unit-a3",
       "flash a3 v1.4.0",
+      "remove unit-a3",
       "close unit-m1",
       "flash m1 v1.4.0",
       "reopen unit-m1 on port",
