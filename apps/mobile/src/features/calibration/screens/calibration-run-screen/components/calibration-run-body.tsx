@@ -1,0 +1,153 @@
+import { useQuery } from "@tanstack/react-query";
+import { useKeepAwake } from "expo-keep-awake";
+import { useRouter } from "expo-router";
+import { X } from "lucide-react-native";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { CalibrationRunTarget } from "~/features/calibration/hooks/use-calibration-run";
+import { useCalibrationRun } from "~/features/calibration/hooks/use-calibration-run";
+import { orpc } from "~/shared/api/orpc";
+import { useTranslation } from "~/shared/i18n";
+import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+
+import { CalibrationProgress } from "./calibration-progress";
+import { CalibrationPrompt } from "./calibration-prompt";
+import { CalibrationReview } from "./calibration-review";
+import { CalibrationSessionEnd } from "./calibration-session-end";
+import { CalibrationStart } from "./calibration-start";
+import { CalibrationWriteConfirm } from "./calibration-write-confirm";
+
+interface CalibrationRunBodyProps {
+  target: CalibrationRunTarget;
+  definitionName: string;
+}
+
+export function CalibrationRunBody({ target, definitionName }: CalibrationRunBodyProps) {
+  useKeepAwake();
+  const { t } = useTranslation("calibration");
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const themeColors = useThemeColors();
+  const { data: online } = useIsOnline();
+  const run = useCalibrationRun(target);
+  const { session, capture } = run;
+  const [hasStarted, setHasStarted] = useState(false);
+  const active = useQuery(
+    orpc.iot.getActiveDeviceCalibration.queryOptions({ input: { deviceId: target.sensor.id } }),
+  );
+
+  const resetSession = session.start;
+  useEffect(() => {
+    resetSession();
+  }, [resetSession]);
+
+  const isOnline = online === true;
+  const isRunningOnSensor = session.phase === "capturing" || session.phase === "checking";
+  const sensorName = target.sensor.name ?? target.sensor.serialNumber;
+
+  function start() {
+    setHasStarted(true);
+    void run.start();
+  }
+
+  async function close() {
+    await run.leave();
+    router.back();
+  }
+
+  function renderPhase() {
+    if (!hasStarted) {
+      return <CalibrationStart isOnline={isOnline} onStart={start} />;
+    }
+
+    switch (session.phase) {
+      case "capturing":
+      case "checking":
+        return (
+          <View className="gap-4">
+            {session.phase === "checking" ? (
+              <Text className="text-on-surface text-[15px] font-bold">{t("run.checking")}</Text>
+            ) : null}
+            <CalibrationProgress events={capture.events} />
+            <CalibrationPrompt request={capture.operator.pending} />
+          </View>
+        );
+      case "recording":
+      case "writing":
+        return (
+          <View className="items-center gap-3 py-10">
+            <ActivityIndicator size="large" color={themeColors.brand} />
+            <Text className="text-muted-body text-center">{t(`run.${session.phase}`)}</Text>
+          </View>
+        );
+      case "reviewing":
+        return session.run === null ? null : (
+          <CalibrationReview
+            run={session.run}
+            active={active.data ?? null}
+            isDeciding={run.isDeciding}
+            onApprove={(runId) => void run.approve(runId)}
+            onReject={(runId) => void run.reject(runId)}
+          />
+        );
+      case "confirming":
+        return session.calibration === null ? null : (
+          <CalibrationWriteConfirm
+            calibration={session.calibration}
+            sensor={target.sensor}
+            reportedSerial={target.reportedSerial}
+            isConnected={target.executor !== undefined}
+            onWrite={(calibration) => void run.write(calibration)}
+            onNotNow={session.leftUnwritten}
+          />
+        );
+      case "ended":
+        return (
+          <CalibrationSessionEnd
+            state={session}
+            onRetryReport={(calibration, writeId, results) =>
+              void run.retryReport(calibration, writeId, results)
+            }
+          />
+        );
+    }
+  }
+
+  return (
+    <View className="bg-background flex-1" style={{ paddingTop: insets.top }}>
+      <View className="flex-row items-center justify-between px-2 pb-1">
+        <TouchableOpacity
+          onPress={() => void close()}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t("run.close")}
+          className="h-11 w-11 items-center justify-center"
+        >
+          <X size={26} color={themeColors.onSurface} />
+        </TouchableOpacity>
+        {hasStarted && isRunningOnSensor ? (
+          <TouchableOpacity onPress={capture.stop} hitSlop={8} className="px-3 py-2">
+            <Text className="text-error text-[14px] font-bold">{t("run.stop")}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 16 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View>
+          <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 20 }}>
+            {t("run.heading", { definition: definitionName, version: target.version.version })}
+          </Text>
+          <Text className="text-muted-body mt-1 text-[13px]">
+            {t("run.sensor", { name: sensorName, serial: target.sensor.serialNumber })}
+          </Text>
+        </View>
+        {renderPhase()}
+      </ScrollView>
+    </View>
+  );
+}

@@ -13,6 +13,7 @@ import { Button } from "~/shared/ui/Button";
 
 import type { DeviceIdentity } from "@repo/iot";
 
+import { SensorCalibrationAction } from "./sensor-calibration-action";
 import { SensorRegistrationAction } from "./sensor-registration-action";
 
 interface ConnectedDeviceRowProps {
@@ -82,6 +83,7 @@ export function ConnectedDeviceRow({
         title={title}
         reportedName={reportedName}
       />
+      <SensorCalibrationAction device={device} identity={identity} title={title} />
     </View>
   );
 }

@@ -1,0 +1,130 @@
+{
+  "action": {
+    "calibrate": "Calibrate",
+    "offline": "You're offline. openJII computes a calibration's fit, so reconnect to calibrate this sensor.",
+    "simulated": "This device is simulated. Only a real sensor can be calibrated.",
+    "ambiguous": "Over the cable this MultispeQ reports only part of its address, which fits more than one registered MultispeQ. Connect it over Bluetooth to calibrate it.",
+    "noEditAccess": "Calibrating this sensor needs Can edit on it. Ask whoever registered it, or an owner or admin of its organization, to give it to you."
+  },
+  "sheet": {
+    "title": "Calibrate {{name}}",
+    "hint": "Pick a calibration. The phone runs its released version that fits the firmware this sensor reports.",
+    "loading": "Loading calibrations…",
+    "loadFailed": "The calibrations could not be loaded. Check your connection and try again.",
+    "benchOnly": "This sensor's calibrations need a bench instrument, so they run on the web bench.",
+    "version": "Version {{version}}",
+    "refusedHeading": "Not available for this sensor",
+    "history": "Calibration history"
+  },
+  "run": {
+    "title": "Calibration",
+    "heading": "{{definition}}, version {{version}}",
+    "sensor": "{{name}}, serial {{serial}}",
+    "start": "Start",
+    "startHint": "The phone walks you through each step and reads the sensor as it goes. Keep the sensor connected until the run is recorded.",
+    "offline": "You're offline. openJII computes the fit, so the phone captures no run offline. Reconnect before you start.",
+    "stop": "Stop",
+    "close": "Close",
+    "step": "Step {{index}} of {{total}}",
+    "reading": "Reading the sensor…",
+    "recording": "Recording the run and computing its fit…",
+    "writing": "Writing to the sensor and reading it back…",
+    "checking": "Checking the sensor with the new coefficients",
+    "loadFailed": "This calibration could not be loaded.",
+    "sensorGone": "The sensor is no longer connected. Reconnect it from the Devices sheet."
+  },
+  "prompt": {
+    "continue": "Continue",
+    "decline": "I can't do this step",
+    "confirmLabel": "Type {{token}} to continue",
+    "valueLabel": "Value",
+    "invalidNumber": "Enter a number.",
+    "record": "Record",
+    "confirmReading": "Keep this reading?",
+    "confirmReadingAt": "Keep this reading at {{stimulus}}?",
+    "keepReading": "Keep",
+    "retakeReading": "Take it again",
+    "readsNext": "Next the phone reads {{columns}} without asking again, so set everything up first."
+  },
+  "review": {
+    "title": "Review the fit",
+    "passed": "Quality gates passed",
+    "failed": "Quality gates failed",
+    "skipped": "Skipped",
+    "computeFailed": "The calibration's script did not produce coefficients, so there is nothing to approve.",
+    "testRun": "This run tried a draft, so it cannot be approved.",
+    "inForce": "now {{value}}",
+    "nothingInForce": "nothing in force before",
+    "approve": "Approve and write",
+    "reject": "Reject"
+  },
+  "confirm": {
+    "title": "Write to {{name}}?",
+    "registeredAs": "Registered as {{serial}}",
+    "reports": "The connected sensor reports {{serial}}.",
+    "unnamed": "The connected sensor did not report a serial, so the phone cannot check it.",
+    "uncomparable": "This sensor was registered before openJII could read its serial, so the phone cannot check the connected one against it.",
+    "mismatch": "The connected sensor reports {{reported}}, but these coefficients belong to the device registered as {{registered}}. Connect that sensor to write them.",
+    "body": "This writes the approved coefficients to the connected sensor. Check that it is this one before you write.",
+    "write": "Write",
+    "notNow": "Not now"
+  },
+  "end": {
+    "written": "Written and verified. The calibration is in force and on the sensor.",
+    "partlyWritten": "Only part of the calibration was verified on the sensor. A block that was not verified may have reached it in part, so run this calibration again before you trust the sensor.",
+    "notWritten": "Nothing was verified on the sensor. The calibration is in force on record only.",
+    "unrecorded": "The coefficients are on the sensor, but openJII did not record the write.",
+    "retryReport": "Record the write again",
+    "rejected": "The run was rejected. Its readings stay on record, and nothing was applied.",
+    "cancelled": "The run was stopped, so it is not a calibration.",
+    "disconnected": "The sensor was disconnected, so the run stopped. Reconnect it and run again.",
+    "failed": "The run stopped before it completed: {{message}}",
+    "refused": "The run could not go on.",
+    "blockVerified": "{{block}}: written and verified",
+    "blockNotVerified": "{{block}}: not verified"
+  },
+  "refusal": {
+    "UNIT_MISMATCH": "The connected sensor reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}. Connect the right sensor.",
+    "CALIBRATION_SUPERSEDED": "A later approval replaced this calibration on {{supersededAt}}, so this write cannot be recorded against it.",
+    "TEST_RUN_NOT_APPROVABLE": "{{definitionName}} ran as a draft, so its run cannot be approved.",
+    "FIRMWARE_OUT_OF_RANGE": "No released version of this calibration applies to firmware {{firmwareVersion}}.",
+    "CALIBRATION_NOT_RELEASED": "{{definitionName}} has no released version to run.",
+    "forbidden": "openJII refused this. Calibrating a sensor needs Can edit on it.",
+    "unreachable": "openJII could not be reached. Check your connection and try again.",
+    "failed": "openJII could not do this. Try again."
+  },
+  "history": {
+    "title": "Calibration history",
+    "inForce": "In force",
+    "neverCalibrated": "This sensor has never been calibrated.",
+    "runs": "Runs",
+    "noRuns": "No runs yet.",
+    "loadFailed": "The history could not be loaded.",
+    "onSensor": "On the sensor since {{date}}",
+    "notOnSensor": "Not written to the sensor",
+    "status": {
+      "running": "Running",
+      "computed": "Computed",
+      "compute_failed": "Compute failed",
+      "error": "Error",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    }
+  },
+  "report": {
+    "title": "Run report",
+    "calibration": "Calibration",
+    "version": "Version",
+    "testRun": "Test run",
+    "firmware": "Firmware",
+    "unknown": "Unknown",
+    "runBy": "Run by",
+    "reviewedBy": "Reviewed by",
+    "readings_one": "{{count}} reading across {{series}} series",
+    "readings_other": "{{count}} readings across {{series}} series",
+    "writes": "Writes to the sensor",
+    "noWrites": "Not written to the sensor.",
+    "writtenAt": "{{date}}, reported serial {{serial}}",
+    "loadFailed": "This run could not be loaded."
+  }
+}

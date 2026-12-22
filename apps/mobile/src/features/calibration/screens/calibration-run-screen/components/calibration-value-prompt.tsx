@@ -1,0 +1,70 @@
+import React from "react";
+import { Controller, useForm } from "react-hook-form";
+import { Text } from "react-native";
+import { z } from "zod";
+import type { OperatorRequest } from "~/features/calibration/hooks/use-calibration-operator";
+import { useTranslation } from "~/shared/i18n";
+import { Button } from "~/shared/ui/Button";
+import { Card } from "~/shared/ui/Card";
+import { Input } from "~/shared/ui/Input";
+
+import { CalibrationNextReads } from "./calibration-next-reads";
+
+interface CalibrationValuePromptProps {
+  request: Extract<OperatorRequest, { kind: "readValue" }>;
+}
+
+// A decimal comma is what a Dutch keypad types, and the reading is the same number.
+const zTypedNumber = z
+  .string()
+  .trim()
+  .min(1)
+  .transform((text) => Number(text.replace(",", ".")))
+  .refine(Number.isFinite);
+
+const zTypedText = z.string().trim().min(1);
+
+/** A value the sensor cannot measure, such as a reference meter's reading or a printed card value. */
+export function CalibrationValuePrompt({ request }: CalibrationValuePromptProps) {
+  const { t } = useTranslation("calibration");
+  const { control, handleSubmit, watch } = useForm<{ value: string }>({
+    defaultValues: { value: "" },
+  });
+  const isNumber = request.type === "number";
+  const typed = watch("value");
+  const isTyped = typed.trim().length > 0;
+  const isInvalidNumber = isNumber && isTyped && !zTypedNumber.safeParse(typed).success;
+  const canRecord = isTyped && !isInvalidNumber;
+
+  function record({ value }: { value: string }) {
+    const parsed = isNumber ? zTypedNumber.safeParse(value) : zTypedText.safeParse(value);
+    if (parsed.success) request.resolve(parsed.data);
+  }
+
+  return (
+    <Card className="gap-3">
+      <Text className="text-on-surface text-[15px]">{request.prompt}</Text>
+      <Controller
+        control={control}
+        name="value"
+        render={({ field }) => (
+          <Input
+            label={t("prompt.valueLabel")}
+            value={field.value}
+            onChangeText={field.onChange}
+            keyboardType={isNumber ? "decimal-pad" : "default"}
+            error={isInvalidNumber ? t("prompt.invalidNumber") : undefined}
+            autoCorrect={false}
+          />
+        )}
+      />
+      <CalibrationNextReads next={request.next} />
+      <Button
+        title={t("prompt.record")}
+        variant="primary"
+        onPress={() => void handleSubmit(record)()}
+        isDisabled={!canRecord}
+      />
+    </Card>
+  );
+}

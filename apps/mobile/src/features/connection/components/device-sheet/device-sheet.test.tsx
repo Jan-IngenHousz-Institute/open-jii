@@ -71,6 +71,7 @@ vi.mock("~/shared/ui/hooks/use-is-online", () => ({
   useIsOnline: () => ({ data: true }),
 }));
 vi.mock("./register-sensor-sheet", () => ({ RegisterSensorSheet: () => null }));
+vi.mock("./sensor-calibration-action", () => ({ SensorCalibrationAction: () => null }));
 vi.mock("~/features/connection/hooks/use-device-connection-store", () => {
   const state = { lastConnectedDevice: undefined };
   return { useDeviceConnectionStore: (select: (s: typeof state) => unknown) => select(state) };
