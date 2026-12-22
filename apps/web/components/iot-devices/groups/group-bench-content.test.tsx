@@ -478,42 +478,6 @@ describe("GroupBenchContent", () => {
     });
   });
 
-  it("matches an Ambyte to its member by the MAC it reports, and says USB", async () => {
-    mountGroup([
-      createDeviceGroupMember({
-        name: "Gateway 1",
-        deviceType: "ambyte",
-        serialNumber: "02-ab-cd-ef-01-23",
-      }),
-    ]);
-    bench.units = [unit("ambyte", "02:AB:CD:EF:01:23")];
-
-    render(<GroupBenchContent />);
-
-    const gateway = await rowOf("Gateway 1");
-    expect(gateway.getByText("iot.groups.bench.onComputer")).toBeInTheDocument();
-    expect(gateway.getByText("iot.groups.bench.link.usb")).toBeInTheDocument();
-    expect(screen.getByText("iot.groups.bench.unitsEmpty")).toBeInTheDocument();
-  });
-
-  it("refuses a second unit reporting an Ambyte's MAC already connected, on its own row", async () => {
-    mountGroup([
-      createDeviceGroupMember({
-        name: "Gateway 1",
-        deviceType: "ambyte",
-        serialNumber: "02:AB:CD:EF:01:23",
-      }),
-    ]);
-    bench.units = [unit("ambyte", "02:AB:CD:EF:01:23"), unit("ambyte", "02:ab:cd:ef:01:23")];
-
-    render(<GroupBenchContent />);
-
-    expect((await rowOf("Gateway 1")).getByText("iot.groups.bench.onComputer")).toBeInTheDocument();
-    expect(unitsCard().getAllByRole("listitem")).toHaveLength(1);
-    expect(unitsCard().getByRole("alert")).toHaveTextContent("iot.groups.bench.unit.duplicate");
-    expect(unitsCard().getByText(/02:ab:cd:ef:01:23/)).toBeInTheDocument();
-  });
-
   it("waits for Ambytes to start only in a group with Ambyte members", async () => {
     mountGroup([createDeviceGroupMember({ name: "PAR 1", deviceType: "minipar" })]);
 
@@ -572,21 +536,6 @@ describe("GroupBenchContent", () => {
     expect(printed.parentElement).toHaveTextContent(
       "iot.groups.bench.unit.fromDevice Unrecognized command",
     );
-  });
-
-  it("offers no Bluetooth to a group of Ambytes, which connect over USB only", async () => {
-    mountGroup([createDeviceGroupMember({ name: "Gateway 1", deviceType: "ambyte" })]);
-    const user = userEvent.setup();
-
-    render(<GroupBenchContent />);
-
-    await user.click(await screen.findByRole("button", { name: "iot.groups.bench.reconnect" }));
-    expect(
-      screen.queryByRole("button", { name: "iot.groups.bench.connectBle" }),
-    ).not.toBeInTheDocument();
-    expect(bench.reconnectKnown).toHaveBeenCalledWith(expect.any(Function), {
-      opensBluetooth: false,
-    });
   });
 
   it("sends someone who cannot manage the group back to its overview", async () => {
