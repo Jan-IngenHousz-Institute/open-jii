@@ -1,6 +1,8 @@
 import { createCapabilities, readOnlyCapabilities } from "@/test/factories";
 import { describe, expect, it } from "vitest";
 
+import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
+
 import { credentialsEligibility, flashEligibility } from "./group-bench-flash-eligibility";
 
 const MANAGER = createCapabilities();
@@ -52,7 +54,9 @@ describe("credentialsEligibility", () => {
     });
   });
 
-  it.each(["ambit", "minipar", "multispeq", "generic"] as const)(
+  const others: SensorFamily[] = ["ambit", "minipar", "multispeq", "generic"];
+
+  it.each(others)(
     "says only an Ambyte takes credentials over the cable, for a %s",
     (deviceType) => {
       expect(credentialsEligibility(deviceType, MANAGER)).toEqual({

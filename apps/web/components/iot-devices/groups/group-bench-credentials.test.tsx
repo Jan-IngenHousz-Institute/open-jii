@@ -125,7 +125,7 @@ function unitFor(member: IotDeviceGroupMember, firmwareVersion?: string): BenchU
   return {
     id: `unit-${member.name ?? member.deviceId}`,
     link: "usb",
-    source: { kind: "mock", index: 1, family: "ambyte" },
+    source: { kind: "serial", port: fakePort() },
     state: {
       kind: "connected",
       family,
@@ -515,16 +515,60 @@ describe("GroupBenchCredentials", () => {
     });
   });
 
+  it("shows what the Ambyte reported, with a refused clock's text as the unit printed it", async () => {
+    const byte = ambyte("Byte 1", 1);
+    mountBench({ members: [byte], units: [unitFor(byte, "1.3.0")] });
+    const unitMessage = "E (5123) rtc: set failed: ESP_ERR_TIMEOUT";
+    flasher.scripts.set(byte.deviceId, () =>
+      Promise.resolve({
+        end: {
+          kind: "succeeded",
+          version: "1.4.0",
+          unit: {
+            firmware: "1.4.0",
+            schedule: {
+              source: "NONE",
+              sha256: null,
+              workbookVersionId: null,
+              scriptVersion: null,
+            },
+            clock: { outcome: "refused", unitMessage },
+            connection: "notChecked",
+          },
+        },
+        unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: fakePort() }),
+      }),
+    );
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+    await chooseCredentials();
+    await fillSettings();
+    await user.click(screen.getByRole("button", { name: "iot.groups.bench.credentials.start:1" }));
+
+    const row = await resultsRow("Byte 1");
+    await waitFor(() => {
+      expect(within(row).getByText("iot.groups.bench.flash.row.succeeded")).toBeVisible();
+    });
+    expect(
+      within(row).getByText("iot.devices.firmware.flash.ambyte.report.clockRefused"),
+    ).toBeVisible();
+    const printed = within(row).getByText(unitMessage);
+    expect(printed.closest("figure")).toHaveTextContent(
+      "iot.devices.firmware.flashes.deviceMessage",
+    );
+  });
+
   it("lets the running Ambyte finish on Stop after this device, and issues nothing for the rest", async () => {
-    const bytes = [ambyte("Byte 1", 1), ambyte("Byte 2", 2), ambyte("Byte 3", 3)];
+    const first = ambyte("Byte 1", 1);
+    const bytes = [first, ambyte("Byte 2", 2), ambyte("Byte 3", 3)];
     const { issue } = mountBench({
       members: bytes,
       units: bytes.map((member) => unitFor(member, "1.3.0")),
     });
     const running = held();
-    const [first] = bytes;
     for (const member of bytes) flasher.scripts.set(member.deviceId, succeeds);
-    if (first !== undefined) flasher.scripts.set(first.deviceId, running.script);
+    flasher.scripts.set(first.deviceId, running.script);
     const user = userEvent.setup();
 
     render(<GroupBenchContent />);

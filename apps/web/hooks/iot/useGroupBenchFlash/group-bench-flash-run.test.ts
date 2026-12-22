@@ -396,7 +396,7 @@ function settingsFor(deviceId: string): SettingsWrite {
 }
 
 /** Issues each member's image, or refuses the ones named, noting whether an image was held then. */
-function fakeIssuer(events: string[], refused: Set<string> = new Set()) {
+function fakeIssuer(events: string[], refused = new Set<string>()) {
   const calls: string[] = [];
   const holding: boolean[] = [];
   const state: { run?: GroupBenchFlashRun } = {};

@@ -142,7 +142,11 @@ describe("ListIotDeviceGroupMembersUseCase", () => {
     );
     const succeededWrite = await startWrite(written.id, "cert-written");
     assertSuccess(
-      await actions.finish(succeededWrite, { outcome: "succeeded", failure: null }, zCredentialsWrite),
+      await actions.finish(
+        succeededWrite,
+        { outcome: "succeeded", failure: null },
+        zCredentialsWrite,
+      ),
     );
 
     const result = await useCase.execute(groupId);

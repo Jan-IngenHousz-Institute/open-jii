@@ -155,16 +155,18 @@ function fakePort(): SerialPort {
 
 /** What a restarted Ambyte names in its `identity`, when it names a thing. */
 function identity(): AmbyteIdentity | undefined {
-  return (
-    unit.thingName && {
-      mac: unit.mac,
-      thingName: unit.thingName,
-      firmware: unit.version ?? null,
-      contract: 1,
-      schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
-      capabilities: ["identity", "rtc"],
-    }
-  );
+  if (unit.thingName === undefined) {
+    return undefined;
+  }
+
+  return {
+    mac: unit.mac,
+    thingName: unit.thingName,
+    firmware: unit.version ?? null,
+    contract: 1,
+    schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
+    capabilities: ["identity", "rtc"],
+  };
 }
 
 /**
@@ -535,7 +537,7 @@ describe("BenchMemberFlasher for an Ambyte", () => {
   });
 
   it("writes the release alone on Flash, and reads the restarted version as the Ambyte panel does", async () => {
-    await serveAmbyteRelease();
+    serveAmbyteRelease();
     const record = serveRecord();
     const port = fakePort();
     const ambyteRead = vi
@@ -562,7 +564,7 @@ describe("BenchMemberFlasher for an Ambyte", () => {
 
   it("writes the release with the issued image, finishes both rows and sets the clock", async () => {
     unit.thingName = "ambyte_bench_1";
-    await serveAmbyteRelease();
+    serveAmbyteRelease();
     const record = serveRecord();
     const settings = issuedSettings();
 
@@ -590,7 +592,7 @@ describe("BenchMemberFlasher for an Ambyte", () => {
 
   it("writes the image alone over the release the unit runs, starting no flash row", async () => {
     unit.thingName = "ambyte_bench_1";
-    const assets = await serveAmbyteRelease();
+    const assets = serveAmbyteRelease();
     const record = serveRecord();
     const settings = issuedSettings();
 
@@ -609,7 +611,7 @@ describe("BenchMemberFlasher for an Ambyte", () => {
 
   it("fails the credentials row when the restarted unit names another thing", async () => {
     unit.thingName = "ambyte_other";
-    await serveAmbyteRelease();
+    serveAmbyteRelease();
     serveRecord();
     const settings = issuedSettings();
 
