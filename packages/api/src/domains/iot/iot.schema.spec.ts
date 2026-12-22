@@ -14,6 +14,8 @@ import {
   zIssueIotCredentialsResponse,
   zOnboardDeviceBody,
   zDeviceOnboardingConfig,
+  zIssueIotSettingsImageBody,
+  zWifiNetwork,
   zDeviceExperiment,
   zMonitoringRangeQuery,
   zEnsureMobileDeviceBody,
@@ -429,6 +431,64 @@ describe("Iot Schema", () => {
     it("rejects a bundle missing the private key", () => {
       const { privateKey: _pk, ...withoutKey } = validBundle;
       expect(zIssueIotCredentialsResponse.safeParse(withoutKey).success).toBe(false);
+    });
+  });
+
+  describe("zIssueIotSettingsImageBody", () => {
+    const network = { ssid: "JII-Bench", password: "bench-passphrase" };
+    const body = {
+      experimentId: "00000000-0000-4000-8000-000000000001",
+      networks: [network],
+      timezone: "Europe/Amsterdam",
+      firmwareVersion: "1.10.1",
+    };
+
+    it("takes one to three networks", () => {
+      expect(zIssueIotSettingsImageBody.safeParse(body).success).toBe(true);
+      expect(
+        zIssueIotSettingsImageBody.safeParse({ ...body, networks: [network, network, network] })
+          .success,
+      ).toBe(true);
+      expect(zIssueIotSettingsImageBody.safeParse({ ...body, networks: [] }).success).toBe(false);
+      expect(
+        zIssueIotSettingsImageBody.safeParse({
+          ...body,
+          networks: [network, network, network, network],
+        }).success,
+      ).toBe(false);
+    });
+
+    it("refuses a zone longer than the firmware's 47-character buffer", () => {
+      expect(
+        zIssueIotSettingsImageBody.safeParse({ ...body, timezone: "A".repeat(48) }).success,
+      ).toBe(false);
+    });
+
+    it("refuses a firmware version with a space", () => {
+      expect(
+        zIssueIotSettingsImageBody.safeParse({ ...body, firmwareVersion: "1.10 rc" }).success,
+      ).toBe(false);
+    });
+  });
+
+  describe("zWifiNetwork", () => {
+    it("counts a network name's length in bytes, as the firmware's buffer does", () => {
+      expect(zWifiNetwork.safeParse({ ssid: "é".repeat(16), password: "" }).success).toBe(true);
+      expect(zWifiNetwork.safeParse({ ssid: "é".repeat(17), password: "" }).success).toBe(false);
+      expect(zWifiNetwork.safeParse({ ssid: "", password: "" }).success).toBe(false);
+      expect(zWifiNetwork.safeParse({ ssid: "Lab\nNet", password: "" }).success).toBe(false);
+    });
+
+    it("takes an open network, a passphrase or a hex key, and nothing in between", () => {
+      const ssid = "JII-Bench";
+
+      expect(zWifiNetwork.safeParse({ ssid, password: "" }).success).toBe(true);
+      expect(zWifiNetwork.safeParse({ ssid, password: "a".repeat(8) }).success).toBe(true);
+      expect(zWifiNetwork.safeParse({ ssid, password: "a".repeat(63) }).success).toBe(true);
+      expect(zWifiNetwork.safeParse({ ssid, password: "ab12".repeat(16) }).success).toBe(true);
+      expect(zWifiNetwork.safeParse({ ssid, password: "a".repeat(7) }).success).toBe(false);
+      expect(zWifiNetwork.safeParse({ ssid, password: "z".repeat(64) }).success).toBe(false);
+      expect(zWifiNetwork.safeParse({ ssid, password: "pässword" }).success).toBe(false);
     });
   });
 
