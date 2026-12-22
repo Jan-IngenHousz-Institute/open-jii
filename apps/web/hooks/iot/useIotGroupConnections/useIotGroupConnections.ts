@@ -191,12 +191,6 @@ async function readAsAmbyte(
   silent: IdentifiedDevice,
 ): Promise<BenchReading> {
   const reading = await readIdentified(await identifyDevice(adapter, { assumeFamily: "ambyte" }));
-
-  // An unplug ends the driver's wait as silence would, but is no missing prompt.
-  if (!adapter.isConnected()) {
-    throw new Error("The port closed while the unit was starting");
-  }
-
   const hasNoPrompt = reading.refusal?.code === "noPrompt";
   if (!hasNoPrompt) {
     return reading;
@@ -282,6 +276,14 @@ export function useIotGroupConnections({ waitsForAmbyte }: BenchGroupOptions) {
 
         if (isUnmountedRef.current) {
           await reading.driver.destroy();
+          return { kind: "closed" };
+        }
+
+        // An unplug ends the driver's wait as silence would; it returns the row as any unplug does.
+        const isUnpluggedWhileStarting = mayBeStartingAmbyte && !adapter.isConnected();
+        if (isUnpluggedWhileStarting) {
+          await adapter.disconnect().catch(() => undefined);
+          dropUnit(unit.id);
           return { kind: "closed" };
         }
 

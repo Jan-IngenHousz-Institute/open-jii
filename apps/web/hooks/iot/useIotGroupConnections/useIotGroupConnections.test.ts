@@ -660,17 +660,23 @@ describe("useIotGroupConnections", () => {
     expect(result.current.units[0]?.state).toMatchObject({ kind: "connected", family: "generic" });
   });
 
-  it("shows a port unplugged while its unit starts as one that would not open", async () => {
+  it("drops the row of a port unplugged while its unit starts, as any unplug does, and logs nothing", async () => {
     const silent = plugSilent();
+    const driver = ambyteConsole();
+    vi.mocked(driver.waitForConsole).mockRejectedValueOnce(
+      new AmbyteTransportError("USB write failed: The device has been lost."),
+    );
     wireSilent(silent, () => {
       silent.adapter.isConnected.mockReturnValue(false);
-      return Promise.resolve(assumedAmbyte(ambyteConsole()));
+      return Promise.resolve(assumedAmbyte(driver));
     });
 
     const { result } = renderHook(() => useIotGroupConnections(WITH_AMBYTE));
     await act(() => result.current.connect("serial"));
 
-    expect(result.current.units[0]?.state).toEqual({ kind: "failed", reason: "openFailed" });
+    expect(result.current.units).toEqual([]);
+    expect(silent.adapter.disconnect).toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   it("closes a port still waiting for its unit to start when the page goes, and logs no failure", async () => {
@@ -693,10 +699,11 @@ describe("useIotGroupConnections", () => {
 
     expect(silent.adapter.disconnect).toHaveBeenCalled();
 
-    restart.settle(assumedAmbyte(ambyteConsole()));
+    const driver = ambyteConsole();
+    restart.settle(assumedAmbyte(driver));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(silent.adapter.isConnected).toHaveBeenCalled();
+    expect(driver.destroy).toHaveBeenCalled();
     expect(consoleError).not.toHaveBeenCalled();
   });
 });
