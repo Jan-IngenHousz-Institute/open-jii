@@ -34,29 +34,38 @@ export function ChartWithReadNotice({
 }: ChartWithReadNoticeProps) {
   const { t } = useTranslation("experimentVisualizations");
   const locale = useLocale();
-  const counts = truncation && {
-    shown: formatLocaleNumber(truncation.shown, locale),
-    total: formatLocaleNumber(truncation.total, locale),
-  };
-  const readingWindow = truncation?.readingWindow;
-  let message: string | undefined;
-  if (readingWindow) {
-    const { from, to, readingsOnly } = readingWindow;
-    const utc = isEpochTime(from) && isEpochTime(to);
-    const format = (time: number) =>
-      utc ? formatUtc(time, locale) : time.toLocaleString(locale, { maximumSignificantDigits: 17 });
-    message = t(readingsOnly ? "charts.newestReadings" : "charts.newestWindow", {
-      ...counts,
-      from: format(from),
-      to: format(to) + (utc ? " UTC" : ""),
-    });
-  } else if (counts) {
-    message = t(readingWindow === null ? "charts.newestRows" : "charts.truncated", counts);
+  let truncationNotice: string | undefined;
+  if (truncation) {
+    const { shown, total, readingWindow, keptFirst, noReadings, missingSeries } = truncation;
+    const counts = {
+      shown: formatLocaleNumber(shown, locale),
+      total: formatLocaleNumber(total, locale),
+    };
+    if (readingWindow) {
+      const { from, to } = readingWindow;
+      const utc = isEpochTime(from) && isEpochTime(to);
+      const format = (time: number) =>
+        utc
+          ? formatUtc(time, locale)
+          : time.toLocaleString(locale, { maximumSignificantDigits: 17 });
+      const bounds = {
+        from: format(from),
+        to: format(to) + (utc ? " UTC" : ""),
+      };
+      truncationNotice = keptFirst
+        ? `${t("charts.keptFirst", counts)} ${t("charts.timeRange", bounds)}`
+        : t("charts.newestWindow", { ...counts, ...bounds });
+    } else if (keptFirst) {
+      truncationNotice = t("charts.keptFirst", counts);
+    } else {
+      truncationNotice = t(readingWindow === null ? "charts.rowCount" : "charts.truncated", counts);
+    }
+    if (noReadings) {
+      truncationNotice += ` ${t("charts.noReadings")}`;
+    } else if (missingSeries?.length) {
+      truncationNotice += ` ${t("charts.missingSeries", { series: missingSeries.join(", ") })}`;
+    }
   }
-
-  const truncationNotice = truncation?.missingSeries?.length
-    ? `${message} ${t("charts.missingSeries", { series: truncation.missingSeries.join(", ") })}`
-    : message;
 
   const registerFigure = useContext(ChartFigureRegistration);
   const noticeRef = useRef(truncationNotice);

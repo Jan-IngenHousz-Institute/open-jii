@@ -306,6 +306,23 @@ describe("CartesianRenderer", () => {
       expect(renderedProps().data[0].mode).toBe("lines+markers");
     });
 
+    it("reduces an ordinary log line in data units and clears the zoom on a linear axis", () => {
+      const chart = (xAxisType: "log" | "linear") => (
+        <CartesianRenderer
+          visualization={buildViz({ config: { xAxisType } })}
+          experimentId="exp-1"
+          data={rows.slice(1)}
+          defaultTraceType="line"
+        />
+      );
+      const { rerender } = render(chart("log"));
+      act(() => renderedProps().onRelayout?.({ "xaxis.range": [2, 3] }));
+      expect(renderedProps().data[0].x).toHaveLength(903);
+      expect(renderedProps().data[0].x[0]).toBe(99);
+      rerender(chart("linear"));
+      expect(renderedProps().data[0].x.at(-1)).toBe(39_999);
+    });
+
     it("redraws the zoomed range at full detail", () => {
       renderLongLine();
 
@@ -1216,6 +1233,63 @@ describe("resolved reading scale", () => {
       );
     },
   );
+
+  it("uses the displayed scale for log zoom, reset and fallback to a linear axis", () => {
+    const viz = buildViz({
+      config: { xAxisType: "log" },
+      dataConfig: { tableName: "readings", dataSources: [timed] },
+    });
+    const rows = Array.from({ length: 10_000 }, (_, i) => point(i + 1));
+    const chart = (data: typeof rows) => (
+      <CartesianRenderer
+        visualization={viz}
+        experimentId="exp-1"
+        defaultTraceType="line"
+        data={data}
+      />
+    );
+    const { rerender } = render(chart(rows));
+    const zoom = (event: Record<string, unknown>) => act(() => renderedProps().onRelayout?.(event));
+    zoom({ "xaxis.range[0]": 3, "xaxis.range[1]": 3.301 });
+    expect(renderedProps().data[0].x).toEqual(Array.from({ length: 1002 }, (_, i) => i + 999));
+    zoom({ "xaxis.autorange": true });
+    expect(renderedProps().data[0].x.at(-1)).toBe(10_000);
+    zoom({ "xaxis.range": [2, 3] });
+    expect(renderedProps().data[0].x).toHaveLength(903);
+    rerender(chart([...rows, point(start)]));
+    expect(renderedConfig().xAxisType).toBe("linear");
+    expect(renderedProps().data[0].x.at(-1)).toBe(start);
+    zoom({ "xaxis.range": [2, 3] });
+    expect(renderedProps().data[0].x).toEqual([1, 2, 3, 4]);
+  });
+
+  it.each([true, false])("zooms a log facet with shared X = %s", (facetSharedX) => {
+    const viz = buildViz({
+      config: { xAxisType: "log", facetSharedX },
+      dataConfig: {
+        tableName: "readings",
+        dataSources: [timed, { tableName: "readings", role: "facet", columnName: "site" }],
+      },
+    });
+    const data = ["A", "B"].flatMap((site) =>
+      Array.from({ length: 10_000 }, (_, i) => ({ ...point(i + 1), site })),
+    );
+    render(
+      <CartesianRenderer
+        visualization={viz}
+        experimentId="exp-1"
+        defaultTraceType="line"
+        data={data}
+      />,
+    );
+    act(() => renderedProps().onRelayout?.({ "xaxis2.range": [2, 3] }));
+    expect(renderedProps().data.map((s) => s.x.at(-1))).toEqual([
+      facetSharedX ? 1001 : 10_000,
+      1001,
+    ]);
+    act(() => renderedProps().onRelayout?.({ "xaxis2.autorange": true }));
+    expect(renderedProps().data.map((s) => s.x.at(-1))).toEqual([10_000, 10_000]);
+  });
 
   it("reduces and zooms a long date series with an unplaceable leading gap", () => {
     const viz = buildViz({ dataConfig: { tableName: "readings", dataSources: [timed] } });

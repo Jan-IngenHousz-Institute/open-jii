@@ -64,13 +64,42 @@ describe("truncated timed reads", () => {
     expect(truncationOf(data, sources)).toEqual({
       shown: 4,
       total: 8,
-      readingWindow: { from: start, to: start + 60000, readingsOnly: false },
+      readingWindow: { from: start, to: start + 60000 },
     });
     expect(
-      truncationOf({ ...data, columns: [{ name: "time", type_text: "STRING" }] }, sources)
-        ?.readingWindow,
-    ).toEqual({ from: start + 1000, to: start + 2000, readingsOnly: true });
+      truncationOf({ ...data, columns: [{ name: "time", type_text: "STRING" }] }, sources),
+    ).toEqual({
+      shown: 4,
+      total: 8,
+      keptFirst: true,
+      readingWindow: { from: start + 1000, to: start + 2000 },
+    });
   });
+
+  it.each(["BIGINT", "DECIMAL(18,2)", "DOUBLE"])(
+    "counts numeric %s parent times in the same window as readings, ignoring null and NaN",
+    (type_text) => {
+      const first = Date.UTC(2000, 0, 1);
+      const last = Date.UTC(10000, 0, 1) - 1;
+      const data = {
+        columns: [{ name: "time", type_text }],
+        rows: [
+          { ...scalar, time: null },
+          { ...scalar, time: NaN },
+          { ...scalar, time: String(first) },
+          { ...point, time: 250, __openjii_reading_time: first + 1000 },
+          { ...scalar, time: last },
+        ],
+        totalRows: 10,
+        truncated: true,
+      };
+      expect(truncationOf(data, sources.slice(0, 3))).toEqual({
+        shown: 5,
+        total: 10,
+        readingWindow: { from: first, to: last },
+      });
+    },
+  );
 
   it("skips an invalid parent timestamp when deriving the range", () => {
     const rows = [{ ...scalar, time: "invalid" }, point];
@@ -83,7 +112,6 @@ describe("truncated timed reads", () => {
     expect(truncationOf(data, sources)?.readingWindow).toEqual({
       from: 2,
       to: 2,
-      readingsOnly: false,
     });
   });
 
@@ -93,17 +121,19 @@ describe("truncated timed reads", () => {
       shown: 3,
       total: 9,
       missingSeries: ["Second list"],
-      readingWindow: { from: 2, to: 3.125, readingsOnly: true },
+      keptFirst: true,
+      readingWindow: { from: 2, to: 3.125 },
     });
   });
 
-  it("names both lists when scalar rows fill the cap", () => {
+  it("reports that only ordinary rows fit without repeating each missing list", () => {
     const data = { rows: [scalar, scalar, scalar, scalar], totalRows: 6, truncated: true };
     expect(truncationOf(data, sources)).toEqual({
       shown: 4,
       total: 6,
       readingWindow: null,
-      missingSeries: ["burst", "Second list"],
+      keptFirst: true,
+      noReadings: true,
     });
   });
 
@@ -121,7 +151,7 @@ describe("truncated timed reads", () => {
     expect(truncationOf({ ...data, truncated: false }, lists)).toBeUndefined();
     expect(
       truncationOf({ ...data, rows: [point, { __openjii_reading_series: "other" }] }, lists),
-    ).toEqual({ shown: 2, total: 3, readingWindow: { from: 2, to: 2, readingsOnly: false } });
+    ).toEqual({ shown: 2, total: 3, readingWindow: { from: 2, to: 2 } });
   });
 });
 
@@ -206,7 +236,7 @@ describe("useChartData", () => {
     expect(result.current.truncation).toEqual({
       shown: 1,
       total: 45,
-      readingWindow: { from: 1, to: 1, readingsOnly: true },
+      readingWindow: { from: 1, to: 1 },
       missingSeries: ["temp", "second__value"],
     });
   });

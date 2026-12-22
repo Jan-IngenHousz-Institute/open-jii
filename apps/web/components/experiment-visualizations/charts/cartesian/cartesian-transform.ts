@@ -28,7 +28,7 @@ import { GROUP_MARKER_SYMBOLS } from "./marker-symbols";
 import type { ReadingAxis } from "./reading-axis";
 import { readingHover, readingX, resolveReadingAxis } from "./reading-axis";
 import { canUseHorizontalBars, effectiveSeriesAxis, effectiveSeriesTraceType } from "./series-axis";
-import { sitsOnOneSpot } from "./series-reduction";
+import { alignMarker, sitsOnOneSpot } from "./series-reduction";
 
 export interface CartesianTransformOptions {
   defaultTraceType: ExperimentSeriesTraceType;
@@ -135,21 +135,7 @@ export function transformCartesianData(
       config.error_x = { ...config.error_x, array: aligned(config.error_x.array) };
     if (config.error_y)
       config.error_y = { ...config.error_y, array: aligned(config.error_y.array) };
-    const marker = config.marker;
-    if (marker) {
-      config.marker = {
-        ...marker,
-        color: aligned(marker.color),
-        size: aligned(marker.size),
-        opacity: aligned(marker.opacity),
-        symbol: aligned(marker.symbol),
-        line: marker.line && {
-          ...marker.line,
-          color: aligned(marker.line.color),
-          width: aligned(marker.line.width),
-        },
-      };
-    }
+    if (config.marker) config.marker = alignMarker(config.marker, aligned);
     return { rows: placed, config };
   };
   const seriesX = (rows: Record<string, unknown>[], source: ExperimentDataSourceConfig) => {

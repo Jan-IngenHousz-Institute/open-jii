@@ -1,7 +1,6 @@
-export type TimeScale = "date" | "linear" | "mixed";
+import { EPOCH_TIME_BOUNDS } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
-const FIRST_EPOCH_TIME = Date.UTC(2000, 0, 1);
-const LAST_PLOTLY_DATE = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
+export type TimeScale = "date" | "linear" | "mixed";
 
 export function normalizeTimestamp(time: string): string | null {
   const calendar = time.slice(0, 10);
@@ -23,7 +22,7 @@ export function normalizeTimestamp(time: string): string | null {
 }
 
 export function isEpochTime(time: number): boolean {
-  return time >= FIRST_EPOCH_TIME && time <= LAST_PLOTLY_DATE;
+  return time >= EPOCH_TIME_BOUNDS.min && time <= EPOCH_TIME_BOUNDS.max;
 }
 
 /** Strings have already been validated and normalised to UTC. */

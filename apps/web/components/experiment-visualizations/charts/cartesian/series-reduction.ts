@@ -1,5 +1,5 @@
 import type { CartesianSeries } from "@repo/ui/components/charts/cartesian-chart";
-import type { ErrorBarConfig } from "@repo/ui/components/charts/types";
+import type { ErrorBarConfig, MarkerConfig } from "@repo/ui/components/charts/types";
 
 import { countInRange, m4Indices } from "../data/m4";
 
@@ -84,9 +84,8 @@ export function sitsOnOneSpot(x: CartesianSeries["x"], y: CartesianSeries["y"]):
 
 /**
  * Line and area series thinned to what the visible range can show, with every per-point array kept
- * in step. The chart's lines share one bucket budget, so ten lines draw no more than one would. Their
- * markers come from the chart's style, never per point, so only data arrays need thinning, and they
- * are dropped while the lines show more points than markers can mark. Dropping them counts as a
+ * in step. The chart's lines share one bucket budget, so ten lines draw no more than one would.
+ * Markers are dropped while the lines show more points than markers can mark. This counts as a
  * reduction, so the chart still offers its own style back. Stacked areas stay whole: they stack by
  * index, so thinning each on its own would pair the wrong points.
  */
@@ -143,8 +142,10 @@ function pickPoints(series: CartesianSeries, picked: number[]): CartesianSeries 
     ...series,
     x: picked.map((i) => series.x[i]),
     y: picked.map((i) => series.y[i]),
-    text: Array.isArray(series.text) ? pickAligned(series.text, picked, length) : series.text,
-    customdata: series.customdata ? pickAligned(series.customdata, picked, length) : undefined,
+    text: pickAligned(series.text, picked, length),
+    customdata: pickAligned(series.customdata, picked, length),
+    marker:
+      series.marker && alignMarker(series.marker, (value) => pickAligned(value, picked, length)),
     error_x: series.error_x ? pickErrorBar(series.error_x, picked, length) : undefined,
     error_y: series.error_y ? pickErrorBar(series.error_y, picked, length) : undefined,
   };
@@ -155,6 +156,23 @@ function pickErrorBar(bar: ErrorBarConfig, picked: number[], length: number): Er
 }
 
 /** Only a per-point array is thinned; one of another length is a setting, not data. */
-function pickAligned<T>(values: T[], picked: number[], length: number): T[] {
-  return values.length === length ? picked.map((i) => values[i]) : values;
+function pickAligned<T>(values: T, picked: number[], length: number): T {
+  return Array.isArray(values) && values.length === length
+    ? (picked.map((i): unknown => values[i]) as T)
+    : values;
+}
+
+export function alignMarker(marker: MarkerConfig, aligned: <T>(value: T) => T): MarkerConfig {
+  return {
+    ...marker,
+    color: aligned(marker.color),
+    size: aligned(marker.size),
+    opacity: aligned(marker.opacity),
+    symbol: aligned(marker.symbol),
+    line: marker.line && {
+      ...marker.line,
+      color: aligned(marker.line.color),
+      width: aligned(marker.line.width),
+    },
+  };
 }
