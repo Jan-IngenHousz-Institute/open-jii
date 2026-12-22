@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect } from "../fixtures.ts";
 import { dismissCookieBanner, locale } from "../helpers.ts";
+import { CalibrationApi } from "./calibration-api.ts";
 import type { SerialBench } from "./serial-bench.ts";
 
 const PROMPT_TIMEOUT_MS = 30_000;
@@ -93,6 +94,13 @@ export class CalibrationWizardPage {
     await expect(this.page.getByRole("button", { name: "Calibrate" })).toBeVisible({
       timeout: PROMPT_TIMEOUT_MS,
     });
+  }
+
+  /** Opens a sitting from the procedure's page, where the wizard asks each unit which device it is. */
+  async openSitting(procedure: RegExp): Promise<void> {
+    const definitionId = await new CalibrationApi(this.page.request).definitionId(procedure);
+    await this.page.goto(`/${locale}/platform/calibrations/${definitionId}/run`);
+    await dismissCookieBanner(this.page);
   }
 
   /** Opens the wizard from the Calibration tab and picks the procedure. */
