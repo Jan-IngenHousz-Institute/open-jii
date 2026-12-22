@@ -21,10 +21,14 @@ vi.mock("expo-location", () => ({
 
 const permission = (status: string) =>
   vi.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue({ status } as never);
-const seenAt = (latitude: number, longitude: number) =>
+const MINUTE = 60_000;
+/** The phone answers with a position only while it is younger than asked for. */
+const seenAt = (latitude: number, longitude: number, age = 5 * MINUTE) =>
   vi
     .mocked(Location.getLastKnownPositionAsync)
-    .mockResolvedValue({ coords: { latitude, longitude } } as never);
+    .mockImplementation(({ maxAge = Infinity } = {}) =>
+      Promise.resolve((age > maxAge ? null : { coords: { latitude, longitude } }) as never),
+    );
 const settled = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 
 const clockIn = (timeZone: string, offset?: number) => {
@@ -106,6 +110,28 @@ describe("useSunPlace", () => {
 
     expect(result.current.latitude).toBeCloseTo(34, 0);
     expect(result.current.longitude).toBeCloseTo(-118, 0);
+  });
+
+  it("does not take the position from before a flight to a country with the same hour", async () => {
+    permission("granted");
+    clockIn("Africa/Johannesburg", -120);
+    seenAt(52.31, 4.76, 11 * 60 * MINUTE);
+    const { result } = renderHook(() => useSunPlace(true));
+    await settled();
+    expect(result.current.latitude).toBeCloseTo(-26, 0);
+  });
+
+  it("lets go of a position that is no longer recent while the app stays open", async () => {
+    permission("granted");
+    clockIn("Asia/Shanghai", -480);
+    seenAt(43.8, 87.6);
+    const { result } = renderHook(() => useSunPlace(true));
+    await settled();
+    expect(result.current.longitude).toBe(87.6);
+    seenAt(43.8, 87.6, 5 * 60 * MINUTE);
+    act(() => app.front());
+    await settled();
+    expect(result.current.longitude).toBeCloseTo(121.5, 0);
   });
 
   it("lets go of it as well when the clock stays the same, as from Europe to Africa", async () => {

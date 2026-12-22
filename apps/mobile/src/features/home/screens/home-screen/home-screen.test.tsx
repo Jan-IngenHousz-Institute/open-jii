@@ -16,6 +16,7 @@ const phone = vi.hoisted(() => ({
   alert: vi.fn(),
 }));
 
+vi.mock("@tanstack/react-query", () => ({ useIsFetching: () => 0 }));
 vi.mock("expo-router", () => ({
   useIsFocused: () => true,
   useRouter: () => ({ navigate: vi.fn(), push: vi.fn() }),

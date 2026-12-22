@@ -17,6 +17,7 @@ import type {
   MeasurementItem,
   MeasurementPage,
 } from "../services/measurement-list-cache";
+import { readState } from "../utils/read-state";
 
 export type { MeasurementStatus } from "~/shared/db/measurements-storage";
 export type { MeasurementFilter, MeasurementItem } from "../services/measurement-list-cache";
@@ -38,13 +39,18 @@ function toPage<Next>(rows: MeasurementListRow[], next: () => Next): Measurement
 
 const nextOf = <Next>(page: MeasurementPage<Next>) => page.next;
 
-/** Loads the page that failed again, or else everything about the readings. */
+/**
+ * Reads everything about the readings again, and then the page that failed.
+ * Loaded rows missed every settle since the error, so that page alone is not enough.
+ */
 function useRetry(query: { isFetchNextPageError: boolean; fetchNextPage: () => unknown }) {
   const queryClient = useQueryClient();
   const { isFetchNextPageError, fetchNextPage } = query;
   return useCallback(() => {
-    if (isFetchNextPageError) void fetchNextPage();
-    else void queryClient.invalidateQueries({ queryKey: queryKeys.root });
+    void queryClient
+      .invalidateQueries({ queryKey: queryKeys.root }, { throwOnError: true })
+      .then(() => (isFetchNextPageError ? fetchNextPage() : undefined))
+      .catch(() => undefined);
   }, [queryClient, isFetchNextPageError, fetchNextPage]);
 }
 
@@ -87,7 +93,8 @@ export function useAllMeasurements(filter: MeasurementFilter = "all") {
 
   // Every loaded row can upload and leave the list while more wait behind them.
   // An empty list has no end to scroll to, so it goes on by itself.
-  const { fetchNextPage, hasNextPage, isError, isFetching } = listQuery;
+  const { fetchNextPage, hasNextPage, isFetching } = listQuery;
+  const { isLoading, isError } = readState(listQuery);
   const isEmptied = measurements.length === 0 && hasNextPage;
   useEffect(() => {
     if (isEmptied && !isFetching && !isError) void fetchNextPage();
@@ -101,7 +108,7 @@ export function useAllMeasurements(filter: MeasurementFilter = "all") {
 
   return {
     measurements,
-    isLoading: listQuery.isLoading || isEmptied,
+    isLoading: isLoading || isEmptied,
     isError,
     retry: useRetry(listQuery),
     fetchNextPage,
@@ -136,8 +143,7 @@ export function useExperimentMeasurementsOnPhone(experimentId: string) {
 
   return {
     measurements,
-    isLoading: query.isLoading,
-    isError: query.isError,
+    ...readState(query),
     retry: useRetry(query),
     fetchNextPage: query.fetchNextPage,
     hasNextPage: query.hasNextPage,
@@ -145,22 +151,24 @@ export function useExperimentMeasurementsOnPhone(experimentId: string) {
   };
 }
 
+export type ExperimentMeasurementsOnPhone = ReturnType<typeof useExperimentMeasurementsOnPhone>;
+
 // Counts live in their own subscription, separate from the list query, so the
 // components that show them (the toolbar badges) re-render on settle ticks
 // WITHOUT dragging the heavy Recent list + FlashList subtree into every
 // re-render. See OJD-1470.
 export function useMeasurementCounts() {
-  const { data, isError } = useQuery({
+  const query = useQuery({
     queryKey: queryKeys.counts,
     queryFn: countMeasurementsByStatus,
     networkMode: "always",
     refetchOnMount: true,
   });
-  const counts = data ?? EMPTY_COUNTS;
+  const counts = query.data ?? EMPTY_COUNTS;
   return {
     /** Undefined until they are read. The sums below are zero until then. */
-    counts: data,
-    isError,
+    counts: query.data,
+    isError: readState(query).isError,
     syncedCount: counts.successful,
     unsyncedCount: counts.pending + counts.failed,
     totalCount: counts.pending + counts.failed + counts.successful,

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { MeasurementsListEmpty } from "./measurements-list-empty";
 
+vi.mock("@tanstack/react-query", () => ({ useIsFetching: () => 0 }));
 vi.mock("~/shared/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 const UPLOADED = "recentMeasurements:list.emptyHintUnsynced";

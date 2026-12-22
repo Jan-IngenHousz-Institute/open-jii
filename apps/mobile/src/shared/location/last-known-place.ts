@@ -1,6 +1,7 @@
 import * as Location from "expo-location";
 
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+// A flight that changes the picture takes longer than this from the last position before it.
+const MAX_AGE_MS = 2 * 60 * 60 * 1000;
 
 /**
  * Where this phone was last seen, for things that are only drawn on the phone.

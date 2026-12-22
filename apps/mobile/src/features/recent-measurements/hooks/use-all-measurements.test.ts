@@ -386,13 +386,17 @@ describe("useAllMeasurements", () => {
       await waitFor(() => expect(result.current.isError).toBe(true));
 
       mockGetByStatus.mockResolvedValue([row("p", "pending", "2026-01-01T10:00:00Z", "E")]);
+      const seen: boolean[] = [];
+      const stop = queryClient.getQueryCache().subscribe(() => seen.push(result.current.isError));
       act(() => result.current.retry());
 
       await waitFor(() => expect(result.current.isError).toBe(false));
+      stop();
+      expect(seen).not.toContain(false);
       expect(result.current.measurements).toHaveLength(1);
     });
 
-    it("of a later page keeps what is loaded, and the retry asks for that page again", async () => {
+    it("of a later page keeps what is loaded, and the retry reads those again and that page", async () => {
       const page = Array.from({ length: 50 }, (_, i) =>
         row(`a${i}`, "pending", `2026-01-01T10:00:${String(59 - i).padStart(2, "0")}Z`, "E"),
       );
@@ -405,10 +409,14 @@ describe("useAllMeasurements", () => {
       await waitFor(() => expect(result.current.isError).toBe(true));
       expect(result.current.measurements).toHaveLength(50);
 
-      mockGetByStatus.mockResolvedValueOnce([row("b", "pending", "2026-01-01T09:00:00Z", "E")]);
+      const failedSince = { ...page[0], status: "failed" as const };
+      mockGetByStatus
+        .mockResolvedValueOnce([failedSince, ...page.slice(1)])
+        .mockResolvedValueOnce([row("b", "pending", "2026-01-01T09:00:00Z", "E")]);
       act(() => result.current.retry());
 
       await waitFor(() => expect(result.current.measurements).toHaveLength(51));
+      expect(result.current.measurements[0].status).toBe("failed");
       expect(result.current.isError).toBe(false);
     });
 

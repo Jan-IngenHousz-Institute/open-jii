@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { queryKeys } from "~/features/recent-measurements/services/measurement-list-cache";
+import { readState } from "~/features/recent-measurements/utils/read-state";
 import { getMeasurementsOfDay } from "~/shared/db/measurements-storage";
 
 /** From midnight to midnight where the phone is now. */
@@ -31,8 +32,7 @@ export function useReadingsToday(now: Date) {
   }, [queryClient]);
   return {
     readings: query.data ?? [],
-    isLoading: query.isLoading,
-    isError: query.isError,
+    ...readState(query),
     retry,
   };
 }

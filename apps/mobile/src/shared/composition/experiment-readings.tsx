@@ -10,8 +10,10 @@ import {
   ReadingArrival,
   useReadingArrival,
 } from "~/features/recent-measurements/components/reading-arrival";
-import type { MeasurementItem } from "~/features/recent-measurements/hooks/use-all-measurements";
-import { useExperimentMeasurementsOnPhone } from "~/features/recent-measurements/hooks/use-all-measurements";
+import type {
+  ExperimentMeasurementsOnPhone,
+  MeasurementItem,
+} from "~/features/recent-measurements/hooks/use-all-measurements";
 import { useMeasurementDetail } from "~/features/recent-measurements/hooks/use-measurement-detail";
 import { useSaveMeasurementComment } from "~/features/recent-measurements/hooks/use-save-measurement-comment";
 import type { MeasurementDaySection } from "~/features/recent-measurements/utils/group-measurements-by-day";
@@ -22,12 +24,16 @@ import { luxonLocale } from "~/shared/i18n/luxon-locale";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { Text } from "~/shared/ui/text";
 
-/** The readings of one experiment that this phone still holds, with their state. */
+/**
+ * The readings of one experiment that this phone still holds, with their state.
+ * They come from the page, which decides by them whether to show this at all: a
+ * second read in here could change that answer and take this away again.
+ */
 export function ExperimentReadings({
-  experimentId,
+  readings,
   experimentName,
 }: {
-  experimentId: string;
+  readings: ExperimentMeasurementsOnPhone;
   experimentName: string;
 }) {
   const colors = useThemeColors();
@@ -40,7 +46,7 @@ export function ExperimentReadings({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useExperimentMeasurementsOnPhone(experimentId);
+  } = readings;
   const detail = useMeasurementDetail();
   const saveComment = useSaveMeasurementComment();
   const locale = luxonLocale(i18n.language);
@@ -98,7 +104,7 @@ export function ExperimentReadings({
         getItemType={(item) => ("kind" in item ? "day" : "reading")}
         renderItem={renderItem}
         onEndReached={() => {
-          if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+          if (hasNextPage && !isFetchingNextPage && !isError) void fetchNextPage();
         }}
         ListEmptyComponent={
           isError ? null : (
