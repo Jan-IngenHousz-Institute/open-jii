@@ -315,9 +315,14 @@ describe("CreateExternalCalibrationRunUseCase", () => {
       assertSuccess(await submitAsRequester(blocks, sittingId));
 
       expect(await calibrationNotifications(testApp, audience)).toEqual(
-        heardBy(audience, ["owner", "manager"], (recipientId) =>
-          expect.objectContaining({ type: "calibration_run_awaiting_approval", recipientId }),
-        ),
+        heardBy(audience, ["owner", "manager"], (recipientId) => ({
+          type: "calibration_run_awaiting_approval",
+          recipientId,
+          actorId: audience.requester,
+          resourceType: "device",
+          resourceId: audience.deviceId,
+          params: { deviceName: "Test device", definitionName: "PAR sweep" },
+        })),
       );
       expect(await calibrationDeliveries(testApp, audience)).toEqual(
         heardBy(audience, ["owner", "manager"], () => ({
