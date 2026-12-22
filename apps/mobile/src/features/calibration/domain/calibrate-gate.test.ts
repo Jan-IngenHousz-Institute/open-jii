@@ -36,6 +36,7 @@ function gate(patch: Partial<CalibrateGateInput> = {}) {
     isOnline: true,
     calibratesOverTransport: true,
     canManage: true,
+    isCalibrationOn: true,
     ...patch,
   });
 }
@@ -70,6 +71,21 @@ describe("calibrateGate", () => {
       device: null,
     };
     expect(gate({ registration })).toEqual({ kind: "ambiguous" });
+  });
+
+  it("says nothing of calibration to an account a calibration route refused, whatever else holds", () => {
+    expect(gate({ isCalibrationOn: false })).toEqual({ kind: "hidden" });
+    expect(gate({ isCalibrationOn: false, isOnline: false })).toEqual({ kind: "hidden" });
+    expect(gate({ isCalibrationOn: false, calibratesOverTransport: false })).toEqual({
+      kind: "hidden",
+    });
+  });
+
+  it("says nothing until a calibration route has answered", () => {
+    expect(gate({ isCalibrationOn: undefined })).toEqual({ kind: "checkingAccess" });
+    expect(gate({ isCalibrationOn: undefined, isOnline: false })).toEqual({
+      kind: "checkingAccess",
+    });
   });
 
   it("offers nothing for a sensor that is not registered, or a device that is not a sensor", () => {

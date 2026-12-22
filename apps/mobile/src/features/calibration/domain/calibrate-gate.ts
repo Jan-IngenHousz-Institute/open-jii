@@ -25,18 +25,33 @@ export interface CalibrateGateInput {
   calibratesOverTransport: boolean;
   /** The caller's Can edit on the device, unknown until the device's detail has answered. */
   canManage: boolean | undefined;
+  /**
+   * Whether a calibration route answered for this account, the phone's only sign that calibration
+   * is switched on for it; unknown until one has.
+   */
+  isCalibrationOn: boolean | undefined;
 }
 
-/** Offline the phone cannot tell whether a sensor is registered, so any sensor says why it waits. */
+/**
+ * An account calibration is not switched on for never hears of it. Offline the phone cannot tell
+ * whether a sensor is registered, so any sensor says why it waits.
+ */
 export function calibrateGate({
   isSensor,
   registration,
   isOnline,
   calibratesOverTransport,
   canManage,
+  isCalibrationOn,
 }: CalibrateGateInput): CalibrateGate {
-  if (!isSensor || !calibratesOverTransport) {
-    return isSensor ? { kind: "simulated" } : { kind: "hidden" };
+  if (!isSensor || isCalibrationOn === false) {
+    return { kind: "hidden" };
+  }
+  if (isCalibrationOn === undefined) {
+    return { kind: "checkingAccess" };
+  }
+  if (!calibratesOverTransport) {
+    return { kind: "simulated" };
   }
   if (!isOnline) {
     return { kind: "offline" };

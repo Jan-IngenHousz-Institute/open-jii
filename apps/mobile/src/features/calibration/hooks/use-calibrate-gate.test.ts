@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import { QueryClient, QueryClientProvider, skipToken } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import React from "react";
@@ -12,6 +13,7 @@ import { useCalibrateGate } from "./use-calibrate-gate";
 
 const mocks = vi.hoisted(() => ({
   detail: vi.fn<(input: { deviceId: string }) => Promise<unknown>>(),
+  probe: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(),
   online: { current: true },
 }));
 
@@ -26,6 +28,16 @@ vi.mock("~/shared/api/orpc", () => ({
           ...options,
           queryKey: ["getIotDevice", input === skipToken ? "skip" : input],
           queryFn: input === skipToken ? skipToken : () => mocks.detail(input),
+        }),
+      },
+      listCalibrationDefinitions: {
+        queryOptions: ({
+          input,
+          ...options
+        }: { input: Record<string, unknown> | typeof skipToken } & Record<string, unknown>) => ({
+          ...options,
+          queryKey: ["listCalibrationDefinitions", input === skipToken ? "skip" : input],
+          queryFn: input === skipToken ? skipToken : () => mocks.probe(input),
         }),
       },
     },
@@ -70,6 +82,14 @@ function renderGate() {
   return renderHook(() => useCalibrateGate(USB_MINIPAR, IDENTITY, REGISTERED), { wrapper });
 }
 
+// As the OpenAPI link decodes the calibration flag's refusal: a 403 with no reason code.
+function switchedOff() {
+  return Object.assign(
+    new ORPCError("FORBIDDEN", { message: "Calibration is currently disabled" }),
+    { status: 403 },
+  );
+}
+
 function detailWith(canManage: boolean) {
   return {
     ...SENSOR,
@@ -86,6 +106,8 @@ function detailWith(canManage: boolean) {
 
 beforeEach(() => {
   mocks.detail.mockReset();
+  mocks.probe.mockReset();
+  mocks.probe.mockResolvedValue([]);
   mocks.online.current = true;
 });
 
@@ -97,6 +119,32 @@ describe("useCalibrateGate", () => {
     expect(result.current).toEqual({ kind: "checkingAccess" });
     await waitFor(() => expect(result.current).toEqual({ kind: "open", device: SENSOR }));
     expect(mocks.detail).toHaveBeenCalledWith({ deviceId: SENSOR.id });
+    expect(mocks.probe).toHaveBeenCalledWith({ family: "minipar", released: "true" });
+  });
+
+  it("waits for a calibration route to answer before it opens Calibrate", async () => {
+    mocks.detail.mockResolvedValue(detailWith(true));
+    let answer: (value: unknown) => void = () => undefined;
+    mocks.probe.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const { result } = renderGate();
+
+    await waitFor(() => expect(mocks.detail).toHaveBeenCalled());
+    expect(result.current).toEqual({ kind: "checkingAccess" });
+
+    answer([]);
+    await waitFor(() => expect(result.current).toEqual({ kind: "open", device: SENSOR }));
+  });
+
+  it("never shows Calibrate to an account the calibration flag leaves out", async () => {
+    mocks.detail.mockResolvedValue(detailWith(true));
+    mocks.probe.mockRejectedValue(switchedOff());
+    const { result } = renderGate();
+
+    await waitFor(() => expect(result.current).toEqual({ kind: "hidden" }));
   });
 
   it("says who can give Can edit to an operator who only has Can view", async () => {
@@ -106,11 +154,23 @@ describe("useCalibrateGate", () => {
     await waitFor(() => expect(result.current).toEqual({ kind: "noEditAccess" }));
   });
 
-  it("asks nothing offline, and explains that before any run starts", () => {
+  it("asks nothing offline, and says nothing before calibration has answered once", () => {
     mocks.online.current = false;
     const { result } = renderGate();
 
-    expect(result.current).toEqual({ kind: "offline" });
+    expect(result.current).toEqual({ kind: "checkingAccess" });
     expect(mocks.detail).not.toHaveBeenCalled();
+    expect(mocks.probe).not.toHaveBeenCalled();
+  });
+
+  it("explains offline before any run starts once calibration has answered", async () => {
+    mocks.detail.mockResolvedValue(detailWith(true));
+    const view = renderGate();
+    await waitFor(() => expect(view.result.current).toEqual({ kind: "open", device: SENSOR }));
+
+    mocks.online.current = false;
+    view.rerender();
+
+    expect(view.result.current).toEqual({ kind: "offline" });
   });
 });
