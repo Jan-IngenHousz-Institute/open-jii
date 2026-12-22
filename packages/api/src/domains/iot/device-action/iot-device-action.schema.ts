@@ -78,6 +78,10 @@ export const zFlashAction = zDeviceActionRecord.extend({
 export const zCredentialsWritten = z.object({
   thingName: z.string(),
   experimentId: z.string().guid().describe("The experiment the image points the unit at"),
+  certificateId: z
+    .string()
+    .nullable()
+    .describe("The device's certificate when the write started; null when it held none"),
 });
 
 export const zCredentialsAction = zDeviceActionRecord.extend({
