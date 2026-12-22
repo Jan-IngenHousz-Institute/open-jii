@@ -627,6 +627,7 @@ async function answerThreePoints() {
 // that while CI runs every package's suite at once.
 describe("CalibrationWizard", { timeout: 20_000 }, () => {
   beforeEach(() => {
+    switchedOn.families = ["ambit"];
     server.mount(contract.iot.listCalibrationDefinitions, {
       body: [createCalibrationDefinitionSummary({ id: DEFINITION_ID, family: "minipar" })],
     });
@@ -1590,6 +1591,28 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       await screen.findByRole("button", { name: "iot.calibration.review.approve" });
 
       expect(createSpy.body).not.toHaveProperty("sittingId");
+    });
+
+    it("prepares nothing on the device's own page: no release, no group, no flash", async () => {
+      switchedOn.families = ["ambit", "minipar"];
+      attachMiniPar([420, 150, 8.33], "a4cf12aa93b0", "1.3.0");
+      const releases = server.mount(contract.iot.listIotFirmwareReleases, {
+        body: { releases: [createFirmwareRelease({ version: "v1.4.0" })] },
+      });
+      const groups = server.mount(contract.iot.listIotDeviceGroups, { body: [] });
+      renderWizard();
+
+      await userEvent.click(await screen.findByRole("radio"));
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      await screen.findByText("iot.calibration.connect.connected");
+
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+      expect(screen.queryByText("iot.calibration.sitting.prepare.flashTitle")).toBeNull();
+      expect(
+        screen.queryByRole("combobox", { name: "iot.calibration.sitting.prepare.groupLabel" }),
+      ).toBeNull();
+      expect(releases.called).toBe(false);
+      expect(groups.called).toBe(false);
     });
 
     // Registered before the platform read a MiniPAR's MAC, so the MAC is held against nothing.
@@ -3886,7 +3909,6 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       afterEach(() => {
         vi.mocked(useSession).mockReturnValue(createUseSessionResult());
-        switchedOn.families = ["ambit"];
         flashes.calls = [];
         flashes.script = undefined;
       });
