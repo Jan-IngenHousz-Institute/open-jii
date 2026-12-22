@@ -248,9 +248,16 @@ describe("bench instrument registry", () => {
       sent: string[];
     }
 
-    /** One physical port: every reopen is recorded with what was written while it was open. */
-    function reopenablePort(answer: (payload: string, settings: SerialPortSettings) => string) {
+    /**
+     * One physical port: every reopen is recorded with what was written while it was open. With a
+     * line gap, each line of a reply arrives that long after the one before it.
+     */
+    function reopenablePort(
+      answer: (payload: string, settings: SerialPortSettings) => string,
+      lineGapMs = 0,
+    ) {
       const openings: Opening[] = [];
+      const isLineByLine = lineGapMs > 0;
 
       function open(settings: SerialPortSettings): IReopenableTransportAdapter {
         const opening: Opening = { settings, sent: [] };
@@ -262,7 +269,10 @@ describe("bench instrument registry", () => {
           send: (data) => {
             opening.sent.push(data);
             const reply = answer(data, settings);
-            setTimeout(() => receive?.(reply), 0);
+            const chunks = isLineByLine ? reply.split(/(?<=\n)/) : [reply];
+            chunks.forEach((chunk, index) => {
+              setTimeout(() => receive?.(chunk), index * lineGapMs);
+            });
             return Promise.resolve();
           },
           onDataReceived: (callback) => {
@@ -389,23 +399,36 @@ describe("bench instrument registry", () => {
         };
       }
 
-      it("answers the dialog's question with the identity at the first send, after the refused leftover", async () => {
-        const port = reopenablePort(holdingStrayByte());
+      // The refusal opens the quiet window, so an identity line that follows it inside the window
+      // has to be waited for.
+      const ARRIVALS: [string, number][] = [
+        ["with the refusal", 0],
+        ["50 ms after the refusal", 50],
+      ];
 
-        const lines = await askPort(port.transport, "*IDN?", "crlf");
+      it.each(ARRIVALS)(
+        "answers the dialog's question with the identity at the first send, arriving %s",
+        async (_arrival, lineGapMs) => {
+          const port = reopenablePort(holdingStrayByte(), lineGapMs);
 
-        expect(lines).toEqual([UNDEFINED_HEADER, RIGOL_IDENTITY]);
-        expect(port.openings[0].sent).toEqual(["\r\n*IDN?\r\n"]);
-      });
+          const lines = await askPort(port.transport, "*IDN?", "crlf");
 
-      it("identifies the declared instrument at its first identity command", async () => {
-        const port = reopenablePort(holdingStrayByte());
+          expect(lines).toEqual([UNDEFINED_HEADER, RIGOL_IDENTITY]);
+          expect(port.openings[0].sent).toEqual(["\r\n*IDN?\r\n"]);
+        },
+      );
 
-        const result = await identifyDeclaredInstrument(port.transport, [LAMP]);
+      it.each(ARRIVALS)(
+        "identifies the declared instrument at its first identity command, its identity arriving %s",
+        async (_arrival, lineGapMs) => {
+          const port = reopenablePort(holdingStrayByte(), lineGapMs);
 
-        expect(identifiedDeclared(result).reply).toBe(RIGOL_IDENTITY);
-        expect(port.openings.flatMap(({ sent }) => sent)).toEqual(["\r\n*IDN?\r\n"]);
-      });
+          const result = await identifyDeclaredInstrument(port.transport, [LAMP]);
+
+          expect(identifiedDeclared(result).reply).toBe(RIGOL_IDENTITY);
+          expect(port.openings.flatMap(({ sent }) => sent)).toEqual(["\r\n*IDN?\r\n"]);
+        },
+      );
     });
   });
 });
