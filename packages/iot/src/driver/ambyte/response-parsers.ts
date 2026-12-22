@@ -112,10 +112,10 @@ export function readIdentityReply(reply: AmbyteConsoleReply): AmbyteIdentity {
 /** `RTC set; RTC: <UTC> (<epoch>)`: the set, then the unit's own readback. */
 export function readRtcSetReply(reply: AmbyteConsoleReply): AmbyteClockReading {
   const text = reply.unitLines.join("\n");
+  if (!text.includes(RTC_SET_CONFIRMATION)) throw new AmbyteRefusal("rtc set", "failed", text);
+
   const reading = RTC_READING.exec(text);
-  if (!text.includes(RTC_SET_CONFIRMATION) || !reading) {
-    throw new AmbyteRefusal("rtc set", "failed", text);
-  }
+  if (!reading) throw new AmbyteTransportError(`rtc set confirmation not understood: ${text}`);
 
   const [, utc = "", epoch = ""] = reading;
   return { epochSeconds: Number.parseInt(epoch, 10), utc };
