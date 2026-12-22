@@ -14,7 +14,7 @@ import { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { zWhoAmIOutput } from "@repo/api/domains/user/user.tools.schema";
-import { mcpIssuer, mcpResource, MCP_SCOPES, oauthLoginPage } from "@repo/auth/mcp";
+import { mcpIssuer, mcpResource, MCP_SCOPES, oauthLoginPage, oauthScopes } from "@repo/auth/mcp";
 import type * as AuthServer from "@repo/auth/server";
 import {
   and,
@@ -629,7 +629,7 @@ describe("OAuth authorization server", () => {
     expect(accessClaims.exp - accessClaims.iat).toBe(900);
   });
 
-  it("uses default scopes for a metadata client and refuses requests for write access", async () => {
+  it("uses default scopes for a metadata client and refuses an incomplete request for changes", async () => {
     const { cookie } = await signIn();
     const metadataOrigin = "https://8.8.8.8";
     const clientId = `${metadataOrigin}/oauth/client.json`;
@@ -675,12 +675,7 @@ describe("OAuth authorization server", () => {
       tokenEndpointAuthMethod: "none",
       userId: null,
     });
-    expect(client.scopes?.slice().sort()).toEqual([
-      "offline_access",
-      "openid",
-      "openjii:read",
-      "profile",
-    ]);
+    expect(client.scopes?.slice().sort()).toEqual(oauthScopes.toSorted());
   });
 
   it("removes a closed account's app approvals, stored tokens and unused codes", async () => {

@@ -12,6 +12,7 @@ describe("oauthAddresses", () => {
     expect(oauthAddresses(apiUrl, webUrl)).toEqual({
       issuer: "https://api.openjii.org/api/v1/auth",
       resource: "https://api.openjii.org/mcp",
+      localApp: "https://api.openjii.org/.well-known/oauth-local-app.json",
       loginPage: "https://openjii.org/login",
       consentPage: "https://openjii.org/oauth/consent",
     });
@@ -21,6 +22,7 @@ describe("oauthAddresses", () => {
     expect(oauthAddresses(undefined, undefined)).toEqual({
       issuer: "http://localhost:3020/api/v1/auth",
       resource: "http://localhost:3020/mcp",
+      localApp: "http://localhost:3020/.well-known/oauth-local-app.json",
       loginPage: "http://localhost:3000/login",
       consentPage: "http://localhost:3000/oauth/consent",
     });

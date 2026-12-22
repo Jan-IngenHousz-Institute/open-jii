@@ -30,6 +30,7 @@ export function oauthAddresses(apiUrl = "http://localhost:3020", webUrl = "http:
   return {
     issuer: `${apiOrigin}${sharedAuthOptions.basePath}`,
     resource: `${apiOrigin}/mcp`,
+    localApp: `${apiOrigin}/.well-known/oauth-local-app.json`,
     loginPage: `${webOrigin}/login`,
     consentPage: `${webOrigin}/oauth/consent`,
   };
@@ -40,6 +41,20 @@ const addresses = oauthAddresses(process.env.NEXT_PUBLIC_API_URL, process.env.NE
 export const mcpResource = addresses.resource;
 
 export const mcpIssuer = addresses.issuer;
+
+// Metadata for apps on the user's computer that support a metadata URL but publish none.
+// The provider ignores the port of a local callback, so an app only has to match a path.
+export const localAppMetadata = {
+  client_id: addresses.localApp,
+  client_name: "AI app on your computer",
+  application_type: "native",
+  token_endpoint_auth_method: "none",
+  grant_types: ["authorization_code", "refresh_token"],
+  response_types: ["code"],
+  redirect_uris: ["http://127.0.0.1", "http://localhost"].flatMap((origin) =>
+    ["/", "/callback", "/oauth/callback", "/mcp/oauth/callback"].map((path) => `${origin}${path}`),
+  ),
+};
 
 export const oauthLoginPage = addresses.loginPage;
 

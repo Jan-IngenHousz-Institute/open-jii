@@ -9,6 +9,7 @@ import {
   validApiScopes,
   withoutWrites,
   defaultOAuthScopes,
+  localAppMetadata,
   MCP_SCOPES,
   oauthSupportedPrompts,
 } from "./mcp.ts";
@@ -48,6 +49,26 @@ function unsupportedParameter(request: AuthorizationRequest) {
   }
 }
 
+// Every app that uses openJII's own metadata has the same client ID, so a stored approval
+// may belong to another app. Ask the user each time.
+export function withSharedAppConsent(parameters: object) {
+  if (!("client_id" in parameters) || parameters.client_id !== localAppMetadata.client_id) {
+    return parameters;
+  }
+  const prompts =
+    "prompt" in parameters && typeof parameters.prompt === "string"
+      ? parameters.prompt.split(/\s+/).filter(Boolean)
+      : [];
+  if (prompts.includes("none")) {
+    throw new APIError("BAD_REQUEST", {
+      error: "consent_required",
+      error_description: "This app needs the user's approval each time it connects.",
+    });
+  }
+  if (prompts.includes("consent")) return parameters;
+  return { ...parameters, prompt: [...prompts, "consent"].join(" ") };
+}
+
 export function oauthAuthorizationScopes() {
   return {
     id: "openjii-oauth-authorization-scopes",
@@ -56,7 +77,7 @@ export function oauthAuthorizationScopes() {
         {
           matcher: (ctx) => ctx.path === "/oauth2/authorize",
           handler: createAuthMiddleware(async (ctx) => {
-            const params = authorizationParameters(ctx);
+            const requested = authorizationParameters(ctx);
             const error = unsupportedParameter(ctx);
             if (error) {
               throw new APIError("BAD_REQUEST", {
@@ -64,9 +85,18 @@ export function oauthAuthorizationScopes() {
                 error_description: error,
               });
             }
-            const defaults = defaultScopeContext(ctx);
+            const params = withSharedAppConsent(requested);
+            const defaults = defaultScopeContext({
+              method: ctx.method,
+              query: params,
+              body: params,
+            });
             if (defaults) return { context: defaults };
-            if (!("scope" in params) || typeof params.scope !== "string") return;
+            const unchangedScope =
+              params === requested
+                ? undefined
+                : { context: ctx.method === "POST" ? { body: params } : { query: params } };
+            if (!("scope" in params) || typeof params.scope !== "string") return unchangedScope;
             const scopes = params.scope.split(/\s+/);
 
             const withScope = (scope: string) => {
@@ -77,7 +107,7 @@ export function oauthAuthorizationScopes() {
             };
             // Let the provider validate the redirect URI before it reports invalid_scope.
             if (!validApiScopes(scopes)) return withScope("openjii:invalid_api_scope");
-            if (!scopes.includes(MCP_SCOPES.write)) return;
+            if (!scopes.includes(MCP_SCOPES.write)) return unchangedScope;
             const readOnly = withoutWrites(scopes).join(" ");
             if (!agentWritesEnabled) return withScope(readOnly);
             if (
@@ -85,7 +115,7 @@ export function oauthAuthorizationScopes() {
               typeof params.prompt === "string" &&
               params.prompt.split(" ").includes("consent")
             )
-              return;
+              return unchangedScope;
             if (!("client_id" in params) || typeof params.client_id !== "string") return;
             const session = await getSessionFromCtx(ctx);
             if (!session) return;

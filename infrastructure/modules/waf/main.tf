@@ -16,24 +16,6 @@ locals {
   # to pair each method with its own paths, so read_rate_limit.path_regex must name no write route.
   read_methods_regex = "^(?:GET|POST)$"
   mcp_rate_header    = "authorization"
-
-  # Insert a block directly after the common rule set, preserving all other rule ordering.
-  oauth_guard    = var.oauth_loopback_api_domain == null ? [] : [1]
-  priority_shift = length(local.oauth_guard)
-
-  # AWS labels the whole query. Match all five patterns against the raw string so an
-  # extra argument cannot share the exception. The first four account for exactly six
-  # fields before scope. State can precede the PKCE fields or follow the callback.
-  # Each pattern fits WAF's 200-character limit. OAuth still validates client metadata,
-  # registered redirects, PKCE and consent.
-  loopback_port = "(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])"
-  oauth_query_patterns = var.oauth_loopback_api_domain == null ? [] : [
-    "^response_type=code&client_id=https%3A%2F%2F(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}(?:%2F[.a-zA-Z0-9_-]+)+&",
-    "&state=[a-zA-Z0-9_-]+&",
-    "&code_challenge=[a-zA-Z0-9_-]{43}&code_challenge_method=S256&",
-    "&redirect_uri=http%3A%2F%2F(?:127\\.0\\.0\\.1|localhost)%3A${local.loopback_port}%2Fcallback&",
-    "^(?:[^&]+&){6}scope=[a-zA-Z0-9_-]+(?:(?:\\+|%3A)[a-zA-Z0-9_-]+)*(?:&prompt=consent)?&resource=https%3A%2F%2F${replace(var.oauth_loopback_api_domain, ".", "\\.")}%2Fmcp\\z",
-  ]
 }
 
 # Web Application Firewall (WAF) v2 for comprehensive application-layer protection
@@ -68,6 +50,10 @@ resource "aws_wafv2_web_acl" "main" {
   }
 
   lifecycle {
+    precondition {
+      condition     = !var.allow_agents || contains(["backend", "opennext"], var.service_name)
+      error_message = "Agent routes are defined only on the backend and OpenNext ACLs."
+    }
     precondition {
       condition     = !var.enable_mcp_rate_limit || contains(var.protected_request_headers, local.mcp_rate_header)
       error_message = "The MCP rate limit requires data protection for the authorization header."
@@ -148,11 +134,11 @@ resource "aws_wafv2_web_acl" "main" {
           }
         }
 
-        # BlockMetadataQuery restores this block for every other request before any allow.
+        # Matching label rules immediately restore the blocks outside the agent paths.
         dynamic "rule_action_override" {
-          for_each = local.oauth_guard
+          for_each = local.agent_guards
           content {
-            name = "EC2MetaDataSSRF_QUERYARGUMENTS"
+            name = rule_action_override.value.managed
             action_to_use {
               count {}
             }
@@ -229,12 +215,10 @@ resource "aws_wafv2_web_acl" "main" {
     }
   }
 
-  # Only the backend API accepts a desktop client's loopback redirect. Matching requests
-  # still run through the rest of the ACL and the OAuth provider.
   dynamic "rule" {
-    for_each = local.oauth_guard
+    for_each = var.allow_agents ? [1] : []
     content {
-      name     = "BlockMetadataQuery"
+      name     = "BlockMetadataAddress"
       priority = 2
 
       action {
@@ -244,55 +228,62 @@ resource "aws_wafv2_web_acl" "main" {
       statement {
         and_statement {
           statement {
-            label_match_statement {
-              scope = "LABEL"
-              key   = "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_QueryArguments"
+            or_statement {
+              statement {
+                label_match_statement {
+                  scope = "LABEL"
+                  key   = "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_QueryArguments"
+                }
+              }
+              statement {
+                label_match_statement {
+                  scope = "LABEL"
+                  key   = "awswaf:managed:aws:core-rule-set:EC2MetaDataSSRF_Body"
+                }
+              }
             }
           }
           statement {
-            not_statement {
+            or_statement {
               statement {
-                and_statement {
-                  statement {
-                    byte_match_statement {
-                      search_string         = "GET"
-                      positional_constraint = "EXACTLY"
-                      field_to_match {
-                        method {}
-                      }
-                      text_transformation {
-                        priority = 0
-                        type     = "NONE"
-                      }
+                regex_match_statement {
+                  regex_string = local.metadata_address
+                  field_to_match {
+                    query_string {}
+                  }
+                  text_transformation {
+                    priority = 0
+                    type     = "URL_DECODE"
+                  }
+                  text_transformation {
+                    priority = 1
+                    type     = "URL_DECODE"
+                  }
+                  text_transformation {
+                    priority = 2
+                    type     = "LOWERCASE"
+                  }
+                }
+              }
+              statement {
+                regex_match_statement {
+                  regex_string = local.metadata_address
+                  field_to_match {
+                    body {
+                      oversize_handling = "CONTINUE"
                     }
                   }
-                  statement {
-                    byte_match_statement {
-                      search_string         = "/api/v1/auth/oauth2/authorize"
-                      positional_constraint = "EXACTLY"
-                      field_to_match {
-                        uri_path {}
-                      }
-                      text_transformation {
-                        priority = 0
-                        type     = "NONE"
-                      }
-                    }
+                  text_transformation {
+                    priority = 0
+                    type     = "URL_DECODE"
                   }
-                  dynamic "statement" {
-                    for_each = local.oauth_query_patterns
-                    content {
-                      regex_match_statement {
-                        regex_string = statement.value
-                        field_to_match {
-                          query_string {}
-                        }
-                        text_transformation {
-                          priority = 0
-                          type     = "NONE"
-                        }
-                      }
-                    }
+                  text_transformation {
+                    priority = 1
+                    type     = "URL_DECODE"
+                  }
+                  text_transformation {
+                    priority = 2
+                    type     = "LOWERCASE"
                   }
                 }
               }
@@ -303,7 +294,53 @@ resource "aws_wafv2_web_acl" "main" {
 
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name                = "BlockMetadataQueryMetric"
+        metric_name                = "BlockMetadataAddressMetric"
+        sampled_requests_enabled   = false
+      }
+    }
+  }
+
+  dynamic "rule" {
+    for_each = local.agent_guards
+    iterator = guard
+    content {
+      name     = guard.key
+      priority = guard.value.priority
+
+      action {
+        block {}
+      }
+
+      statement {
+        and_statement {
+          statement {
+            label_match_statement {
+              scope = "LABEL"
+              key   = "awswaf:managed:aws:core-rule-set:${guard.value.label}"
+            }
+          }
+          statement {
+            not_statement {
+              statement {
+                regex_match_statement {
+                  regex_string = guard.value.paths
+                  field_to_match {
+                    uri_path {}
+                  }
+                  text_transformation {
+                    priority = 0
+                    type     = "NONE"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "${guard.key}Metric"
         sampled_requests_enabled   = false
       }
     }

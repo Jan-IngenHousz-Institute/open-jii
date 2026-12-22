@@ -69,6 +69,32 @@ Name the server `openjii`. Choose **Global → Copilot Global** to use it across
 your workspaces. Review the [server trust request](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
 and follow the sign-in prompt.
 
+### Another app
+
+Add `https://api.openjii.org/mcp` as an HTTP server. An app that publishes its
+own client metadata document needs nothing else.
+
+Some apps ask you for a client metadata URL. If the app runs on your computer,
+use this one.
+
+```text
+https://api.openjii.org/.well-known/oauth-local-app.json
+```
+
+The setting is `oauth.clientMetadataUrl` in OpenClaw,
+`authentication.client_metadata_url` in OpenHands, `client_metadata_url` in the
+MCP Python SDK that LangChain uses and `clientMetadataUrl` in the JavaScript SDK.
+The app must return to `localhost` or `127.0.0.1` on any port, with the path `/`,
+`/callback`, `/oauth/callback` or `/mcp/oauth/callback`. The approval page names
+it **AI app on your computer**, so approve only a connection you just started.
+
+All apps that use this URL share one **AI app on your computer** entry in
+openJII. Each app asks for your approval when it signs in, and your latest choice
+applies to all of them. If you change the permissions or disconnect, the other
+apps have to sign in again.
+
+An app that supports only dynamic client registration can't connect.
+
 ## Approve basic reads
 
 Sign in to openJII in your browser. Check the account, app and return address.
@@ -76,9 +102,32 @@ For basic access, leave **Allow API reads** and **Allow API changes** unchecked
 if they appear. If the details match what you expect, select **Approve** and
 return to your app. Otherwise, select **Decline**.
 
-Extra API permissions appear only when the app is registered for them and
-requests them. You choose whether to grant them. The site must also enable
-changes before an app can make them.
+Extra API permissions appear only when the app requests them. You choose whether
+to grant them. The site must also enable changes before an app can make them.
+
+## Let the app make changes
+
+If you connected the app before and left **Allow API changes** unchecked,
+[disconnect it](#disconnect) first. openJII remembers that choice, and some apps
+can't bring the question back without a new connection.
+
+Connect again and ask for all four permissions. In Codex, run this command.
+
+```bash
+codex mcp login openjii --oauth-client-registration cimd --scopes openjii:read,openjii:api:read,openjii:write,openjii:api:write
+```
+
+Claude Code asks for every permission the site offers, so run
+`claude mcp login openjii` again. If you limited its `oauth.scopes` setting
+earlier, remove that limit first. On the openJII approval page, select
+**Allow API reads**, then **Allow API changes**, then **Approve**. The app can then change anything you can change, within the limits openJII sets
+for connected apps. Your assistant may still ask before each change. That prompt
+belongs to the assistant, and openJII doesn't show its own.
+
+Most other apps ask for every permission when you connect. If the boxes don't
+appear, enter all four permissions in the app's scope setting and connect again.
+
+To go back to basic reads, connect again and leave both boxes unchecked.
 
 ## Check the connection
 
@@ -102,6 +151,9 @@ Check the tool call in the app. It should show `find_operation` returning
 To stop access, go to **Account → Security → Connected apps** in openJII.
 Check the app name and date, choose **Disconnect** and confirm. Basic reads
 can continue for up to 15 minutes after you disconnect.
+
+Disconnecting **AI app on your computer** disconnects every app that uses
+[openJII's client metadata URL](#another-app).
 
 ## If sign-in stops
 

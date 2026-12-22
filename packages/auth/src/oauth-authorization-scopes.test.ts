@@ -1,6 +1,8 @@
+import { APIError } from "better-auth/api";
 import { describe, expect, it } from "vitest";
 
-import { defaultScopeContext } from "./oauth-authorization-scopes.ts";
+import { localAppMetadata } from "./mcp.ts";
+import { defaultScopeContext, withSharedAppConsent } from "./oauth-authorization-scopes.ts";
 
 const defaultScope = "openid offline_access openjii:read";
 const request = { client_id: "research-app", response_type: "code" };
@@ -38,5 +40,27 @@ describe("defaultScopeContext", () => {
 
   it("gives the default permissions to a request without parameters", () => {
     expect(defaultScopeContext({ method: "POST" })).toEqual({ body: { scope: defaultScope } });
+  });
+});
+
+describe("withSharedAppConsent", () => {
+  const shared = { ...request, client_id: localAppMetadata.client_id };
+
+  it.each([
+    [undefined, "consent"],
+    ["", "consent"],
+    ["login", "login consent"],
+    ["consent", "consent"],
+  ])("asks for approval when the shared app sends the prompt %j", (prompt, expected) => {
+    expect(withSharedAppConsent({ ...shared, prompt })).toEqual({ ...shared, prompt: expected });
+  });
+
+  it("refuses to connect the shared app without a page", () => {
+    expect(() => withSharedAppConsent({ ...shared, prompt: "none" })).toThrow(APIError);
+  });
+
+  it("leaves an app with its own client ID alone", () => {
+    const own = { ...request, prompt: "none" };
+    expect(withSharedAppConsent(own)).toBe(own);
   });
 });

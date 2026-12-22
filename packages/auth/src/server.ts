@@ -63,9 +63,9 @@ const provider = mcp({
   clientPrivileges: () => false,
   resourcePrivileges: () => false,
   clientRegistrationDefaultScopes: defaultOAuthScopes,
-  // Better Auth stores this entire set for metadata document clients. API access
-  // requires explicit client and resource registration as well as user approval.
-  clientRegistrationAllowedScopes: [...defaultOAuthScopes, "profile"],
+  // Better Auth stores this entire set for apps identified by a metadata document, so
+  // it only bounds what they may ask for. The researcher grants each API permission.
+  clientRegistrationAllowedScopes: oauthScopes,
 });
 
 // WebAuthn rpID must be a registrable suffix of the WEB origin's hostname
@@ -252,7 +252,12 @@ export const auth = betterAuth({
       endpoints: { ...provider.endpoints, getOAuthConsents },
     },
     cimd({
-      fetchClientMetadataResource,
+      // Firewalls, ours included, refuse a request without a User-Agent.
+      fetchClientMetadataResource: (input, init) => {
+        const headers = new Headers(init?.headers);
+        headers.set("User-Agent", "openJII");
+        return fetchClientMetadataResource(input, { ...init, headers });
+      },
       metadataProfile: "mcp-2026-07-28",
     }),
     lastLoginMethod({

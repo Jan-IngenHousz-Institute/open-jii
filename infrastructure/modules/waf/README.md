@@ -59,7 +59,7 @@ module "backend_waf" {
 | `bot_control_inspection_level`     | `COMMON` or `TARGETED`                                                                                                                                         | `string`       | `COMMON` | no       |
 | `large_body_bypass_routes`         | Routes that bypass body size restrictions                                                                                                                      | `list(object)` | `[]`     | no       |
 | `count_generic_rfi_query_and_body` | On every route of this ACL, the GenericRFI query and body rules switch from block to count so native OAuth clients can send loopback redirect URIs (RFC 8252). | `bool`         | `false`  | no       |
-| `oauth_loopback_api_domain`        | API hostname for desktop OAuth loopback sign-in. Set only on the backend ACL.                                                                                  | `string`       | `null`   | no       |
+| `allow_agents`                     | Let AI apps sign in with a local callback and send code, HTML and file paths in tool calls. Set on the backend and OpenNext ACLs only.                         | `bool`         | `false`  | no       |
 | `allow_page_regeneration`          | Let OpenNext's regeneration HEAD requests through `NoUserAgent_HEADER`, and block every other request without a User-Agent                                     | `bool`         | `false`  | no       |
 | `tags`                             | Tags to apply to resources                                                                                                                                     | `map(string)`  | `{}`     | no       |
 
@@ -115,13 +115,27 @@ Set each limit above what it must allow, with headroom, and check the top addres
 
 To block, set `rate_limit_action = "block"`, the default, on the environment's WAF modules in `infrastructure/env/<environment>/main.tf`.
 
-## Desktop OAuth sign-in
+## AI apps
 
-On the backend ACL, AWS can mistake the browser's return address for a metadata request. `BlockMetadataQuery` blocks the managed query label except on `GET /api/v1/auth/oauth2/authorize` with a matching desktop authorization query. All other rules and the OAuth provider's validation still apply.
+Set `allow_agents = true` on the backend and OpenNext ACLs so people can connect any AI app that publishes its metadata. The rules go by path, so an app can choose its own callback path, field order, state format and optional fields.
 
-The two supported query layouts use a client metadata URL over HTTPS, S256 PKCE, a single HTTP callback on `127.0.0.1` or `localhost` with an explicit port and `/callback`, and the API's own `/mcp` resource. The state can precede the challenge or follow the callback. The examples in `tests/oauth-loopback.tftest.hcl` show the exact field order and encoding.
+A desktop app asks the browser to return to a local address. That address travels through authorization, the login, registration and consent pages, every sign-in method and the token exchange. AWS reads it as a request for instance metadata. AWS also reads HTML, file paths and local addresses in a tool call as attacks. The Python MCP SDK, and apps built on it such as LangChain, sends no User-Agent while it signs in.
 
-For a new 403, check the backend ACL's terminating rule and the `BlockMetadataQueryMetric` count. If this rule blocked the sign-in, compare the field names, order and encoding with those examples using synthetic values. Keep authorization URLs and logs private. To restore the original managed action, remove `oauth_loopback_api_domain` from the backend module and reapply the environment.
+The managed rule group counts these matches, and the next rules block them again outside the paths that expect them:
+
+| Rule                    | Label                            | Where the label is accepted                                                           |
+| ----------------------- | -------------------------------- | ------------------------------------------------------------------------------------- |
+| `BlockMetadataQuery`    | `EC2MetaDataSSRF_QueryArguments` | `/api/v1/auth/` on the backend, the login, registration and consent pages on OpenNext |
+| `BlockMetadataBody`     | `EC2MetaDataSSRF_Body`           | The same paths, and `/mcp`                                                            |
+| `BlockScriptBody`       | `CrossSiteScripting_Body`        | `/mcp`                                                                                |
+| `BlockFilePathBody`     | `GenericLFI_Body`                | `/mcp`                                                                                |
+| `BlockMissingUserAgent` | `NoUserAgent_Header`             | `/.well-known/`, `/api/v1/auth/` and `/mcp` on the backend                            |
+
+`BlockMetadataAddress` blocks real metadata services such as `169.254.169.254` on every path where the managed rule group labels the request. It has no effect on paths the managed rule group skips, such as `/ingest` on OpenNext. All later rules still run.
+
+The server doesn't rely on the firewall for these requests. Better Auth matches the callback to the app's metadata and verifies the signature, PKCE and resource. It never requests the callback, and it fetches app metadata only from public addresses. `/mcp` requires an access token and validates each operation's input.
+
+For a 403, check the terminating rule and its metric on both ACLs. Keep sign-in URLs and logs private.
 
 ## MCP request limit
 
