@@ -1,7 +1,6 @@
 /**
- * Readers of successful Ambyte replies. They run after the driver has ruled out a refusal, and
- * mirror the flash GUI's `ambyte_serial.py` and `service_client.py`: a reply that does not say
- * exactly what success says is unreadable, never a success.
+ * Readers of successful Ambyte replies. They run after the driver has ruled out a refusal: a reply
+ * that does not say exactly what success says is unreadable, never a success.
  */
 import type { AmbyteConsoleReply } from "./commands.ts";
 import { AmbyteRefusal, AmbyteTransportError } from "./errors.ts";
