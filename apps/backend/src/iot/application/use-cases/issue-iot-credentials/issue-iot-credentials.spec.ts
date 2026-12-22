@@ -261,7 +261,10 @@ describe("IssueIotCredentialsUseCase", () => {
   it("refuses a retired device until it is reinstated", async () => {
     const device = await testApp.createIotDevice({ createdBy: userId, status: "retired" });
 
-    assertFailure(await useCase.execute(device.id, userId));
+    const result = await useCase.execute(device.id, userId);
+
+    assertFailure(result);
+    expect(result.error.code).toBe("DEVICE_RETIRED");
   });
 
   describe("a device registered without a thing", () => {
