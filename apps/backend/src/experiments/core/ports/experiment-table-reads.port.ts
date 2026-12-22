@@ -28,7 +28,7 @@ export interface TimedListRead {
   includeRows: boolean;
   ordering?: QueryOrdering;
   orderType?: string;
-  parentHasTime: boolean;
+  parentTime?: "numeric" | "temporal";
   limit?: number;
 }
 

@@ -16,6 +16,7 @@ export function timedListRead(
   metadata: ExperimentDataColumn[],
   limit?: number,
   ordering?: QueryOrdering,
+  hasX = true,
 ): Result<TimedListRead> {
   const names = [...new Set(lists.columns)];
   const timedColumns: { name: string; time: string; value: string }[] = [];
@@ -33,12 +34,13 @@ export function timedListRead(
   const orderType = metadata
     .find((column) => column.name === ordering?.column)
     ?.type_text.toUpperCase();
+  const kind = lists.includeRows && hasX ? getColumnKind(orderType) : undefined;
   return success({
     lists: timedColumns,
     context: columns.filter((name) => !names.includes(name)),
     includeRows: lists.includeRows,
     orderType,
-    parentHasTime: lists.includeRows && getColumnKind(orderType) === "temporal",
+    parentTime: kind === "numeric" || kind === "temporal" ? kind : undefined,
     ordering,
     limit,
   });

@@ -1,4 +1,5 @@
 import {
+  EPOCH_TIME_BOUNDS,
   READING_SERIES,
   READING_TIME,
   READING_VALUE,
@@ -9,11 +10,13 @@ import type {
   TableQuery,
   TimedListRead,
 } from "../../../../../experiments/core/ports/experiment-table-reads.port";
+import { timestampExpression } from "./expressions/time";
 import { SqlQueryBuilder } from "./query-builder.base";
 
 export function warehouseTimedListsQuery(query: TableQuery, read: TimedListRead): TableQuery {
   const builder = new SqlQueryBuilder();
-  const { lists, context, includeRows, ordering, parentHasTime, limit } = read;
+  const { lists, context, includeRows, ordering, orderType, parentTime, limit } = read;
+  const finite = (time: string) => `abs(${time}) < double('Infinity')`;
   const items = lists.map(({ name, time, value }) => ({
     series: builder.escapeValue(name),
     array: `coalesce(${builder.quoteName(name)}, array())`,
@@ -22,16 +25,14 @@ export function warehouseTimedListsQuery(query: TableQuery, read: TimedListRead)
   }));
   const from = `FROM (${query.sql}) AS __openjii_reading_rows`;
   if (limit === undefined) {
-    const sizes = items.map(
-      ({ array, time }) => `size(filter(${array}, p -> ${time} IS NOT NULL))`,
-    );
+    const sizes = items.map(({ array, time }) => `size(filter(${array}, p -> ${finite(time)}))`);
     if (includeRows) sizes.push("1");
     return { ...query, sql: `SELECT coalesce(sum(${sizes.join(" + ")}), 0) AS total ${from}` };
   }
 
   const arrays = items.map(
     ({ series, array, time, value }) =>
-      `filter(transform(${array}, (p, i) -> struct(${series} AS series, ${time} AS t, ${value} AS v, i AS pos)), point -> point.t IS NOT NULL)`,
+      `filter(transform(${array}, (p, i) -> struct(${series} AS series, ${time} AS t, ${value} AS v, i AS pos)), point -> ${finite("point.t")})`,
   );
   if (includeRows)
     arrays.unshift(
@@ -44,10 +45,22 @@ export function warehouseTimedListsQuery(query: TableQuery, read: TimedListRead)
     `${point}.t AS ${READING_TIME}`,
     `${point}.v AS ${READING_VALUE}`,
   ];
-  const time = parentHasTime
-    ? `if(${point}.series = '', unix_millis(CAST(${READING_ORDER}.value AS TIMESTAMP)), ${point}.t)`
-    : `${point}.t`;
-  const order = [`${time} DESC NULLS ${parentHasTime ? "LAST" : "FIRST"}`, `${point}.series DESC`];
+  let time = `${point}.t`;
+  const x = `${READING_ORDER}.value`;
+  if (parentTime === "temporal" && orderType) {
+    time = `if(${point}.series = '', unix_millis(${timestampExpression(x, orderType)}), ${time})`;
+  } else if (parentTime === "numeric") {
+    const value = `CAST(${x} AS DOUBLE)`;
+    const { min, max } = EPOCH_TIME_BOUNDS;
+    // Infinity sorts untimed parents ahead of every finite reading without changing the output.
+    time = [
+      `CASE WHEN ${point}.series != '' THEN ${time}`,
+      `WHEN ${value} IS NULL OR isnan(${value}) THEN NULL`,
+      `WHEN ${value} BETWEEN ${min} AND ${max} THEN ${value}`,
+      "ELSE double('Infinity') END",
+    ].join(" ");
+  }
+  const order = [`${time} DESC NULLS ${parentTime ? "LAST" : "FIRST"}`, `${point}.series DESC`];
   if (ordering) order.push(builder.reverseProjectedOrdering(ordering, READING_ORDER));
   order.push(`${point}.pos DESC`);
   if (!ordering?.rowId && ordering?.column !== "id") order.push(`${point}.v DESC NULLS FIRST`);

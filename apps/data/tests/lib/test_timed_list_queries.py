@@ -74,3 +74,43 @@ def test_newest_window(spark, query):
 def test_unselected_double(spark):
     """Descending height puts NaN first in chart order, outside the newest two rows."""
     assert [row[2] for row in spark.sql(QUERIES["nan"]).collect()] == [20, 30]
+
+
+def test_numeric_parent_window(spark):
+    """Two places at the limit for two parents and their two readings."""
+    epoch = [1798761600000, 1798848000000]
+    later = [253402300800001, 253402300800002]
+
+    def read(xs, kind="DOUBLE", times=epoch):
+        values = ", ".join(f"({i}, {x}, {t}L)" for i, (x, t) in enumerate(zip(xs, times, strict=True), 1))
+        sql = f"WITH parent_values(id, x, t) AS (VALUES {values}) " + QUERIES["parents"][kind]
+        return [(row.id, row[1]) for row in spark.sql(sql).collect()[::-1]]
+
+    twin = read(epoch, "TIMESTAMP")
+    assert twin == [(2, ""), (2, "burst")]
+    for kind in ["BIGINT", "DOUBLE", "DECIMAL(20,2)"]:
+        assert read(epoch, kind) == twin
+    assert read(["NULL", "double('NaN')"]) == [(1, "burst"), (2, "burst")]
+    assert read(["'2027-01-01'", "'2027-01-02'"], "STRING") == [(1, ""), (2, "")]
+    assert read([1, 2]) == [(1, ""), (2, "")]
+    assert read([10, epoch[1]]) == [(2, "burst"), (1, "")]
+    assert read([946684800000, 253402300799999], times=later) == [(1, "burst"), (2, "burst")]
+    assert read([946684799999, 253402300800000], times=later) == [(1, ""), (2, "")]
+
+
+@pytest.mark.parametrize("zone", ["UTC", "America/Los_Angeles", "Asia/Tokyo"])
+@pytest.mark.parametrize("query", ["date", "ntz"])
+def test_wall_clock_parent(spark, zone, query):
+    """The Jan 2 parent falls between readings one millisecond either side of midnight UTC."""
+    session = spark.newSession()
+    session.conf.set("spark.sql.session.timeZone", zone)
+    values = """WITH parent_values(id, x, t) AS (VALUES
+        (1, '2027-01-01', 1798847999999L),
+        (2, '2027-01-02', 1798848000001L)) """
+    rows = session.sql(values + QUERIES[query]).collect()
+    assert [(row.id, row[1]) for row in rows] == [(2, "burst"), (2, "")]
+
+
+def test_finite_readings(spark):
+    assert [list(row) for row in spark.sql(QUERIES["gaps"]).collect()] == [["burst", 100, None]]
+    assert spark.sql(QUERIES["gapCount"]).first()["total"] == 2

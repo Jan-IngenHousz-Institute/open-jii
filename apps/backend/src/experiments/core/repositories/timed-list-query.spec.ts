@@ -83,6 +83,38 @@ function days(limit?: number, type: "TIMESTAMP" | "DATE" = "TIMESTAMP") {
   return warehouseTimedListsQuery({ sql: parentSql, columns: [], distinct: false }, plan.value).sql;
 }
 
+function cappedParents(type: string) {
+  const plan = timedListRead(
+    ["id", "burst"],
+    { columns: ["burst"], includeRows: true },
+    [...metadata, { name: "x", type_name: type, type_text: type }],
+    2,
+    { column: "x", rowId: "id" },
+  );
+  if (plan.isFailure()) throw plan.error;
+  const x = type === "TIMESTAMP" ? "timestamp_millis(CAST(x AS BIGINT))" : `CAST(x AS ${type})`;
+  const sql = `SELECT id, array(named_struct('t', t, 'v', id)) AS burst,
+    named_struct('value', ${x}, 'rowId', id) AS ${READING_ORDER} FROM parent_values`;
+  return warehouseTimedListsQuery({ sql, columns: [], distinct: false }, plan.value).sql;
+}
+
+function gaps(limit?: number) {
+  const plan = timedListRead(
+    ["burst"],
+    { columns: ["burst"], includeRows: false },
+    metadata,
+    limit,
+  );
+  if (plan.isFailure()) throw plan.error;
+  const sql = `SELECT array(
+    named_struct('t', double('NaN'), 'v', 1D),
+    named_struct('t', double('Infinity'), 'v', 2D),
+    named_struct('t', double('-Infinity'), 'v', 3D),
+    named_struct('t', 100D, 'v', CAST(NULL AS DOUBLE)),
+    named_struct('t', 99D, 'v', 4D)) AS burst`;
+  return warehouseTimedListsQuery({ sql, columns: [], distinct: false }, plan.value).sql;
+}
+
 function withoutX() {
   const plan = timedListRead(
     ["phi2", "trace"],
@@ -129,6 +161,16 @@ describe("timed list queries", () => {
 
   it("keeps the warehouse SQL executed by the Spark parity test current", () => {
     const fixture = {
+      gaps: gaps(1),
+      gapCount: gaps(),
+      date: cappedParents("DATE"),
+      ntz: cappedParents("TIMESTAMP_NTZ"),
+      parents: Object.fromEntries(
+        ["TIMESTAMP", "BIGINT", "DOUBLE", "DECIMAL(20,2)", "STRING"].map((type) => [
+          type,
+          cappedParents(type),
+        ]),
+      ),
       withoutX: withoutX(),
       full: warehouse(10).sql,
       capped: warehouse(5).sql,

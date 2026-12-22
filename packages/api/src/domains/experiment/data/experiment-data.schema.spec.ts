@@ -757,7 +757,12 @@ it.each([zExperimentDataQuery, zExperimentDataReadBody])(
       "__openjii_reading_time",
       "__openjii_reading_value",
       "newest",
-      "all parent rows are kept before any reading",
+      "finite time",
+      "heuristic",
+      "start of 2000 through the end of 9999 UTC",
+      "Unix milliseconds",
+      "text X (even when displayed as Date)",
+      "before any reading",
       "400",
     ])
       expect(description).toContain(term);
