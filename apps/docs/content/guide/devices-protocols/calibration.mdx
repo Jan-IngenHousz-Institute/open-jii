@@ -138,9 +138,11 @@ back. When the unit does not confirm a value, or holds anything else afterwards,
 the write puts the earlier pair back and the block shows as not confirmed,
 saying whether that worked. A
 slope of 0 or less or over 100, or an intercept beyond ±500, is refused before
-anything is sent. Give a calibration that writes the pair a minimum firmware of
-1.2.0, so an older unit is refused when the run starts. Older units keep the PAR
-gain, which a calibration can still write.
+anything is sent. An output schema's minimum includes the value itself, so give
+the slope a minimum of 0.000001, the smallest value six decimals carry, and
+approval refuses what the unit would. Give a calibration that writes the pair
+a minimum firmware of 1.2.0, so an older unit is refused when the run starts.
+Older units keep the PAR gain, which a calibration can still write.
 
 ## What is in force
 
