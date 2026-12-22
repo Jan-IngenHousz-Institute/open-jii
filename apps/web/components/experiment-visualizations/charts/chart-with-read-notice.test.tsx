@@ -202,3 +202,42 @@ it.each(["de-DE", "nl-NL"])("formats UTC reading times in %s", async (lng) => {
   });
   expect(screen.getByText(/3\.000.*7\.000.*14:41.*23:59 UTC/)).toBeVisible();
 });
+
+it.each([
+  ["en-US", "27 Nov 2025"],
+  ["de-DE", "27. Nov. 2025"],
+  ["nl-NL", "27 nov 2025"],
+])("tells the ends of a window within one minute apart in %s and its PNG", async (lng, day) => {
+  await show(lng, {
+    shown: 100,
+    total: 200,
+    readingWindow: {
+      from: Date.UTC(2025, 10, 27, 9, 0, 1, 123),
+      to: Date.UTC(2025, 10, 27, 9, 0, 59, 999),
+    },
+  });
+  const notice = screen.getByText(
+    (text) => text.includes(`${day} 09:00:01.123`) && text.includes(`${day} 09:00:59.999 UTC`),
+  );
+  exportFigure.mockClear();
+  screen.getByRole("button", { name: "PNG" }).click();
+  expect(exportFigure).toHaveBeenCalledWith(
+    expect.objectContaining({ truncationNotice: notice.textContent }),
+  );
+});
+
+it.each([
+  ["whole seconds within a minute", 9_000, 45_000, "09:00:09", "09:00:45"],
+  ["two minutes", 59_000, 61_000, "09:00", "09:01"],
+  ["one instant", 9_500, 9_500, "09:00", "09:00"],
+])("shows %s as precisely as needed", async (_name, from, to, start, end) => {
+  const base = Date.UTC(2025, 10, 27, 9);
+  await show("en-US", {
+    shown: 100,
+    total: 200,
+    readingWindow: { from: base + from, to: base + to },
+  });
+  expect(
+    screen.getByText(new RegExp(`from 27 Nov 2025 ${start} to 27 Nov 2025 ${end} UTC\\.$`)),
+  ).toBeInTheDocument();
+});

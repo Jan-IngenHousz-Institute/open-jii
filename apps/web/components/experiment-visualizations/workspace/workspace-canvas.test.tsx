@@ -1,6 +1,6 @@
 import { createExperimentDataTable } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, waitFor } from "@/test/test-utils";
+import { act, createTestQueryClient, render, screen, waitFor } from "@/test/test-utils";
 import { useForm } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
 
@@ -12,14 +12,25 @@ import {
   MAX_READ_FILTERS,
   zExperimentDataReadBody,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import type { CartesianSeries } from "@repo/ui/components/charts/cartesian-chart";
 
 import { lineChartType } from "../charts/basic/line";
 import type { ChartFormValues } from "../charts/chart-config";
 import { WorkspaceCanvas } from "./workspace-canvas";
 
-// Plotly itself is beside the point here; a drawn chart is the marker.
+interface PreviewProps {
+  data: CartesianSeries[];
+  config: { xAxisType: string };
+  uirevision: string;
+  onRelayout: (event: Record<string, unknown>) => void;
+}
+
+let preview: PreviewProps;
 vi.mock("@/components/charts/cartesian-chart", () => ({
-  CartesianChart: () => <div data-testid="chart" />,
+  CartesianChart: (props: PreviewProps) => {
+    preview = props;
+    return <div data-testid="chart" />;
+  },
 }));
 
 function defaults(overrides: Partial<ChartFormValues> = {}): ChartFormValues {
@@ -40,6 +51,71 @@ function Harness({ formDefaults = defaults() }: { formDefaults?: ChartFormValues
 }
 
 describe("WorkspaceCanvas", () => {
+  it("resets both zooms when adding and removing an ordinary Y with both reads cached", async () => {
+    const points = Array.from({ length: 10_000 }, (_, i) => ({
+      __openjii_reading_series: "burst",
+      __openjii_reading_time: i + 1,
+      __openjii_reading_value: i % 17,
+    }));
+    const mountRead = (rows: Record<string, unknown>[]) =>
+      server.mount(contract.experiments.queryExperimentData, {
+        body: [
+          createExperimentDataTable({
+            data: { columns: [], rows, totalRows: rows.length, truncated: false },
+          }),
+        ],
+      });
+    const timed = {
+      role: "y",
+      tableName: "readings",
+      columnName: "burst",
+      timedList: true,
+    } as const;
+    const scalar = { role: "y", tableName: "readings", columnName: "temp" } as const;
+    let setScalar: (include: boolean) => void;
+    function Editor() {
+      const form = useForm<ChartFormValues>({
+        defaultValues: defaults({
+          config: { ...lineChartType.defaultConfig(), xAxisType: "log" },
+          dataConfig: { tableName: "readings", dataSources: [timed] },
+        }),
+      });
+      setScalar = (include) =>
+        form.setValue("dataConfig.dataSources", include ? [timed, scalar] : [timed]);
+      return (
+        <WorkspaceCanvas control={form.control} experimentId="exp-1" visualizationId="viz-1" />
+      );
+    }
+
+    const lists = mountRead(points);
+    const queryClient = createTestQueryClient();
+    queryClient.setDefaultOptions({ queries: { gcTime: Infinity, retry: false } });
+    render(<Editor />, { queryClient });
+    await screen.findByTestId("chart");
+    const both = mountRead([...points, { __openjii_reading_series: "", temp: 3 }]);
+    act(() => setScalar(true));
+    await waitFor(() => expect(preview.data).toHaveLength(2));
+    const indexRevision = preview.uirevision;
+    expect(preview.config.xAxisType).toBe("linear");
+    act(() => preview.onRelayout({ "xaxis.range": [1000, 2000] }));
+    expect(preview.data[0].x).toHaveLength(1003);
+
+    act(() => setScalar(false));
+    expect(preview.config.xAxisType).toBe("log");
+    expect(preview.uirevision).not.toBe(indexRevision);
+    expect(preview.data[0].x[0]).toBe(1);
+    expect(preview.data[0].x.at(-1)).toBe(10_000);
+    act(() => preview.onRelayout({ "xaxis.range": [2, 3] }));
+    expect(preview.data[0].x).toHaveLength(903);
+
+    act(() => setScalar(true));
+    expect(preview.uirevision).toBe(indexRevision);
+    expect(preview.config.xAxisType).toBe("linear");
+    expect(preview.data[0].x.at(-1)).toBe(10_000);
+    expect(lists.callCount).toBe(1);
+    expect(both.callCount).toBe(1);
+  });
+
   it("reads each timed list once and includes its error column in the preview", async () => {
     const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [

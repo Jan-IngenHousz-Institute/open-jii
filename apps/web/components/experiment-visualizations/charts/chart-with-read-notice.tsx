@@ -46,7 +46,7 @@ export function ChartWithReadNotice({
       const utc = isEpochTime(from) && isEpochTime(to);
       const format = (time: number) =>
         utc
-          ? formatUtc(time, locale)
+          ? formatUtc(time, locale, clockLength(from, to))
           : time.toLocaleString(locale, { maximumSignificantDigits: 17 });
       const bounds = {
         from: format(from),
@@ -110,7 +110,15 @@ export function ChartWithReadNotice({
   );
 }
 
-function formatUtc(time: number, locale: string) {
+/** Minutes, unless the window lies within one: then seconds or milliseconds tell its ends apart. */
+function clockLength(from: number, to: number) {
+  const minute = 60_000;
+  if (from === to || Math.floor(from / minute) !== Math.floor(to / minute)) return "09:00".length;
+  const wholeSeconds = from % 1000 === 0 && to % 1000 === 0;
+  return wholeSeconds ? "09:00:00".length : "09:00:00.000".length;
+}
+
+function formatUtc(time: number, locale: string, length: number) {
   const date = new Date(time);
   const day = date.toLocaleDateString(locale === "en-US" ? "en-GB" : locale, {
     timeZone: "UTC",
@@ -118,5 +126,5 @@ function formatUtc(time: number, locale: string) {
     month: "short",
     year: "numeric",
   });
-  return `${day} ${date.toISOString().slice(11, 16)}`;
+  return `${day} ${date.toISOString().slice(11, 11 + length)}`;
 }

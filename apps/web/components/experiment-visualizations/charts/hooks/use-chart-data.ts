@@ -70,6 +70,10 @@ export function truncationOf(
         keptFirst = true;
         continue;
       }
+      if (value === "Infinity" || value === "-Infinity") {
+        keptFirst = true;
+        continue;
+      }
       if (typeof value !== "number" || Number.isNaN(value)) continue;
       if (!isEpochTime(value)) {
         keptFirst = true;

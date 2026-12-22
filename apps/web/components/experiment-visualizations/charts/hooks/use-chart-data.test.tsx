@@ -86,6 +86,7 @@ describe("truncated timed reads", () => {
         rows: [
           { ...scalar, time: null },
           { ...scalar, time: NaN },
+          { ...scalar, time: "NaN" },
           { ...scalar, time: String(first) },
           { ...point, time: 250, __openjii_reading_time: first + 1000 },
           { ...scalar, time: last },
@@ -94,12 +95,30 @@ describe("truncated timed reads", () => {
         truncated: true,
       };
       expect(truncationOf(data, sources.slice(0, 3))).toEqual({
-        shown: 5,
+        shown: 6,
         total: 10,
         readingWindow: { from: first, to: last },
       });
     },
   );
+
+  it.each(["Infinity", "-Infinity"])("keeps a numeric parent with store value %s first", (time) => {
+    const result = truncationOf(
+      {
+        columns: [{ name: "time", type_text: "DOUBLE" }],
+        rows: [{ ...scalar, time }, point],
+        totalRows: 10,
+        truncated: true,
+      },
+      sources.slice(0, 3),
+    );
+    expect(result).toEqual({
+      shown: 2,
+      total: 10,
+      keptFirst: true,
+      readingWindow: { from: 2, to: 2 },
+    });
+  });
 
   it("skips an invalid parent timestamp when deriving the range", () => {
     const rows = [{ ...scalar, time: "invalid" }, point];
