@@ -31644,7 +31644,7 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-                    "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
+                    "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit. Make a new id for every visit: a run that names an id an earlier visit used tells nobody who already heard of that visit."
                   }
                 },
                 "required": [
@@ -31978,7 +31978,7 @@
                           "type": "string",
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-                          "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
+                          "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit. Make a new id for every visit: a run that names an id an earlier visit used tells nobody who already heard of that visit."
                         },
                         {
                           "type": "null"
@@ -32366,7 +32366,7 @@
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-                            "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
+                            "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit. Make a new id for every visit: a run that names an id an earlier visit used tells nobody who already heard of that visit."
                           },
                           {
                             "type": "null"
@@ -32617,7 +32617,7 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-                    "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
+                    "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit. Make a new id for every visit: a run that names an id an earlier visit used tells nobody who already heard of that visit."
                   }
                 },
                 "required": [
@@ -32951,7 +32951,7 @@
                           "type": "string",
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-                          "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
+                          "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit. Make a new id for every visit: a run that names an id an earlier visit used tells nobody who already heard of that visit."
                         },
                         {
                           "type": "null"
@@ -33338,7 +33338,7 @@
                           "type": "string",
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-                          "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
+                          "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit. Make a new id for every visit: a run that names an id an earlier visit used tells nobody who already heard of that visit."
                         },
                         {
                           "type": "null"
@@ -34249,7 +34249,7 @@
                           "type": "string",
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-                          "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
+                          "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit. Make a new id for every visit: a run that names an id an earlier visit used tells nobody who already heard of that visit."
                         },
                         {
                           "type": "null"

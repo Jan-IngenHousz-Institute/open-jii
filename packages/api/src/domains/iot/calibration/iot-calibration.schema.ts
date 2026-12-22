@@ -413,7 +413,7 @@ export const zSittingId = z
   .string()
   .guid()
   .describe(
-    "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit.",
+    "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit. Make a new id for every visit: a run that names an id an earlier visit used tells nobody who already heard of that visit.",
   );
 
 export const zCalibrationRun = z.object({
