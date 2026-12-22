@@ -815,7 +815,7 @@
         "unit": {
           "fromDevice": "Gemeld door het apparaat:",
           "identifying": "Het exemplaar op deze poort wordt herkend.",
-          "starting": "Er wordt tot {{seconds}} seconden gewacht tot het exemplaar is opgestart. Een Ambyte kan opnieuw opstarten wanneer de poort opent.",
+          "starting": "Er wordt gewacht tot het exemplaar is opgestart. Een Ambyte kan opnieuw opstarten wanneer de poort opent en tot {{seconds}} seconden nodig hebben om te antwoorden.",
           "failed": {
             "portInUse": "Een ander programma gebruikt deze poort. Sluit een eventuele seriële monitor en verbind het exemplaar opnieuw.",
             "openFailed": "Deze poort kon niet worden geopend. Koppel het exemplaar los, sluit het opnieuw aan en verbind het opnieuw."

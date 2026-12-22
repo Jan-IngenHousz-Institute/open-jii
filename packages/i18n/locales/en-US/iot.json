@@ -815,7 +815,7 @@
         "unit": {
           "fromDevice": "Reported by the device:",
           "identifying": "Identifying the unit on this port.",
-          "starting": "Waiting up to {{seconds}} seconds for the unit to start. An Ambyte may restart when its port opens.",
+          "starting": "Waiting for the unit to start. An Ambyte may restart when its port opens and take up to {{seconds}} seconds to answer.",
           "failed": {
             "portInUse": "Another program is using this port. Close any serial monitor and connect the unit again.",
             "openFailed": "This port would not open. Unplug the unit, plug it in again and connect it again."

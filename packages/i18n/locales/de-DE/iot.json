@@ -815,7 +815,7 @@
         "unit": {
           "fromDevice": "Vom Gerät gemeldet:",
           "identifying": "Das Exemplar an diesem Anschluss wird erkannt.",
-          "starting": "Bis zu {{seconds}} Sekunden wird gewartet, bis das Exemplar gestartet ist. Ein Ambyte kann neu starten, wenn sein Anschluss geöffnet wird.",
+          "starting": "Es wird gewartet, bis das Exemplar gestartet ist. Ein Ambyte kann neu starten, wenn sein Anschluss geöffnet wird, und bis zu {{seconds}} Sekunden brauchen, um zu antworten.",
           "failed": {
             "portInUse": "Ein anderes Programm verwendet diesen Anschluss. Schließen Sie einen seriellen Monitor und verbinden Sie das Exemplar erneut.",
             "openFailed": "Dieser Anschluss ließ sich nicht öffnen. Ziehen Sie das Exemplar ab, schließen Sie es wieder an und verbinden Sie es erneut."
