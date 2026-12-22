@@ -60,9 +60,6 @@ vi.mock("~/features/experiments/hooks/use-redeem-join-code", () => ({
   useRedeemJoinCode: () => ({ redeem: state.redeem, isPending: false }),
 }));
 vi.mock("~/shared/ui/hooks/use-is-online", () => ({ useIsOnline: () => ({ data: state.online }) }));
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ brand: "#005e5e", inactive: "#777777", card: "#FFFFFF" }),
-}));
 vi.mock("~/features/experiments/components/join-code-entry-sheet", () => ({
   JoinCodeEntrySheet: React.forwardRef<{ present: () => void }>(
     function JoinCodeEntrySheet(_p, ref) {

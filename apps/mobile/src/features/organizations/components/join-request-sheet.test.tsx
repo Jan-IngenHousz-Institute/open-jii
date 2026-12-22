@@ -25,9 +25,6 @@ vi.mock("~/features/organizations/hooks/use-request-join-organization", () => ({
     isPending: state.isPending,
   }),
 }));
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ inactive: "#777777", card: "#FFFFFF" }),
-}));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("@gorhom/bottom-sheet", async () => {
   const { TextInput } = await import("react-native");

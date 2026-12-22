@@ -1,8 +1,9 @@
 import { clsx } from "clsx";
 import { Check } from "lucide-react-native";
 import React from "react";
-import { TouchableOpacity, Text, View } from "react-native";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { TouchableOpacity, View } from "react-native";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface CheckboxProps {
   value: boolean;
@@ -21,7 +22,7 @@ export function Checkbox({
   icon,
   disabled = false,
 }: CheckboxProps) {
-  const { classes, colors: themeColors } = useTheme();
+  const themeColors = useThemeColors();
 
   // WORKAROUND: Key with timestamp to force remount on every render
   // This bypasses React Native's native style caching bug in Expo SDK 54
@@ -30,13 +31,13 @@ export function Checkbox({
 
   const checkbox = (
     <View
-      className={clsx("h-6 w-6 items-center justify-center rounded-lg border-2")}
+      className="h-6 w-6 items-center justify-center rounded-lg border-2"
       style={{
-        borderColor: value ? "#09B732" : themeColors.onBackground,
-        backgroundColor: value ? "#09B732" : "transparent",
+        borderColor: value ? themeColors.primary : themeColors.foreground,
+        backgroundColor: value ? themeColors.primary : "transparent",
       }}
     >
-      {value && <Check size={14} color="#ffffff" strokeWidth={3} />}
+      {value && <Check size={14} color={themeColors.primaryForeground} strokeWidth={3} />}
     </View>
   );
 
@@ -53,7 +54,7 @@ export function Checkbox({
     >
       {checkbox}
       <View className="flex-row items-center gap-1">
-        <Text className={clsx(textSize === "sm" ? "text-sm" : "text-base", classes.text)}>
+        <Text className={clsx(textSize === "sm" ? "text-sm" : "text-base", "text-foreground")}>
           {text}
         </Text>
         {icon}

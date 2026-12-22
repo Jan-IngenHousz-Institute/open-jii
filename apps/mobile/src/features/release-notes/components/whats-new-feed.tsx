@@ -1,7 +1,8 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { ReleaseNoteEntry } from "~/features/release-notes/components/release-note-entry";
 import { useTranslation } from "~/shared/i18n";
+import { Text } from "~/shared/ui/text";
 
 import type { ComponentReleaseNoteFieldsFragment as ReleaseNoteFields } from "@repo/cms/lib/__generated/sdk";
 
@@ -61,7 +62,9 @@ export function WhatsNewFeed({
       {groups.map((group) => (
         <View key={group.key} className="gap-4">
           {group.label ? (
-            <Text className="text-muted-body text-xs font-semibold uppercase">{group.label}</Text>
+            <Text className="text-muted-foreground text-xs font-semibold uppercase">
+              {group.label}
+            </Text>
           ) : null}
           {group.entries.map((entry) => (
             <ReleaseNoteEntry key={entry.sys.id} entry={entry} linkBaseHref={linkBaseHref} />

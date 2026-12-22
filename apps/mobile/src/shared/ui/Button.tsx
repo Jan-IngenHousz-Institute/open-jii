@@ -3,7 +3,6 @@ import { clsx } from "clsx";
 import React from "react";
 import {
   TouchableOpacity,
-  Text,
   ActivityIndicator,
   ViewStyle,
   TextStyle,
@@ -11,7 +10,8 @@ import {
   TouchableOpacityProps,
   View,
 } from "react-native";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface ButtonProps extends TouchableOpacityProps {
   title?: string;
@@ -41,13 +41,13 @@ const buttonVariants = cva("rounded-lg items-center justify-center", {
   variants: {
     variant: {
       primary: "bg-primary",
-      secondary: "bg-jii-secondary-blue dark:bg-jii-secondary-blue/30",
+      secondary: "bg-secondary",
       outline: "bg-transparent border border-primary",
       ghost: "bg-transparent",
-      surface: "bg-surface",
+      surface: "bg-muted",
       light: "bg-muted",
       tertiary: "bg-primary/10 border border-primary",
-      danger: "bg-error/10 border border-error",
+      danger: "bg-destructive/10 border border-destructive",
     },
     size: {
       sm: "py-1.5 px-3",
@@ -63,17 +63,17 @@ const buttonVariants = cva("rounded-lg items-center justify-center", {
     {
       variant: "primary",
       disabled: true,
-      class: "bg-inactive",
+      class: "bg-muted",
     },
     {
       variant: "secondary",
       disabled: true,
-      class: "bg-inactive",
+      class: "bg-muted",
     },
     {
       variant: "outline",
       disabled: true,
-      class: "border-inactive",
+      class: "border-border",
     },
   ],
 });
@@ -85,10 +85,10 @@ const textVariants = cva("font-semibold text-center", {
       secondary: "text-foreground",
       outline: "text-primary",
       ghost: "text-primary",
-      surface: "text-on-surface",
+      surface: "text-foreground",
       light: "text-foreground",
       tertiary: "text-primary",
-      danger: "text-error",
+      danger: "text-destructive",
     },
     size: {
       sm: "text-sm",
@@ -96,7 +96,7 @@ const textVariants = cva("font-semibold text-center", {
       lg: "text-lg",
     },
     disabled: {
-      true: "text-inactive",
+      true: "text-muted-foreground",
       false: "",
     },
   },
@@ -117,13 +117,13 @@ export function Button({
   ellipsizeMode,
   ...props
 }: ButtonProps) {
-  const { colors } = useTheme();
+  const colors = useThemeColors();
 
   const getLoadingColor = () => {
     if (variant === "primary") {
-      return colors.onPrimary;
+      return colors.primaryForeground;
     }
-    return colors.primary.dark;
+    return colors.primary;
   };
 
   // WORKAROUND: Key with timestamp to force remount on every render

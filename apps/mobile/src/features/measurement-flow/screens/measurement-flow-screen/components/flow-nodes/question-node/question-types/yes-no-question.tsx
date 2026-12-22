@@ -1,9 +1,11 @@
 import { Check, X } from "lucide-react-native";
 import React from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { QuestionContent } from "~/shared/measurements/flow-node";
 import { Button } from "~/shared/ui/Button";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 export interface YesNoQuestionProps {
   content: QuestionContent;
@@ -13,6 +15,7 @@ export interface YesNoQuestionProps {
 
 export function YesNoQuestion({ content, selectedValue, onSelect }: YesNoQuestionProps) {
   const { t } = useTranslation("measurementFlow");
+  const colors = useThemeColors();
   // If required, can't deselect by tapping again
   // if not required, tapping again deselects (sets value to empty string)
   // Both cases it auto advances on select to the next step
@@ -36,7 +39,7 @@ export function YesNoQuestion({ content, selectedValue, onSelect }: YesNoQuestio
           onPress={() => handleSelect("Yes")}
           icon={
             selectedValue === "Yes" ? (
-              <Check size={20} color="#005E5E" strokeWidth={3} />
+              <Check size={20} color={colors.primary} strokeWidth={3} />
             ) : undefined
           }
           iconPosition="right"
@@ -49,7 +52,9 @@ export function YesNoQuestion({ content, selectedValue, onSelect }: YesNoQuestio
           textStyle={{ fontSize: 20 }}
           onPress={() => handleSelect("No")}
           icon={
-            selectedValue === "No" ? <X size={20} color="#DC2626" strokeWidth={3} /> : undefined
+            selectedValue === "No" ? (
+              <X size={20} color={colors.destructive} strokeWidth={3} />
+            ) : undefined
           }
           iconPosition="right"
         />

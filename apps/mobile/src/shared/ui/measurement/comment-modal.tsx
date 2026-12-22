@@ -3,7 +3,7 @@ import { cva } from "class-variance-authority";
 import { clsx } from "clsx";
 import { X } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
-import { Keyboard, Text, TouchableOpacity, View } from "react-native";
+import { Keyboard, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "~/shared/i18n";
 import { AnswerData } from "~/shared/measurements/convert-cycle-answers-to-array";
@@ -12,6 +12,7 @@ import { Button } from "~/shared/ui/Button";
 import { Input } from "~/shared/ui/Input";
 import { useBottomSheetController } from "~/shared/ui/hooks/use-bottom-sheet-controller";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 const answersValueStyle = cva("flex-1", {
   variants: {
@@ -82,7 +83,7 @@ export function CommentModal({
         Keyboard.dismiss();
         onCancel();
       }}
-      handleIndicatorStyle={{ backgroundColor: colors.inactive }}
+      handleIndicatorStyle={{ backgroundColor: colors.mutedForeground }}
       backgroundStyle={{ backgroundColor: colors.card }}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
@@ -90,17 +91,17 @@ export function CommentModal({
     >
       <BottomSheetView className="gap-4 px-4" style={{ paddingBottom: insets.bottom + 16 }}>
         <View className="flex-row items-center justify-between">
-          <Text className="text-on-surface text-lg font-bold">
+          <Text className="text-foreground text-lg font-bold">
             {t("recentMeasurements:commentModal.title")}
           </Text>
 
           <TouchableOpacity onPress={onCancel} className="p-1">
-            <X size={24} color={colors.onSurface} />
+            <X size={24} color={colors.foreground} />
           </TouchableOpacity>
         </View>
         <View className="bg-muted gap-1.5 rounded-xl p-4">
           <View className="flex-row items-center">
-            <Text className="text-on-surface font-semibold">
+            <Text className="text-foreground font-semibold">
               {t("recentMeasurements:commentModal.answersLabel")}
             </Text>
 
@@ -119,7 +120,7 @@ export function CommentModal({
           </View>
           {experimentName && (
             <View className="flex-row items-center">
-              <Text className="text-on-surface font-semibold">
+              <Text className="text-foreground font-semibold">
                 {t("recentMeasurements:commentModal.experimentLabel")}
               </Text>
               <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">
@@ -129,7 +130,7 @@ export function CommentModal({
           )}
           {timestamp && (
             <View className="flex-row items-center">
-              <Text className="text-on-surface font-semibold">
+              <Text className="text-foreground font-semibold">
                 {t("recentMeasurements:commentModal.measurementDoneLabel")}
               </Text>
               <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">

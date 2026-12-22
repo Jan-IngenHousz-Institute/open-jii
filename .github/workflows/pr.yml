@@ -334,6 +334,11 @@ jobs:
           fi
           echo "ok — no theme.isDark ternaries found"
 
+      # Turbo does not mark the app as affected when only packages/theme changes, so its lint would miss this.
+      - name: Phone theme matches the platform theme
+        shell: bash
+        run: node apps/mobile/scripts/generate-theme.mjs --check
+
   docs_spec_drift:
     name: Docs API Spec Drift Check
     runs-on: ubuntu-latest

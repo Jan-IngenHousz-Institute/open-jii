@@ -18,9 +18,6 @@ vi.mock("../measurement-node/components/error-state", () => ({
     return <Text testID="branch-routing-error">{props.error.message}</Text>;
   },
 }));
-vi.mock("~/shared/ui/hooks/use-theme", () => ({
-  useTheme: () => ({ colors: { brand: "#000000" } }),
-}));
 
 const NODE: FlowNode = {
   id: "b1",

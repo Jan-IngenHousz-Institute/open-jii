@@ -1,6 +1,6 @@
 import { Bluetooth, Radio, Usb } from "lucide-react-native";
 import React from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import {
   mobileDevicePrimaryLabel,
   mobileDeviceSecondaryParts,
@@ -9,7 +9,8 @@ import {
 import { useTranslation } from "~/shared/i18n";
 import type { Device } from "~/shared/types/device";
 import { Button } from "~/shared/ui/Button";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 function pickIcon(device: Device, size: number, color: string) {
   if (device.type === "usb") return <Usb size={size} color={color} />;
@@ -34,7 +35,7 @@ interface NearbyDeviceRowProps {
 }
 
 export function NearbyDeviceRow({ device, isConnecting, onConnect, isLast }: NearbyDeviceRowProps) {
-  const { colors } = useTheme();
+  const colors = useThemeColors();
   const { t } = useTranslation("connection");
 
   const sigKey = signalKey(device.rssi);
@@ -52,26 +53,25 @@ export function NearbyDeviceRow({ device, isConnecting, onConnect, isLast }: Nea
 
   return (
     <View
-      className={[
-        "flex-row items-center gap-3 py-3",
-        !isLast ? "border-divider border-b" : "",
-      ].join(" ")}
+      className={["flex-row items-center gap-3 py-3", !isLast ? "border-border border-b" : ""].join(
+        " ",
+      )}
     >
-      <View className="bg-jii-mint h-9 w-9 items-center justify-center rounded-xl">
-        {pickIcon(device, 18, colors.jii.darkGreen)}
+      <View className="bg-secondary h-9 w-9 items-center justify-center rounded-xl">
+        {pickIcon(device, 18, colors.secondaryForeground)}
       </View>
       <View className="min-w-0 flex-1">
-        <Text className="text-on-surface text-[15px] font-semibold" numberOfLines={1}>
+        <Text className="text-foreground text-[15px] font-semibold" numberOfLines={1}>
           {title}
         </Text>
         {subtitle ? (
-          <Text className="text-muted-body mt-0.5 text-[12px]" numberOfLines={1}>
+          <Text className="text-muted-foreground mt-0.5 text-[12px]" numberOfLines={1}>
             {subtitle}
           </Text>
         ) : null}
       </View>
       {isConnecting ? (
-        <ActivityIndicator color={colors.jii.darkGreen} />
+        <ActivityIndicator color={colors.secondaryForeground} />
       ) : (
         <Button
           title={t("deviceSheet.connect")}

@@ -14,9 +14,6 @@ vi.mock("~/shared/stores/environment-store", () => ({
 vi.mock("~/shared/ui/AlertDialog", () => ({
   showAlert: (...args: unknown[]) => mockShowAlert(...args),
 }));
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ inactive: "#777777", onSurface: "#121212" }),
-}));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string) =>

@@ -1,7 +1,8 @@
 import { ChevronDown } from "lucide-react-native";
 import React, { useState, useMemo } from "react";
-import { View, Text, TouchableOpacity, Modal, FlatList, Pressable, TextInput } from "react-native";
+import { View, TouchableOpacity, Modal, FlatList, Pressable } from "react-native";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text, TextInput } from "~/shared/ui/text";
 
 export interface DropdownOption {
   label: string;
@@ -46,16 +47,18 @@ export function Dropdown({
 
   return (
     <View className="mb-4">
-      {label && <Text className="text-on-surface mb-1.5 text-sm">{label}</Text>}
+      {label && <Text className="text-foreground mb-1.5 text-sm">{label}</Text>}
 
       <TouchableOpacity
         className="border-border flex-row items-center justify-between rounded-xl border px-3 py-2.5"
         onPress={() => setModalVisible(true)}
       >
-        <Text className={`text-base ${selectedOption ? "text-on-surface" : "text-inactive"}`}>
+        <Text
+          className={`text-base ${selectedOption ? "text-foreground" : "text-muted-foreground"}`}
+        >
           {selectedOption ? selectedOption.label : placeholder}
         </Text>
-        <ChevronDown size={24} color={themeColors.onSurface} />
+        <ChevronDown size={24} color={themeColors.foreground} />
       </TouchableOpacity>
 
       <Modal
@@ -65,14 +68,14 @@ export function Dropdown({
         onRequestClose={() => setModalVisible(false)}
       >
         <Pressable
-          className="flex-1 justify-center bg-black/50 p-4"
+          className="bg-brand-chrome/50 flex-1 justify-center p-4"
           onPress={() => setModalVisible(false)}
         >
           <View className="bg-background max-h-[80%] w-full rounded-xl p-4">
             <TextInput
               placeholder={placeholder}
-              placeholderTextColor={themeColors.inactive}
-              className="border-border bg-surface text-on-surface mb-4 rounded-lg border px-3 py-2 text-base"
+              placeholderTextColor={themeColors.mutedForeground}
+              className="border-border bg-muted text-foreground mb-4 rounded-lg border px-3 py-2 text-base"
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
@@ -87,7 +90,7 @@ export function Dropdown({
                   const isSelected = selectedValue === item.value;
                   return (
                     <TouchableOpacity
-                      className={`rounded-lg px-4 py-3 ${isSelected ? "bg-jii-primary/20" : ""}`}
+                      className={`rounded-lg px-4 py-3 ${isSelected ? "bg-primary/20" : ""}`}
                       onPress={() => {
                         onSelect(item.value);
                         setModalVisible(false);
@@ -97,20 +100,22 @@ export function Dropdown({
                       <View>
                         <Text
                           className={`text-base ${
-                            isSelected ? "text-jii-primary font-bold" : "text-on-surface"
+                            isSelected ? "text-primary font-bold" : "text-foreground"
                           }`}
                         >
                           {item.label}
                         </Text>
                         {item.description && (
-                          <Text className="text-inactive mt-1 text-sm">{item.description}</Text>
+                          <Text className="text-muted-foreground mt-1 text-sm">
+                            {item.description}
+                          </Text>
                         )}
                       </View>
                     </TouchableOpacity>
                   );
                 }}
                 ListEmptyComponent={
-                  <Text className="text-inactive p-4 text-center">No results found</Text>
+                  <Text className="text-muted-foreground p-4 text-center">No results found</Text>
                 }
               />
             </View>

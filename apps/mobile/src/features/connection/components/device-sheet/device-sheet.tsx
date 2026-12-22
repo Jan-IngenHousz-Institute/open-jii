@@ -2,7 +2,7 @@ import { BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet";
 import { useQuery } from "@tanstack/react-query";
 import { Bluetooth, ChevronDown, Usb, X } from "lucide-react-native";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBatteryLevel } from "~/features/connection/hooks/use-battery-level";
@@ -23,11 +23,12 @@ import {
 } from "~/features/connection/services/request-bluetooth-permissions";
 import { useDeviceSheetStore } from "~/features/connection/stores/use-device-sheet-store";
 import { useScannerCommandExecutorStore } from "~/features/connection/stores/use-scanner-command-executor-store";
-import { colors } from "~/shared/constants/colors";
 import { useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { Button } from "~/shared/ui/Button";
 import { useBottomSheetController } from "~/shared/ui/hooks/use-bottom-sheet-controller";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import { ConnectedDeviceRow } from "./connected-device-row";
 import { IconSync } from "./icon-sync";
@@ -37,7 +38,7 @@ export function DeviceSheet() {
   const isOpen = useDeviceSheetStore((s) => s.isOpen);
   const close = useDeviceSheetStore((s) => s.close);
   const insets = useSafeAreaInsets();
-  const { colors: themeColors } = useTheme();
+  const themeColors = useThemeColors();
   const { t } = useTranslation("connection");
   const { sheetRef, renderBackdrop } = useBottomSheetController({ visible: isOpen });
 
@@ -105,17 +106,17 @@ export function DeviceSheet() {
       enableDynamicSizing
       backdropComponent={renderBackdrop}
       onDismiss={close}
-      handleIndicatorStyle={{ backgroundColor: themeColors.inactive }}
+      handleIndicatorStyle={{ backgroundColor: themeColors.mutedForeground }}
       backgroundStyle={{ backgroundColor: themeColors.card }}
       stackBehavior="push"
     >
       <BottomSheetView className="bg-card gap-3 px-4" style={{ paddingBottom: insets.bottom + 16 }}>
         <View className="flex-row items-center justify-between">
-          <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 20 }}>
+          <Text className="text-foreground" style={{ fontFamily: themeFonts.bold, fontSize: 20 }}>
             {t("deviceSheet.title")}
           </Text>
           <Pressable onPress={close} hitSlop={8} className="p-1">
-            <X size={22} color={themeColors.onSurface} />
+            <X size={22} color={themeColors.foreground} />
           </Pressable>
         </View>
 
@@ -124,8 +125,8 @@ export function DeviceSheet() {
           <View className="gap-2">
             {connectedDevices.length > 1 ? (
               <Text
-                className="text-on-surface"
-                style={{ fontFamily: "Poppins-Bold", fontSize: 14 }}
+                className="text-foreground"
+                style={{ fontFamily: themeFonts.bold, fontSize: 14 }}
               >
                 {t("deviceSheet.connectedCount", { count: connectedDevices.length })}
               </Text>
@@ -140,42 +141,44 @@ export function DeviceSheet() {
               />
             ))}
             {primaryIsWired ? (
-              <Text className="text-muted-body text-[12px]">{t("deviceSheet.addAnotherHint")}</Text>
+              <Text className="text-muted-foreground text-[12px]">
+                {t("deviceSheet.addAnotherHint")}
+              </Text>
             ) : null}
           </View>
         ) : (
-          <View className="bg-card border-border rounded-2xl border p-3.5">
+          <View className="bg-card border-border rounded-xl border p-3.5">
             <View className="flex-row items-center gap-3">
               <View
                 className="h-12 w-12 items-center justify-center"
-                style={{ borderRadius: 14, backgroundColor: "rgba(0,0,0,0.04)" }}
+                style={{ borderRadius: 14, backgroundColor: themeColors.muted }}
               >
-                <CurrentDeviceIcon size={22} color={themeColors.inactive} />
+                <CurrentDeviceIcon size={22} color={themeColors.mutedForeground} />
               </View>
               <View className="min-w-0 flex-1">
                 {lastConnectedDevice ? (
                   <>
                     <Text
-                      className="text-on-surface"
-                      style={{ fontFamily: "Poppins-Bold", fontSize: 15 }}
+                      className="text-foreground"
+                      style={{ fontFamily: themeFonts.bold, fontSize: 15 }}
                       numberOfLines={1}
                     >
                       {t("deviceSheet.reconnectTitle", { name: reconnectName })}
                     </Text>
-                    <Text className="text-muted-body mt-0.5 text-[12px]" numberOfLines={1}>
+                    <Text className="text-muted-foreground mt-0.5 text-[12px]" numberOfLines={1}>
                       {t("deviceSheet.reconnectSub", { mac: lastConnectedDevice.id })}
                     </Text>
                   </>
                 ) : (
                   <>
                     <Text
-                      className="text-on-surface"
-                      style={{ fontFamily: "Poppins-Bold", fontSize: 15 }}
+                      className="text-foreground"
+                      style={{ fontFamily: themeFonts.bold, fontSize: 15 }}
                       numberOfLines={1}
                     >
                       {t("deviceSheet.noDeviceTitle")}
                     </Text>
-                    <Text className="text-muted-body mt-0.5 text-[12px]" numberOfLines={2}>
+                    <Text className="text-muted-foreground mt-0.5 text-[12px]" numberOfLines={2}>
                       {t("deviceSheet.noDeviceSub")}
                     </Text>
                   </>
@@ -196,7 +199,7 @@ export function DeviceSheet() {
 
         {/* Nearby devices section */}
         <View className="mt-2 flex-row items-center justify-between">
-          <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 14 }}>
+          <Text className="text-foreground" style={{ fontFamily: themeFonts.bold, fontSize: 14 }}>
             {t("deviceSheet.nearbyTitle")}
           </Text>
           <Pressable
@@ -205,7 +208,7 @@ export function DeviceSheet() {
             hitSlop={8}
             className="flex-row items-center gap-1.5"
           >
-            <IconSync size={14} color={colors.jii.darkGreen} spinning={isFetching} />
+            <IconSync size={14} color={themeColors.secondaryForeground} spinning={isFetching} />
             <Text className="text-primary text-[13px] font-bold">
               {isFetching ? t("deviceSheet.scanning") : t("deviceSheet.scan")}
             </Text>
@@ -213,21 +216,21 @@ export function DeviceSheet() {
         </View>
 
         {bluetoothPermissionGranted === false ? (
-          <View className="border-divider bg-card flex-row items-center gap-3 rounded-2xl border p-3.5">
+          <View className="border-border bg-card flex-row items-center gap-3 rounded-xl border p-3.5">
             <View
               className="h-10 w-10 items-center justify-center"
-              style={{ borderRadius: 12, backgroundColor: "rgba(0,0,0,0.04)" }}
+              style={{ borderRadius: 12, backgroundColor: themeColors.muted }}
             >
-              <Bluetooth size={20} color={themeColors.inactive} />
+              <Bluetooth size={20} color={themeColors.mutedForeground} />
             </View>
             <View className="min-w-0 flex-1">
               <Text
-                className="text-on-surface"
-                style={{ fontFamily: "Poppins-Bold", fontSize: 14 }}
+                className="text-foreground"
+                style={{ fontFamily: themeFonts.bold, fontSize: 14 }}
               >
                 {t("deviceSheet.permissionHeading")}
               </Text>
-              <Text className="text-muted-body mt-0.5 text-[12px]" numberOfLines={2}>
+              <Text className="text-muted-foreground mt-0.5 text-[12px]" numberOfLines={2}>
                 {t("deviceSheet.permissionExplainer")}
               </Text>
             </View>
@@ -242,9 +245,9 @@ export function DeviceSheet() {
           </View>
         ) : null}
 
-        <View className="border-divider bg-card rounded-2xl border px-3.5">
+        <View className="border-border bg-card rounded-xl border px-3.5">
           {nearbyDevices.length === 0 ? (
-            <Text className="text-muted-body py-3 text-[13px]">{t("deviceList.empty")}</Text>
+            <Text className="text-muted-foreground py-3 text-[13px]">{t("deviceList.empty")}</Text>
           ) : (
             <ScrollView style={{ maxHeight: 280 }}>
               {visibleDevices.map((d, i) => (
@@ -261,8 +264,8 @@ export function DeviceSheet() {
                   onPress={() => setShowAllDevices(true)}
                   className="flex-row items-center justify-center gap-1.5 py-3"
                 >
-                  <ChevronDown size={16} color={themeColors.inactive} />
-                  <Text className="text-muted-body text-[13px] font-semibold">
+                  <ChevronDown size={16} color={themeColors.mutedForeground} />
+                  <Text className="text-muted-foreground text-[13px] font-semibold">
                     {t("deviceSheet.seeMoreDevices", { count: unnamed.length })}
                   </Text>
                 </Pressable>
@@ -271,7 +274,7 @@ export function DeviceSheet() {
           )}
         </View>
 
-        <Text className="text-muted-body mt-1 text-center text-[12px]">
+        <Text className="text-muted-foreground mt-1 text-center text-[12px]">
           {t("deviceSheet.helperText")}
         </Text>
       </BottomSheetView>
