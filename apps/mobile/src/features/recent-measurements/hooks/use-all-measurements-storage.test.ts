@@ -10,7 +10,7 @@ import type { Outbox, SettledItem } from "~/features/recent-measurements/service
 import { mountOutboxBridge } from "~/features/recent-measurements/services/outbox-to-query-cache-bridge";
 import { measurements } from "~/shared/db/schema";
 
-import { useAllMeasurements } from "./use-all-measurements";
+import { useAllMeasurements, useMeasurementCounts } from "./use-all-measurements";
 
 const phone = vi.hoisted((): { db: unknown; reads: number } => ({ db: undefined, reads: 0 }));
 
@@ -30,7 +30,7 @@ vi.mock("~/shared/db/measurements-storage", async (importOriginal) => {
   };
 });
 
-const { markAsFailed } = await import("~/shared/db/measurements-storage");
+const { markAsFailed, markAsSuccessful } = await import("~/shared/db/measurements-storage");
 
 const DRIZZLE = resolve(__dirname, "../../../../drizzle");
 let sqlite: ReturnType<typeof Database>;
@@ -38,15 +38,16 @@ let settle: (items: SettledItem[]) => void;
 let unmountBridge: () => void;
 let client: QueryClient;
 
-/** `w1` is the newest, so the first page ends with `w50`. */
-function wait(count: number) {
+/** `w1` is the newest, so the first page of those that wait ends with `w50`. */
+function wait(count: number, status: "pending" | "failed" = "pending") {
+  const prefix = status === "pending" ? "w" : "f";
   const db = drizzle(sqlite);
   phone.db = db;
   for (let i = 1; i <= count; i++) {
     db.insert(measurements)
       .values({
-        id: `w${i}`,
-        status: "pending",
+        id: `${prefix}${i}`,
+        status,
         topic: "t",
         measurementResult: "",
         experimentName: "E",
@@ -62,11 +63,20 @@ async function fail(id: string) {
   settle([{ id, status: "failed", reason: "Timeout" }]);
 }
 
+const wrapper = ({ children }: { children: React.ReactNode }) =>
+  React.createElement(QueryClientProvider, { client }, children);
 const open = (filter: "all" | "unsynced") =>
-  renderHook(() => useAllMeasurements(filter), {
-    wrapper: ({ children }: { children: React.ReactNode }) =>
-      React.createElement(QueryClientProvider, { client }, children),
-  });
+  renderHook(() => useAllMeasurements(filter), { wrapper });
+
+function mount() {
+  const outbox: Partial<Outbox> = {
+    subscribeSettled: (listener) => {
+      settle = listener;
+      return () => undefined;
+    },
+  };
+  unmountBridge = mountOutboxBridge({ outbox: outbox as Outbox, queryClient: client });
+}
 
 beforeEach(() => {
   sqlite = new Database(":memory:");
@@ -75,14 +85,8 @@ beforeEach(() => {
     .sort())
     sqlite.exec(readFileSync(resolve(DRIZZLE, file), "utf-8").replace(/-->.*breakpoint/g, ""));
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const outbox: Partial<Outbox> = {
-    subscribeSettled: (listener) => {
-      settle = listener;
-      return () => undefined;
-    },
-  };
-  unmountBridge = mountOutboxBridge({ outbox: outbox as Outbox, queryClient: client });
   phone.reads = 0;
+  mount();
 });
 afterEach(() => {
   unmountBridge();
@@ -124,6 +128,32 @@ describe("useAllMeasurements on the database of the phone", () => {
       { timeout: 4000 },
     );
     expect(phone.reads - before).toBeLessThanOrEqual(3);
+  });
+
+  it("counts a reading it does not show only once when it fails again, or uploads", async () => {
+    wait(101, "failed");
+    wait(4);
+    const { result } = renderHook(
+      () => ({ list: useAllMeasurements("all"), counts: useMeasurementCounts().counts }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.list.measurements).toHaveLength(50));
+    await waitFor(() => expect(result.current.counts?.failed).toBe(101));
+
+    for (let i = 0; i < 3; i++) {
+      await act(() => fail("f80"));
+      unmountBridge(); // hands over what the bridge still holds back
+      mount();
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+      expect(result.current.counts).toEqual({ pending: 4, failed: 101, successful: 0 });
+    }
+
+    await act(async () => {
+      await markAsSuccessful("f80");
+      settle([{ id: "f80", status: "successful" }]);
+    });
+    await waitFor(() => expect(result.current.counts?.successful).toBe(1));
+    expect(result.current.counts).toEqual({ pending: 4, failed: 100, successful: 1 });
   });
 
   it("does not read again for a loaded reading that fails", async () => {
