@@ -56,6 +56,13 @@ const REGISTERED: SensorRegistration = {
   device: SENSOR,
 };
 
+const EXPLAINED: CalibrateGate[] = [
+  { kind: "offline" },
+  { kind: "simulated" },
+  { kind: "ambiguous" },
+];
+const SILENT: CalibrateGate[] = [{ kind: "hidden" }, { kind: "checkingAccess" }];
+
 function renderAction(gate: CalibrateGate, registration: SensorRegistration = REGISTERED) {
   mocks.gate.current = gate;
   mocks.registration.current = registration;
@@ -88,18 +95,18 @@ describe("SensorCalibrationAction", () => {
     expect(screen.queryByText("action.calibrate")).toBeNull();
   });
 
-  it.each(["offline", "simulated", "ambiguous"] as const)(
-    "explains why a %s sensor cannot be calibrated before any run starts",
-    (kind) => {
-      renderAction({ kind });
+  it.each(EXPLAINED)(
+    "explains why a $kind sensor cannot be calibrated before any run starts",
+    (gate) => {
+      renderAction(gate);
 
-      expect(screen.getByText(`action.${kind}`)).toBeTruthy();
+      expect(screen.getByText(`action.${gate.kind}`)).toBeTruthy();
       expect(screen.queryByText("action.calibrate")).toBeNull();
     },
   );
 
-  it.each(["hidden", "checkingAccess"] as const)("shows nothing while the gate is %s", (kind) => {
-    renderAction({ kind });
+  it.each(SILENT)("shows nothing while the gate is $kind", (gate) => {
+    renderAction(gate);
 
     expect(screen.toJSON()).toBeNull();
   });

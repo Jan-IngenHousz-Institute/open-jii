@@ -45,8 +45,11 @@ const PARTLY: CalibrationWriteResults = {
   spec: { verified: false, error: "read back 0.9", exchanges: [] },
 };
 
-function endedWith(end: SessionEnd, rest: Partial<CalibrationSessionState> = {}) {
-  return { ...INITIAL_SESSION, phase: "ended" as const, end, ...rest };
+function endedWith(
+  end: SessionEnd,
+  rest: Partial<CalibrationSessionState> = {},
+): CalibrationSessionState {
+  return { ...INITIAL_SESSION, phase: "ended", end, ...rest };
 }
 
 function renderEnd(state: CalibrationSessionState) {
