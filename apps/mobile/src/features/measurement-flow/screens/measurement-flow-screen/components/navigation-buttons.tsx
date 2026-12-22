@@ -2,7 +2,7 @@ import React from "react";
 import { Keyboard, View } from "react-native";
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { advanceWithAnswer } from "~/features/measurement-flow/services/flow-actions";
+import { advanceFromQuestion } from "~/features/measurement-flow/services/flow-actions";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import { useTranslation } from "~/shared/i18n";
@@ -66,9 +66,8 @@ export function NavigationButtons() {
 
   const handleNextPress = () => {
     Keyboard.dismiss();
-    // For questions, use shared utility to handle answer logic and advance
     if (currentNode?.type === "question") {
-      advanceWithAnswer(currentNode, currentAnswer ?? "");
+      advanceFromQuestion();
     } else {
       // For non-question nodes, just advance
       useMeasurementFlowStore.getState().nextStep();

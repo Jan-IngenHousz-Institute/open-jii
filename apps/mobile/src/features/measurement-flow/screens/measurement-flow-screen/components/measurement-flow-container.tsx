@@ -10,8 +10,14 @@ import { LoadingState } from "./flow-states/loading-state";
 import { ResumeUnavailableState } from "./flow-states/resume-unavailable-state";
 
 export function MeasurementFlowContainer() {
-  const { flowNodes, currentFlowStep, isQuestionsSubmitPending, experimentId } =
-    useMeasurementFlowStore();
+  const {
+    flowNodes,
+    currentFlowStep,
+    isQuestionsSubmitPending,
+    experimentId,
+    iterationCount,
+    iterationAnchor,
+  } = useMeasurementFlowStore();
   const isFlowInitialized = flowNodes.length > 0;
   const currentNode = flowNodes[currentFlowStep];
 
@@ -37,6 +43,10 @@ export function MeasurementFlowContainer() {
   if (isQuestionsSubmitPending) {
     return <QuestionsOnlySubmitNode />;
   }
+
+  // The carried answers and the first step of a new iteration are not set yet. The
+  // question that is there for this one frame would open the keyboard.
+  if (iterationCount > 0 && iterationAnchor?.iteration !== iterationCount) return null;
 
   if (!currentNode) {
     return <EmptyState />;

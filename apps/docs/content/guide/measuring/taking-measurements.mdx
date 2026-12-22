@@ -59,10 +59,13 @@ not represent a device protocol run or show final submission._
 ## If something interrupts the flow
 
 - **Pause** keeps the current answers and progress; **Discard** removes the
-  attempt.
+  attempt and stops a measurement that is running.
+- When only some of several wired devices failed, choose **Continue** or
+  **Retry failed devices** before you pause. The readings that succeeded are not
+  saved yet, and pausing loses them.
 - If the device disconnects, reconnect it before retrying the measurement step.
 - If upload is unavailable, the accepted reading stays on the phone and uploads
-  later. **Recent** shows it as waiting.
+  later. **Recent** shows it as waiting, or as failed if the app gave up for now.
 - For several wired devices, the result review is per device. See
   [Multi-device measurements](/guide/devices-protocols/multi-device).
 

@@ -18,7 +18,7 @@ const ROOMY_ROWS = 4;
 
 interface ReadyStateProps {
   /** The schedule of the scan that follows, if there is one. */
-  timings?: ScanTiming[];
+  timings?: (ScanTiming | undefined)[];
   onCardPress: (index: number) => void;
 }
 
@@ -87,7 +87,7 @@ export function ReadyState({ timings = [], onCardPress }: ReadyStateProps) {
         );
       })}
 
-      {timings.length > 0 && (
+      {timings.some(Boolean) && (
         <View className="border-border mt-auto border-t pt-3">
           <ScanPlan timings={timings} />
         </View>

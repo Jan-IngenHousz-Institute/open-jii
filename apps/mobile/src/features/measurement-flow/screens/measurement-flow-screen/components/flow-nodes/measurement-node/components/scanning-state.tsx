@@ -62,13 +62,13 @@ function ScanningStateView({
   }, [scanStartedAt]);
 
   const active = deviceStates?.filter((d) => d.status === "scanning") ?? [];
+  // A device that finished in an earlier round has no start in this one.
+  const round = deviceStates?.filter((d) => d.status === "scanning" || d.startedAt) ?? [];
   const elapsedMs = scanStartedAt ? Math.max(0, now - scanStartedAt) : 0;
   const plans = active.flatMap((d) => (d.timing ? [d.timing] : []));
   // One device with an unknown wait makes the end of the round unknown.
   const isTimeKnown = active.length > 0 && active.every((d) => d.timing && !d.timing.partial);
-  const totalMs = isTimeKnown
-    ? Math.max(...(deviceStates ?? []).map((d) => d.timing?.totalMs ?? 0))
-    : 0;
+  const totalMs = isTimeKnown ? Math.max(...round.map((d) => d.timing?.totalMs ?? 0)) : 0;
   const isReceiving = active.some((d) => d.receiving) || progress?.phase === "receiving";
   // The MultispeQ stays silent until the protocol finishes, so until the final
   // reply lands the only honest status is "measuring"; it flips to "receiving"

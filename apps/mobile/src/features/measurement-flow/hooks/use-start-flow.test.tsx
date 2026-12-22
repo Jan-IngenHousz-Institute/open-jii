@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => ({
   showAlert: vi.fn(),
 }));
 
+vi.mock("~/features/connection/stores/use-scanner-command-executor-store", () => ({
+  useScannerCommandExecutorStore: { getState: () => ({ isExecuting: false }) },
+}));
 vi.mock("expo-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("~/shared/location/measurement-location", () => ({
   requestMeasurementLocationPermission: mocks.requestLocation,

@@ -22,6 +22,9 @@ vi.mock("expo-secure-store", () => ({
 vi.mock("~/shared/composition/prefetch-offline-data", () => ({
   prefetchOfflineData: (...a: unknown[]) => prefetchOfflineData(...a),
 }));
+vi.mock("~/features/connection/stores/use-scanner-command-executor-store", () => ({
+  useScannerCommandExecutorStore: { getState: () => ({ isExecuting: false }) },
+}));
 vi.mock("~/features/auth/hooks/use-session", () => ({ useSession: () => useSession() }));
 vi.mock("~/shared/ui/hooks/use-app-state", () => ({
   useAppState: (h: (s: string) => void) => {

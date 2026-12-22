@@ -57,12 +57,13 @@ a connection.
 
 The **Uploaded** and **Not uploaded** filters split the list along the same line;
 a reading waiting to upload and a failed one both count as not uploaded. A number
-on the upload button in the header counts the readings that are waiting or
-uploading now.
+on the upload button in the header counts the readings in the upload queue now:
+the waiting ones, and the failed ones that the app is trying again.
 
-A reading with a stored preview shows its curve and first result number. Older
-readings, and readings without a preview, show a plain row. Nothing is missing
-from their data. Tap any reading to see its answers and result.
+A reading with a stored preview shows a curve, the first result number, or both,
+depending on what the macro returns. Older readings, and readings without a
+preview, show a plain row. Nothing is missing from their data. Tap any reading
+to see its answers and result.
 
 <Callout type="warn">
   **Uploaded** for a reading up to 128 KiB confirms broker receipt, not that the platform has

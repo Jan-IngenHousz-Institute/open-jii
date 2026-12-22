@@ -5,7 +5,7 @@ import {
   StepPage,
   StepTitle,
 } from "~/features/measurement-flow/screens/measurement-flow-screen/components/step-page";
-import { advanceWithAnswer } from "~/features/measurement-flow/services/flow-actions";
+import { advanceFromQuestion } from "~/features/measurement-flow/services/flow-actions";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import { useTranslation } from "~/shared/i18n";
@@ -69,7 +69,7 @@ export function QuestionNode({ node }: QuestionNodeProps) {
   const handleAnswerChangeAndAdvance = (value: string) => {
     Keyboard.dismiss();
     setAnswer(iterationCount, node.id, value);
-    advanceWithAnswer(node, value);
+    advanceFromQuestion();
   };
 
   const handleQRScanned = (data: string) => {
@@ -161,29 +161,31 @@ export function QuestionNode({ node }: QuestionNodeProps) {
   );
 
   const settings = (
-    <View className="flex-row flex-wrap items-center gap-x-5 pt-2">
-      <Checkbox
-        value={isRememberAnswerEnabled(node.id)}
-        text={t("measurementFlow:questionNode.rememberAnswer")}
-        icon={Bookmark}
-        onChange={(enabled) => {
-          setRememberAnswer(node.id, enabled);
-          if (isMultiChoice && enabled) setAutoincrement(node.id, false);
-        }}
-      />
-      {isMultiChoice && (
+    <View className="flex-row items-center pt-2">
+      <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-x-5">
         <Checkbox
-          value={isAutoincrementEnabled(node.id)}
-          text={t("measurementFlow:questionNode.autoProceed")}
-          icon={Repeat2}
+          value={isRememberAnswerEnabled(node.id)}
+          text={t("measurementFlow:questionNode.rememberAnswer")}
+          icon={Bookmark}
           onChange={(enabled) => {
-            setAutoincrement(node.id, enabled);
-            if (enabled) setRememberAnswer(node.id, false);
+            setRememberAnswer(node.id, enabled);
+            if (isMultiChoice && enabled) setAutoincrement(node.id, false);
           }}
         />
-      )}
+        {isMultiChoice && (
+          <Checkbox
+            value={isAutoincrementEnabled(node.id)}
+            text={t("measurementFlow:questionNode.autoProceed")}
+            icon={Repeat2}
+            onChange={(enabled) => {
+              setAutoincrement(node.id, enabled);
+              if (enabled) setRememberAnswer(node.id, false);
+            }}
+          />
+        )}
+      </View>
       {/* A few options need no search, but a code can still pick one. */}
-      {isMultiChoice && !hasSearch && <View className="ml-auto">{scanButton}</View>}
+      {isMultiChoice && !hasSearch && scanButton}
     </View>
   );
 

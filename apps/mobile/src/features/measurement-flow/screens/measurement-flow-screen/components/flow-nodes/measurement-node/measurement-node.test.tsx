@@ -77,11 +77,14 @@ vi.mock("~/features/connection/stores/use-device-sheet-store", () => ({
 }));
 
 vi.mock("~/features/measurement-flow/stores/use-measurement-flow-store", () => ({
-  useMeasurementFlowStore: () => ({
-    nextStep,
-    setScanResults,
-    navigateToQuestionFromOverview,
-  }),
+  useMeasurementFlowStore: Object.assign(
+    () => ({
+      nextStep,
+      setScanResults,
+      navigateToQuestionFromOverview,
+    }),
+    { getState: () => ({ workbookRunId: "run-1", currentFlowStep: 0 }) },
+  ),
 }));
 
 vi.mock("sonner-native", () => ({

@@ -17,6 +17,7 @@ import type {
 } from "~/features/measurement-flow/domain/flow-transitions";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import { playSound } from "~/features/measurement-flow/utils/play-sound";
+import { watchFlowStep } from "~/features/measurement-flow/utils/watch-flow-step";
 import { useTranslation } from "~/shared/i18n";
 import type { FlowNode, MeasurementContent } from "~/shared/measurements/flow-node";
 import { createLogger } from "~/shared/observability/logger";
@@ -102,6 +103,7 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
   const activePlan =
     nodeId && devicePlan?.some((p) => p.targetCellId === nodeId) ? devicePlan : undefined;
   // The same payloads a scan would send, so the plan can be read before the start.
+  // Undefined stands for a device whose time is not known.
   const plannedTimings = useMemo(
     () =>
       deviceStates.flatMap(({ device, identity }) => {
@@ -110,7 +112,7 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
         const command = target
           ? commandOf(flowNodes.find((n) => n.id === target.targetCellId))
           : runnableProtocol?.code;
-        return planScan(command, identity) ?? [];
+        return [planScan(command, identity)];
       }),
     [activePlan, deviceStates, flowNodes, runnableProtocol],
   );
@@ -154,6 +156,8 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
   }, [devices.length, isScanning]);
 
   const completeWithSuccesses = () => {
+    // A second tap comes before the page changes. The first one took the results.
+    if (successesRef.current.length === 0) return;
     // Order results by connect order so the round reads consistently everywhere.
     const orderOf = (id: string) => {
       const i = devices.findIndex((d) => d.id === id);
@@ -231,6 +235,7 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
     if (isScanning || active.current.pending) return;
     const attempt = { pending: true };
     active.current = attempt;
+    const isSameStep = watchFlowStep();
     try {
       if (devices.length === 0) {
         trackProductEvent("measurement:scan_block", { reason: "no_device" });
@@ -255,21 +260,21 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
       // The cached device list is polled (~3s) and lags a real drop; probe the
       // live connections first so we fail with a reconnect prompt, not a long hang.
       const { data: liveDevices } = await refetchConnectedDevices();
-      if (active.current !== attempt) return;
-      if (!liveDevices || liveDevices.length === 0) {
+      if (active.current !== attempt || !isSameStep()) return;
+
+      // Only scan devices that haven't succeeded in a previous round; a
+      // dispatch round additionally covers only the devices in the plan.
+      const pendingDevices = (liveDevices ?? []).filter(
+        (d) =>
+          !successesRef.current.some((s) => s.device.id === d.id) &&
+          (!activePlan || activePlan.some((p) => p.deviceId === d.id)),
+      );
+      if (pendingDevices.length === 0 && successesRef.current.length === 0) {
         log.warn("scan blocked: no device connected");
         trackProductEvent("measurement:scan_block", { reason: "device_disconnected" });
         toast.error(t("measurementFlow:measurementNode.toast.deviceDisconnected"));
         return;
       }
-
-      // Only scan devices that haven't succeeded in a previous round; a
-      // dispatch round additionally covers only the devices in the plan.
-      const pendingDevices = liveDevices.filter(
-        (d) =>
-          !successesRef.current.some((s) => s.device.id === d.id) &&
-          (!activePlan || activePlan.some((p) => p.deviceId === d.id)),
-      );
       if (pendingDevices.length === 0) {
         completeWithSuccesses();
         return;
@@ -284,7 +289,7 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
         } else {
           return; // unreachable: guarded above
         }
-        if (active.current !== attempt) return;
+        if (active.current !== attempt || !isSameStep()) return;
         successesRef.current = [
           ...successesRef.current.filter(
             (s) => !round.successes.some((r) => r.device.id === s.device.id),
@@ -327,7 +332,7 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
         // Mixed round: the partial-failure state in MeasurementNode offers
         // continue-with-successful / retry-failed.
       } catch (error) {
-        if (active.current !== attempt) return;
+        if (active.current !== attempt || !isSameStep()) return;
         log.error("scan error", { err: (error as Error)?.message });
         trackProductEvent("measurement:scan_fail", {
           reason: "scan_error",

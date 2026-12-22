@@ -5,6 +5,7 @@ import { useConnectedDevice } from "~/features/connection/hooks/use-device-conne
 import { useScanner } from "~/features/connection/hooks/use-scan-manager";
 import type { ScanResult } from "~/features/measurement-flow/domain/flow-transitions";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
+import { watchFlowStep } from "~/features/measurement-flow/utils/watch-flow-step";
 import { useTranslation } from "~/shared/i18n";
 import type { InlineCommandContent } from "~/shared/measurements/flow-node";
 import { createLogger } from "~/shared/observability/logger";
@@ -49,13 +50,16 @@ export function CommandNode({ content, nodeId }: CommandNodeProps) {
     }
     setError(undefined);
     setIsRunning(true);
+    const isSameStep = watchFlowStep();
     try {
       const result = await executeCommand(resolveInlineCommand(content));
+      if (!isSameStep()) return;
       setResponse(formatResponse(result));
       // Persist so a downstream branch can read this command's output and it
       // uploads as a measurement, mirroring MeasurementNode.
       setScanResult(result as ScanResult | undefined, nodeId);
     } catch (err) {
+      if (!isSameStep()) return;
       log.error("command error", { err: (err as Error)?.message });
       setError((err as Error)?.message);
       toast.error(t("measurementFlow:commandNode.toast.error"));

@@ -132,6 +132,35 @@ describe("ScanningState", () => {
       expect(screen.queryByText("measurementFlow:measurementNode.scanning." + line)).toBeNull();
   });
 
+  it("measures the line against the devices of this round only", () => {
+    const timing = {
+      totalMs: 60_000,
+      pulseMs: 0,
+      waitMs: 60_000,
+      illuminationMs: 0,
+      partial: false,
+      clamp: false,
+      verified: true,
+    };
+    render(
+      <ScanningState
+        deviceStates={[
+          { device: { id: "a", name: "A", type: "usb" }, status: "done", timing },
+          {
+            device: { id: "b", name: "B", type: "usb" },
+            status: "scanning",
+            startedAt: Date.now() - 2000,
+            timing: { ...timing, totalMs: 5000 },
+          },
+        ]}
+      />,
+    );
+    expect(translate).toHaveBeenCalledWith(
+      "measurementFlow:measurementNode.scanning.elapsedOfEstimate",
+      { elapsed: "2s", estimate: "5s" },
+    );
+  });
+
   it("ticks the elapsed clock once a second from the scan start", () => {
     render(<ScanningState scanStartedAt={Date.now() - 5_000} />);
 

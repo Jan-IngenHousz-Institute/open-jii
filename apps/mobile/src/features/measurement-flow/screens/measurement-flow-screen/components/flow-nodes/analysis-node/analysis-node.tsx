@@ -12,6 +12,7 @@ import { useBackStep } from "~/features/measurement-flow/screens/measurement-flo
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import type { MacroOutput } from "~/features/measurement-flow/utils/process-scan/process-scan";
+import { watchFlowStep } from "~/features/measurement-flow/utils/watch-flow-step";
 import { useMeasurementUpload } from "~/features/recent-measurements/hooks/use-measurement-upload";
 import { useMeasurements } from "~/features/recent-measurements/hooks/use-measurements";
 import type { StoredMeasurement } from "~/shared/db/measurements-storage";
@@ -268,6 +269,7 @@ export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
     const timestamp = getSyncedUtcISO();
     const timezone = getTimeSyncState().timezone;
 
+    const isSameStep = watchFlowStep();
     await uploadMeasurements({
       // Dispatch rounds stamped a per-device protocolId/protocolName on each
       // result; the upload publishes those on their own protocol topic.
@@ -302,7 +304,7 @@ export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
       commentText: measurementComment.trim() || undefined,
       protocolName: activeProtocolName ?? protocolId,
     });
-    nextStep();
+    if (isSameStep()) nextStep();
   };
 
   const handleAccept = async () => {
@@ -319,7 +321,11 @@ export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
     }
   };
 
-  const handleRetry = useBackStep();
+  const goBack = useBackStep();
+  // The scan that is being saved, or was saved, can no longer be discarded.
+  const handleRetry = () => {
+    if (!isUploading && acceptedResultsRef.current !== results) goBack();
+  };
 
   const renderResult = (result: ScanResult | undefined, index: number) => (
     <AnalysisMacroResult
