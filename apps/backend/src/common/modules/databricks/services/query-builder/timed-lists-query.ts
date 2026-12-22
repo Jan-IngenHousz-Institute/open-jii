@@ -5,7 +5,10 @@ import {
   READING_VALUE,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
-import { READING_ORDER } from "../../../../../experiments/core/ports/experiment-table-reads.port";
+import {
+  READING_ORDER,
+  READING_PARENT_X,
+} from "../../../../../experiments/core/ports/experiment-table-reads.port";
 import type {
   TableQuery,
   TimedListRead,
@@ -51,6 +54,8 @@ export function warehouseTimedListsQuery(query: TableQuery, read: TimedListRead)
     time = `if(${point}.series = '', unix_millis(${timestampExpression(x, orderType)}), ${time})`;
   } else if (parentTime === "numeric") {
     const value = `CAST(${x} AS DOUBLE)`;
+    if (read.privateParentX)
+      fields.push(`if(${point}.series = '', ${value}, NULL) AS ${READING_PARENT_X}`);
     const { min, max } = EPOCH_TIME_BOUNDS;
     // Infinity sorts untimed parents ahead of every finite reading without changing the output.
     time = [

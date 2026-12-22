@@ -36,7 +36,8 @@ export function timedListRead(
   if (columns.some((name) => name.toLowerCase().startsWith("__openjii_reading_"))) {
     return failure(AppError.badRequest("Reading output names are reserved"));
   }
-  const orderType = orderColumn(metadata, ordering?.column)?.type_text.toUpperCase();
+  const order = orderColumn(metadata, ordering?.column);
+  const orderType = order?.type_text.toUpperCase();
   const kind = lists.includeRows && hasX ? getColumnKind(orderType) : undefined;
   return success({
     lists: timedColumns,
@@ -44,6 +45,12 @@ export function timedListRead(
     includeRows: lists.includeRows,
     orderType,
     parentTime: kind === "numeric" || kind === "temporal" ? kind : undefined,
+    privateParentX:
+      kind === "numeric" &&
+      !columns.some(
+        (name) =>
+          name.toLowerCase() === order?.name.toLowerCase() && orderColumn(metadata, name) === order,
+      ),
     ordering,
     limit,
   });

@@ -13,7 +13,7 @@ import { warehouseTimedListsQuery } from "../../../common/modules/databricks/ser
 import { storeTimedListsQuery } from "../../../common/modules/serving-store/services/query-builder/timed-lists-query";
 import { assertFailure } from "../../../common/utils/fp-utils";
 import { dataFixture } from "../../../test/data-fixtures";
-import { READING_ORDER } from "../ports/experiment-table-reads.port";
+import { READING_ORDER, READING_PARENT_X } from "../ports/experiment-table-reads.port";
 import { timedListRead } from "./timed-list-query";
 
 const metadata: ExperimentDataColumn[] = [
@@ -161,6 +161,32 @@ describe("timed list queries", () => {
     expect(plan.value.parentTime).toBe(parentTime);
   });
 
+  it.each([
+    { selected: "other", includeRows: true, hidden: true },
+    { selected: "Height", includeRows: true, hidden: false },
+    { selected: "HEIGHT", includeRows: true, hidden: false },
+    { selected: "other", includeRows: false, hidden: false },
+  ])(
+    "carries a private numeric X only for omitted parent keys: %j",
+    ({ selected, includeRows, hidden }) => {
+      const plan = timedListRead(
+        ["burst", selected],
+        { columns: ["burst"], includeRows },
+        [...metadata, { name: "Height", type_name: "DOUBLE", type_text: "DOUBLE" }],
+        3,
+        { column: "height" },
+      );
+      if (plan.isFailure()) throw plan.error;
+      for (const build of [storeTimedListsQuery, warehouseTimedListsQuery]) {
+        const query = build(queryInput, plan.value);
+        expect(query.sql.includes(READING_PARENT_X)).toBe(hidden);
+        expect(build(queryInput, { ...plan.value, limit: undefined }).sql).not.toContain(
+          READING_PARENT_X,
+        );
+      }
+    },
+  );
+
   it("keeps filtering inside expansion and places the cap after a single expansion", () => {
     const query = warehouse(4);
     expect(query.sql).toContain("WHERE keep = true");
@@ -280,7 +306,7 @@ describe("timed list queries", () => {
     expect(warehouse(undefined, { column: "id" }, true).sql).not.toContain(" + 1");
   });
 
-  it.each([READING_SERIES, READING_ORDER.toUpperCase()])(
+  it.each([READING_SERIES, READING_ORDER.toUpperCase(), READING_PARENT_X])(
     "rejects a column that would shadow the reading output or sort keys: %s",
     (name) => {
       const result = timedListRead([...columns, name], lists, metadata);

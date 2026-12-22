@@ -59,7 +59,7 @@ import type { CachePort } from "../ports/cache.port";
 import { DATABRICKS_PORT } from "../ports/databricks.port";
 import type { DatabricksPort } from "../ports/databricks.port";
 import type { ExperimentTableReads, TableQuery } from "../ports/experiment-table-reads.port";
-import { READING_ORDER } from "../ports/experiment-table-reads.port";
+import { READING_ORDER, READING_PARENT_X } from "../ports/experiment-table-reads.port";
 import { STORE_QUERY_TOO_LARGE } from "../ports/serving-store.port";
 import { restoreParentOrder, timedListRead } from "./timed-list-query";
 
@@ -1447,7 +1447,6 @@ export class ExperimentDataRepository {
     const rows = dataResult.value.rows.slice(0, ceiling);
     // The engine and the byte guard both keep a prefix. Restore chart order only after both cuts.
     if (params.newestFirst) rows.reverse();
-    if (params.parentOrder) restoreParentOrder(rows, dataResult.value.columns, params.parentOrder);
     const truncated = dataResult.value.rows.length > ceiling || dataResult.value.truncated;
 
     const carriesTotal = query.carriesTotal === true;
@@ -1459,6 +1458,19 @@ export class ExperimentDataRepository {
     }
 
     const data: SchemaData = { ...dataResult.value, rows, totalRows: totalResult.value, truncated };
+    if (params.parentOrder) {
+      const privateX = data.columns.at(-1)?.name === READING_PARENT_X;
+      restoreParentOrder(
+        rows,
+        data.columns,
+        privateX ? { ...params.parentOrder, column: READING_PARENT_X } : params.parentOrder,
+      );
+      if (privateX) {
+        // Other callers may share the same in-flight query's columns and row arrays.
+        data.columns = data.columns.slice(0, -1);
+        data.rows = rows.map((row) => row.slice(0, -1));
+      }
+    }
     const filled = await this.mergedAnnotations(read, shape, data);
     this.logRead(read, data);
     if (filled.isFailure()) {
