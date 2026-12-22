@@ -1,6 +1,6 @@
 ---
 title: "Device groups"
-description: "Connect a group's devices to a computer at the bench and match each unit to its member."
+description: "Connect a group's devices to a computer at the bench, match each unit to its member and flash the members one by one."
 ---
 
 {/* verified: code@fb4ccca7a7 2026-12-21 */}
@@ -10,7 +10,7 @@ field kit. Open **Devices** in the sidebar and pick the group under **Groups**. 
 show the members, issue and onboard credentials for the members that hold them, and
 [monitor](/guide/devices-protocols/continuous-sensors#monitor-a-device-group) the members'
 connectivity and data. **Bench** connects the members' units to the computer in front of
-you.
+you and flashes them.
 
 ## Connect a group at the bench
 
@@ -92,6 +92,86 @@ reported. See [A MultispeQ's address](/guide/devices-protocols/devices#a-multisp
 
 If the serial is registered in an organization you cannot see, the dialog says so
 without naming that organization, nothing is registered, and the unit stays unmatched.
+
+## Flash the group's devices
+
+Below the members, **Action** runs one action over the members on this computer, one
+device at a time. **Flash** is the only action so far. It writes a firmware release onto
+each member over its cable, restarts the unit and checks the firmware it reports, the
+same steps as [Flash at the bench](/guide/devices-protocols/firmware#flash-at-the-bench)
+on a device's **Firmware** tab. Each flash is recorded on its device and shows in that
+device's **Flashes** list.
+
+### Which members Flash reaches
+
+**Devices on this computer** lists each member matched to a unit on this computer, and
+says whether Flash reaches it. A unit under **Units not matched** is never flashed.
+
+| Member                  | What Flash does                                                        |
+| ----------------------- | ---------------------------------------------------------------------- |
+| **Ambit**               | Reaches it, when you have **Can edit** on the device.                  |
+| **MiniPAR**, **Ambyte** | Leaves it out: flashing it at the bench is not switched on yet.        |
+| **MultispeQ**           | Leaves it out: a MultispeQ waits for its firmware's two-stage updater. |
+| **Generic device**      | Leaves it out: JII publishes no firmware for it.                       |
+
+A member you have only **Can view** on says that flashing needs **Can edit**, and whom to
+ask for it.
+
+### Pick a release for each family
+
+**Releases** holds one release for each family among the members Flash reaches, and
+every member of that family gets it. The newest stable release that can be flashed at a
+bench is picked for you; pick another if you need to. **No release, skip these devices**
+leaves that family out of the run.
+
+### Run Flash
+
+Select the **Flash** button, which counts the members Flash reaches, such as **Flash 3
+devices**. The run takes the members in turn. For each one it closes the group's
+connection to the unit, flashes it on the port that connection held, and opens the
+connection again on the port the restarted unit answered on, so the tab and the flash
+never hold a port at the same time.
+
+**Results** has one row for each member in the run:
+
+- **Waiting**: its turn has not come.
+- **Running**: being flashed, with the step it is at, such as writing the release or
+  waiting for the unit to restart.
+- **Succeeded**: the restarted unit reports the release's version.
+- **Skipped**: left out with the reason, and no flash is recorded. A member whose unit
+  reported the picked release when it connected is skipped as already on it. A member
+  whose unit runs a newer release than the one picked is skipped too, since a release
+  older than the unit's names nothing it can safely fall back to. A member whose family
+  has **No release** is skipped with that.
+- **Failed**: the step it stopped at and the reason, as the device's **Flashes** list
+  shows it. Text the unit printed is shown as it printed it, labelled as coming from the
+  device.
+
+A member that fails, or whose unit is unplugged part way, ends its own row, and the run
+goes on with the next member. The run checks that each unit is still the member it was
+matched to before writing, so a unit swapped for another since it connected is refused
+and nothing is written to it.
+
+### Stop after this device
+
+While Flash runs, **Stop after this device** lets the member being flashed finish. The
+members after it stay **Waiting** and are not flashed.
+
+### Needs a person
+
+After a restart the run waits for the unit's port to come back on its own. When it does
+not, the row reads **Needs a person** with the instruction to choose the port again, and
+the run waits. Select **Choose the port** on that row and pick the unit's port in the
+browser's list. The run never opens that list at any other time.
+
+### Leave during a run
+
+Stay on the **Bench** tab until the run ends. If you open another tab or page during a
+run, the member being flashed carries on to the end and its flash is recorded, and no
+other member starts.
+
+When you come back, or after a reload, **Results** shows the last flash of each member
+that has one, as its device records it. Rows that were still **Waiting** are gone.
 
 ## Leave and come back
 
