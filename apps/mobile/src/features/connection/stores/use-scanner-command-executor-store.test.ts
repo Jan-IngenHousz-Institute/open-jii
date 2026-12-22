@@ -62,6 +62,9 @@ function createControllableExecutor(): ControllableExecutor {
         if (progressListener === listener) progressListener = undefined;
       };
     },
+    calibrationDriver() {
+      return Promise.reject(new Error("Not a calibration driver"));
+    },
     destroy() {
       destroyed++;
       return Promise.resolve();

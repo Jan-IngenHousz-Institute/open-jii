@@ -121,12 +121,27 @@ describe("sensorRegistration", () => {
   });
 
   it("is registered when the lookup finds the device", () => {
-    expect(sensorRegistration(serial, { device: DEVICE }, true)).toEqual({ kind: "registered" });
+    expect(sensorRegistration(serial, { device: DEVICE }, true)).toEqual({
+      kind: "registered",
+      key: serial,
+      device: DEVICE,
+    });
   });
 
-  it("is registered when the four bytes fit any device", () => {
+  it("is registered as the one device the four bytes fit", () => {
     expect(sensorRegistration(addressPart, { device: null, fits: [DEVICE] }, true)).toEqual({
       kind: "registered",
+      key: addressPart,
+      device: DEVICE,
+    });
+  });
+
+  it("is registered without naming a device when the four bytes fit several", () => {
+    const other = { ...DEVICE, id: "44444444-4444-4444-8444-444444444444" };
+    expect(sensorRegistration(addressPart, { device: null, fits: [DEVICE, other] }, true)).toEqual({
+      kind: "registered",
+      key: addressPart,
+      device: null,
     });
   });
 

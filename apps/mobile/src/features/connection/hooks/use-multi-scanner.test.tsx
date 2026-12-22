@@ -35,6 +35,7 @@ function entry(device: Device, patch: Partial<DeviceExecutorEntry> = {}): Device
       getIdentity: vi.fn().mockResolvedValue({ family: "multispeq", raw: {} }),
       readSerialOverInfo: vi.fn().mockResolvedValue(undefined),
       onProgress: vi.fn(() => () => undefined),
+      calibrationDriver: vi.fn(),
       destroy: vi.fn().mockResolvedValue(undefined),
     },
     identity: undefined,

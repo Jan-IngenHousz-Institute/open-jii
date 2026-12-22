@@ -3,7 +3,7 @@ import {
   isMultispeqAddressPart,
   multispeqAddressHolds,
 } from "@repo/api/domains/iot/iot.schema";
-import type { LookupIotDeviceResponse } from "@repo/api/domains/iot/iot.schema";
+import type { IotDevice, LookupIotDeviceResponse } from "@repo/api/domains/iot/iot.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 
 export type RegisterableSensor = Extract<SensorFamily, "ambit" | "minipar" | "multispeq">;
@@ -49,9 +49,18 @@ export function sensorKey(
   return undefined;
 }
 
+/** What the sensor reported itself as: a whole serial, or the four bytes a MultispeQ gives over USB. */
+export function reportedSerialOf(key: SensorKey): string {
+  return key.kind === "serial" ? key.serial : key.addressPart;
+}
+
+/**
+ * A registered sensor names its device, except a MultispeQ over USB whose four bytes fit more
+ * than one: then only the full address it connects with over Bluetooth can tell which it is.
+ */
 export type SensorRegistration =
   | { kind: "unknown" }
-  | { kind: "registered" }
+  | { kind: "registered"; key: SensorKey; device: IotDevice | null }
   | { kind: "mayBeRegistered" }
   | { kind: "unregistered"; key: SensorKey };
 
@@ -69,9 +78,13 @@ export function sensorRegistration(
     return { kind: "unknown" };
   }
 
-  const isHeld = key.kind === "serial" ? answer.device !== null : (answer.fits ?? []).length > 0;
-  if (isHeld) {
-    return { kind: "registered" };
+  if (key.kind === "serial" && answer.device !== null) {
+    return { kind: "registered", key, device: answer.device };
+  }
+
+  const fits = key.kind === "addressPart" ? (answer.fits ?? []) : [];
+  if (fits.length > 0) {
+    return { kind: "registered", key, device: fits.length === 1 ? fits[0] : null };
   }
 
   const mayBeUncomparable = (answer.uncomparable ?? []).length > 0;

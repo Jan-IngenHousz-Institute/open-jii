@@ -314,6 +314,11 @@ export class IdentifiedCommandExecutor implements DeviceCommandExecutor {
     return readSerialOverInfo(this.boundDriver, this.family);
   }
 
+  async calibrationDriver(): Promise<IDeviceDriver> {
+    await this.initPromise;
+    return this.boundDriver;
+  }
+
   destroy(): Promise<void> {
     return this.initPromise.then(() => this.boundDriver.destroy());
   }
