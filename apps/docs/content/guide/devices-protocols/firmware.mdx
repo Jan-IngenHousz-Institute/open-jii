@@ -106,15 +106,17 @@ network it joins.
    not set. If the outcome is unknown or the unit cannot be reached, the panel
    says that instead of calling it a refusal.
 8. The panel shows what the unit reported: its firmware, the schedule it loaded,
-   and its clock. It also says the connection was not checked: the firmware does
-   not report whether the unit joined the Wi-Fi network or reached the broker,
-   so check the device's connection once it is deployed.
+   and its clock. It also says the connection was not checked: the bench does
+   not read the unit's connection, so check that the device connects once it is
+   deployed.
 
 The flash never writes the schedule partition at 0x620000 or the measurement
 storage from 0x6a0000, so the unit keeps its schedule and its measurements.
 
-If a write fails after the settings image was issued, the panel keeps the image
-and offers **Retry**, which writes the same bytes and issues nothing. Choose the
+If a write fails after the settings image was issued, or never starts because
+the release cannot be read or the write cannot be recorded, the unit does not
+hold the new credentials. The panel keeps the image and offers **Retry**, which
+writes the same bytes and issues nothing. Choose the
 port again first. **Discard the image and start over** issues a new image, which
 gives the device new credentials again. If the page closes before the unit took
 the image, the image is gone, and the next flash issues new credentials.
@@ -149,7 +151,8 @@ the unit on the way if nobody has. You need the same browser and cable as above.
      device beside this page.
    - When none matches, select **Register this unit**. The dialog opens with
      the MAC filled in and the device type fixed to the family you named, and
-     once you register, the panel shows for the new device. While the page
+     once you register, the panel shows for the new device. An Ambyte needs a
+     name here, since its settings image carries it. While the page
      offers **Register this unit**, **Register device** from the command
      palette or its shortcut opens the same dialog; otherwise it does nothing
      on this page.
