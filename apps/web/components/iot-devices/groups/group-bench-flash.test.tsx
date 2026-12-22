@@ -26,8 +26,7 @@ import type { ResourceCapabilities } from "@repo/api/domains/authorization/capab
 import type { FlashAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
-import { GenericDeviceDriver } from "@repo/iot";
-import type { SensorFamily } from "@repo/iot";
+import { GenericDeviceDriver, isSensorFamily } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import { GroupBenchContent } from "./group-bench-content";
@@ -113,11 +112,12 @@ function fakePort(): SerialPort {
   };
 }
 
-function unitFor(
-  member: IotDeviceGroupMember,
-  family: SensorFamily = member.deviceType,
-  firmwareVersion?: string,
-): BenchUnit {
+function unitFor(member: IotDeviceGroupMember, firmwareVersion?: string): BenchUnit {
+  const family = member.deviceType;
+  if (!isSensorFamily(family)) {
+    throw new Error(`A ${family} is never connected at the bench`);
+  }
+
   return {
     id: `unit-${member.name ?? member.deviceId}`,
     link: "usb",
@@ -413,7 +413,7 @@ describe("GroupBenchFlash", () => {
     const behind = ambit("Leaf 2", 2);
     mountBench({
       members: [current, behind],
-      units: [unitFor(current, "ambit", "1.3.0"), unitFor(behind, "ambit", "1.2.0")],
+      units: [unitFor(current, "1.3.0"), unitFor(behind, "1.2.0")],
       releases: {
         ambit: [
           createFirmwareRelease({ version: "v1.4.0-rc.1", prerelease: true }),
