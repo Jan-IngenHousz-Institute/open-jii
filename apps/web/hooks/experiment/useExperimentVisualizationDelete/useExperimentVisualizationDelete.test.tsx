@@ -92,10 +92,10 @@ describe("useExperimentVisualizationDelete", () => {
     );
     const remove = (visualizationId: string) =>
       result.current.mutateAsync({ id: "exp-1", visualizationId });
+    const failed = remove(a.id);
+    await waitFor(() => expect(first.called).toBe(true));
     await act(async () => {
-      const failed = remove(a.id);
       try {
-        await waitFor(() => expect(first.called).toBe(true));
         server.mount(contract.experiments.deleteExperimentVisualization, { status: 204 });
         await remove(b.id);
         expect(queryClient.getQueryData(key)).toEqual([c]);
@@ -137,10 +137,10 @@ describe("useExperimentVisualizationDelete", () => {
       const changedX = { ...x, name: "Updated X" };
       const changedZ = { ...z, name: "Updated Z" };
       const refreshed = [changedX, changedZ];
+      const pending = result.current.remove({ id: "exp-1", visualizationId: x.id });
+      await waitFor(() => expect(first.called).toBe(true));
       await act(async () => {
-        const pending = result.current.remove({ id: "exp-1", visualizationId: x.id });
         try {
-          await waitFor(() => expect(first.called).toBe(true));
           server.mount(contract.experiments.deleteExperimentVisualization, { status: 204 });
           server.mount(contract.experiments.listExperimentVisualizationSummaries, {
             body: refreshed.map(compact),
@@ -243,11 +243,11 @@ describe("useExperimentVisualizationDelete", () => {
       { queryClient },
     );
     queryClient.setQueryData(full.queryKey, [x, z]);
+    const deleting = result.current.mutateAsync({ id: "exp-1", visualizationId: x.id });
+    await waitFor(() => expect(deletion.called).toBe(true));
+    const loading = queryClient.prefetchQuery({ ...full, staleTime: 0 });
+    await waitFor(() => expect(list.called).toBe(true));
     await act(async () => {
-      const deleting = result.current.mutateAsync({ id: "exp-1", visualizationId: x.id });
-      await waitFor(() => expect(deletion.called).toBe(true));
-      const loading = queryClient.prefetchQuery({ ...full, staleTime: 0 });
-      await waitFor(() => expect(list.called).toBe(true));
       heldDelete.resolve();
       await deleting;
       heldList.resolve();
