@@ -101,22 +101,30 @@ you can see, ignoring case and separators such as colons. Its **Connect** step o
 
 - **Name new units** names each new unit with its turn in the sitting, so the first is
   `MiniPAR 01` by default, the next `MiniPAR 02`. **Name for this unit** overrides the name
-  for the unit on the port only.
-- **Owning organization** starts on the calibration's organization when you belong to it,
-  and on your personal workspace otherwise; you can choose another either way.
+  for the unit on the port until it is registered; from then on the field shows the name
+  the unit took.
+- **Owning organization** starts on the calibration's organization when you belong to it.
+  If you do not but belong to another organization, nothing is chosen, and new units wait
+  until you choose one. Only when your personal workspace is all you have do new units go
+  there without asking. You can choose another organization at any time. If your
+  organizations cannot be loaded, the card says so and new units wait until **Load again**
+  brings them.
 
 When nothing matches the serial a unit reports, the wizard registers the unit there,
-with no dialog, and you carry on to **Capture** without connecting again. A unit plugged
-in while **Name new units** is empty waits for you to fill it in and select **Register
+with no dialog, says the name it registered the unit under, and you carry on to
+**Capture** without connecting again. A unit plugged in before **Prepare each unit** has a
+name for new units and an organization waits for you to complete it and select **Register
 this unit**. When the platform refuses the registration, the step says why and offers
 **Register again**, or **Next unit** to go on without it; the sitting keeps the unit in
 its list with the reason. A unit that matches a device you can see is never registered
-again.
+again, and a unit you unplug and plug back in is not registered twice. If you swap in
+another unit before **Next unit**, the new one takes the next turn and its own name, and
+the one you took off keeps its own row.
 
 A unit whose firmware reports no serial, such as a MiniPAR, cannot be looked up, so it
 is always offered **Register this unit**, registered or not. The wizard asks **Which
-device is this?** and, under the list, offers to register it with the family filled in
-and the serial left for you to type.
+device is this?** and, under the list, offers to register it with the family and its
+turn's name filled in and the serial left for you to type.
 
 A MultispeQ reports four bytes of its address, which are not enough to name it on
 their own. The wizard lists the MultispeQs whose address starts or ends with those four
