@@ -205,6 +205,26 @@ describe("identifyDevice", () => {
     expect(identified.info.raw.helloReply).toBe("NEW AmbitV003 Ready FW:1.1.4-3-g2a76435-dirty");
   });
 
+  it.each([
+    "I (5321) app_main: Persistence layer ready (internal store)",
+    "I (4102) cmd_router: command router ready (status_topic=experiment/status)",
+    "I (4870) ota_update: OTA module ready (shared maintenance worker)",
+  ])(
+    "never takes an ESP-IDF log line saying ready for the Ambit Ready sentinel: %s",
+    async (line) => {
+      const transport = createMockTransport((payload, reply) => {
+        if (payload === HELLO) reply(`${line}\r\n`);
+      });
+
+      const identified = await identifyDevice(transport, { probeTimeoutMs: 30, helloRetries: 0 });
+
+      expect(identified.family).toBe("generic");
+      expect(identified.connector).toBeInstanceOf(GenericCommandConnector);
+      expect(identified.info.name).toBeUndefined();
+      expect(transport.sent).toEqual([HELLO, INFO]);
+    },
+  );
+
   it("classifies a JSON hello by its device key case-insensitively, capturing name and version", async () => {
     const jsonHello = '{"device":"Ambit","version":"2.0","name":"Greenhouse A"}\nAmbit Ready\n';
     const transport = createMockTransport((payload, reply) => {
