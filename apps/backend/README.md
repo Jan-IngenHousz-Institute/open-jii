@@ -117,11 +117,11 @@ The offline tests in `packages/auth/src/clients/client.web-oauth.test.ts`
 check how the web client sends the signed request and follows redirects with
 mock responses. They cannot verify the deployed sign-in flow.
 
-Basic access uses `openjii:read`. For a separate API test, the client must be
-registered for the DEV MCP resource and request `openjii:api:read` alongside
-basic access. Changes also require `openjii:write` and `openjii:api:write`,
-with writes enabled on DEV. The tester must approve the corresponding options
-in openJII. If a required option is missing, record that test as blocked.
+Basic access uses `openjii:read`. For a separate API test, the client must
+request `openjii:api:read` alongside basic access. Changes also require
+`openjii:write` and `openjii:api:write`, with writes enabled on DEV. The tester
+must approve the corresponding options in openJII. If a required option is
+missing, record that test as blocked.
 
 To verify the deployed dev edge, use an access token from an app already approved
 for a dev test account. Pass it in `MCP_DEV_ACCESS_TOKEN` and run

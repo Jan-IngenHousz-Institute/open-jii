@@ -63,9 +63,9 @@ const provider = mcp({
   clientPrivileges: () => false,
   resourcePrivileges: () => false,
   clientRegistrationDefaultScopes: defaultOAuthScopes,
-  // Better Auth stores this entire set for metadata document clients. API access
-  // requires explicit client and resource registration as well as user approval.
-  clientRegistrationAllowedScopes: [...defaultOAuthScopes, "profile"],
+  // Better Auth stores this entire set for apps identified by a metadata document, so
+  // it only bounds what they may ask for. The researcher grants each API permission.
+  clientRegistrationAllowedScopes: oauthScopes,
 });
 
 // WebAuthn rpID must be a registrable suffix of the WEB origin's hostname

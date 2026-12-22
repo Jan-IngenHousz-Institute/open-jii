@@ -140,11 +140,12 @@ your access on every read.
 
 #### Delegated API operations
 
-An existing read grant keeps its original permissions. A registered client
-needs the MCP resource and explicit approval for `openjii:api:read` alongside
-`openjii:read` to request published API queries. Changes also require
-`openjii:write` and `openjii:api:write`. They are disabled unless
-`AGENT_WRITES_ENABLED=true` at server startup. The server checks the signed
+An existing read grant keeps its original permissions. An app requests
+`openjii:api:read` alongside `openjii:read` for published API queries. Changes
+also require `openjii:write` and `openjii:api:write`. The researcher approves
+API reads and changes separately, and both start unchecked. An app identified by
+its client metadata document can request them without a registration. Changes are
+disabled unless `AGENT_WRITES_ENABLED=true` at server startup. The server checks the signed
 grant against current consent, then runs the API's own access checks and
 feature flags for that researcher. Disconnecting prevents renewal and new
 delegated calls. The token can still allow basic reads for up to 15 minutes.

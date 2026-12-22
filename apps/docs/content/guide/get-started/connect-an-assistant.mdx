@@ -48,19 +48,13 @@ same local terminal where you started sign-in, never in the assistant chat.
 ### Claude Code
 
 Run both commands from the same directory in an interactive terminal.
-[Claude Code](https://code.claude.com/docs/en/mcp#restrict-oauth-scopes) saves
-the connection locally for that project. Set `oauth.scopes` to `openjii:read`
-so Claude Code asks only for basic reads. It may also request
-`offline_access` to refresh the connection.
+[Claude Code](https://code.claude.com/docs/en/mcp) saves this connection for
+that project.
 
 ```bash
-claude mcp add-json --scope local openjii '{"type":"http","url":"https://api.openjii.org/mcp","oauth":{"scopes":"openjii:read"}}'
+claude mcp add --transport http openjii https://api.openjii.org/mcp
 claude mcp login openjii
 ```
-
-If Claude Code reports `invalid_scope`, check that the project's connection
-sets `oauth.scopes` to `openjii:read` as shown above. If the error persists,
-report the Claude Code version and the error name. Keep the sign-in URL private.
 
 ### VS Code
 
@@ -82,9 +76,26 @@ For basic access, leave **Allow API reads** and **Allow API changes** unchecked
 if they appear. If the details match what you expect, select **Approve** and
 return to your app. Otherwise, select **Decline**.
 
-Extra API permissions appear only when the app is registered for them and
-requests them. You choose whether to grant them. The site must also enable
-changes before an app can make them.
+Extra API permissions appear only when the app requests them. You choose whether
+to grant them. The site must also enable changes before an app can make them.
+
+## Let the app make changes
+
+Connect again and ask for all four permissions. You don't need to remove the app
+first. In Codex, run this command.
+
+```bash
+codex mcp login openjii --oauth-client-registration cimd --scopes openjii:read,openjii:api:read,openjii:write,openjii:api:write
+```
+
+Claude Code asks for every permission the site offers, so run
+`claude mcp login openjii` again. If you limited its `oauth.scopes` setting
+earlier, remove that limit first. On the openJII approval page, select
+**Allow API reads**, then **Allow API changes**, then **Approve**. The app can then change anything you can change, within the limits openJII sets
+for connected apps. Your assistant may still ask before each change. That prompt
+belongs to the assistant, and openJII doesn't show its own.
+
+To go back to basic reads, connect again and leave both boxes unchecked.
 
 ## Check the connection
 

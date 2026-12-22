@@ -629,7 +629,7 @@ describe("OAuth authorization server", () => {
     expect(accessClaims.exp - accessClaims.iat).toBe(900);
   });
 
-  it("uses default scopes for a metadata client and refuses requests for write access", async () => {
+  it("uses default scopes for a metadata client and refuses an incomplete request for changes", async () => {
     const { cookie } = await signIn();
     const metadataOrigin = "https://8.8.8.8";
     const clientId = `${metadataOrigin}/oauth/client.json`;
@@ -678,6 +678,7 @@ describe("OAuth authorization server", () => {
     expect(client.scopes?.slice().sort()).toEqual([
       "offline_access",
       "openid",
+      "openjii:api:read",
       "openjii:read",
       "profile",
     ]);

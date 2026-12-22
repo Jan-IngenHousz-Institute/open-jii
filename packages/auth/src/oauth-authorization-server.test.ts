@@ -37,6 +37,12 @@ const serverPool = vi.hoisted(() => {
   return name;
 });
 
+// Metadata documents by client ID, in place of the HTTPS fetch.
+const documents = vi.hoisted(() => new Map<string, object>());
+vi.mock("@better-auth/cimd/node", () => ({
+  fetchClientMetadataResource: (url: string) => Promise.resolve(Response.json(documents.get(url))),
+}));
+
 const basePath = auth.options.basePath;
 const webOrigin = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 const redirectUri = "https://research-app.example/callback";
@@ -551,6 +557,63 @@ describe("OAuth authorization server over HTTP", () => {
     expect((await approvals(userId))[0].writeGrantVersion).toBe(approval.writeGrantVersion + 1);
     await exchangeParams(clientId, cookie, requested);
     expect((await approvals(userId))[0].writeGrantVersion).toBe(approval.writeGrantVersion + 2);
+  });
+
+  it.each([true, false])(
+    "lets the researcher choose what an app without a registration may do (writes %s)",
+    async (enabled) => {
+      useIssuer(enabled);
+      const { cookie, userId } = await signIn();
+      const clientId = `https://research-app.example/${randomUUID()}.json`;
+      documents.set(clientId, {
+        client_id: clientId,
+        client_name: "Research app",
+        redirect_uris: [redirectUri],
+        token_endpoint_auth_method: "none",
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+      });
+      const reads = [...scopes, API_READ];
+      const requested = [...reads, MCP_SCOPES.write, API_WRITE];
+      const offered = enabled ? requested : reads;
+
+      // An app that names no permissions is offered basic reads.
+      const basic = await consentPage(clientId, cookie, null);
+      expect(basic.searchParams.get("scope")).toBe(scopes.join(" "));
+      const page = await consentPage(clientId, cookie, requested.join(" "));
+      expect(page.searchParams.get("scope")).toBe(offered.join(" "));
+      expect(await approvals(userId)).toHaveLength(0);
+
+      // Asking for everything grants only what the researcher ticks.
+      for (const chosen of [scopes, reads, offered]) {
+        const consent = await consentPage(clientId, cookie, requested.join(" "), {
+          prompt: "consent",
+        });
+        const policy = chosen.includes(API_READ) ? String(API_POLICY) : undefined;
+        const answer = await choose("consent", consent, cookie, "", chosen.join(" "), policy);
+        expect(answer.status, answer.text).toBe(200);
+        expect((await approvals(userId))[0].scopes).toEqual(chosen);
+      }
+      const issued = await postToken(await exchangeParams(clientId, cookie, offered));
+      expect(issued.status, issued.text).toBe(200);
+      expect(JSON.parse(issued.text)).toMatchObject({ scope: offered.join(" ") });
+    },
+  );
+
+  it("offers changes to an app stored before it could ask for them", async () => {
+    useIssuer(true);
+    const { cookie } = await signIn();
+    const clientId = `https://research-app.example/${randomUUID()}.json`;
+    await seedClient({ clientId, clientDiscoveryId: "cimd", scopes: scopesWithProfile });
+    documents.set(clientId, {
+      client_id: clientId,
+      client_name: "Research app",
+      redirect_uris: [redirectUri],
+      token_endpoint_auth_method: "none",
+    });
+    const requested = [...scopes, API_READ, MCP_SCOPES.write, API_WRITE];
+    const page = await consentPage(clientId, cookie, requested.join(" "));
+    expect(page.searchParams.get("scope")).toBe(requested.join(" "));
   });
 
   describe("with changes enabled", () => {
