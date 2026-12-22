@@ -214,6 +214,13 @@ name the MiniPAR reports, with **Measurement device** underneath.
 
 ## Ambyte support by surface
 
+The web reaches an Ambyte over **USB/serial** only, through Web Serial in Chrome or
+Edge on a computer, and never over Bluetooth. On a
+[device group's Bench tab](/guide/devices-protocols/device-groups#an-ambyte-on-the-bench)
+the Ambyte is recognised by its `ambyte> ` console prompt and matched to its member by
+the MAC it reports. Opening its port can restart the Ambyte, which then takes 20 to 35
+seconds to show its prompt, so the tab waits for it on the unit's own row.
+
 For Ambyte YAML in a web workbook, add a **Command** cell, select **YAML**
 and enter the command. The workbook parses it and sends the result to the
 connected driver. A **Protocol** cell checks the device family, so an
