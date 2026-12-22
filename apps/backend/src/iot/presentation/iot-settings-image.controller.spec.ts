@@ -191,6 +191,30 @@ describe("IotSettingsImageController", () => {
       }
     });
 
+    it("when the contract refuses the body", async () => {
+      const device = await createAmbyte();
+      const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
+      const fourth = { ssid: "Fourth", password: "fourth-network-secret" };
+
+      const response = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.issueIotSettingsImage, { deviceId: device.id }))
+        .withAuth(userId)
+        .send({
+          experimentId: experiment.id,
+          networks: [...NETWORKS, fourth],
+          timezone: "Europe/Amsterdam",
+          firmwareVersion: "1.10.1",
+        });
+
+      expect(response.status).toBe(StatusCodes.BAD_REQUEST);
+      const surfaces = [...written, ...reportedText(reports), JSON.stringify(response.body)];
+      for (const secret of [...SECRETS, fourth.password]) {
+        for (const surface of surfaces) {
+          expect(surface).not.toContain(secret);
+        }
+      }
+    });
+
     it("logs each request line with only its id, method and URL", async () => {
       stubIot("endpoint");
       const device = await createAmbyte();

@@ -14,8 +14,8 @@ import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { IssueIotSettingsImageUseCase } from "../application/use-cases/issue-iot-settings-image/issue-iot-settings-image";
 
 /**
- * The bench flash's one route, apart from the device controller for its per-user limit: each
- * call issues or rotates a certificate, so a loop at the bench must not churn AWS.
+ * Kept apart from the device controller for its per-user limit, since every call issues or
+ * rotates a certificate.
  */
 @Controller()
 @UseGuards(SignedInUserThrottlerGuard)
