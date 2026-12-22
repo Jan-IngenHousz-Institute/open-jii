@@ -120,6 +120,26 @@ values, chart and dashboard filters, legacy saves and the expanded cap notice.
 It skips when `E2E_STORE_URL` is unset, so the regular browser suite does not
 require this extra store fixture. Captures stay staged for human review.
 
+### Reading times across time zones
+
+`specs/ambit-reading-times.spec.ts` checks that a reading and its row share one
+instant on a date axis. It draws lists whose `t` is Unix milliseconds in
+Chromium contexts set to UTC, Europe/Amsterdam and Australia/Darwin. It then
+compares the positions Plotly computed for Line and Scatter, for the WebGL
+path, and for a vertical reference line. Seed its dataset on the same stack
+first. The spec skips when `E2E_STORE_URL` is unset.
+
+```sh
+pnpm --filter @repo/e2e exec tsx scripts/seed-ambit-over-time-qa.ts
+pnpm --filter @repo/e2e exec playwright test specs/ambit-reading-times.spec.ts --project chromium --no-deps
+```
+
+The fixture replaces only its three named datasets. It holds three synthetic
+sensors over three days: a 45-reading trace every minute and a 180-reading
+flash every ten minutes in daylight, 699,840 readings per list. A second
+dataset counts times from the start of each measurement, and a third holds a
+heartbeat every five minutes for the second-table match.
+
 ### Authorized private traces
 
 For an explicitly authorized production-data check, keep the export outside Git.

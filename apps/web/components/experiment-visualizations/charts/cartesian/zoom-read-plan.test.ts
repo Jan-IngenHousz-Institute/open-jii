@@ -74,6 +74,10 @@ describe("zoomReadPlanOf", () => {
 });
 
 describe("xScaleOf", () => {
+  it("recognises a timestamp with a one-digit hour without metadata", () => {
+    expect(xScaleOf(undefined, [{ timestamp: "2025-11-27 9:00:00" }], "timestamp")).toBe("time");
+  });
+
   it("reads the scale from the x column's type", () => {
     expect(xScaleOf("TIMESTAMP", [], "timestamp")).toBe("time");
     expect(xScaleOf("DOUBLE", [], "timestamp")).toBe("number");

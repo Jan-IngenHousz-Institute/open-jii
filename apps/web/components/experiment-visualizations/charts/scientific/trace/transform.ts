@@ -1,11 +1,9 @@
 import type { TraceCurve } from "@repo/ui/components/charts/trace";
 import { detectAxisType } from "@repo/ui/components/charts/utils";
 
-type Time = number | string | null;
-type TimeScale = "date" | "linear" | "mixed";
+import { isEpochTime, normalizeTimestamp, readingTimeScale } from "../../data/reading-time";
 
-const FIRST_EPOCH_TIME = Date.UTC(2000, 0, 1);
-const LAST_PLOTLY_DATE = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
+type Time = number | string | null;
 export const TRACE_MAX_CURVES = 4_000;
 export const TRACE_MAX_SAMPLES = 100_000;
 
@@ -41,25 +39,6 @@ function readPair(sample: unknown) {
   const time = finiteNumber("t" in point ? point.t : "T" in point ? point.T : undefined);
   const value = finiteNumber("v" in point ? point.v : "V" in point ? point.V : undefined);
   return time !== null && value !== null ? { time, value } : null;
-}
-
-function normalizeTimestamp(time: string): string | null {
-  const calendar = time.slice(0, 10);
-  const day = new Date(calendar);
-  if (!Number.isFinite(day.getTime())) return null;
-  const isoDay = day.toISOString();
-  // Date rolls impossible days into the next month.
-  if (!isoDay.startsWith(calendar)) return null;
-  if (time.length === calendar.length) return isoDay;
-
-  const dateTime = time.replace(" ", "T");
-  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(dateTime);
-  const instant = new Date(hasZone ? dateTime : `${dateTime}Z`);
-  if (!Number.isFinite(instant.getTime())) return null;
-  const utc = instant.toISOString();
-  // Zone conversion changes the clock, while the fractional second stays the same.
-  const fraction = /\.\d+/.exec(time)?.[0];
-  return fraction ? `${utc.slice(0, -5)}${fraction}Z` : utc;
 }
 
 function separateTime(value: unknown): Time {
@@ -136,7 +115,8 @@ export function transformTraceRows(
   const hasPairedValues =
     embedded.drawableRows > 0 && embedded.drawableRows >= numeric.drawableRows;
   const { curves, drawableRows } = hasPairedValues ? embedded : numeric;
-  const timeScale = hasPairedValues || timesColumn ? traceTimeScale(curves) : "linear";
+  const timeScale =
+    hasPairedValues || timesColumn ? readingTimeScale(curveTimes(curves)) : "linear";
   if (timeScale !== "linear") normalizeTraceTimes(curves, timeScale);
   const xAxisType: "date" | "linear" = timeScale === "date" ? "date" : "linear";
   return {
@@ -149,25 +129,8 @@ export function transformTraceRows(
   };
 }
 
-function isEpochTime(time: number): boolean {
-  return time >= FIRST_EPOCH_TIME && time <= LAST_PLOTLY_DATE;
-}
-
-function traceTimeScale(curves: TraceCurve[]): TimeScale {
-  let hasElapsed = false;
-  let hasAbsolute = false;
-  for (const { x } of curves) {
-    for (const time of x) {
-      if (time === null) continue;
-      if (typeof time === "string" || isEpochTime(time)) {
-        hasAbsolute = true;
-      } else {
-        hasElapsed = true;
-      }
-      if (hasElapsed && hasAbsolute) return "mixed";
-    }
-  }
-  return hasAbsolute ? "date" : "linear";
+function* curveTimes(curves: TraceCurve[]) {
+  for (const curve of curves) yield* curve.x;
 }
 
 function normalizeTraceTimes(curves: TraceCurve[], timeScale: "date" | "mixed") {

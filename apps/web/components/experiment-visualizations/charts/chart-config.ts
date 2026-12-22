@@ -49,7 +49,7 @@ import type { RidgePlotChartOptions } from "./statistical/ridge-plot/options";
 import type { SPCChartOptions } from "./statistical/spc-control-chart/options";
 import type { ViolinPlotChartOptions } from "./statistical/violin-plot/options";
 
-export type ChartFormConfig = PlotlyChartConfig &
+export type ChartFormConfig = Omit<PlotlyChartConfig, "referenceLines"> &
   Partial<Omit<LineSeriesData, "x" | "y">> &
   Partial<Omit<ScatterSeriesData, "x" | "y">> &
   ColorEncodingOptions &

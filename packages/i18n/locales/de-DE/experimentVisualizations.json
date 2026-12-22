@@ -309,7 +309,10 @@
       "expandLabel": "Configuration"
     },
     "shelves": {
-      "timedListHint": "Jeder Messwert verwendet seine eigene Zeit (t) und seinen Wert (v). Filter wählen Zeilen vor der Aufteilung aus.",
+      "timedListHint": "Jeder Messwert hat eine eigene Zeit (t) und einen Wert (v). Das Diagramm addiert t nie zur Zeit der Zeile. Filter wählen Zeilen vor der Aufteilung aus.",
+      "readingXHelp": "Jede Liste liefert ihre eigenen Messzeiten.",
+      "mixedReadingAxisHelp": "Bei einer Zeitstempelspalte und einer Liste mit Zeitangaben bestimmen die Messzeiten den Achsentyp. Diese Einstellung hat keine Wirkung.",
+      "readingAxisHelp": "Unix-ms erscheinen als UTC-Datum, andere Zeiten als Zahlen.",
       "xAxis": "X-Achse",
       "yAxis": "Y-Achse",
       "barYAxisHelp": "Optional. Leer lassen, um Zeilen pro X-Wert zu zählen.",
@@ -428,6 +431,7 @@
       "temporalChangeSeriesName": "{{column}} Änderung (s)"
     },
     "axisTypes": {
+      "automatic": "Automatisch",
       "linear": "Linear",
       "log": "Logarithmic",
       "date": "Date"
@@ -880,6 +884,7 @@
       "traceTime": "Zeit",
       "traceRowsSkipped_one": "{{count}} Zeile übersprungen, weil sie keine gültigen Messpunkte enthält oder ein anderes Format verwendet.",
       "traceRowsSkipped_other": "{{count}} Zeilen übersprungen, weil sie keine gültigen Messpunkte enthalten oder ein anderes Format verwenden.",
+      "readingMixedTimes": "Einige Messzeiten sind keine Unix-Millisekunden. Die Achse zeigt Zahlen. Zeige auf einen Zeitstempel, um die UTC-Zeit zu sehen.",
       "traceMixedTimes": "Verstrichene Zeiten und Zeitstempel können auf dieser Achse weit auseinanderliegen. Zeige auf einen Zeitstempel, um die genaue UTC-Zeit zu sehen.",
       "traceDrawingLimit_one": "1 Kurve überschreitet das Darstellungslimit des Diagramms. Mit Filtern kannst du andere Kurven anzeigen.",
       "traceDrawingLimit_other": "{{count}} Kurven überschreiten das Darstellungslimit des Diagramms. Mit Filtern kannst du andere Kurven anzeigen.",

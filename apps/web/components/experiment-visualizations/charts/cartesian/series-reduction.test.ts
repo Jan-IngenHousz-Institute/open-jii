@@ -5,6 +5,7 @@ import type { CartesianSeries } from "@repo/ui/components/charts/cartesian-chart
 import {
   axisPosition,
   MARKER_POINT_LIMIT,
+  rangeEdgePosition,
   REDUCTION_BUCKETS,
   reduceSeries,
   sitsOnOneSpot,
@@ -201,4 +202,14 @@ describe("sitsOnOneSpot", () => {
   ])("is $expected for x $x and y $y", ({ x, y, expected }) => {
     expect(sitsOnOneSpot(x, y)).toBe(expected);
   });
+});
+
+it("reads zone-less timestamps in the UTC frame of Plotly ranges", () => {
+  expect(axisPosition("2025-11-27 09:00:00.123")).toBe(Date.UTC(2025, 10, 27, 9, 0, 0, 123));
+});
+
+it("keeps a parseable one-digit hour on the axis and at the range edge", () => {
+  const value = "2025-11-27 9:00:00";
+  expect(rangeEdgePosition(value)).toBe(Date.parse(value));
+  expect(axisPosition(value)).toBe(Date.parse(value));
 });

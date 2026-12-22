@@ -953,3 +953,197 @@ describe("independent timed list points", () => {
     expect(result.chartSeries[0].x).toEqual([1, 2]);
   });
 });
+
+describe("reading time axes", () => {
+  const instant = "2025-11-27T09:00:00.123Z";
+  const epoch = Date.parse(instant);
+  const timed: ExperimentDataSourceConfig = { ...ds("y", "trace"), timedList: true };
+  const mixed = [ds("x", "time"), ds("y", "yield"), timed];
+  const reading = (time: unknown, value: unknown = 4) => ({
+    __openjii_reading_series: "trace",
+    __openjii_reading_time: time,
+    __openjii_reading_value: value,
+  });
+  const ordinary = (time: unknown) => ({ __openjii_reading_series: "", time, yield: 5 });
+
+  it.each(["linear", "category", "date", "log"] as const)(
+    "resolves list-only absolute times with saved %s",
+    (xAxisType) => {
+      const {
+        chartSeries: [series],
+      } = transformCartesianData(
+        [reading(String(epoch)), reading(250, null), reading(Infinity)],
+        [timed],
+        { xAxisType },
+        baseOptions,
+      );
+      expect(series.x).toEqual(xAxisType === "log" ? [epoch, 250, null] : [instant]);
+    },
+  );
+
+  it.each([instant, "2025-11-27T18:30:00.123+09:30", "2025-11-27 09:00:00.123"])(
+    "passes no numeric X to Plotly for a timestamp column with %s",
+    (time) => {
+      const { chartSeries } = transformCartesianData(
+        [ordinary(time), ordinary(epoch), ordinary(null), reading(epoch), reading(1000, null)],
+        mixed,
+        {},
+        baseOptions,
+      );
+      expect(chartSeries.map((series) => series.x)).toEqual([[instant, instant, null], [instant]]);
+      expect(chartSeries[1].customdata).toEqual([instant]);
+      expect(chartSeries[1].hovertemplate).toContain("%{customdata}");
+    },
+  );
+
+  it.each([[250], [1000, epoch]])(
+    "keeps numbers beside timestamps starting with %i",
+    (...times) => {
+      const { chartSeries } = transformCartesianData(
+        [ordinary("2025-11-27 09:00:00.123"), ...times.map((t) => reading(t))],
+        mixed,
+        { xAxisType: "date" },
+        baseOptions,
+      );
+      expect(chartSeries.map((s) => s.x)).toEqual([[epoch], times]);
+      expect(chartSeries[0].customdata).toEqual([instant]);
+      expect(chartSeries[1].customdata).toEqual(times.map((t) => (t === epoch ? instant : t)));
+    },
+  );
+
+  it("keeps numeric timestamps on the fallback axis and gaps values outside the date range", () => {
+    const { chartSeries } = transformCartesianData(
+      [ordinary(instant), ordinary(epoch + 1), ordinary(Number.MAX_VALUE), reading(250)],
+      mixed,
+      {},
+      baseOptions,
+    );
+    expect(chartSeries[0].x).toEqual([epoch, epoch + 1, null]);
+    expect(chartSeries[0].customdata).toEqual([instant, "2025-11-27T09:00:00.124Z", null]);
+    expect(chartSeries[1].x).toEqual([250]);
+  });
+
+  it("includes the point label alongside the UTC time in reading hovers", () => {
+    const {
+      chartSeries: [series],
+    } = transformCartesianData([reading(epoch)], [timed], { text: ["Flash"] }, baseOptions);
+    expect(series.customdata).toEqual([instant]);
+    expect(series.text).toEqual(["Flash"]);
+    expect(series.hovertemplate).toContain("%{customdata}");
+    expect(series.hovertemplate).toContain("%{text}");
+  });
+
+  it("leaves a draft Y unpositioned when a previous read still contains ordinary rows and X is empty", () => {
+    const { chartSeries } = transformCartesianData(
+      [ordinary(instant), reading(epoch)],
+      [timed, ds("y", "")],
+      {},
+      baseOptions,
+    );
+    expect(chartSeries.map((series) => series.x)).toEqual([[instant], [null]]);
+  });
+
+  it("keeps ordinary dates when the only list entries are gaps", () => {
+    const { chartSeries } = transformCartesianData(
+      [ordinary(instant), reading(250, null)],
+      mixed,
+      {},
+      baseOptions,
+    );
+    expect(chartSeries.map((s) => s.x)).toEqual([[instant], []]);
+  });
+
+  it("uses one numeric scale across facets and colour groups even with Log saved", () => {
+    const { chartSeries } = transformCartesianData(
+      [
+        { ...reading(epoch), facet: "a", group: "A" },
+        { ...reading(250), facet: "b", group: "B" },
+      ],
+      [timed, ds("facet", "facet"), ds("color", "group")],
+      { xAxisType: "log" },
+      baseOptions,
+    );
+    expect(chartSeries.flatMap((s) => s.x)).toEqual([epoch, 250]);
+    expect(chartSeries.flatMap((s) => s.customdata)).toEqual([instant, 250]);
+  });
+
+  it.each(["plot 1", "Site 12"])("keeps %s as a label when the column type is unknown", (label) => {
+    const { chartSeries } = transformCartesianData(
+      [ordinary(label), reading(epoch)],
+      mixed,
+      {},
+      baseOptions,
+    );
+    expect(chartSeries.map((s) => s.x)).toEqual([[label], [epoch]]);
+  });
+
+  it.each(["bar", "area"] as const)("keeps UTC strings on a later %s override", (traceType) => {
+    const { chartSeries } = transformCartesianData(
+      [ordinary(instant), reading(epoch)],
+      [mixed[0], mixed[1], { ...timed, traceType }],
+      {},
+      baseOptions,
+    );
+    expect(chartSeries[1].traceType).toBe(traceType);
+    expect(chartSeries.map((s) => s.x)).toEqual([[instant], [instant]]);
+  });
+
+  it("keeps configured point colours and error bars aligned and leaves scalar text alone", () => {
+    const {
+      chartSeries: [series],
+    } = transformCartesianData(
+      [reading(250, null), reading(epoch)],
+      [timed],
+      {
+        text: "Flash",
+        marker: { color: ["red", "green"] },
+        error_x: { array: [1, 2] },
+        error_y: { array: [3, 4] },
+      },
+      baseOptions,
+    );
+    expect(series).toMatchObject({
+      x: [instant],
+      text: "Flash",
+      marker: { color: ["green"] },
+      error_x: { array: [2] },
+      error_y: { array: [4] },
+    });
+  });
+
+  it("drops only unplaceable gaps and aligns errors, labels, UTC hover and continuous colour", () => {
+    const next = new Date(epoch + 1).toISOString();
+    const { chartSeries } = transformCartesianData(
+      [
+        { ...ordinary(instant), shade: 1 },
+        { ...reading(250, null), shade: 2, error: 10 },
+        { ...reading(epoch), shade: 3, error: 20 },
+        { ...reading(null, null), shade: 4, error: 30 },
+        { ...reading(epoch + 1, null), shade: 5, error: 40 },
+      ],
+      [mixed[0], mixed[1], { ...timed, errorColumn: "error" }, ds("color", "shade")],
+      { colorMode: "continuous", text: ["skip", "start", "ignore", "gap"] },
+      { ...baseOptions, supportsContinuousColor: true, colorColumnType: "DOUBLE" },
+    );
+    expect(chartSeries.map((s) => s.x)).toEqual([[instant], [instant, next]]);
+    expect(chartSeries[1]).toMatchObject({
+      y: [4, null],
+      text: ["start", "gap"],
+      error_y: { array: [20, 40] },
+      marker: { color: [3, 5] },
+      customdata: [instant, next],
+    });
+  });
+
+  it("keeps numeric, categorical and index X unchanged alongside epoch readings", () => {
+    for (const time of [25, "plant", null]) {
+      const { chartSeries } = transformCartesianData(
+        [ordinary(time), reading(epoch)],
+        time === null ? mixed.slice(1) : mixed,
+        {},
+        baseOptions,
+      );
+      expect(chartSeries.map((s) => s.x)).toEqual([[time ?? 0], [epoch]]);
+    }
+  });
+});
