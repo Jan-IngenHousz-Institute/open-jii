@@ -24,6 +24,7 @@ export const BENCH_FLASH_STEPS = [
   "verify",
   "restart",
   "check_identity",
+  "record",
 ] as const;
 
 export type BenchFlashStep = (typeof BENCH_FLASH_STEPS)[number];
@@ -126,6 +127,11 @@ const padToWord = (data: Uint8Array) => {
   return padded;
 };
 
+const RECORD_REFUSED: BenchFlashResult = {
+  outcome: "failed",
+  failure: { step: "record", code: "RECORD_REFUSED", values: {} },
+};
+
 const asDeviceMessage = (printed: string) => {
   const message = printed.trim().slice(0, MAX_DEVICE_MESSAGE_LENGTH);
   return message === "" ? {} : { deviceMessage: message };
@@ -141,9 +147,7 @@ export class BenchFlash {
   constructor(private readonly parts: BenchFlashParts) {}
 
   async run(): Promise<BenchFlashResult> {
-    for (const record of this.parts.records) {
-      await record.start();
-    }
+    await this.startRecords();
 
     const result = await this.attempt();
 
@@ -151,6 +155,23 @@ export class BenchFlash {
       await record.finish(result);
     }
     return result;
+  }
+
+  // A start the platform refuses ends the rows already started, and nothing is written.
+  private async startRecords() {
+    const started: BenchFlashRecord[] = [];
+
+    try {
+      for (const record of this.parts.records) {
+        await record.start();
+        started.push(record);
+      }
+    } catch (error) {
+      for (const record of started) {
+        await record.finish(RECORD_REFUSED);
+      }
+      throw error;
+    }
   }
 
   private async attempt(): Promise<BenchFlashResult> {

@@ -331,6 +331,8 @@
         "typeLabel": "Apparaattype",
         "typePlaceholder": "Selecteer een apparaattype",
         "nameLabel": "Naam (optioneel)",
+        "nameLabelRequired": "Naam",
+        "nameRequired": "Geef het apparaat een naam. Het exemplaar bewaart die aan boord.",
         "namePlaceholder": "Kassensensor 1",
         "submit": "Registreren",
         "createSuccess": "Apparaat geregistreerd",
@@ -506,7 +508,8 @@
             "write": "schrijven",
             "verify": "teruglezen",
             "restart": "herstart",
-            "check_identity": "identiteitscontrole"
+            "check_identity": "identiteitscontrole",
+            "record": "vastleggen"
           },
           "deviceMessage": "Van het apparaat",
           "outcome": {
@@ -597,8 +600,10 @@
               "clockUnknown": "Het exemplaar meldde niet of het zijn klok heeft gezet.",
               "clockUnreachable": "Het exemplaar was niet bereikbaar om zijn klok te zetten, dus het is onbekend of die gelijk staat.",
               "connection": "Verbinding",
-              "connectionNotChecked": "Niet gecontroleerd. De firmware meldt niet of het exemplaar met het wifi-netwerk of de broker verbonden is, dus controleer de verbinding van het apparaat zodra het is uitgezet."
-            }
+              "connectionNotChecked": "Niet gecontroleerd. De werkbank leest de verbinding van het exemplaar niet uit, dus controleer of het apparaat verbinding maakt zodra het is uitgezet."
+            },
+            "releaseUnreadable": "De release kon niet worden gelezen, dus er is niets geschreven, en het exemplaar heeft de inloggegevens die ervoor zijn uitgegeven niet.",
+            "recordRefused": "De schrijfactie kon niet worden vastgelegd, dus er is niets geschreven, en het exemplaar heeft de inloggegevens die ervoor zijn uitgegeven niet."
           }
         }
       },

@@ -331,6 +331,8 @@
         "typeLabel": "Device type",
         "typePlaceholder": "Select a device type",
         "nameLabel": "Name (optional)",
+        "nameLabelRequired": "Name",
+        "nameRequired": "Give the device a name. The unit keeps it on board.",
         "namePlaceholder": "Greenhouse sensor 1",
         "submit": "Register",
         "createSuccess": "Device registered",
@@ -453,7 +455,7 @@
         "certificateIdLabel": "Certificate ID",
         "retiredDescription": "This device is retired. Reinstate it from the actions menu before issuing a certificate.",
         "notOnUnit": "Credentials not on the unit yet",
-        "notOnUnitHint": "The newest credentials for this unit were issued for a bench flash that has not put them on it. Flash it from its Firmware tab, where the failure is recorded under the flash."
+        "notOnUnitHint": "The newest credentials for this unit were issued for a bench flash that has not put them on it. Flash it from its Firmware tab."
       },
       "nextAction": {
         "issueCredentials": "Issue certificate",
@@ -506,7 +508,8 @@
             "write": "write",
             "verify": "read-back",
             "restart": "restart",
-            "check_identity": "identity check"
+            "check_identity": "identity check",
+            "record": "recording"
           },
           "deviceMessage": "From the device",
           "outcome": {
@@ -597,8 +600,10 @@
               "clockUnknown": "The unit did not say whether it set its clock.",
               "clockUnreachable": "The unit could not be reached to set its clock, so whether it is set is unknown.",
               "connection": "Connection",
-              "connectionNotChecked": "Not checked. The firmware does not report whether the unit joined the Wi-Fi network or reached the broker, so check the device's connection once it is deployed."
-            }
+              "connectionNotChecked": "Not checked. The bench does not read the unit's connection, so check that the device connects once it is deployed."
+            },
+            "releaseUnreadable": "The release could not be read, so nothing was written, and the unit does not hold the credentials issued for it.",
+            "recordRefused": "The write could not be recorded, so nothing was written, and the unit does not hold the credentials issued for it."
           }
         }
       },

@@ -829,8 +829,8 @@ describe("FlashUnitContent for an Ambyte", () => {
     };
   });
 
-  it("registers an Ambyte nobody registered and hands it to the Ambyte's flash panel", async () => {
-    const created = benchAmbyte({ name: null });
+  it("asks an Ambyte nobody registered for its name, registers it and hands it to the Ambyte's flash panel", async () => {
+    const created = benchAmbyte({ name: "Bench Ambyte" });
     const { releases } = serveAmbyte(created);
     server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
     const register = server.mount(contract.iot.registerIotDevice, { body: created });
@@ -841,10 +841,24 @@ describe("FlashUnitContent for an Ambyte", () => {
     await chooseAmbyte();
     await chooseThePort();
     await user.click(await screen.findByRole("button", { name: "iot.devices.flashUnit.register" }));
-    await user.click(await screen.findByRole("button", { name: "iot.devices.dialog.submit" }));
+    const submit = await screen.findByRole("button", { name: "iot.devices.dialog.submit" });
+    await user.click(submit);
+
+    expect(await screen.findByText("iot.devices.dialog.nameRequired")).toBeInTheDocument();
+    expect(register.called).toBe(false);
+
+    await user.type(
+      screen.getByRole("textbox", { name: "iot.devices.dialog.nameLabelRequired" }),
+      "Bench Ambyte",
+    );
+    await user.click(submit);
 
     await waitFor(() => expect(register.called).toBe(true));
-    expect(register.body).toMatchObject({ serialNumber: MAC, deviceType: "ambyte" });
+    expect(register.body).toMatchObject({
+      serialNumber: MAC,
+      deviceType: "ambyte",
+      name: "Bench Ambyte",
+    });
     expect(
       await screen.findByRole("combobox", { name: "iot.devices.firmware.flash.ambyte.experiment" }),
     ).toBeInTheDocument();

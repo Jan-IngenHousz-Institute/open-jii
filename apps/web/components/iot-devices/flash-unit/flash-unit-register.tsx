@@ -26,6 +26,8 @@ export function FlashUnitRegister({ family, serial, onRegistered }: FlashUnitReg
   const [isOpen, setIsOpen] = useState(false);
 
   const openDialog = useCallback(() => setIsOpen(true), []);
+  // The settings image an Ambyte's flash issues carries the device's name.
+  const requiresName = family === "ambyte";
 
   useCreateRequest("devices", openDialog);
 
@@ -42,6 +44,7 @@ export function FlashUnitRegister({ family, serial, onRegistered }: FlashUnitReg
         defaultSerialNumber={serial}
         deviceType={family}
         onRegistered={onRegistered}
+        requiresName={requiresName}
       />
     </div>
   );

@@ -439,6 +439,41 @@ describe("BenchFlash for an Ambyte", () => {
     });
   });
 
+  it("fails the rows already started when a later start is refused, and writes nothing", async () => {
+    const unit = new FakeAmbitBootloader(AMBYTE_TABLE);
+    const finished: BenchFlashResult[] = [];
+    const credentials: BenchFlashRecord = {
+      start: () => Promise.resolve(),
+      finish: (result) => {
+        finished.push(result);
+        return Promise.resolve();
+      },
+    };
+    const flash: BenchFlashRecord = {
+      start: () => Promise.reject(new Error("The flash could not be recorded")),
+      finish: () => Promise.reject(new Error("The flash was never started")),
+    };
+
+    const run = new BenchFlash({
+      spec: FLASH_FAMILY_SPECS.ambyte,
+      deviceSerial: DEVICE_SERIAL,
+      release: ambyteRelease(),
+      settings: SETTINGS,
+      bootloader: unit,
+      records: [credentials, flash],
+      restart: { awaitReport: () => Promise.resolve({ version: "2.3.0", printed: "" }) },
+      onStage: () => undefined,
+      onProgress: () => undefined,
+      now: () => 1_000,
+    }).run();
+
+    await expect(run).rejects.toThrow("The flash could not be recorded");
+    expect(finished).toEqual([
+      { outcome: "failed", failure: { step: "record", code: "RECORD_REFUSED", values: {} } },
+    ]);
+    expect(unit.calls).toEqual([]);
+  });
+
   it("fails every row with the unit check's failure, and succeeds them with what it reported", async () => {
     const failure: BenchFlashFailure = {
       step: "check_identity",

@@ -19,6 +19,7 @@ interface FirmwareFlashStatusProps {
 type RunningState = Extract<BenchFlashState, { kind: "running" }>;
 type DoneState = Extract<BenchFlashState, { kind: "done" }>;
 type ReadingState = Extract<BenchFlashState, { kind: "readingUnit" }>;
+type NotStartedState = Extract<BenchFlashState, { kind: "notStarted" }>;
 
 export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatusProps) {
   const { t } = useTranslation("iot");
@@ -87,6 +88,12 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
       : t("iot.devices.firmware.flash.ambyte.done", { version: done.version });
   }
 
+  function notStartedText(notStarted: NotStartedState) {
+    return notStarted.withSettings
+      ? t(`iot.devices.firmware.flash.ambyte.${notStarted.reason}`)
+      : t(`iot.devices.firmware.flash.${notStarted.reason}`);
+  }
+
   function renderDone(done: DoneState) {
     return (
       <div className="space-y-3">
@@ -120,7 +127,7 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
     case "notStarted":
       return (
         <p role="alert" className="text-destructive text-sm">
-          {t(`iot.devices.firmware.flash.${state.reason}`)}
+          {notStartedText(state)}
         </p>
       );
     case "unrecorded":

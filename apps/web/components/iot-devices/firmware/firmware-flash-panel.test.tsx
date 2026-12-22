@@ -413,12 +413,22 @@ describe("FirmwareFlashPanel", () => {
   });
 
   it("says nothing was written when the release could not be read", () => {
-    withState({ kind: "notStarted", reason: "releaseUnreadable" });
+    withState({ kind: "notStarted", reason: "releaseUnreadable", withSettings: false });
 
     renderPanel("1.3.0");
 
     expect(screen.getByRole("alert")).toHaveTextContent(
       "iot.devices.firmware.flash.releaseUnreadable",
+    );
+  });
+
+  it("says the unit lacks the credentials issued for it when a write with settings never started", () => {
+    withState({ kind: "notStarted", reason: "recordRefused", withSettings: true });
+
+    renderPanel("1.3.0");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "iot.devices.firmware.flash.ambyte.recordRefused",
     );
   });
 });
@@ -645,7 +655,7 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     await waitFor(() => expect(finish.calls).toHaveLength(2));
     expect(issue.calls).toHaveLength(1);
     expect(flash.mock.calls[1]?.[2]?.held).toBe(flash.mock.calls[0]?.[2]?.held);
-    expect(start.body).toEqual({ experimentId: EXPERIMENT.id });
+    expect(start.body).toEqual({ retriedWriteId: WRITE_ID });
     expect(finish.params).toMatchObject({ writeId: RETRY_WRITE_ID });
     expect(finish.body).toEqual({ outcome: "succeeded" });
   });

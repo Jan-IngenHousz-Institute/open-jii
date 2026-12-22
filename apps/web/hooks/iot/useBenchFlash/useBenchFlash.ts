@@ -55,8 +55,11 @@ export type BenchFlashState =
    * reported once it named this device's thing name.
    */
   | { kind: "done"; version: string; written: "release" | "settings"; unit?: AmbyteUnitReport }
-  /** Stopped before the flash row was started: nothing is recorded and nothing was written. */
-  | { kind: "notStarted"; reason: "releaseUnreadable" | "recordRefused" }
+  /**
+   * Stopped before anything was written. Without settings nothing is recorded; with them the
+   * unit does not hold the credentials issued for it, and any row already started is failed.
+   */
+  | { kind: "notStarted"; reason: "releaseUnreadable" | "recordRefused"; withSettings: boolean }
   | { kind: "failed"; failure: BenchFlashFailure }
   /** The flash ran, but its result could not be recorded. */
   | { kind: "unrecorded" };
@@ -69,6 +72,11 @@ interface FlashTarget {
 
 /** Long enough for a reset unit to boot and answer; a blank unit answers, but never names a version. */
 const HANDED_READ_SECONDS = 30;
+
+const RELEASE_UNREADABLE: BenchFlashResult = {
+  outcome: "failed",
+  failure: { step: "download", code: "RELEASE_UNREADABLE", values: {} },
+};
 
 const SERIAL_ACCESS = {
   ambit: new WebSerialAccess("ambit"),
@@ -289,7 +297,11 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
         setState((current) =>
           current.kind === "running" && current.stage !== "downloading"
             ? { kind: "unrecorded" }
-            : { kind: "notStarted", reason: "recordRefused" },
+            : {
+                kind: "notStarted",
+                reason: "recordRefused",
+                withSettings: settings !== undefined,
+              },
         );
         return undefined;
       } finally {
@@ -307,7 +319,17 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
 
       const loaded = await readRelease(family, release).catch(() => undefined);
       if (loaded === undefined) {
-        setState({ kind: "notStarted", reason: "releaseUnreadable" });
+        const withSettings = settings !== undefined;
+        // No session runs to finish the issued image's row. One that cannot be finished stays
+        // started, which marks the device all the same.
+        if (withSettings) {
+          await settings.record
+            .start()
+            .then(() => settings.record.finish(RELEASE_UNREADABLE))
+            .catch(() => undefined);
+        }
+
+        setState({ kind: "notStarted", reason: "releaseUnreadable", withSettings });
         return undefined;
       }
 

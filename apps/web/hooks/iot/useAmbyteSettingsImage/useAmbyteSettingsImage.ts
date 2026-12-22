@@ -11,7 +11,8 @@ import type { FlashImage } from "@repo/iot";
 /** The settings image as the backend built it, held in memory until the unit takes it. */
 export interface HeldSettingsImage {
   thingName: string;
-  experimentId: string;
+  /** The credentials write the issue started, which a retry names. */
+  issuedWriteId: string;
   /** How many of the typed networks the image holds. */
   networkCount: number;
   image: FlashImage;
@@ -47,7 +48,7 @@ export function useAmbyteSettingsImage(deviceId: string) {
 
         const image: HeldSettingsImage = {
           thingName: answer.thingName,
-          experimentId: body.experimentId,
+          issuedWriteId: answer.credentialsWriteId,
           networkCount: answer.networkCount,
           image: {
             name: SETTINGS_IMAGE_NAME,
@@ -84,7 +85,7 @@ export function useAmbyteSettingsImage(deviceId: string) {
             (
               await orpcClient.iot.startDeviceCredentialsWrite({
                 deviceId,
-                experimentId: image.experimentId,
+                retriedWriteId: image.issuedWriteId,
               })
             ).id;
         },

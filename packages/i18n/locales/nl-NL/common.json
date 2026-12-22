@@ -1178,7 +1178,10 @@
       "DEVICE_RETIRED": "Dit apparaat is buiten gebruik gesteld. Zet het weer in gebruik voordat het inloggegevens krijgt.",
       "THING_NAME_MISMATCH": "Het herstarte exemplaar meldt thing-naam {{reported}}, niet {{expected}}, dus het gebruikt de zojuist geschreven inloggegevens niet.",
       "THING_NAME_UNREADABLE": "Het herstarte exemplaar meldt geen thing-naam, dus de zojuist geschreven inloggegevens konden niet worden bevestigd.",
-      "CREDENTIALS_WRITE_ALREADY_FINISHED": "Deze schrijfactie van inloggegevens heeft al een resultaat en kan niet nog eens worden afgerond."
+      "CREDENTIALS_WRITE_ALREADY_FINISHED": "Deze schrijfactie van inloggegevens heeft al een resultaat en kan niet nog eens worden afgerond.",
+      "SETTINGS_IMAGE_NOT_BUILT": "De inloggegevens zijn uitgegeven, maar er is geen instellingenbestand gebouwd, dus het exemplaar heeft ze niet.",
+      "RELEASE_UNREADABLE": "De release kon niet worden gelezen, dus er is niets geschreven.",
+      "RECORD_REFUSED": "De schrijfactie kon niet worden vastgelegd, dus er is niets geschreven."
     },
     "firmwareRange": {
       "between": "{{oldest}} tot en met {{newest}}",

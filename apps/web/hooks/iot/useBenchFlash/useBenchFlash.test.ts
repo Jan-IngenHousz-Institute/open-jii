@@ -15,6 +15,12 @@ import { useBenchFlash } from "./useBenchFlash";
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 const FLASH_ID = "22222222-2222-4222-8222-222222222222";
 const SERIAL = "94A9901C2B3D";
+const HELD = {
+  thingName: "ambyte_bench_1",
+  issuedWriteId: "55555555-5555-4555-8555-555555555555",
+  networkCount: 1,
+  image: { name: "settings", offset: 0x9000, data: new Uint8Array([0x4e, 0x56, 0x53]) },
+};
 
 const unit = vi.hoisted(() => {
   const state: {
@@ -317,8 +323,41 @@ describe("useBenchFlash", () => {
 
     await act(() => result.current.flash(port, createFirmwareRelease()));
 
-    expect(result.current.state).toEqual({ kind: "notStarted", reason: "releaseUnreadable" });
+    expect(result.current.state).toEqual({
+      kind: "notStarted",
+      reason: "releaseUnreadable",
+      withSettings: false,
+    });
     expect(record.start.called).toBe(false);
+  });
+
+  it("fails the issued image's row when an Ambyte's release cannot be read, and writes nothing", async () => {
+    server.mount(contract.iot.downloadIotFirmwareAsset, { status: 404 });
+    const record = serveRecord();
+    const credentials = {
+      start: vi.fn(() => Promise.resolve()),
+      finish: vi.fn(() => Promise.resolve()),
+    };
+    const { result } = renderHook(() =>
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambyte" }),
+    );
+
+    await act(() =>
+      result.current.flash(port, createFirmwareRelease(), { held: HELD, record: credentials }),
+    );
+
+    expect(result.current.state).toEqual({
+      kind: "notStarted",
+      reason: "releaseUnreadable",
+      withSettings: true,
+    });
+    expect(credentials.start).toHaveBeenCalledTimes(1);
+    expect(credentials.finish).toHaveBeenCalledWith({
+      outcome: "failed",
+      failure: { step: "download", code: "RELEASE_UNREADABLE", values: {} },
+    });
+    expect(record.start.called).toBe(false);
+    expect(unit.memory.has(0x9000)).toBe(false);
   });
 
   it("writes nothing when the flash cannot be recorded", async () => {
@@ -330,8 +369,34 @@ describe("useBenchFlash", () => {
 
     await act(() => result.current.flash(port, createFirmwareRelease()));
 
-    expect(result.current.state).toEqual({ kind: "notStarted", reason: "recordRefused" });
+    expect(result.current.state).toEqual({
+      kind: "notStarted",
+      reason: "recordRefused",
+      withSettings: false,
+    });
     expect(unit.memory.has(0x0)).toBe(false);
+  });
+
+  it("says an Ambyte's unit lacks its credentials when a settings write cannot be recorded", async () => {
+    const credentials = {
+      start: vi.fn(() => Promise.reject(new Error("The write could not be recorded"))),
+      finish: vi.fn(() => Promise.resolve()),
+    };
+    const { result } = renderHook(() =>
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambyte" }),
+    );
+
+    await act(() =>
+      result.current.writeSettings(port, "2.2.0", { held: HELD, record: credentials }),
+    );
+
+    expect(result.current.state).toEqual({
+      kind: "notStarted",
+      reason: "recordRefused",
+      withSettings: true,
+    });
+    expect(credentials.finish).not.toHaveBeenCalled();
+    expect(unit.memory.has(0x9000)).toBe(false);
   });
 
   it("writes an Ambyte's settings image alone over the release it runs, finishing only the credentials row", async () => {
@@ -344,19 +409,15 @@ describe("useBenchFlash", () => {
       start: vi.fn(() => Promise.resolve()),
       finish: vi.fn(() => Promise.resolve()),
     };
-    const held = {
-      thingName: "ambyte_bench_1",
-      experimentId: "55555555-5555-4555-8555-555555555555",
-      networkCount: 1,
-      image: { name: "settings", offset: 0x9000, data: new Uint8Array([0x4e, 0x56, 0x53]) },
-    };
     stubSerial(() => Promise.resolve(port));
     const { result } = renderHook(() =>
       useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambyte" }),
     );
 
     await act(() => result.current.connect());
-    await act(() => result.current.writeSettings(port, "2.2.0", { held, record: credentials }));
+    await act(() =>
+      result.current.writeSettings(port, "2.2.0", { held: HELD, record: credentials }),
+    );
 
     expect(result.current.state).toEqual({
       kind: "done",

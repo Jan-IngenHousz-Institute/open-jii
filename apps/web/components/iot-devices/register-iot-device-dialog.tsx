@@ -56,10 +56,23 @@ type Translate = ReturnType<typeof useTranslation>["t"];
 // Name stays optional without the contract's min(1) so an empty field is valid in the form;
 // it is stripped before submit. The contract refuses a MultispeQ serial that is not a full
 // address too, in English; the form says it, and checks the bytes the unit reported, in words.
-function registerIotDeviceFormSchema(t: Translate, reportedAddressPart: string | undefined) {
+function registerIotDeviceFormSchema(
+  t: Translate,
+  reportedAddressPart: string | undefined,
+  requiresName: boolean,
+) {
   return zRegisterIotDeviceFields
     .extend({ name: z.string().max(255).optional() })
     .superRefine((values, ctx) => {
+      const isNameMissing = requiresName && (values.name?.trim() ?? "") === "";
+      if (isNameMissing) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["name"],
+          message: t("iot.devices.dialog.nameRequired"),
+        });
+      }
+
       if (values.deviceType !== "multispeq") {
         return;
       }
@@ -105,6 +118,8 @@ interface RegisterIotDeviceDialogProps {
   defaultOrganizationId?: string;
   /** Keeps the caller on its page and hands it the new device, instead of opening the device's page. */
   onRegistered?: (device: IotDevice) => void;
+  /** Asks for the name, for a unit whose next step writes it on board. */
+  requiresName?: boolean;
 }
 
 export function RegisterIotDeviceDialog({
@@ -117,6 +132,7 @@ export function RegisterIotDeviceDialog({
   organizationId,
   defaultOrganizationId,
   onRegistered,
+  requiresName = false,
 }: RegisterIotDeviceDialogProps) {
   const { t } = useTranslation("iot");
   const { t: tCommon } = useTranslation("common");
@@ -125,8 +141,8 @@ export function RegisterIotDeviceDialog({
   const [submitError, setSubmitError] = useState<ApiErrorText | null>(null);
 
   const formSchema = useMemo(
-    () => registerIotDeviceFormSchema(t, reportedAddressPart),
-    [t, reportedAddressPart],
+    () => registerIotDeviceFormSchema(t, reportedAddressPart, requiresName),
+    [t, reportedAddressPart, requiresName],
   );
   const form = useForm<RegisterIotDeviceFormValues>({
     resolver: zodResolver(formSchema),
@@ -142,6 +158,9 @@ export function RegisterIotDeviceDialog({
   const isStayingOnPage = onRegistered !== undefined;
   // A refusal without a reason code would only have the server's English to say.
   const hasRefusalSentence = submitError?.kind === "reason";
+  const nameLabel = requiresName
+    ? t("iot.devices.dialog.nameLabelRequired")
+    : t("iot.devices.dialog.nameLabel");
 
   const { mutate: registerIotDevice, isPending } = useRegisterIotDevice({
     // Without onRegistered, success routes to the new device's page, where its next step
@@ -252,7 +271,7 @@ export function RegisterIotDeviceDialog({
               disabled={isPending}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("iot.devices.dialog.nameLabel")}</FormLabel>
+                  <FormLabel>{nameLabel}</FormLabel>
                   <FormControl>
                     <Input
                       placeholder={t("iot.devices.dialog.namePlaceholder")}

@@ -331,6 +331,8 @@
         "typeLabel": "Gerätetyp",
         "typePlaceholder": "Gerätetyp auswählen",
         "nameLabel": "Name (optional)",
+        "nameLabelRequired": "Name",
+        "nameRequired": "Geben Sie dem Gerät einen Namen. Es speichert ihn an Bord.",
         "namePlaceholder": "Gewächshaus-Sensor 1",
         "submit": "Registrieren",
         "createSuccess": "Gerät registriert",
@@ -506,7 +508,8 @@
             "write": "Schreiben",
             "verify": "Zurücklesen",
             "restart": "Neustart",
-            "check_identity": "Identitätsprüfung"
+            "check_identity": "Identitätsprüfung",
+            "record": "Erfassung"
           },
           "deviceMessage": "Vom Gerät",
           "outcome": {
@@ -597,8 +600,10 @@
               "clockUnknown": "Das Gerät hat nicht gemeldet, ob es seine Uhr gestellt hat.",
               "clockUnreachable": "Das Gerät war zum Stellen der Uhr nicht erreichbar, daher ist unbekannt, ob sie gestellt ist.",
               "connection": "Verbindung",
-              "connectionNotChecked": "Nicht geprüft. Die Firmware meldet nicht, ob das Gerät dem WLAN-Netz beigetreten ist oder den Broker erreicht hat. Prüfen Sie die Verbindung des Geräts, sobald es im Einsatz ist."
-            }
+              "connectionNotChecked": "Nicht geprüft. Die Werkbank liest die Verbindung des Geräts nicht aus. Prüfen Sie, ob sich das Gerät verbindet, sobald es im Einsatz ist."
+            },
+            "releaseUnreadable": "Das Release konnte nicht gelesen werden, daher wurde nichts geschrieben, und das Gerät hat die dafür ausgestellten Zugangsdaten nicht.",
+            "recordRefused": "Der Schreibvorgang konnte nicht erfasst werden, daher wurde nichts geschrieben, und das Gerät hat die dafür ausgestellten Zugangsdaten nicht."
           }
         }
       },

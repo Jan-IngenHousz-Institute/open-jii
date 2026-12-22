@@ -1178,7 +1178,10 @@
       "DEVICE_RETIRED": "Dieses Gerät ist außer Betrieb. Nehmen Sie es wieder in Betrieb, bevor es Zugangsdaten erhält.",
       "THING_NAME_MISMATCH": "Das neu gestartete Gerät meldet den Thing-Namen {{reported}}, nicht {{expected}}, und verwendet die soeben geschriebenen Zugangsdaten daher nicht.",
       "THING_NAME_UNREADABLE": "Das neu gestartete Gerät meldet keinen Thing-Namen, daher konnten die soeben geschriebenen Zugangsdaten nicht bestätigt werden.",
-      "CREDENTIALS_WRITE_ALREADY_FINISHED": "Dieser Schreibvorgang der Zugangsdaten hat bereits ein Ergebnis und kann nicht erneut abgeschlossen werden."
+      "CREDENTIALS_WRITE_ALREADY_FINISHED": "Dieser Schreibvorgang der Zugangsdaten hat bereits ein Ergebnis und kann nicht erneut abgeschlossen werden.",
+      "SETTINGS_IMAGE_NOT_BUILT": "Die Zugangsdaten wurden ausgestellt, aber es wurde kein Einstellungsabbild erstellt, daher hat das Gerät sie nicht.",
+      "RELEASE_UNREADABLE": "Das Release konnte nicht gelesen werden, daher wurde nichts geschrieben.",
+      "RECORD_REFUSED": "Der Schreibvorgang konnte nicht erfasst werden, daher wurde nichts geschrieben."
     },
     "firmwareRange": {
       "between": "{{oldest}} bis {{newest}}",
