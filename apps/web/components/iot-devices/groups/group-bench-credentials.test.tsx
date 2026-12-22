@@ -559,6 +559,66 @@ describe("GroupBenchCredentials", () => {
     );
   });
 
+  it("counts only the Ambytes the run writes to in the rotate warning", async () => {
+    const named = ambyte("Byte 1", 1, { status: "active" });
+    const blank = ambyte("Byte 2", 2, { status: "active" });
+    const { issue } = mountBench({
+      members: [named, blank],
+      units: [unitFor(named, "1.3.0"), unitFor(blank)],
+    });
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+    await chooseCredentials();
+    await user.click(await screen.findByRole("combobox", { name: /releaseLabel/ }));
+    await user.click(
+      screen.getByRole("option", { name: "iot.groups.bench.credentials.keepRunning" }),
+    );
+    await fillSettings();
+    await user.click(screen.getByRole("button", { name: "iot.groups.bench.credentials.start:2" }));
+
+    const confirm = await screen.findByRole("alertdialog");
+    expect(within(confirm).getByText("iot.groups.bench.credentials.rotateConfirm:1")).toBeVisible();
+    expect(issue.called).toBe(false);
+  });
+
+  it("says nothing changed on the unit when the platform refuses before issuing anything", async () => {
+    const byte = ambyte("Byte 1", 1);
+    mountBench({ members: [byte], units: [unitFor(byte, "1.3.0")] });
+    const issue = server.mount(contract.iot.issueIotSettingsImage, {
+      status: 400,
+      body: {
+        defined: false,
+        code: "BAD_REQUEST",
+        status: 400,
+        message: "Cannot onboard a device to an archived experiment",
+        data: { code: "EXPERIMENT_ARCHIVED", details: { experimentName: "Old trial" } },
+      },
+    });
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+    await chooseCredentials();
+    await fillSettings();
+    await user.click(screen.getByRole("button", { name: "iot.groups.bench.credentials.start:1" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "iot.groups.bench.credentials.start:1" }),
+      ).toBeEnabled();
+    });
+    expect(issue.calls).toHaveLength(1);
+    expect(events).toEqual([]);
+    const refused = await resultsRow("Byte 1");
+    expect(within(refused).getByText("iot.groups.bench.flash.row.failed")).toBeVisible();
+    expect(refused).toHaveTextContent("iot.devices.firmware.flashes.step.issue");
+    expect(refused).toHaveTextContent("errors.reason.EXPERIMENT_ARCHIVED:Old trial");
+    expect(refused).not.toHaveTextContent("iot.groups.bench.credentials.notOnUnitNext");
+    expect(
+      within(memberRow("Byte 1")).queryByText("iot.devices.credentials.notOnUnit"),
+    ).not.toBeInTheDocument();
+  });
+
   it("lets the running Ambyte finish on Stop after this device, and issues nothing for the rest", async () => {
     const first = ambyte("Byte 1", 1);
     const bytes = [first, ambyte("Byte 2", 2), ambyte("Byte 3", 3)];

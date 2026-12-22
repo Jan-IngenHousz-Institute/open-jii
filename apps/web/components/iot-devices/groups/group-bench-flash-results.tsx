@@ -33,11 +33,17 @@ export function GroupBenchFlashResults({
 }: GroupBenchFlashResultsProps) {
   const { t } = useTranslation("iot");
   const hasRun = rows.size > 0;
+  const isCredentials = runAction === "credentials";
   const inRun = members.filter((member) => rows.has(member.deviceId));
   const withLatest = members.filter((member) => latestByMember.has(member.deviceId));
 
   function labelOf(member: IotDeviceGroupMember) {
     return labelByDeviceId.get(member.deviceId) ?? member.serialNumber;
+  }
+
+  // The record's mark, not the failed step: a refusal before anything was issued changes nothing.
+  function isNotOnUnit(member: IotDeviceGroupMember) {
+    return isCredentials && member.credentialsNotOnUnit;
   }
 
   function renderRunRow(member: IotDeviceGroupMember) {
@@ -48,7 +54,7 @@ export function GroupBenchFlashResults({
           key={member.deviceId}
           label={labelOf(member)}
           row={row}
-          isCredentials={runAction === "credentials"}
+          isNotOnUnit={isNotOnUnit(member)}
           onChooseAgain={onChooseAgain}
         />
       )

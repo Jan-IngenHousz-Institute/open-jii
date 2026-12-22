@@ -117,14 +117,18 @@ export interface GroupBenchFlashRunParts {
   onRow: (deviceId: string, row: GroupFlashRow) => void;
 }
 
-type MemberTurn =
-  | { kind: "skip"; reason: GroupFlashReason }
-  | { kind: "flash"; release: FirmwareRelease }
-  | {
-      kind: "credentials";
-      release: FirmwareRelease | KeptRelease;
-      issuer: MemberSettingsIssuer;
-    };
+interface SkippedTurn {
+  kind: "skip";
+  reason: GroupFlashReason;
+}
+
+/** A connected member's turn in a Flash run: skipped with the reason, or the release it gets. */
+export type FlashTurn = SkippedTurn | { kind: "write"; release: FirmwareRelease };
+
+/** A connected member's turn in a Credentials run: skipped, or the release its image goes with. */
+export type CredentialsTurn =
+  | SkippedTurn
+  | { kind: "write"; release: FirmwareRelease | KeptRelease };
 
 /**
  * Flashes a group's matched members one after another, one flasher on one port. A member that
@@ -149,51 +153,64 @@ export class GroupBenchFlashRun {
   }
 
   async run(): Promise<void> {
+    const { bench, onRow } = this.parts;
+
     for (const member of this.parts.members) {
       if (this.isStopping) {
         return;
       }
 
-      const turn = this.turnOf(member);
-      if (turn.kind === "skip") {
-        this.parts.onRow(member.deviceId, { kind: "skipped", reason: turn.reason });
+      // Unplugged, or opened again and not yet identified, since the run started.
+      const hasLeft = !bench.isConnected(member.unitId);
+      if (hasLeft) {
+        onRow(member.deviceId, {
+          kind: "skipped",
+          reason: { code: "UNIT_NOT_CONNECTED", values: {} },
+        });
         continue;
       }
 
-      await (turn.kind === "flash"
-        ? this.flashOne(member, { release: turn.release })
-        : this.issueAndFlash(member, turn.release, turn.issuer));
+      await this.take(member);
     }
   }
 
-  private turnOf(member: GroupFlashMember): MemberTurn {
-    // Unplugged, or opened again and not yet identified, since the run started.
-    const hasLeft = !this.parts.bench.isConnected(member.unitId);
-    if (hasLeft) {
-      return { kind: "skip", reason: { code: "UNIT_NOT_CONNECTED", values: {} } };
+  /** Whether a Flash run writes to a connected member, and with which release. */
+  static flashTurnOf(member: GroupFlashMember): FlashTurn {
+    return GroupBenchFlashRun.pickedTurnOf(member, { isAlreadyOnSkipped: true });
+  }
+
+  /**
+   * Whether a Credentials run issues for and writes to a connected member. A unit already on the
+   * picked release still takes the image, and one keeping its release must name it.
+   */
+  static credentialsTurnOf(member: GroupFlashMember): CredentialsTurn {
+    if (member.release.kind !== "running") {
+      return GroupBenchFlashRun.pickedTurnOf(member, { isAlreadyOnSkipped: false });
     }
 
+    const { reported } = member;
+    return reported === undefined
+      ? { kind: "skip", reason: { code: "UNIT_NAMES_NO_FIRMWARE", values: {} } }
+      : { kind: "write", release: { keeps: reported } };
+  }
+
+  private static pickedTurnOf(
+    member: GroupFlashMember,
+    { isAlreadyOnSkipped }: { isAlreadyOnSkipped: boolean },
+  ): FlashTurn {
     const productName = getSensorFamilyLabel(member.family);
     if (member.release.kind === "unread") {
       return { kind: "skip", reason: { code: "RELEASES_NOT_READ", values: { productName } } };
-    }
-
-    const { action } = this.parts;
-    const { reported } = member;
-    if (member.release.kind === "running" && action.kind === "credentials") {
-      return reported === undefined
-        ? { kind: "skip", reason: { code: "UNIT_NAMES_NO_FIRMWARE", values: {} } }
-        : { kind: "credentials", release: { keeps: reported }, issuer: action.issuer };
     }
     if (member.release.kind !== "picked") {
       return { kind: "skip", reason: { code: "NO_RELEASE_PICKED", values: { productName } } };
     }
 
     const { release } = member.release;
+    const { reported } = member;
 
-    // Credentials always writes the image, so a unit already on the release still takes it.
     const isAlreadyOn =
-      action.kind === "flash" &&
+      isAlreadyOnSkipped &&
       reported !== undefined &&
       isSameFirmwareVersion(reported, release.version);
     if (isAlreadyOn) {
@@ -213,9 +230,28 @@ export class GroupBenchFlashRun {
       return { kind: "skip", reason };
     }
 
-    return action.kind === "flash"
-      ? { kind: "flash", release }
-      : { kind: "credentials", release, issuer: action.issuer };
+    return { kind: "write", release };
+  }
+
+  private async take(member: GroupFlashMember): Promise<void> {
+    const { action, onRow } = this.parts;
+
+    if (action.kind === "flash") {
+      const turn = GroupBenchFlashRun.flashTurnOf(member);
+      if (turn.kind === "skip") {
+        onRow(member.deviceId, { kind: "skipped", reason: turn.reason });
+        return;
+      }
+      await this.flashOne(member, { release: turn.release });
+      return;
+    }
+
+    const turn = GroupBenchFlashRun.credentialsTurnOf(member);
+    if (turn.kind === "skip") {
+      onRow(member.deviceId, { kind: "skipped", reason: turn.reason });
+      return;
+    }
+    await this.issueAndFlash(member, turn.release, action.issuer);
   }
 
   /** The settings image is issued just before the flash, so no other member's waits in memory. */

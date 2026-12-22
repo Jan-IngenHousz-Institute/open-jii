@@ -8,6 +8,7 @@ import {
 } from "@/components/iot-devices/firmware/firmware-ambyte-settings-form";
 import type { AmbyteSettingsValues } from "@/components/iot-devices/firmware/firmware-ambyte-settings-form";
 import { BenchSettingsIssuer } from "@/hooks/iot/useGroupBenchFlash/bench-settings-issuer";
+import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type {
   BenchHandOver,
   GroupFlashMember,
@@ -186,10 +187,16 @@ export function GroupBenchCredentials({
   });
 
   const statusById = new Map(members.map((member) => [member.deviceId, member.status]));
-  // A member with a certificate loses it the moment its settings image is issued.
-  const rotateCount = runMembers.filter(
-    (member) => statusById.get(member.deviceId) === "active",
-  ).length;
+
+  // A certificate is lost the moment the image is issued, and the run issues only for those it
+  // does not skip.
+  function willRotate(member: GroupFlashMember) {
+    const holdsCertificate = statusById.get(member.deviceId) === "active";
+    const isIssued = GroupBenchFlashRun.credentialsTurnOf(member).kind === "write";
+    return holdsCertificate && isIssued;
+  }
+
+  const rotateCount = runMembers.filter(willRotate).length;
   const hasListed = listed.length > 0;
   const hasFamilies = families.length > 0;
   const isRunning = flash.isRunning;

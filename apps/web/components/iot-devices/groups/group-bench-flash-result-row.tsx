@@ -16,8 +16,8 @@ import { Button } from "@repo/ui/components/button";
 interface GroupBenchFlashResultRowProps {
   label: string;
   row: GroupFlashRow;
-  /** A failed credentials write leaves the member without its credentials on the unit. */
-  isCredentials: boolean;
+  /** The record says the member's latest credentials write has not reached its unit. */
+  isNotOnUnit: boolean;
   onChooseAgain: () => void;
 }
 
@@ -46,7 +46,7 @@ type RunningRow = Extract<GroupFlashRow, { kind: "running" }>;
 export function GroupBenchFlashResultRow({
   label,
   row,
-  isCredentials,
+  isNotOnUnit,
   onChooseAgain,
 }: GroupBenchFlashResultRowProps) {
   const { t } = useTranslation("iot");
@@ -94,7 +94,7 @@ export function GroupBenchFlashResultRow({
     return (
       <>
         {renderStopped(failed)}
-        {isCredentials && (
+        {isNotOnUnit && (
           <p className="text-muted-foreground text-xs">
             {t("iot.groups.bench.credentials.notOnUnitNext")}
           </p>
