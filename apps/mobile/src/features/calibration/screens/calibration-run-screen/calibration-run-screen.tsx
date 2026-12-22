@@ -1,9 +1,10 @@
 import { useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { Text } from "react-native";
 import { useScannerCommandExecutorStore } from "~/features/connection/stores/use-scanner-command-executor-store";
 import { useTranslation } from "~/shared/i18n";
 
+import { CalibrationRunNotice } from "./components/calibration-run-notice";
 import { CalibrationRunSetup } from "./components/calibration-run-setup";
 
 /** Full screen, like the measurement flow: a run holds the sensor until it ends. */
@@ -21,9 +22,9 @@ export function CalibrationRunScreen() {
 
   if (device === undefined) {
     return (
-      <View className="bg-background flex-1 items-center justify-center px-6">
+      <CalibrationRunNotice>
         <Text className="text-muted-body text-center">{t("run.sensorGone")}</Text>
-      </View>
+      </CalibrationRunNotice>
     );
   }
 

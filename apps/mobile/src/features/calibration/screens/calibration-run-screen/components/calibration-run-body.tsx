@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
-import { X } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useCalibrationBackHandler } from "~/features/calibration/hooks/use-calibration-back-handler";
 import type { CalibrationRunTarget } from "~/features/calibration/hooks/use-calibration-run";
 import { useCalibrationRun } from "~/features/calibration/hooks/use-calibration-run";
 import { orpc } from "~/shared/api/orpc";
@@ -15,6 +15,7 @@ import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import type { DeviceCalibration } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { CalibrationWriteResults } from "@repo/iot";
 
+import { CalibrationCloseButton } from "./calibration-close-button";
 import { CalibrationProgress } from "./calibration-progress";
 import { CalibrationPrompt } from "./calibration-prompt";
 import { CalibrationReview } from "./calibration-review";
@@ -58,6 +59,8 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
   function close() {
     void run.leave().then(() => router.back());
   }
+
+  useCalibrationBackHandler(close);
 
   function approve(runId: string) {
     void run.approve(runId);
@@ -133,15 +136,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
   return (
     <View className="bg-background flex-1" style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center justify-between px-2 pb-1">
-        <TouchableOpacity
-          onPress={close}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={t("run.close")}
-          className="h-11 w-11 items-center justify-center"
-        >
-          <X size={26} color={themeColors.onSurface} />
-        </TouchableOpacity>
+        <CalibrationCloseButton onPress={close} />
         {hasStarted && isRunningOnSensor ? (
           <TouchableOpacity onPress={capture.stop} hitSlop={8} className="px-3 py-2">
             <Text className="text-error text-[14px] font-bold">{t("run.stop")}</Text>

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import React from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, Text } from "react-native";
 import {
   isRegisterableSensor,
   reportedSerialOf,
@@ -18,6 +18,7 @@ import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-
 import type { DeviceIdentity } from "@repo/iot";
 
 import { CalibrationRunBody } from "./calibration-run-body";
+import { CalibrationRunNotice } from "./calibration-run-notice";
 
 interface CalibrationRunSetupProps {
   device: Device;
@@ -63,17 +64,17 @@ export function CalibrationRunSetup({
 
   if (isFailed) {
     return (
-      <View className="bg-background flex-1 items-center justify-center px-6">
+      <CalibrationRunNotice>
         <Text className="text-error text-center">{t("run.loadFailed")}</Text>
-      </View>
+      </CalibrationRunNotice>
     );
   }
 
   if (sensor.data === undefined || definition.data === undefined || version.data === undefined) {
     return (
-      <View className="bg-background flex-1 items-center justify-center">
+      <CalibrationRunNotice>
         <ActivityIndicator size="large" color={themeColors.brand} />
-      </View>
+      </CalibrationRunNotice>
     );
   }
 
