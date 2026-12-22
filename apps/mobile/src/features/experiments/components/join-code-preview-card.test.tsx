@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
-import { TouchableOpacity } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JoinCodePreview } from "@repo/api/domains/experiment/join-codes/experiment-join-codes.schema";
@@ -142,13 +141,11 @@ describe("JoinCodePreviewCard", () => {
   });
 
   it("disables Join and explains why while offline", () => {
-    const { UNSAFE_queryAllByType } = renderCard(PREVIEW, { isOffline: true });
+    renderCard(PREVIEW, { isOffline: true });
 
-    const touchables = UNSAFE_queryAllByType(TouchableOpacity) as {
-      props: { disabled?: boolean };
-    }[];
-    expect(touchables).toHaveLength(1);
-    expect(touchables[0]?.props.disabled).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "Join experiment" }).props.accessibilityState,
+    ).toEqual(expect.objectContaining({ disabled: true }));
     expect(screen.getByText("You're offline. Reconnect to join.")).toBeTruthy();
   });
 });

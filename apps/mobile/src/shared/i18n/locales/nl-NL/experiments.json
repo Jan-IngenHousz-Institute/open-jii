@@ -48,11 +48,14 @@
     "startMeasuring": "Beginnen met meten",
     "noWorkbook": "Dit experiment heeft nog geen meetwerkboek",
     "workbookNotShared": "Het werkboek van dit experiment is niet met jou gedeeld. Vraag de organisator om het openbaar te maken.",
-    "flowInProgress": "Er loopt al een meting",
-    "flowInProgressAction": "Openen",
     "by": "door {{name}}",
     "collaboratorsLabel": "Deelnemers",
-    "since": "Op openJII sinds"
+    "since": "Op openJII sinds",
+    "needsConnection": "Nog niet op deze telefoon. Maak één keer verbinding met internet, daarna kun je offline meten.",
+    "tabs": {
+      "overview": "Overzicht",
+      "readings": "Mijn metingen"
+    }
   },
   "join": {
     "cta": "Verzoek tot deelname",
@@ -103,5 +106,14 @@
     "offline": "Je bent offline. Maak verbinding om deze code te controleren.",
     "loadFailed": "Kon deze code niet controleren.",
     "offlineHint": "Je bent offline. Maak opnieuw verbinding om deel te nemen."
+  },
+  "readings": {
+    "empty": "Nog geen metingen op deze telefoon",
+    "footnote": "Alleen metingen van deze telefoon. Een geüploade meting blijft hier 7 dagen.",
+    "state": {
+      "failed": "Mislukt",
+      "pending": "Wacht",
+      "successful": "Geüpload"
+    }
   }
 }

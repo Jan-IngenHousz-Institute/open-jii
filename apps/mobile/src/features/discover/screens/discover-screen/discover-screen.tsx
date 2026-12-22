@@ -52,18 +52,17 @@ export function DiscoverScreen() {
 
   return (
     <View className="flex-1">
-      <View className="px-4 pb-2 pt-4">
+      <View className="px-[22px] pt-2">
         <Input
           value={search}
           onChangeText={setSearch}
-          transparent
           placeholder={t("discover:search.placeholder")}
           leftIcon={<Search size={18} color={themeColors.mutedForeground} />}
           rightElement={
-            <View className="mr-2 flex-row items-center gap-1.5">
+            <View className="mr-4 flex-row items-center gap-1.5">
               {isSearching ? (
                 <TouchableOpacity
-                  className="bg-muted rounded-md p-1"
+                  className="p-1"
                   onPress={() => setSearch("")}
                   accessibilityRole="button"
                   accessibilityLabel={t("discover:search.clear")}
@@ -83,7 +82,7 @@ export function DiscoverScreen() {
         />
       </View>
 
-      <View className="px-4 pb-2">
+      <View className="px-[22px]">
         <TabBar<DiscoverTab>
           tabs={tabs}
           activeTab={activeTab}

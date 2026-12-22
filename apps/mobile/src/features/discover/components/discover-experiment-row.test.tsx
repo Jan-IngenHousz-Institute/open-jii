@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { FlaskConical } from "lucide-react-native";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -7,6 +6,9 @@ import type { ExperimentListItem } from "@repo/api/domains/experiment/experiment
 
 import { DiscoverExperimentRow } from "./discover-experiment-row";
 
+vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
+  useThemeColors: () => ({ mutedForeground: "#777777" }),
+}));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string, values?: { count?: number }) => {
@@ -124,7 +126,7 @@ describe("DiscoverExperimentRow", () => {
     expect(screen.queryByText("Joined")).toBeNull();
   });
 
-  it("truncates a long name to one line so the tag keeps its slot", () => {
+  it("truncates a long name to two lines so one name does not fill the list", () => {
     render(
       <DiscoverExperimentRow
         experiment={entry({
@@ -138,7 +140,7 @@ describe("DiscoverExperimentRow", () => {
     const name = screen.getByText(
       "Wageningen Canopy Photosynthesis Atlas, Tuesday Field Workshop Group",
     );
-    expect(name.props.numberOfLines).toBe(1);
+    expect(name.props.numberOfLines).toBe(2);
     expect(screen.getByText("Joined")).toBeTruthy();
   });
 
@@ -150,32 +152,25 @@ describe("DiscoverExperimentRow", () => {
 
     expect(onPress).toHaveBeenCalledWith("00000000-0000-4000-8000-000000000001");
   });
-  it("carries the flask tile the organization rows have, so the two read alike", () => {
-    render(<DiscoverExperimentRow experiment={entry()} onPress={vi.fn()} />);
 
-    expect(screen.UNSAFE_getByType(FlaskConical)).toBeTruthy();
-  });
-
-  describe("the status tag", () => {
+  describe("the status word", () => {
     it("says nothing for an active experiment, the unremarkable case", () => {
       render(<DiscoverExperimentRow experiment={entry({ status: "active" })} onPress={vi.fn()} />);
 
-      expect(screen.queryByText("Stale")).toBeNull();
-      expect(screen.queryByText("Published")).toBeNull();
-      expect(screen.queryByText("Archived")).toBeNull();
+      expect(screen.queryByText(/Stale|Published|Archived/)).toBeNull();
     });
 
     it.each([
       ["stale", "Stale"],
       ["published", "Published"],
       ["archived", "Archived"],
-    ] as const)("tags a %s experiment", (status, label) => {
+    ] as const)("names a %s experiment", (status, label) => {
       render(<DiscoverExperimentRow experiment={entry({ status })} onPress={vi.fn()} />);
 
-      expect(screen.getByText(label)).toBeTruthy();
+      expect(screen.getByText(`${label} · Canopy Lab · 6 collaborators`)).toBeTruthy();
     });
 
-    it("sits alongside the membership tag rather than replacing it", () => {
+    it("sits beside the membership word rather than replacing it", () => {
       render(
         <DiscoverExperimentRow
           experiment={entry({ status: "archived", membershipStatus: "member" })}
@@ -184,7 +179,7 @@ describe("DiscoverExperimentRow", () => {
       );
 
       expect(screen.getByText("Joined")).toBeTruthy();
-      expect(screen.getByText("Archived")).toBeTruthy();
+      expect(screen.getByText(/Archived/)).toBeTruthy();
     });
   });
 });

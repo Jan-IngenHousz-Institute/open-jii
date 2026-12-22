@@ -1,6 +1,5 @@
 import type { UseInfiniteQueryResult, UseQueryResult } from "@tanstack/react-query";
 import React, { useLayoutEffect } from "react";
-import type { ListRenderItem } from "react-native";
 import { ActivityIndicator, FlatList, RefreshControl, View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
@@ -21,7 +20,7 @@ interface DiscoverResultsProps<Row> extends DiscoverSectionProps {
   namespace: "discover" | "organizations";
   query: UseQueryResult<Directory<Row>> | UseInfiniteQueryResult<Directory<Row>>;
   header?: React.ReactElement;
-  renderItem: ListRenderItem<Row>;
+  renderRow: (row: Row, isLast: boolean) => React.ReactElement;
 }
 
 export function DiscoverResults<Row extends { id: string }>({
@@ -30,7 +29,7 @@ export function DiscoverResults<Row extends { id: string }>({
   namespace,
   query,
   header,
-  renderItem,
+  renderRow,
 }: DiscoverResultsProps<Row>) {
   const { primary } = useThemeColors();
   const { t } = useTranslation([namespace, "common"]);
@@ -44,7 +43,7 @@ export function DiscoverResults<Row extends { id: string }>({
   if (isLoading || !data || (error && !data.rows.length)) {
     return (
       <View className="flex-1">
-        {header && <View className="px-4">{header}</View>}
+        {header && <View className="px-[22px]">{header}</View>}
         {isLoading ? (
           <View className="items-center py-10">
             <ActivityIndicator size="large" color={primary} />
@@ -55,7 +54,7 @@ export function DiscoverResults<Row extends { id: string }>({
             <Text className="text-destructive text-center">
               {t(isPaused && !error ? "offline" : "loadFailed")}
             </Text>
-            <Button title={t("common:retry")} onPress={() => void refetch()} variant="light" />
+            <Button title={t("common:retry")} onPress={() => void refetch()} variant="secondary" />
           </View>
         )}
       </View>
@@ -67,7 +66,7 @@ export function DiscoverResults<Row extends { id: string }>({
     <FlatList
       data={data.rows}
       keyExtractor={(item) => item.id}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
+      contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 24 }}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl
@@ -98,7 +97,7 @@ export function DiscoverResults<Row extends { id: string }>({
           ? () => void paging.fetchNextPage({ cancelRefetch: false })
           : undefined
       }
-      renderItem={renderItem}
+      renderItem={({ item, index }) => renderRow(item, index === data.rows.length - 1)}
     />
   );
 }

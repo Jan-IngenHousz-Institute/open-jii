@@ -60,13 +60,16 @@ vi.mock("~/features/experiments/hooks/use-redeem-join-code", () => ({
   useRedeemJoinCode: () => ({ redeem: state.redeem, isPending: false }),
 }));
 vi.mock("~/shared/ui/hooks/use-is-online", () => ({ useIsOnline: () => ({ data: state.online }) }));
+vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
+  useThemeColors: () => ({ primary: "#005e5e", mutedForeground: "#777777", card: "#FFFFFF" }),
+}));
 vi.mock("~/features/experiments/components/join-code-entry-sheet", () => ({
-  JoinCodeEntrySheet: React.forwardRef<{ present: () => void }>(
-    function JoinCodeEntrySheet(_p, ref) {
-      React.useImperativeHandle(ref, () => ({ present: state.presentedEntrySheet }));
-      return null;
-    },
-  ),
+  JoinCodeEntrySheet: function JoinCodeEntrySheet({ visible }: { visible: boolean }) {
+    React.useEffect(() => {
+      if (visible) state.presentedEntrySheet();
+    }, [visible]);
+    return null;
+  },
 }));
 vi.mock("~/features/experiments/components/join-code-preview-card", () => ({
   JoinCodePreviewCard: ({

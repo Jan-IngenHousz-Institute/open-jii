@@ -1,44 +1,34 @@
-import { render, renderHook } from "@testing-library/react";
-import React, { forwardRef, useImperativeHandle } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import React from "react";
+import { describe, expect, it, vi } from "vitest";
 
 import { useJoinCodeEntrySheet } from "./use-join-code-entry-sheet";
 
-const present = vi.hoisted(() => vi.fn<() => void>());
-
 vi.mock("~/features/experiments/components/join-code-entry-sheet", () => ({
-  JoinCodeEntrySheet: forwardRef<{ present: () => void }>(function JoinCodeEntrySheet(_props, ref) {
-    useImperativeHandle(ref, () => ({ present }));
-    return <div data-testid="entry-sheet" />;
-  }),
+  JoinCodeEntrySheet: ({ visible, onClose }: { visible: boolean; onClose: () => void }) =>
+    visible ? <button onClick={onClose}>close sheet</button> : null,
 }));
 
-beforeEach(() => {
-  present.mockClear();
-});
+function Host() {
+  const { open, sheet } = useJoinCodeEntrySheet();
+  return (
+    <>
+      <button onClick={open}>open sheet</button>
+      {sheet}
+    </>
+  );
+}
 
 describe("useJoinCodeEntrySheet", () => {
-  it("hands back the sheet to render, so the component itself stays private", () => {
-    const { result } = renderHook(() => useJoinCodeEntrySheet());
+  it("opens the sheet it hands back, closes it, and opens it again", () => {
+    render(<Host />);
+    expect(screen.queryByText("close sheet")).toBeNull();
 
-    const { container } = render(<>{result.current.sheet}</>);
+    fireEvent.click(screen.getByText("open sheet"));
+    fireEvent.click(screen.getByText("close sheet"));
+    expect(screen.queryByText("close sheet")).toBeNull();
 
-    expect(container.querySelector("[data-testid='entry-sheet']")).toBeTruthy();
-  });
-
-  it("presents the sheet once it is mounted", () => {
-    const { result } = renderHook(() => useJoinCodeEntrySheet());
-    render(<>{result.current.sheet}</>);
-
-    result.current.open();
-
-    expect(present).toHaveBeenCalledTimes(1);
-  });
-
-  it("does nothing when the sheet is not mounted, rather than throwing", () => {
-    const { result } = renderHook(() => useJoinCodeEntrySheet());
-
-    expect(() => result.current.open()).not.toThrow();
-    expect(present).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("open sheet"));
+    expect(screen.getByText("close sheet")).toBeTruthy();
   });
 });

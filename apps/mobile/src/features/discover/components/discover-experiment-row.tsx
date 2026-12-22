@@ -1,27 +1,23 @@
-import { ChevronRight, FlaskConical } from "lucide-react-native";
 import React from "react";
-import { Pressable, View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
-import { Avatar } from "~/shared/ui/Avatar";
-import { Card } from "~/shared/ui/Card";
-import { Tag } from "~/shared/ui/Tag";
+import { RowItem } from "~/shared/ui/RowItem";
 import { experimentStatusLabelKey } from "~/shared/ui/experiment-status-label";
-import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { Text } from "~/shared/ui/text";
 
 import type { ExperimentListItem } from "@repo/api/domains/experiment/experiment.schema";
 
 interface DiscoverExperimentRowProps {
   experiment: ExperimentListItem;
+  isLast?: boolean;
   onPress: (id: string) => void;
 }
 
-export function DiscoverExperimentRow({ experiment, onPress }: DiscoverExperimentRowProps) {
-  const themeColors = useThemeColors();
+export function DiscoverExperimentRow({ experiment, isLast, onPress }: DiscoverExperimentRowProps) {
   const { t } = useTranslation(["discover", "experiments"]);
 
   const statusKey = experimentStatusLabelKey(experiment.status);
   const meta = [
+    statusKey ? t(statusKey) : null,
     experiment.organizationName,
     typeof experiment.membersCount === "number"
       ? t("discover:collaborators", { count: experiment.membersCount })
@@ -30,43 +26,29 @@ export function DiscoverExperimentRow({ experiment, onPress }: DiscoverExperimen
     .filter(Boolean)
     .join(" · ");
 
+  const state =
+    experiment.membershipStatus === "member"
+      ? { text: t("experiments:membership.joined"), className: "text-primary font-semibold" }
+      : experiment.membershipStatus === "pending_request"
+        ? {
+            text: t("experiments:membership.requested"),
+            className: "text-status-stale-foreground font-semibold",
+          }
+        : null;
+
   return (
-    <Pressable
+    <RowItem
+      title={experiment.name}
+      titleLines={2}
+      isLast={isLast}
+      subtitle={
+        <>
+          {state ? <Text className={state.className}>{state.text}</Text> : null}
+          {state && meta ? " · " : null}
+          {meta}
+        </>
+      }
       onPress={() => onPress(experiment.id)}
-      accessibilityRole="button"
-      className="active:opacity-60"
-    >
-      <Card padded style={{ marginVertical: 0, marginTop: 10, padding: 12 }}>
-        <View className="flex-row items-center gap-3">
-          <Avatar
-            size={44}
-            icon={<FlaskConical size={20} color={themeColors.secondaryForeground} />}
-          />
-          <View className="min-w-0 flex-1">
-            <View className="flex-row items-center gap-2">
-              <Text
-                className="text-foreground min-w-0 shrink text-[15px] font-bold leading-[19px]"
-                numberOfLines={1}
-              >
-                {experiment.name}
-              </Text>
-              {experiment.membershipStatus === "member" ? (
-                <Tag variant="sensor">{t("experiments:membership.joined")}</Tag>
-              ) : null}
-              {experiment.membershipStatus === "pending_request" ? (
-                <Tag variant="queued">{t("experiments:membership.requested")}</Tag>
-              ) : null}
-              {statusKey ? <Tag>{t(statusKey)}</Tag> : null}
-            </View>
-            {meta ? (
-              <Text className="text-muted-foreground mt-0.5 text-[12.5px]" numberOfLines={1}>
-                {meta}
-              </Text>
-            ) : null}
-          </View>
-          <ChevronRight size={18} color={themeColors.mutedForeground} />
-        </View>
-      </Card>
-    </Pressable>
+    />
   );
 }

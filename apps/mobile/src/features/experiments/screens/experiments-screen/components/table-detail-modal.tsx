@@ -108,7 +108,7 @@ export function TableDetailModal({ visible, table, onClose }: TableDetailModalPr
 
             {table.rows.map((row, rowIndex) => (
               <View key={rowIndex} className="mb-6">
-                <Text className="text-foreground mb-3 text-lg font-bold">
+                <Text className="text-foreground mb-3 text-lg font-semibold">
                   {t("experiments:tableDetail.row", { index: rowIndex + 1 })}
                 </Text>
                 <View className="gap-2">
