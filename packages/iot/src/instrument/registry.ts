@@ -3,8 +3,8 @@ import type { IReopenableTransportAdapter, ITransportAdapter } from "../transpor
 import type { Logger } from "../utils/logger/logger.ts";
 import { CalitoolSpectralBoard } from "./calitool/instrument.ts";
 import {
-  DECLARED_LINE_ENDINGS,
   DECLARED_REPLY_QUIET_MS,
+  declaredIdentityPayload,
   declaredReplyLines,
 } from "./declared/declaration.ts";
 import type { BenchInstrumentDeclaration, DeclaredLineEnding } from "./declared/declaration.ts";
@@ -225,8 +225,9 @@ export async function identifyDeclaredInstrument<T extends BenchInstrumentDeclar
 const ASK_PORT_TIMEOUT_MS = 2_000;
 
 /**
- * Send one command and keep every line the port answers, trimmed and without an echo of the
- * command, until the port has gone quiet after a line or the time is up.
+ * Send one identity command on a line of its own and keep every line the port answers, trimmed
+ * and without an echo of the command, until the port has gone quiet after a line or the time
+ * is up.
  */
 export function askPort(
   transport: ITransportAdapter,
@@ -253,7 +254,7 @@ export function askPort(
       }
     });
 
-    transport.send(`${command}${DECLARED_LINE_ENDINGS[lineEnding]}`).catch((error: unknown) => {
+    transport.send(declaredIdentityPayload(command, lineEnding)).catch((error: unknown) => {
       clearTimeout(deadline);
       clearTimeout(quiet);
       reject(error instanceof Error ? error : new Error(String(error)));

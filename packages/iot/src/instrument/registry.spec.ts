@@ -294,7 +294,7 @@ describe("bench instrument registry", () => {
 
     it("reopens the port at the declaration's baud rate and line ending and identifies it", async () => {
       const port = reopenablePort((payload, settings) =>
-        payload === "*IDN?\r\n" && settings.baudRate === 9600
+        payload === "\r\n*IDN?\r\n" && settings.baudRate === 9600
           ? "RIGOL TECHNOLOGIES,DP832,DP8B123,00.01.14\r\n"
           : "\r\n",
       );
@@ -307,13 +307,15 @@ describe("bench instrument registry", () => {
       expect(identification.reply).toBe("RIGOL TECHNOLOGIES,DP832,DP8B123,00.01.14");
       expect(port.openings[port.openings.length - 1]).toEqual({
         settings: { baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none" },
-        sent: ["*IDN?\r\n"],
+        sent: ["\r\n*IDN?\r\n"],
       });
     });
 
     it("identifies an instrument on the second line of its reply and records that line", async () => {
       const port = reopenablePort((payload) =>
-        payload === "*IDN?\r\n" ? "OK\r\nRIGOL TECHNOLOGIES,DP832,DP8B123,00.01.14\r\n" : "ERR\r\n",
+        payload === "\r\n*IDN?\r\n"
+          ? "OK\r\nRIGOL TECHNOLOGIES,DP832,DP8B123,00.01.14\r\n"
+          : "ERR\r\n",
       );
 
       const identification = identifiedDeclared(
@@ -324,7 +326,7 @@ describe("bench instrument registry", () => {
     });
 
     it("passes over a candidate whose reply lacks its identity text, never sending its safe command", async () => {
-      const port = reopenablePort((payload) => (payload === "id\n" ? "PARREF v1\n" : "ERR\r\n"));
+      const port = reopenablePort((payload) => (payload === "\nid\n" ? "PARREF v1\n" : "ERR\r\n"));
 
       const identification = identifiedDeclared(
         await identifyDeclaredInstrument(port.transport, [LAMP, REFERENCE]),
@@ -336,8 +338,8 @@ describe("bench instrument registry", () => {
       expect(identification.declaration).toBe(REFERENCE);
       expect(port.openings.map(({ settings, sent }) => [settings.baudRate, sent])).toEqual([
         [115200, []],
-        [9600, ["*IDN?\r\n"]],
-        [57600, ["id\n"]],
+        [9600, ["\r\n*IDN?\r\n"]],
+        [57600, ["\nid\n"]],
       ]);
     });
 
@@ -355,7 +357,7 @@ describe("bench instrument registry", () => {
 
       const lines = await askPort(transport, "*IDN?", "crlf");
 
-      expect(transport.send).toHaveBeenCalledExactlyOnceWith("*IDN?\r\n");
+      expect(transport.send).toHaveBeenCalledExactlyOnceWith("\r\n*IDN?\r\n");
       expect(lines).toEqual(["RIGOL TECHNOLOGIES,DP832", "READY"]);
     });
 
@@ -363,7 +365,47 @@ describe("bench instrument registry", () => {
       const transport = createMockTransport();
 
       await expect(askPort(transport, "id", "cr")).resolves.toEqual([]);
-      expect(transport.send).toHaveBeenCalledExactlyOnceWith("id\r");
+      expect(transport.send).toHaveBeenCalledExactlyOnceWith("\rid\r");
+    });
+
+    describe("after a probe left a partial line", () => {
+      const RIGOL_IDENTITY = "RIGOL TECHNOLOGIES,DP832,DP8B123,00.01.14";
+      const UNDEFINED_HEADER = '-113,"Undefined header"';
+
+      /**
+       * A line-framed instrument whose input still holds the raw-REPL byte the MicroPython probe
+       * sends without a line ending. It names itself to a whole `*IDN?` line and refuses any other.
+       */
+      function holdingStrayByte(): (payload: string) => string {
+        let pending = "\x01";
+
+        return (payload) => {
+          pending += payload;
+          const lines = pending.split("\r\n");
+          pending = lines.pop() ?? "";
+          return lines
+            .map((line) => `${line === "*IDN?" ? RIGOL_IDENTITY : UNDEFINED_HEADER}\r\n`)
+            .join("");
+        };
+      }
+
+      it("answers the dialog's question with the identity at the first send, after the refused leftover", async () => {
+        const port = reopenablePort(holdingStrayByte());
+
+        const lines = await askPort(port.transport, "*IDN?", "crlf");
+
+        expect(lines).toEqual([UNDEFINED_HEADER, RIGOL_IDENTITY]);
+        expect(port.openings[0].sent).toEqual(["\r\n*IDN?\r\n"]);
+      });
+
+      it("identifies the declared instrument at its first identity command", async () => {
+        const port = reopenablePort(holdingStrayByte());
+
+        const result = await identifyDeclaredInstrument(port.transport, [LAMP]);
+
+        expect(identifiedDeclared(result).reply).toBe(RIGOL_IDENTITY);
+        expect(port.openings.flatMap(({ sent }) => sent)).toEqual(["\r\n*IDN?\r\n"]);
+      });
     });
   });
 });

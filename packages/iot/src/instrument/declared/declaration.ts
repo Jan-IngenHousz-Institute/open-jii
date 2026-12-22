@@ -12,6 +12,16 @@ export const DECLARED_LINE_ENDINGS: Readonly<Record<DeclaredLineEnding, string>>
   cr: "\r",
 };
 
+/**
+ * The identity command on a line of its own. A probe before it can leave a partial line in the
+ * instrument's input, as the MicroPython raw-REPL byte does, and the command would be read fused
+ * onto it; the line ending sent first closes that line.
+ */
+export function declaredIdentityPayload(command: string, lineEnding: DeclaredLineEnding): string {
+  const ending = DECLARED_LINE_ENDINGS[lineEnding];
+  return `${ending}${command}${ending}`;
+}
+
 /** The slot a setpoint's command fills with the value, formatted to its decimals. */
 export const DECLARED_VALUE_PLACEHOLDER = "{value}";
 

@@ -761,7 +761,7 @@ describe("useCalibrationRig", () => {
       expect(port.openings.slice(1)).toEqual([
         {
           settings: { baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none" },
-          sent: ["*IDN?\r\n"],
+          sent: ["\r\n*IDN?\r\n"],
         },
       ]);
     });
@@ -783,7 +783,7 @@ describe("useCalibrationRig", () => {
       await act(() => setpoint.applySetpoint("current_a", 1.5));
       await act(() => result.current.rest());
 
-      expect(lamp.openings[1].sent).toEqual(["*IDN?\r\n", "CURR 1.500\r\n", "OUTP OFF\r\n"]);
+      expect(lamp.openings[1].sent).toEqual(["\r\n*IDN?\r\n", "CURR 1.500\r\n", "OUTP OFF\r\n"]);
       expect(reference.sent).toEqual(referenceHeard);
     });
 
@@ -799,7 +799,7 @@ describe("useCalibrationRig", () => {
       await expect(setpoint.applySetpoint("current_a", 3.2)).rejects.toThrow(
         "Setpoint current_a must be between 0 and 3 A",
       );
-      expect(lamp.openings[1].sent).toEqual(["*IDN?\r\n"]);
+      expect(lamp.openings[1].sent).toEqual(["\r\n*IDN?\r\n"]);
     });
 
     it("refuses a declared instrument as a mismatch on a role that names a built-in model", async () => {
@@ -869,7 +869,7 @@ describe("useCalibrationRig", () => {
 
       expect(statusOf(result.current, "lamp")?.kind).toBe("unrecognised");
       expect(lamp.openings).toHaveLength(1);
-      expect(lamp.sent).not.toContain("*IDN?\r\n");
+      expect(lamp.sent).not.toContain("\r\n*IDN?\r\n");
     });
 
     it("sends the dialog's identity command to the unrecognised role's port only, at its settings", async () => {
@@ -897,7 +897,7 @@ describe("useCalibrationRig", () => {
       expect(lines).toEqual([`${LAMP.identityText},SN0001,1.0`]);
       expect(lamp.openings.at(-1)).toEqual({
         settings: { baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none" },
-        sent: ["*IDN?\r\n"],
+        sent: ["\r\n*IDN?\r\n"],
       });
       expect(lamp.transport.isConnected()).toBe(false);
       expect(reference.sent).toEqual(referenceHeard);
@@ -994,7 +994,7 @@ describe("useCalibrationRig", () => {
 
       expect(statusOf(result.current, "lamp")?.kind).not.toBe("connected");
       expect(result.current.bindings.lamp).toBeUndefined();
-      expect(lamp.sent).not.toContain("*IDN?\r\n");
+      expect(lamp.sent).not.toContain("\r\n*IDN?\r\n");
     });
   });
 });

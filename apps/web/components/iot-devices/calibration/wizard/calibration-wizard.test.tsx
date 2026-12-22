@@ -946,7 +946,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         });
         await waitFor(() => {
           expect(lamp.openings.at(-1)?.sent).toEqual([
-            "*IDN?\r\n",
+            "\r\n*IDN?\r\n",
             "CURR 0.800\r\n",
             "CURR 2.400\r\n",
             "CURR 0.000\r\n",
@@ -954,7 +954,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           ]);
         });
         expect(lamp.openings.at(-1)?.settings.baudRate).toBe(LAMP.baudRate);
-        const lampCommands = ["*IDN?\r\n", "CURR", "OUTP OFF"];
+        const lampCommands = ["\r\n*IDN?\r\n", "CURR", "OUTP OFF"];
         const strays = [...reference.sent, ...device.sent].filter((payload) =>
           lampCommands.some((command) => payload.startsWith(command)),
         );
@@ -992,7 +992,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(createSpy.called).toBe(false);
         await waitFor(() => {
           expect(lamp.openings.at(-1)?.sent).toEqual([
-            "*IDN?\r\n",
+            "\r\n*IDN?\r\n",
             "CURR 0.800\r\n",
             "OUTP OFF\r\n",
           ]);
@@ -1019,7 +1019,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(await screen.findByText("iot.calibration.capture.stopped")).toBeInTheDocument();
         await waitFor(() => {
           expect(lamp.openings.at(-1)?.sent).toEqual([
-            "*IDN?\r\n",
+            "\r\n*IDN?\r\n",
             "CURR 0.800\r\n",
             "OUTP OFF\r\n",
           ]);

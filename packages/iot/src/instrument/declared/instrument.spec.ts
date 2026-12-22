@@ -58,41 +58,42 @@ describe("DeclaredBenchInstrument", () => {
   });
 
   describe("identify", () => {
-    it("sends the identity command with the declared line ending", async () => {
-      const transport = replying({ "*IDN?\r\n": IDN_REPLY });
+    it("sends the identity command on a line of its own, ended as declared", async () => {
+      const transport = replying({ "\r\n*IDN?\r\n": IDN_REPLY });
       const instrument = await connected(transport);
 
       await expect(instrument.identify()).resolves.toBe(
         "RIGOL TECHNOLOGIES,DP711,DP7A0000001,00.01.05",
       );
-      expect(transport.send).toHaveBeenCalledWith("*IDN?\r\n");
+      expect(transport.send).toHaveBeenCalledExactlyOnceWith("\r\n*IDN?\r\n");
     });
 
     it.each<[DeclaredLineEnding, string]>([
-      ["lf", "*IDN?\n"],
-      ["cr", "*IDN?\r"],
-    ])("ends every command with %s when declared", async (lineEnding, sent) => {
-      const transport = replying({ [sent]: IDN_REPLY });
+      ["lf", "\n"],
+      ["cr", "\r"],
+    ])("ends every command with %s when declared", async (lineEnding, ending) => {
+      const identityPayload = `${ending}*IDN?${ending}`;
+      const transport = replying({ [identityPayload]: IDN_REPLY });
       const instrument = await connected(transport, { ...LAMP_SUPPLY, lineEnding });
 
       await instrument.identify();
       await instrument.shutdown();
 
       expect(vi.mocked(transport.send).mock.calls.map(([payload]) => payload)).toEqual([
-        sent,
-        `OUTP OFF${sent.slice("*IDN?".length)}`,
+        identityPayload,
+        `OUTP OFF${ending}`,
       ]);
     });
 
     it("does not take a line break ahead of the reply for the reply", async () => {
-      const transport = replying({ "*IDN?\r\n": `\r\n${IDN_REPLY}` });
+      const transport = replying({ "\r\n*IDN?\r\n": `\r\n${IDN_REPLY}` });
       const instrument = await connected(transport);
 
       await expect(instrument.identify()).resolves.toContain("RIGOL");
     });
 
     it("accepts a reply ended by a carriage return alone", async () => {
-      const transport = replying({ "*IDN?\r\n": "RIGOL DP711\r" });
+      const transport = replying({ "\r\n*IDN?\r\n": "RIGOL DP711\r" });
       const instrument = await connected(transport);
 
       await expect(instrument.identify()).resolves.toBe("RIGOL DP711");
@@ -112,7 +113,7 @@ describe("DeclaredBenchInstrument", () => {
 
     // A REPL or a sketch that echoes its input answers with the command first.
     it("skips an echo of the identity command and takes the line after it", async () => {
-      const transport = replying({ "*IDN?\r\n": `*IDN?\r\n${IDN_REPLY}` });
+      const transport = replying({ "\r\n*IDN?\r\n": `*IDN?\r\n${IDN_REPLY}` });
       const instrument = await connected(transport);
 
       await expect(instrument.identify()).resolves.toBe(
@@ -121,7 +122,7 @@ describe("DeclaredBenchInstrument", () => {
     });
 
     it("takes the line that carries the identity text when the instrument acknowledges first", async () => {
-      const transport = replying({ "*IDN?\r\n": `OK\r\n${IDN_REPLY}` });
+      const transport = replying({ "\r\n*IDN?\r\n": `OK\r\n${IDN_REPLY}` });
       const instrument = await connected(transport);
 
       await expect(instrument.identityReply()).resolves.toEqual([
@@ -134,7 +135,7 @@ describe("DeclaredBenchInstrument", () => {
     });
 
     it("rejects an echo with nothing after it within the timeout", async () => {
-      const transport = replying({ "*IDN?\r\n": "*IDN?\r\n" });
+      const transport = replying({ "\r\n*IDN?\r\n": "*IDN?\r\n" });
       const instrument = await connected(transport);
 
       await expect(instrument.identify()).rejects.toThrow("Rigol lamp supply did not answer");

@@ -11,6 +11,7 @@ import {
   DECLARED_MODEL_PREFIX,
   DECLARED_REPLY_QUIET_MS,
   DECLARED_VALUE_PLACEHOLDER,
+  declaredIdentityPayload,
   declaredReplyLines,
 } from "./declaration.ts";
 import type {
@@ -84,7 +85,12 @@ export class DeclaredBenchInstrument implements BenchInstrument {
    * line or the identify timeout is up: an instrument may acknowledge before it names itself.
    */
   identityReply(): Promise<string[]> {
-    return this.collectLines(this.declaration.identityCommand, this.identifyTimeoutMs);
+    const { identityCommand, lineEnding } = this.declaration;
+    return this.collectLines(
+      identityCommand,
+      declaredIdentityPayload(identityCommand, lineEnding),
+      this.identifyTimeoutMs,
+    );
   }
 
   /** The line of its answer that carries the identity text, or the first line when none does. */
@@ -192,7 +198,7 @@ export class DeclaredBenchInstrument implements BenchInstrument {
     return isEcho ? this.awaitLine(deadline - Date.now()) : first;
   }
 
-  private collectLines(command: string, timeoutMs: number): Promise<string[]> {
+  private collectLines(command: string, payload: string, timeoutMs: number): Promise<string[]> {
     const transport = this.requireTransport();
     this.rxBuffer = "";
 
@@ -216,7 +222,7 @@ export class DeclaredBenchInstrument implements BenchInstrument {
         }
       };
 
-      transport.send(this.terminated(command)).catch((error: unknown) => {
+      transport.send(payload).catch((error: unknown) => {
         stop();
         reject(error instanceof Error ? error : new Error(String(error)));
       });
