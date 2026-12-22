@@ -148,6 +148,25 @@ describe("AmbyteDriver", () => {
     expect(refusal).toMatchObject({ command: "identity", reason: "unsupported" });
   });
 
+  it("reports an identity handler that returns non-zero as a refusal in the unit's words", async () => {
+    const transport = consoleUnit({
+      identity: consoleReply(
+        "identity",
+        "identity: response exceeds buffer\r\r\nCommand returned non-zero error code: 0x1 (ERROR)\r\n",
+      ),
+    });
+    const driver = await connected(transport);
+
+    const refusal = await driver.identity().catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(AmbyteRefusal);
+    expect(refusal).toMatchObject({
+      command: "identity",
+      reason: "failed",
+      unitMessage: "identity: response exceeds buffer",
+    });
+  });
+
   it("fails closed on an identity contract it does not speak", async () => {
     const transport = consoleUnit({
       identity: consoleReply(
@@ -193,6 +212,34 @@ describe("AmbyteDriver", () => {
       reason: "failed",
       unitMessage: "rtc set failed: ESP_ERR_TIMEOUT",
     });
+  });
+
+  it("reports a set whose readback failed as a refusal, since the unit returned non-zero", async () => {
+    const transport = consoleUnit({
+      "rtc set 1798000000": consoleReply(
+        "rtc set 1798000000",
+        `RTC set; RTC read error: ESP_ERR_TIMEOUT\r\r\n${FAILURE_MARK}`,
+      ),
+    });
+    const driver = await connected(transport);
+
+    await expect(driver.setClock(1_798_000_000)).rejects.toMatchObject({
+      name: "AmbyteRefusal",
+      reason: "failed",
+      unitMessage: "RTC set; RTC read error: ESP_ERR_TIMEOUT",
+    });
+  });
+
+  it("reports a confirmation it cannot read as a transport failure, not a set", async () => {
+    const transport = consoleUnit({
+      "rtc set 1798000000": consoleReply(
+        "rtc set 1798000000",
+        "RTC set; RTC: 2026-12-23 04:2\r\r\n",
+      ),
+    });
+    const driver = await connected(transport);
+
+    await expect(driver.setClock(1_798_000_000)).rejects.toBeInstanceOf(AmbyteTransportError);
   });
 
   it("reports an image without rtc as a refusal too", async () => {
@@ -264,6 +311,33 @@ describe("AmbyteDriver", () => {
       frame(3, `svc.bind ${STORE}`),
       frame(4, "svc.exit"),
     ]);
+  });
+
+  it("gives up on entry when the store changes between the ready frame and the version", async () => {
+    const transport = consoleUnit({});
+    vi.mocked(transport.send).mockImplementation((payload: string) => {
+      const replies: Partial<Record<string, string[]>> = {
+        "\r\n": [`\r\n${PROMPT}`],
+        [VERSION_PROBE]: [
+          "\r\n",
+          frame(0, `{"ok":false,"store":"${STORE}","reason":"mode_required"}`),
+          PROMPT,
+        ],
+        "svc\n": [
+          "svc\r\n",
+          frame(0, '{"ok":true,"store":"fedcba9876543210","service":1,"state":"ready"}'),
+        ],
+        [frame(2, "svc.version")]: [frame(2, VERSION_BODY)],
+      };
+      (replies[payload] ?? []).forEach((chunk, index) => {
+        setTimeout(() => transport.simulateData(chunk), index + 1);
+      });
+      return Promise.resolve();
+    });
+    const driver = await connected(transport);
+
+    await expect(driver.enterService()).rejects.toBeInstanceOf(AmbyteTransportError);
+    expect(sentPayloads(transport)).not.toContain(frame(3, `svc.bind ${STORE}`));
   });
 
   it("binds a unit already in service with the contract's own version and exit frames", async () => {
