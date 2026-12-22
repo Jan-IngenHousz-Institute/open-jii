@@ -148,7 +148,9 @@ ends.
   reported the picked release when it connected is skipped as already on it. A member
   whose unit runs a newer release than the one picked is skipped too, since a release
   older than the unit's names nothing it can safely fall back to. A member whose family
-  has **No release** is skipped with that.
+  has **No release** is skipped with that. A member whose unit was unplugged, or was not
+  connected for another reason, by the time its turn came is skipped, and the run goes on
+  with the next member.
 - **Failed**: the step it stopped at and the reason, as the device's **Flashes** list
   shows it. Text the unit printed is shown as it printed it, labelled as coming from the
   device.
