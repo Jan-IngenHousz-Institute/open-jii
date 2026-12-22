@@ -79,3 +79,5 @@ export function useGroupBenchFlash() {
 
   return { rows, isRunning, isStopping, start, stop, chooseAgain };
 }
+
+export type GroupBenchFlashControls = ReturnType<typeof useGroupBenchFlash>;

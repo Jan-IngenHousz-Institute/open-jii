@@ -1,6 +1,7 @@
 "use client";
 
 import { TabBodyHeader } from "@/components/iot-devices/tab-body-header";
+import { useGroupBenchFlash } from "@/hooks/iot/useGroupBenchFlash/useGroupBenchFlash";
 import { useIotDeviceGroup } from "@/hooks/iot/useIotDeviceGroup/useIotDeviceGroup";
 import { useIotDeviceGroupMembers } from "@/hooks/iot/useIotDeviceGroupMembers/useIotDeviceGroupMembers";
 import { useIotGroupConnections } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
@@ -48,6 +49,7 @@ export function GroupBenchContent() {
   const { data: membersData, isLoading: isLoadingMembers } = useIotDeviceGroupMembers(groupId);
   const members = membersData ?? [];
   const bench = useIotGroupConnections();
+  const flash = useGroupBenchFlash();
   // The member each MultispeQ's four bytes were confirmed as, by unit id.
   const [confirmed, setConfirmed] = useState<ReadonlyMap<string, string>>(new Map());
   const [unopenedCount, setUnopenedCount] = useState(0);
@@ -67,7 +69,10 @@ export function GroupBenchContent() {
   // No family but a generic device offers Bluetooth Low Energy.
   const hasGenericMembers = members.some((member) => member.deviceType === "generic");
   const hasMultispeqMembers = members.some((member) => member.deviceType === "multispeq");
-  const isBusy = bench.isPicking;
+  const isPicking = bench.isPicking;
+  // One port, one owner: nothing here opens a port while a run may hold it or wait for it.
+  const isFlashing = flash.isRunning;
+  const isConnectLocked = isPicking || isFlashing;
   const hasUnopenedPorts = unopenedCount > 0;
 
   function handleConnect() {
@@ -123,6 +128,7 @@ export function GroupBenchContent() {
         onMatched={matchUnit}
         onRetry={retryUnit}
         onRemove={removeUnit}
+        disabled={isFlashing}
       />
     );
   }
@@ -148,8 +154,8 @@ export function GroupBenchContent() {
       />
 
       <div className="mb-6 flex flex-wrap items-center gap-2">
-        <Button type="button" onClick={handleConnect} disabled={isBusy}>
-          {isBusy ? (
+        <Button type="button" onClick={handleConnect} disabled={isConnectLocked}>
+          {isPicking ? (
             <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
           ) : (
             <Plug className="mr-2 size-4" aria-hidden />
@@ -157,16 +163,32 @@ export function GroupBenchContent() {
           {t("iot.groups.bench.connect")}
         </Button>
         {hasGenericMembers && (
-          <Button type="button" variant="outline" onClick={handleConnectBle} disabled={isBusy}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleConnectBle}
+            disabled={isConnectLocked}
+          >
             <Bluetooth className="mr-2 size-4" aria-hidden />
             {t("iot.groups.bench.connectBle")}
           </Button>
         )}
-        <Button type="button" variant="outline" onClick={handleReconnect} disabled={isBusy}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleReconnect}
+          disabled={isConnectLocked}
+        >
           <RotateCw className="mr-2 size-4" aria-hidden />
           {t("iot.groups.bench.reconnect")}
         </Button>
       </div>
+
+      {isFlashing && (
+        <p role="status" className="text-muted-foreground mb-4 text-sm">
+          {t("iot.groups.bench.flash.connectPaused")}
+        </p>
+      )}
 
       {hasUnopenedPorts && (
         <p role="status" className="text-muted-foreground mb-4 text-sm">
@@ -231,7 +253,12 @@ export function GroupBenchContent() {
         </div>
       </div>
 
-      <GroupBenchFlash members={members} unitByMember={roster.unitByMember} bench={bench} />
+      <GroupBenchFlash
+        members={members}
+        unitByMember={roster.unitByMember}
+        bench={bench}
+        flash={flash}
+      />
     </div>
   );
 }

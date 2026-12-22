@@ -932,6 +932,7 @@
           "start_other": "{{count}} apparaten flashen",
           "stop": "Stoppen na dit apparaat",
           "stopping": "Stopt zodra dit apparaat klaar is",
+          "connectPaused": "Verbinden is gepauzeerd zolang Flashen loopt, zodat niets anders een poort opent die een flash gebruikt of verwacht.",
           "resultsTitle": "Resultaten",
           "resultsEmpty": "De uitkomst van elk apparaat verschijnt hier zodra Flashen loopt. Zonder run zie je de laatste flash van elk lid.",
           "row": {

@@ -4,7 +4,7 @@ import type {
   BenchHandOver,
   GroupFlashMember,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
-import { useGroupBenchFlash } from "@/hooks/iot/useGroupBenchFlash/useGroupBenchFlash";
+import type { GroupBenchFlashControls } from "@/hooks/iot/useGroupBenchFlash/useGroupBenchFlash";
 import { iotDeviceQuery } from "@/hooks/iot/useIotDevice/iot-device-query";
 import type { BenchUnit } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import { orpc } from "@/lib/orpc";
@@ -42,6 +42,8 @@ interface GroupBenchFlashProps {
   /** The unit each member is on this computer through. */
   unitByMember: ReadonlyMap<string, BenchUnit>;
   bench: BenchHandOver;
+  /** Held by the tab, so its own buttons can wait while a run holds ports. */
+  flash: GroupBenchFlashControls;
 }
 
 function eligibleFamily(eligibility: FlashEligibility | undefined): BenchFlashFamily | undefined {
@@ -56,9 +58,8 @@ function isDefined<T>(value: T | undefined): value is T {
  * The Bench tab's action area: Flash over the members on this computer, with one release per
  * family, each member's reason when Flash does not reach it, and each member's own outcome.
  */
-export function GroupBenchFlash({ members, unitByMember, bench }: GroupBenchFlashProps) {
+export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBenchFlashProps) {
   const { t } = useTranslation("iot");
-  const flash = useGroupBenchFlash();
   // Only the families the operator changed; the rest keep the newest stable release.
   const [picks, setPicks] = useState<ReadonlyMap<BenchFlashFamily, string | null>>(new Map());
 

@@ -932,6 +932,7 @@
           "start_other": "{{count}} Geräte flashen",
           "stop": "Nach diesem Gerät anhalten",
           "stopping": "Hält an, sobald dieses Gerät fertig ist",
+          "connectPaused": "Verbinden ist pausiert, solange Flashen läuft, damit nichts anderes einen Port öffnet, den ein Flash belegt oder erwartet.",
           "resultsTitle": "Ergebnisse",
           "resultsEmpty": "Das Ergebnis jedes Geräts erscheint hier, sobald Flashen läuft. Ohne Lauf sehen Sie den letzten Flash-Vorgang jedes Mitglieds.",
           "row": {

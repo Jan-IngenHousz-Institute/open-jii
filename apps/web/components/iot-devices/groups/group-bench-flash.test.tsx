@@ -436,6 +436,63 @@ describe("GroupBenchFlash", () => {
     expect(requestPort).not.toHaveBeenCalled();
   });
 
+  it("pauses connecting while Flash runs, and resumes once the run ends or stops", async () => {
+    const [first, second] = [ambit("Leaf 1", 1), ambit("Leaf 2", 2)];
+    const board = createDeviceGroupMember({ name: "Board 1", deviceType: "generic" });
+    const stuck: BenchUnit = {
+      id: "unit-stuck",
+      link: "usb",
+      source: { kind: "mock", index: 9, family: "ambit" },
+      state: { kind: "failed", reason: "openFailed" },
+    };
+    mountBench({
+      members: [first, second, board],
+      units: [unitFor(first), unitFor(second), stuck],
+    });
+    const user = userEvent.setup();
+
+    function connectButtons() {
+      return [
+        screen.getByRole("button", { name: "iot.groups.bench.connect" }),
+        screen.getByRole("button", { name: "iot.groups.bench.connectBle" }),
+        screen.getByRole("button", { name: "iot.groups.bench.reconnect" }),
+        screen.getByRole("button", { name: "errors.tryAgain" }),
+        screen.getByRole("button", { name: "common.remove" }),
+      ];
+    }
+
+    render(<GroupBenchContent />);
+
+    const ended = held();
+    flasher.scripts.set(first.deviceId, ended.script);
+    flasher.scripts.set(second.deviceId, succeeds);
+    await user.click(await screen.findByRole("button", { name: "iot.groups.bench.flash.start:2" }));
+
+    for (const button of connectButtons()) expect(button).toBeDisabled();
+    expect(screen.getByText("iot.groups.bench.flash.connectPaused")).toHaveAttribute(
+      "role",
+      "status",
+    );
+
+    ended.finish();
+    await waitFor(() => {
+      for (const button of connectButtons()) expect(button).toBeEnabled();
+    });
+    expect(screen.queryByText("iot.groups.bench.flash.connectPaused")).not.toBeInTheDocument();
+
+    const stopped = held();
+    flasher.scripts.set(first.deviceId, stopped.script);
+    await user.click(screen.getByRole("button", { name: "iot.groups.bench.flash.start:2" }));
+    await user.click(await screen.findByRole("button", { name: "iot.groups.bench.flash.stop" }));
+
+    for (const button of connectButtons()) expect(button).toBeDisabled();
+
+    stopped.finish();
+    await waitFor(() => {
+      for (const button of connectButtons()) expect(button).toBeEnabled();
+    });
+  });
+
   it("skips a device already on the picked release, by the version its unit reported", async () => {
     const current = ambit("Leaf 1", 1);
     const behind = ambit("Leaf 2", 2);

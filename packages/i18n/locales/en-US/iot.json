@@ -932,6 +932,7 @@
           "start_other": "Flash {{count}} devices",
           "stop": "Stop after this device",
           "stopping": "Stopping once this device finishes",
+          "connectPaused": "Connecting is paused while Flash runs, so nothing else opens a port a flash holds or waits for.",
           "resultsTitle": "Results",
           "resultsEmpty": "Each device's outcome shows here once Flash runs. Without a run, each member's last flash shows.",
           "row": {

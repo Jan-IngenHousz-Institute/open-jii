@@ -25,6 +25,8 @@ interface GroupBenchUnitRowProps {
   onMatched: (unitId: string, deviceId: string) => void;
   onRetry: (unitId: string) => void;
   onRemove: (unitId: string) => void;
+  /** While a bench flash runs, no row opens or drops a port. */
+  disabled: boolean;
 }
 
 /** A unit on this computer that counts as no member yet, with what the operator can do about it. */
@@ -35,6 +37,7 @@ export function GroupBenchUnitRow({
   onMatched,
   onRetry,
   onRemove,
+  disabled,
 }: GroupBenchUnitRowProps) {
   const { t } = useTranslation("iot");
   const { t: tCommon } = useTranslation("common");
@@ -84,11 +87,23 @@ export function GroupBenchUnitRow({
               {t(`iot.groups.bench.unit.failed.${match.reason}`)}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={handleRetry}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleRetry}
+                disabled={disabled}
+              >
                 <RotateCw className="mr-2 size-4" aria-hidden />
                 {tCommon("errors.tryAgain")}
               </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={handleRemove}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleRemove}
+                disabled={disabled}
+              >
                 {tCommon("common.remove")}
               </Button>
             </div>

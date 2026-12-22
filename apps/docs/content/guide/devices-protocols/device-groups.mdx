@@ -130,7 +130,9 @@ Select the **Flash** button, which counts the members Flash reaches, such as **F
 devices**. The run takes the members in turn. For each one it closes the group's
 connection to the unit, flashes it on the port that connection held, and opens the
 connection again on the port the restarted unit answered on, so the tab and the flash
-never hold a port at the same time.
+never hold a port at the same time. While the run goes, **Connect a device**, **Reconnect
+known devices** and each unit's **Try again** and **Remove** cannot be selected until it
+ends.
 
 **Results** has one row for each member in the run:
 
@@ -168,7 +170,9 @@ browser's list. The run never opens that list at any other time.
 
 Stay on the **Bench** tab until the run ends. If you open another tab or page during a
 run, the member being flashed carries on to the end and its flash is recorded, and no
-other member starts.
+other member starts. The tab you come back to does not know about that flash, so give it
+time to end before you select **Reconnect known devices**, which could otherwise open the
+port the unit restarts on.
 
 When you come back, or after a reload, **Results** shows the last flash of each member
 that has one, as its device records it. Rows that were still **Waiting** are gone.
