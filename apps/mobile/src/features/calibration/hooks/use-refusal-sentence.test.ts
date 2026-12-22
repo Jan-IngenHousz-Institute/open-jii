@@ -64,11 +64,14 @@ const REFUSALS: [string, CalibrationRefusal, string[]][] = [
         code: "FIRMWARE_OUT_OF_RANGE",
         details: {
           firmwareVersion: "1.2.0",
-          ranges: [{ version: 1, minFirmwareVersion: "1.3.0", maxFirmwareVersion: null }],
+          ranges: [
+            { version: 2, minFirmwareVersion: "2.3.0", maxFirmwareVersion: null },
+            { version: 1, minFirmwareVersion: "1.3.0", maxFirmwareVersion: "2.0.0" },
+          ],
         },
       },
     },
-    ["1.2.0"],
+    ["1.2.0", "1.3.0", "2.0.0", "2.3.0"],
   ],
   [
     "CALIBRATION_NOT_RELEASED",
@@ -95,6 +98,19 @@ describe.each(["en-US", "nl-NL"])("useRefusalSentence in %s", (language) => {
     for (const value of values) {
       expect(sentence).toContain(value);
     }
+  });
+});
+
+describe("useRefusalSentence on firmware outside every range", () => {
+  it("names each released range in words, oldest version first", () => {
+    state.language = "en-US";
+    const { result } = renderHook(() => useRefusalSentence());
+    const refusal = REFUSALS.find(([code]) => code === "FIRMWARE_OUT_OF_RANGE")?.[1];
+    if (refusal === undefined) throw new Error("No firmware refusal");
+
+    expect(result.current(refusal)).toBe(
+      "No released version of this calibration applies to firmware 1.2.0. The released versions apply to 1.3.0 to 2.0.0, 2.3.0 and later.",
+    );
   });
 });
 

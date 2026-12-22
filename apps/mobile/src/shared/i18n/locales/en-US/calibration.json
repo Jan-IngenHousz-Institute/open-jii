@@ -93,11 +93,17 @@
     "UNIT_MISMATCH": "The connected sensor reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}. Connect the right sensor.",
     "CALIBRATION_SUPERSEDED": "A later approval replaced this calibration on {{supersededAt}}, so this write cannot be recorded against it.",
     "TEST_RUN_NOT_APPROVABLE": "{{definitionName}} ran as a draft, so its run cannot be approved.",
-    "FIRMWARE_OUT_OF_RANGE": "No released version of this calibration applies to firmware {{firmwareVersion}}.",
+    "FIRMWARE_OUT_OF_RANGE": "No released version of this calibration applies to firmware {{firmwareVersion}}. The released versions apply to {{ranges}}.",
     "CALIBRATION_NOT_RELEASED": "{{definitionName}} has no released version to run.",
     "forbidden": "openJII refused this. Calibrating a sensor needs Can edit on it.",
     "unreachable": "openJII could not be reached. Check your connection and try again.",
     "failed": "openJII could not do this. Try again."
+  },
+  "firmwareRange": {
+    "between": "{{oldest}} to {{newest}}",
+    "from": "{{oldest}} and later",
+    "upTo": "up to {{newest}}",
+    "any": "any firmware"
   },
   "history": {
     "title": "Calibration history",
