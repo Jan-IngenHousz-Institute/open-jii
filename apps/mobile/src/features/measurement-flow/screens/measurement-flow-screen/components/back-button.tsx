@@ -1,6 +1,6 @@
 import { ChevronLeft } from "lucide-react-native";
 import React from "react";
-import { TouchableOpacity } from "react-native";
+import { Pressable } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { Text } from "~/shared/ui/text";
@@ -13,18 +13,14 @@ export function BackButton({ onPress }: BackButtonProps) {
   const { t } = useTranslation("common");
   const themeColors = useThemeColors();
 
-  // WORKAROUND: Key with timestamp to force remount on every render — bypasses
-  // a native style caching bug in Expo SDK 54.
-  const renderId = Date.now();
-
   return (
-    <TouchableOpacity
-      key={renderId}
+    <Pressable
+      accessibilityRole="button"
       onPress={onPress}
-      className="h-[44px] flex-row items-center justify-center gap-1 px-5"
+      className="-ml-2 min-h-[64px] flex-row items-center justify-center gap-1 rounded-lg pl-2 pr-4 active:opacity-70"
     >
       <ChevronLeft size={20} color={themeColors.primary} />
-      <Text className="text-primary text-lg font-medium">{t("common:back")}</Text>
-    </TouchableOpacity>
+      <Text className="text-primary text-[18px] font-medium">{t("common:back")}</Text>
+    </Pressable>
   );
 }

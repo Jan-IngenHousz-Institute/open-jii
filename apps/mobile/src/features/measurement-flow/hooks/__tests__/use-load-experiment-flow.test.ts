@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FlowNode } from "~/shared/measurements/flow-node";
 
@@ -7,54 +7,44 @@ import { cellsToFlowGraph } from "@repo/api/transforms/cells-to-flow";
 
 import { useLoadExperimentFlow } from "../use-load-experiment-flow";
 
-const { useQueryMock, setFlowGraph, setFlowNodes } = vi.hoisted(() => ({
+const { useQueryMock, setFlowGraph, setSnapshots } = vi.hoisted(() => ({
   useQueryMock: vi.fn(),
   setFlowGraph: vi.fn(),
-  setFlowNodes: vi.fn(),
+  setSnapshots: vi.fn(),
 }));
 
-// The hook calls `useQuery(orpc.<endpoint>.queryOptions(...))` (listExperiments
-// directly, getWorkbookVersion via useWorkbookVersionQuery); tag each endpoint's
-// options so the single useQuery mock can return per-endpoint data.
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>();
   return { ...actual, useQuery: (opts: unknown) => useQueryMock(opts) };
 });
 
-vi.mock("~/shared/api/list-queries", () => ({
-  lists: {
-    experiments: {
-      listExperiments: { queryOptions: (o: object) => ({ __kind: "list", ...o }) },
-    },
-  },
-}));
 vi.mock("~/shared/api/orpc", () => ({
   orpc: {
     workbooks: {
-      getWorkbookVersion: { queryOptions: (o: object) => ({ __kind: "version", ...o }) },
+      getWorkbookVersion: { queryOptions: (o: object) => o },
     },
   },
 }));
 
 vi.mock("~/features/measurement-flow/stores/use-measurement-flow-store", () => ({
-  useMeasurementFlowStore: (selector: (s: unknown) => unknown) =>
-    selector({ setFlowGraph, setFlowNodes }),
+  useMeasurementFlowStore: { getState: () => ({ setFlowGraph }) },
+}));
+vi.mock("~/features/measurement-flow/stores/use-flow-snapshots-store", () => ({
+  useFlowSnapshotsStore: { getState: () => ({ setSnapshots }) },
 }));
 
-const results = {
-  list: { data: undefined, isLoading: false } as Record<string, unknown>,
-  version: { data: undefined, isLoading: false, error: null } as Record<string, unknown>,
-};
+const PINNED = { workbookId: "w1", workbookVersionId: "v1" };
+
+let version: Record<string, unknown>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  results.list = { data: undefined, isLoading: false };
-  results.version = { data: undefined, isLoading: false, error: null };
-  useQueryMock.mockImplementation((opts: { __kind: "list" | "version" }) => results[opts.__kind]);
+  version = { data: undefined, isLoading: false, isPaused: false, error: null };
+  useQueryMock.mockImplementation(() => version);
 });
 
 describe("useLoadExperimentFlow", () => {
-  it("derives the graph from the workbook version (document order)", async () => {
+  it("touches no store until the flow is loaded, then stores the graph in document order", () => {
     const cells: WorkbookCell[] = [
       {
         id: "p1",
@@ -71,20 +61,16 @@ describe("useLoadExperimentFlow", () => {
         isAnswered: false,
       },
     ];
-    results.list = {
-      data: [{ id: "e1", workbookId: "w1", workbookVersionId: "v1" }],
-      isLoading: false,
-    };
     const entitySnapshots = { protocols: {}, macros: {} };
-    results.version = {
-      data: { cells, entitySnapshots },
-      isLoading: false,
-      error: null,
-    };
+    version = { ...version, data: { cells, entitySnapshots } };
 
-    const { result } = renderHook(() => useLoadExperimentFlow("e1"));
+    const { result } = renderHook(() => useLoadExperimentFlow(PINNED));
 
-    await waitFor(() => expect(setFlowGraph).toHaveBeenCalled());
+    // The page can be open while another flow is paused.
+    expect(setFlowGraph).not.toHaveBeenCalled();
+    expect(setSnapshots).not.toHaveBeenCalled();
+
+    result.current.load();
     const [nodesArg, edgesArg, cellsArg, versionIdArg] = setFlowGraph.mock.calls[0] as [
       FlowNode[],
       unknown,
@@ -98,35 +84,27 @@ describe("useLoadExperimentFlow", () => {
     expect(edgesArg).toEqual(cellsToFlowGraph(cells).edges);
     expect(cellsArg).toBe(cells);
     expect(versionIdArg).toBe("v1");
-    expect(setFlowNodes).not.toHaveBeenCalled();
+    expect(setSnapshots).toHaveBeenCalledExactlyOnceWith("v1", entitySnapshots);
     expect(result.current.isReady).toBe(true);
   });
 
-  it("surfaces an error when the experiment has no workbook", () => {
-    results.list = {
-      data: [{ id: "e1", workbookId: null, workbookVersionId: null }],
-      isLoading: false,
-    };
+  it("asks for nothing and loads nothing when the experiment has no workbook", () => {
+    const { result } = renderHook(() =>
+      useLoadExperimentFlow({ workbookId: null, workbookVersionId: null }),
+    );
 
-    const { result } = renderHook(() => useLoadExperimentFlow("e1"));
-
-    expect(result.current.isLoading).toBe(false);
+    expect(useQueryMock).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }));
     expect(result.current.isReady).toBe(false);
-    expect((result.current.error as Error)?.message).toContain("no workbook version");
+    result.current.load();
     expect(setFlowGraph).not.toHaveBeenCalled();
-    // Stale graph from a prior experiment is cleared on a failed load.
-    expect(setFlowNodes).toHaveBeenCalledWith([]);
   });
 
-  it("surfaces a listExperiments error instead of hanging in loading", () => {
-    const err = new Error("list failed");
-    results.list = { data: undefined, isLoading: false, error: err };
+  it("passes on that the version is missing offline, and that a read failed", () => {
+    const err = new Error("refused");
+    version = { ...version, isPaused: true, error: err };
 
-    const { result } = renderHook(() => useLoadExperimentFlow("e1"));
+    const { result } = renderHook(() => useLoadExperimentFlow(PINNED));
 
-    expect(result.current.isLoading).toBe(false);
-    expect(result.current.error).toBe(err);
-    expect(result.current.isReady).toBe(false);
-    expect(setFlowGraph).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ isPaused: true, error: err, isReady: false });
   });
 });

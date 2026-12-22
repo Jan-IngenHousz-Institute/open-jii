@@ -10,6 +10,7 @@ import type {
 import { useDeviceSheetStore } from "~/features/connection/stores/use-device-sheet-store";
 import { useScannerCommandExecutorStore } from "~/features/connection/stores/use-scanner-command-executor-store";
 import { classifyScanError } from "~/features/connection/utils/classify-scan-error";
+import { planScan } from "~/features/connection/utils/plan-scan";
 import type {
   DevicePlanEntry,
   ScanResult,
@@ -59,6 +60,11 @@ function resolveTargetPayload(node: FlowNode | undefined): ResolvedTarget | Erro
   };
 }
 
+function commandOf(node: FlowNode | undefined) {
+  const target = resolveTargetPayload(node);
+  return target instanceof Error ? undefined : target.command;
+}
+
 // View-model for MeasurementNode: owns the multi-scan lifecycle so the
 // component is a pure render switch over the returned state. nodeId (== cell
 // id) attributes the recorded result to its producing cell. See CONTEXT.md.
@@ -89,11 +95,25 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
     navigateToQuestionFromOverview,
     devicePlan,
     completeDevicePlan,
+    flowNodes,
   } = useMeasurementFlowStore();
   // The dispatch plan applies only while THIS node is one of its targets;
   // otherwise it is stale routing state and the node broadcasts as before.
   const activePlan =
     nodeId && devicePlan?.some((p) => p.targetCellId === nodeId) ? devicePlan : undefined;
+  // The same payloads a scan would send, so the plan can be read before the start.
+  const plannedTimings = useMemo(
+    () =>
+      deviceStates.flatMap(({ device, identity }) => {
+        const target = activePlan?.find((p) => p.deviceId === device.id);
+        if (activePlan && !target) return [];
+        const command = target
+          ? commandOf(flowNodes.find((n) => n.id === target.targetCellId))
+          : runnableProtocol?.code;
+        return planScan(command, identity) ?? [];
+      }),
+    [activePlan, deviceStates, flowNodes, runnableProtocol],
+  );
   const openDeviceSheet = useDeviceSheetStore((s) => s.open);
   const scanProgress = useScannerCommandExecutorStore((s) => s.progress);
   const scanStartedAt = useScannerCommandExecutorStore((s) => s.scanStartedAt);
@@ -336,5 +356,6 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
     navigateToQuestionFromOverview,
     scanProgress,
     scanStartedAt,
+    plannedTimings,
   };
 }

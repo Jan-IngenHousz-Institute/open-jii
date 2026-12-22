@@ -7,7 +7,7 @@ export function ErrorState() {
   const { t } = useTranslation("measurementFlow");
 
   return (
-    <View className="bg-card border-border rounded-xl border p-6">
+    <View className="p-6">
       <Text className="text-destructive text-center">{t("measurementFlow:flowStates.error")}</Text>
     </View>
   );

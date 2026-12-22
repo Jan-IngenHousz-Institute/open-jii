@@ -43,13 +43,9 @@ describe("ScanningState", () => {
     act(() => {
       vi.advanceTimersByTime(6000);
     });
-    expect(translate).toHaveBeenCalledWith("measurementFlow:measurementNode.scanning.breakdown", {
-      pulse: 60,
-      wait: 750,
-      illumination: 5000,
-    });
     expect(screen.getByText("7s")).toBeTruthy();
-    expect(screen.getByText("measurementFlow:measurementNode.scanning.partial")).toBeTruthy();
+    // The end is unknown, so nothing may promise one.
+    expect(screen.queryByTestId("time-line")).toBeNull();
     expect(
       screen.getByText("measurementFlow:measurementNode.scanning.interactionTitle"),
     ).toBeTruthy();
@@ -82,17 +78,12 @@ describe("ScanningState", () => {
     expect(screen.getByText("4s")).toBeTruthy();
     const status = (key: string) =>
       screen.queryAllByText("measurementFlow:measurementNode.scanning." + key);
-    expect(status("scheduled")).toHaveLength(2);
-    expect(status("subtotal")).toHaveLength(1);
     expect(status("receiving")).toHaveLength(2);
-    expect(status("unverified")).toHaveLength(1);
     rerender(<ScanningState deviceStates={[{ ...first, status: "done" }, second]} />);
     act(() => {
       vi.advanceTimersByTime(2000);
     });
     expect(screen.getByText("6s")).toBeTruthy();
-    expect(status("scheduled")).toHaveLength(0);
-    expect(status("subtotal")).toHaveLength(2);
     expect(status("receiving")).toHaveLength(0);
 
     act(() => {
@@ -111,6 +102,36 @@ describe("ScanningState", () => {
       elapsed: "0 s",
     });
   });
+  it("shows how much of the scheduled time is over, and leaves the technical lines out", () => {
+    render(
+      <ScanningState
+        deviceStates={[
+          {
+            device: { id: "a", name: "Probe", type: "usb" },
+            status: "scanning",
+            startedAt: Date.now() - 2000,
+            timing: {
+              totalMs: 5810,
+              pulseMs: 60,
+              waitMs: 750,
+              illuminationMs: 5000,
+              partial: false,
+              clamp: false,
+              verified: false,
+            },
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId("time-line")).toBeTruthy();
+    expect(translate).toHaveBeenCalledWith(
+      "measurementFlow:measurementNode.scanning.elapsedOfEstimate",
+      { elapsed: "2s", estimate: "6s" },
+    );
+    for (const line of ["scheduled", "breakdown", "unverified"])
+      expect(screen.queryByText("measurementFlow:measurementNode.scanning." + line)).toBeNull();
+  });
+
   it("ticks the elapsed clock once a second from the scan start", () => {
     render(<ScanningState scanStartedAt={Date.now() - 5_000} />);
 
@@ -145,5 +166,22 @@ describe("ScanningState", () => {
       vi.advanceTimersByTime(1_000);
     });
     expect(screen.getByText("1s")).toBeTruthy();
+  });
+
+  it("says the reading is received only once the device sends it", () => {
+    const receiving = "measurementFlow:measurementNode.scanning.receiving";
+    const probe = {
+      device: { id: "a", name: "Probe", type: "usb" as const },
+      status: "scanning" as const,
+      startedAt: Date.now(),
+    };
+    const { rerender } = render(<ScanningState deviceStates={[probe]} />);
+    expect(screen.queryByText(receiving)).toBeNull();
+    expect(screen.getAllByText("measurementFlow:measurementNode.scanning.measuring")).toHaveLength(
+      1,
+    );
+
+    rerender(<ScanningState deviceStates={[{ ...probe, receiving: true }]} />);
+    expect(screen.getByText(receiving)).toBeTruthy();
   });
 });

@@ -8,6 +8,7 @@ import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
 
+import { useBackStep } from "../hooks/use-back-step";
 import { BackButton } from "./back-button";
 import { NextButton } from "./next-button";
 
@@ -17,13 +18,13 @@ export function NavigationButtons() {
     flowNodes,
     currentFlowStep,
     experimentId,
-    previousStep,
     isFromOverview,
     isQuestionsSubmitPending,
     returnToOverview,
     iterationCount,
   } = useMeasurementFlowStore();
 
+  const goBack = useBackStep();
   const keyboard = useAnimatedKeyboard();
   const insets = useSafeAreaInsets();
 
@@ -52,16 +53,11 @@ export function NavigationButtons() {
     return null;
   }
 
-  // yes_no and multi_choice auto-advance on tap, no Next button needed, unless the question is optional
-  // then we show the Next button so that users can choose to skip it
+  // yes_no and multi_choice advance on tap. They need Next only to skip an optional question,
+  // or to go on from an answer that is already there.
   const isAutoAdvanceQuestion =
     currentNode?.type === "question" &&
     (currentNode.content.kind === "yes_no" || currentNode.content.kind === "multi_choice");
-
-  const handleBackPress = () => {
-    Keyboard.dismiss();
-    previousStep();
-  };
 
   const handleReturnToOverview = () => {
     Keyboard.dismiss();
@@ -84,20 +80,20 @@ export function NavigationButtons() {
     currentNode?.type === "question" && currentNode.content.required && !currentAnswer;
 
   return (
-    <Animated.View className="bg-card w-full" style={navStyle}>
+    <Animated.View className="w-full" style={navStyle}>
       {isFromOverview ? (
-        <View className="px-4 py-3">
+        <View className="px-[22px] pb-3 pt-2">
           <Button
             title={t("measurementFlow:navigation.backToOverview")}
             onPress={handleReturnToOverview}
             isDisabled={isNextDisabled}
-            style={{ height: 44 }}
+            size="lg"
           />
         </View>
       ) : (
-        <View className="flex-row items-center justify-between px-4 py-3">
-          <BackButton onPress={handleBackPress} />
-          {(!isAutoAdvanceQuestion || (isAutoAdvanceQuestion && !currentNode.content.required)) && (
+        <View className="flex-row items-center px-[22px] pb-3 pt-2">
+          <BackButton onPress={goBack} />
+          {(!isAutoAdvanceQuestion || !currentNode.content.required || !!currentAnswer) && (
             <NextButton onPress={handleNextPress} isDisabled={isNextDisabled} />
           )}
         </View>

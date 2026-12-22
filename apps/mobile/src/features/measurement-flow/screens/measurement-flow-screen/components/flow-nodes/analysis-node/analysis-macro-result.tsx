@@ -1,4 +1,5 @@
-import React from "react";
+import { clsx } from "clsx";
+import React, { useCallback } from "react";
 import { View } from "react-native";
 import { useMacroOutputs } from "~/features/measurement-flow/hooks/use-macro-outputs";
 import { useTranslation } from "~/shared/i18n";
@@ -16,8 +17,10 @@ interface AnalysisMacroResultProps {
   ctx?: Record<string, unknown>;
   /** Upstream normalization failure surfaced by MeasurementResult. */
   inputError?: Error;
-  /** Called with the macro outputs once computed, so the flow can persist them. */
-  onProcessed?: (outputs: MacroOutput[]) => void;
+  /** Which device of the round this is. */
+  resultIndex: number;
+  /** Called with the macro outputs once computed. */
+  onProcessed: (outputs: MacroOutput[], resultIndex: number) => void;
   onCommentPress: () => void;
 }
 
@@ -28,12 +31,17 @@ export function AnalysisMacroResult({
   scanResult,
   ctx,
   inputError,
+  resultIndex,
   onProcessed,
   onCommentPress,
 }: AnalysisMacroResultProps) {
   const { t } = useTranslation("measurementFlow");
   // code is undefined only while the resume gate is still re-hydrating.
   const runnableMacro = macro?.code !== undefined ? { ...macro, code: macro.code } : undefined;
+  const handleProcessed = useCallback(
+    (processed: MacroOutput[]) => onProcessed(processed, resultIndex),
+    [onProcessed, resultIndex],
+  );
   const {
     outputs,
     isLoading: isRunning,
@@ -43,16 +51,16 @@ export function AnalysisMacroResult({
     macro: runnableMacro,
     ctx,
     inputError,
-    onProcessed,
+    onProcessed: handleProcessed,
   });
 
   if (!scanResult) {
     return (
-      <View className="items-center py-8">
-        <Text className="text-foreground mb-4 text-center text-lg font-semibold">
+      <View className="py-4">
+        <Text className={clsx("mb-2 text-lg font-semibold", "text-foreground")}>
           {t("measurementFlow:analysis.macroResult.noDataTitle")}
         </Text>
-        <Text className="text-muted-foreground mb-6 text-center">
+        <Text className={clsx("mb-4", "text-muted-foreground")}>
           {t("measurementFlow:analysis.macroResult.noDataMessage")}
         </Text>
       </View>
@@ -61,8 +69,8 @@ export function AnalysisMacroResult({
 
   if (isLoading) {
     return (
-      <View className="items-center py-8">
-        <Text className="text-foreground mb-4 text-center text-lg font-semibold">
+      <View className="py-4">
+        <Text className={clsx("mb-2 text-lg font-semibold", "text-foreground")}>
           {t("measurementFlow:analysis.macroResult.loadingMacro")}
         </Text>
       </View>
@@ -71,11 +79,11 @@ export function AnalysisMacroResult({
 
   if (!macro) {
     return (
-      <View className="items-center py-8">
-        <Text className="text-foreground mb-4 text-center text-lg font-semibold">
+      <View className="py-4">
+        <Text className={clsx("mb-2 text-lg font-semibold", "text-foreground")}>
           {t("measurementFlow:analysis.macroResult.macroNotFound")}
         </Text>
-        <Text className="text-muted-foreground mb-6 text-center">
+        <Text className={clsx("mb-4", "text-muted-foreground")}>
           {t("measurementFlow:analysis.macroResult.macroIdLabel", { macroId })}
         </Text>
       </View>
@@ -89,6 +97,7 @@ export function AnalysisMacroResult({
       isLoading={isRunning}
       error={error}
       onCommentPress={onCommentPress}
+      size="page"
     />
   );
 }

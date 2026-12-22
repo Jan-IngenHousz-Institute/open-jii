@@ -18,33 +18,37 @@
   },
   "experimentSelection": {
     "heading": "Selecteer experiment",
-    "heroTitle": "Kies een experiment",
+    "heroTitle": "Mijn experimenten",
     "heroSubtitle": "Kies een experiment om te starten.",
     "searchPlaceholder": "Zoek experimenten…",
-    "recentThisWeek": "{{n}} metingen in de afgelopen week",
     "assignedToYou": "Aan jou toegewezen",
     "loadingExperiments": "Experimenten laden...",
     "loadFailed": "Kon experimenten niet laden. Probeer het opnieuw.",
     "chooseExperimentPlaceholder": "Kies een experiment",
     "description": "Beschrijving",
     "noDescription": "Geen beschrijving beschikbaar",
-    "startFlow": "Meting starten",
-    "startNamedFlow": "{{label}} meten",
     "deviceBannerTitle": "Deze meting heeft een apparaat nodig",
     "deviceBannerBody": "Verbind een meetapparaat om metingen vast te leggen.",
     "deviceBannerAction": "Verbinden",
     "tag": {
       "deviceRequired": "Apparaat vereist",
-      "questionsOnly": "Alleen vragen",
-      "deviceAndQuestions": "Apparaat + vragen"
+      "questionsOnly": "Alleen vragen"
     },
     "meta": {
-      "nodesAndDuration": "{{nodes}} nodes · ≈ {{minutes}} min"
-    }
+      "stepsAndDuration_one": "{{count}} stap, ongeveer {{minutes}} min",
+      "stepsAndDuration_other": "{{count}} stappen, ongeveer {{minutes}} min"
+    },
+    "recentThisWeek_one": "{{count}} meting in de afgelopen week",
+    "recentThisWeek_other": "{{count}} metingen in de afgelopen week",
+    "clearSearch": "Zoekopdracht wissen"
   },
   "picker": {
     "emptyTitle": "Je neemt nog niet deel aan een experiment",
-    "emptyAction": "Experimenten zoeken"
+    "join": "Deelnemen met code of QR",
+    "joinSub": "Van de organisator van een experiment",
+    "discover": "Experiment zoeken",
+    "discoverSub": "Openbare experimenten en organisaties",
+    "emptyHint": "Neem deel met een code of zoek een openbaar experiment."
   },
   "hero": {
     "activeFlow": "BEZIG",
@@ -70,14 +74,15 @@
     "continue": "Doorgaan"
   },
   "offlineIndicator": {
-    "ready": "Offline beschikbaar"
+    "ready": "Offline beschikbaar",
+    "missing": "Eerst verbinding nodig",
+    "noWorkbook": "Nog niets te meten"
   },
   "navigation": {
     "next": "Volgende",
     "backToOverview": "Terug naar overzicht"
   },
   "instructionNode": {
-    "heading": "Instructiedetails",
     "empty": "Geen instructies beschikbaar"
   },
   "questionsSubmit": {
@@ -91,6 +96,7 @@
   },
   "analysis": {
     "actionBar": {
+      "scrollToTop": "Terug naar boven",
       "discardRetry": "Verwerpen & opnieuw",
       "uploading": "Uploaden...",
       "acceptData": "Gegevens accepteren"
@@ -147,8 +153,7 @@
       "notSet": "Niet ingesteld"
     },
     "scanning": {
-      "title": "Bezig met meten",
-      "receiving": "Resultaten ontvangen…",
+      "receiving": "Meting wordt ontvangen",
       "takingLonger": "Duurt langer dan verwacht…",
       "measuring": "Bezig met meten…",
       "elapsed": "{{elapsed}} verstreken",
@@ -193,13 +198,13 @@
     "rememberAnswer": "Antwoord onthouden",
     "autoProceed": "Automatisch doorgaan",
     "searchPlaceholder": "Zoek opties...",
+    "scanCode": "Code scannen",
     "unsupportedKind": "Niet-ondersteund vraagtype: {{kind}}",
     "qrNotMatch": "\"{{data}}\" bestaat niet.",
     "qrDismissLabel": "Sluiten"
   },
   "questionTypes": {
     "multipleChoice": {
-      "selectionRequired": "Een optie selecteren is verplicht",
       "disabledHint": "Eerder gebruikte opties zijn uitgeschakeld"
     },
     "number": {
@@ -214,17 +219,13 @@
       "clear": "Tekst wissen",
       "required": "Dit veld is verplicht"
     },
-    "singleChoice": {
-      "required": "Selecteer een optie"
-    },
     "text": {
       "placeholder": "Voer je antwoord in...",
       "required": "Dit veld is verplicht"
     },
     "yesNo": {
       "yes": "Ja",
-      "no": "Nee",
-      "required": "Selecteer een optie"
+      "no": "Nee"
     }
   },
   "flowStates": {
@@ -260,7 +261,6 @@
   },
   "result": {
     "comment": "Opmerking",
-    "tabResults": "Resultaten",
     "tabRaw": "Ruwe gegevens",
     "processingError": "Verwerkingsfout: {{message}}",
     "pythonRuntimeUnavailable": "Deze macro heeft een internetverbinding nodig om op de telefoon te draaien. De resultaten verschijnen op de website zodra de meting is geüpload.",
@@ -281,5 +281,17 @@
     "header": {
       "title": "Meetresultaten"
     }
+  },
+  "pausedFlow": {
+    "inProgress": "Bezig",
+    "stepOfTotal": "Stap {{step}} van {{total}}",
+    "action": "Meting voortzetten",
+    "untitled": "Meting bezig"
+  },
+  "replacePaused": {
+    "title": "Je hebt een gepauzeerde meting",
+    "body": "\"{{label}}\" staat op pauze bij stap {{step}} van {{total}}. Ga verder, of verwijder deze en start een nieuwe. Bij verwijderen gaan de antwoorden verloren.",
+    "continue": "Gepauzeerde meting voortzetten",
+    "discard": "Verwijderen en nieuwe starten"
   }
 }

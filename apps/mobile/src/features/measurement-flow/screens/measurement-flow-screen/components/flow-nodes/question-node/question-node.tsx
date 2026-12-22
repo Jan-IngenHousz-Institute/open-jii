@@ -1,6 +1,10 @@
-import { CircleAlert, Repeat2, Search, X, Bookmark, ScanQrCode } from "lucide-react-native";
+import { Bookmark, CircleAlert, Repeat2, ScanQrCode, Search, X } from "lucide-react-native";
 import React, { useState } from "react";
-import { View, ScrollView, TouchableOpacity, Keyboard } from "react-native";
+import { Keyboard, useWindowDimensions, View } from "react-native";
+import {
+  StepPage,
+  StepTitle,
+} from "~/features/measurement-flow/screens/measurement-flow-screen/components/step-page";
 import { advanceWithAnswer } from "~/features/measurement-flow/services/flow-actions";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
@@ -13,12 +17,20 @@ import { QRScannerModal } from "~/shared/ui/qr-scanner/qr-scanner-modal";
 import { Text } from "~/shared/ui/text";
 
 import { AutoProceededSummary } from "./auto-proceeded-summary";
-import { MultipleChoiceQuestion } from "./question-types/multiple-choice-question";
+import {
+  MAX_OPTIONS_AT_ONCE,
+  MultipleChoiceQuestion,
+} from "./question-types/multiple-choice-question";
 import { NumberQuestion } from "./question-types/number-question";
 import { OpenEndedQuestion } from "./question-types/open-ended-question";
 import { SingleChoiceQuestion } from "./question-types/single-choice-question";
 import { TextQuestion } from "./question-types/text-question";
+import { FieldButton } from "./question-types/utils/field-button";
 import { YesNoQuestion } from "./question-types/yes-no-question";
+
+/** Up to this many options are read faster than they are searched. */
+const MAX_WITHOUT_SEARCH = 8;
+const LIST_HEADER_FONT_SCALE = 1.4;
 
 interface QuestionNodeProps {
   node: FlowNode;
@@ -27,6 +39,7 @@ interface QuestionNodeProps {
 export function QuestionNode({ node }: QuestionNodeProps) {
   const { iterationCount } = useMeasurementFlowStore();
   const themeColors = useThemeColors();
+  const { fontScale } = useWindowDimensions();
   const { t } = useTranslation("measurementFlow");
   const {
     setAnswer,
@@ -81,7 +94,7 @@ export function QuestionNode({ node }: QuestionNodeProps) {
     }
   };
 
-  const renderQuestionType = () => {
+  const renderQuestionType = (listHeader?: React.ReactElement) => {
     switch (content.kind) {
       case "text":
         return <TextQuestion content={content} value={answerValue} onChange={handleAnswerChange} />;
@@ -104,6 +117,7 @@ export function QuestionNode({ node }: QuestionNodeProps) {
             selectedValue={answerValue}
             onSelect={handleAnswerChangeAndAdvance}
             searchTerm={searchTerm}
+            listHeader={listHeader}
           />
         );
       case "yes_no":
@@ -125,8 +139,8 @@ export function QuestionNode({ node }: QuestionNodeProps) {
         );
       default:
         return (
-          <View className="p-4">
-            <Text className="text-muted-foreground text-center">
+          <View className="py-4">
+            <Text className="text-muted-foreground text-base">
               {t("measurementFlow:questionNode.unsupportedKind", { kind: content.kind })}
             </Text>
           </View>
@@ -134,116 +148,118 @@ export function QuestionNode({ node }: QuestionNodeProps) {
     }
   };
 
-  return (
-    <View className="flex-1 gap-4 rounded-xl px-4 pt-4">
+  const isMultiChoice = content.kind === "multi_choice";
+  const optionCount = isMultiChoice ? (content.options?.length ?? 0) : 0;
+  const hasSearch = optionCount > MAX_WITHOUT_SEARCH;
+  const isLongList = optionCount > MAX_OPTIONS_AT_ONCE;
+  const scanButton = (
+    <FieldButton
+      icon={<ScanQrCode size={24} color={themeColors.primary} />}
+      onPress={openQrScanner}
+      accessibilityLabel={t("measurementFlow:questionNode.scanCode")}
+    />
+  );
+
+  const settings = (
+    <View className="flex-row flex-wrap items-center gap-x-5 pt-2">
+      <Checkbox
+        value={isRememberAnswerEnabled(node.id)}
+        text={t("measurementFlow:questionNode.rememberAnswer")}
+        icon={Bookmark}
+        onChange={(enabled) => {
+          setRememberAnswer(node.id, enabled);
+          if (isMultiChoice && enabled) setAutoincrement(node.id, false);
+        }}
+      />
+      {isMultiChoice && (
+        <Checkbox
+          value={isAutoincrementEnabled(node.id)}
+          text={t("measurementFlow:questionNode.autoProceed")}
+          icon={Repeat2}
+          onChange={(enabled) => {
+            setAutoincrement(node.id, enabled);
+            if (enabled) setRememberAnswer(node.id, false);
+          }}
+        />
+      )}
+      {/* A few options need no search, but a code can still pick one. */}
+      {isMultiChoice && !hasSearch && <View className="ml-auto">{scanButton}</View>}
+    </View>
+  );
+
+  const search = hasSearch && (
+    <Input
+      value={searchTerm}
+      onChangeText={setSearchTerm}
+      placeholder={t("measurementFlow:questionNode.searchPlaceholder")}
+      leftIcon={<Search size={18} color={themeColors.mutedForeground} />}
+      rightElement={
+        searchTerm.length > 0 ? (
+          <FieldButton
+            icon={<X size={22} color={themeColors.foreground} />}
+            onPress={() => setSearchTerm("")}
+            accessibilityLabel={t("measurementFlow:questionTypes.openEnded.clear")}
+          />
+        ) : (
+          scanButton
+        )
+      }
+      autoCapitalize="none"
+      autoCorrect={false}
+      containerStyle={{ marginBottom: 0 }}
+    />
+  );
+
+  const mismatch = isMultiChoice && qrMismatch !== null && (
+    <View
+      className="bg-destructive/10 flex-row items-center gap-2 rounded-lg pl-3"
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+    >
+      <CircleAlert size={18} color={themeColors.destructive} />
+      <Text className="text-foreground flex-1 py-2 text-[16px]">
+        {t("measurementFlow:questionNode.qrNotMatch", { data: qrMismatch })}
+      </Text>
+      <FieldButton
+        icon={<X size={18} color={themeColors.foreground} />}
+        onPress={() => setQrMismatch(null)}
+        accessibilityLabel={t("measurementFlow:questionNode.qrDismissLabel")}
+      />
+    </View>
+  );
+
+  const header = (
+    <View className="gap-3 pb-3">
       <AutoProceededSummary currentNodeId={node.id} iterationCount={iterationCount} />
-      <Text className="text-foreground text-lg font-bold">{content.text}</Text>
+      <StepTitle>{content.text}</StepTitle>
+      {search}
+      {mismatch}
+    </View>
+  );
+
+  // A long list keeps the question in view and lets the settings scroll away.
+  // With very large text the question alone can fill the page, so it scrolls too.
+  const isHeaderInList = isLongList && fontScale > LIST_HEADER_FONT_SCALE;
+  const listHeader = (
+    <>
+      {isHeaderInList && header}
+      {settings}
+    </>
+  );
+
+  return (
+    <StepPage fill={isLongList}>
+      {!isHeaderInList && header}
+      <View className={isLongList ? "flex-1" : "grow"}>
+        {renderQuestionType(isLongList ? listHeader : undefined)}
+      </View>
+      {!isLongList && settings}
       <QRScannerModal
         visible={qrScannerVisible}
         onClose={() => setQrScannerVisible(false)}
         onScanned={handleQRScanned}
-        showMatchNote={content.kind === "multi_choice"}
+        showMatchNote={isMultiChoice}
       />
-
-      <View className="flex-row items-center gap-4">
-        {content.kind === "multi_choice" ? (
-          <>
-            <Checkbox
-              value={isRememberAnswerEnabled(node.id)}
-              text={t("measurementFlow:questionNode.rememberAnswer")}
-              textSize="sm"
-              icon={<Bookmark size={16} color={themeColors.foreground} />}
-              onChange={(enabled) => {
-                setRememberAnswer(node.id, enabled);
-                if (enabled) {
-                  setAutoincrement(node.id, false);
-                }
-              }}
-            />
-            <Checkbox
-              value={isAutoincrementEnabled(node.id)}
-              text={t("measurementFlow:questionNode.autoProceed")}
-              textSize="sm"
-              icon={<Repeat2 size={16} color={themeColors.foreground} />}
-              onChange={(enabled) => {
-                setAutoincrement(node.id, enabled);
-                if (enabled) {
-                  setRememberAnswer(node.id, false);
-                }
-              }}
-            />
-          </>
-        ) : (
-          <Checkbox
-            value={isRememberAnswerEnabled(node.id)}
-            text={t("measurementFlow:questionNode.rememberAnswer")}
-            textSize="sm"
-            icon={<Bookmark size={16} color={themeColors.foreground} />}
-            onChange={(enabled) => setRememberAnswer(node.id, enabled)}
-          />
-        )}
-      </View>
-
-      {content.kind === "multi_choice" && (
-        <Input
-          value={searchTerm}
-          onChangeText={setSearchTerm}
-          placeholder={t("measurementFlow:questionNode.searchPlaceholder")}
-          leftIcon={<Search size={18} color={themeColors.mutedForeground} />}
-          rightElement={
-            searchTerm.length > 0 ? (
-              <TouchableOpacity
-                className="bg-muted mr-2 rounded-md p-1"
-                onPress={() => setSearchTerm("")}
-              >
-                <X size={20} color={themeColors.foreground} />
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity className="bg-muted mr-2 rounded-md p-1" onPress={openQrScanner}>
-                <ScanQrCode size={20} color={themeColors.foreground} />
-              </TouchableOpacity>
-            )
-          }
-          autoCapitalize="none"
-          autoCorrect={false}
-          containerStyle={{ marginBottom: 0 }}
-        />
-      )}
-
-      {content.kind === "multi_choice" && qrMismatch !== null && (
-        <View
-          className="border-destructive/40 bg-destructive/10 flex-row items-start gap-2 rounded-xl border px-3 py-2"
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-        >
-          <CircleAlert size={16} color={themeColors.destructive} style={{ marginTop: 1 }} />
-          <Text className="text-foreground flex-1 text-sm">
-            {t("measurementFlow:questionNode.qrNotMatch", { data: qrMismatch })}
-          </Text>
-          <TouchableOpacity
-            onPress={() => setQrMismatch(null)}
-            hitSlop={8}
-            accessibilityLabel={t("measurementFlow:questionNode.qrDismissLabel")}
-          >
-            <X size={16} color={themeColors.mutedForeground} />
-          </TouchableOpacity>
-        </View>
-      )}
-      {content.kind === "multi_choice" ? (
-        // FlashList in MultipleChoiceQuestion handles scrolling + virtualization.
-        // Wrapping it in a ScrollView would force every option to mount eagerly
-        // and tank perf on flows with thousands of options.
-        <View className="flex-1">{renderQuestionType()}</View>
-      ) : (
-        <ScrollView
-          className="flex-1"
-          contentContainerStyle={{ flexGrow: 1 }}
-          showsVerticalScrollIndicator={true}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View className="flex-1">{renderQuestionType()}</View>
-        </ScrollView>
-      )}
-    </View>
+    </StepPage>
   );
 }
