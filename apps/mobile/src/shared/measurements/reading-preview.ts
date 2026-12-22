@@ -1,3 +1,4 @@
+import { formatMacroNumber } from "~/shared/measurements/format-macro-number";
 import type { MacroOutput } from "~/shared/measurements/macro-output";
 import { partitionMacroOutput } from "~/shared/measurements/partition-macro-output";
 
@@ -28,7 +29,7 @@ function firstNumber(outputs: MacroOutput[] | undefined): ReadingPreview["value"
   for (const output of outputs ?? []) {
     for (const [name, value] of Object.entries(output)) {
       if (typeof value === "number" && Number.isFinite(value))
-        return { name, value: String(value) };
+        return { name, value: formatMacroNumber(value) };
     }
   }
   return undefined;

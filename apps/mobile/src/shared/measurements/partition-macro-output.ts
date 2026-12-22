@@ -1,3 +1,4 @@
+import { formatMacroNumber } from "~/shared/measurements/format-macro-number";
 import type { MacroOutput } from "~/shared/measurements/macro-output";
 
 /**
@@ -62,7 +63,8 @@ export function partitionMacroOutput(outputs: MacroOutput[] | undefined): Partit
         }
       }
       if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") {
-        values.push({ kind: "value", name, value: String(value) });
+        const text = typeof value === "number" ? formatMacroNumber(value) : String(value);
+        values.push({ kind: "value", name, value: text });
         continue;
       }
       others.push({ kind: "other", name, json: safeStringify(value) });
