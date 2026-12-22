@@ -44,7 +44,8 @@ const SECRETS = [PRIVATE_KEY, ...KEY_LINES, ...NETWORKS.map((network) => network
 
 /** Every line the backend's pino wrote, as the deployed service writes it. */
 const written: string[] = [];
-const lines = () => written.map((line) => JSON.parse(line) as Record<string, unknown>);
+const zLogLine = z.record(z.string(), z.unknown());
+const lines = () => written.map((line) => zLogLine.parse(JSON.parse(line)));
 
 function stubIot(failing?: "attach-principal" | "attach-policy" | "endpoint") {
   const awsRefusal = new Error("AWS IoT refused the call");
