@@ -30,6 +30,9 @@ import { Text } from "~/shared/ui/text";
 
 import migrations from "../../drizzle/migrations";
 
+// A cold openjii://measurement-flow link gets the tabs underneath it.
+export const unstable_settings = { anchor: "(tabs)" };
+
 const log = createLogger("root-layout");
 
 SplashScreen.preventAutoHideAsync();
@@ -72,7 +75,7 @@ function RootLayoutNav({ onReadyChange }: { onReadyChange?: (ready: boolean) => 
         },
         headerTintColor: themeColors.foreground,
         headerTitleStyle: {
-          fontFamily: themeFonts.bold,
+          fontFamily: themeFonts.semibold,
         },
         headerShadowVisible: false,
         contentStyle: {
@@ -86,10 +89,6 @@ function RootLayoutNav({ onReadyChange }: { onReadyChange?: (ready: boolean) => 
           name="measurement-flow"
           options={{ headerShown: false, gestureEnabled: false }}
         />
-        <Stack.Screen name="organizations/[id]" options={{ headerShown: true }} />
-        <Stack.Screen name="discover/index" options={{ headerShown: true }} />
-        <Stack.Screen name="discover/[id]" options={{ headerShown: true }} />
-        <Stack.Screen name="join/[code]" options={{ headerShown: true }} />
       </Stack.Protected>
       <Stack.Protected guard={isSignedIn && needsRegistration}>
         <Stack.Screen name="(auth)/register" options={{ headerShown: false, animation: "none" }} />
@@ -130,7 +129,7 @@ function MigrationWrapper({ onRetry }: { onRetry: () => void }) {
     // Keep this UI in English so it always renders something usable.
     return (
       <View className="bg-background flex-1 items-center justify-center p-8">
-        <Text className="text-destructive mb-3 text-xl font-bold">Database Error</Text>
+        <Text className="text-destructive mb-3 text-xl font-semibold">Database Error</Text>
         <Text className="text-muted-foreground mb-8 text-center text-sm">
           {migrationsError.message ?? "A database migration failed. Please try again."}
         </Text>
