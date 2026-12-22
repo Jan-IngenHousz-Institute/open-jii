@@ -13,6 +13,8 @@ const FAILURE = {
   deviceMessage: "W (2301) mqtt: client id from Kconfig",
 };
 
+const CERTIFICATE_ID = "cert-bench";
+
 describe("FinishDeviceCredentialsWriteUseCase", () => {
   const testApp = TestHarness.App;
   let useCase: FinishDeviceCredentialsWriteUseCase;
@@ -32,7 +34,12 @@ describe("FinishDeviceCredentialsWriteUseCase", () => {
     actions = testApp.module.get(IotDeviceActionRepository);
 
     const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
-    const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
+    const device = await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: "ambyte",
+      status: "active",
+      certificateId: CERTIFICATE_ID,
+    });
     deviceId = device.id;
     const started = await testApp.module
       .get(StartDeviceCredentialsWriteUseCase)
@@ -127,7 +134,11 @@ describe("FinishDeviceCredentialsWriteUseCase", () => {
     const retry = await actions.startCredentialsWrite({
       deviceId,
       performedBy: userId,
-      written: { thingName: "ambyte_1", experimentId: "00000000-0000-4000-8000-000000000001" },
+      written: {
+        thingName: "ambyte_1",
+        experimentId: "00000000-0000-4000-8000-000000000001",
+        certificateId: CERTIFICATE_ID,
+      },
     });
     assertSuccess(retry);
 

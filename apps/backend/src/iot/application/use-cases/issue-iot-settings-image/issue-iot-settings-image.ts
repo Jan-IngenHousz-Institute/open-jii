@@ -110,7 +110,7 @@ export class IssueIotSettingsImageUseCase {
     const writeResult = await this.actionRepository.startCredentialsWrite({
       deviceId,
       performedBy: userId,
-      written: { thingName, experimentId },
+      written: { thingName, experimentId, certificateId: credentialsResult.value.certificateId },
     });
     if (writeResult.isFailure()) {
       return failure(writeResult.error);

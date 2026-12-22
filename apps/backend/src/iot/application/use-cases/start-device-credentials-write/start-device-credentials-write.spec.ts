@@ -30,11 +30,13 @@ describe("StartDeviceCredentialsWriteUseCase", () => {
     await testApp.teardown();
   });
 
-  it("starts a credentials write with the device's thing name and the experiment", async () => {
+  it("starts a credentials write with the device's thing name, the experiment and its certificate", async () => {
     const device = await testApp.createIotDevice({
       createdBy: userId,
       deviceType: "ambyte",
       thingName: "ambyte_E8:F6:0A:B1:1D:D4",
+      status: "active",
+      certificateId: "cert-bench",
     });
 
     const result = await useCase.execute({ deviceId: device.id, experimentId }, userId);
@@ -48,7 +50,11 @@ describe("StartDeviceCredentialsWriteUseCase", () => {
       failure: null,
       finishedAt: null,
       performedBy: { id: userId, name: "Bench Operator" },
-      written: { thingName: "ambyte_E8:F6:0A:B1:1D:D4", experimentId },
+      written: {
+        thingName: "ambyte_E8:F6:0A:B1:1D:D4",
+        experimentId,
+        certificateId: "cert-bench",
+      },
     });
   });
 

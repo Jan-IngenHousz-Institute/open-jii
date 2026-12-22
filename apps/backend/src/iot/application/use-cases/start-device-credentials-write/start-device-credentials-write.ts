@@ -60,7 +60,11 @@ export class StartDeviceCredentialsWriteUseCase {
     return this.actionRepository.startCredentialsWrite({
       deviceId: device.id,
       performedBy: userId,
-      written: { thingName: device.thingName, experimentId: body.experimentId },
+      written: {
+        thingName: device.thingName,
+        experimentId: body.experimentId,
+        certificateId: device.certificateId,
+      },
     });
   }
 }

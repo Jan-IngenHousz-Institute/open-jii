@@ -176,7 +176,11 @@ describe("IssueIotSettingsImageUseCase", () => {
       failure: null,
       finishedAt: null,
       performedBy: { id: userId },
-      written: { thingName: device.thingName, experimentId: experiment.id },
+      written: {
+        thingName: device.thingName,
+        experimentId: experiment.id,
+        certificateId: CERT.certificateId,
+      },
     });
     const stored = JSON.stringify(writes);
     expect(stored).not.toContain(BENCH.password);

@@ -1,5 +1,7 @@
 import { faker } from "@faker-js/faker";
 
+import { eq, iotDevices } from "@repo/database";
+
 import { AwsAdapter } from "../../../../common/modules/aws/aws.adapter";
 import {
   AppError,
@@ -81,11 +83,11 @@ describe("GetIotDeviceUseCase", () => {
   });
 
   describe("credentialsNotOnUnit", () => {
-    const startWrite = async (deviceId: string) => {
+    const startWrite = async (deviceId: string, certificateId = "cert-bench") => {
       const started = await testApp.module.get(IotDeviceActionRepository).startCredentialsWrite({
         deviceId,
         performedBy: userId,
-        written: { thingName: "ambyte_1", experimentId: faker.string.uuid() },
+        written: { thingName: "ambyte_1", experimentId: faker.string.uuid(), certificateId },
       });
       assertSuccess(started);
       return started.value.id;
@@ -114,8 +116,16 @@ describe("GetIotDeviceUseCase", () => {
       expect(await isMarked(device.id)).toBe(false);
     });
 
+    const benchAmbyte = () =>
+      testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "ambyte",
+        status: "active",
+        certificateId: "cert-bench",
+      });
+
     it("is true while the latest write is pending or failed, and false once one succeeds", async () => {
-      const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
+      const device = await benchAmbyte();
 
       const first = await startWrite(device.id);
       expect(await isMarked(device.id)).toBe(true);
@@ -124,6 +134,18 @@ describe("GetIotDeviceUseCase", () => {
       expect(await isMarked(device.id)).toBe(true);
 
       await finishWrite(await startWrite(device.id), "succeeded");
+      expect(await isMarked(device.id)).toBe(false);
+    });
+
+    it("is false once credentials downloaded since replaced the certificate a failed write carried", async () => {
+      const device = await benchAmbyte();
+      await finishWrite(await startWrite(device.id), "failed");
+
+      await testApp.database
+        .update(iotDevices)
+        .set({ certificateId: "cert-downloaded" })
+        .where(eq(iotDevices.id, device.id));
+
       expect(await isMarked(device.id)).toBe(false);
     });
   });

@@ -3,7 +3,7 @@ import type { z } from "zod";
 
 import { zDeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { DeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
-import { and, desc, deviceActions, eq, inArray, profiles, sql } from "@repo/database";
+import { and, desc, deviceActions, eq, inArray, iotDevices, profiles, sql } from "@repo/database";
 import type { DatabaseInstance, SQL } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
@@ -65,8 +65,9 @@ export class IotDeviceActionRepository {
   }
 
   /**
-   * The devices among `deviceIds` whose latest credentials write has not succeeded. A device
-   * given credentials by download has no such row, so it is never among them.
+   * The devices among `deviceIds` whose latest credentials write has not succeeded and carried
+   * the certificate the device holds. Credentials issued for download write no row and replace
+   * the certificate, so a device holding downloaded credentials is never among them.
    */
   async findCredentialsNotOnUnit(deviceIds: readonly string[]): Promise<Result<Set<string>>> {
     return tryCatch(async () => {
@@ -74,8 +75,11 @@ export class IotDeviceActionRepository {
         .selectDistinctOn([deviceActions.deviceId], {
           deviceId: deviceActions.deviceId,
           outcome: deviceActions.outcome,
+          writtenCertificateId: sql<string | null>`${deviceActions.written}->>'certificateId'`,
+          certificateId: iotDevices.certificateId,
         })
         .from(deviceActions)
+        .innerJoin(iotDevices, eq(iotDevices.id, deviceActions.deviceId))
         .where(
           and(
             inArray(deviceActions.deviceId, [...deviceIds]),
@@ -84,9 +88,12 @@ export class IotDeviceActionRepository {
         )
         .orderBy(deviceActions.deviceId, desc(deviceActions.startedAt), desc(deviceActions.id));
 
-      return new Set(
-        latest.filter((row) => row.outcome !== "succeeded").map((row) => row.deviceId),
-      );
+      const isNotOnUnit = (row: (typeof latest)[number]) =>
+        row.outcome !== "succeeded" &&
+        row.writtenCertificateId !== null &&
+        row.writtenCertificateId === row.certificateId;
+
+      return new Set(latest.filter(isNotOnUnit).map((row) => row.deviceId));
     });
   }
 
