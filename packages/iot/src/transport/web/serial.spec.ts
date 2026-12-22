@@ -344,6 +344,8 @@ describe("WebSerialAdapter", () => {
         parity: "none",
       });
       expect(adapter.isConnected()).toBe(true);
+      // A caller can hand the port on and open it again after a disconnect.
+      expect(adapter.serialPort).toBe(port);
     });
 
     it("should throw user-friendly error on port-in-use open failure", async () => {
