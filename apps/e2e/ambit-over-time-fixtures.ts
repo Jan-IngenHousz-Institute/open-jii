@@ -148,6 +148,7 @@ interface ChartOptions {
   second?: "phi2" | "ref_trace";
   threeDays?: boolean;
   noX?: boolean;
+  relativeLog?: boolean;
   useWebGL?: boolean;
   reference?: boolean;
 }
@@ -155,7 +156,7 @@ interface ChartOptions {
 export async function openAmbitChart(
   page: Page,
   chartType: "line" | "scatter",
-  { second, threeDays, noX, useWebGL = false, reference }: ChartOptions = {},
+  { second, threeDays, noX, relativeLog, useWebGL = false, reference }: ChartOptions = {},
 ) {
   const experiment = await findSeedExperiment();
   const api = process.env.E2E_API_URL ?? "http://localhost:3020";
@@ -164,7 +165,7 @@ export async function openAmbitChart(
   const name = showYield
     ? "Fluorescence and yield over time"
     : [
-        "Ambit UTC",
+        relativeLog ? "Ambit elapsed log" : "Ambit UTC",
         chartType,
         "trace",
         second,
@@ -175,14 +176,14 @@ export async function openAmbitChart(
       ]
         .filter(Boolean)
         .join(" ");
-  const tableName = absolute;
+  const tableName = relativeLog ? relative : absolute;
   const body: CreateExperimentVisualizationBody = {
     name,
     chartType,
     chartFamily: "basic",
     config: {
       ...(showYield && { xAxisTitle: "Time (UTC)", showLegend: true }),
-      xAxisType: noX ? "linear" : "date",
+      xAxisType: relativeLog ? "log" : noX ? "linear" : "date",
       mode: chartType === "line" ? "lines" : "markers",
       useWebGL,
       referenceLines: reference
