@@ -1,8 +1,9 @@
 /**
  * Ambyte console v1 and framed service v1, from the firmware's docs/usb-maintenance.md and the
  * console it registers in components/CLI/CLI.c. A command is its request line plus the reader
- * of a successful reply, so `cfg get`, `cfg set`, `reboot` and the schedule staging join as more
- * entries of the same two shapes; refusals are recognised once, in the driver, for every one.
+ * of a successful reply, so `cfg get`, `cfg set` and the schedule staging join as more entries
+ * of the same two shapes; refusals are recognised once, in the driver, for every one. `reboot`
+ * does not fit: the unit resets without a prompt, so it needs its own completion rule.
  */
 import type { AmbyteClockReading, AmbyteIdentity, AmbyteServiceVersion } from "./interface.ts";
 import {

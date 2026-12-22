@@ -9,7 +9,7 @@ export const AMBYTE_SERIAL_DEFAULTS = {
 /** Console v1 and framed service v1 of the firmware's docs/usb-maintenance.md. */
 export const AMBYTE_FRAMING = {
   PROMPT: "ambyte> ",
-  /** The flash GUI ends every console line, and every nudge, with CRLF. */
+  /** The host ends every console line, and every nudge, with CRLF. */
   CONSOLE_LINE_ENDING: "\r\n",
   /** Service entry and every frame end with a bare LF; CR is a framing error in service. */
   SERVICE_LINE_ENDING: "\n",
