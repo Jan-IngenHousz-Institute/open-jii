@@ -10,7 +10,6 @@ export const PERSISTED_QUERY_ROOTS: ReadonlySet<string> = new Set([
   "users/getUserProfile",
   "experiments/listExperiments",
   "workbooks/getWorkbookVersion",
-  "precache-experiment-data",
   "contentful",
 ]);
 

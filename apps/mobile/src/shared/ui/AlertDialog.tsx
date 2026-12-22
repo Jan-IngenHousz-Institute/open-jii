@@ -2,12 +2,13 @@ import React from "react";
 import { Modal, Pressable, View } from "react-native";
 import { create } from "zustand";
 import { Button } from "~/shared/ui/Button";
+import type { ButtonVariant } from "~/shared/ui/Button";
 import { Text } from "~/shared/ui/text";
 
 interface AlertButton {
   text: string;
   onPress?: () => void;
-  variant?: "primary" | "ghost" | "danger";
+  variant?: ButtonVariant;
 }
 
 interface AlertState {
@@ -63,17 +64,30 @@ export function AlertDialog() {
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={dismissible ? hide : undefined}
+    >
       <Pressable
         testID="alert-backdrop"
         className="bg-brand-chrome/50 flex-1 items-center justify-center"
         onPress={dismissible ? hide : undefined}
+        accessible={false}
       >
         <Pressable
-          className="bg-card w-[85%] max-w-sm rounded-xl p-4 pb-2.5"
+          className="bg-card w-[85%] max-w-sm rounded-xl p-4"
+          accessible={false}
           onPress={(e) => e.stopPropagation()}
         >
-          <Text className="text-card-foreground mb-2 text-left text-lg font-semibold">{title}</Text>
+          <Text
+            accessibilityRole="header"
+            className="text-card-foreground mb-2 text-left text-lg font-semibold"
+          >
+            {title}
+          </Text>
           <Text className="text-card-foreground mb-4 text-left text-sm font-normal">{message}</Text>
 
           <View className="gap-3.5">

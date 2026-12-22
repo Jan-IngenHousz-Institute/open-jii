@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { eq, and, gte, lt, inArray, count, desc } from "drizzle-orm";
+import { asc, eq, and, gte, lt, or, inArray, count, desc, sql } from "drizzle-orm";
 import { DateTime, Duration } from "luxon";
 import { v4 as uuidv4 } from "uuid";
 import {
@@ -10,6 +10,8 @@ import type { AnswerData } from "~/shared/measurements/convert-cycle-answers-to-
 import { parseQuestions } from "~/shared/measurements/convert-cycle-answers-to-array";
 import { getCommentFromMeasurementResult } from "~/shared/measurements/measurement-annotations";
 import { createLogger } from "~/shared/observability/logger";
+
+import { buildIngestTopicPrefix } from "@repo/api/transforms/iot-topic";
 
 import { db } from "./client";
 import type { MeasurementStatus } from "./measurement-status";
@@ -268,6 +270,47 @@ export interface MeasurementListRow {
   failureReason: string | null;
 }
 
+const LIST_COLUMNS = {
+  id: measurements.id,
+  status: measurements.status,
+  experimentName: measurements.experimentName,
+  protocolName: measurements.protocolName,
+  timestamp: measurements.timestamp,
+  questionsText: measurements.questionsText,
+  hasComment: measurements.hasComment,
+  dayKey: measurements.dayKey,
+  workbookRunId: measurements.workbookRunId,
+  failureReason: measurements.failureReason,
+};
+
+type ListColumns = Pick<typeof measurements.$inferSelect, keyof typeof LIST_COLUMNS>;
+
+function toListRow(r: ListColumns): MeasurementListRow {
+  return {
+    id: r.id,
+    status: r.status,
+    experimentName: r.experimentName,
+    protocolName: r.protocolName,
+    timestamp: r.timestamp,
+    // Legacy rows pending backfill have questionsText === null; treat as
+    // empty. One malformed questions_text falls back per-row so the rest
+    // of the list still renders.
+    questions: safeParseQuestionsText(r.questionsText, r.id),
+    hasComment: !!r.hasComment,
+    dayKey: r.dayKey ?? "",
+    // NULL means "legacy row, not backfilled yet"; both it and "" mean the
+    // row groups on its own.
+    workbookRunId: r.workbookRunId ?? "",
+    failureReason: r.failureReason,
+  };
+}
+
+// A row stores no experiment id of its own; its topic carries it.
+function isOfExperiment(experimentId: string) {
+  const prefix = buildIngestTopicPrefix(experimentId, "");
+  return eq(sql`substr(${measurements.topic}, 1, ${prefix.length})`, prefix);
+}
+
 /**
  * Lean fetch for the list screen. Never reads `measurement_result`, never
  * decompresses, never runs Zod. Driven by SQL `ORDER BY timestamp DESC` with
@@ -276,51 +319,90 @@ export interface MeasurementListRow {
  */
 export async function getMeasurementsList(
   status: MeasurementStatus[],
-  opts: { limit: number; offset: number },
+  opts: { limit: number; offset: number; experimentId?: string },
 ): Promise<MeasurementListRow[]> {
   await ensureMigrated();
   if (status.length === 0) return [];
   try {
     const rows = db
-      .select({
-        id: measurements.id,
-        status: measurements.status,
-        experimentName: measurements.experimentName,
-        protocolName: measurements.protocolName,
-        timestamp: measurements.timestamp,
-        questionsText: measurements.questionsText,
-        hasComment: measurements.hasComment,
-        dayKey: measurements.dayKey,
-        workbookRunId: measurements.workbookRunId,
-        failureReason: measurements.failureReason,
-      })
+      .select(LIST_COLUMNS)
       .from(measurements)
-      .where(inArray(measurements.status, status))
+      .where(
+        and(
+          inArray(measurements.status, status),
+          opts.experimentId ? isOfExperiment(opts.experimentId) : undefined,
+        ),
+      )
       // `id` tiebreaker keeps pages stable when several rows share a timestamp;
       // otherwise OFFSET pagination can duplicate or skip rows between pages.
       .orderBy(desc(measurements.timestamp), desc(measurements.id))
       .limit(opts.limit)
       .offset(opts.offset)
       .all();
-    return rows.map((r) => ({
-      id: r.id,
-      status: r.status,
-      experimentName: r.experimentName,
-      protocolName: r.protocolName,
-      timestamp: r.timestamp,
-      // Legacy rows pending backfill have questionsText === null; treat as
-      // empty. One malformed questions_text falls back per-row so the rest
-      // of the list still renders.
-      questions: safeParseQuestionsText(r.questionsText, r.id),
-      hasComment: !!r.hasComment,
-      dayKey: r.dayKey ?? "",
-      // NULL means "legacy row, not backfilled yet"; both it and "" mean the
-      // row groups on its own.
-      workbookRunId: r.workbookRunId ?? "",
-      failureReason: r.failureReason,
-    }));
+    return rows.map(toListRow);
   } catch (error) {
     log.error("Failed to fetch measurements list", { err: (error as Error)?.message });
+    return [];
+  }
+}
+
+/** The lean rows of one local calendar day, oldest first, whatever their status. */
+export async function getMeasurementsOfDay(dayKey: string): Promise<MeasurementListRow[]> {
+  await ensureMigrated();
+  try {
+    const rows = db
+      .select(LIST_COLUMNS)
+      .from(measurements)
+      .where(eq(measurements.dayKey, dayKey))
+      .orderBy(asc(measurements.timestamp), asc(measurements.id))
+      .all();
+    return rows.map(toListRow);
+  } catch (error) {
+    log.error("Failed to fetch measurements of a day", { err: (error as Error)?.message });
+    return [];
+  }
+}
+
+/** Last row of the previous page; the next one continues right behind it. */
+export type MeasurementsCursor = Pick<MeasurementListRow, "status" | "timestamp" | "id">;
+
+/**
+ * Same lean rows, one status after the other in the order given, newest first
+ * within each. Continues from a cursor instead of an offset: a row that
+ * settles moves to another status, and an offset would then skip rows that
+ * were never loaded. A settled row can come back in a later page, so callers
+ * drop repeated ids.
+ */
+export async function getMeasurementsByStatus(
+  statuses: readonly MeasurementStatus[],
+  opts: { limit: number; after?: MeasurementsCursor },
+): Promise<MeasurementListRow[]> {
+  await ensureMigrated();
+  const { limit, after } = opts;
+  const remaining = after ? statuses.slice(statuses.indexOf(after.status)) : statuses;
+  const out: MeasurementListRow[] = [];
+  try {
+    for (const status of remaining) {
+      if (out.length >= limit) break;
+      const behindCursor =
+        after?.status === status
+          ? or(
+              lt(measurements.timestamp, after.timestamp),
+              and(eq(measurements.timestamp, after.timestamp), lt(measurements.id, after.id)),
+            )
+          : undefined;
+      const rows = db
+        .select(LIST_COLUMNS)
+        .from(measurements)
+        .where(and(eq(measurements.status, status), behindCursor))
+        .orderBy(desc(measurements.timestamp), desc(measurements.id))
+        .limit(limit - out.length)
+        .all();
+      out.push(...rows.map(toListRow));
+    }
+    return out;
+  } catch (error) {
+    log.error("Failed to fetch measurements by status", { err: (error as Error)?.message });
     return [];
   }
 }

@@ -347,6 +347,21 @@ describe("measurements-storage", () => {
         );
     }
 
+    it("returns one local day whatever the status, oldest first", async () => {
+      insertListRow("late", "pending", "2026-01-02T12:00:00Z");
+      insertListRow("early", "successful", "2026-01-02T08:00:00Z");
+      insertListRow("other-day", "successful", "2026-01-04T12:00:00Z");
+      sqlite.exec("UPDATE measurements SET day_key = substr(timestamp, 1, 10)");
+
+      const mod = await import("~/shared/db/measurements-storage");
+      const rows = await mod.getMeasurementsOfDay("2026-01-02");
+
+      expect(rows.map((r) => [r.id, r.status])).toEqual([
+        ["early", "successful"],
+        ["late", "pending"],
+      ]);
+    });
+
     it("returns rows ordered DESC by timestamp", async () => {
       insertListRow("a", "successful", "2026-01-01T08:00:00Z");
       insertListRow("b", "successful", "2026-01-01T12:00:00Z");
@@ -370,6 +385,73 @@ describe("measurements-storage", () => {
       expect(page1).toHaveLength(2);
       expect(page2).toHaveLength(2);
       expect(page1[0].id).not.toBe(page2[0].id);
+    });
+
+    it("narrows to one experiment by its topic, both shapes the app has published", async () => {
+      const ts = "2026-01-01T10:00:00Z";
+      insertRow("current", "failed", {
+        topic: "experiment/data_ingest/v1/exp-1/mobile/1.2.0/phone",
+        timestamp: ts,
+      });
+      insertRow("legacy", "successful", {
+        topic: "experiment/data_ingest/v1/exp-1/multispeq/v1.0/client/proto",
+        timestamp: ts,
+      });
+      insertRow("longer-id", "failed", {
+        topic: "experiment/data_ingest/v1/exp-10/mobile/1.2.0/phone",
+        timestamp: ts,
+      });
+
+      const mod = await import("~/shared/db/measurements-storage");
+      const rows = await mod.getMeasurementsList(["pending", "failed", "successful"], {
+        limit: 50,
+        offset: 0,
+        experimentId: "exp-1",
+      });
+
+      expect(rows.map((r) => r.id).sort()).toEqual(["current", "legacy"]);
+    });
+
+    describe("getMeasurementsByStatus", () => {
+      const ORDER = ["failed", "pending", "successful"] as const;
+
+      it("lists one status after the other, newest first within each", async () => {
+        insertRow("s-new", "successful", { timestamp: "2026-01-05T10:00:00Z" });
+        insertRow("p-old", "pending", { timestamp: "2026-01-01T10:00:00Z" });
+        insertRow("p-new", "pending", { timestamp: "2026-01-02T10:00:00Z" });
+        insertRow("f", "failed", { timestamp: "2026-01-01T09:00:00Z" });
+
+        const mod = await import("~/shared/db/measurements-storage");
+        const rows = await mod.getMeasurementsByStatus(ORDER, { limit: 50 });
+
+        expect(rows.map((r) => r.id)).toEqual(["f", "p-new", "p-old", "s-new"]);
+      });
+
+      it("continues behind the cursor, across rows that share a timestamp", async () => {
+        for (const id of ["a", "b", "c"]) {
+          insertRow(id, "failed", { timestamp: "2026-01-01T10:00:00Z" });
+        }
+        insertRow("p", "pending", { timestamp: "2026-01-01T10:00:00Z" });
+
+        const mod = await import("~/shared/db/measurements-storage");
+        const first = await mod.getMeasurementsByStatus(ORDER, { limit: 2 });
+        const second = await mod.getMeasurementsByStatus(ORDER, { limit: 2, after: first[1] });
+
+        expect([...first, ...second].map((r) => r.id)).toEqual(["c", "b", "a", "p"]);
+      });
+
+      it("does not skip unloaded rows when loaded ones settle in between", async () => {
+        for (let i = 0; i < 4; i++) {
+          insertRow(`p${i}`, "pending", { timestamp: `2026-01-0${i + 1}T10:00:00Z` });
+        }
+
+        const mod = await import("~/shared/db/measurements-storage");
+        const first = await mod.getMeasurementsByStatus(ORDER, { limit: 2 });
+        for (const row of first) await mod.markAsSuccessful(row.id);
+        const second = await mod.getMeasurementsByStatus(ORDER, { limit: 2, after: first[1] });
+
+        expect(second.map((r) => r.id)).toEqual(["p1", "p0"]);
+      });
     });
 
     it("parses questions_text from the plain column (no Zod, no decompression)", async () => {

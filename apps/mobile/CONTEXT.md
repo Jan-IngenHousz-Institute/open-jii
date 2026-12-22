@@ -28,6 +28,14 @@ The MQTT destination string that routes a Measurement to the correct AWS IoT rul
 
 Every upload made from a workbook flow carries a `workbook_run_id`. One UUID identifies one complete workbook attempt, so sequential measurement nodes and every device result in a Multi-scan round share it until the flow starts its next iteration. Retrying or revisiting a step keeps the current run ID and can produce multiple rows for the same position; `(workbook_run_id, macro_id)` is therefore not a unique key. There is no run entity locally or server-side and no batched publish; the Outbox still sends independent messages whose shared ID provides the correlation.
 
+### Reading
+
+What the screens call a Measurement ("meting" in Dutch). Code, tests and the database keep Measurement.
+
+### Reading preview
+
+The small picture of one Reading in Recent, My readings and Home: the macro's first number under its own name, and a thinned trace of at most 64 points when the result has one. Taken from the result the person accepted and kept in its own file on the phone (`shared/db/reading-previews.ts`), so the stored Measurement and its upload stay as they were. A Measurement without one, such as one saved by an older version, shows its answers instead.
+
 ---
 
 ## Devices
