@@ -2552,6 +2552,29 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(createRun.body).toMatchObject({ reportedSerial: "a4cf12aa93b0" });
     });
 
+    it("measures the next unit, and records it under the same sitting", async () => {
+      attachMiniPar([420, 150, 8.33, 420, 150, 8.33]);
+      const createRun = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: REGISTERED.id, definitionId: DEFINITION_ID }),
+      });
+      renderSitting();
+
+      await chooseProcedure();
+      await recordNamedUnit();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.sitting.nextUnit" }),
+      );
+      await recordNamedUnit();
+
+      await waitFor(() => {
+        expect(createRun.callCount).toBe(2);
+      });
+      const [first, second] = createRun.calls.map((call) => sittingOf.parse(call.body).sittingId);
+      expect(first).toEqual(expect.any(String));
+      expect(second).toBe(first);
+    });
+
     it("names its runs by the sitting, and the next sitting by another", async () => {
       attachMiniPar([420, 150, 8.33]);
       const createRun = server.mount(contract.iot.createCalibrationRun, {

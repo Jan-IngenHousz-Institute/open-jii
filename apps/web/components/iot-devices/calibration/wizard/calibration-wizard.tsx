@@ -1305,6 +1305,7 @@ export function CalibrationWizard({
     setVerifyOutcome(null);
     setHasChecked(false);
     setChosenDeviceId(null);
+    captureStartedRef.current = false;
   }
 
   /** The rig stays bound; only the hardware in the operator's hands changes. */
