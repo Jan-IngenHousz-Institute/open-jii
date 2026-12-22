@@ -20,7 +20,13 @@ On top of that baseline there is one optional capability, declared per family in
 | Download (always available) | none                         | The Onboarding tab offers the file; the operator delivers it out of band.                                                     |
 | Direct push (`SET_CONFIG`)  | `supportsStoredConfig: true` | The Onboarding tab additionally offers connect + push over serial or BLE; the file arrives as one `SET_CONFIG` command frame. |
 
-When push is off, the panel explains why with a per-family note: the inline-procedure families (MultispeQ, Ambit, MiniPAR) receive their procedure per measurement and have nothing to store, while Ambyte edge devices load their configuration during setup and expose no onboarding commands over a direct connection. Only the generic family opts into the push today.
+When push is off, the panel explains why with a per-family note: the inline-procedure families (MultispeQ, Ambit, MiniPAR) receive their procedure per measurement and have nothing to store, while an Ambyte exposes no onboarding commands over a direct connection and gets its broker settings from the bench flash instead. Only the generic family opts into the push today.
+
+## Ambyte settings at the bench
+
+An Ambyte's broker settings and credentials reach it through the bench flash on its Firmware tab. The page calls `issueIotSettingsImage` once: the backend issues or rotates the certificate, onboards the device to the picked experiment, builds the NVS settings image and starts a `credentials` row in the device action record. The page holds the image in memory only and writes it with a release or alone (`FlashPlan.optionalOnly`), and a retry writes the same bytes after starting a row of its own (`startDeviceCredentialsWrite`). Each row is finished once (`finishDeviceCredentialsWrite`): succeeded when the restarted unit's `identity` names the thing name, failed with the session's reason otherwise. `IotDeviceActionRepository.findCredentialsNotOnUnit` marks a device whose newest credentials row has not succeeded and carried the certificate the device still holds. Each row keeps the certificate id, so credentials issued for download, which write no row and replace the certificate, clear the mark. The device detail carries it as `credentialsNotOnUnit`, and a list of devices can ask for many at once.
+
+The desktop flash tool in the Ambyte firmware repository retires once the bench flash has prepared an Ambyte end to end on production and the platform installs its schedule. Until then the firmware developers support it, and its users move to the Firmware tab.
 
 A device that wants push support must implement the `SET_CONFIG` frame documented in [Device Integration](/developers/device-integration#how-the-file-reaches-the-device), persist the delivered `config`, and treat each delivery as full desired state.
 

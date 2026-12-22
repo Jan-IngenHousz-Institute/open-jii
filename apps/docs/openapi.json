@@ -17861,6 +17861,10 @@
                         "canTransfer"
                       ],
                       "additionalProperties": false
+                    },
+                    "credentialsNotOnUnit": {
+                      "type": "boolean",
+                      "description": "The device's latest credentials write at a bench has not succeeded"
                     }
                   },
                   "required": [
@@ -17880,7 +17884,8 @@
                     "updatedAt",
                     "connectivity",
                     "boundExperimentCount",
-                    "capabilities"
+                    "capabilities",
+                    "credentialsNotOnUnit"
                   ],
                   "additionalProperties": false
                 }
@@ -19463,6 +19468,12 @@
                     "image": {
                       "type": "string",
                       "description": "The settings partition, base64"
+                    },
+                    "credentialsWriteId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                      "description": "The credentials write this image starts, finished once it is on the unit"
                     }
                   },
                   "required": [
@@ -19470,7 +19481,8 @@
                     "endpoint",
                     "networkCount",
                     "offset",
-                    "image"
+                    "image",
+                    "credentialsWriteId"
                   ],
                   "additionalProperties": false
                 }
@@ -35525,7 +35537,18 @@
                                 "FLASH_WRITE_FAILED",
                                 "FLASH_VERIFY_MISMATCH",
                                 "RESTART_TIMEOUT",
-                                "RESTART_VERSION_MISMATCH"
+                                "RESTART_VERSION_MISMATCH",
+                                "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                "TIMEZONE_NOT_IN_FIRMWARE",
+                                "DEVICE_NAME_MISSING",
+                                "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                "EXPERIMENT_ARCHIVED",
+                                "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                "DEVICE_RETIRED",
+                                "THING_NAME_MISMATCH",
+                                "THING_NAME_UNREADABLE",
+                                "CREDENTIALS_WRITE_ALREADY_FINISHED"
                               ]
                             },
                             "values": {
@@ -35687,7 +35710,18 @@
                           "FLASH_WRITE_FAILED",
                           "FLASH_VERIFY_MISMATCH",
                           "RESTART_TIMEOUT",
-                          "RESTART_VERSION_MISMATCH"
+                          "RESTART_VERSION_MISMATCH",
+                          "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                          "TIMEZONE_NOT_IN_FIRMWARE",
+                          "DEVICE_NAME_MISSING",
+                          "DEVICE_NAME_UNFIT_FOR_UNIT",
+                          "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                          "EXPERIMENT_ARCHIVED",
+                          "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                          "DEVICE_RETIRED",
+                          "THING_NAME_MISMATCH",
+                          "THING_NAME_UNREADABLE",
+                          "CREDENTIALS_WRITE_ALREADY_FINISHED"
                         ]
                       },
                       "values": {
@@ -35800,7 +35834,18 @@
                                 "FLASH_WRITE_FAILED",
                                 "FLASH_VERIFY_MISMATCH",
                                 "RESTART_TIMEOUT",
-                                "RESTART_VERSION_MISMATCH"
+                                "RESTART_VERSION_MISMATCH",
+                                "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                "TIMEZONE_NOT_IN_FIRMWARE",
+                                "DEVICE_NAME_MISSING",
+                                "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                "EXPERIMENT_ARCHIVED",
+                                "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                "DEVICE_RETIRED",
+                                "THING_NAME_MISMATCH",
+                                "THING_NAME_UNREADABLE",
+                                "CREDENTIALS_WRITE_ALREADY_FINISHED"
                               ]
                             },
                             "values": {
@@ -35867,6 +35912,534 @@
                       "required": [
                         "tag",
                         "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "deviceId",
+                    "channel",
+                    "performedBy",
+                    "outcome",
+                    "failure",
+                    "startedAt",
+                    "finishedAt",
+                    "kind",
+                    "written"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{deviceId}/credential-writes": {
+      "post": {
+        "operationId": "iot.startDeviceCredentialsWrite",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "deviceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "description": "ID of the device"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "experimentId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  }
+                },
+                "required": [
+                  "experimentId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "deviceId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "channel": {
+                      "type": "string",
+                      "enum": [
+                        "bench",
+                        "air"
+                      ]
+                    },
+                    "performedBy": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "started",
+                        "succeeded",
+                        "failed"
+                      ]
+                    },
+                    "failure": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "step": {
+                              "type": "string",
+                              "description": "The step the action stopped at"
+                            },
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "UNIT_MISMATCH",
+                                "CALIBRATION_SUPERSEDED",
+                                "TEST_RUN_NOT_APPROVABLE",
+                                "FIRMWARE_OUT_OF_RANGE",
+                                "CALIBRATION_NOT_RELEASED",
+                                "FAMILY_NEVER_CONNECTS",
+                                "DEVICE_HAS_CALIBRATION_RUNS",
+                                "SERIAL_IN_OTHER_ORGANIZATION",
+                                "SERIAL_ALREADY_REGISTERED",
+                                "NO_FIRMWARE_FOR_FAMILY",
+                                "FLASH_ALREADY_FINISHED",
+                                "RELEASE_DOWNLOAD_FAILED",
+                                "IMAGE_DIGEST_MISMATCH",
+                                "RELEASE_LAYOUT_REFUSED",
+                                "BOOTLOADER_NO_ANSWER",
+                                "WRONG_CHIP",
+                                "PARTITION_TABLE_MISMATCH",
+                                "FLASH_WRITE_FAILED",
+                                "FLASH_VERIFY_MISMATCH",
+                                "RESTART_TIMEOUT",
+                                "RESTART_VERSION_MISMATCH",
+                                "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                "TIMEZONE_NOT_IN_FIRMWARE",
+                                "DEVICE_NAME_MISSING",
+                                "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                "EXPERIMENT_ARCHIVED",
+                                "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                "DEVICE_RETIRED",
+                                "THING_NAME_MISMATCH",
+                                "THING_NAME_UNREADABLE",
+                                "CREDENTIALS_WRITE_ALREADY_FINISHED"
+                              ]
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "deviceMessage": {
+                              "type": "string",
+                              "description": "What the unit printed, as it printed it"
+                            }
+                          },
+                          "required": [
+                            "step",
+                            "code",
+                            "values"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "credentials"
+                    },
+                    "written": {
+                      "type": "object",
+                      "properties": {
+                        "thingName": {
+                          "type": "string"
+                        },
+                        "experimentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                          "description": "The experiment the image points the unit at"
+                        },
+                        "certificateId": {
+                          "description": "The device's certificate when the write started; null when it held none",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "thingName",
+                        "experimentId",
+                        "certificateId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "deviceId",
+                    "channel",
+                    "performedBy",
+                    "outcome",
+                    "failure",
+                    "startedAt",
+                    "finishedAt",
+                    "kind",
+                    "written"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{deviceId}/credential-writes/{writeId}": {
+      "patch": {
+        "operationId": "iot.finishDeviceCredentialsWrite",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "deviceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "description": "ID of the device"
+            }
+          },
+          {
+            "in": "path",
+            "required": true,
+            "name": "writeId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "succeeded",
+                      "failed"
+                    ]
+                  },
+                  "failure": {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                        "description": "The step the action stopped at"
+                      },
+                      "code": {
+                        "type": "string",
+                        "enum": [
+                          "UNIT_MISMATCH",
+                          "CALIBRATION_SUPERSEDED",
+                          "TEST_RUN_NOT_APPROVABLE",
+                          "FIRMWARE_OUT_OF_RANGE",
+                          "CALIBRATION_NOT_RELEASED",
+                          "FAMILY_NEVER_CONNECTS",
+                          "DEVICE_HAS_CALIBRATION_RUNS",
+                          "SERIAL_IN_OTHER_ORGANIZATION",
+                          "SERIAL_ALREADY_REGISTERED",
+                          "NO_FIRMWARE_FOR_FAMILY",
+                          "FLASH_ALREADY_FINISHED",
+                          "RELEASE_DOWNLOAD_FAILED",
+                          "IMAGE_DIGEST_MISMATCH",
+                          "RELEASE_LAYOUT_REFUSED",
+                          "BOOTLOADER_NO_ANSWER",
+                          "WRONG_CHIP",
+                          "PARTITION_TABLE_MISMATCH",
+                          "FLASH_WRITE_FAILED",
+                          "FLASH_VERIFY_MISMATCH",
+                          "RESTART_TIMEOUT",
+                          "RESTART_VERSION_MISMATCH",
+                          "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                          "TIMEZONE_NOT_IN_FIRMWARE",
+                          "DEVICE_NAME_MISSING",
+                          "DEVICE_NAME_UNFIT_FOR_UNIT",
+                          "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                          "EXPERIMENT_ARCHIVED",
+                          "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                          "DEVICE_RETIRED",
+                          "THING_NAME_MISMATCH",
+                          "THING_NAME_UNREADABLE",
+                          "CREDENTIALS_WRITE_ALREADY_FINISHED"
+                        ]
+                      },
+                      "values": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      },
+                      "deviceMessage": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "description": "What the unit printed, as it printed it"
+                      }
+                    },
+                    "required": [
+                      "step",
+                      "code",
+                      "values"
+                    ]
+                  }
+                },
+                "required": [
+                  "outcome"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "deviceId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "channel": {
+                      "type": "string",
+                      "enum": [
+                        "bench",
+                        "air"
+                      ]
+                    },
+                    "performedBy": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "started",
+                        "succeeded",
+                        "failed"
+                      ]
+                    },
+                    "failure": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "step": {
+                              "type": "string",
+                              "description": "The step the action stopped at"
+                            },
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "UNIT_MISMATCH",
+                                "CALIBRATION_SUPERSEDED",
+                                "TEST_RUN_NOT_APPROVABLE",
+                                "FIRMWARE_OUT_OF_RANGE",
+                                "CALIBRATION_NOT_RELEASED",
+                                "FAMILY_NEVER_CONNECTS",
+                                "DEVICE_HAS_CALIBRATION_RUNS",
+                                "SERIAL_IN_OTHER_ORGANIZATION",
+                                "SERIAL_ALREADY_REGISTERED",
+                                "NO_FIRMWARE_FOR_FAMILY",
+                                "FLASH_ALREADY_FINISHED",
+                                "RELEASE_DOWNLOAD_FAILED",
+                                "IMAGE_DIGEST_MISMATCH",
+                                "RELEASE_LAYOUT_REFUSED",
+                                "BOOTLOADER_NO_ANSWER",
+                                "WRONG_CHIP",
+                                "PARTITION_TABLE_MISMATCH",
+                                "FLASH_WRITE_FAILED",
+                                "FLASH_VERIFY_MISMATCH",
+                                "RESTART_TIMEOUT",
+                                "RESTART_VERSION_MISMATCH",
+                                "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                "TIMEZONE_NOT_IN_FIRMWARE",
+                                "DEVICE_NAME_MISSING",
+                                "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                "EXPERIMENT_ARCHIVED",
+                                "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                "DEVICE_RETIRED",
+                                "THING_NAME_MISMATCH",
+                                "THING_NAME_UNREADABLE",
+                                "CREDENTIALS_WRITE_ALREADY_FINISHED"
+                              ]
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "deviceMessage": {
+                              "type": "string",
+                              "description": "What the unit printed, as it printed it"
+                            }
+                          },
+                          "required": [
+                            "step",
+                            "code",
+                            "values"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "credentials"
+                    },
+                    "written": {
+                      "type": "object",
+                      "properties": {
+                        "thingName": {
+                          "type": "string"
+                        },
+                        "experimentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                          "description": "The experiment the image points the unit at"
+                        },
+                        "certificateId": {
+                          "description": "The device's certificate when the write started; null when it held none",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "thingName",
+                        "experimentId",
+                        "certificateId"
                       ],
                       "additionalProperties": false
                     }
@@ -36036,7 +36609,18 @@
                                           "FLASH_WRITE_FAILED",
                                           "FLASH_VERIFY_MISMATCH",
                                           "RESTART_TIMEOUT",
-                                          "RESTART_VERSION_MISMATCH"
+                                          "RESTART_VERSION_MISMATCH",
+                                          "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                          "TIMEZONE_NOT_IN_FIRMWARE",
+                                          "DEVICE_NAME_MISSING",
+                                          "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                          "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                          "EXPERIMENT_ARCHIVED",
+                                          "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                          "DEVICE_RETIRED",
+                                          "THING_NAME_MISMATCH",
+                                          "THING_NAME_UNREADABLE",
+                                          "CREDENTIALS_WRITE_ALREADY_FINISHED"
                                         ]
                                       },
                                       "values": {
@@ -36103,6 +36687,185 @@
                                 "required": [
                                   "tag",
                                   "version"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "deviceId",
+                              "channel",
+                              "performedBy",
+                              "outcome",
+                              "failure",
+                              "startedAt",
+                              "finishedAt",
+                              "kind",
+                              "written"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                              },
+                              "deviceId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                              },
+                              "channel": {
+                                "type": "string",
+                                "enum": [
+                                  "bench",
+                                  "air"
+                                ]
+                              },
+                              "performedBy": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "outcome": {
+                                "type": "string",
+                                "enum": [
+                                  "started",
+                                  "succeeded",
+                                  "failed"
+                                ]
+                              },
+                              "failure": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "step": {
+                                        "type": "string",
+                                        "description": "The step the action stopped at"
+                                      },
+                                      "code": {
+                                        "type": "string",
+                                        "enum": [
+                                          "UNIT_MISMATCH",
+                                          "CALIBRATION_SUPERSEDED",
+                                          "TEST_RUN_NOT_APPROVABLE",
+                                          "FIRMWARE_OUT_OF_RANGE",
+                                          "CALIBRATION_NOT_RELEASED",
+                                          "FAMILY_NEVER_CONNECTS",
+                                          "DEVICE_HAS_CALIBRATION_RUNS",
+                                          "SERIAL_IN_OTHER_ORGANIZATION",
+                                          "SERIAL_ALREADY_REGISTERED",
+                                          "NO_FIRMWARE_FOR_FAMILY",
+                                          "FLASH_ALREADY_FINISHED",
+                                          "RELEASE_DOWNLOAD_FAILED",
+                                          "IMAGE_DIGEST_MISMATCH",
+                                          "RELEASE_LAYOUT_REFUSED",
+                                          "BOOTLOADER_NO_ANSWER",
+                                          "WRONG_CHIP",
+                                          "PARTITION_TABLE_MISMATCH",
+                                          "FLASH_WRITE_FAILED",
+                                          "FLASH_VERIFY_MISMATCH",
+                                          "RESTART_TIMEOUT",
+                                          "RESTART_VERSION_MISMATCH",
+                                          "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                          "TIMEZONE_NOT_IN_FIRMWARE",
+                                          "DEVICE_NAME_MISSING",
+                                          "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                          "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                          "EXPERIMENT_ARCHIVED",
+                                          "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                          "DEVICE_RETIRED",
+                                          "THING_NAME_MISMATCH",
+                                          "THING_NAME_UNREADABLE",
+                                          "CREDENTIALS_WRITE_ALREADY_FINISHED"
+                                        ]
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {}
+                                      },
+                                      "deviceMessage": {
+                                        "type": "string",
+                                        "description": "What the unit printed, as it printed it"
+                                      }
+                                    },
+                                    "required": [
+                                      "step",
+                                      "code",
+                                      "values"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "startedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "finishedAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "const": "credentials"
+                              },
+                              "written": {
+                                "type": "object",
+                                "properties": {
+                                  "thingName": {
+                                    "type": "string"
+                                  },
+                                  "experimentId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                                    "description": "The experiment the image points the unit at"
+                                  },
+                                  "certificateId": {
+                                    "description": "The device's certificate when the write started; null when it held none",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "thingName",
+                                  "experimentId",
+                                  "certificateId"
                                 ],
                                 "additionalProperties": false
                               }
