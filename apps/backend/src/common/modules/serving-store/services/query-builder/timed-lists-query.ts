@@ -5,7 +5,10 @@ import {
   READING_VALUE,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
-import { READING_ORDER } from "../../../../../experiments/core/ports/experiment-table-reads.port";
+import {
+  READING_ORDER,
+  READING_PARENT_X,
+} from "../../../../../experiments/core/ports/experiment-table-reads.port";
 import type {
   TableQuery,
   TimedListRead,
@@ -62,6 +65,8 @@ export function storeTimedListsQuery(query: TableQuery, read: TimedListRead): Ta
     `if(${point}.1=0,NULL,${point}.2) AS ${READING_TIME}`,
     `${point}.3 AS ${READING_VALUE}`,
   ];
+  if (read.privateParentX)
+    fields.push(`if(${point}.1=0,toFloat64(${READING_ORDER}.1),NULL) AS ${READING_PARENT_X}`);
   const order = [`${point}.2 DESC NULLS ${parentTime ? "LAST" : "FIRST"}`, `${point}.1 DESC`];
   if (ordering) order.push(builder.reverseProjectedOrdering(ordering, READING_ORDER, orderType));
   order.push(`${point}.4 DESC`);
@@ -81,6 +86,7 @@ export function storeTimedListsQuery(query: TableQuery, read: TimedListRead): Ta
       { name: READING_SERIES, type: "STRING" },
       { name: READING_TIME, type: "DOUBLE" },
       { name: READING_VALUE, type: "DOUBLE" },
+      ...(read.privateParentX ? [{ name: READING_PARENT_X, type: "DOUBLE" }] : []),
     ],
   };
 }

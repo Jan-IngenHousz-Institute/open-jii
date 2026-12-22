@@ -560,14 +560,20 @@ describe("A chart read from the serving store", () => {
         },
       ],
     });
-    const read = async (limit: number, orderDirection = "ASC", joined = false) => {
+    const read = async (
+      limit: number,
+      orderDirection = "ASC",
+      { joined = false, omitX = false }: { joined?: boolean; omitX?: boolean } = {},
+    ) => {
+      const x = joined ? "second__latitude" : "latitude";
+      const context = ["id", ...(omitX ? [] : [x]), ...(joined ? ["second__label"] : [])];
       const result: SuperTestResponse<ExperimentDataResponse> = await testApp
         .post(`/api/v1/experiments/${experimentId}/data/query`)
         .withAuth(ben)
         .send({
           tableName,
-          columns: joined ? "id,second__latitude,second__label,trace" : "id,latitude,trace",
-          orderBy: joined ? "second__latitude" : "latitude",
+          columns: [...context, "trace"].join(","),
+          orderBy: x,
           orderDirection,
           limit,
           timedLists: { columns: ["trace"], includeRows: true },
@@ -584,7 +590,15 @@ describe("A chart read from the serving store", () => {
         .expect(200);
       const data = result.body[0].data;
       expect(data?.totalRows).toBe(13);
+      const names = [
+        ...context,
+        "__openjii_reading_series",
+        "__openjii_reading_time",
+        "__openjii_reading_value",
+      ];
+      expect(data?.columns.map((column) => column.name)).toEqual(names);
       return data?.rows.map((row) => {
+        expect(Object.keys(row)).toEqual(names);
         if (joined) expect(Number(row.second__label)).toBe(Number(row.id));
         return row.__openjii_reading_series === ""
           ? Number(row.id)
@@ -598,9 +612,16 @@ describe("A chart read from the serving store", () => {
     expect.soft(await read(20, "DESC")).toEqual([9, 8, -10, 7, 5, -20, -30, 6, -40, 4, 3, 2, 1]);
     expect.soft(await read(9)).toEqual(cut);
     expect.soft(await read(9, "DESC")).toEqual([9, -20, -30, 8, -40, 7, 6, 4, 3]);
-    expect.soft(await read(9, "ASC", true)).toEqual(cut);
+    for (const limit of [9, 20]) {
+      for (const direction of ["ASC", "DESC"]) {
+        expect
+          .soft(await read(limit, direction, { joined: true, omitX: true }))
+          .toEqual(await read(limit, direction, { joined: true }));
+      }
+    }
     vi.spyOn(PageBytes, "fitting").mockImplementation((rows) => rows.slice(0, 9));
     expect(await read(20)).toEqual(cut);
+    expect(await read(20, "ASC", { joined: true, omitX: true })).toEqual(cut);
   });
 
   it("keeps the newest shared window of parents and two lists over three days", async () => {

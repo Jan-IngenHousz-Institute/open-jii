@@ -273,34 +273,51 @@ describe("ExperimentDataRepository", () => {
         "253402300800000",
         "Infinity",
       ];
-      const read = async (limit: number, direction: "ASC" | "DESC", byteCut = false) => {
+      const read = async (
+        limit: number,
+        direction: "ASC" | "DESC",
+        {
+          byteCut = false,
+          omitX = false,
+          empty = false,
+        }: { byteCut?: boolean; omitX?: boolean; empty?: boolean } = {},
+      ) => {
+        const context = omitX ? ["id"] : ["id", "second__X"];
+        const names = [
+          ...context,
+          "__openjii_reading_series",
+          "__openjii_reading_time",
+          "__openjii_reading_value",
+        ];
         // Positive keys are parent ids, negative keys encode reading values from parent 6.
         // The warehouse first keeps the outside parents, then the newest times, then missing X.
         const selection =
           direction === "ASC"
             ? [9, 8, 4, 3, -40, 7, -30, -20, 6, 5, -10, 2, 1]
             : [3, 4, 8, 9, -40, 7, -30, -20, 6, 5, -10, 1, 2];
-        const rows = selection.slice(0, byteCut ? 9 : limit + 1).map((key) => {
+        const statement = execute.mock.calls.length;
+        const columns = [...names, ...(omitX ? ["__openjii_reading_parent_x"] : [])].map(
+          (name, i) =>
+            column(
+              name,
+              name === "id" ? "BIGINT" : name === "__openjii_reading_series" ? "STRING" : "DOUBLE",
+              i,
+            ),
+        );
+        const rows = (empty ? [] : selection.slice(0, byteCut ? 9 : limit + 1)).map((key) => {
           const id = key < 0 ? 6 : key;
+          const x = values[id - 1];
           return [
             String(id),
-            values[id - 1],
+            ...(omitX ? [] : [x]),
             key < 0 ? "burst" : "",
+            key < 0 ? values[id - 1] : null,
             key < 0 ? String(-key) : null,
+            ...(omitX ? [key < 0 ? null : x] : []),
           ];
         });
         execute.mockResolvedValueOnce(
-          success({
-            columns: [
-              column("id", "BIGINT", 0),
-              column("second__X", "DOUBLE", 1),
-              column("__openjii_reading_series", "STRING", 2),
-              column("__openjii_reading_value", "DOUBLE", 3),
-            ],
-            rows,
-            totalRows: rows.length,
-            truncated: byteCut,
-          }),
+          success({ columns, rows, totalRows: rows.length, truncated: byteCut }),
         );
         if (byteCut || limit < 13)
           execute.mockResolvedValueOnce(
@@ -309,7 +326,7 @@ describe("ExperimentDataRepository", () => {
         const result = await repository.getTableData({
           ...baseParams,
           tableName: "macro_1",
-          columns: ["id", "second__X", "burst"],
+          columns: [...context, "burst"],
           orderBy: "SECOND__X",
           orderDirection: direction,
           limit,
@@ -323,10 +340,16 @@ describe("ExperimentDataRepository", () => {
           },
         });
         assertSuccess(result);
+        expect(execute.mock.calls[statement][1].includes(" AS __openjii_reading_parent_x")).toBe(
+          omitX,
+        );
         const data = result.value[0].data;
-        expect(data?.totalRows).toBe(13);
+        expect(data?.totalRows).toBe(empty ? 0 : 13);
+        expect(data?.truncated).toBe(byteCut || limit < 13);
+        expect(data?.columns.map((c) => c.name)).toEqual(names);
         return data?.rows.map((row) => {
-          expect(row.second__X).toBe(values[Number(row.id) - 1]);
+          expect(Object.keys(row)).toEqual(names);
+          if (!omitX) expect(row.second__X).toBe(values[Number(row.id) - 1]);
           return row.__openjii_reading_series === ""
             ? Number(row.id)
             : -Number(row.__openjii_reading_value);
@@ -337,7 +360,16 @@ describe("ExperimentDataRepository", () => {
       const cut = [3, -20, -30, 4, -40, 6, 7, 8, 9];
       expect.soft(await read(9, "ASC")).toEqual(cut);
       expect.soft(await read(9, "DESC")).toEqual([9, -20, -30, 8, -40, 7, 6, 4, 3]);
-      expect(await read(20, "ASC", true)).toEqual(cut);
+      for (const limit of [9, 20]) {
+        for (const direction of ["ASC", "DESC"] as const) {
+          expect
+            .soft(await read(limit, direction, { omitX: true }))
+            .toEqual(await read(limit, direction));
+        }
+      }
+      expect(await read(20, "ASC", { byteCut: true })).toEqual(cut);
+      expect(await read(20, "ASC", { byteCut: true, omitX: true })).toEqual(cut);
+      expect(await read(20, "ASC", { omitX: true, empty: true })).toEqual([]);
     });
 
     it("should successfully get table data with pagination", async () => {

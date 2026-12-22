@@ -84,7 +84,13 @@ def test_numeric_parent_window(spark):
     def read(xs, kind="DOUBLE", times=epoch):
         values = ", ".join(f"({i}, {x}, {t}L)" for i, (x, t) in enumerate(zip(xs, times, strict=True), 1))
         sql = f"WITH parent_values(id, x, t) AS (VALUES {values}) " + QUERIES["parents"][kind]
-        return [(row.id, row[1]) for row in spark.sql(sql).collect()[::-1]]
+        rows = spark.sql(sql).collect()[::-1]
+        if kind in {"BIGINT", "DOUBLE", "DECIMAL(20,2)"}:
+            for row in rows:
+                assert row["__openjii_reading_parent_x"] == (xs[row.id - 1] if row[1] == "" else None)
+        else:
+            assert "__openjii_reading_parent_x" not in rows[0]
+        return [(row.id, row[1]) for row in rows]
 
     twin = read(epoch, "TIMESTAMP")
     assert twin == [(2, ""), (2, "burst")]
