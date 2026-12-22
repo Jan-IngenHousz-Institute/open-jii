@@ -44,7 +44,8 @@ export class CalibrationRunNotifier {
 
   /**
    * Once per calibration per sitting: a later unit of the same sitting writes no second row
-   * for anyone who already holds one, so only a manager its device adds hears of it.
+   * for anyone who already holds one, so only a manager its device adds hears of it. The key
+   * holds the requester, so a sitting id someone else names asks again.
    */
   async runAwaitingApproval(operation: string, run: AwaitingRun): Promise<void> {
     const context = logContext(operation, run);
@@ -73,7 +74,7 @@ export class CalibrationRunNotifier {
       dedupeKey:
         run.sittingId === null
           ? undefined
-          : `calibration_run_awaiting_approval:${run.definitionId}:${run.sittingId}`,
+          : `calibration_run_awaiting_approval:${run.definitionId}:${run.sittingId}:${run.requestedBy}`,
     });
     if (dispatched.isFailure()) {
       this.logger.error({

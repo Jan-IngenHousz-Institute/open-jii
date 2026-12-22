@@ -54,10 +54,29 @@ describe("CalibrationRunNotifier", () => {
     });
     requesterGrantId = grant.id;
 
+    const definitionId = await createDefinition("PAR sweep");
+
+    const created = await runRepository.create({
+      definitionId,
+      deviceId: audience.deviceId,
+      definitionVersionId: null,
+
+      requestedBy: audience.requester,
+      inputSource: "external_bench",
+      status: "computed",
+      blocks: { par: { status: "computed", coefficients: { spec: 1.19 } } },
+    });
+    assertSuccess(created);
+    run = created.value;
+
+    error = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+  });
+
+  async function createDefinition(name: string): Promise<string> {
     const definition = await testApp.module.get(IotCalibrationDefinitionRepository).create(
       {
         family: "minipar",
-        name: "PAR sweep",
+        name,
         description: null,
         captureProcedure: {
           instruments: [{ role: "dut" }],
@@ -76,22 +95,8 @@ describe("CalibrationRunNotifier", () => {
       audience.owner,
     );
     assertSuccess(definition);
-
-    const created = await runRepository.create({
-      definitionId: definition.value[0].id,
-      deviceId: audience.deviceId,
-      definitionVersionId: null,
-
-      requestedBy: audience.requester,
-      inputSource: "external_bench",
-      status: "computed",
-      blocks: { par: { status: "computed", coefficients: { spec: 1.19 } } },
-    });
-    assertSuccess(created);
-    run = created.value;
-
-    error = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
-  });
+    return definition.value[0].id;
+  }
 
   afterEach(() => {
     testApp.afterEach();
@@ -141,12 +146,22 @@ describe("CalibrationRunNotifier", () => {
   });
 
   describe("a sitting", () => {
-    const computedRun = async (sittingId?: string, deviceId = audience.deviceId) => {
+    const computedRun = async ({
+      sittingId,
+      deviceId = audience.deviceId,
+      definitionId = run.definitionId,
+      requestedBy = audience.requester,
+    }: {
+      sittingId?: string;
+      deviceId?: string;
+      definitionId?: string;
+      requestedBy?: string;
+    } = {}) => {
       const created = await runRepository.create({
-        definitionId: run.definitionId,
+        definitionId,
         deviceId,
         definitionVersionId: null,
-        requestedBy: audience.requester,
+        requestedBy,
         inputSource: "bench_wizard",
         status: "computed",
         blocks: { par: { status: "computed", coefficients: { spec: 1.19 } } },
@@ -166,8 +181,8 @@ describe("CalibrationRunNotifier", () => {
     it("asks once for two runs of one sitting", async () => {
       const sittingId = crypto.randomUUID();
 
-      await notifier.runAwaitingApproval("testOperation", await computedRun(sittingId));
-      await notifier.runAwaitingApproval("testOperation", await computedRun(sittingId));
+      await notifier.runAwaitingApproval("testOperation", await computedRun({ sittingId }));
+      await notifier.runAwaitingApproval("testOperation", await computedRun({ sittingId }));
 
       expect(await calibrationNotifications(testApp, audience)).toEqual(heardOnce());
       expect(await calibrationDeliveries(testApp, audience)).toEqual(
@@ -179,8 +194,46 @@ describe("CalibrationRunNotifier", () => {
     });
 
     it("asks again for a run of another sitting", async () => {
-      await notifier.runAwaitingApproval("testOperation", await computedRun(crypto.randomUUID()));
-      await notifier.runAwaitingApproval("testOperation", await computedRun(crypto.randomUUID()));
+      await notifier.runAwaitingApproval(
+        "testOperation",
+        await computedRun({ sittingId: crypto.randomUUID() }),
+      );
+      await notifier.runAwaitingApproval(
+        "testOperation",
+        await computedRun({ sittingId: crypto.randomUUID() }),
+      );
+
+      const held = await calibrationNotifications(testApp, audience);
+      expect(held.owner).toHaveLength(2);
+      expect(held.manager).toHaveLength(2);
+    });
+
+    it("asks once for each calibration a sitting runs", async () => {
+      const sittingId = crypto.randomUUID();
+      const otherDefinitionId = await createDefinition("Spectral sweep");
+
+      for (const definitionId of [run.definitionId, otherDefinitionId, otherDefinitionId]) {
+        await notifier.runAwaitingApproval(
+          "testOperation",
+          await computedRun({ sittingId, definitionId }),
+        );
+      }
+
+      const held = await calibrationNotifications(testApp, audience);
+      expect(held.owner).toHaveLength(2);
+      expect(held.manager).toHaveLength(2);
+    });
+
+    // A sitting id read off someone's run history keeps no notice of theirs from anyone.
+    it("asks again for a run another person names the same sitting on", async () => {
+      const sittingId = crypto.randomUUID();
+      const otherRequester = await testApp.createTestUser({ name: "Other Requester" });
+
+      await notifier.runAwaitingApproval("testOperation", await computedRun({ sittingId }));
+      await notifier.runAwaitingApproval(
+        "testOperation",
+        await computedRun({ sittingId, requestedBy: otherRequester }),
+      );
 
       const held = await calibrationNotifications(testApp, audience);
       expect(held.owner).toHaveLength(2);
@@ -212,10 +265,10 @@ describe("CalibrationRunNotifier", () => {
         role: "admin",
       });
 
-      await notifier.runAwaitingApproval("testOperation", await computedRun(sittingId));
+      await notifier.runAwaitingApproval("testOperation", await computedRun({ sittingId }));
       await notifier.runAwaitingApproval(
         "testOperation",
-        await computedRun(sittingId, secondDeviceId),
+        await computedRun({ sittingId, deviceId: secondDeviceId }),
       );
 
       expect(await calibrationNotifications(testApp, audience)).toEqual(heardOnce());
