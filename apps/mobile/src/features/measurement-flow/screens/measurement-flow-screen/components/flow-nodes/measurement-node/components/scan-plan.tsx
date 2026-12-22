@@ -7,21 +7,23 @@ import { Text } from "~/shared/ui/text";
 const NOTE = "text-muted-foreground text-[14px] tabular-nums";
 
 interface ScanPlanProps {
-  /** One per device. The longest is shown, because the round lasts that long. */
-  timings: ScanTiming[];
+  /** One per device, undefined if unknown. The longest is shown, because the round lasts that long. */
+  timings: (ScanTiming | undefined)[];
 }
 
 /** What the protocol does and how long it takes. For before and after a scan, not while it runs. */
 export function ScanPlan({ timings }: ScanPlanProps) {
   const { t } = useTranslation("measurementFlow");
-  if (timings.length === 0) return null;
-  const longest = timings.reduce((a, b) => (b.totalMs > a.totalMs ? b : a));
+  const known = timings.filter((timing) => timing !== undefined);
+  if (known.length === 0) return null;
+  const longest = known.reduce((a, b) => (b.totalMs > a.totalMs ? b : a));
+  const isIncomplete = known.length < timings.length || known.some((p) => p.partial);
 
   return (
     <View className="gap-0.5">
       <Text className="text-foreground text-[15px] font-medium tabular-nums">
         {t(
-          longest.partial
+          isIncomplete
             ? "measurementFlow:measurementNode.scanning.subtotal"
             : "measurementFlow:measurementNode.scanning.scheduled",
           { ms: longest.totalMs },
@@ -34,10 +36,10 @@ export function ScanPlan({ timings }: ScanPlanProps) {
           illumination: longest.illuminationMs,
         })}
       </Text>
-      {timings.some((p) => p.partial) && (
+      {isIncomplete && (
         <Text className={NOTE}>{t("measurementFlow:measurementNode.scanning.partial")}</Text>
       )}
-      {timings.some((p) => !p.verified) && (
+      {known.some((p) => !p.verified) && (
         <Text className={NOTE}>{t("measurementFlow:measurementNode.scanning.unverified")}</Text>
       )}
     </View>

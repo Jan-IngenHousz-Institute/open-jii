@@ -8,6 +8,8 @@ interface FlowAnswersStore {
   rememberAnswerSettings: Record<string, boolean>;
 
   setAnswer: (cycle: number, name: string, value: string) => void;
+  /** Begins cycle `cycle` with these answers. Whatever was stored for it or after it goes. */
+  startCycle: (cycle: number, answers: Record<string, string>) => void;
   clearHistory: () => void;
   getAnswer: (cycle: number, name: string) => string | undefined;
   getCycleAnswers: (cycle: number) => Record<string, string> | undefined;
@@ -49,6 +51,9 @@ export const useFlowAnswersStore = create<FlowAnswersStore>()(
           return { answersHistory: newHistory };
         });
       },
+
+      startCycle: (cycle, answers) =>
+        set((state) => ({ answersHistory: [...state.answersHistory.slice(0, cycle), answers] })),
 
       clearHistory: () => {
         set(EMPTY_ANSWERS);

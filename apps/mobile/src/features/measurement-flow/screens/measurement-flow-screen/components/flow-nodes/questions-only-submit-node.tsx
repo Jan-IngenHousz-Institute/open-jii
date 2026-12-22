@@ -70,6 +70,22 @@ export function QuestionsOnlySubmitNode() {
     navigateToQuestionFromOverview(flowStepIndex);
   };
 
+  // Both buttons save the same answers, and a tap can come before they are disabled.
+  const savedRunRef = useRef<string>(undefined);
+
+  const saveOnce = async (goOn: () => void) => {
+    if (!workbookRunId || savedRunRef.current === workbookRunId) return;
+    savedRunRef.current = workbookRunId;
+    let isSaved = false;
+    try {
+      isSaved = await handleUpload();
+    } finally {
+      if (!isSaved) savedRunRef.current = undefined;
+    }
+    // Saving can take a while. A flow that was started since then stays as it is.
+    if (isSaved && useMeasurementFlowStore.getState().workbookRunId === workbookRunId) goOn();
+  };
+
   const handleUpload = async (): Promise<boolean> => {
     log.info("handleUpload invoked", { hasComment: Boolean(trimmedComment), flagType });
     if (!experimentId) {
@@ -109,22 +125,6 @@ export function QuestionsOnlySubmitNode() {
     return true;
   };
 
-  const handleSubmitAndContinue = async () => {
-    const success = await handleUpload();
-    if (!success) {
-      return;
-    }
-    dismissQuestionsSubmit();
-  };
-
-  const handleFinish = async () => {
-    const success = await handleUpload();
-    if (!success) {
-      return;
-    }
-    finishAndExit();
-  };
-
   return (
     <StepPage
       footer={
@@ -136,7 +136,7 @@ export function QuestionsOnlySubmitNode() {
                 : t("measurementFlow:questionsSubmit.submitContinue")
             }
             onPress={() =>
-              handleSubmitAndContinue().catch((e) =>
+              saveOnce(dismissQuestionsSubmit).catch((e) =>
                 log.error("handler failed", { err: (e as Error)?.message }),
               )
             }
@@ -146,7 +146,7 @@ export function QuestionsOnlySubmitNode() {
           <Button
             title={t("measurementFlow:questionsSubmit.finish")}
             onPress={() =>
-              handleFinish().catch((e) =>
+              saveOnce(finishAndExit).catch((e) =>
                 log.error("handler failed", { err: (e as Error)?.message }),
               )
             }

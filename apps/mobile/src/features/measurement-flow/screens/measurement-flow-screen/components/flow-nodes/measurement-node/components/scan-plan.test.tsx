@@ -26,6 +26,7 @@ beforeEach(() => translate.mockClear());
 describe("ScanPlan", () => {
   it("shows nothing for a device without a readable schedule", () => {
     render(<ScanPlan timings={[]} />);
+    render(<ScanPlan timings={[undefined]} />);
     expect(translate).not.toHaveBeenCalled();
   });
 
@@ -44,6 +45,13 @@ describe("ScanPlan", () => {
   it("calls the time a subtotal when a wait is unknown", () => {
     render(<ScanPlan timings={[{ ...timing, partial: true }]} />);
     expect(translate).toHaveBeenCalledWith(`${KEY}subtotal`, { ms: 810 });
+    expect(screen.getByText(`${KEY}partial`)).toBeTruthy();
+  });
+
+  it("calls the time a subtotal when one of the devices has no readable schedule", () => {
+    render(<ScanPlan timings={[timing, undefined]} />);
+    expect(translate).toHaveBeenCalledWith(`${KEY}subtotal`, { ms: 810 });
+    expect(translate).not.toHaveBeenCalledWith(`${KEY}scheduled`, expect.anything());
     expect(screen.getByText(`${KEY}partial`)).toBeTruthy();
   });
 

@@ -73,6 +73,7 @@ export function AnalysisActionBar({
       <Button
         title={t("measurementFlow:analysis.actionBar.discardRetry")}
         onPress={onRetry}
+        isDisabled={isUploading}
         variant="quiet"
       />
     </View>

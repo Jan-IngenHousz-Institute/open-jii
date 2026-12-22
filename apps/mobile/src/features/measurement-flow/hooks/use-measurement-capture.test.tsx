@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => {
     navigateToQuestionFromOverview: vi.fn(),
     devicePlan: undefined as { deviceId: string; targetCellId: string }[] | undefined,
     completeDevicePlan: vi.fn(),
+    workbookRunId: "run-1" as string | undefined,
+    currentFlowStep: 2,
     flowNodes: [] as {
       id: string;
       name: string;
@@ -135,6 +137,8 @@ describe("useMeasurementCapture", () => {
     Object.assign(mocks.flowState, {
       devicePlan: undefined,
       flowNodes: [],
+      workbookRunId: "run-1",
+      currentFlowStep: 2,
     });
     mocks.executorState.executors = new Map([
       ["usb-a", { identity: { family: "multispeq", firmwareVersion: "2.311" } }],
@@ -378,6 +382,103 @@ describe("useMeasurementCapture", () => {
     expect(mocks.flowState.setScanResults.mock.calls[0][0]).toMatchObject([
       { result: { answer: 5 } },
     ]);
+  });
+
+  describe("a reply that comes late", () => {
+    const DONE = { successes: [{ device: DEVICE_A, result: { value: 1 } }], failures: [] };
+
+    it.each([
+      ["another run", { workbookRunId: "run-2" }],
+      ["another step", { currentFlowStep: 3 }],
+      ["no flow", { workbookRunId: undefined, currentFlowStep: 0 }],
+    ])("is dropped when the app is at %s", async (_, moved) => {
+      const reply = deferred<unknown>();
+      mocks.executeScanAll.mockReturnValueOnce(reply.promise);
+      const { result, unmount } = renderHook(() => useMeasurementCapture(CONTENT));
+      const scan = result.current.startScan();
+      await waitFor(() => expect(mocks.executeScanAll).toHaveBeenCalledOnce());
+      unmount();
+      Object.assign(mocks.flowState, moved);
+
+      reply.resolve(DONE);
+      await scan;
+
+      expect(mocks.flowState.setScanResults).not.toHaveBeenCalled();
+      expect(mocks.flowState.nextStep).not.toHaveBeenCalled();
+    });
+
+    it("says nothing about a failure of a flow that is gone", async () => {
+      const reply = deferred<unknown>();
+      mocks.executeScanAll.mockReturnValueOnce(reply.promise);
+      const { result, unmount } = renderHook(() => useMeasurementCapture(CONTENT));
+      const scan = result.current.startScan();
+      await waitFor(() => expect(mocks.executeScanAll).toHaveBeenCalledOnce());
+      unmount();
+      mocks.flowState.workbookRunId = "run-2";
+
+      reply.reject(new Error("unplugged"));
+      await scan;
+
+      expect(mocks.toastError).not.toHaveBeenCalled();
+    });
+
+    it("does not start the scan of a flow that was left during the liveness check", async () => {
+      const probe = deferred<{ data: Device[] }>();
+      mocks.refetchConnectedDevices.mockReturnValueOnce(probe.promise);
+      const { result, unmount } = renderHook(() => useMeasurementCapture(CONTENT));
+      const scan = result.current.startScan();
+      unmount();
+      mocks.flowState.workbookRunId = undefined;
+
+      probe.resolve({ data: [DEVICE_A] });
+      await scan;
+
+      expect(mocks.executeScanAll).not.toHaveBeenCalled();
+    });
+
+    it("arrives while the same measurement is only paused", async () => {
+      const reply = deferred<unknown>();
+      mocks.executeScanAll.mockReturnValueOnce(reply.promise);
+      const { result, unmount } = renderHook(() => useMeasurementCapture(CONTENT));
+      const scan = result.current.startScan();
+      await waitFor(() => expect(mocks.executeScanAll).toHaveBeenCalledOnce());
+      unmount();
+
+      reply.resolve(DONE);
+      await scan;
+
+      expect(mocks.flowState.setScanResults).toHaveBeenCalledOnce();
+      expect(mocks.flowState.nextStep).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("keeps the results when Continue is tapped twice", async () => {
+    mocks.executeScanAll.mockResolvedValue({
+      successes: [{ device: DEVICE_A, result: { value: 1 } }],
+      failures: [{ device: DEVICE_B, error: new Error("failed") }],
+    });
+    const { result } = renderHook(() => useMeasurementCapture(CONTENT));
+    await act(async () => result.current.startScan());
+
+    act(() => {
+      result.current.completeWithSuccesses();
+      result.current.completeWithSuccesses();
+    });
+
+    expect(mocks.flowState.setScanResults).toHaveBeenCalledOnce();
+    expect(mocks.flowState.nextStep).toHaveBeenCalledOnce();
+  });
+
+  it("asks to reconnect when none of the planned devices is there", async () => {
+    mocks.flowState.devicePlan = [{ deviceId: "gone", targetCellId: "target-1" }];
+    const { result } = renderHook(() => useMeasurementCapture({}, "target-1"));
+
+    await act(async () => result.current.startScan());
+
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      "measurementFlow:measurementNode.toast.deviceDisconnected",
+    );
+    expect(mocks.flowState.nextStep).not.toHaveBeenCalled();
   });
 
   it("cancels before resetting when all devices disconnect during a scan", async () => {

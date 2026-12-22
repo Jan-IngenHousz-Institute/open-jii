@@ -2,6 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useIterationStateSync } from "~/features/measurement-flow/hooks/use-iteration-state-sync";
+import { advanceFromQuestion } from "~/features/measurement-flow/services/flow-actions";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import type { FlowNode, QuestionContent } from "~/shared/measurements/flow-node";
@@ -14,6 +15,10 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
     setItem: vi.fn(() => Promise.resolve()),
     removeItem: vi.fn(() => Promise.resolve()),
   },
+}));
+
+vi.mock("~/features/connection/stores/use-scanner-command-executor-store", () => ({
+  useScannerCommandExecutorStore: { getState: () => ({ isExecuting: false }) },
 }));
 
 const question = (id: string, content: Partial<QuestionContent> = {}): FlowNode => ({
@@ -170,18 +175,6 @@ describe("useIterationStateSync", () => {
       expect(answers().getAnswer(1, "q")).toBe("manual");
     });
 
-    it("overwrites a whitespace-only answer in the new iteration", () => {
-      useFlowAnswersStore.setState({
-        answersHistory: [{ q: "prev" }, { q: "   " }],
-        rememberAnswerSettings: { q: true },
-      });
-      useMeasurementFlowStore.setState({ iterationCount: 1 });
-
-      renderSync([question("q")]);
-
-      expect(answers().getAnswer(1, "q")).toBe("prev");
-    });
-
     it("rotates an autoincrement multi_choice answer to the next option", () => {
       useFlowAnswersStore.setState({
         answersHistory: [{ color: "green" }],
@@ -268,6 +261,80 @@ describe("useIterationStateSync", () => {
       expect(answers().getAnswer(1, "ghost")).toBeUndefined();
       // a settings-less question is still a mandatory step
       expect(flow().currentFlowStep).toBe(0);
+    });
+  });
+
+  describe("an answer that changes after Next", () => {
+    const PLOTS = { kind: "multi_choice" as const, options: ["1", "2", "3"] };
+    const startAt = (...nodes: FlowNode[]) => {
+      useMeasurementFlowStore.setState({ experimentId: "exp-1", flowNodes: nodes });
+      renderSync(nodes);
+    };
+    const answerAndGoOn = (node: FlowNode, value: string) =>
+      actVoid(() => {
+        answers().setAnswer(flow().iterationCount, node.id, value);
+        advanceFromQuestion();
+      });
+
+    it("remembers the answer that was changed from the overview", () => {
+      const height = question("height");
+      startAt(height, measurement("m1"));
+      actVoid(() => answers().setRememberAnswer("height", true));
+      answerAndGoOn(height, "41");
+      expect(flow().currentFlowStep).toBe(1);
+
+      actVoid(() => flow().navigateToQuestionFromOverview(0));
+      actVoid(() => answers().setAnswer(0, "height", "42"));
+      actVoid(() => flow().returnToOverview());
+      actVoid(() => flow().nextStep());
+
+      expect(flow().iterationCount).toBe(1);
+      expect(answers().getAnswer(1, "height")).toBe("42");
+    });
+
+    it("follows the setting that is on when the next reading starts", () => {
+      const plot = question("plot", PLOTS);
+      startAt(plot, measurement("m1"));
+      actVoid(() => answers().setAutoincrement("plot", true));
+      answerAndGoOn(plot, "1");
+
+      actVoid(() => answers().setAutoincrement("plot", false));
+      actVoid(() => answers().setRememberAnswer("plot", true));
+      actVoid(() => flow().nextStep());
+
+      expect(answers().getAnswer(1, "plot")).toBe("1");
+    });
+
+    it("drops the next answer that an older version stored ahead", () => {
+      const height = question("height");
+      useFlowAnswersStore.setState({
+        answersHistory: [{ height: "42" }, { height: "41" }],
+        rememberAnswerSettings: { height: true },
+      });
+      startAt(height, measurement("m1"));
+      actVoid(() => flow().setCurrentFlowStep(1));
+
+      actVoid(() => flow().nextStep());
+
+      expect(answers().getAnswer(1, "height")).toBe("42");
+    });
+
+    it("keeps what was changed or cleared in this reading when the flow is resumed", () => {
+      const nodes = [question("height"), question("note"), measurement("m1")];
+      useFlowAnswersStore.setState({
+        answersHistory: [{ height: "41", note: "dry" }],
+        rememberAnswerSettings: { height: true, note: true },
+      });
+      useMeasurementFlowStore.setState({ experimentId: "exp-1", iterationCount: 1 });
+      const { unmount } = renderSync(nodes);
+      actVoid(() => answers().setAnswer(1, "height", "42"));
+      actVoid(() => answers().setAnswer(1, "note", ""));
+      unmount();
+
+      renderSync(nodes);
+
+      expect(answers().getAnswer(1, "height")).toBe("42");
+      expect(answers().getAnswer(1, "note")).toBeUndefined();
     });
   });
 

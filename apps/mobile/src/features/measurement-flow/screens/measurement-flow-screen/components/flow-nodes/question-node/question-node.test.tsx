@@ -12,6 +12,9 @@ vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 vi.mock("~/shared/ui/qr-scanner/qr-scanner-modal", () => ({ QRScannerModal: () => null }));
+vi.mock("~/features/connection/stores/use-scanner-command-executor-store", () => ({
+  useScannerCommandExecutorStore: { getState: () => ({ isExecuting: false }) },
+}));
 
 const numberQuestion = (id: string): FlowNode => ({
   id,

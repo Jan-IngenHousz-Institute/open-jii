@@ -21,6 +21,10 @@ vi.mock("~/shared/i18n", () => ({
   }),
 }));
 
+vi.mock("~/features/connection/stores/use-scanner-command-executor-store", () => ({
+  useScannerCommandExecutorStore: { getState: () => ({ isExecuting: false }) },
+}));
+
 const makeQuestion = (id: string, content: any = { kind: "text", required: false }): FlowNode =>
   ({ id, name: id, type: "question", content }) as FlowNode;
 

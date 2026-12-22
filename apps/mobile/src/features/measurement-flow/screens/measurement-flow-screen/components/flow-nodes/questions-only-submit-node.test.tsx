@@ -1,9 +1,10 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import type { FlowNode } from "~/shared/measurements/flow-node";
+import { deferred } from "~/shared/testing/deferred";
 
 import { QuestionsOnlySubmitNode } from "./questions-only-submit-node";
 
@@ -238,6 +239,78 @@ describe("QuestionsOnlySubmitNode", () => {
 
     await waitFor(() => expect(uploadQuestions).toHaveBeenCalled());
     await waitFor(() => expect(finishAndExit).toHaveBeenCalled());
+  });
+
+  describe("while the answers are saved", () => {
+    const dismissQuestionsSubmit = vi.fn();
+    const renderReview = () => {
+      dismissQuestionsSubmit.mockReset();
+      useMeasurementFlowStore.setState({
+        experimentId: "exp-1",
+        workbookRunId: "run-1",
+        workbookVersionId: "version-1",
+        flowNodes: [makeQuestion("q1")],
+        dismissQuestionsSubmit,
+      });
+      const save = deferred<void>();
+      uploadQuestions.mockReturnValue(save.promise);
+      render(<QuestionsOnlySubmitNode />);
+      return save;
+    };
+
+    it.each([
+      ["Submit & Continue", "Submit & Continue"],
+      ["Finish", "Finish"],
+      ["Submit & Continue", "Finish"],
+    ])("saves once for taps on '%s' and then '%s'", async (first, second) => {
+      const save = renderReview();
+
+      fireEvent.press(screen.getByText(first));
+      fireEvent.press(screen.getByText(second));
+      await act(async () => {
+        save.resolve();
+        await save.promise;
+      });
+      fireEvent.press(screen.getByText(second));
+
+      expect(uploadQuestions).toHaveBeenCalledOnce();
+      expect(dismissQuestionsSubmit).toHaveBeenCalledTimes(first === "Finish" ? 0 : 1);
+      expect(finishAndExit).toHaveBeenCalledTimes(first === "Finish" ? 1 : 0);
+    });
+
+    it.each(["Submit & Continue", "Finish"])(
+      "leaves a flow that was started since then alone after '%s'",
+      async (button) => {
+        const save = renderReview();
+        fireEvent.press(screen.getByText(button));
+        act(() => {
+          useMeasurementFlowStore.setState({ workbookRunId: "run-2" });
+        });
+
+        await act(async () => {
+          save.resolve();
+          await save.promise;
+        });
+
+        expect(dismissQuestionsSubmit).not.toHaveBeenCalled();
+        expect(finishAndExit).not.toHaveBeenCalled();
+      },
+    );
+
+    it("saves again after a save that failed", async () => {
+      const save = renderReview();
+      fireEvent.press(screen.getByText("Finish"));
+      await act(async () => {
+        save.reject(new Error("storage full"));
+        await save.promise.catch(() => undefined);
+      });
+
+      uploadQuestions.mockResolvedValue(undefined);
+      fireEvent.press(screen.getByText("Finish"));
+
+      await waitFor(() => expect(finishAndExit).toHaveBeenCalledOnce());
+      expect(uploadQuestions).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("falls back to 'Experiment' when no matching experiment is found", async () => {
