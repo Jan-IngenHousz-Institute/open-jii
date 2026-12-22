@@ -3,7 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
 import { MockTransportAdapter } from "~/lib/iot/mock-devices";
 
-import type { SensorFamily } from "@repo/iot";
+import type {
+  DeviceIdentity,
+  IdentifiedDevice,
+  IdentifyDeviceOptions,
+  ITransportAdapter,
+  SensorFamily,
+} from "@repo/iot";
+import {
+  AmbyteDriver,
+  AmbyteRefusal,
+  AmbyteTransportError,
+  GenericCommandConnector,
+} from "@repo/iot";
 import { SerialPortInUseError } from "@repo/iot/transport/web";
 
 import { useIotGroupConnections } from "./useIotGroupConnections";
@@ -11,7 +23,8 @@ import { useIotGroupConnections } from "./useIotGroupConnections";
 const mockRequestPort = vi.fn<() => Promise<unknown>>();
 const mockKnownPorts = vi.fn<() => Promise<unknown[]>>();
 const mockSerialConnect = vi.fn<(port: unknown) => Promise<unknown>>();
-const mockIdentifyDevice = vi.fn<(adapter: unknown) => Promise<unknown>>();
+const mockIdentifyDevice =
+  vi.fn<(adapter: unknown, options?: IdentifyDeviceOptions) => Promise<unknown>>();
 const mockReadSerialOverInfo = vi.fn<(driver: unknown, family: string) => Promise<unknown>>();
 
 vi.mock("@repo/iot/transport/web", () => ({
@@ -26,7 +39,8 @@ vi.mock("@repo/iot/transport/web", () => ({
 
 vi.mock("@repo/iot", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  identifyDevice: (adapter: unknown) => mockIdentifyDevice(adapter),
+  identifyDevice: (adapter: unknown, options?: IdentifyDeviceOptions) =>
+    mockIdentifyDevice(adapter, options),
   readSerialOverInfo: (driver: unknown, family: string) => mockReadSerialOverInfo(driver, family),
 }));
 
@@ -41,6 +55,7 @@ function makeAdapter() {
       statusCallback = callback;
     }),
     disconnect: vi.fn().mockResolvedValue(undefined),
+    isConnected: vi.fn(() => true),
     emitStatus: (connected: boolean) => statusCallback?.(connected),
   };
 }
@@ -68,6 +83,98 @@ type Plugged = ReturnType<typeof plug>;
 
 // A group of MiniPARs, Ambits or generic devices, which none pairs over Bluetooth Classic.
 const USB_ONLY = { opensBluetooth: false };
+
+const NO_AMBYTE = { waitsForAmbyte: false };
+const WITH_AMBYTE = { waitsForAmbyte: true };
+const AMBYTE_MAC = "02:AB:CD:EF:01:23";
+
+/** A port that answers no probe, so identifying it ends on the raw connector. */
+function plugSilent(info?: Record<string, unknown>) {
+  const port = makePort(info);
+  const adapter = makeAdapter();
+  const connector = new GenericCommandConnector();
+  vi.spyOn(connector, "initialize").mockImplementation(() => undefined);
+  vi.spyOn(connector, "destroy").mockResolvedValue(undefined);
+  const identity: DeviceIdentity = { family: "generic", raw: {} };
+  const identified = { family: "generic", info: identity, connector };
+  return { port, adapter, connector, identified };
+}
+
+/** The Ambyte driver over a console that shows its prompt and answers `identity` with `mac`. */
+function ambyteConsole(mac: string | undefined = AMBYTE_MAC) {
+  const driver = new AmbyteDriver();
+  vi.spyOn(driver, "waitForConsole").mockResolvedValue(undefined);
+  vi.spyOn(driver, "getDeviceIdentity").mockResolvedValue({
+    family: "ambyte",
+    deviceId: mac,
+    raw: {},
+  });
+  vi.spyOn(driver, "destroy").mockResolvedValue(undefined);
+  return driver;
+}
+
+/** What `assumeFamily: "ambyte"` hands back: the driver, with no identity read yet. */
+function assumedAmbyte(driver: AmbyteDriver) {
+  return { family: "ambyte", info: { family: "ambyte", raw: {} }, connector: driver };
+}
+
+/** Connects one silent port; asked again as an Ambyte, it answers with `asAmbyte`. */
+function wireSilent(silent: ReturnType<typeof plugSilent>, asAmbyte: () => Promise<unknown>) {
+  mockRequestPort.mockResolvedValueOnce(silent.port);
+  mockSerialConnect.mockResolvedValue(silent.adapter);
+  mockIdentifyDevice.mockImplementation((_adapter, options) =>
+    options?.assumeFamily === "ambyte" ? asAmbyte() : Promise.resolve(silent.identified),
+  );
+}
+
+/**
+ * An Ambyte caught mid-boot: a log line saying "ready" answers the hello, the INFO probe meets
+ * silence, and then its console shows its prompt and answers `identity`.
+ */
+function bootingAmbyte(logLine: string) {
+  let deliver: (data: string) => void = () => undefined;
+  const identity = JSON.stringify({
+    mac: AMBYTE_MAC,
+    thing_name: "ambyte_bench",
+    fw: "2.10.0",
+    contract: 1,
+    schedule: { source: "NONE", sha256: null, workbookVersionId: null, script_version: null },
+    capabilities: ["identity"],
+  });
+  const answers: Partial<Record<string, string>> = {
+    "hello\r\n": `${logLine}\r\n`,
+    "\r\n": "\r\nambyte> ",
+    "identity\r\n": `identity\r\n\r\r\n${identity}\r\r\nambyte> `,
+  };
+
+  return {
+    ...makeAdapter(),
+    onDataReceived: (callback: (data: string) => void) => {
+      deliver = callback;
+    },
+    send: vi.fn((text: string) => {
+      const answer = answers[text];
+      if (answer !== undefined) setTimeout(() => deliver(answer), 0);
+      return Promise.resolve();
+    }),
+  };
+}
+
+interface ActualIdentify {
+  identifyDevice: (
+    transport: ITransportAdapter,
+    options?: IdentifyDeviceOptions,
+  ) => Promise<IdentifiedDevice>;
+}
+
+/** A reply that arrives only when the test says, as an Ambyte's prompt does after its restart. */
+function later<T>() {
+  let settle: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((resolve) => {
+    settle = resolve;
+  });
+  return { promise, settle };
+}
 
 function wire(...units: Plugged[]) {
   mockSerialConnect.mockImplementation((port) => {
@@ -104,7 +211,7 @@ describe("useIotGroupConnections", () => {
     wire(usb, paired);
     mockRequestPort.mockResolvedValueOnce(usb.port).mockResolvedValueOnce(paired.port);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
     await act(() => result.current.connect("serial"));
 
@@ -126,7 +233,7 @@ describe("useIotGroupConnections", () => {
     mockRequestPort.mockResolvedValueOnce(ambit.port);
     mockReadSerialOverInfo.mockResolvedValueOnce("98:3D:AE:01:02:03");
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
 
     expect(mockReadSerialOverInfo).toHaveBeenCalledWith(ambit.connector, "ambit");
@@ -139,7 +246,7 @@ describe("useIotGroupConnections", () => {
   it("adds no unit and says nothing when the list is closed without a pick", async () => {
     mockRequestPort.mockRejectedValueOnce(new DOMException("No port selected", "NotFoundError"));
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
 
     expect(result.current.units).toEqual([]);
@@ -151,7 +258,7 @@ describe("useIotGroupConnections", () => {
     mockRequestPort.mockResolvedValueOnce(busy.port);
     mockSerialConnect.mockRejectedValueOnce(new SerialPortInUseError());
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
 
     expect(result.current.units[0]?.state).toMatchObject({ kind: "failed", reason: "portInUse" });
@@ -163,7 +270,7 @@ describe("useIotGroupConnections", () => {
     mockRequestPort.mockResolvedValueOnce(lost.port);
     mockSerialConnect.mockRejectedValueOnce(error);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
 
     expect(result.current.units[0]?.state).toEqual({ kind: "failed", reason: "openFailed" });
@@ -176,7 +283,7 @@ describe("useIotGroupConnections", () => {
     mockSerialConnect.mockRejectedValueOnce(new SerialPortInUseError());
     mockRequestPort.mockResolvedValue(unit.port);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
     const id = result.current.units[0]?.id;
     await act(() => result.current.connect("serial"));
@@ -192,7 +299,7 @@ describe("useIotGroupConnections", () => {
     mockSerialConnect.mockRejectedValueOnce(new SerialPortInUseError());
     mockRequestPort.mockResolvedValueOnce(unit.port);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
     await act(() => result.current.reopen(result.current.units[0]?.id ?? ""));
 
@@ -205,7 +312,7 @@ describe("useIotGroupConnections", () => {
     mockSerialConnect.mockRejectedValueOnce(new SerialPortInUseError());
     mockRequestPort.mockResolvedValueOnce(unit.port);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
     await act(() => result.current.remove(result.current.units[0]?.id ?? ""));
 
@@ -218,7 +325,7 @@ describe("useIotGroupConnections", () => {
     wire(first, second);
     mockRequestPort.mockResolvedValueOnce(first.port).mockResolvedValueOnce(second.port);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
     await act(() => result.current.connect("serial"));
     act(() => {
@@ -237,7 +344,7 @@ describe("useIotGroupConnections", () => {
     wire(unit);
     mockRequestPort.mockResolvedValueOnce(unit.port);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
     const id = result.current.units[0]?.id ?? "";
     expect(result.current.isConnected(id)).toBe(true);
@@ -272,7 +379,7 @@ describe("useIotGroupConnections", () => {
     wire(before, after);
     mockRequestPort.mockResolvedValueOnce(before.port);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
     const id = result.current.units[0]?.id ?? "";
     await act(() => result.current.close(id));
@@ -306,7 +413,7 @@ describe("useIotGroupConnections", () => {
       Promise.resolve(adapter === earlier.adapter ? earlier.identified : later.identified),
     );
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
     const id = result.current.units[0]?.id ?? "";
     let closing: Promise<void> | undefined;
@@ -339,7 +446,7 @@ describe("useIotGroupConnections", () => {
     );
     mockKnownPorts.mockResolvedValueOnce([silent.port, quick.port]);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     act(() => {
       void result.current.reconnectKnown(() => true, USB_ONLY);
     });
@@ -359,7 +466,7 @@ describe("useIotGroupConnections", () => {
     wire(member, stranger);
     mockKnownPorts.mockResolvedValueOnce([member.port, stranger.port]);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() =>
       result.current.reconnectKnown(
         (family, serial) => family === "minipar" && serial === "A4:CF:12:6B:3E:01",
@@ -385,7 +492,7 @@ describe("useIotGroupConnections", () => {
     });
     mockKnownPorts.mockResolvedValueOnce([member.port, stranger.port, busy.port]);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     let unopened = 0;
     await act(async () => {
       unopened = await result.current.reconnectKnown(
@@ -406,7 +513,7 @@ describe("useIotGroupConnections", () => {
     wire(usb, paired);
     mockKnownPorts.mockResolvedValueOnce([usb.port, paired.port]);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.reconnectKnown(() => true, USB_ONLY));
 
     expect(mockSerialConnect).toHaveBeenCalledWith(usb.port);
@@ -418,7 +525,7 @@ describe("useIotGroupConnections", () => {
     wire(paired);
     mockKnownPorts.mockResolvedValueOnce([paired.port]);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.reconnectKnown(() => true, { opensBluetooth: true }));
 
     expect(mockSerialConnect).toHaveBeenCalledWith(paired.port);
@@ -431,7 +538,7 @@ describe("useIotGroupConnections", () => {
     mockRequestPort.mockResolvedValueOnce(unit.port);
     mockKnownPorts.mockResolvedValueOnce([unit.port]);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
     const id = result.current.units[0]?.id ?? "";
     await act(() => result.current.close(id));
@@ -454,7 +561,7 @@ describe("useIotGroupConnections", () => {
     mockRequestPort.mockResolvedValueOnce(unit.port);
     mockKnownPorts.mockResolvedValueOnce([unit.port]);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
     await act(() => result.current.reconnectKnown(() => true, USB_ONLY));
 
@@ -469,7 +576,7 @@ describe("useIotGroupConnections", () => {
     mockRequestPort.mockResolvedValueOnce(unit.port);
     mockKnownPorts.mockResolvedValueOnce([unit.port]);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
     const id = result.current.units[0]?.id;
     await act(() => result.current.reconnectKnown(() => false, USB_ONLY));
@@ -485,7 +592,7 @@ describe("useIotGroupConnections", () => {
     wire(first, second);
     mockRequestPort.mockResolvedValueOnce(first.port).mockResolvedValueOnce(second.port);
 
-    const { result, unmount } = renderHook(() => useIotGroupConnections());
+    const { result, unmount } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));
     await act(() => result.current.connect("serial"));
     unmount();
@@ -499,11 +606,229 @@ describe("useIotGroupConnections", () => {
     const minipar = plug("minipar", "02:00:00:00:00:01");
     mockIdentifyDevice.mockResolvedValueOnce(minipar.identified);
 
-    const { result } = renderHook(() => useIotGroupConnections());
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("mock"));
 
     expect(mockIdentifyDevice.mock.calls[0]?.[0]).toBeInstanceOf(MockTransportAdapter);
     expect(result.current.units[0]?.source).toEqual({ kind: "mock", index: 1, family: "minipar" });
     expect(mockRequestPort).not.toHaveBeenCalled();
+  });
+
+  it("identifies every port with an Ambyte recognised by its prompt, and matches it by its MAC", async () => {
+    const ambyte = plug("ambyte", AMBYTE_MAC);
+    const driver = ambyteConsole();
+    const identified = { ...ambyte.identified, connector: driver };
+    mockRequestPort.mockResolvedValueOnce(ambyte.port);
+    mockSerialConnect.mockResolvedValueOnce(ambyte.adapter);
+    mockIdentifyDevice.mockResolvedValueOnce(identified);
+
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
+    await act(() => result.current.connect("serial"));
+
+    expect(mockIdentifyDevice).toHaveBeenCalledWith(
+      ambyte.adapter,
+      expect.objectContaining({ recogniseAmbyte: true }),
+    );
+    expect(result.current.units[0]?.state).toMatchObject({
+      kind: "connected",
+      family: "ambyte",
+      serial: AMBYTE_MAC,
+    });
+    expect(result.current.units[0]?.state).not.toHaveProperty("refusal");
+  });
+
+  it.each([
+    [
+      new AmbyteRefusal("identity", "unsupported", "Unrecognized command"),
+      { code: "identityUnsupported", unitMessage: "Unrecognized command" },
+    ],
+    [
+      new AmbyteRefusal("identity", "failed", "identity: snapshot busy"),
+      { code: "identityFailed", unitMessage: "identity: snapshot busy" },
+    ],
+    [new AmbyteTransportError("identity has an invalid MAC"), { code: "identityUnreadable" }],
+  ])(
+    "asks an Ambyte whose handshake brought no MAC again, and says why it gave none",
+    async (error, refusal) => {
+      const ambyte = plug("ambyte");
+      const driver = ambyteConsole();
+      vi.mocked(driver.getDeviceIdentity).mockRejectedValueOnce(error);
+      mockRequestPort.mockResolvedValueOnce(ambyte.port);
+      mockSerialConnect.mockResolvedValueOnce(ambyte.adapter);
+      mockIdentifyDevice.mockResolvedValueOnce({ ...ambyte.identified, connector: driver });
+
+      const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
+      await act(() => result.current.connect("serial"));
+
+      expect(result.current.units[0]?.state).toMatchObject({
+        kind: "connected",
+        family: "ambyte",
+        serial: undefined,
+        refusal,
+      });
+    },
+  );
+
+  it("waits for a silent USB port in a group with Ambytes to start as one, and matches it by its MAC", async () => {
+    const silent = plugSilent();
+    const restart = later<unknown>();
+    const driver = ambyteConsole();
+    wireSilent(silent, () => restart.promise);
+
+    const { result } = renderHook(() => useIotGroupConnections(WITH_AMBYTE));
+    act(() => {
+      void result.current.connect("serial");
+    });
+
+    await waitFor(() => {
+      expect(result.current.units[0]?.state).toEqual({ kind: "starting", seconds: 45 });
+    });
+    expect(mockIdentifyDevice).toHaveBeenLastCalledWith(silent.adapter, {
+      assumeFamily: "ambyte",
+    });
+
+    await act(async () => {
+      restart.settle(assumedAmbyte(driver));
+      await restart.promise;
+    });
+
+    await waitFor(() => {
+      expect(result.current.units[0]?.state).toMatchObject({
+        kind: "connected",
+        family: "ambyte",
+        serial: AMBYTE_MAC,
+        driver,
+      });
+    });
+    expect(silent.adapter.disconnect).not.toHaveBeenCalled();
+  });
+
+  it("ends the wait for a unit that never shows its prompt with that reason, on the raw connector", async () => {
+    const silent = plugSilent();
+    const driver = ambyteConsole();
+    vi.mocked(driver.waitForConsole).mockRejectedValueOnce(
+      new AmbyteTransportError("No Ambyte console answered within 2s"),
+    );
+    wireSilent(silent, () => Promise.resolve(assumedAmbyte(driver)));
+
+    const { result } = renderHook(() => useIotGroupConnections(WITH_AMBYTE));
+    await act(() => result.current.connect("serial"));
+
+    expect(result.current.units[0]?.state).toMatchObject({
+      kind: "connected",
+      family: "generic",
+      serial: undefined,
+      driver: silent.connector,
+      refusal: { code: "noPrompt", seconds: 45 },
+    });
+    expect(silent.connector.initialize).toHaveBeenCalledWith(silent.adapter);
+    expect(driver.getDeviceIdentity).not.toHaveBeenCalled();
+  });
+
+  it("never asks a silent port again as an Ambyte in a group without Ambytes", async () => {
+    const silent = plugSilent();
+    wireSilent(silent, () => Promise.resolve(assumedAmbyte(ambyteConsole())));
+
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
+    await act(() => result.current.connect("serial"));
+
+    expect(mockIdentifyDevice).toHaveBeenCalledTimes(1);
+    expect(result.current.units[0]?.state).toMatchObject({
+      kind: "connected",
+      family: "generic",
+      driver: silent.connector,
+    });
+    expect(result.current.units[0]?.state).not.toHaveProperty("refusal");
+  });
+
+  it("never asks a silent Bluetooth port again as an Ambyte, which connects over USB only", async () => {
+    const silent = plugSilent({ bluetoothServiceClassId: 0x1101 });
+    wireSilent(silent, () => Promise.resolve(assumedAmbyte(ambyteConsole())));
+
+    const { result } = renderHook(() => useIotGroupConnections(WITH_AMBYTE));
+    await act(() => result.current.connect("serial"));
+
+    expect(mockIdentifyDevice).toHaveBeenCalledTimes(1);
+    expect(result.current.units[0]?.state).toMatchObject({ kind: "connected", family: "generic" });
+  });
+
+  it("asks a unit that first answered with a boot log line saying ready again as an Ambyte", async () => {
+    const { identifyDevice } = await vi.importActual<ActualIdentify>("@repo/iot");
+    const unit = bootingAmbyte("I (5321) app_main: Persistence layer ready (internal store)");
+    const port = makePort();
+    mockRequestPort.mockResolvedValueOnce(port);
+    mockSerialConnect.mockResolvedValueOnce(unit);
+    mockIdentifyDevice.mockImplementation((_adapter, options) => identifyDevice(unit, options));
+
+    const { result } = renderHook(() => useIotGroupConnections(WITH_AMBYTE));
+    await act(() => result.current.connect("serial"));
+
+    expect(mockIdentifyDevice).toHaveBeenLastCalledWith(unit, { assumeFamily: "ambyte" });
+    expect(result.current.units[0]?.state).toMatchObject({
+      kind: "connected",
+      family: "ambyte",
+      serial: AMBYTE_MAC,
+    });
+    expect(unit.send).toHaveBeenCalledWith("identity\r\n");
+  }, 10_000);
+
+  it("never asks a device that named itself over hello again as an Ambyte", async () => {
+    const named = plugSilent();
+    named.identified.info = { family: "generic", name: "CO2Dot", raw: {} };
+    wireSilent(named, () => Promise.resolve(assumedAmbyte(ambyteConsole())));
+
+    const { result } = renderHook(() => useIotGroupConnections(WITH_AMBYTE));
+    await act(() => result.current.connect("serial"));
+
+    expect(mockIdentifyDevice).toHaveBeenCalledTimes(1);
+    expect(result.current.units[0]?.state).toMatchObject({ kind: "connected", family: "generic" });
+  });
+
+  it("drops the row of a port unplugged while its unit starts, as any unplug does, and logs nothing", async () => {
+    const silent = plugSilent();
+    const driver = ambyteConsole();
+    vi.mocked(driver.waitForConsole).mockRejectedValueOnce(
+      new AmbyteTransportError("USB write failed: The device has been lost."),
+    );
+    wireSilent(silent, () => {
+      silent.adapter.isConnected.mockReturnValue(false);
+      return Promise.resolve(assumedAmbyte(driver));
+    });
+
+    const { result } = renderHook(() => useIotGroupConnections(WITH_AMBYTE));
+    await act(() => result.current.connect("serial"));
+
+    expect(result.current.units).toEqual([]);
+    expect(silent.adapter.disconnect).toHaveBeenCalled();
+    expect(silent.connector.initialize).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it("closes a port still waiting for its unit to start when the page goes, and logs no failure", async () => {
+    const silent = plugSilent();
+    const restart = later<unknown>();
+    wireSilent(silent, () => restart.promise);
+    silent.adapter.disconnect.mockImplementation(() => {
+      silent.adapter.isConnected.mockReturnValue(false);
+      return Promise.resolve();
+    });
+
+    const { result, unmount } = renderHook(() => useIotGroupConnections(WITH_AMBYTE));
+    act(() => {
+      void result.current.connect("serial");
+    });
+    await waitFor(() => {
+      expect(result.current.units[0]?.state.kind).toBe("starting");
+    });
+    unmount();
+
+    expect(silent.adapter.disconnect).toHaveBeenCalled();
+
+    const driver = ambyteConsole();
+    restart.settle(assumedAmbyte(driver));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(driver.destroy).toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
   });
 });

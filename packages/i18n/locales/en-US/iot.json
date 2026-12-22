@@ -949,9 +949,16 @@
         "unit": {
           "fromDevice": "Reported by the device:",
           "identifying": "Identifying the unit on this port.",
+          "starting": "Waiting for the unit to start. An Ambyte may restart when its port opens and take up to {{seconds}} seconds to answer.",
           "failed": {
             "portInUse": "Another program is using this port. Close any serial monitor and connect the unit again.",
             "openFailed": "This port would not open. Unplug the unit, plug it in again and connect it again."
+          },
+          "refused": {
+            "noPrompt": "This unit showed no Ambyte prompt within {{seconds}} seconds and answered no other probe, so it is matched to no member. Unplug it, plug it in again and connect it again.",
+            "identityUnsupported": "This Ambyte's firmware does not report its identity, so its MAC cannot be read and it is matched to no member.",
+            "identityFailed": "This Ambyte could not report its identity, so it is matched to no member.",
+            "identityUnreadable": "This Ambyte's identity could not be read, so it is matched to no member. Unplug it, plug it in again and connect it again."
           },
           "noSerial": "This unit reports no serial, so it is matched to no member.",
           "duplicate": "Another unit on this computer already reports {{serial}}, so this one is not matched.",

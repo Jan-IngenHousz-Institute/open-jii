@@ -1,4 +1,5 @@
 import { expect } from "../fixtures.ts";
+import { AmbyteConsole } from "../serial-bench/ambyte-console.ts";
 import { test } from "../serial-bench/bench-fixture.ts";
 import { BenchModel } from "../serial-bench/bench-model.ts";
 import type { MiniParTruth } from "../serial-bench/bench-model.ts";
@@ -108,4 +109,41 @@ test("connects a group's units, registers one on the spot and confirms a Multisp
   expect(members.map((member) => member.serialNumber)).toEqual(
     expect.arrayContaining([matchedMac, multispeqAddress, newMac]),
   );
+});
+
+test("connects an Ambyte member over USB by the MAC its identity reports", async ({
+  page,
+  serialBench,
+}) => {
+  const run = Date.now().toString(36);
+  const mac = benchMac();
+  const api = new DeviceGroupApi(page.request);
+  const gatewayName = `Bench Ambyte ${run}`;
+
+  const gatewayId = await api.register({
+    serialNumber: mac,
+    deviceType: "ambyte",
+    name: gatewayName,
+  });
+  const groupId = await api.createGroup(`Bench Ambyte group ${run}`, [gatewayId]);
+
+  serialBench.plug(
+    new AmbyteConsole("ambyte", {
+      mac,
+      store: hexBytes(8).join("").toLowerCase(),
+      rtcEpoch: Math.floor(Date.now() / 1000),
+    }),
+  );
+  const bench = new GroupBenchPage(page);
+
+  await bench.open(groupId);
+  await bench.expectNotOnComputer(gatewayName);
+  await expect(page.getByRole("button", { name: "Connect over Bluetooth Low Energy" })).toHaveCount(
+    0,
+  );
+
+  await bench.connect(serialBench, "ambyte");
+  await bench.expectOnComputer(gatewayName, "USB");
+  await expect(page.getByText("Every unit on this computer is matched to a member.")).toBeVisible();
+  expect(serialBench.written("ambyte")).toContain("identity\r\n");
 });
