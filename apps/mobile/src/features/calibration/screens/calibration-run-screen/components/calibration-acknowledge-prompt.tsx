@@ -21,6 +21,14 @@ export function CalibrationAcknowledgePrompt({ request }: CalibrationAcknowledge
   const isGated = confirm !== undefined;
   const isTokenTyped = !isGated || watch("token").trim() === confirm;
 
+  function accept() {
+    request.resolve(true);
+  }
+
+  function decline() {
+    request.resolve(false);
+  }
+
   return (
     <Card className="gap-3">
       <Text className="text-on-surface text-[15px]">{request.prompt}</Text>
@@ -44,14 +52,10 @@ export function CalibrationAcknowledgePrompt({ request }: CalibrationAcknowledge
         <Button
           title={t("prompt.continue")}
           variant="primary"
-          onPress={() => request.resolve(true)}
+          onPress={accept}
           isDisabled={!isTokenTyped}
         />
-        <Button
-          title={t("prompt.decline")}
-          variant="ghost"
-          onPress={() => request.resolve(false)}
-        />
+        <Button title={t("prompt.decline")} variant="ghost" onPress={decline} />
       </View>
     </Card>
   );

@@ -12,6 +12,9 @@ import { useTranslation } from "~/shared/i18n";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
+import type { DeviceCalibration } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { CalibrationWriteResults } from "@repo/iot";
+
 import { CalibrationProgress } from "./calibration-progress";
 import { CalibrationPrompt } from "./calibration-prompt";
 import { CalibrationReview } from "./calibration-review";
@@ -52,9 +55,28 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
     void run.start();
   }
 
-  async function close() {
-    await run.leave();
-    router.back();
+  function close() {
+    void run.leave().then(() => router.back());
+  }
+
+  function approve(runId: string) {
+    void run.approve(runId);
+  }
+
+  function reject(runId: string) {
+    void run.reject(runId);
+  }
+
+  function write(calibration: DeviceCalibration) {
+    void run.write(calibration);
+  }
+
+  function retryReport(
+    calibration: DeviceCalibration,
+    writeId: string,
+    results: CalibrationWriteResults,
+  ) {
+    void run.retryReport(calibration, writeId, results);
   }
 
   function renderPhase() {
@@ -88,8 +110,8 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
             run={session.run}
             active={active.data ?? null}
             isDeciding={run.isDeciding}
-            onApprove={(runId) => void run.approve(runId)}
-            onReject={(runId) => void run.reject(runId)}
+            onApprove={approve}
+            onReject={reject}
           />
         );
       case "confirming":
@@ -99,19 +121,12 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
             sensor={target.sensor}
             reportedSerial={target.reportedSerial}
             isConnected={target.executor !== undefined}
-            onWrite={(calibration) => void run.write(calibration)}
+            onWrite={write}
             onNotNow={session.leftUnwritten}
           />
         );
       case "ended":
-        return (
-          <CalibrationSessionEnd
-            state={session}
-            onRetryReport={(calibration, writeId, results) =>
-              void run.retryReport(calibration, writeId, results)
-            }
-          />
-        );
+        return <CalibrationSessionEnd state={session} onRetryReport={retryReport} />;
     }
   }
 
@@ -119,7 +134,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
     <View className="bg-background flex-1" style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center justify-between px-2 pb-1">
         <TouchableOpacity
-          onPress={() => void close()}
+          onPress={close}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={t("run.close")}

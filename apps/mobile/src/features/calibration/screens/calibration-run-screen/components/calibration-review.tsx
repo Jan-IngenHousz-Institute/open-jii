@@ -33,6 +33,14 @@ export function CalibrationReview({
   const isTestRun = run.definitionVersionId === null;
   const canApprove = isApprovable(run) && !isDeciding;
 
+  function approve() {
+    onApprove(run.id);
+  }
+
+  function reject() {
+    onReject(run.id);
+  }
+
   function renderBlock([name, block]: [string, CalibrationBlock]) {
     return (
       <CalibrationBlockCard
@@ -62,14 +70,14 @@ export function CalibrationReview({
           <Button
             title={t("review.approve")}
             variant="primary"
-            onPress={() => onApprove(run.id)}
+            onPress={approve}
             isDisabled={!canApprove}
             isLoading={isDeciding}
           />
           <Button
             title={t("review.reject")}
             variant="outline"
-            onPress={() => onReject(run.id)}
+            onPress={reject}
             isDisabled={isDeciding}
           />
         </View>

@@ -33,6 +33,10 @@ export function CalibrationWriteConfirm({
   const unit = checkUnit(reportedSerial, sensor.serialNumber, sensor.deviceType);
   const canWrite = isConnected && mayWriteTo(unit);
 
+  function write() {
+    onWrite(calibration);
+  }
+
   function unitSentence(check: UnitCheck): string {
     switch (check.kind) {
       case "match":
@@ -65,7 +69,7 @@ export function CalibrationWriteConfirm({
         <Button
           title={t("confirm.write")}
           variant="primary"
-          onPress={() => onWrite(calibration)}
+          onPress={write}
           isDisabled={!canWrite}
         />
         <Button title={t("confirm.notNow")} variant="ghost" onPress={onNotNow} />

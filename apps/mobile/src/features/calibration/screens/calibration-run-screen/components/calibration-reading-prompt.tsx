@@ -26,6 +26,14 @@ export function CalibrationReadingPrompt({ request }: CalibrationReadingPromptPr
       ? t("prompt.confirmReading")
       : t("prompt.confirmReadingAt", { stimulus: cellText(stimulus) });
 
+  function keep() {
+    request.resolve(true);
+  }
+
+  function retake() {
+    request.resolve(false);
+  }
+
   function renderColumn([column, cell]: [string, SeriesCell | null]) {
     return (
       <View key={column} className="flex-row justify-between gap-3">
@@ -42,16 +50,8 @@ export function CalibrationReadingPrompt({ request }: CalibrationReadingPromptPr
       <Text className="text-on-surface text-[15px] font-bold">{title}</Text>
       <View className="gap-1">{Object.entries(reading.row).map(renderColumn)}</View>
       <View className="gap-2">
-        <Button
-          title={t("prompt.keepReading")}
-          variant="primary"
-          onPress={() => request.resolve(true)}
-        />
-        <Button
-          title={t("prompt.retakeReading")}
-          variant="ghost"
-          onPress={() => request.resolve(false)}
-        />
+        <Button title={t("prompt.keepReading")} variant="primary" onPress={keep} />
+        <Button title={t("prompt.retakeReading")} variant="ghost" onPress={retake} />
       </View>
     </Card>
   );

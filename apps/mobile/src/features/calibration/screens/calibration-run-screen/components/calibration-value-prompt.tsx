@@ -41,6 +41,10 @@ export function CalibrationValuePrompt({ request }: CalibrationValuePromptProps)
     if (parsed.success) request.resolve(parsed.data);
   }
 
+  function submit() {
+    void handleSubmit(record)();
+  }
+
   return (
     <Card className="gap-3">
       <Text className="text-on-surface text-[15px]">{request.prompt}</Text>
@@ -62,7 +66,7 @@ export function CalibrationValuePrompt({ request }: CalibrationValuePromptProps)
       <Button
         title={t("prompt.record")}
         variant="primary"
-        onPress={() => void handleSubmit(record)()}
+        onPress={submit}
         isDisabled={!canRecord}
       />
     </Card>
