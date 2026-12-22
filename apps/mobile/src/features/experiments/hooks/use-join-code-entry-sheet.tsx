@@ -1,5 +1,4 @@
-import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useState } from "react";
 import { JoinCodeEntrySheet } from "~/features/experiments/components/join-code-entry-sheet";
 
 /**
@@ -7,11 +6,10 @@ import { JoinCodeEntrySheet } from "~/features/experiments/components/join-code-
  * not, so the presentable pair crosses the boundary instead of the component.
  */
 export function useJoinCodeEntrySheet() {
-  const ref = useRef<BottomSheetModal>(null);
+  const [isOpen, setIsOpen] = useState(false);
 
-  const open = useCallback(() => {
-    ref.current?.present();
-  }, []);
+  const open = useCallback(() => setIsOpen(true), []);
+  const close = useCallback(() => setIsOpen(false), []);
 
-  return { open, sheet: <JoinCodeEntrySheet ref={ref} /> };
+  return { open, sheet: <JoinCodeEntrySheet visible={isOpen} onClose={close} /> };
 }

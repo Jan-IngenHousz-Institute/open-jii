@@ -1,7 +1,5 @@
-import { BottomSheetBackdrop, BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet";
-import React, { forwardRef, useCallback, useState } from "react";
+import React, { useState } from "react";
 import { View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   JOIN_MESSAGE_MAX_LENGTH,
   normalizeJoinMessage,
@@ -11,21 +9,23 @@ import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
 import { Input } from "~/shared/ui/Input";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
-import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Sheet } from "~/shared/ui/sheet";
 import { Text } from "~/shared/ui/text";
 
 interface ExperimentJoinRequestSheetProps {
+  visible: boolean;
+  onClose: () => void;
   experimentId: string;
   experimentName: string;
 }
 
-export const ExperimentJoinRequestSheet = forwardRef<
-  BottomSheetModal,
-  ExperimentJoinRequestSheetProps
->(function ExperimentJoinRequestSheet({ experimentId, experimentName }, ref) {
-  const themeColors = useThemeColors();
+export function ExperimentJoinRequestSheet({
+  visible,
+  onClose,
+  experimentId,
+  experimentName,
+}: ExperimentJoinRequestSheetProps) {
   const { t } = useTranslation(["common", "experiments"]);
-  const insets = useSafeAreaInsets();
   const [message, setMessage] = useState("");
   const { requestJoin, isPending } = useRequestJoinExperiment(experimentName);
   // Connectivity can drop after the CTA opened this sheet; an offlineFirst
@@ -33,95 +33,68 @@ export const ExperimentJoinRequestSheet = forwardRef<
   const { data: online } = useIsOnline();
   const isOffline = online === false;
 
-  const renderBackdrop = useCallback(
-    (props: React.ComponentProps<typeof BottomSheetBackdrop>) => (
-      <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} />
-    ),
-    [],
-  );
-
-  const dismiss = () => {
-    if (ref && typeof ref !== "function") ref.current?.dismiss();
-  };
-
   const send = () => {
     if (isOffline || isPending) return;
     requestJoin(
       { id: experimentId, message: normalizeJoinMessage(message) },
-      // No onError: the hook owns the toast, and a failure must leave the sheet
-      // open with the message intact so the user can retry.
+      // No onError: the hook owns the toast, and a failure must leave the
+      // sheet open with the message intact so the user can retry.
       {
         onSuccess: () => {
           setMessage("");
-          dismiss();
+          onClose();
         },
       },
     );
   };
 
   return (
-    <BottomSheetModal
-      ref={ref}
-      enableDynamicSizing
-      backdropComponent={renderBackdrop}
-      handleIndicatorStyle={{ backgroundColor: themeColors.mutedForeground }}
-      backgroundStyle={{ backgroundColor: themeColors.card }}
-      stackBehavior="push"
-      keyboardBehavior="interactive"
-      android_keyboardInputMode="adjustResize"
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={t("experiments:join.sheetTitle", { name: experimentName })}
+      description={t("experiments:join.sheetHint")}
     >
-      <BottomSheetView className="bg-card px-4" style={{ paddingBottom: insets.bottom + 16 }}>
-        <Text className="text-foreground text-[17px] font-bold">
-          {t("experiments:join.sheetTitle", { name: experimentName })}
+      <View>
+        <Input
+          asBottomSheet
+          value={message}
+          onChangeText={setMessage}
+          placeholder={t("experiments:join.messagePlaceholder")}
+          accessibilityLabel={t("experiments:join.sheetHint")}
+          multiline
+          numberOfLines={4}
+          maxLength={JOIN_MESSAGE_MAX_LENGTH}
+          editable={!isPending}
+          textAlignVertical="top"
+          containerStyle={{ marginBottom: 0 }}
+          style={{ minHeight: 88 }}
+        />
+        <Text className="text-muted-foreground mt-1 text-right text-[11px]">
+          {t("experiments:join.messageCounter", {
+            n: message.length,
+            max: JOIN_MESSAGE_MAX_LENGTH,
+          })}
         </Text>
-        <Text className="text-muted-foreground mt-1 text-[12.5px]">
-          {t("experiments:join.sheetHint")}
+      </View>
+
+      <Button
+        title={isPending ? t("experiments:join.sending") : t("experiments:join.send")}
+        onPress={send}
+        isLoading={isPending}
+        isDisabled={isPending || isOffline}
+      />
+      {isOffline ? (
+        <Text className="text-muted-foreground text-center text-[12px]">
+          {t("experiments:join.offlineHint")}
         </Text>
-
-        <View className="mt-3">
-          <Input
-            asBottomSheet
-            value={message}
-            onChangeText={setMessage}
-            placeholder={t("experiments:join.messagePlaceholder")}
-            accessibilityLabel={t("experiments:join.sheetHint")}
-            multiline
-            numberOfLines={4}
-            maxLength={JOIN_MESSAGE_MAX_LENGTH}
-            editable={!isPending}
-            textAlignVertical="top"
-            containerStyle={{ marginBottom: 0 }}
-            style={{ height: 88 }}
-          />
-          <Text className="text-muted-foreground mt-1 text-right text-[11px]">
-            {t("experiments:join.messageCounter", {
-              n: message.length,
-              max: JOIN_MESSAGE_MAX_LENGTH,
-            })}
-          </Text>
-        </View>
-
-        <View className="mt-4 gap-2">
-          <Button
-            title={isPending ? t("experiments:join.sending") : t("experiments:join.send")}
-            onPress={send}
-            isLoading={isPending}
-            isDisabled={isPending || isOffline}
-            size="lg"
-          />
-          {isOffline ? (
-            <Text className="text-muted-foreground text-center text-[12px]">
-              {t("experiments:join.offlineHint")}
-            </Text>
-          ) : null}
-          <Button
-            title={t("common:cancel")}
-            onPress={dismiss}
-            variant="light"
-            isDisabled={isPending}
-          />
-        </View>
-      </BottomSheetView>
-    </BottomSheetModal>
+      ) : null}
+      <Button
+        title={t("common:cancel")}
+        onPress={onClose}
+        variant="secondary"
+        isDisabled={isPending}
+      />
+    </Sheet>
   );
-});
+}

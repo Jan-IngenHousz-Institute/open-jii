@@ -1,22 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
-import { TouchableOpacity } from "react-native";
 import type { Mock } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OrganizationJoinCta } from "./organization-join-cta";
 
-/**
- * `fireEvent.press` still calls `onPress` on a disabled TouchableOpacity under
- * this harness, so a simulated press proves nothing about the disabled state.
- * Read the prop the Button actually hands to the touchable instead.
- */
-function onlyButtonIsDisabled(
-  queryAllByType: (type: typeof TouchableOpacity) => { props: { disabled?: boolean } }[],
-): boolean {
-  const touchables = queryAllByType(TouchableOpacity);
-  expect(touchables).toHaveLength(1);
-  return touchables[0]?.props.disabled === true;
+function onlyButtonIsDisabled(): boolean {
+  const { disabled } = screen.getByRole("button").props.accessibilityState as { disabled: boolean };
+  return disabled;
 }
 
 interface AlertButton {
@@ -55,10 +46,12 @@ vi.mock("~/features/organizations/hooks/use-cancel-my-join-request", () => ({
   }),
 }));
 vi.mock("~/features/organizations/components/join-request-sheet", () => ({
-  JoinRequestSheet: React.forwardRef<{ present: () => void }>(function JoinRequestSheet(_p, ref) {
-    React.useImperativeHandle(ref, () => ({ present: state.present }));
+  JoinRequestSheet: function JoinRequestSheet({ visible }: { visible: boolean }) {
+    React.useEffect(() => {
+      if (visible) state.present();
+    }, [visible]);
     return null;
-  }),
+  },
 }));
 vi.mock("~/shared/ui/AlertDialog", () => ({
   showAlert: (title: string, message: string, buttons: AlertButton[]) => {
@@ -66,6 +59,9 @@ vi.mock("~/shared/ui/AlertDialog", () => ({
     state.alertMessage = message;
     state.alertButtons = buttons;
   },
+}));
+vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
+  useThemeColors: () => ({ statusStaleForeground: "#92400e", primary: "#005e5e" }),
 }));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
@@ -120,33 +116,27 @@ describe("OrganizationJoinCta", () => {
     });
 
     it("leaves the button enabled while online", () => {
-      const { UNSAFE_queryAllByType } = render(
-        <OrganizationJoinCta {...BASE} membershipStatus="none" />,
-      );
+      render(<OrganizationJoinCta {...BASE} membershipStatus="none" />);
 
-      expect(onlyButtonIsDisabled(UNSAFE_queryAllByType)).toBe(false);
+      expect(onlyButtonIsDisabled()).toBe(false);
       expect(screen.queryByText("You're offline. Reconnect to send this.")).toBeNull();
     });
 
     it("disables the button and explains why when offline", () => {
       state.online = false;
 
-      const { UNSAFE_queryAllByType } = render(
-        <OrganizationJoinCta {...BASE} membershipStatus="none" />,
-      );
+      render(<OrganizationJoinCta {...BASE} membershipStatus="none" />);
 
-      expect(onlyButtonIsDisabled(UNSAFE_queryAllByType)).toBe(true);
+      expect(onlyButtonIsDisabled()).toBe(true);
       expect(screen.getByText("You're offline. Reconnect to send this.")).toBeTruthy();
     });
 
     it("stays enabled on the first render, before connectivity is known", () => {
       state.online = undefined;
 
-      const { UNSAFE_queryAllByType } = render(
-        <OrganizationJoinCta {...BASE} membershipStatus="none" />,
-      );
+      render(<OrganizationJoinCta {...BASE} membershipStatus="none" />);
 
-      expect(onlyButtonIsDisabled(UNSAFE_queryAllByType)).toBe(false);
+      expect(onlyButtonIsDisabled()).toBe(false);
       expect(screen.queryByText("You're offline. Reconnect to send this.")).toBeNull();
     });
   });
@@ -186,22 +176,18 @@ describe("OrganizationJoinCta", () => {
     it("disables cancel and explains why when offline", () => {
       state.online = false;
 
-      const { UNSAFE_queryAllByType } = render(
-        <OrganizationJoinCta {...BASE} membershipStatus="pending_request" />,
-      );
+      render(<OrganizationJoinCta {...BASE} membershipStatus="pending_request" />);
 
-      expect(onlyButtonIsDisabled(UNSAFE_queryAllByType)).toBe(true);
+      expect(onlyButtonIsDisabled()).toBe(true);
       expect(screen.getByText("You're offline. Reconnect to send this.")).toBeTruthy();
     });
 
     it("disables cancel while the withdrawal is in flight", () => {
       state.isCancelling = true;
 
-      const { UNSAFE_queryAllByType } = render(
-        <OrganizationJoinCta {...BASE} membershipStatus="pending_request" />,
-      );
+      render(<OrganizationJoinCta {...BASE} membershipStatus="pending_request" />);
 
-      expect(onlyButtonIsDisabled(UNSAFE_queryAllByType)).toBe(true);
+      expect(onlyButtonIsDisabled()).toBe(true);
     });
   });
 

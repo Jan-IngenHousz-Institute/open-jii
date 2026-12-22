@@ -1,14 +1,13 @@
-import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
-import React, { useLayoutEffect, useMemo, useRef } from "react";
+import React, { useLayoutEffect, useMemo } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
-import { JoinCodeEntrySheet } from "~/features/experiments/components/join-code-entry-sheet";
 import {
   FailureCard,
   ThrottledCard,
 } from "~/features/experiments/components/join-code-failure-card";
 import { JoinCodePreviewCard } from "~/features/experiments/components/join-code-preview-card";
 import { parseJoinCodeInput } from "~/features/experiments/domain/join-code";
+import { useJoinCodeEntrySheet } from "~/features/experiments/hooks/use-join-code-entry-sheet";
 import { useRedeemJoinCode } from "~/features/experiments/hooks/use-redeem-join-code";
 import { useResolveJoinCode } from "~/features/experiments/hooks/use-resolve-join-code";
 import { apiErrorCode, isApiStatus } from "~/features/experiments/utils/api-error";
@@ -21,7 +20,7 @@ export function JoinCodeScreen() {
   const navigation = useNavigation();
   const themeColors = useThemeColors();
   const { t } = useTranslation(["common", "experiments"]);
-  const entrySheetRef = useRef<BottomSheetModal>(null);
+  const entrySheet = useJoinCodeEntrySheet();
 
   const code = useMemo(() => parseJoinCodeInput(rawCode), [rawCode]);
   const { preview, isLoading, isPaused, error, errorUpdatedAt, refetch } = useResolveJoinCode(code);
@@ -43,7 +42,7 @@ export function JoinCodeScreen() {
         <FailureCard
           message={t("experiments:joinCode.notACode")}
           actionLabel={t("experiments:joinCode.enterDifferent")}
-          onAction={() => entrySheetRef.current?.present()}
+          onAction={entrySheet.open}
         />
       );
     }
@@ -57,7 +56,7 @@ export function JoinCodeScreen() {
               : "experiments:joinCode.notFound",
           )}
           actionLabel={t("experiments:joinCode.tryAnother")}
-          onAction={() => entrySheetRef.current?.present()}
+          onAction={entrySheet.open}
         />
       );
     }
@@ -67,7 +66,7 @@ export function JoinCodeScreen() {
         <FailureCard
           message={t("experiments:joinCode.archived")}
           actionLabel={t("experiments:joinCode.tryAnother")}
-          onAction={() => entrySheetRef.current?.present()}
+          onAction={entrySheet.open}
         />
       );
     }
@@ -115,7 +114,7 @@ export function JoinCodeScreen() {
   return (
     <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
       {body()}
-      <JoinCodeEntrySheet ref={entrySheetRef} />
+      {entrySheet.sheet}
     </ScrollView>
   );
 }
