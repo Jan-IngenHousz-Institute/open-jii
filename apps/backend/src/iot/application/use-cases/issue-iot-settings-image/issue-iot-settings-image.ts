@@ -1,4 +1,4 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 
 import { DEVICE_PROFILES } from "@repo/api/domains/iot/device-profile";
 import type { IotSettingsImage, IssueIotSettingsImageBody } from "@repo/api/domains/iot/iot.schema";
@@ -6,7 +6,8 @@ import type { IotSettingsImage, IssueIotSettingsImageBody } from "@repo/api/doma
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
 import type { IotDeviceDto } from "../../../core/models/iot-device.model";
-import type { CertificateResult } from "../../../core/ports/aws.port";
+import { AWS_PORT } from "../../../core/ports/aws.port";
+import type { AwsPort, CertificateResult } from "../../../core/ports/aws.port";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { AmbyteSettingsImage } from "../../services/ambyte-settings-image";
 import { IssueIotCredentialsUseCase } from "../issue-iot-credentials/issue-iot-credentials";
@@ -23,6 +24,8 @@ export class IssueIotSettingsImageUseCase {
   private readonly logger = new Logger(IssueIotSettingsImageUseCase.name);
 
   constructor(
+    @Inject(AWS_PORT)
+    private readonly awsPort: AwsPort,
     private readonly deviceRepository: IotDeviceRepository,
     private readonly issueCredentials: IssueIotCredentialsUseCase,
     private readonly rotateCredentials: RotateIotCredentialsUseCase,
@@ -65,6 +68,13 @@ export class IssueIotSettingsImageUseCase {
     const checkResult = await this.checkBeforeIssuing(device, experimentId, timezone, userId);
     if (checkResult.isFailure()) {
       return failure(checkResult.error);
+    }
+
+    // Looked up before issuing, so a failure here revokes nothing. The adapter keeps a resolved
+    // endpoint for the process, so onboarding's own lookup makes no second AWS call.
+    const endpointResult = await this.awsPort.getIotDataEndpoint();
+    if (endpointResult.isFailure()) {
+      return failure(endpointResult.error);
     }
 
     const credentialsResult = await this.issueOrRotate(device, userId);

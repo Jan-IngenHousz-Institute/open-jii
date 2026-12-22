@@ -1,7 +1,14 @@
 import type { MockInstance } from "vitest";
 
 import { AwsAdapter } from "../../../../common/modules/aws/aws.adapter";
-import { assertFailure, assertSuccess, success } from "../../../../common/utils/fp-utils";
+import { ErrorCodes } from "../../../../common/utils/error-codes";
+import {
+  AppError,
+  assertFailure,
+  assertSuccess,
+  failure,
+  success,
+} from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
 import { ExperimentDeviceRepository } from "../../../core/repositories/experiment-device.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
@@ -216,6 +223,23 @@ describe("IssueIotSettingsImageUseCase", () => {
       expectNothingIssued();
       expect(await certificateOf(device.id)).toBe(OLD_CERTIFICATE_ID);
     });
+  });
+
+  it("refuses before rotating when the broker endpoint cannot be looked up", async () => {
+    vi.spyOn(awsAdapter, "getIotDataEndpoint").mockResolvedValue(
+      failure(
+        AppError.internal("AWS IoT refused the call", ErrorCodes.AWS_IOT_DESCRIBE_ENDPOINT_FAILED),
+      ),
+    );
+    const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
+    const device = await createCertifiedAmbyte();
+
+    const result = await useCase.execute(device.id, body(experiment.id), userId);
+
+    assertFailure(result);
+    expect(result.error.code).toBe(ErrorCodes.AWS_IOT_DESCRIBE_ENDPOINT_FAILED);
+    expectNothingIssued();
+    expect(await certificateOf(device.id)).toBe(OLD_CERTIFICATE_ID);
   });
 
   it("refuses a zone the firmware's table lacks before anything is issued", async () => {
