@@ -1546,6 +1546,7 @@ export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): C
     reviewedBy: null,
     reviewedAt: null,
     finishedAt: "2026-09-01T10:00:05.000Z",
+    sittingId: null,
     createdAt: "2026-09-01T10:00:00.000Z",
     updatedAt: "2026-09-01T10:00:05.000Z",
     ...overrides,

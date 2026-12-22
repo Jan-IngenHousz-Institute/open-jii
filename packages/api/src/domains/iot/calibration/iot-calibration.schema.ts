@@ -409,6 +409,13 @@ export const zRecordedBenchInstrumentList = z
   .array(zRecordedBenchInstrument)
   .max(MAX_RIG_INSTRUMENTS);
 
+export const zSittingId = z
+  .string()
+  .guid()
+  .describe(
+    "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit.",
+  );
+
 export const zCalibrationRun = z.object({
   id: z.string().guid(),
   definitionId: z.string().guid(),
@@ -430,6 +437,8 @@ export const zCalibrationRun = z.object({
   reviewedBy: z.string().guid().nullable(),
   reviewedAt: z.string().datetime().nullable(),
   finishedAt: z.string().datetime().nullable(),
+  /** Null for a run on one device, outside a sitting. */
+  sittingId: zSittingId.nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -490,6 +499,7 @@ export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   reportedSerial: zReportedSerial.optional(),
   skippedSeries: zSkippedSeriesList.optional(),
   instruments: zRecordedBenchInstrumentList.optional(),
+  sittingId: zSittingId.optional(),
 });
 
 /**
