@@ -55,7 +55,10 @@ import type {
   CalibrationRunDetail,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { FlashAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import type {
+  CredentialsAction,
+  FlashAction,
+} from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type {
   IotDeviceGroupDetail,
   IotDeviceGroupListItem,
@@ -1563,6 +1566,28 @@ export function createFlashAction(overrides: Partial<FlashAction> = {}): FlashAc
     channel: "bench",
     performedBy: { id: crypto.randomUUID(), name: "Bea Bench" },
     written: { tag: "v1.4.0", version: "1.4.0" },
+    outcome: "succeeded",
+    failure: null,
+    startedAt: "2026-12-01T10:00:00.000Z",
+    finishedAt: "2026-12-01T10:02:30.000Z",
+    ...overrides,
+  };
+}
+
+export function createCredentialsAction(
+  overrides: Partial<CredentialsAction> = {},
+): CredentialsAction {
+  return {
+    id: crypto.randomUUID(),
+    deviceId: crypto.randomUUID(),
+    kind: "credentials",
+    channel: "bench",
+    performedBy: { id: crypto.randomUUID(), name: "Bea Bench" },
+    written: {
+      thingName: "ambyte_bench_1",
+      experimentId: crypto.randomUUID(),
+      certificateId: null,
+    },
     outcome: "succeeded",
     failure: null,
     startedAt: "2026-12-01T10:00:00.000Z",

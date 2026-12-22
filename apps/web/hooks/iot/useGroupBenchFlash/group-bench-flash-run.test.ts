@@ -1,3 +1,4 @@
+import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { createFirmwareRelease } from "@/test/factories";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 import { describe, expect, it, vi } from "vitest";
@@ -8,9 +9,11 @@ import { GroupBenchFlashRun } from "./group-bench-flash-run";
 import type {
   GroupFlashMember,
   GroupFlashRow,
+  GroupRunAction,
   MemberFlashReport,
   MemberFlashed,
   MemberFlasher,
+  MemberSettingsIssuer,
   UnitReturn,
 } from "./group-bench-flash-run";
 
@@ -94,9 +97,9 @@ function fakeFlasher(scripts: Record<string, Script>, events: string[]) {
       flashing += 1;
       mostAtOnce = Math.max(mostAtOnce, flashing);
       const { release } = write;
-      events.push(
-        `flash ${target.deviceId} ${"keeps" in release ? release.keeps : release.version}`,
-      );
+      const version = "keeps" in release ? release.keeps : release.version;
+      const image = "settings" in write ? ` with ${write.settings.held.thingName}` : "";
+      events.push(`flash ${target.deviceId} ${version}${image}`);
 
       const script = new Map(Object.entries(scripts)).get(target.deviceId);
       if (script === undefined) throw new Error(`no script for ${target.deviceId}`);
@@ -130,14 +133,18 @@ function fakeBench(events: string[], gone: Set<string>) {
   };
 }
 
-function runOver(members: GroupFlashMember[], scripts: Record<string, Script>) {
-  const events: string[] = [];
+function runOver(
+  members: GroupFlashMember[],
+  scripts: Record<string, Script>,
+  action: GroupRunAction = { kind: "flash" },
+  events: string[] = [],
+) {
   const gone = new Set<string>();
   const rows = new Map<string, GroupFlashRow[]>();
   const { flasher, mostAtOnce } = fakeFlasher(scripts, events);
 
   const run = new GroupBenchFlashRun({
-    action: { kind: "flash" },
+    action,
     members,
     flasher,
     bench: fakeBench(events, gone),
@@ -373,5 +380,210 @@ describe("GroupBenchFlashRun", () => {
     await run.run.run();
 
     expect(run.events).toEqual(["close unit-a1", "flash a1 v1.4.0", "reopen unit-a1"]);
+  });
+});
+
+function settingsFor(deviceId: string): SettingsWrite {
+  return {
+    held: {
+      thingName: `ambyte_${deviceId}`,
+      issuedWriteId: `write-${deviceId}`,
+      networkCount: 1,
+      image: { name: "settings", offset: 0x9000, data: new Uint8Array([1, 2, 3]) },
+    },
+    record: { start: () => Promise.resolve(), finish: () => Promise.resolve() },
+  };
+}
+
+/** Issues each member's image, or refuses the ones named, noting whether an image was held then. */
+function fakeIssuer(events: string[], refused: Set<string> = new Set()) {
+  const calls: string[] = [];
+  const holding: boolean[] = [];
+  const state: { run?: GroupBenchFlashRun } = {};
+
+  const issuer: MemberSettingsIssuer = {
+    issue(target, firmwareVersion) {
+      calls.push(target.deviceId);
+      holding.push(state.run?.holdsImage ?? false);
+      events.push(`issue ${target.deviceId} ${firmwareVersion}`);
+
+      if (refused.has(target.deviceId)) {
+        return Promise.resolve({
+          kind: "refused",
+          reason: { code: "EXPERIMENT_ARCHIVED", values: { experimentName: "Old trial" } },
+        });
+      }
+      return Promise.resolve({ kind: "issued", settings: settingsFor(target.deviceId) });
+    },
+  };
+
+  return { issuer, calls, holding, state };
+}
+
+function credentialsRunOver(
+  members: GroupFlashMember[],
+  scripts: Record<string, Script>,
+  refused?: Set<string>,
+) {
+  const events: string[] = [];
+  const issue = fakeIssuer(events, refused);
+  const run = runOver(members, scripts, { kind: "credentials", issuer: issue.issuer }, events);
+  issue.state.run = run.run;
+
+  return { ...run, issue };
+}
+
+function ambyte(deviceId: string, overrides: Partial<GroupFlashMember> = {}): GroupFlashMember {
+  return member(deviceId, "ambyte", overrides);
+}
+
+describe("GroupBenchFlashRun over Credentials", () => {
+  it("issues each member's image just before its flash, and holds none once its turn ends", async () => {
+    const holdsDuringFlash: boolean[] = [];
+    const flashes =
+      (port: SerialPort): Script =>
+      (report) => {
+        holdsDuringFlash.push(run.run.holdsImage);
+        return succeeds(port)(report);
+      };
+    const run = credentialsRunOver([ambyte("y1"), ambyte("y2"), ambyte("y3")], {
+      y1: flashes(fakePort()),
+      y2: fails,
+      y3: flashes(fakePort()),
+    });
+
+    await run.run.run();
+
+    expect(run.events).toEqual([
+      "issue y1 v1.4.0",
+      "close unit-y1",
+      "flash y1 v1.4.0 with ambyte_y1",
+      "reopen unit-y1 on port",
+      "issue y2 v1.4.0",
+      "close unit-y2",
+      "flash y2 v1.4.0 with ambyte_y2",
+      "reopen unit-y2 on port",
+      "issue y3 v1.4.0",
+      "close unit-y3",
+      "flash y3 v1.4.0 with ambyte_y3",
+      "reopen unit-y3 on port",
+    ]);
+    expect(holdsDuringFlash).toEqual([true, true]);
+    expect(run.issue.calls).toEqual(["y1", "y2", "y3"]);
+    expect(run.issue.holding).toEqual([false, false, false]);
+    expect(run.run.holdsImage).toBe(false);
+    expect(run.rows.get("y2")?.[0]).toEqual({
+      kind: "running",
+      stage: "issuing",
+      needsPerson: false,
+    });
+    expect(run.last("y2")).toMatchObject({ kind: "failed", step: "check_unit" });
+  });
+
+  it("writes the image to a member already on the picked release", async () => {
+    const run = credentialsRunOver(
+      [ambyte("y1", { release: { kind: "picked", release: V140 }, reported: "1.4.0" })],
+      { y1: succeeds(fakePort()) },
+    );
+
+    await run.run.run();
+
+    expect(run.events).toContain("flash y1 v1.4.0 with ambyte_y1");
+    expect(run.last("y1")).toEqual({ kind: "succeeded", version: "1.4.0" });
+  });
+
+  it("writes the image alone over the release a unit runs, and skips a unit that names none", async () => {
+    const run = credentialsRunOver(
+      [
+        ambyte("y1", { release: { kind: "running" }, reported: "1.3.0" }),
+        ambyte("y2", { release: { kind: "running" }, reported: undefined }),
+      ],
+      { y1: succeeds(fakePort()) },
+    );
+
+    await run.run.run();
+
+    expect(run.events).toEqual([
+      "issue y1 1.3.0",
+      "close unit-y1",
+      "flash y1 1.3.0 with ambyte_y1",
+      "reopen unit-y1 on port",
+    ]);
+    expect(run.issue.calls).toEqual(["y1"]);
+    expect(run.last("y2")).toEqual({
+      kind: "skipped",
+      reason: { code: "UNIT_NAMES_NO_FIRMWARE", values: {} },
+    });
+  });
+
+  it("fails a member the platform refuses at the issue step, touching no port, and goes on", async () => {
+    const run = credentialsRunOver(
+      [ambyte("y1"), ambyte("y2")],
+      { y2: succeeds(fakePort()) },
+      new Set(["y1"]),
+    );
+
+    await run.run.run();
+
+    expect(run.events).toEqual([
+      "issue y1 v1.4.0",
+      "issue y2 v1.4.0",
+      "close unit-y2",
+      "flash y2 v1.4.0 with ambyte_y2",
+      "reopen unit-y2 on port",
+    ]);
+    expect(run.last("y1")).toEqual({
+      kind: "failed",
+      step: "issue",
+      reason: { code: "EXPERIMENT_ARCHIVED", values: { experimentName: "Old trial" } },
+    });
+    expect(run.run.holdsImage).toBe(false);
+  });
+
+  it("issues nothing for a skipped member, nor for the ones left waiting on Stop after this device", async () => {
+    let finish: (() => void) | undefined;
+    const run = credentialsRunOver(
+      [ambyte("y1", { release: { kind: "none" } }), ambyte("y2"), ambyte("y3"), ambyte("y4")],
+      {
+        y2: (report) =>
+          new Promise((resolve) => {
+            finish = () => {
+              resolve(succeeds(fakePort())(report));
+            };
+          }),
+        y3: succeeds(fakePort()),
+        y4: succeeds(fakePort()),
+      },
+    );
+
+    const running = run.run.run();
+    await vi.waitFor(() => {
+      expect(finish).toBeDefined();
+    });
+    run.run.stopAfterCurrent();
+    finish?.();
+    await running;
+
+    expect(run.issue.calls).toEqual(["y2"]);
+    expect(run.last("y1")).toMatchObject({
+      kind: "skipped",
+      reason: { code: "NO_RELEASE_PICKED" },
+    });
+    expect(run.last("y2")).toEqual({ kind: "succeeded", version: "1.4.0" });
+    expect(run.rows.has("y3")).toBe(false);
+    expect(run.rows.has("y4")).toBe(false);
+    expect(run.run.holdsImage).toBe(false);
+  });
+
+  it("does not take the release a unit runs as a pick on Flash", async () => {
+    const run = runOver([ambyte("y1", { release: { kind: "running" } })], {});
+
+    await run.run.run();
+
+    expect(run.events).toEqual([]);
+    expect(run.last("y1")).toEqual({
+      kind: "skipped",
+      reason: { code: "NO_RELEASE_PICKED", values: { productName: "Ambyte" } },
+    });
   });
 });
