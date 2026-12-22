@@ -45,10 +45,13 @@ function executorOf(unit: IDeviceDriver): DeviceCommandExecutor {
   };
 }
 
-function renderCapture(executor: DeviceCommandExecutor | undefined) {
+function renderCapture(
+  executor: DeviceCommandExecutor | undefined,
+  procedure: CaptureProcedure = PROCEDURE,
+) {
   return renderHook(
     ({ current }: { current: DeviceCommandExecutor | undefined }) =>
-      useCalibrationCapture(PROCEDURE, DEVICE, current),
+      useCalibrationCapture(procedure, DEVICE, current),
     { initialProps: { current: executor } },
   );
 }
@@ -56,7 +59,7 @@ function renderCapture(executor: DeviceCommandExecutor | undefined) {
 type Rendered = ReturnType<typeof renderCapture>;
 
 function startCapture(view: Rendered): Promise<CaptureOutcome> {
-  let outcome: Promise<CaptureOutcome> = Promise.resolve({ kind: "disconnected" });
+  let outcome: Promise<CaptureOutcome> = Promise.resolve({ kind: "disconnected", partial: {} });
   act(() => {
     outcome = view.result.current.capture();
   });
@@ -102,8 +105,29 @@ describe("useCalibrationCapture", () => {
 
     act(() => view.result.current.stop());
 
-    await expect(outcome).resolves.toEqual({ kind: "stopped" });
+    await expect(outcome).resolves.toEqual({ kind: "stopped", partial: {} });
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("keeps what it read before a stop, as a check reports it", async () => {
+    const twoSteps: CaptureProcedure = {
+      ...PROCEDURE,
+      steps: [...PROCEDURE.steps, { kind: "operator", prompt: "Move to the light" }],
+    };
+    const view = renderCapture(executorOf(driver), twoSteps);
+    const outcome = startCapture(view);
+    const first = await promptFor(view);
+    act(() => first.resolve(true));
+    await waitFor(() =>
+      expect(view.result.current.operator.pending).toMatchObject({ prompt: "Move to the light" }),
+    );
+
+    act(() => view.result.current.stop());
+
+    await expect(outcome).resolves.toEqual({
+      kind: "stopped",
+      partial: { dark: [{ par_raw: 148.2 }] },
+    });
   });
 
   it("ends as disconnected when the sensor's connection goes away under the run", async () => {
@@ -113,7 +137,7 @@ describe("useCalibrationCapture", () => {
 
     view.rerender({ current: undefined });
 
-    await expect(outcome).resolves.toEqual({ kind: "disconnected" });
+    await expect(outcome).resolves.toEqual({ kind: "disconnected", partial: {} });
   });
 
   it("reads a failed read as a disconnect once the phone no longer lists the sensor", async () => {
@@ -125,7 +149,7 @@ describe("useCalibrationCapture", () => {
     const prompt = await promptFor(view);
     act(() => prompt.resolve(true));
 
-    await expect(outcome).resolves.toEqual({ kind: "disconnected" });
+    await expect(outcome).resolves.toEqual({ kind: "disconnected", partial: {} });
   });
 
   it("fails with the reason while the sensor is still connected", async () => {
@@ -144,7 +168,7 @@ describe("useCalibrationCapture", () => {
   it("starts nothing without a connection to the sensor", async () => {
     const view = renderCapture(undefined);
 
-    await expect(startCapture(view)).resolves.toEqual({ kind: "disconnected" });
+    await expect(startCapture(view)).resolves.toEqual({ kind: "disconnected", partial: {} });
     expect(view.result.current.operator.pending).toBeNull();
   });
 });

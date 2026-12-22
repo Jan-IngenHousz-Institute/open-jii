@@ -54,8 +54,15 @@ function endedWith(
 
 function renderEnd(state: CalibrationSessionState) {
   const onRetryReport = vi.fn();
-  render(<CalibrationSessionEnd state={state} onRetryReport={onRetryReport} />);
-  return { onRetryReport };
+  const onRetrySubmit = vi.fn();
+  render(
+    <CalibrationSessionEnd
+      state={state}
+      onRetryReport={onRetryReport}
+      onRetrySubmit={onRetrySubmit}
+    />,
+  );
+  return { onRetryReport, onRetrySubmit };
 }
 
 describe("CalibrationSessionEnd", () => {
@@ -95,7 +102,22 @@ describe("CalibrationSessionEnd", () => {
     expect(screen.getByText("end.unrecorded")).toBeTruthy();
     fireEvent.press(screen.getByText("end.retryReport"));
 
-    expect(onRetryReport).toHaveBeenCalledWith(CALIBRATION, "write-1", PARTLY);
+    expect(onRetryReport).toHaveBeenCalled();
+  });
+
+  it("offers to send kept readings again when recording the run failed", () => {
+    const { onRetrySubmit } = renderEnd(
+      endedWith(
+        { kind: "unsubmitted", refusal: { kind: "unreachable" } },
+        { readings: { payload: { dark: [{ par_raw: 0.4 }] }, skipped: [], preInfo: {} } },
+      ),
+    );
+
+    expect(screen.getByText("end.unsubmitted")).toBeTruthy();
+    expect(screen.getByText("refusal unreachable")).toBeTruthy();
+    fireEvent.press(screen.getByText("end.retrySubmit"));
+
+    expect(onRetrySubmit).toHaveBeenCalled();
   });
 
   it("offers no retry for a session that ended any other way", () => {

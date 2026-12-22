@@ -20,6 +20,7 @@ import {
   recorded,
   refused,
   rejected,
+  submitFailed,
   writeRecorded,
   writeStarted,
   writeUnrecorded,
@@ -70,6 +71,12 @@ const CALIBRATION: DeviceCalibration = {
 const VERIFIED = { verified: true, exchanges: [] };
 const NOT_VERIFIED = { verified: false, error: "read back 0.9", exchanges: [] };
 
+const READINGS = { payload: { dark: [{ par_raw: 0.4 }] }, skipped: [], preInfo: { fw: "1.4.0" } };
+
+function writeOf(results: CalibrationWriteResults) {
+  return { results, postInfo: undefined, verification: undefined };
+}
+
 function after(...steps: Partial<CalibrationSessionState>[]): CalibrationSessionState {
   return steps.reduce<CalibrationSessionState>((state, step) => ({ ...state, ...step }), {
     ...INITIAL_SESSION,
@@ -78,11 +85,11 @@ function after(...steps: Partial<CalibrationSessionState>[]): CalibrationSession
 
 function writtenWith(results: CalibrationWriteResults) {
   return after(
-    captured(),
+    captured(READINGS),
     recorded(RUN),
     approved(CALIBRATION),
     writeStarted("w"),
-    writeRecorded(results),
+    writeRecorded(writeOf(results)),
   );
 }
 
@@ -100,18 +107,20 @@ describe("a calibration session", () => {
 
     expect(state.end).toEqual({ kind: "cancelled" });
     expect(isSessionComplete(state)).toBe(false);
-    expect(isSessionComplete(after(captured(), recorded(RUN), cancelled()))).toBe(false);
+    expect(isSessionComplete(after(captured(READINGS), recorded(RUN), cancelled()))).toBe(false);
   });
 
   it("is never complete when the sensor was disconnected", () => {
     expect(isSessionComplete(after(captureEnded({ kind: "disconnected" })))).toBe(false);
     expect(
-      isSessionComplete(after(captured(), recorded(RUN), approved(CALIBRATION), disconnected())),
+      isSessionComplete(
+        after(captured(READINGS), recorded(RUN), approved(CALIBRATION), disconnected()),
+      ),
     ).toBe(false);
   });
 
   it("is never complete when the server refused it", () => {
-    const state = after(captured(), refused({ kind: "forbidden" }));
+    const state = after(captured(READINGS), refused({ kind: "forbidden" }));
 
     expect(state.end).toEqual({ kind: "refused", refusal: { kind: "forbidden" } });
     expect(isSessionComplete(state)).toBe(false);
@@ -130,17 +139,32 @@ describe("a calibration session", () => {
     expect(isSessionComplete(writtenWith({}))).toBe(false);
   });
 
-  it("is never complete when the write went unrecorded, and keeps what was written", () => {
+  it("is never complete when the write went unrecorded, and keeps all its report carries", () => {
     const results = { par: VERIFIED };
+    const postInfo = { fw: "1.4.0" };
+    const verification = { par_check: [{ par: 150 }] };
     const state = after(
       approved(CALIBRATION),
       writeStarted("w"),
-      writeUnrecorded(results, { kind: "unreachable" }),
+      writeUnrecorded({ results, postInfo, verification }, { kind: "unreachable" }),
     );
 
     expect(state.writeResults).toBe(results);
+    expect(state.postInfo).toBe(postInfo);
+    expect(state.verification).toBe(verification);
     expect(state.writeId).toBe("w");
     expect(isSessionComplete(state)).toBe(false);
+  });
+
+  it("keeps the readings when recording the run failed, so they can be sent again", () => {
+    const state = after(captured(READINGS), submitFailed({ kind: "unreachable" }));
+
+    expect(state.end).toEqual({ kind: "unsubmitted", refusal: { kind: "unreachable" } });
+    expect(state.readings).toBe(READINGS);
+    expect(isSessionComplete(state)).toBe(false);
+    expect(
+      after(captured(READINGS), submitFailed({ kind: "unreachable" }), captured(READINGS)),
+    ).toMatchObject({ phase: "recording", end: null, readings: READINGS });
   });
 
   it("is not complete while the check runs after the write", () => {

@@ -2,6 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { v4 as uuidv4 } from "uuid";
 import { calibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
 import type { CalibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
+import type {
+  CapturedReadings,
+  WriteOutcome,
+} from "~/features/calibration/domain/calibration-session";
 import { writeReportOf } from "~/features/calibration/domain/write-report";
 import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
 import type { RegisterableSensor } from "~/features/connection/domain/sensor-registration";
@@ -41,10 +45,9 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function readingsOf(outcome: CaptureOutcome): CalibrationRunPayload | undefined {
-  return outcome.kind === "captured" && Object.keys(outcome.payload).length > 0
-    ? outcome.payload
-    : undefined;
+/** Whatever a check read, whether it finished or was cut short. */
+function readingsOf(outcome: CaptureOutcome): CalibrationRunPayload {
+  return outcome.kind === "captured" ? outcome.payload : outcome.partial;
 }
 
 async function isStillConnected(device: Device): Promise<boolean> {
@@ -97,30 +100,42 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
 
   async function start() {
     session.start();
+    const preInfo = { ...identity?.raw };
     const outcome = await capture.capture();
     if (outcome.kind !== "captured") {
       session.captureEnded(outcome);
       return;
     }
 
-    session.captured();
+    await submit({ payload: outcome.payload, skipped: outcome.skipped, preInfo });
+  }
+
+  /** The readings are kept whichever way this goes, so a failed upload never costs a rerun. */
+  async function submit(readings: CapturedReadings) {
+    session.captured(readings);
     try {
       const run = await createRun.mutateAsync({
         deviceId: sensor.id,
         definitionId,
         definitionVersion: version.version,
-        payload: outcome.payload,
-        skippedSeries: outcome.skipped.length > 0 ? outcome.skipped : undefined,
+        payload: readings.payload,
+        skippedSeries: readings.skipped.length > 0 ? readings.skipped : undefined,
         firmwareVersion,
         reportedSerial,
-        preInfo: { ...identity?.raw },
+        preInfo: readings.preInfo,
       });
       session.recorded(run);
     } catch (error) {
-      session.refused(calibrationRefusal(error));
+      session.submitFailed(calibrationRefusal(error));
     } finally {
       void invalidateHistory();
     }
+  }
+
+  async function retrySubmit() {
+    const { readings } = useCalibrationSessionStore.getState();
+    if (readings === null) return;
+    await submit(readings);
   }
 
   async function approve(runId: string) {
@@ -151,9 +166,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
   async function report(
     calibration: DeviceCalibration,
     writeId: string,
-    results: CalibrationWriteResults,
-    postInfo: Record<string, unknown> | undefined,
-    verification?: CalibrationRunPayload,
+    { results, postInfo, verification }: WriteOutcome,
   ): Promise<CalibrationRefusal | null> {
     try {
       await reportWrite.mutateAsync({
@@ -170,6 +183,19 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     } finally {
       void invalidateHistory();
     }
+  }
+
+  /** The procedure's check once something reached the unit; a stop keeps what it read. */
+  async function check(
+    results: CalibrationWriteResults,
+  ): Promise<CalibrationRunPayload | undefined> {
+    const hasCheck = (version.captureProcedure.verify?.length ?? 0) > 0;
+    const wroteSomething = Object.values(results).some((result) => result.verified);
+    if (!hasCheck || !wroteSomething) return undefined;
+
+    session.checking(results);
+    const readings = readingsOf(await capture.verify());
+    return Object.keys(readings).length > 0 ? readings : undefined;
   }
 
   async function write(calibration: DeviceCalibration) {
@@ -195,36 +221,47 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
       return;
     }
 
+    // Read before the check starts: a check is operator-paced and the phone may not outlive it.
     const postInfo = await readPostWriteInfo(driver);
-    const refusal = await report(calibration, writeId, results, postInfo);
-    if (refusal !== null) {
-      session.writeUnrecorded(results, refusal);
+    const refusal = await report(calibration, writeId, {
+      results,
+      postInfo,
+      verification: undefined,
+    });
+
+    // Closed while writing: the write is on record, and nobody is left to answer a check.
+    const hasLeft = useCalibrationSessionStore.getState().phase === "ended";
+    if (hasLeft) return;
+
+    const verification = await check(results);
+    const outcome: WriteOutcome = { results, postInfo, verification };
+    // A check the server did not take stays open to record again, as a failed first report does.
+    const standingRefusal =
+      refusal ?? (verification === undefined ? null : await report(calibration, writeId, outcome));
+    if (standingRefusal !== null) {
+      session.writeUnrecorded(outcome, standingRefusal);
       return;
     }
 
-    // A check is operator-paced and the phone may not outlive it, so the write is recorded first.
-    const hasCheck = (version.captureProcedure.verify?.length ?? 0) > 0;
-    const wroteSomething = Object.values(results).some((result) => result.verified);
-    if (hasCheck && wroteSomething) {
-      session.checking(results);
-      const checked = readingsOf(await capture.verify());
-      if (checked !== undefined) {
-        await report(calibration, writeId, results, postInfo, checked);
-      }
-    }
-    session.writeRecorded(results);
+    session.writeRecorded(outcome);
   }
 
-  async function retryReport(
-    calibration: DeviceCalibration,
-    writeId: string,
-    results: CalibrationWriteResults,
-  ) {
-    const refusal = await report(calibration, writeId, results, undefined);
+  /** Records the same write again, with what the unit reported after it and what its check read. */
+  async function retryReport() {
+    const { calibration, writeId, writeResults, postInfo, verification } =
+      useCalibrationSessionStore.getState();
+    if (calibration === null || writeId === null || writeResults === null) return;
+
+    const outcome: WriteOutcome = {
+      results: writeResults,
+      postInfo: postInfo ?? undefined,
+      verification: verification ?? undefined,
+    };
+    const refusal = await report(calibration, writeId, outcome);
     if (refusal === null) {
-      session.writeRecorded(results);
+      session.writeRecorded(outcome);
     } else {
-      session.writeUnrecorded(results, refusal);
+      session.writeUnrecorded(outcome, refusal);
     }
   }
 
@@ -240,6 +277,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     session,
     capture,
     start,
+    retrySubmit,
     approve,
     reject,
     write,

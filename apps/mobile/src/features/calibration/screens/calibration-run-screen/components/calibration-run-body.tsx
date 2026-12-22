@@ -13,7 +13,6 @@ import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
 import type { DeviceCalibration } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { CalibrationWriteResults } from "@repo/iot";
 
 import { CalibrationCloseButton } from "./calibration-close-button";
 import { CalibrationProgress } from "./calibration-progress";
@@ -74,12 +73,12 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
     void run.write(calibration);
   }
 
-  function retryReport(
-    calibration: DeviceCalibration,
-    writeId: string,
-    results: CalibrationWriteResults,
-  ) {
-    void run.retryReport(calibration, writeId, results);
+  function retryReport() {
+    void run.retryReport();
+  }
+
+  function retrySubmit() {
+    void run.retrySubmit();
   }
 
   function renderPhase() {
@@ -129,7 +128,13 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
           />
         );
       case "ended":
-        return <CalibrationSessionEnd state={session} onRetryReport={retryReport} />;
+        return (
+          <CalibrationSessionEnd
+            state={session}
+            onRetryReport={retryReport}
+            onRetrySubmit={retrySubmit}
+          />
+        );
     }
   }
 

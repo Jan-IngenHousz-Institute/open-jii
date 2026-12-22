@@ -20,9 +20,10 @@ import {
 
 import { useCalibrationOperator } from "./use-calibration-operator";
 
+/** A failure keeps what was read before it, which a check still reports. */
 export type CaptureOutcome =
   | { kind: "captured"; payload: CalibrationRunPayload; skipped: SkippedSeriesList }
-  | CaptureFailure;
+  | (CaptureFailure & { partial: CalibrationRunPayload });
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -72,7 +73,7 @@ export function useCalibrationCapture(
         return inFlightRef.current;
       }
       if (procedure === undefined || executor === undefined) {
-        return Promise.resolve({ kind: "disconnected" });
+        return Promise.resolve({ kind: "disconnected", partial: {} });
       }
 
       const controller = new AbortController();
@@ -101,15 +102,17 @@ export function useCalibrationCapture(
             skipped: result.skipped,
           };
         } catch (caught) {
+          const partial =
+            caught instanceof ProcedureAborted ? toRunPayload(caught.partial.payload) : {};
           if (lostRef.current || !(await isStillConnected(device))) {
-            return { kind: "disconnected" };
+            return { kind: "disconnected", partial };
           }
           // A stop declines the prompt the interpreter waited on, whatever it unwinds with.
           if (controller.signal.aborted) {
-            return { kind: "stopped" };
+            return { kind: "stopped", partial };
           }
           const reason = caught instanceof ProcedureAborted ? caught.reason : caught;
-          return { kind: "failed", message: messageOf(reason) };
+          return { kind: "failed", message: messageOf(reason), partial };
         } finally {
           // A setpoint left driven after an aborted run is what the sensor must never keep.
           await setpoint?.rest().catch(() => undefined);

@@ -144,6 +144,22 @@ const CALIBRATION: DeviceCalibration = {
 };
 
 const PAYLOAD = { dark: [{ par_raw: 148.2 }] };
+const CHECKED = { check: [{ par: 150 }] };
+
+const WITH_CHECK: CalibrationDefinitionVersion = {
+  ...VERSION,
+  captureProcedure: {
+    ...VERSION.captureProcedure,
+    verify: [
+      {
+        kind: "read",
+        series: "check",
+        read: [{ instrument: "dut", command: "get_par", as: "par" }],
+      },
+    ],
+  },
+};
+
 const VERIFIED = { verified: true, exchanges: [] };
 const NOT_VERIFIED = { verified: false, error: "read back 0.9", exchanges: [] };
 
@@ -237,7 +253,7 @@ describe("useCalibrationRun", () => {
   });
 
   it("ends a stopped capture as cancelled and records nothing", async () => {
-    mocks.capture.mockResolvedValue({ kind: "stopped" });
+    mocks.capture.mockResolvedValue({ kind: "stopped", partial: {} });
     const view = renderRun();
 
     await act(() => view.result.current.start());
@@ -256,7 +272,7 @@ describe("useCalibrationRun", () => {
     await act(() => view.result.current.start());
 
     expect(sessionNow().end).toEqual({
-      kind: "refused",
+      kind: "unsubmitted",
       refusal: {
         kind: "reason",
         reason: {
@@ -266,6 +282,22 @@ describe("useCalibrationRun", () => {
       },
     });
     expect(isSessionComplete(sessionNow())).toBe(false);
+  });
+
+  it("keeps the readings when recording the run fails, and sends the same ones again", async () => {
+    mocks.createRun.mockRejectedValueOnce(new TypeError("Network request failed"));
+    const view = renderRun();
+    await act(() => view.result.current.start());
+    expect(sessionNow().end).toEqual({ kind: "unsubmitted", refusal: { kind: "unreachable" } });
+
+    await act(() => view.result.current.retrySubmit());
+
+    expect(mocks.capture).toHaveBeenCalledTimes(1);
+    expect(mocks.createRun).toHaveBeenCalledTimes(2);
+    expect(mocks.createRun).toHaveBeenLastCalledWith(
+      expect.objectContaining({ payload: PAYLOAD, preInfo: { fw: "1.4.0" } }),
+    );
+    expect(sessionNow()).toMatchObject({ phase: "reviewing", run: RUN, end: null });
   });
 
   it("asks for the write confirmation once the run is approved", async () => {
@@ -337,11 +369,68 @@ describe("useCalibrationRun", () => {
     expect(isSessionComplete(sessionNow())).toBe(false);
 
     const writeId = sessionNow().writeId;
-    await act(() => view.result.current.retryReport(CALIBRATION, writeId ?? "", { par: VERIFIED }));
+    await act(() => view.result.current.retryReport());
 
     expect(mocks.writeBlocks).toHaveBeenCalledTimes(1);
-    expect(mocks.reportWrite).toHaveBeenLastCalledWith(expect.objectContaining({ writeId }));
+    expect(mocks.reportWrite).toHaveBeenLastCalledWith(
+      expect.objectContaining({ writeId, postInfo: { fw: "1.4.0" } }),
+    );
     expect(sessionNow().end).toEqual({ kind: "written" });
+  });
+
+  it("checks the sensor even when the first report failed, and the retry carries the check and the state after the write", async () => {
+    mocks.writeBlocks.mockResolvedValue({ par: VERIFIED });
+    mocks.reportWrite.mockRejectedValueOnce(new TypeError("Network request failed"));
+    mocks.verify.mockResolvedValue({ kind: "captured", payload: CHECKED, skipped: [] });
+    const view = renderRun(targetWith({ version: WITH_CHECK }));
+    await approvedSession(view);
+
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.verify).toHaveBeenCalledTimes(1);
+    expect(sessionNow().end).toEqual({ kind: "unrecorded", refusal: { kind: "unreachable" } });
+
+    await act(() => view.result.current.retryReport());
+
+    expect(mocks.reportWrite).toHaveBeenCalledTimes(2);
+    expect(mocks.reportWrite).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        writeId: sessionNow().writeId,
+        postInfo: { fw: "1.4.0" },
+        verification: CHECKED,
+      }),
+    );
+    expect(sessionNow().end).toEqual({ kind: "written" });
+  });
+
+  it("reports what a stopped check read, and the write stands", async () => {
+    mocks.writeBlocks.mockResolvedValue({ par: VERIFIED });
+    mocks.verify.mockResolvedValue({ kind: "stopped", partial: CHECKED });
+    const view = renderRun(targetWith({ version: WITH_CHECK }));
+    await approvedSession(view);
+
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.reportWrite).toHaveBeenLastCalledWith(
+      expect.objectContaining({ verification: CHECKED }),
+    );
+    expect(sessionNow().end).toEqual({ kind: "written" });
+  });
+
+  it("starts no check once the screen was closed during the write, and leaves the write on record", async () => {
+    mocks.writeBlocks.mockResolvedValue({ par: VERIFIED });
+    mocks.reportWrite.mockImplementation(() => {
+      useCalibrationSessionStore.getState().cancelled();
+      return Promise.resolve(CALIBRATION);
+    });
+    const view = renderRun(targetWith({ version: WITH_CHECK }));
+    await approvedSession(view);
+
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.reportWrite).toHaveBeenCalledTimes(1);
+    expect(mocks.verify).not.toHaveBeenCalled();
+    expect(sessionNow().end).toEqual({ kind: "cancelled" });
   });
 
   it("ends as disconnected when the sensor goes away during the write", async () => {
@@ -357,33 +446,37 @@ describe("useCalibrationRun", () => {
   });
 
   it("reads the sensor again after a recorded write when the procedure has a check", async () => {
-    const withCheck: CalibrationDefinitionVersion = {
-      ...VERSION,
-      captureProcedure: {
-        ...VERSION.captureProcedure,
-        verify: [
-          {
-            kind: "read",
-            series: "check",
-            read: [{ instrument: "dut", command: "get_par", as: "par" }],
-          },
-        ],
-      },
-    };
     mocks.writeBlocks.mockResolvedValue({ par: VERIFIED });
-    mocks.verify.mockResolvedValue({
-      kind: "captured",
-      payload: { check: [{ par: 150 }] },
-      skipped: [],
-    });
-    const view = renderRun(targetWith({ version: withCheck }));
+    mocks.verify.mockResolvedValue({ kind: "captured", payload: CHECKED, skipped: [] });
+    const view = renderRun(targetWith({ version: WITH_CHECK }));
     await approvedSession(view);
 
     await act(() => view.result.current.write(CALIBRATION));
 
     expect(mocks.reportWrite).toHaveBeenCalledTimes(2);
     expect(mocks.reportWrite).toHaveBeenLastCalledWith(
-      expect.objectContaining({ verification: { check: [{ par: 150 }] } }),
+      expect.objectContaining({ verification: CHECKED }),
+    );
+    expect(sessionNow().end).toEqual({ kind: "written" });
+  });
+
+  it("keeps a check the server did not take open to record again", async () => {
+    mocks.writeBlocks.mockResolvedValue({ par: VERIFIED });
+    mocks.reportWrite
+      .mockResolvedValueOnce(CALIBRATION)
+      .mockRejectedValueOnce(new TypeError("Network request failed"));
+    mocks.verify.mockResolvedValue({ kind: "captured", payload: CHECKED, skipped: [] });
+    const view = renderRun(targetWith({ version: WITH_CHECK }));
+    await approvedSession(view);
+
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(sessionNow().end).toEqual({ kind: "unrecorded", refusal: { kind: "unreachable" } });
+
+    await act(() => view.result.current.retryReport());
+
+    expect(mocks.reportWrite).toHaveBeenLastCalledWith(
+      expect.objectContaining({ verification: CHECKED }),
     );
     expect(sessionNow().end).toEqual({ kind: "written" });
   });

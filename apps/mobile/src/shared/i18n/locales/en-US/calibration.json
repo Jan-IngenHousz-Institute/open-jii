@@ -86,6 +86,8 @@
     "disconnected": "The sensor was disconnected, so the run stopped. Reconnect it and run again.",
     "failed": "The run stopped before it completed: {{message}}",
     "refused": "The run could not go on.",
+    "unsubmitted": "The readings are kept, but openJII did not record the run.",
+    "retrySubmit": "Send the readings again",
     "blockVerified": "{{block}}: written and verified",
     "blockNotVerified": "{{block}}: not verified"
   },

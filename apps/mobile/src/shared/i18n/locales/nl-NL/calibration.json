@@ -86,6 +86,8 @@
     "disconnected": "De verbinding met de sensor is verbroken, dus de run is gestopt. Verbind hem opnieuw en voer hem nog eens uit.",
     "failed": "De run stopte voordat hij klaar was: {{message}}",
     "refused": "De run kon niet verder.",
+    "unsubmitted": "De metingen zijn bewaard, maar openJII heeft de run niet vastgelegd.",
+    "retrySubmit": "De metingen opnieuw versturen",
     "blockVerified": "{{block}}: geschreven en geverifieerd",
     "blockNotVerified": "{{block}}: niet geverifieerd"
   },

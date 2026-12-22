@@ -12,6 +12,7 @@ import {
   refused,
   rejected,
   startSession,
+  submitFailed,
   writeRecorded,
   writeStarted,
   writeUnrecorded,
@@ -19,6 +20,8 @@ import {
 import type {
   CalibrationSessionState,
   CaptureFailure,
+  CapturedReadings,
+  WriteOutcome,
 } from "~/features/calibration/domain/calibration-session";
 
 import type {
@@ -29,10 +32,11 @@ import type { CalibrationWriteResults } from "@repo/iot";
 
 interface CalibrationSessionActions {
   start: () => void;
-  captured: () => void;
+  captured: (readings: CapturedReadings) => void;
   captureEnded: (failure: CaptureFailure) => void;
   recorded: (run: CalibrationRun) => void;
   refused: (refusal: CalibrationRefusal) => void;
+  submitFailed: (refusal: CalibrationRefusal) => void;
   approved: (calibration: DeviceCalibration) => void;
   rejected: () => void;
   cancelled: () => void;
@@ -40,8 +44,8 @@ interface CalibrationSessionActions {
   leftUnwritten: () => void;
   writeStarted: (writeId: string) => void;
   checking: (results: CalibrationWriteResults) => void;
-  writeRecorded: (results: CalibrationWriteResults) => void;
-  writeUnrecorded: (results: CalibrationWriteResults, refusal: CalibrationRefusal) => void;
+  writeRecorded: (outcome: WriteOutcome) => void;
+  writeUnrecorded: (outcome: WriteOutcome, refusal: CalibrationRefusal) => void;
 }
 
 /** Not persisted: a run the phone was killed in stays on the server as it was left. */
@@ -50,10 +54,11 @@ export const useCalibrationSessionStore = create<
 >((set) => ({
   ...startSession(),
   start: () => set(startSession()),
-  captured: () => set(captured()),
+  captured: (readings) => set(captured(readings)),
   captureEnded: (failure) => set(captureEnded(failure)),
   recorded: (run) => set(recorded(run)),
   refused: (refusal) => set(refused(refusal)),
+  submitFailed: (refusal) => set(submitFailed(refusal)),
   approved: (calibration) => set(approved(calibration)),
   rejected: () => set(rejected()),
   cancelled: () => set(cancelled()),
@@ -61,6 +66,6 @@ export const useCalibrationSessionStore = create<
   leftUnwritten: () => set(leftUnwritten()),
   writeStarted: (writeId) => set(writeStarted(writeId)),
   checking: (results) => set(checking(results)),
-  writeRecorded: (results) => set(writeRecorded(results)),
-  writeUnrecorded: (results, refusal) => set(writeUnrecorded(results, refusal)),
+  writeRecorded: (outcome) => set(writeRecorded(outcome)),
+  writeUnrecorded: (outcome, refusal) => set(writeUnrecorded(outcome, refusal)),
 }));

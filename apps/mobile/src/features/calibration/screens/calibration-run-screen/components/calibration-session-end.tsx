@@ -9,27 +9,30 @@ import { useRefusalSentence } from "~/features/calibration/hooks/use-refusal-sen
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
 import { Card } from "~/shared/ui/Card";
+import { cn } from "~/shared/ui/cn";
 
-import type { DeviceCalibration } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { CalibrationWriteResults, CoefficientWriteResult } from "@repo/iot";
+import type { CoefficientWriteResult } from "@repo/iot";
 
 interface CalibrationSessionEndProps {
   state: CalibrationSessionState;
-  onRetryReport: (
-    calibration: DeviceCalibration,
-    writeId: string,
-    results: CalibrationWriteResults,
-  ) => void;
+  /** Records the same write again; the session holds everything its report carries. */
+  onRetryReport: () => void;
+  /** Sends the kept readings again, so a failed upload never costs a rerun. */
+  onRetrySubmit: () => void;
 }
 
 /** How the session ended; only a run written in full and on record reads as done. */
-export function CalibrationSessionEnd({ state, onRetryReport }: CalibrationSessionEndProps) {
+export function CalibrationSessionEnd({
+  state,
+  onRetryReport,
+  onRetrySubmit,
+}: CalibrationSessionEndProps) {
   const { t } = useTranslation("calibration");
   const refusalSentence = useRefusalSentence();
-  const { end, calibration, writeId, writeResults } = state;
+  const { end, writeResults } = state;
   const isComplete = isSessionComplete(state);
-  const canRetryReport =
-    end?.kind === "unrecorded" && calibration !== null && writeId !== null && writeResults !== null;
+  const canRetryReport = end?.kind === "unrecorded";
+  const canRetrySubmit = end?.kind === "unsubmitted" && state.readings !== null;
 
   function endSentences(ending: SessionEnd): string[] {
     switch (ending.kind) {
@@ -37,6 +40,8 @@ export function CalibrationSessionEnd({ state, onRetryReport }: CalibrationSessi
         return [t("end.failed", { message: ending.message })];
       case "refused":
         return [t("end.refused"), refusalSentence(ending.refusal)];
+      case "unsubmitted":
+        return [t("end.unsubmitted"), refusalSentence(ending.refusal)];
       case "unrecorded":
         return [t("end.unrecorded"), refusalSentence(ending.refusal)];
       default:
@@ -44,16 +49,11 @@ export function CalibrationSessionEnd({ state, onRetryReport }: CalibrationSessi
     }
   }
 
-  function retryReport() {
-    if (calibration === null || writeId === null || writeResults === null) return;
-    onRetryReport(calibration, writeId, writeResults);
-  }
-
   function renderSentence(sentence: string) {
     return (
       <Text
         key={sentence}
-        className={isComplete ? "text-on-surface text-[14px]" : "text-error text-[14px]"}
+        className={cn("text-[14px]", isComplete ? "text-on-surface" : "text-error")}
       >
         {sentence}
       </Text>
@@ -76,7 +76,10 @@ export function CalibrationSessionEnd({ state, onRetryReport }: CalibrationSessi
         <View className="gap-1">{Object.entries(writeResults).map(renderBlock)}</View>
       )}
       {canRetryReport ? (
-        <Button title={t("end.retryReport")} variant="primary" onPress={retryReport} />
+        <Button title={t("end.retryReport")} variant="primary" onPress={onRetryReport} />
+      ) : null}
+      {canRetrySubmit ? (
+        <Button title={t("end.retrySubmit")} variant="primary" onPress={onRetrySubmit} />
       ) : null}
     </Card>
   );
