@@ -49,8 +49,9 @@ function endOf(result: BenchFlashResult, version: string): MemberFlashEnd {
 }
 
 /**
- * Part 2's bench flash for one member of a group, on the port the group's connection held. A
- * mock unit walks the same stages and records nothing, so the tab can be tried without a board.
+ * The Firmware tab's bench flash for one member of a group, on the port the group's connection
+ * held. A mock unit walks the same stages and records nothing, so the tab can be tried without a
+ * board.
  */
 export class BenchMemberFlasher implements MemberFlasher {
   private restart: SerialUnitRestart | null = null;

@@ -18,8 +18,8 @@ export type FlashEligibility =
   | { kind: "ineligible"; reason: FlashIneligibility };
 
 /**
- * Whether Flash applies to a member, by the ticket's table: the families JII publishes firmware
- * for, once each is switched on for a bench flash, and only for someone who may flash the device.
+ * Whether Flash applies to a member: the families JII publishes firmware for, once each is
+ * switched on for a bench flash, and only for someone who may flash the device.
  * `capabilities` is undefined until the device has been read.
  */
 export function flashEligibility(
