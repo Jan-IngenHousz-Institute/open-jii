@@ -9,10 +9,10 @@ export default function NotFoundScreen() {
     <>
       <Stack.Screen options={{ title: "Oops!" }} />
       <View className="bg-background flex-1 items-center justify-center p-5">
-        <Text className="text-foreground text-xl font-bold">{t("notFoundTitle")}</Text>
+        <Text className="text-foreground text-xl font-semibold">{t("notFoundTitle")}</Text>
 
         <Link href="/" className="mt-4 py-4">
-          <Text className="text-status-published-foreground text-sm">{t("notFoundCta")}</Text>
+          <Text className="text-primary text-sm">{t("notFoundCta")}</Text>
         </Link>
       </View>
     </>
