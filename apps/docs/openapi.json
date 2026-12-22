@@ -35393,6 +35393,7 @@
                                 "DEVICE_HAS_CALIBRATION_RUNS",
                                 "SERIAL_IN_OTHER_ORGANIZATION",
                                 "SERIAL_ALREADY_REGISTERED",
+                                "DEVICE_NOT_MANAGED",
                                 "NO_FIRMWARE_FOR_FAMILY",
                                 "FLASH_ALREADY_FINISHED",
                                 "RELEASE_DOWNLOAD_FAILED",
@@ -35404,7 +35405,12 @@
                                 "FLASH_WRITE_FAILED",
                                 "FLASH_VERIFY_MISMATCH",
                                 "RESTART_TIMEOUT",
-                                "RESTART_VERSION_MISMATCH"
+                                "RESTART_VERSION_MISMATCH",
+                                "ALREADY_ON_RELEASE",
+                                "RELEASE_OLDER_THAN_UNIT",
+                                "NO_RELEASE_PICKED",
+                                "FLASH_NOT_RECORDED",
+                                "FLASH_RESULT_NOT_RECORDED"
                               ]
                             },
                             "values": {
@@ -35555,6 +35561,7 @@
                           "DEVICE_HAS_CALIBRATION_RUNS",
                           "SERIAL_IN_OTHER_ORGANIZATION",
                           "SERIAL_ALREADY_REGISTERED",
+                          "DEVICE_NOT_MANAGED",
                           "NO_FIRMWARE_FOR_FAMILY",
                           "FLASH_ALREADY_FINISHED",
                           "RELEASE_DOWNLOAD_FAILED",
@@ -35566,7 +35573,12 @@
                           "FLASH_WRITE_FAILED",
                           "FLASH_VERIFY_MISMATCH",
                           "RESTART_TIMEOUT",
-                          "RESTART_VERSION_MISMATCH"
+                          "RESTART_VERSION_MISMATCH",
+                          "ALREADY_ON_RELEASE",
+                          "RELEASE_OLDER_THAN_UNIT",
+                          "NO_RELEASE_PICKED",
+                          "FLASH_NOT_RECORDED",
+                          "FLASH_RESULT_NOT_RECORDED"
                         ]
                       },
                       "values": {
@@ -35668,6 +35680,7 @@
                                 "DEVICE_HAS_CALIBRATION_RUNS",
                                 "SERIAL_IN_OTHER_ORGANIZATION",
                                 "SERIAL_ALREADY_REGISTERED",
+                                "DEVICE_NOT_MANAGED",
                                 "NO_FIRMWARE_FOR_FAMILY",
                                 "FLASH_ALREADY_FINISHED",
                                 "RELEASE_DOWNLOAD_FAILED",
@@ -35679,7 +35692,12 @@
                                 "FLASH_WRITE_FAILED",
                                 "FLASH_VERIFY_MISMATCH",
                                 "RESTART_TIMEOUT",
-                                "RESTART_VERSION_MISMATCH"
+                                "RESTART_VERSION_MISMATCH",
+                                "ALREADY_ON_RELEASE",
+                                "RELEASE_OLDER_THAN_UNIT",
+                                "NO_RELEASE_PICKED",
+                                "FLASH_NOT_RECORDED",
+                                "FLASH_RESULT_NOT_RECORDED"
                               ]
                             },
                             "values": {
@@ -35904,6 +35922,7 @@
                                           "DEVICE_HAS_CALIBRATION_RUNS",
                                           "SERIAL_IN_OTHER_ORGANIZATION",
                                           "SERIAL_ALREADY_REGISTERED",
+                                          "DEVICE_NOT_MANAGED",
                                           "NO_FIRMWARE_FOR_FAMILY",
                                           "FLASH_ALREADY_FINISHED",
                                           "RELEASE_DOWNLOAD_FAILED",
@@ -35915,7 +35934,12 @@
                                           "FLASH_WRITE_FAILED",
                                           "FLASH_VERIFY_MISMATCH",
                                           "RESTART_TIMEOUT",
-                                          "RESTART_VERSION_MISMATCH"
+                                          "RESTART_VERSION_MISMATCH",
+                                          "ALREADY_ON_RELEASE",
+                                          "RELEASE_OLDER_THAN_UNIT",
+                                          "NO_RELEASE_PICKED",
+                                          "FLASH_NOT_RECORDED",
+                                          "FLASH_RESULT_NOT_RECORDED"
                                         ]
                                       },
                                       "values": {
