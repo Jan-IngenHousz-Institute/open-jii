@@ -629,6 +629,25 @@ describe("OAuth authorization server over HTTP", () => {
     }
   });
 
+  it("asks again for each app that uses openJII's own metadata", async () => {
+    const { cookie } = await signIn();
+    const shared = await seedClient({ clientId: localAppMetadata.client_id });
+    onTestFinished(async () => {
+      await db.delete(oauthClients).where(eq(oauthClients.clientId, shared));
+    });
+    const own = await seedClient();
+    for (const clientId of [shared, own]) await approveFor(clientId, cookie, scopes);
+
+    // An app with its own client ID connects again without a page.
+    const repeated = await authorize(own, cookie);
+    expect(new URL(repeated.location ?? "").searchParams.has("code")).toBe(true);
+
+    for (const scope of [scopes.join(" "), null]) await consentPage(shared, cookie, scope);
+    const silent = await authorize(shared, cookie, undefined, { prompt: "none" });
+    expect(silent.status).toBe(400);
+    expect(JSON.parse(silent.text)).toMatchObject({ error: "consent_required" });
+  });
+
   it("offers changes to an app stored before it could ask for them", async () => {
     useIssuer(true);
     const { cookie } = await signIn();

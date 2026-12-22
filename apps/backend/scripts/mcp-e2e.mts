@@ -815,12 +815,10 @@ async function main() {
   const challenge = await post(resource);
   const { resourceMetadataUrl, scope } = extractWWWAuthenticateParams(challenge);
   check(
-    "No token receives the read-only Bearer challenge",
+    "No token receives the Bearer challenge",
     challenge.status === 401 &&
       challenge.headers.get("WWW-Authenticate")?.startsWith("Bearer ") === true &&
-      resourceMetadataUrl?.href ===
-        new URL("/.well-known/oauth-protected-resource/mcp", api).href &&
-      scope === MCP_SCOPES.read,
+      resourceMetadataUrl?.href === new URL("/.well-known/oauth-protected-resource/mcp", api).href,
     String(challenge.status),
   );
   const challengeBody = await challenge.text();
@@ -837,6 +835,11 @@ async function main() {
   check(
     "SDK discovers the issuer from the MCP address",
     issuer === new URL("/api/v1/auth", api).href && resourceMetadata?.resource === resource.href,
+  );
+  check(
+    "The challenge names every permission in the resource metadata",
+    scope !== undefined && scope === resourceMetadata?.scopes_supported?.join(" "),
+    scope,
   );
   check(
     "Protected resource metadata advertises configured scopes",
@@ -883,12 +886,19 @@ async function main() {
     ) => {
       begin(`Start OAuth authorization for ${email}`);
       const credentials = new CheckClientCredentials(clientId);
-      const options = { serverUrl: resource, resourceMetadataUrl, scope, fetchFn: sendOAuth };
+      // This client is registered for basic reads, so it can't ask for the challenge scope.
+      const options = {
+        serverUrl: resource,
+        resourceMetadataUrl,
+        scope: MCP_SCOPES.read,
+        fetchFn: sendOAuth,
+      };
       if ((await auth(credentials, options)) !== "REDIRECT") throw new CheckFailure();
       if (!omitScope) {
         check(
-          "SDK adds offline_access to the challenge scope",
-          credentials.authorizationUrl?.searchParams.get("scope") === `${scope} offline_access`,
+          "SDK adds offline_access to the requested scope",
+          credentials.authorizationUrl?.searchParams.get("scope") ===
+            `${options.scope} offline_access`,
         );
       }
       const { code, iss, cookie } = await signInAndApprove(

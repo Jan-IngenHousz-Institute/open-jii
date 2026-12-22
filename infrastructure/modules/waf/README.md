@@ -131,7 +131,7 @@ The managed rule group counts these matches, and the next rules block them again
 | `BlockFilePathBody`     | `GenericLFI_Body`                | `/mcp`                                                                                |
 | `BlockMissingUserAgent` | `NoUserAgent_Header`             | `/.well-known/`, `/api/v1/auth/` and `/mcp` on the backend                            |
 
-`BlockMetadataAddress` blocks real metadata services such as `169.254.169.254` on every path. All later rules still run.
+`BlockMetadataAddress` blocks real metadata services such as `169.254.169.254` on every path where the managed rule group labels the request. It has no effect on paths the managed rule group skips, such as `/ingest` on OpenNext. All later rules still run.
 
 The server doesn't rely on the firewall for these requests. Better Auth matches the callback to the app's metadata and verifies the signature, PKCE and resource. It never requests the callback, and it fetches app metadata only from public addresses. `/mcp` requires an access token and validates each operation's input.
 
