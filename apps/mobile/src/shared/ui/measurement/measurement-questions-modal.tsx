@@ -1,8 +1,6 @@
-import { BottomSheetModal, BottomSheetScrollView } from "@gorhom/bottom-sheet";
-import { Clock, Flag, FlaskConical, MessageCircleMore, X } from "lucide-react-native";
-import React, { useState } from "react";
-import { TouchableOpacity, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Flag, MessageCircleMore } from "lucide-react-native";
+import React, { useMemo, useState } from "react";
+import { Pressable, View } from "react-native";
 import type { StoredMeasurement } from "~/shared/db/measurements-storage";
 import { isUnsynced as isUnsyncedStatus } from "~/shared/db/measurements-storage";
 import { useTranslation } from "~/shared/i18n";
@@ -11,9 +9,11 @@ import {
   getCommentFromMeasurementResult,
   getFlagTypeFromMeasurementResult,
 } from "~/shared/measurements/measurement-annotations";
-import { useBottomSheetController } from "~/shared/ui/hooks/use-bottom-sheet-controller";
+import { cn } from "~/shared/ui/cn";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { CommentModal } from "~/shared/ui/measurement/comment-modal";
+import { SectionHeading } from "~/shared/ui/section-heading";
+import { Sheet } from "~/shared/ui/sheet";
 import { Text } from "~/shared/ui/text";
 
 interface MeasurementQuestionsModalProps {
@@ -22,6 +22,8 @@ interface MeasurementQuestionsModalProps {
   onClose: () => void;
   /** Persists an edited comment; the caller owns where it is stored. */
   onSaveComment: (text: string) => Promise<void>;
+  /** Shown above the answers, e.g. why the reading was not uploaded. */
+  notice?: React.ReactNode;
   /** Extra sections appended below the answers, e.g. a macro re-run preview. */
   children?: React.ReactNode;
 }
@@ -31,19 +33,25 @@ export function MeasurementQuestionsModal({
   measurement,
   onClose,
   onSaveComment,
+  notice,
   children,
 }: MeasurementQuestionsModalProps) {
   const colors = useThemeColors();
-  const { t } = useTranslation(["common", "recentMeasurements"]);
-  const insets = useSafeAreaInsets();
+  const { t, i18n } = useTranslation(["common", "recentMeasurements"]);
   const [commentModalVisible, setCommentModalVisible] = useState(false);
-  const { sheetRef, renderBackdrop } = useBottomSheetController({ visible });
 
   const measurementResult = measurement.data.measurementResult;
   const questions = parseQuestions(measurement.data.measurementResult);
   const experimentName = measurement.data.metadata.experimentName;
   const protocolName = measurement.data.metadata.protocolName;
-  const timestamp = new Date(measurement.data.metadata.timestamp).toLocaleString();
+  const timestamp = new Date(measurement.data.metadata.timestamp).toLocaleString(i18n.language, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
   const isUnsynced = isUnsyncedStatus(measurement.status);
 
   const [currentComment, setCurrentComment] = useState(() =>
@@ -57,162 +65,94 @@ export function MeasurementQuestionsModal({
     setCommentModalVisible(false);
   };
 
+  const headerDetail = useMemo(
+    () => (
+      <View className="mt-1 gap-1">
+        {protocolName && protocolName !== "questions" ? (
+          <Text className="text-primary text-base font-medium">{protocolName}</Text>
+        ) : null}
+        <Text className="text-muted-foreground text-sm tabular-nums">{timestamp}</Text>
+      </View>
+    ),
+    [protocolName, timestamp],
+  );
+
+  const headerAction = useMemo(
+    () =>
+      isUnsynced ? (
+        <Pressable
+          onPress={() => setCommentModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t("recentMeasurements:commentModal.title")}
+          className="h-12 w-12 items-center justify-center active:opacity-60"
+        >
+          <MessageCircleMore size={20} color={colors.foreground} />
+        </Pressable>
+      ) : null,
+    [isUnsynced, colors, t],
+  );
+
   return (
     <>
-      <BottomSheetModal
-        ref={sheetRef}
-        snapPoints={["100%"]}
-        enableDynamicSizing={false}
-        backdropComponent={renderBackdrop}
-        onDismiss={onClose}
-        handleIndicatorStyle={{ backgroundColor: colors.mutedForeground }}
-        backgroundStyle={{ backgroundColor: colors.card }}
-        topInset={insets.top}
-        stackBehavior="push"
+      <Sheet
+        visible={visible}
+        onClose={onClose}
+        size="full"
+        title={experimentName}
+        headerDetail={headerDetail}
+        headerAction={headerAction}
       >
-        {/* Header */}
-        <View className="border-border flex-row items-start justify-between border-b px-4 pb-4 pt-2">
-          <View className="mr-3 flex-1">
-            <Text className="text-foreground text-xl font-bold">{experimentName}</Text>
+        {notice}
 
-            <View className="mt-2 flex-row flex-wrap items-center gap-2">
-              {protocolName && (
-                <View
-                  className="max-w-full flex-row items-center gap-1 rounded-full px-2.5 py-1"
-                  style={{ backgroundColor: colors.primary + "15" }}
-                >
-                  <FlaskConical size={11} color={colors.primary} />
-                  <Text className="shrink text-xs font-semibold" style={{ color: colors.primary }}>
-                    {protocolName}
-                  </Text>
-                </View>
-              )}
+        {(currentFlagType !== null || currentComment !== "") && (
+          <View className="mb-4 gap-2">
+            <SectionHeading title={t("recentMeasurements:questionsModal.annotationsHeading")} />
 
-              <View className="flex-row items-center gap-1">
-                <Clock size={11} color={colors.mutedForeground} />
-                <Text className="text-muted-foreground text-xs">{timestamp}</Text>
+            {currentFlagType && (
+              <View className="flex-row items-center gap-2">
+                <Flag size={14} color={colors.primary} />
+                <Text className="text-foreground shrink text-sm font-semibold">
+                  {t(`recentMeasurements:flagType.${currentFlagType}`)}
+                </Text>
               </View>
-            </View>
-          </View>
-
-          <View className="flex-row items-center gap-2">
-            {isUnsynced && (
-              <TouchableOpacity
-                onPress={() => setCommentModalVisible(true)}
-                className="h-10 min-w-[44px] items-center justify-center rounded-full px-2"
-                style={{ backgroundColor: colors.muted }}
-                activeOpacity={0.7}
-              >
-                <MessageCircleMore size={20} color={colors.foreground} />
-              </TouchableOpacity>
             )}
 
-            <TouchableOpacity
-              onPress={onClose}
-              className="h-10 w-10 items-center justify-center rounded-full"
-              style={{ backgroundColor: colors.muted }}
-              activeOpacity={0.7}
-            >
-              <X size={20} color={colors.foreground} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Scrollable Content */}
-        <BottomSheetScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={{
-            padding: 16,
-            paddingBottom: insets.bottom + 16,
-          }}
-          nestedScrollEnabled
-        >
-          {(currentFlagType !== null || currentComment !== "") && (
-            <View className="mb-4 gap-2">
-              <Text className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-                {t("recentMeasurements:questionsModal.annotationsHeading")}
-              </Text>
-
-              {currentFlagType && (
-                <View className="bg-muted border-border flex-row items-center gap-2 rounded-xl border px-3 py-2">
-                  <Flag size={14} color={colors.primary} />
-                  <Text className="text-foreground text-sm font-semibold">
-                    {t(`recentMeasurements:flagType.${currentFlagType}`)}
-                  </Text>
-                </View>
-              )}
-
-              {currentComment !== "" && (
-                <View className="bg-muted border-border flex-row items-start gap-2 rounded-xl border px-3 py-2">
-                  <MessageCircleMore size={14} color={colors.primary} style={{ marginTop: 2 }} />
-                  <Text className="text-foreground flex-1 text-sm">{currentComment}</Text>
-                </View>
-              )}
-            </View>
-          )}
-
-          {questions.length === 0 ? (
-            <View className="items-center justify-center py-8">
-              <Text className="text-muted-foreground text-center">
-                {t("recentMeasurements:questionsModal.noQuestionsAnswered")}
-              </Text>
-            </View>
-          ) : (
-            <View className="gap-2">
-              <View className="mb-1 flex-row items-center justify-between">
-                <Text className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-                  {t("recentMeasurements:questionsModal.questionsHeading")}
-                </Text>
-                <View
-                  className="rounded-full px-2 py-0.5"
-                  style={{ backgroundColor: colors.muted }}
-                >
-                  <Text className="text-muted-foreground text-xs font-semibold">
-                    {questions.length}
-                  </Text>
-                </View>
+            {currentComment !== "" && (
+              <View className="flex-row items-start gap-2">
+                <MessageCircleMore size={14} color={colors.primary} style={{ marginTop: 2 }} />
+                <Text className="text-foreground flex-1 text-sm">{currentComment}</Text>
               </View>
+            )}
+          </View>
+        )}
 
-              {questions.map((question, index) => (
-                <View
-                  key={index}
-                  className="bg-muted border-border overflow-hidden rounded-xl border"
-                >
-                  <View className="flex-row items-start gap-3 p-4">
-                    <View
-                      className="mt-0.5 h-6 w-6 shrink-0 items-center justify-center rounded-full"
-                      style={{ backgroundColor: colors.primary + "15" }}
-                    >
-                      <Text className="text-xs font-bold" style={{ color: colors.primary }}>
-                        {index + 1}
-                      </Text>
-                    </View>
+        {questions.length === 0 ? (
+          <View className="items-center justify-center py-8">
+            <Text className="text-muted-foreground text-center">
+              {t("recentMeasurements:questionsModal.noQuestionsAnswered")}
+            </Text>
+          </View>
+        ) : (
+          <View>
+            <SectionHeading title={t("recentMeasurements:questionsModal.questionsHeading")} />
+            {questions.map((question, index) => (
+              <View key={index} className={cn("gap-1 py-3", index > 0 && "border-border border-t")}>
+                {question.question_label ? (
+                  <Text className="text-muted-foreground text-sm">
+                    {question.question_label.replaceAll("_", " ")}
+                  </Text>
+                ) : null}
+                <Text className="text-foreground text-base">{question.question_text}</Text>
+                <Text className="text-primary text-xl font-semibold">
+                  {question.question_answer}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
 
-                    <View className="flex-1">
-                      <Text className="text-muted-foreground mb-0.5 text-xs font-semibold uppercase tracking-wide">
-                        {question.question_label}
-                      </Text>
-
-                      <Text className="text-foreground mb-3 text-sm">{question.question_text}</Text>
-
-                      <View
-                        className="self-start rounded-lg px-3 py-1.5"
-                        style={{ backgroundColor: colors.primary + "12" }}
-                      >
-                        <Text className="text-sm font-semibold" style={{ color: colors.primary }}>
-                          {question.question_answer}
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-                </View>
-              ))}
-            </View>
-          )}
-
-          {children}
-        </BottomSheetScrollView>
-      </BottomSheetModal>
+        {children}
+      </Sheet>
 
       <CommentModal
         visible={commentModalVisible}

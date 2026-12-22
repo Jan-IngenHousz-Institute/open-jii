@@ -51,20 +51,20 @@ const TONES = {
   danger: {
     Icon: AlertCircle,
     color: "destructive",
-    box: "border-destructive bg-destructive/10",
+    box: "bg-destructive/10",
     text: "text-foreground",
   },
   warning: {
     Icon: AlertTriangle,
     color: "statusStaleForeground",
-    box: "border-status-stale-foreground bg-status-stale",
+    box: "bg-status-stale",
     text: "text-status-stale-foreground",
   },
   info: {
     Icon: Info,
-    color: "statusPublishedForeground",
-    box: "border-status-published-foreground bg-status-published",
-    text: "text-status-published-foreground",
+    color: "mutedForeground",
+    box: "bg-muted",
+    text: "text-foreground",
   },
 } as const;
 
@@ -80,7 +80,7 @@ function MessageGroup({ tone, title, children }: MessageGroupProps) {
   if (children.length === 0) return null;
 
   return (
-    <View className={clsx("rounded-lg border-l-4 p-4", box)}>
+    <View className={clsx("rounded-lg p-4", box)}>
       <View className="mb-2 flex-row items-center gap-2">
         <Icon size={20} color={colors[color]} />
         <Text className={clsx("text-base font-semibold", text)}>{title}</Text>
@@ -89,7 +89,7 @@ function MessageGroup({ tone, title, children }: MessageGroupProps) {
         {children.map((message, index) => (
           <View key={index} className="flex-row gap-2">
             <Text className={text}>•</Text>
-            <Text className={clsx("flex-1 text-sm leading-5", text)}>{message.text}</Text>
+            <Text className={clsx("flex-1 text-[15px] leading-[21px]", text)}>{message.text}</Text>
           </View>
         ))}
       </View>

@@ -1,7 +1,8 @@
 import { render, screen, fireEvent, act } from "@testing-library/react-native";
 import React from "react";
-import { BackHandler, Keyboard, TouchableOpacity, TextInput, View } from "react-native";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Pressable, Text, TextInput, View } from "react-native";
+import { describe, expect, it, vi } from "vitest";
+import type { SheetProps } from "~/shared/ui/sheet";
 
 import { CommentModal } from "./comment-modal";
 
@@ -23,46 +24,17 @@ vi.mock("~/shared/i18n", () => ({
   }),
 }));
 
-const bottomSheetState = vi.hoisted(() => ({
-  present: vi.fn(),
-  dismiss: vi.fn(),
-  onDismiss: undefined as (() => void) | undefined,
+vi.mock("@gorhom/bottom-sheet", () => ({ BottomSheetTextInput: TextInput }));
+
+vi.mock("~/shared/ui/sheet", () => ({
+  Sheet: ({ children, title, onClose }: SheetProps) => (
+    <View>
+      <Text>{title}</Text>
+      <Pressable accessibilityLabel="close" onPress={onClose} />
+      {children}
+    </View>
+  ),
 }));
-
-vi.mock("@gorhom/bottom-sheet", () => {
-  const PassthroughView = ({ children, ...props }: { children?: React.ReactNode }) =>
-    React.createElement(View, props, children);
-
-  const BottomSheetModal = React.forwardRef<
-    unknown,
-    {
-      backdropComponent?: (props: Record<string, unknown>) => React.ReactNode;
-      children?: React.ReactNode;
-      onDismiss?: () => void;
-    }
-  >(({ backdropComponent, children, onDismiss }, ref) => {
-    React.useImperativeHandle(ref, () => ({
-      present: bottomSheetState.present,
-      dismiss: bottomSheetState.dismiss,
-    }));
-    bottomSheetState.onDismiss = onDismiss;
-
-    return React.createElement(
-      View,
-      null,
-      typeof backdropComponent === "function" ? backdropComponent({}) : null,
-      children,
-    );
-  });
-
-  return {
-    __esModule: true,
-    BottomSheetBackdrop: PassthroughView,
-    BottomSheetModal,
-    BottomSheetTextInput: TextInput,
-    BottomSheetView: PassthroughView,
-  };
-});
 
 const defaultProps = {
   visible: true,
@@ -78,28 +50,9 @@ const defaultProps = {
 };
 
 describe("CommentModal", () => {
-  let backPressHandler: (() => boolean) | undefined;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    bottomSheetState.onDismiss = undefined;
-    backPressHandler = undefined;
-
-    vi.spyOn(Keyboard, "dismiss").mockImplementation(() => undefined);
-    vi.spyOn(BackHandler, "addEventListener").mockImplementation((_eventName, handler) => {
-      backPressHandler = handler as () => boolean;
-      return { remove: vi.fn() };
-    });
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("presents the sheet and renders the existing comment context", () => {
+  it("renders the existing comment context", () => {
     render(<CommentModal {...defaultProps} />);
 
-    expect(bottomSheetState.present).toHaveBeenCalled();
     expect(screen.getByText("Add comment")).toBeTruthy();
     expect(screen.getByPlaceholderText("Enter your comment here...").props.defaultValue).toBe(
       "Existing note",
@@ -185,46 +138,12 @@ describe("CommentModal", () => {
     expect(screen.queryByText(/Measurement done:/)).toBeNull();
   });
 
-  it("dismisses the sheet when hidden", () => {
-    const { rerender } = render(<CommentModal {...defaultProps} visible />);
-    bottomSheetState.dismiss.mockClear();
-
-    rerender(<CommentModal {...defaultProps} visible={false} />);
-
-    expect(bottomSheetState.dismiss).toHaveBeenCalled();
-  });
-
-  it("dismisses the keyboard and calls onCancel when the sheet dismisses", () => {
+  it("calls onCancel when the sheet closes", () => {
     const onCancel = vi.fn();
     render(<CommentModal {...defaultProps} onCancel={onCancel} />);
 
-    act(() => {
-      bottomSheetState.onDismiss?.();
-    });
+    fireEvent.press(screen.getByLabelText("close"));
 
-    expect(Keyboard.dismiss).toHaveBeenCalled();
-    expect(onCancel).toHaveBeenCalled();
-  });
-
-  it("calls onCancel when the close button is pressed", () => {
-    const onCancel = vi.fn();
-    render(<CommentModal {...defaultProps} onCancel={onCancel} />);
-
-    fireEvent.press(screen.UNSAFE_getAllByType(TouchableOpacity)[0]);
-
-    expect(onCancel).toHaveBeenCalled();
-  });
-
-  it("dismisses the sheet on hardware back while visible", () => {
-    render(<CommentModal {...defaultProps} visible />);
-
-    expect(backPressHandler?.()).toBe(true);
-    expect(bottomSheetState.dismiss).toHaveBeenCalled();
-  });
-
-  it("lets hardware back pass through when hidden", () => {
-    render(<CommentModal {...defaultProps} visible={false} />);
-
-    expect(backPressHandler?.()).toBe(false);
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });

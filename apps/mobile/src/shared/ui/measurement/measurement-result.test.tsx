@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
 import { Text } from "react-native";
 import { describe, expect, it, vi, beforeEach } from "vitest";
@@ -17,7 +17,6 @@ vi.mock("~/shared/i18n", () => ({
       options?.message ? `${key}: ${options.message}` : key,
   }),
 }));
-vi.mock("~/shared/ui/TabBar", () => ({ TabBar: () => null }));
 vi.mock("~/shared/ui/measurement/chart", () => ({
   Chart: (props: { name: string; values: number[] }) => {
     chartProps(props);
@@ -123,5 +122,28 @@ describe("MeasurementResult", () => {
 
     render(<MeasurementResult rawMeasurement={{}} outputs={[]} onCommentPress={vi.fn()} />);
     expect(screen.getByText("measurementFlow:result.comment")).toBeTruthy();
+  });
+
+  it("leads with the first number and the first curve, the ones the lists show", () => {
+    render(
+      <MeasurementResult
+        rawMeasurement={{}}
+        outputs={[{ trace: [1, 2, 3], phi2: 0.62, second: [4, 5, 6], lef: 118 }]}
+      />,
+    );
+
+    expect(screen.getByLabelText("phi2: 0.62")).toBeTruthy();
+    // Not listed again among the other values.
+    expect(screen.getAllByText("0.62")).toHaveLength(1);
+    expect(screen.getByText("118")).toBeTruthy();
+    expect(chartProps.mock.calls.map(([props]) => props.name)).toEqual(["trace", "second"]);
+  });
+
+  it("keeps the raw data folded away until it is asked for", () => {
+    render(<MeasurementResult rawMeasurement={{ device_id: "mock-1" }} outputs={[{ phi2: 1 }]} />);
+    expect(screen.queryByText(/mock-1/)).toBeNull();
+
+    fireEvent.press(screen.getByText("measurementFlow:result.tabRaw"));
+    expect(screen.getByText(/mock-1/)).toBeTruthy();
   });
 });

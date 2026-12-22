@@ -34,7 +34,7 @@ for (const [key, value] of Object.entries(EXPO_ENV_DEFAULTS)) {
 // Expo native modules have no node implementation; identity/version reads
 // are deterministic in tests.
 vi.mock("expo-application", () => ({ nativeApplicationVersion: "0.0.0-test" }));
-vi.mock("expo-device", () => ({ modelName: "Test Phone" }));
+vi.mock("expo-device", () => ({ modelName: "Test Phone", totalMemory: 8 * 1024 ** 3 }));
 
 vi.mock("@react-native-async-storage/async-storage", () => {
   const store = new Map<string, string>();
@@ -61,6 +61,16 @@ vi.mock("@react-native-async-storage/async-storage", () => {
   return { __esModule: true, default: api };
 });
 
+vi.mock("expo-sqlite/kv-store", () => ({
+  SQLiteStorage: class {
+    private readonly items = new Map<string, string>();
+    getItemAsync = (key: string) => Promise.resolve(this.items.get(key) ?? null);
+    setItemAsync = (key: string, value: string) => Promise.resolve(void this.items.set(key, value));
+    removeItemAsync = (key: string) => Promise.resolve(this.items.delete(key));
+    getAllKeysAsync = () => Promise.resolve([...this.items.keys()]);
+  },
+}));
+
 // expo-linear-gradient ships JSX in its build output and wraps a native view.
 vi.mock("expo-linear-gradient", () => ({
   LinearGradient: ({ children, ...props }: { children?: React.ReactNode }) =>
@@ -82,6 +92,12 @@ vi.mock("react-native-reanimated", () => {
     useAnimatedKeyboard: () => ({ height: { value: 0 } }),
     useAnimatedStyle: (fn: () => unknown) => fn(),
     useSharedValue: <T>(initial: T) => ({ value: initial }),
+    useDerivedValue: <T>(fn: () => T) => ({
+      get value() {
+        return fn();
+      },
+    }),
+    useReducedMotion: () => false,
     cancelAnimation: () => undefined,
     // Animation helpers run as identity stubs: `sv.value = withTiming(x)` just
     // settles to the target synchronously without the native worklets runtime.

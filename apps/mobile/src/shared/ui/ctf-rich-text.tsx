@@ -46,10 +46,10 @@ const makeInlineOptions = (textClass: string): Options => ({
       <Text className={textClass}>{children}</Text>
     ),
     [BLOCKS.HEADING_1]: (_node: Node, children: React.ReactNode) => (
-      <Text className={`${textClass} font-bold`}>{children}</Text>
+      <Text className={`${textClass} font-semibold`}>{children}</Text>
     ),
     [BLOCKS.HEADING_2]: (_node: Node, children: React.ReactNode) => (
-      <Text className={`${textClass} font-bold`}>{children}</Text>
+      <Text className={`${textClass} font-semibold`}>{children}</Text>
     ),
     [BLOCKS.HEADING_3]: (_node: Node, children: React.ReactNode) => (
       <Text className={`${textClass} font-semibold`}>{children}</Text>
@@ -105,7 +105,9 @@ const makeOptions = (textClass: string): Options => ({
       <Text className={`mb-1 text-sm leading-5 ${textClass}`}>{children}</Text>
     ),
     [BLOCKS.HEADING_1]: (_node: Node, children: React.ReactNode) => (
-      <Text className={`mb-2 text-[28px] font-bold leading-[34px] ${textClass}`}>{children}</Text>
+      <Text className={`mb-2 text-[28px] font-semibold leading-[34px] ${textClass}`}>
+        {children}
+      </Text>
     ),
     [BLOCKS.HEADING_2]: (_node: Node, children: React.ReactNode) => (
       <Text className={`mb-1.5 text-2xl font-semibold leading-[30px] ${textClass}`}>

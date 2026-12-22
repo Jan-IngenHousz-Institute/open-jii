@@ -50,7 +50,7 @@ export function HtmlViewer({
       <style>
         body {
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-          font-size: 13px;
+          font-size: 18px;
           margin: 0;
           background-color: transparent;
           color: ${colors.foreground};
@@ -65,6 +65,7 @@ export function HtmlViewer({
         p {
           margin: 8px 0;
         }
+        body > :first-child { margin-top: 0; }
         ul, ol {
           margin: 8px 0;
           padding-left: 24px;
