@@ -593,9 +593,9 @@ jobs:
 
   build_lint_test:
     # The main ruleset requires this check by name, so it stands for every job in `checks`, the
-    # Lambda bundles and the deploy workflow guard.
+    # Lambda bundles, the deploy workflow guard and the mobile styling guard.
     name: Build, Lint, & Test
-    needs: [detect, checks, lambda_bundle_check, deploy_workflow_guard]
+    needs: [detect, checks, lambda_bundle_check, deploy_workflow_guard, mobile_styling_guard]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -606,8 +606,9 @@ jobs:
           CHECKS: ${{ needs.checks.result }}
           LAMBDA_BUNDLES: ${{ needs.lambda_bundle_check.result }}
           DEPLOY_WORKFLOW_GUARD: ${{ needs.deploy_workflow_guard.result }}
+          MOBILE_STYLING_GUARD: ${{ needs.mobile_styling_guard.result }}
         run: |
-          echo "Detect: $DETECT. Checks: $CHECKS. Lambda bundles: $LAMBDA_BUNDLES. Deploy workflow guard: $DEPLOY_WORKFLOW_GUARD."
+          echo "Detect: $DETECT. Checks: $CHECKS. Lambda bundles: $LAMBDA_BUNDLES. Deploy workflow guard: $DEPLOY_WORKFLOW_GUARD. Mobile styling guard: $MOBILE_STYLING_GUARD."
           # The committed zips share the catalog and lockfile, so a dependency bump must rebuild them.
           if [ "$LAMBDA_BUNDLES" != "success" ]; then
             echo "::error::The committed Lambda bundles do not match a fresh build."
@@ -615,6 +616,10 @@ jobs:
           fi
           if [ "$DEPLOY_WORKFLOW_GUARD" != "success" ]; then
             echo "::error::The deploy workflows break a rule the deploy workflow guard checks."
+            exit 1
+          fi
+          if [ "$MOBILE_STYLING_GUARD" != "success" ]; then
+            echo "::error::The phone app breaks a styling rule, or its theme does not match the platform theme."
             exit 1
           fi
           if [ "$DETECT" != "success" ]; then

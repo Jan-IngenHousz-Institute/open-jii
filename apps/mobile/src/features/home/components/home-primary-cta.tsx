@@ -17,13 +17,16 @@ export function HomePrimaryCta() {
   return (
     <Pressable onPress={onStart} className="mt-2">
       <View className="bg-brand-accent border-brand-chrome/10 overflow-hidden rounded-xl border p-[18px]">
-        <View className="absolute -right-2.5 -top-2.5 opacity-25" style={{ pointerEvents: "none" }}>
+        <View
+          className="absolute -right-[10px] -top-[10px] opacity-25"
+          style={{ pointerEvents: "none" }}
+        >
           <Leaf size={120} color={colors.brandChrome} strokeWidth={1.2} />
         </View>
 
         <View className="relative">
           <Text className="text-brand-chrome text-[19px] font-bold">{t("cta.title")}</Text>
-          <Text className="text-brand-chrome/80 mb-3.5 mt-1 max-w-[240px] text-[13px]">
+          <Text className="text-brand-chrome/80 mb-[14px] mt-[4px] max-w-[240px] text-[13px]">
             {t("cta.body")}
           </Text>
           <Button

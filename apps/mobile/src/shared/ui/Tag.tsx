@@ -48,7 +48,7 @@ const tagTextVariants = cva("font-semibold", {
       both: "text-status-featured-foreground",
       queued: "text-status-stale-foreground",
       synced: "text-status-active-foreground",
-      failed: "text-destructive",
+      failed: "text-foreground",
     },
     size: {
       sm: "text-[11px]",

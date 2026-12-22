@@ -15,7 +15,7 @@
   --muted-foreground: #5a7171;
   --accent: #ddeeed;
   --accent-foreground: #0d2525;
-  --destructive: #e42221;
+  --destructive: #e31f1f;
   --destructive-foreground: #ffffff;
   --border: #d4dfdf;
   --input: #bdcdcc;
@@ -107,10 +107,10 @@
     --status-featured-foreground: #92dedc;
     --node-instruction: #79b1e0;
     --node-question: #dd9ab9;
-    --node-measurement: #a3b46b;
+    --node-measurement: #c7ddb3;
     --node-command: #69bbba;
     --node-analysis: #b59be6;
-    --node-branch: #e4aa71;
+    --node-branch: #cb8740;
   }
 }
 

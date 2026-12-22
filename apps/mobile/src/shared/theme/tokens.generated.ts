@@ -16,7 +16,7 @@ export const themeColors = {
     mutedForeground: "#5a7171",
     accent: "#ddeeed",
     accentForeground: "#0d2525",
-    destructive: "#e42221",
+    destructive: "#e31f1f",
     destructiveForeground: "#ffffff",
     border: "#d4dfdf",
     input: "#bdcdcc",
@@ -106,10 +106,10 @@ export const themeColors = {
     statusFeaturedForeground: "#92dedc",
     nodeInstruction: "#79b1e0",
     nodeQuestion: "#dd9ab9",
-    nodeMeasurement: "#a3b46b",
+    nodeMeasurement: "#c7ddb3",
     nodeCommand: "#69bbba",
     nodeAnalysis: "#b59be6",
-    nodeBranch: "#e4aa71",
+    nodeBranch: "#cb8740",
   },
 } as const;
 

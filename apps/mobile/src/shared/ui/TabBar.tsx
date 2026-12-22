@@ -59,7 +59,7 @@ function PillTabBar<K extends string = string>({ tabs, activeTab, onTabChange }:
               activeOpacity={0.7}
             >
               {isActive ? (
-                <View className="bg-primary px-3 py-1.5">
+                <View className="bg-primary px-[12px] py-[6px]">
                   <Text className="text-primary-foreground text-center text-base font-semibold">
                     {tab.label}
                   </Text>
