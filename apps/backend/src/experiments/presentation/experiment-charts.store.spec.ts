@@ -13,6 +13,8 @@ import type { MockAnalyticsAdapter } from "../../test/mocks/adapters/analytics.a
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { PageBytes } from "../core/models/page-bytes.model";
+import { READING_ORDER } from "../core/ports/experiment-table-reads.port";
+import { timedListRead } from "../core/repositories/timed-list-query";
 
 /** The macro table the chart parity fixture's rows land in. */
 const MACRO = "m1";
@@ -183,7 +185,6 @@ describe("A chart read from the serving store", () => {
       lists: [{ name: "burst", time: "T", value: "V" }],
       context: [],
       includeRows: false,
-      parentHasTime: false,
     };
     const queryRows = async (query: string) => {
       const result = await testApp.store.query({ query, format: "JSONCompactEachRow" });
@@ -197,6 +198,63 @@ describe("A chart read from the serving store", () => {
     expect(points).toHaveLength(5);
     expect(await queryRows(storeTimedListsQuery(parent, plan).sql)).toEqual([
       [String(points.length)],
+    ]);
+  });
+
+  it.each([
+    { name: "positional arrays", rows: [{ t: 100, v: 1 }, [110, 9]], total: 1, value: 1 },
+    {
+      name: "non-finite times",
+      rows: [
+        { t: "NaN", v: 1 },
+        { t: "Infinity", v: 2 },
+        { t: "-Infinity", v: 3 },
+        { t: 100, v: null },
+        { t: 99, v: 4 },
+      ],
+      total: 2,
+      value: null,
+    },
+  ])("excludes $name from the newest point and count", async ({ rows, total, value }) => {
+    const parent = {
+      sql: `SELECT '${JSON.stringify(rows)}' AS burst`,
+      columns: [],
+      distinct: false,
+    };
+    const plan = timedListRead(["burst"], { columns: ["burst"], includeRows: false }, [
+      { name: "burst", type_name: "ARRAY", type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>" },
+    ]);
+    if (plan.isFailure()) throw plan.error;
+    const run = async (limit?: number) => {
+      const query = storeTimedListsQuery(parent, { ...plan.value, limit }).sql;
+      const result = await testApp.store.query({ query, format: "JSONCompactEachRow" });
+      return result.json();
+    };
+    expect.soft(await run(1)).toEqual([["burst", 100, value]]);
+    expect(await run()).toEqual([[String(total)]]);
+  });
+
+  it.each([
+    ["DATE", "toDate('2027-01-02')"],
+    ["TIMESTAMP_NTZ", "toDateTime64('2027-01-02 00:00:00', 3, 'UTC')"],
+  ])("places a %s parent at midnight UTC", async (type, x) => {
+    const plan = timedListRead(
+      ["burst"],
+      { columns: ["burst"], includeRows: true },
+      [
+        { name: "burst", type_name: "ARRAY", type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>" },
+        { name: "x", type_name: type, type_text: type },
+      ],
+      2,
+      { column: "x" },
+    );
+    if (plan.isFailure()) throw plan.error;
+    const sql = `SELECT '[{"t":1798847999999,"v":1},{"t":1798848000001,"v":2}]' AS burst, tuple(${x}) AS ${READING_ORDER}`;
+    const query = storeTimedListsQuery({ sql, columns: [], distinct: false }, plan.value).sql;
+    const result = await testApp.store.query({ query, format: "JSONCompactEachRow" });
+    expect(await result.json()).toEqual([
+      ["burst", 1798848000001, 2],
+      ["", null, null],
     ]);
   });
 
@@ -335,6 +393,107 @@ describe("A chart read from the serving store", () => {
     expect(response.body[0].data?.rows.map((row) => Number(row.__openjii_reading_value))).toEqual([
       10,
     ]);
+  });
+
+  it("shares the newest window with numeric Unix milliseconds per parent", async () => {
+    const tableName = "numeric-x";
+    await testApp.store.insert({
+      table: "macro_results",
+      format: "JSONEachRow",
+      values: [1, 2].map((day) => {
+        const timestamp = `2027-01-0${day} 00:00:00`;
+        const t = Date.UTC(2027, 0, day);
+        const macro_output = {
+          day,
+          epoch: t,
+          decimal_ms: t,
+          elapsed: day,
+          mixed: day === 1 ? 10 : t,
+          bounds: day === 1 ? 946684800000 : 253402300799999,
+          outside: day === 1 ? 946684799999 : 253402300800000,
+          trace: [{ t, v: day }],
+          later: [{ t: 253402300800000 + day, v: day }],
+        };
+        return {
+          experiment_id: experimentId,
+          id: t,
+          raw_id: day,
+          timestamp,
+          macro_id: tableName,
+          workbook_version_id: "wv-timed",
+          latitude: t,
+          device_name: timestamp,
+          longitude: day === 1 ? null : "nan",
+          macro_output,
+          macro_output_text: JSON.stringify(macro_output),
+          questions_data: {},
+          annotations: [],
+          _commit_version: 1,
+          _commit_timestamp: timestamp,
+        };
+      }),
+    });
+    await testApp.store.insert({
+      table: "payload_schemas",
+      format: "JSONEachRow",
+      values: [
+        {
+          experiment_id: experimentId,
+          table_type: "macro",
+          identifier: tableName,
+          payload: "macro_output",
+          schema:
+            "OBJECT<day: INT, epoch: BIGINT, decimal_ms: DECIMAL(20,2), elapsed: INT, mixed: BIGINT, bounds: BIGINT, outside: BIGINT, trace: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>, later: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>>",
+          _commit_version: 1,
+        },
+      ],
+    });
+    const read = async (orderBy?: string, list = "trace") => {
+      const result: SuperTestResponse<ExperimentDataResponse> = await testApp
+        .post(`/api/v1/experiments/${experimentId}/data/query`)
+        .withAuth(ben)
+        .send({
+          tableName,
+          columns: `day,${list}`,
+          orderBy,
+          limit: 2,
+          timedLists: { columns: [list], includeRows: true },
+        })
+        .expect(200);
+      const data = result.body[0].data;
+      expect(data?.totalRows).toBe(4);
+      return data?.rows.map((row) => [Number(row.day), row.__openjii_reading_series]);
+    };
+    const twin = await read("timestamp");
+    expect(twin).toEqual([
+      [2, ""],
+      [2, "trace"],
+    ]);
+    for (const column of ["epoch", "latitude", "decimal_ms"]) {
+      expect(await read(column), column).toEqual(twin);
+    }
+    expect(await read("longitude")).toEqual([
+      [1, "trace"],
+      [2, "trace"],
+    ]);
+    expect(await read("mixed")).toEqual([
+      [2, "trace"],
+      [1, ""],
+    ]);
+    expect(await read("bounds", "later")).toEqual([
+      [1, "later"],
+      [2, "later"],
+    ]);
+    expect(await read("outside", "later")).toEqual([
+      [1, ""],
+      [2, ""],
+    ]);
+    for (const column of ["elapsed", "device_name", undefined]) {
+      expect(await read(column), column).toEqual([
+        [1, ""],
+        [2, ""],
+      ]);
+    }
   });
 
   it("keeps the newest shared window of parents and two lists over three days", async () => {

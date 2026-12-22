@@ -1,4 +1,5 @@
 import {
+  EPOCH_TIME_BOUNDS,
   READING_SERIES,
   READING_TIME,
   READING_VALUE,
@@ -13,18 +14,20 @@ import { StoreQueryBuilder } from "./store-query-builder";
 
 export function storeTimedListsQuery(query: TableQuery, read: TimedListRead): TableQuery {
   const builder = new StoreQueryBuilder();
-  const { lists, context, includeRows, ordering, orderType, parentHasTime, limit } = read;
+  const { lists, context, includeRows, ordering, orderType, parentTime, limit } = read;
   const items = lists.map(({ name, time, value }) => {
     const fields = limit === undefined ? [time] : [time, value];
     const tuple = fields.map((field) => `${field} Nullable(Float64)`).join(", ");
-    return {
-      name,
-      array: `JSONExtract(ifNull(${builder.quoteName(name)}, '[]'), 'Array(Tuple(${tuple}))')`,
-    };
+    const raw = `ifNull(${builder.quoteName(name)}, '[]')`;
+    const pairs = `JSONExtract(${raw}, 'Array(Tuple(${tuple}))')`;
+    // A named tuple also accepts positional arrays. Only a second '[' can introduce one.
+    const keys = fields.map((field) => `m['${field}']`).join(", ");
+    const named = `arrayMap(m -> tuple(${keys}), JSONExtract(${raw}, 'Array(Map(String, Nullable(Float64)))'))`;
+    return { name, array: `if(position(${raw}, '[', 2) > 0, ${named}, ${pairs})` };
   });
   const from = `FROM (${query.sql}) AS __openjii_reading_rows`;
   if (limit === undefined) {
-    const sizes = items.map(({ array }) => `arrayCount(p -> isNotNull(p.1), ${array})`);
+    const sizes = items.map(({ array }) => `arrayCount(p -> isFinite(p.1), ${array})`);
     if (includeRows) sizes.push("1");
     return {
       ...query,
@@ -38,12 +41,18 @@ export function storeTimedListsQuery(query: TableQuery, read: TimedListRead): Ta
   const series = ["''", ...items.map((item) => builder.escapeValue(item.name))];
   const arrays = items.map(
     ({ array }, index) =>
-      `arrayFilter(p -> isNotNull(p.2), arrayMap((p, i) -> tuple(${index + 1}, p.1, p.2, i), ${array}, arrayEnumerate(${array})))`,
+      `arrayFilter(p -> isFinite(p.2), arrayMap((p, i) -> tuple(${index + 1}, p.1, p.2, i), ${array}, arrayEnumerate(${array})))`,
   );
   if (includeRows) {
-    const time = parentHasTime
-      ? `toFloat64(toUnixTimestamp64Milli(toDateTime64(${READING_ORDER}.1, 3, 'UTC')))`
-      : "NULL";
+    let time = "NULL";
+    if (parentTime === "temporal") {
+      time = `toFloat64(toUnixTimestamp64Milli(toDateTime64(${READING_ORDER}.1, 3, 'UTC')))`;
+    } else if (parentTime === "numeric") {
+      const value = `toFloat64(${READING_ORDER}.1)`;
+      const { min, max } = EPOCH_TIME_BOUNDS;
+      // Infinity sorts untimed parents ahead of every finite reading without changing the output.
+      time = `multiIf(isNull(${value}) OR isNaN(${value}), NULL, ${value} BETWEEN ${min} AND ${max}, ${value}, inf)`;
+    }
     arrays.unshift(`[tuple(0, ${time}, NULL, toUInt32(0))]`);
   }
   const point = "__openjii_reading_point";
@@ -53,7 +62,7 @@ export function storeTimedListsQuery(query: TableQuery, read: TimedListRead): Ta
     `if(${point}.1=0,NULL,${point}.2) AS ${READING_TIME}`,
     `${point}.3 AS ${READING_VALUE}`,
   ];
-  const order = [`${point}.2 DESC NULLS ${parentHasTime ? "LAST" : "FIRST"}`, `${point}.1 DESC`];
+  const order = [`${point}.2 DESC NULLS ${parentTime ? "LAST" : "FIRST"}`, `${point}.1 DESC`];
   if (ordering) order.push(builder.reverseProjectedOrdering(ordering, READING_ORDER, orderType));
   order.push(`${point}.4 DESC`);
   if (!ordering?.rowId && ordering?.column !== "id")

@@ -1185,12 +1185,10 @@ export class ExperimentDataRepository {
       }
       // Equal times need a stable parent even when no shared X was chosen.
       // An explicit X sorts first, with rowOrdering adding the id for ties.
+      const x =
+        ordering && !query.timedLists.columns.includes(ordering.column) ? ordering : undefined;
       const parentOrder =
-        ordering && !query.timedLists.columns.includes(ordering.column)
-          ? ordering
-          : shape.baseColumns?.includes(ROW_ID)
-            ? { column: ROW_ID }
-            : undefined;
+        x ?? (shape.baseColumns?.includes(ROW_ID) ? { column: ROW_ID } : undefined);
       const sort =
         limit !== undefined && parentOrder
           ? this.rowOrdering(shape, { ...parentOrder, projectKeysAs: READING_ORDER })
@@ -1209,7 +1207,14 @@ export class ExperimentDataRepository {
         ? success(shape.columns)
         : await this.getTableColumns({ experimentId, tableName, source: shape.source });
       if (metadata.isFailure()) return metadata;
-      const plan = timedListRead(columns, query.timedLists, metadata.value, limit, sort);
+      const plan = timedListRead(
+        columns,
+        query.timedLists,
+        metadata.value,
+        limit,
+        sort,
+        x !== undefined,
+      );
       return plan.isFailure()
         ? plan
         : success(this.reads(shape).timedListsQuery(built.value, plan.value));
