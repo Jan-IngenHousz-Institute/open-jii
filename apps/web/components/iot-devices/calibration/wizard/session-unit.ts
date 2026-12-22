@@ -14,13 +14,16 @@ export type SessionStep = (typeof SESSION_STEPS)[number];
 export type StepReason =
   | { source: "platform"; error: ApiErrorText }
   | { source: "bench"; headline: string; detail?: string }
-  | { source: "flash"; reason: GroupFlashReason; step?: BenchFlashStep; deviceMessage?: string };
+  | { source: "flash"; reason: GroupFlashReason; step?: BenchFlashStep; deviceMessage?: string }
+  | { source: "mayNotFlash"; name: string };
 
 /** One step's outcome, in the per-row shape bulk registration reports: done, or failed and why. */
 export type StepOutcome =
   | { status: "done" }
   // The step's work was in place before the sitting, such as a unit registered elsewhere.
   | { status: "already"; reason?: StepReason }
+  // The step was left out, and the unit went on without it.
+  | { status: "skipped"; reason: StepReason }
   | { status: "failed"; reason: StepReason };
 
 /** One unit's turn on the bench. A batch is measured first and decided at review. */
@@ -104,15 +107,24 @@ export function unitsNotJoined(units: SessionUnit[]): SessionUnit[] {
   return units.filter((unit) => unit.joined?.status === "failed");
 }
 
-/** A unit already on the picked release was not flashed again, and says so. */
+/**
+ * A unit already on the picked release was not flashed again, and one the flash passed over is
+ * measured on its own firmware; only a unit gone from its port failed.
+ */
 export function flashOutcome(end: SittingFlashEnd): StepOutcome {
   switch (end.kind) {
     case "succeeded":
       return { status: "done" };
     case "skipped": {
       const reason: StepReason = { source: "flash", reason: end.reason };
-      const isAlreadyOn = end.reason.code === "ALREADY_ON_RELEASE";
-      return isAlreadyOn ? { status: "already", reason } : { status: "failed", reason };
+      switch (end.reason.code) {
+        case "ALREADY_ON_RELEASE":
+          return { status: "already", reason };
+        case "UNIT_NOT_CONNECTED":
+          return { status: "failed", reason };
+        default:
+          return { status: "skipped", reason };
+      }
     }
     case "failed":
       return {

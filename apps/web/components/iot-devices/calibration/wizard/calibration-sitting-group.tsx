@@ -41,6 +41,8 @@ interface CalibrationSittingGroupProps {
   picked: string | null;
   onPick: (groupId: string | null) => void;
   isCreating: boolean;
+  /** A new group goes to the sitting's organization, so it waits until one is chosen. */
+  canCreate: boolean;
   createError: ApiErrorText | null;
   /** Resolves true once the group exists, which the sitting then picks. */
   onCreate: (name: string) => Promise<boolean>;
@@ -56,6 +58,7 @@ export function CalibrationSittingGroup({
   picked,
   onPick,
   isCreating,
+  canCreate,
   createError,
   onCreate,
 }: CalibrationSittingGroupProps) {
@@ -147,12 +150,17 @@ export function CalibrationSittingGroup({
               </FormItem>
             )}
           />
-          <Button type="submit" variant="outline" disabled={isCreating}>
+          <Button type="submit" variant="outline" disabled={isCreating || !canCreate}>
             {isCreating && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
             {t("iot.calibration.sitting.prepare.createGroup")}
           </Button>
         </form>
       </Form>
+      {!canCreate && (
+        <p className="text-muted-foreground text-xs">
+          {t("iot.calibration.sitting.prepare.createGroupWaits")}
+        </p>
+      )}
       {createError !== null && (
         <Alert variant="destructive">
           <AlertDescription>

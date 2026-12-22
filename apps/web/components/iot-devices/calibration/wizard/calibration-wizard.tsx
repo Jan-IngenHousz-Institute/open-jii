@@ -304,12 +304,19 @@ export function CalibrationWizard({
   const [sittingId] = useState(() => (isSitting ? crypto.randomUUID() : undefined));
   // A sitting that measures prepares its units; a write's device is already on record.
   const isPreparing = isSitting && !isWriteOnly;
-  const sittingFlash = useSittingFlash(family, { enabled: isPreparing });
   const sittingGroup = useSittingGroup({ enabled: isPreparing });
   // Told which device, or left to find out. A bench looks the unit up by the family and serial
   // it reported; the fleet is what the operator names a unit from when it reports none.
   const fleet = useIotDevices({ enabled: isSitting });
   const [bootRead, setBootRead] = useState<BootRead | null>(null);
+  // A flash can outlive the wizard, and its hand-back must then open nothing.
+  const isUnmountedRef = useRef(false);
+  useEffect(() => {
+    isUnmountedRef.current = false;
+    return () => {
+      isUnmountedRef.current = true;
+    };
+  }, []);
   const bootMac = bootRead?.status === "read" ? bootRead.mac : undefined;
   // A connected unit whose identity carries no serial reported an empty one. One read in its
   // bootloader is known by its chip's MAC for the rest of its turn, unless it reports a serial.
@@ -326,6 +333,10 @@ export function CalibrationWizard({
   const soleFit = onPort.kind === "partial" && onPort.fits.length === 1 ? onPort.fits[0].id : null;
   const pickedDeviceId = chosenDeviceId ?? soleFit;
   const runDeviceId = deviceId ?? resolved ?? pickedDeviceId;
+  const sittingFlash = useSittingFlash(family, {
+    enabled: isPreparing,
+    deviceId: isSitting ? runDeviceId : null,
+  });
   /** The port said nothing that names it, so the operator names it from the fleet. */
   const isUnitUnnamed =
     isSitting &&
@@ -381,11 +392,20 @@ export function CalibrationWizard({
   const turnFlashed = turnRow?.steps.flashed;
   // A unit whose flash failed is not calibrated; the sitting goes on to the next one.
   const isFlashFailed = turnFlashed?.status === "failed";
-  const isFlashDue = sittingFlash.release !== null && turnFlashed === undefined;
+  const unitFlash = sittingFlash.unitEligibility;
+  // A unit its operator may not flash is measured on its own firmware, and its row says why.
+  const isUnitUnflashable = unitFlash?.kind === "ineligible" && unitFlash.reason === "mayNotFlash";
+  const isUnitAccessUnread =
+    unitFlash?.kind === "ineligible" && unitFlash.reason === "readingAccess";
+  const isFlashDue =
+    sittingFlash.release !== null && turnFlashed === undefined && !isUnitUnflashable;
+  // Flash and Next wait for the family's releases, so no unit is measured before its flash is known.
+  const isReleasesLoading = sittingFlash.isReleasesLoading;
   // A unit that answered nothing as any family may have no firmware, so its chip is read in its
-  // bootloader before the sitting can register and flash it.
+  // bootloader before the sitting can register and flash it. Its turn's row may be the unit
+  // before it, which the read tells apart.
   const isUnitSilent =
-    isFlashDue &&
+    sittingFlash.release !== null &&
     capture.connection?.family === "generic" &&
     capture.connection.identity.deviceId === undefined &&
     capture.connection.port !== undefined;
@@ -1111,14 +1131,31 @@ export function CalibrationWizard({
     );
   }
 
-  // A unit the port names joins when it is recognised; one named by hand, when it moves on.
-  const meetDevice = useEffectEvent(() => {
-    if (onPort.kind === "registered") void joinGroup(onPort.device, turn);
+  /**
+   * A device met on the Connect step in a turn whose row holds another one is a unit swapped in,
+   * so it takes the next turn with its own row and flash. A unit the port names joins the group
+   * when it is recognised; one named by hand, when it moves on.
+   */
+  const meetDevice = useEffectEvent((device: string) => {
+    const isSwappedIn =
+      isPreparing &&
+      turnRow !== undefined &&
+      turnRow.deviceId !== null &&
+      turnRow.deviceId !== device;
+    if (isSwappedIn && step !== "connect") return;
+
+    const unitTurn = isSwappedIn ? turn + 1 : turn;
+    if (isSwappedIn) {
+      setTurn(unitTurn);
+      prepare.resetField("name");
+      sittingFlash.forget();
+    }
+    if (onPort.kind === "registered") void joinGroup(onPort.device, unitTurn);
   });
 
   useEffect(() => {
-    if (resolved !== null) meetDevice();
-  }, [resolved]);
+    if (runDeviceId !== null) meetDevice(runDeviceId);
+  }, [runDeviceId]);
 
   /**
    * The unit's port goes to the flasher and comes back for capture, on whichever port the unit
@@ -1144,7 +1181,11 @@ export function CalibrationWizard({
       close: async () => {
         await capture.releaseUnit();
       },
-      reopen: (_unitId, returned) => capture.connectPort(returned ?? source.port),
+      // Once the wizard has closed, nothing would close a port opened again, so it stays closed.
+      reopen: async (_unitId, returned) => {
+        if (isUnmountedRef.current) return;
+        await capture.connectPort(returned ?? source.port);
+      },
       // A unit that did not come back is connected again by the operator.
       remove: () => Promise.resolve(),
     };
@@ -1211,8 +1252,42 @@ export function CalibrationWizard({
   }
 
   function continueToCapture() {
-    if (unitDevice !== undefined) void joinGroup(unitDevice, turn);
+    if (unitDevice !== undefined) {
+      void joinGroup(unitDevice, turn);
+      noteFlashSkipped(unitDevice);
+    }
     setStep("capture");
+  }
+
+  /** A unit measured with no flash where one was due says why on its row. */
+  function noteFlashSkipped(device: IotDevice) {
+    const reason = flashSkipReasonOf(device);
+    if (reason === null) return;
+
+    setUnits((done) =>
+      withSteps(done, turn, unitFacts(), { flashed: { status: "skipped", reason } }),
+    );
+  }
+
+  function flashSkipReasonOf(device: IotDevice): StepReason | null {
+    const isFlashDecided = turnFlashed !== undefined || sittingFlash.flashFamily === undefined;
+    if (isFlashDecided) return null;
+
+    if (isUnitUnflashable) {
+      return { source: "mayNotFlash", name: device.name ?? device.serialNumber };
+    }
+    if (sittingFlash.isReleasesError) {
+      const productName = getSensorFamilyLabel(family);
+      return { source: "flash", reason: { code: "RELEASES_NOT_READ", values: { productName } } };
+    }
+    return null;
+  }
+
+  /** A unit the operator connects is new until it says otherwise, so no read or pick carries over. */
+  function connectNewUnit() {
+    setBootRead(null);
+    setChosenDeviceId(null);
+    capture.connect();
   }
 
   function chooseFlashPortAgain() {
@@ -1228,6 +1303,7 @@ export function CalibrationWizard({
         picked={sittingGroup.pickedId}
         onPick={pickGroup}
         isCreating={sittingGroup.isCreating}
+        canCreate={sittingOrganization.status === "chosen"}
         createError={sittingGroup.createError}
         onCreate={createGroup}
       />
@@ -1311,7 +1387,7 @@ export function CalibrationWizard({
           isConnecting={capture.isConnecting}
           error={capture.connectError}
           rig={rig}
-          onConnect={capture.connect}
+          onConnect={connectNewUnit}
           onDisconnect={capture.disconnect}
         />
         <CalibrationStoredConfiguration
@@ -1406,7 +1482,13 @@ export function CalibrationWizard({
         <Button
           type="button"
           onClick={startFlash}
-          disabled={!isUnitFlashable || !isPortHeld || sittingFlash.isFlashing}
+          disabled={
+            !isUnitFlashable ||
+            !isPortHeld ||
+            sittingFlash.isFlashing ||
+            isReleasesLoading ||
+            isUnitAccessUnread
+          }
         >
           {t("iot.calibration.sitting.flash.start", { version: sittingFlash.release.version })}
         </Button>
@@ -1417,7 +1499,7 @@ export function CalibrationWizard({
       <Button
         type="button"
         onClick={continueToCapture}
-        disabled={!isUnitReady || isFlashFailed || sittingFlash.isFlashing}
+        disabled={!isUnitReady || isFlashFailed || sittingFlash.isFlashing || isReleasesLoading}
       >
         {t("iot.calibration.cta.next")}
       </Button>

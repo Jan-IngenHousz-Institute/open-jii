@@ -11,9 +11,11 @@ import {
   createCalibrationDefinitionSummary,
   createCalibrationDefinitionVersion,
   createCalibrationRun,
+  createCapabilities,
   createDeviceCalibration,
   createFirmwareRelease,
   createIotDevice,
+  createIotDeviceDetail,
   createIotDeviceGroup,
   createMyOrganization,
   createSession,
@@ -3905,6 +3907,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         });
         server.mount(contract.iot.listIotDeviceGroups, { body: [TRAY] });
         server.mount(contract.iot.listIotFirmwareReleases, { body: { releases: [RELEASE] } });
+        mountDeviceAccess();
       });
 
       afterEach(() => {
@@ -3912,6 +3915,21 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         flashes.calls = [];
         flashes.script = undefined;
       });
+
+      /**
+       * The unit's device as the flash reads it, for its capabilities. The lookup's path also
+       * matches the device's, so the lookup is mounted again after it.
+       */
+      function mountDeviceAccess(capabilities = createCapabilities()) {
+        server.mount(contract.iot.getIotDevice, { body: createIotDeviceDetail({ capabilities }) });
+        server.mount(contract.iot.lookupIotDevice, {
+          body: (call: SpyCall) => ({
+            device: serialsMatch(call.query.serialNumber, REGISTERED.serialNumber, "minipar")
+              ? REGISTERED
+              : null,
+          }),
+        });
+      }
 
       /** A MiniPAR on a port the sitting can hand to the flasher. */
       function plugMiniPar(deviceId: string, firmwareVersion?: string) {
@@ -4056,7 +4074,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
             status: 201,
             body: createIotDeviceGroup(),
           });
-          renderSitting();
+          render(<CalibrationWizard family="minipar" organizationId={LAB.id} onClose={vi.fn()} />);
           await openConnect();
 
           await userEvent.click(
@@ -4069,6 +4087,41 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
             await screen.findByText("iot.calibration.sitting.prepare.newGroupRequired"),
           ).toBeInTheDocument();
           expect(create.called).toBe(false);
+        });
+
+        it("waits to create a group until the sitting's organization is chosen", async () => {
+          plugMiniPar("a4cf12aa93b0");
+          const create = server.mount(contract.iot.createIotDeviceGroup, {
+            status: 201,
+            body: createIotDeviceGroup({ name: "Tray 8", organizationId: LAB.id }),
+          });
+          renderSitting();
+          await openConnect();
+
+          await userEvent.type(
+            await screen.findByRole("textbox", {
+              name: "iot.calibration.sitting.prepare.newGroupLabel",
+            }),
+            "Tray 8",
+          );
+          const createGroup = screen.getByRole("button", {
+            name: "iot.calibration.sitting.prepare.createGroup",
+          });
+          expect(createGroup).toBeDisabled();
+          expect(
+            screen.getByText("iot.calibration.sitting.prepare.createGroupWaits"),
+          ).toBeInTheDocument();
+
+          await userEvent.click(
+            screen.getByRole("combobox", { name: "organizations.picker.label" }),
+          );
+          await userEvent.click(screen.getByRole("option", { name: "Lab A" }));
+          await userEvent.click(createGroup);
+
+          await waitFor(() => {
+            expect(create.body).toEqual({ name: "Tray 8", organizationId: LAB.id });
+          });
+          expect(screen.queryByText("iot.calibration.sitting.prepare.createGroupWaits")).toBeNull();
         });
 
         it("puts a unit in the group as soon as the port names it, before it is measured", async () => {
@@ -4345,6 +4398,167 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           ).toBeInTheDocument();
           expect(createRun.called).toBe(false);
         });
+
+        it("gives a unit swapped in after its turn's flash a turn of its own, with its own flash", async () => {
+          const OTHER = createIotDevice({
+            deviceType: "minipar",
+            serialNumber: "A4:CF:12:AA:93:B1",
+            name: "Bench MiniPAR 2",
+          });
+          server.mount(contract.iot.listIotDevices, { body: [REGISTERED, OTHER] });
+          server.mount(contract.iot.lookupIotDevice, {
+            body: (call: SpyCall) => ({
+              device:
+                [REGISTERED, OTHER].find((device) =>
+                  serialsMatch(call.query.serialNumber, device.serialNumber, "minipar"),
+                ) ?? null,
+            }),
+          });
+          plugMiniPar("a4cf12aa93b0", "1.3.0");
+          flashes.script = () =>
+            Promise.resolve({
+              end: { kind: "succeeded", version: "1.4.0" },
+              unitReturn: Promise.resolve<UnitReturn>({ kind: "source" }),
+            });
+          const onClose = vi.fn();
+          const { rerender } = render(<CalibrationWizard family="minipar" onClose={onClose} />);
+          await openConnect();
+          await userEvent.click(
+            await screen.findByRole("button", {
+              name: "iot.calibration.sitting.flash.start:v1.4.0",
+            }),
+          );
+          await screen.findByText("iot.calibration.sitting.step.flashed.done");
+
+          plugMiniPar("a4cf12aa93b1", "1.3.0");
+          rerender(<CalibrationWizard family="minipar" onClose={onClose} />);
+          await userEvent.click(
+            await screen.findByRole("button", {
+              name: "iot.calibration.sitting.flash.start:v1.4.0",
+            }),
+          );
+
+          await waitFor(() => {
+            expect(flashes.calls.map((call) => call.deviceId)).toEqual([REGISTERED.id, OTHER.id]);
+          });
+          expect(
+            await screen.findAllByText("iot.calibration.sitting.step.flashed.done"),
+          ).toHaveLength(2);
+        });
+
+        it("opens nothing again when the wizard closes during a flash", async () => {
+          const connections = plugMiniPar("a4cf12aa93b0", "1.3.0");
+          const flashEnd = Promise.withResolvers<MemberFlashed>();
+          flashes.script = () => flashEnd.promise;
+          const { unmount } = render(<CalibrationWizard family="minipar" onClose={vi.fn()} />);
+          await openConnect();
+          await userEvent.click(
+            await screen.findByRole("button", {
+              name: "iot.calibration.sitting.flash.start:v1.4.0",
+            }),
+          );
+          await waitFor(() => {
+            expect(flashes.calls).toHaveLength(1);
+          });
+
+          unmount();
+          flashEnd.resolve({
+            end: { kind: "succeeded", version: "1.4.0" },
+            unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: fakePort() }),
+          });
+          await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+          expect(connections.connect).not.toHaveBeenCalled();
+        });
+
+        it("measures a unit on a newer release than the one picked, unflashed, saying why", async () => {
+          plugMiniPar("a4cf12aa93b0", "1.5.0");
+          renderSitting();
+          await openConnect();
+
+          await userEvent.click(
+            await screen.findByRole("button", {
+              name: "iot.calibration.sitting.flash.start:v1.4.0",
+            }),
+          );
+
+          expect(
+            await screen.findByText("iot.calibration.sitting.step.flashed.skipped"),
+          ).toBeInTheDocument();
+          expect(
+            screen.getAllByText("errors.reason.RELEASE_OLDER_THAN_UNIT:v1.4.0:1.5.0").length,
+          ).toBeGreaterThan(0);
+          expect(flashes.calls).toEqual([]);
+          await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+          await answerThreePoints();
+          expect(await screen.findByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
+        });
+
+        it("waits for the releases before a unit is flashed or measured", async () => {
+          const releases = Promise.withResolvers<undefined>();
+          server.mount(contract.iot.listIotFirmwareReleases, {
+            body: { releases: [RELEASE] },
+            unblock: releases.promise,
+          });
+          plugMiniPar("a4cf12aa93b0", "1.3.0");
+          renderSitting();
+          await openConnect();
+
+          expect(
+            await screen.findByRole("button", { name: "iot.calibration.cta.next" }),
+          ).toBeDisabled();
+          releases.resolve(undefined);
+
+          expect(
+            await screen.findByRole("button", {
+              name: "iot.calibration.sitting.flash.start:v1.4.0",
+            }),
+          ).toBeEnabled();
+        });
+
+        it("measures each unit unflashed when the releases cannot be read, saying why", async () => {
+          server.mount(contract.iot.listIotFirmwareReleases, { status: 500, body: {} });
+          plugMiniPar("a4cf12aa93b0", "1.3.0");
+          renderSitting();
+          await openConnect();
+
+          expect(
+            await screen.findByText("iot.groups.bench.flash.releasesLoadError:MiniPAR"),
+          ).toBeInTheDocument();
+          await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+          await answerThreePoints();
+
+          expect(await screen.findByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
+          expect(
+            screen.getByText("iot.calibration.sitting.step.flashed.skipped"),
+          ).toBeInTheDocument();
+          expect(screen.getByText("errors.reason.RELEASES_NOT_READ:MiniPAR")).toBeInTheDocument();
+          expect(flashes.calls).toEqual([]);
+        });
+
+        it("measures a unit its operator may not flash unflashed, saying why", async () => {
+          mountDeviceAccess(createCapabilities({ canManage: false }));
+          plugMiniPar("a4cf12aa93b0", "1.3.0");
+          renderSitting();
+          await openConnect();
+
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.cta.next" }),
+          );
+          await answerThreePoints();
+
+          expect(await screen.findByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
+          expect(
+            screen.queryByRole("button", { name: "iot.calibration.sitting.flash.start:v1.4.0" }),
+          ).toBeNull();
+          expect(
+            screen.getByText("iot.calibration.sitting.step.flashed.skipped"),
+          ).toBeInTheDocument();
+          expect(
+            screen.getByText(`iot.devices.flashUnit.mayNotFlash:${REGISTERED.name}`),
+          ).toBeInTheDocument();
+          expect(flashes.calls).toEqual([]);
+        });
       });
 
       describe("a unit that answers nothing", () => {
@@ -4358,19 +4572,19 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         });
 
         /** What a unit with no firmware leaves: a connection no family's probe recognised. */
-        function plugSilentUnit() {
+        function plugSilentUnit(id = "conn-1", port = fakePort()) {
           const console = miniparConsole([420, 150, 8.33]);
           const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
           driver.initialize(console.transport);
           return mountConnections({
             connections: [
               {
-                id: "conn-1",
-                label: "Device #1",
+                id,
+                label: "Device",
                 family: "generic",
                 identity: { family: "generic", raw: {} },
                 driver,
-                port: fakePort(),
+                port,
               },
             ],
           });
@@ -4478,6 +4692,47 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           await waitFor(() => {
             expect(screen.queryByText(/errors\.reason\.BOOTLOADER_NO_ANSWER/)).toBeNull();
           });
+        });
+
+        it("reads a second silent unit again, rather than by the first one's MAC", async () => {
+          Object.defineProperty(navigator, "serial", { value: {}, configurable: true });
+          const connections = plugSilentUnit();
+          const first = connections.connections[0]?.port;
+          const second = fakePort();
+          vi.mocked(connections.disconnectAll).mockImplementation(() => {
+            mountConnections({
+              connect: vi.fn(() => {
+                plugSilentUnit("conn-2", second);
+                return Promise.resolve();
+              }),
+            });
+            return Promise.resolve();
+          });
+          const lookup = server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+          boots.identity = { outcome: "identified", mac: "FF:EE:DD:CC:BB:AA" };
+          renderSitting();
+          await openConnect();
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.sitting.boot.read" }),
+          );
+          await screen.findByText("iot.calibration.sitting.boot.identified:FF:EE:DD:CC:BB:AA");
+
+          boots.identity = { outcome: "identified", mac: "11:22:33:44:55:66" };
+          await userEvent.click(
+            screen.getByRole("button", { name: "iot.calibration.connect.action" }),
+          );
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.sitting.boot.read" }),
+          );
+
+          expect(
+            await screen.findByText("iot.calibration.sitting.boot.identified:11:22:33:44:55:66"),
+          ).toBeInTheDocument();
+          expect(boots.ports).toEqual([first, second]);
+          await waitFor(() => {
+            expect(lookup.calls.at(-1)?.query).toMatchObject({ serialNumber: "11:22:33:44:55:66" });
+          });
+          Reflect.deleteProperty(navigator, "serial");
         });
 
         it("is not read in its bootloader when the sitting flashes nothing", async () => {

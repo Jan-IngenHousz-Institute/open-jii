@@ -1543,6 +1543,7 @@
           "flashed": {
             "done": "Geflasht",
             "already": "Bereits auf dem Release",
+            "skipped": "Nicht geflasht",
             "failed": "Nicht geflasht"
           },
           "recorded": {
@@ -1575,12 +1576,13 @@
           "groupLabel": "Gruppe für dieses Tray",
           "groupNone": "Keine Gruppe",
           "groupHint": "Jede Einheit tritt in ihrem Durchgang dieser Gruppe bei. Neue Einheiten werden in der Organisation der Gruppe registriert.",
-          "groupsFailed": "Deine Gruppen konnten nicht geladen werden, daher kann keine Gruppe gewählt werden.",
+          "groupsFailed": "Ihre Gruppen konnten nicht geladen werden, daher kann keine Gruppe gewählt werden.",
           "retryGroups": "Gruppen erneut laden",
           "newGroupLabel": "Neue Gruppe",
           "newGroupPlaceholder": "Neue Gruppe benennen",
-          "newGroupRequired": "Gib der neuen Gruppe einen Namen.",
+          "newGroupRequired": "Geben Sie der neuen Gruppe einen Namen.",
           "createGroup": "Gruppe erstellen",
+          "createGroupWaits": "Wählen Sie zuerst die Organisation, in der neue Einheiten registriert werden; eine neue Gruppe wird darin angelegt.",
           "createGroupFailed": "Die Gruppe konnte nicht erstellt werden."
         },
         "registering": "{{serial}} wird als {{name}} registriert…",

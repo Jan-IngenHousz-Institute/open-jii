@@ -1543,6 +1543,7 @@
           "flashed": {
             "done": "Flashed",
             "already": "Already on the release",
+            "skipped": "Not flashed",
             "failed": "Not flashed"
           },
           "recorded": {
@@ -1581,6 +1582,7 @@
           "newGroupPlaceholder": "Name a new group",
           "newGroupRequired": "Name the new group.",
           "createGroup": "Create group",
+          "createGroupWaits": "Choose the organization new units are registered in first; a new group is created in it.",
           "createGroupFailed": "The group could not be created."
         },
         "registering": "Registering {{serial}} as {{name}}…",

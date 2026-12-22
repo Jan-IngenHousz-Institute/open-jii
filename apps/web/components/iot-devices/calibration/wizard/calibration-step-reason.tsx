@@ -9,7 +9,7 @@ import { useTranslation } from "@repo/i18n";
 
 import type { StepReason } from "./session-unit";
 
-/** Why a unit's step failed, read from its row so the operator can decide whether to try it again. */
+/** Why a unit's step failed or was left out, read from its row so the operator can decide what next. */
 export function CalibrationStepReason({ reason }: { reason: StepReason }) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
@@ -46,6 +46,12 @@ export function CalibrationStepReason({ reason }: { reason: StepReason }) {
             deviceMessage: reason.deviceMessage,
           }}
         />
+      );
+    case "mayNotFlash":
+      return (
+        <p className="text-muted-foreground text-xs">
+          {t("iot.devices.flashUnit.mayNotFlash", { name: reason.name })}
+        </p>
       );
   }
 }

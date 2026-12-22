@@ -1543,6 +1543,7 @@
           "flashed": {
             "done": "Geflasht",
             "already": "Al op de release",
+            "skipped": "Niet geflasht",
             "failed": "Niet geflasht"
           },
           "recorded": {
@@ -1581,6 +1582,7 @@
           "newGroupPlaceholder": "Geef een nieuwe groep een naam",
           "newGroupRequired": "Geef de nieuwe groep een naam.",
           "createGroup": "Groep aanmaken",
+          "createGroupWaits": "Kies eerst de organisatie waarin nieuwe units worden geregistreerd; een nieuwe groep wordt daarin aangemaakt.",
           "createGroupFailed": "De groep kon niet worden aangemaakt."
         },
         "registering": "{{serial}} wordt geregistreerd als {{name}}…",

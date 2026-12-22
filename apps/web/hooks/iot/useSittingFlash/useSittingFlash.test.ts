@@ -156,7 +156,9 @@ describe("useSittingFlash", () => {
       reopen,
       remove: () => Promise.resolve(),
     };
-    const { result } = renderHook(() => useSittingFlash("ambit", { enabled: true }));
+    const { result } = renderHook(() =>
+      useSittingFlash("ambit", { enabled: true, deviceId: null }),
+    );
     await waitFor(() => {
       expect(result.current.release).toEqual(V140);
     });
