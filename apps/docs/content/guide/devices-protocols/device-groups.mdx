@@ -1,6 +1,6 @@
 ---
 title: "Device groups"
-description: "Connect a group's devices to a computer at the bench, match each unit to its member and flash the members one by one."
+description: "Connect a group's devices to a computer at the bench, match each unit to its member, then flash the members or write their credentials one by one."
 ---
 
 {/* verified: code@26271965f4 2026-12-22 */}
@@ -10,7 +10,7 @@ field kit. Open **Devices** in the sidebar and pick the group under **Groups**. 
 show the members, issue and onboard credentials for the members that hold them, and
 [monitor](/guide/devices-protocols/continuous-sensors#monitor-a-device-group) the members'
 connectivity and data. **Bench** connects the members' units to the computer in front of
-you and flashes them.
+you, flashes them and writes the Ambytes' credentials.
 
 ## Connect a group at the bench
 
@@ -112,8 +112,8 @@ without naming that organization, nothing is registered, and the unit stays unma
 ## Flash the group's devices
 
 Below the members, **Action** runs one action over the members on this computer, one
-device at a time. **Flash** is the only action so far. It writes a firmware release onto
-each member over its cable, restarts the unit and checks the firmware it reports, the
+device at a time: **Flash**, or [**Credentials**](#write-credentials-to-the-groups-ambytes)
+for the Ambytes. **Flash** writes a firmware release onto each member over its cable, restarts the unit and checks the firmware it reports, the
 same steps as [Flash at the bench](/guide/devices-protocols/firmware#flash-at-the-bench)
 on a device's **Firmware** tab. Each flash is recorded on its device and shows in that
 device's **Flashes** list.
@@ -123,15 +123,20 @@ device's **Flashes** list.
 **Devices on this computer** lists each member matched to a unit on this computer, and
 says whether Flash reaches it. A unit under **Units not matched** is never flashed.
 
-| Member                  | What Flash does                                                        |
-| ----------------------- | ---------------------------------------------------------------------- |
-| **Ambit**               | Reaches it, when you have **Can edit** on the device.                  |
-| **MiniPAR**, **Ambyte** | Leaves it out: flashing it at the bench is not switched on yet.        |
-| **MultispeQ**           | Leaves it out: a MultispeQ waits for its firmware's two-stage updater. |
-| **Generic device**      | Leaves it out: JII publishes no firmware for it.                       |
+| Member                | What Flash does                                                        |
+| --------------------- | ---------------------------------------------------------------------- |
+| **Ambit**, **Ambyte** | Reaches it, when you have **Can edit** on the device.                  |
+| **MiniPAR**           | Leaves it out: flashing it at the bench is not switched on yet.        |
+| **MultispeQ**         | Leaves it out: a MultispeQ waits for its firmware's two-stage updater. |
+| **Generic device**    | Leaves it out: JII publishes no firmware for it.                       |
 
 A member you have only **Can view** on says that flashing needs **Can edit**, and whom to
 ask for it.
+
+Flash writes an Ambyte's release alone, with no settings image. The unit keeps the
+credentials, experiment, Wi-Fi network and time zone it holds, and its restarted version is
+read from its identity, as on its **Firmware** tab. To give it new ones, use
+**Credentials**.
 
 ### Pick a release for each family
 
@@ -201,6 +206,65 @@ When you come back, or after a reload, **Results** shows the last flash of each 
 that has one, as its device records it. Rows that were still **Waiting** are gone.
 
 {/* MEDIA: SHOT (needs simulated units through ?mockDevices= or real Ambits, and a group you manage) the Bench tab during a Flash run, with one member Succeeded, one Running at its restart, one Skipped as already on the release and a MultispeQ left out with its reason. */}
+
+## Write credentials to the group's Ambytes
+
+**Credentials**, the second choice under **Action**, writes each Ambyte on this computer
+its own credentials and settings image, the way
+[Flash an Ambyte](/guide/devices-protocols/firmware#flash-an-ambyte) does on one device's
+**Firmware** tab. It reaches the Ambytes you have **Can edit** on. Every other member says
+that only an Ambyte takes credentials over the cable, and an Ambyte you have only **Can
+view** on says that flashing it needs **Can edit**, and whom to ask for it.
+
+### Asked once for the run
+
+The run asks once, for every Ambyte in it:
+
+- the experiment the units measure for. A member bound to other experiments as well says
+  how many on its row; its unit sends only to the experiment you pick.
+- the name and password of the Wi-Fi network the units join. Each unit holds one network.
+- the time zone, from your browser. Change it if the units measure elsewhere, and confirm
+  it.
+
+What you type stays on the page for the run only. It is never stored, logged or kept
+between visits, and the fields are empty again once the run ends.
+
+### A release, or the one each unit runs
+
+**Releases** holds the Ambyte releases that can be flashed at a bench, with the newest
+stable one picked. Every Ambyte in the run gets that release with its settings image, even
+one that already runs it. **Keep the release each unit runs** writes the settings image
+alone over the release each unit runs. A unit that named no firmware when it connected
+cannot keep its release, so its row says so and the run skips it; pick a release to write
+with its credentials.
+
+### Ambytes that already hold a certificate
+
+When some of the Ambytes in the run already hold a certificate, the run first asks you to
+confirm, saying how many. Each of them gets a new certificate, and the one it holds stops
+working at once, before its unit has the new credentials. Nothing is issued until you
+confirm.
+
+### Run Credentials
+
+Select the button that counts the Ambytes Credentials reaches, such as **Write credentials
+to 3 devices**. The run takes the Ambytes in turn, as Flash does. For each one the
+platform issues its credentials and builds its settings image just before its turn, so the
+page holds one Ambyte's image at a time and drops it when that turn ends. The run then
+writes the release and the image, restarts the unit, checks that it names this device's
+thing name and sets its clock. **Results** shows each member's row as for Flash, with
+issuing the credentials as its first step, and the clock and schedule the unit reported
+once it succeeds. **Stop after this device** lets the Ambyte being written finish; the
+ones after it stay **Waiting** and no credentials are issued for them.
+
+When the platform refuses to issue an Ambyte's credentials, or its write fails, its row
+reads **Failed** with the step and the reason, and the run goes on with the next Ambyte.
+The run never writes the same image again. The failed member reads **Credentials not on
+the unit yet** under **Members**, and its next credentials write, from this tab or its
+**Firmware** tab, issues new credentials and replaces its certificate.
+
+When you come back, or after a reload, **Results** shows each member's last flash or
+credentials write, whichever came last, as its device records it.
 
 ## Leave and come back
 
