@@ -21439,6 +21439,10 @@
                         "minimum": 0,
                         "maximum": 9007199254740991
                       },
+                      "credentialsNotOnUnit": {
+                        "type": "boolean",
+                        "description": "The device's latest credentials write at a bench has not succeeded"
+                      },
                       "connected": {
                         "type": [
                           "boolean",
@@ -21470,6 +21474,7 @@
                       "deviceType",
                       "status",
                       "boundExperimentCount",
+                      "credentialsNotOnUnit",
                       "connected",
                       "lastSeenAt",
                       "addedAt"
@@ -21570,6 +21575,10 @@
                         "minimum": 0,
                         "maximum": 9007199254740991
                       },
+                      "credentialsNotOnUnit": {
+                        "type": "boolean",
+                        "description": "The device's latest credentials write at a bench has not succeeded"
+                      },
                       "connected": {
                         "type": [
                           "boolean",
@@ -21601,6 +21610,7 @@
                       "deviceType",
                       "status",
                       "boundExperimentCount",
+                      "credentialsNotOnUnit",
                       "connected",
                       "lastSeenAt",
                       "addedAt"
@@ -35559,7 +35569,9 @@
                                 "CREDENTIALS_WRITE_ALREADY_FINISHED",
                                 "SETTINGS_IMAGE_NOT_BUILT",
                                 "RELEASE_UNREADABLE",
-                                "RECORD_REFUSED"
+                                "RECORD_REFUSED",
+                                "SETTINGS_IMAGE_NOT_ISSUED",
+                                "UNIT_NAMES_NO_FIRMWARE"
                               ]
                             },
                             "values": {
@@ -35743,7 +35755,9 @@
                           "CREDENTIALS_WRITE_ALREADY_FINISHED",
                           "SETTINGS_IMAGE_NOT_BUILT",
                           "RELEASE_UNREADABLE",
-                          "RECORD_REFUSED"
+                          "RECORD_REFUSED",
+                          "SETTINGS_IMAGE_NOT_ISSUED",
+                          "UNIT_NAMES_NO_FIRMWARE"
                         ]
                       },
                       "values": {
@@ -35878,7 +35892,9 @@
                                 "CREDENTIALS_WRITE_ALREADY_FINISHED",
                                 "SETTINGS_IMAGE_NOT_BUILT",
                                 "RELEASE_UNREADABLE",
-                                "RECORD_REFUSED"
+                                "RECORD_REFUSED",
+                                "SETTINGS_IMAGE_NOT_ISSUED",
+                                "UNIT_NAMES_NO_FIRMWARE"
                               ]
                             },
                             "values": {
@@ -36111,7 +36127,9 @@
                                 "CREDENTIALS_WRITE_ALREADY_FINISHED",
                                 "SETTINGS_IMAGE_NOT_BUILT",
                                 "RELEASE_UNREADABLE",
-                                "RECORD_REFUSED"
+                                "RECORD_REFUSED",
+                                "SETTINGS_IMAGE_NOT_ISSUED",
+                                "UNIT_NAMES_NO_FIRMWARE"
                               ]
                             },
                             "values": {
@@ -36300,7 +36318,9 @@
                           "CREDENTIALS_WRITE_ALREADY_FINISHED",
                           "SETTINGS_IMAGE_NOT_BUILT",
                           "RELEASE_UNREADABLE",
-                          "RECORD_REFUSED"
+                          "RECORD_REFUSED",
+                          "SETTINGS_IMAGE_NOT_ISSUED",
+                          "UNIT_NAMES_NO_FIRMWARE"
                         ]
                       },
                       "values": {
@@ -36435,7 +36455,9 @@
                                 "CREDENTIALS_WRITE_ALREADY_FINISHED",
                                 "SETTINGS_IMAGE_NOT_BUILT",
                                 "RELEASE_UNREADABLE",
-                                "RECORD_REFUSED"
+                                "RECORD_REFUSED",
+                                "SETTINGS_IMAGE_NOT_ISSUED",
+                                "UNIT_NAMES_NO_FIRMWARE"
                               ]
                             },
                             "values": {
@@ -36698,7 +36720,9 @@
                                           "CREDENTIALS_WRITE_ALREADY_FINISHED",
                                           "SETTINGS_IMAGE_NOT_BUILT",
                                           "RELEASE_UNREADABLE",
-                                          "RECORD_REFUSED"
+                                          "RECORD_REFUSED",
+                                          "SETTINGS_IMAGE_NOT_ISSUED",
+                                          "UNIT_NAMES_NO_FIRMWARE"
                                         ]
                                       },
                                       "values": {
@@ -36883,7 +36907,9 @@
                                           "CREDENTIALS_WRITE_ALREADY_FINISHED",
                                           "SETTINGS_IMAGE_NOT_BUILT",
                                           "RELEASE_UNREADABLE",
-                                          "RECORD_REFUSED"
+                                          "RECORD_REFUSED",
+                                          "SETTINGS_IMAGE_NOT_ISSUED",
+                                          "UNIT_NAMES_NO_FIRMWARE"
                                         ]
                                       },
                                       "values": {
