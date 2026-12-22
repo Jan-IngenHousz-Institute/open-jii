@@ -63,6 +63,25 @@ describe("<OrganizationPicker />", () => {
     expect(trigger).not.toHaveTextContent("Ada's workspace");
   });
 
+  it("shows nothing chosen for a host that asks, and reports the choice, Personal included", async () => {
+    const user = userEvent.setup();
+    mockSession({ id: "user-1" });
+    mountMyOrganizations([
+      personal,
+      createMyOrganization({ id: "org-lab", name: "Greenhouse Lab" }),
+    ]);
+    const onChange = vi.fn();
+
+    render(<OrganizationPicker value={null} onChange={onChange} />);
+
+    const trigger = await screen.findByRole("combobox", { name: "organizations.picker.label" });
+    expect(trigger).toHaveTextContent("organizations.picker.choose");
+    await user.click(trigger);
+    await user.click(screen.getByRole("option", { name: "organizations.picker.personal" }));
+
+    expect(onChange).toHaveBeenCalledWith(undefined);
+  });
+
   it("offers the caller's organizations alongside the personal default", async () => {
     const user = userEvent.setup();
     mockSession({ id: "user-1" });

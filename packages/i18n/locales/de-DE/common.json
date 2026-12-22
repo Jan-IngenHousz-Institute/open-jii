@@ -858,7 +858,8 @@
       "label": "Besitzende Organisation",
       "personal": "Persönlicher Arbeitsbereich",
       "hint": "Mitglieder der gewählten Organisation können lesen, was Sie darin erstellen.",
-      "personalCaption": "Nur du. Keine Organisationsmitglieder erhalten Zugriff."
+      "personalCaption": "Nur du. Keine Organisationsmitglieder erhalten Zugriff.",
+      "choose": "Organisation wählen"
     },
     "transfer": {
       "label": "Besitzende Organisation",

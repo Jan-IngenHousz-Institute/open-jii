@@ -858,7 +858,8 @@
       "label": "Owning organization",
       "personal": "Personal workspace",
       "hint": "Members of the organization you choose can read what you create in it.",
-      "personalCaption": "Only you. No organization members get access."
+      "personalCaption": "Only you. No organization members get access.",
+      "choose": "Choose an organization"
     },
     "transfer": {
       "label": "Owning organization",

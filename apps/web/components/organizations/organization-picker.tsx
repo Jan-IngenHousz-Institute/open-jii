@@ -17,8 +17,11 @@ import {
 } from "@repo/ui/components/select";
 
 interface OrganizationPickerProps {
-  /** `undefined` means the default target — the caller's personal workspace. */
-  value: string | undefined;
+  /**
+   * `undefined` means the default target, the caller's personal workspace. `null` means nothing
+   * is chosen yet, for a host that asks rather than defaults.
+   */
+  value: string | undefined | null;
   onChange: (organizationId: string | undefined) => void;
   disabled?: boolean;
   /** Field id, so a host form can label it in its own layout. */
@@ -58,12 +61,16 @@ export function OrganizationPicker({
           contract is `undefined` — mapped back here so a return to Personal omits the
           field on the wire rather than naming the personal workspace. */}
       <Select
-        value={value ?? personal?.id ?? ""}
+        value={value === null ? "" : (value ?? personal?.id ?? "")}
         onValueChange={(next) => onChange(next === personal?.id ? undefined : next)}
         disabled={disabled}
       >
         <SelectTrigger id={id} aria-label={t("organizations.picker.label")}>
-          <SelectValue placeholder={t("organizations.picker.personal")} />
+          <SelectValue
+            placeholder={
+              value === null ? t("organizations.picker.choose") : t("organizations.picker.personal")
+            }
+          />
         </SelectTrigger>
         <SelectContent>
           {personal ? (
