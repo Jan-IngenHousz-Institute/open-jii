@@ -1,12 +1,13 @@
 /**
- * One framed service session on an open console, mirroring the flash GUI's `ServiceClient`
- * without its operation journal: a fresh `svc.version` probe, entry through `svc` when the
- * console answers, version checks, then `svc.bind`. Stop-and-wait, one request outstanding.
+ * One framed service session on an open console, as the contract's "Enter service and validate
+ * every physical line" and "Discover, bind and identify a durable operation" lay it out, without
+ * an operation journal: a fresh `svc.version` probe, entry through `svc` when the console
+ * answers, version checks, then `svc.bind`. Stop-and-wait, one request outstanding.
  */
 import type { AmbyteServiceAction } from "./commands.ts";
 import { AMBYTE_SERVICE_EXIT, AMBYTE_SERVICE_VERSION, ambyteServiceBind } from "./commands.ts";
 import { AMBYTE_FRAMING } from "./config.ts";
-import { AmbyteRefusal, AmbyteTransportError } from "./errors.ts";
+import { AmbyteRefusal, AmbyteTransportError, AmbyteUnknownOutcome } from "./errors.ts";
 import type { AmbyteServiceVersion } from "./interface.ts";
 import {
   AMBYTE_SERVICE_REASONS,
@@ -33,6 +34,7 @@ const MAX_CORRELATION = 0xffffffff;
 const DISCOVERY_SKIPPED_LINES = new Set(["\n", "\r\n", "ambyte> \r\n", "ambyte> \n"]);
 const UNRECOGNIZED_LINES = new Set(["Unrecognized command\n", "Unrecognized command\r\n"]);
 const FRAME_PREFIX = /^[0-9a-f]{8} /;
+const STORE_CHANGED = "The unit's store changed; read the saved result before a new request";
 
 function isServiceReason(value: unknown): value is string {
   return typeof value === "string" && AMBYTE_SERVICE_REASONS.includes(value);
@@ -71,7 +73,10 @@ export class AmbyteServiceSession {
     }
   }
 
-  /** One action on the bound session. A refusal carries the unit's reason. */
+  /**
+   * One action on the bound session. A refusal carries the unit's reason; a transport error or an
+   * unknown outcome ends the session.
+   */
   async request<T>(action: AmbyteServiceAction<T>): Promise<T> {
     if (!this.active) {
       throw new AmbyteTransportError("A fresh service binding is required");
@@ -162,7 +167,9 @@ export class AmbyteServiceSession {
         const response = await this.receive(action.body, frame, options.isDiscovery ?? false);
         return action.read(response);
       } catch (error) {
-        if (error instanceof AmbyteTransportError) this.invalidate();
+        const endsSession =
+          error instanceof AmbyteTransportError || error instanceof AmbyteUnknownOutcome;
+        if (endsSession) this.invalidate();
         throw error;
       }
     });
@@ -191,7 +198,10 @@ export class AmbyteServiceSession {
       }
 
       const decoded = decodeServiceFrame(line);
-      if (decoded.kind === "plain") throw new PlainConsoleAnswer();
+      if (decoded.kind === "plain") {
+        if (isDiscovery) throw new PlainConsoleAnswer();
+        throw new AmbyteTransportError("The plain console answered inside the service session");
+      }
       if (decoded.kind === "invalid") {
         throw new AmbyteTransportError(`Invalid service ${decoded.problem}`);
       }
@@ -226,8 +236,7 @@ export class AmbyteServiceSession {
 
     const boundStore = this.version?.store;
     if (boundStore !== undefined && body.store !== boundStore) {
-      this.invalidate();
-      throw new AmbyteRefusal(action, "store_changed");
+      throw new AmbyteUnknownOutcome(action, STORE_CHANGED);
     }
 
     if (body.ok === false) {
@@ -235,7 +244,10 @@ export class AmbyteServiceSession {
       if (!isValidError || !isServiceReason(body.reason)) {
         throw new AmbyteTransportError("Invalid service error reason");
       }
-      if (body.reason === "not_bound" || body.reason === "store_changed") this.invalidate();
+      if (body.reason === "not_bound") {
+        throw new AmbyteTransportError("Service session is not bound; probe and bind again");
+      }
+      if (body.reason === "store_changed") throw new AmbyteUnknownOutcome(action, STORE_CHANGED);
       throw new AmbyteRefusal(action, body.reason);
     }
 
