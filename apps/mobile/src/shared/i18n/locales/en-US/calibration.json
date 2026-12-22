@@ -73,7 +73,10 @@
     "mismatch": "The connected sensor reports {{reported}}, but these coefficients belong to the device registered as {{registered}}. Connect that sensor to write them.",
     "body": "This writes the approved coefficients to the connected sensor. Check that it is this one before you write.",
     "write": "Write",
-    "notNow": "Not now"
+    "notNow": "Not now",
+    "recordOnlyTitle": "Approved on record only",
+    "recordOnly": "The phone cannot write these coefficients to this sensor, so the calibration is in force on record only.",
+    "done": "Done"
   },
   "end": {
     "written": "Written and verified. The calibration is in force and on the sensor.",

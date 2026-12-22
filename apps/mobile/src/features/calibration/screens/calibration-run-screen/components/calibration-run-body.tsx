@@ -121,6 +121,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
           <CalibrationWriteConfirm
             calibration={session.calibration}
             sensor={target.sensor}
+            family={target.family}
             reportedSerial={target.reportedSerial}
             isConnected={target.executor !== undefined}
             onWrite={write}

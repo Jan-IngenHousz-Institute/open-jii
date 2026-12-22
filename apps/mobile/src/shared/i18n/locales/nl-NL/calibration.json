@@ -73,7 +73,10 @@
     "mismatch": "De verbonden sensor meldt {{reported}}, maar deze coëfficiënten horen bij het apparaat dat geregistreerd is als {{registered}}. Verbind die sensor om ze te schrijven.",
     "body": "Hiermee schrijf je de goedgekeurde coëfficiënten naar de verbonden sensor. Controleer dat het deze is voordat je schrijft.",
     "write": "Schrijven",
-    "notNow": "Niet nu"
+    "notNow": "Niet nu",
+    "recordOnlyTitle": "Alleen in het register goedgekeurd",
+    "recordOnly": "De telefoon kan deze coëfficiënten niet naar deze sensor schrijven, dus de kalibratie is alleen in het register van kracht.",
+    "done": "Klaar"
   },
   "end": {
     "written": "Geschreven en geverifieerd. De kalibratie is van kracht en staat op de sensor.",

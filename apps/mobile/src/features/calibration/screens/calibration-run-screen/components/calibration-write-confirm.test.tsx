@@ -51,13 +51,18 @@ const CALIBRATION: DeviceCalibration = {
   updatedAt: "2026-12-01T00:00:00.000Z",
 };
 
-function renderConfirm(reportedSerial: string | undefined, isConnected = true) {
+function renderConfirm(
+  reportedSerial: string | undefined,
+  isConnected = true,
+  calibration: DeviceCalibration = CALIBRATION,
+) {
   const onWrite = vi.fn();
   const onNotNow = vi.fn();
   render(
     <CalibrationWriteConfirm
-      calibration={CALIBRATION}
+      calibration={calibration}
       sensor={SENSOR}
+      family="minipar"
       reportedSerial={reportedSerial}
       isConnected={isConnected}
       onWrite={onWrite}
@@ -114,6 +119,19 @@ describe("CalibrationWriteConfirm", () => {
 
     expect(screen.getByText("confirm.unnamed")).toBeTruthy();
     expect(isWriteDisabled()).toBe(false);
+  });
+
+  it("offers no write, and says the calibration is on record only, when no writer covers its blocks", () => {
+    const { onNotNow } = renderConfirm("a4:cf:12:6b:3e:01", true, {
+      ...CALIBRATION,
+      blocks: { led: { coefficients: { gain: 1.2 } } },
+    });
+
+    expect(screen.getByText("confirm.recordOnly")).toBeTruthy();
+    expect(screen.queryByText("confirm.write")).toBeNull();
+    fireEvent.press(screen.getByText("confirm.done"));
+
+    expect(onNotNow).toHaveBeenCalled();
   });
 
   it("leaves the calibration on record unwritten when the operator says not now", () => {

@@ -2,17 +2,21 @@ import React from "react";
 import { Text, View } from "react-native";
 import { checkUnit, mayWriteTo } from "~/features/calibration/domain/unit-check";
 import type { UnitCheck } from "~/features/calibration/domain/unit-check";
+import type { RegisterableSensor } from "~/features/connection/domain/sensor-registration";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
 import { Card } from "~/shared/ui/Card";
+import { cn } from "~/shared/ui/cn";
 
 import type { DeviceCalibration } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+import { canWriteCalibration } from "@repo/iot";
 
 interface CalibrationWriteConfirmProps {
   calibration: DeviceCalibration;
   /** The device the coefficients belong to, named back to the operator by name and serial. */
   sensor: IotDevice;
+  family: RegisterableSensor;
   /** What the connected sensor reports itself as. */
   reportedSerial: string | undefined;
   isConnected: boolean;
@@ -24,6 +28,7 @@ interface CalibrationWriteConfirmProps {
 export function CalibrationWriteConfirm({
   calibration,
   sensor,
+  family,
   reportedSerial,
   isConnected,
   onWrite,
@@ -31,7 +36,10 @@ export function CalibrationWriteConfirm({
 }: CalibrationWriteConfirmProps) {
   const { t } = useTranslation("calibration");
   const unit = checkUnit(reportedSerial, sensor.serialNumber, sensor.deviceType);
+  const isUnitMatched = unit.kind === "match";
   const canWrite = isConnected && mayWriteTo(unit);
+  // Blocks no writer covers stay on record, as on the web, rather than logging a write of nothing.
+  const isWritable = canWriteCalibration(family, calibration.blocks);
 
   function write() {
     onWrite(calibration);
@@ -50,6 +58,18 @@ export function CalibrationWriteConfirm({
     }
   }
 
+  if (!isWritable) {
+    return (
+      <Card className="gap-3">
+        <Text className="text-on-surface text-[16px] font-bold">
+          {t("confirm.recordOnlyTitle")}
+        </Text>
+        <Text className="text-muted-body text-[13px]">{t("confirm.recordOnly")}</Text>
+        <Button title={t("confirm.done")} variant="primary" onPress={onNotNow} />
+      </Card>
+    );
+  }
+
   return (
     <Card className="gap-3">
       <Text className="text-on-surface text-[16px] font-bold">
@@ -58,9 +78,7 @@ export function CalibrationWriteConfirm({
       <Text className="text-on-surface font-mono text-[13px]">
         {t("confirm.registeredAs", { serial: sensor.serialNumber })}
       </Text>
-      <Text
-        className={unit.kind === "match" ? "text-on-surface text-[13px]" : "text-error text-[13px]"}
-      >
+      <Text className={cn("text-[13px]", isUnitMatched ? "text-on-surface" : "text-error")}>
         {unitSentence(unit)}
       </Text>
       {isConnected ? null : <Text className="text-error text-[13px]">{t("run.sensorGone")}</Text>}
