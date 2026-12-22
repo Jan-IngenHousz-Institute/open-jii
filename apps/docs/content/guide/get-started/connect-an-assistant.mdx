@@ -102,8 +102,11 @@ to grant them. The site must also enable changes before an app can make them.
 
 ## Let the app make changes
 
-Connect again and ask for all four permissions. You don't need to remove the app
-first. In Codex, run this command.
+If you connected the app before and left **Allow API changes** unchecked,
+[disconnect it](#disconnect) first. openJII remembers that choice, and some apps
+can't bring the question back without a new connection.
+
+Connect again and ask for all four permissions. In Codex, run this command.
 
 ```bash
 codex mcp login openjii --oauth-client-registration cimd --scopes openjii:read,openjii:api:read,openjii:write,openjii:api:write
