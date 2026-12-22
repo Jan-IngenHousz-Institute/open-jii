@@ -529,6 +529,7 @@ export const zCreateExternalCalibrationRunBody = zIotDevicePathParam.extend({
   preInfo: zInfoRecord.optional(),
   postInfo: zInfoRecord.optional(),
   firmwareVersion: zReportedFirmwareVersion.optional(),
+  sittingId: zSittingId.optional(),
 });
 
 export const zCalibrationRunPathParam = z.object({
