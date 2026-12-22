@@ -26899,7 +26899,9 @@
                   "params": {
                     "type": "object",
                     "propertyNames": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
                     },
                     "additionalProperties": {
                       "anyOf": [
@@ -26914,7 +26916,9 @@
                           "type": "boolean"
                         }
                       ]
-                    }
+                    },
+                    "description": "At most 64 settings, serialised to at most 16384 bytes of UTF-8 JSON.",
+                    "maxProperties": 64
                   },
                   "preInfo": {
                     "type": "object",
@@ -27664,7 +27668,9 @@
                   "params": {
                     "type": "object",
                     "propertyNames": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
                     },
                     "additionalProperties": {
                       "anyOf": [
@@ -27679,7 +27685,9 @@
                           "type": "boolean"
                         }
                       ]
-                    }
+                    },
+                    "description": "At most 64 settings, serialised to at most 16384 bytes of UTF-8 JSON.",
+                    "maxProperties": 64
                   },
                   "preInfo": {
                     "type": "object",
@@ -28292,6 +28300,33 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "params": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 512
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -28313,7 +28348,8 @@
                     "finishedAt",
                     "createdAt",
                     "updatedAt",
-                    "payload"
+                    "payload",
+                    "params"
                   ],
                   "additionalProperties": false
                 }

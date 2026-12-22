@@ -20,6 +20,7 @@ import { toast } from "@repo/ui/hooks/use-toast";
 import { CalibrationBlockCard } from "../result/calibration-block-card";
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
 import type { CalibrationWriteSession } from "../wizard/calibration-wizard";
+import { CalibrationRunSettings } from "./calibration-run-settings";
 import { CalibrationRunStatusBadge } from "./calibration-run-status-badge";
 import { CalibrationWriteRecord } from "./calibration-write-record";
 
@@ -76,6 +77,8 @@ export function CalibrationRunDetail({
   const preInfo = Object.entries(run?.preInfo ?? {});
   const postInfo = Object.entries(run?.postInfo ?? {});
   const hasInfo = preInfo.length > 0 || postInfo.length > 0;
+  const settings = run?.params ?? {};
+  const hasSettings = Object.keys(settings).length > 0;
   const skipped: SkippedSeriesList = run?.skippedSeries ?? [];
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isUndecided = run?.status === "computed";
@@ -253,6 +256,8 @@ export function CalibrationRunDetail({
             </dl>
           </div>
         </PanelCard>
+
+        {hasSettings && <CalibrationRunSettings settings={settings} />}
 
         {run.errorMessage !== null && (
           <Alert variant="destructive">
