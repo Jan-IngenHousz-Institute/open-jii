@@ -21,6 +21,7 @@ interface ExperimentVisualizationDeleteProps {
   experimentId: string;
   onSuccess?: () => void;
   onNotFound?: () => void;
+  onError?: (error: unknown) => void;
 }
 
 function beginLinkDelete(client: QueryClient, experimentId: string, id: string) {
@@ -51,6 +52,7 @@ export const useExperimentVisualizationDelete = (props: ExperimentVisualizationD
 
   return useMutation(
     orpc.experiments.deleteExperimentVisualization.mutationOptions({
+      meta: { errorToast: !props.onError },
       onMutate: async ({ visualizationId }) => {
         // Cancel any outgoing refetches so they don't overwrite our optimistic update
         await queryClient.cancelQueries({ queryKey: listKey });
@@ -65,7 +67,7 @@ export const useExperimentVisualizationDelete = (props: ExperimentVisualizationD
         const finishDelete = beginLinkDelete(queryClient, props.experimentId, visualizationId);
         return { previousLists, finishDelete };
       },
-      onError: (error, _variables, context) => {
+      onError: (error, { visualizationId }, context) => {
         // Another editor may have removed the chart during our request.
         // Keep it out of every list even if the follow-up refresh fails.
         if (getOpenAPIError(error)?.status === 404) {
@@ -73,10 +75,20 @@ export const useExperimentVisualizationDelete = (props: ExperimentVisualizationD
           props.onNotFound?.();
           return;
         }
-        for (const [queryKey, list] of context?.previousLists ?? []) {
-          queryClient.setQueryData(queryKey, list);
+        // Other charts may have been deleted or edited while this request was pending.
+        for (const [queryKey, previous] of context?.previousLists ?? []) {
+          if (!previous) continue;
+          const index = previous.findIndex((chart) => chart.id === visualizationId);
+          if (index < 0) continue;
+          queryClient.setQueryData<ListRows>(queryKey, (current) => {
+            if (!current || current.some((chart) => chart.id === visualizationId)) return undefined;
+            const restored = current.slice();
+            restored.splice(index, 0, previous[index]);
+            return restored;
+          });
         }
         context?.finishDelete(false);
+        props.onError?.(error);
       },
       onSettled: async () => {
         // Always refetch after error or success to make sure cache is in sync with server

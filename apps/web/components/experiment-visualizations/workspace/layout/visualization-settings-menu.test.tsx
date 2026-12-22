@@ -4,6 +4,7 @@ import { act, render, screen, userEvent, waitFor, within } from "@/test/test-uti
 import { useForm, FormProvider } from "react-hook-form";
 import type { UseFormReturn } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
+import { QueryProvider } from "~/providers/QueryProvider";
 
 import { contract } from "@repo/api/contract";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
@@ -340,7 +341,23 @@ describe("VisualizationSettingsMenu", () => {
     });
   });
 
-  it("toasts when the delete request fails", async () => {
+  it("returns without an error toast when the chart is already gone", async () => {
+    server.mount(contract.experiments.deleteExperimentVisualization, { status: 404 });
+    const user = userEvent.setup();
+    const { router } = render(
+      <QueryProvider>
+        <Harness />
+      </QueryProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "ui.actions.title" }));
+    await user.click(await screen.findByText("workspace.detailsSidebar.deleteVisualization"));
+    await user.click(await screen.findByText("workspace.detailsSidebar.deleteConfirm"));
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("toasts once when the delete request fails", async () => {
     vi.mocked(useSession).mockReturnValue({
       data: createSession({ user: { id: "user-1" } }),
       isPending: false,
@@ -351,7 +368,11 @@ describe("VisualizationSettingsMenu", () => {
     });
 
     const user = userEvent.setup();
-    render(<Harness />);
+    render(
+      <QueryProvider>
+        <Harness />
+      </QueryProvider>,
+    );
 
     await user.click(screen.getByRole("button", { name: "ui.actions.title" }));
     await user.click(await screen.findByText("workspace.detailsSidebar.deleteVisualization"));
@@ -365,5 +386,6 @@ describe("VisualizationSettingsMenu", () => {
         }),
       );
     });
+    expect(toast).toHaveBeenCalledTimes(1);
   });
 });

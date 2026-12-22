@@ -13,6 +13,7 @@ import {
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { act, fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { QueryClient } from "@tanstack/react-query";
 import { redirect, useParams } from "next/navigation";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -110,13 +111,14 @@ function mountEndpoints(
 
 // StrictMode replays mount effects, so a value written while the editor mounts
 // reaches autosave here, as any later form update would carry it in production.
-function renderEditor() {
+function renderEditor(queryClient?: QueryClient) {
   return render(
     <StrictMode>
       <VisualizationLayout>
         <VisualizationWorkspace experimentId="exp-1" visualizationId="viz-1" />
       </VisualizationLayout>
     </StrictMode>,
+    { queryClient },
   );
 }
 
@@ -236,7 +238,8 @@ describe("VisualizationLayout autosave", () => {
     } as never);
     mountEndpoints(getChartTypeDef("line"), { isAdmin: true });
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
-    const { router } = renderEditor();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { router, unmount } = renderEditor(queryClient);
 
     async function openDeleteDialog() {
       const menu = await screen.findByRole("button", { name: "ui.actions.title" });
@@ -249,7 +252,7 @@ describe("VisualizationLayout autosave", () => {
       return screen.findByRole("button", { name: "workspace.detailsSidebar.deleteConfirm" });
     }
 
-    return { user, router, openDeleteDialog };
+    return { user, router, openDeleteDialog, unmount, queryClient };
   }
 
   it("returns to the experiment when another editor already deleted the chart", async () => {
@@ -267,6 +270,28 @@ describe("VisualizationLayout autosave", () => {
     expect(router.push).toHaveBeenCalledWith("/en-US/platform/experiments/exp-1");
     expect(router.push).toHaveBeenCalledTimes(1);
   });
+
+  it.each([204, 404])(
+    "stays on the new page when a delete returns %i after leaving the editor",
+    async (status) => {
+      const { user, router, openDeleteDialog, unmount, queryClient } = renderCreatorEditor();
+      const held = Promise.withResolvers<void>();
+      const deletion = server.mount(contract.experiments.deleteExperimentVisualization, {
+        status,
+        unblock: held.promise,
+      });
+      await user.click(await openDeleteDialog());
+      try {
+        await waitFor(() => expect(deletion.called).toBe(true));
+        unmount();
+      } finally {
+        held.resolve();
+      }
+
+      await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+      expect(router.push).not.toHaveBeenCalled();
+    },
+  );
 
   it("keeps an unsaved description and the dialog through a failed delete, then navigates on retry", async () => {
     const { user, router, openDeleteDialog } = renderCreatorEditor();

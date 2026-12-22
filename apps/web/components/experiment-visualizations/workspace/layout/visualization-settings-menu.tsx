@@ -59,6 +59,8 @@ export function VisualizationSettingsMenu({
   const actionsTrigger = useRef<HTMLButtonElement>(null);
 
   const leaveEditor = () => {
+    // The mutation can outlive the editor that started it.
+    if (!actionsTrigger.current) return;
     setIsDeleteOpen(false);
     router.push(`/${locale}/platform/experiments/${experimentId}`);
   };
@@ -66,6 +68,14 @@ export function VisualizationSettingsMenu({
     experimentId,
     onSuccess: leaveEditor,
     onNotFound: leaveEditor,
+    onError: (error) => {
+      if (!actionsTrigger.current) return;
+      toast({
+        title: t("workspace.detailsSidebar.deleteVisualization"),
+        description: parseApiError(error)?.message ?? tCommon("ui.actions.error"),
+        variant: "destructive",
+      });
+    },
   });
 
   const handleClear = () => {
@@ -77,19 +87,7 @@ export function VisualizationSettingsMenu({
   };
 
   const handleConfirmDelete = () => {
-    deleteVisualization(
-      { id: experimentId, visualizationId: visualization.id },
-      {
-        onError: (err) => {
-          const message = parseApiError(err)?.message ?? tCommon("ui.actions.error");
-          toast({
-            title: t("workspace.detailsSidebar.deleteVisualization"),
-            description: message,
-            variant: "destructive",
-          });
-        },
-      },
-    );
+    deleteVisualization({ id: experimentId, visualizationId: visualization.id });
   };
 
   return (

@@ -70,6 +70,39 @@ describe("useExperimentVisualizationDelete", () => {
     });
   });
 
+  it("rolls back only the failed delete when another chart was deleted in the meantime", async () => {
+    const key = orpc.experiments.listExperimentVisualizations.queryKey({ input: { id: "exp-1" } });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const a = createVisualization();
+    const b = createVisualization();
+    const c = createVisualization();
+    queryClient.setQueryData(key, [a, b, c]);
+    const held = Promise.withResolvers<void>();
+    const first = server.mount(contract.experiments.deleteExperimentVisualization, {
+      status: 500,
+      unblock: held.promise,
+    });
+    const { result } = renderHook(
+      () => useExperimentVisualizationDelete({ experimentId: "exp-1" }),
+      { queryClient },
+    );
+    const remove = (visualizationId: string) =>
+      result.current.mutateAsync({ id: "exp-1", visualizationId });
+    await act(async () => {
+      const failed = remove(a.id);
+      try {
+        await waitFor(() => expect(first.called).toBe(true));
+        server.mount(contract.experiments.deleteExperimentVisualization, { status: 204 });
+        await remove(b.id);
+        expect(queryClient.getQueryData(key)).toEqual([c]);
+      } finally {
+        held.resolve();
+        await expect(failed).rejects.toBeDefined();
+      }
+    });
+    expect(queryClient.getQueryData(key)).toEqual([a, c]);
+  });
+
   it("drops the row before the server answers and puts it back when the delete fails", async () => {
     const listKey = orpc.experiments.listExperimentVisualizations.queryKey({
       input: { id: "exp-1" },
