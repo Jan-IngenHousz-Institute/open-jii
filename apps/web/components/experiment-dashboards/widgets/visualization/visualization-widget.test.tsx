@@ -288,6 +288,7 @@ describe("VisualizationWidgetView", () => {
     { status: 500, refresh: 500, listed: true },
     { status: 204, refresh: 200, listed: true },
     { status: 500, refresh: 200, listed: true },
+    { status: 404, refresh: 500, listed: true },
     { status: 404, refresh: 500, listed: false },
   ])(
     "keeps a second dashboard consistent through delete $status and refresh $refresh (listed: $listed)",
@@ -326,7 +327,7 @@ describe("VisualizationWidgetView", () => {
       expect.soft(screen.getByRole("status").textContent).toBe("third");
 
       const deleted = status === 204;
-      const missing = deleted || !listed;
+      const missing = deleted || status === 404 || !listed;
       const updated = server.mount(contract.experiments.listExperimentVisualizations, {
         status: refresh,
         body: missing ? [z] : [x, z],
@@ -366,28 +367,47 @@ describe("VisualizationWidgetView", () => {
     expect(client.getQueryData(later.queryKey)).toEqual([x, b]);
   });
 
-  it("keeps a newer inspector read when an older linked batch omits the chart", async () => {
-    const queryClient = dashboardClient();
-    const x = createVisualization({ dataConfig: { tableName: "readable", dataSources: [] } });
-    const b = createVisualization();
-    const held = Promise.withResolvers<void>();
-    server.mount(contract.experiments.getExperimentTables, { body: [] });
-    const batch = server.mount(contract.experiments.listExperimentVisualizations, {
-      body: [b],
-      unblock: held.promise,
-    });
-    render(<LinkedCharts ids={[x.id, b.id]} />, { queryClient });
-    await waitFor(() => expect(batch.called).toBe(true));
-    const detail = server.mount(contract.experiments.getExperimentVisualization, { body: x });
-    const { result } = renderHook(() => useExperimentVisualization(x.id, "exp-1"), { queryClient });
-    await waitFor(() => expect(result.current.data).toEqual(x));
-
-    held.resolve();
-    await screen.findByText(b.name);
-    expect(screen.getByText(x.name)).toBeInTheDocument();
-    expect(screen.getByRole("status").textContent).toBe("readable,test_table");
-    expect(detail.callCount).toBe(1);
-  });
+  it.each(["settled", "detail first", "batch first"])(
+    "keeps a newer inspector read when an older linked batch omits the chart (%s)",
+    async (order) => {
+      const queryClient = dashboardClient();
+      const x = createVisualization({ dataConfig: { tableName: "readable", dataSources: [] } });
+      const b = createVisualization();
+      const held = Promise.withResolvers<void>();
+      server.mount(contract.experiments.getExperimentTables, { body: [] });
+      const batch = server.mount(contract.experiments.listExperimentVisualizations, {
+        body: [b],
+        unblock: held.promise,
+      });
+      render(<LinkedCharts ids={[x.id, b.id]} />, { queryClient });
+      await waitFor(() => expect(batch.called).toBe(true));
+      const inspector = Promise.withResolvers<void>();
+      const detail = server.mount(contract.experiments.getExperimentVisualization, {
+        body: x,
+        unblock: inspector.promise,
+      });
+      const { result } = renderHook(() => useExperimentVisualization(x.id, "exp-1"), {
+        queryClient,
+      });
+      await waitFor(() => expect(detail.called).toBe(true));
+      if (order === "settled") {
+        inspector.resolve();
+        await waitFor(() => expect(result.current.data).toEqual(x));
+        held.resolve();
+      } else {
+        const [first, second] = order === "batch first" ? [held, inspector] : [inspector, held];
+        act(() => {
+          first.resolve();
+          second.resolve();
+        });
+      }
+      await screen.findByText(b.name);
+      await waitFor(() => expect(result.current.data).toEqual(x));
+      await screen.findByText(x.name);
+      expect(screen.getByRole("status").textContent).toBe("readable,test_table");
+      expect(detail.callCount).toBe(1);
+    },
+  );
 
   it("does not undo a newer omission when an old inspector read finishes last", async () => {
     const queryClient = dashboardClient();

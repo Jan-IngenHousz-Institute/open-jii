@@ -27,13 +27,20 @@ const VISUALIZATION_PAGE_SIZE = 100;
 
 export const DashboardVisualizationIds = createContext<string[] | undefined>(undefined);
 
-export function useMissingLink(experimentId: string, id: string | undefined) {
+export function useMissingLink(
+  experimentId: string,
+  id: string | undefined,
+  consumer: "widget" | "detail",
+) {
   return useQuery({
     queryKey: linkStatusKey(experimentId, id),
     queryFn: skipToken,
-    // Notifying on the first positive match would mount individual charts
-    // before the provider has received the complete set to plan their read.
-    select: (status: LinkStatus) => status.missing || status.deleting,
+    // Hide a pending delete only on dashboards so the editor keeps its draft
+    // and dialog. Leave positive matches undefined until the batch is ready.
+    select: (status: LinkStatus) => {
+      if (status.missing) return true;
+      return consumer === "widget" ? status.deleting : undefined;
+    },
   }).data;
 }
 
@@ -60,7 +67,8 @@ function reconcileLinks(
     const row = found.get(id);
     const chart = row
       ? cacheVisualization(client, experimentId, row, { lookup })
-      : superseded && client.getQueryData(visualizationDetailKey(experimentId, id));
+      : superseded &&
+        (client.getQueryData(visualizationDetailKey(experimentId, id)) ?? latest.detail);
     if (latest?.deleting) {
       // Remember what the server returned in case the delete rolls back.
       client.setQueryData<LinkStatus>(key, { lookup, missing: !chart, deleting: true });

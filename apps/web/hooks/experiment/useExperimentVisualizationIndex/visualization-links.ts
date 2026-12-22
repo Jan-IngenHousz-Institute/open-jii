@@ -19,6 +19,7 @@ export interface LinkStatus {
   lookup: number;
   missing: boolean;
   deleting?: boolean;
+  detail?: ExperimentVisualization;
 }
 
 export function linkStatusKey(experimentId: string, id: string | undefined) {
@@ -40,8 +41,24 @@ export function recordLinkedDetail(
   // An inspector can prove the chart is readable before the first
   // linked request finishes. Its older omission must not win.
   if (latest && (latest.deleting || latest.lookup >= lookup)) return;
-  client.setQueryData<LinkStatus>(key, { lookup, missing: false });
-  if (latest?.missing) updateCachedLinks(client, experimentId, new Set(), [chart]);
+  // The detail query publishes its data after its query function returns.
+  // Make the result available to a batch finishing in the same turn.
+  client.setQueryData<LinkStatus>(key, { lookup, missing: false, detail: chart });
+  if (!latest?.missing) return;
+
+  const restore = () => {
+    if (client.getQueryData<LinkStatus>(key)?.lookup === lookup) {
+      updateCachedLinks(client, experimentId, new Set(), [chart]);
+    }
+  };
+  restore();
+  // An omission can likewise be recorded just before its list is cached.
+  for (const batch of client.getQueryCache().findAll({ queryKey: linkedKey(experimentId) })) {
+    const ids = batch.queryKey.at(-1);
+    if (batch.promise && Array.isArray(ids) && ids.includes(chart.id)) {
+      void batch.promise.then(restore, () => undefined);
+    }
+  }
 }
 
 export function updateCachedLinks(

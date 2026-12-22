@@ -33,7 +33,7 @@ export default function VisualizationWidgetView({
   const visualizationId = widget.config.visualizationId;
   const linked = useContext(DashboardVisualizationIds);
   const index = useExperimentVisualizationIndex(experimentId, !!visualizationId);
-  const missing = useMissingLink(experimentId, visualizationId);
+  const missing = useMissingLink(experimentId, visualizationId, "widget");
   if (!visualizationId) {
     return (
       <WidgetEmptyState

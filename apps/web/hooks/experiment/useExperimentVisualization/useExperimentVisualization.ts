@@ -14,7 +14,7 @@ export const useExperimentVisualization = (visualizationId: string, experimentId
   const queryClient = useQueryClient();
   const ids = useContext(DashboardVisualizationIds);
   const indexKey = experimentVisualizationIndexOptions(experimentId, ids).queryKey;
-  const missing = useMissingLink(experimentId, visualizationId);
+  const missing = useMissingLink(experimentId, visualizationId, "detail");
 
   return useQuery({
     ...visualizationDetailOptions(experimentId, visualizationId),

@@ -8,16 +8,19 @@ import {
   createExperimentAccess,
   createExperimentDataTable,
   createExperimentTable,
+  createSession,
   createVisualization,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { act, fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { redirect, useParams } from "next/navigation";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import { useSession } from "@repo/auth/client";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import VisualizationLayout from "./layout";
 
@@ -170,6 +173,7 @@ describe("VisualizationLayout autosave", () => {
   });
 
   afterEach(() => {
+    vi.mocked(useSession).mockReset();
     vi.useRealTimers();
   });
 
@@ -223,6 +227,71 @@ describe("VisualizationLayout autosave", () => {
     await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_WINDOW_MS));
 
     await waitFor(() => expect(update.called).toBe(true));
+  });
+
+  it("keeps an unsaved description and the dialog through a failed delete, then navigates on retry", async () => {
+    vi.mocked(useSession).mockReturnValue({
+      data: createSession({ user: { id: "user-1" } }),
+      isPending: false,
+    } as never);
+    mountEndpoints(getChartTypeDef("line"), { isAdmin: true });
+    server.mount(contract.experiments.updateExperimentVisualization, { status: 500 });
+    const held = Promise.withResolvers<void>();
+    const deletion = server.mount(contract.experiments.deleteExperimentVisualization, {
+      status: 500,
+      unblock: held.promise,
+    });
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    const { router } = renderEditor();
+    const description = await screen.findByRole("textbox", {
+      name: "workspace.layout.descriptionTitle",
+    });
+    await user.clear(description);
+    await user.type(description, "Unsaved draft");
+    await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_WINDOW_MS));
+    await screen.findByText("autosave.failed");
+
+    const menu = screen.getByRole("button", { name: "ui.actions.title" });
+    await act(async () => {
+      fireEvent.keyDown(menu, { key: "Enter" });
+      // Flush the dropdown's deferred focus change before selecting Delete.
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await user.click(await screen.findByText("workspace.detailsSidebar.deleteVisualization"));
+    const confirm = await screen.findByRole("button", {
+      name: "workspace.detailsSidebar.deleteConfirm",
+    });
+    await user.click(confirm);
+    try {
+      await waitFor(() => expect(deletion.called).toBe(true));
+      expect(description).toBeInTheDocument();
+      expect(confirm).toBeInTheDocument();
+      expect(confirm).toBeDisabled();
+    } finally {
+      held.resolve();
+    }
+
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "workspace.detailsSidebar.deleteVisualization",
+          variant: "destructive",
+        }),
+      ),
+    );
+    expect(router.push).not.toHaveBeenCalled();
+    expect(description).toBeInTheDocument();
+    expect(description).toHaveValue("Unsaved draft");
+    expect(confirm).toBeEnabled();
+
+    server.mount(contract.experiments.deleteExperimentVisualization, { status: 204 });
+    await act(async () => {
+      fireEvent.click(confirm);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith("/en-US/platform/experiments/exp-1"),
+    );
   });
 
   it("never saves, or reports a save state, for a viewer's edit", async () => {

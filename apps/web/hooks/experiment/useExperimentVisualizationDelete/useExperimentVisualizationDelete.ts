@@ -2,6 +2,8 @@ import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
+
 import {
   beginLinkedLookup,
   visualizationDetailKey,
@@ -62,7 +64,13 @@ export const useExperimentVisualizationDelete = (props: ExperimentVisualizationD
         const finishDelete = beginLinkDelete(queryClient, props.experimentId, visualizationId);
         return { previousLists, finishDelete };
       },
-      onError: (_error, _variables, context) => {
+      onError: (error, _variables, context) => {
+        // Another editor may have removed the chart during our request.
+        // Keep it out of every list even if the follow-up refresh fails.
+        if (getOpenAPIError(error)?.status === 404) {
+          context?.finishDelete(true);
+          return;
+        }
         for (const [queryKey, list] of context?.previousLists ?? []) {
           queryClient.setQueryData(queryKey, list);
         }
