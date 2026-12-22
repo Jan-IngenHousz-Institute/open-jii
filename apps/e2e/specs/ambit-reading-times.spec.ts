@@ -87,6 +87,37 @@ for (const timezoneId of ["UTC", "Europe/Amsterdam", "Australia/Darwin"]) {
 test.describe("Ambit reading windows", () => {
   test.skip(!process.env.E2E_STORE_URL, "Requires the disposable Ambit QA store");
 
+  test("keeps visible elapsed readings when zooming a logarithmic X with no column", async ({
+    page,
+  }) => {
+    await openAmbitChart(page, "line", { noX: true, relativeLog: true });
+    const plot = page.locator(".js-plotly-plot").first();
+    const line = plot.locator(".js-line").first();
+    await expect(line).toBeVisible({ timeout: 30_000 });
+    await plot.getByRole("button", { name: "Zoom in", exact: true }).click();
+    await expect
+      .poll(() =>
+        plot.evaluate((element) => {
+          const chart = element as HTMLElement & {
+            _fullLayout: { xaxis: { type: string; autorange: boolean; range: number[] } };
+            data: { x: number[] }[];
+          };
+          const { type, autorange, range } = chart._fullLayout.xaxis;
+          const xs = chart.data[0].x;
+          // Wait for the zoomed redraw to drop the last steady sample at 37.4 seconds.
+          const visible = xs.filter((x) => x >= 10 ** range[0] && x <= 10 ** range[1]);
+          return {
+            type,
+            autorange,
+            redrawn: !xs.includes(37_400),
+            visible: new Set(visible).size > 1,
+          };
+        }),
+      )
+      .toEqual({ type: "log", autorange: false, redrawn: true, visible: true });
+    await expect(line).toBeVisible();
+  });
+
   // The final steady measurement starts at 23:59 and has 45 readings spaced 850 ms apart.
   const lastParent = Date.parse("2025-11-29T23:59:00Z");
   const lastReading = lastParent + 44 * 850;
@@ -129,7 +160,7 @@ test.describe("Ambit reading windows", () => {
     await openAmbitChart(page, "line", { second: "phi2", noX: true, threeDays: true });
     await expect(
       page.getByText(
-        "Showing the newest 100,000 of 237,816 rows. Reading times range from 28 Nov 2025 17:34 to 29 Nov 2025 23:59 UTC.",
+        "Showing 100,000 of 237,816 rows. Rows without a timestamp or Unix-millisecond X are kept first. Times shown range from 28 Nov 2025 17:34 to 29 Nov 2025 23:59 UTC.",
       ),
     ).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(missingTimestamp).first()).toBeVisible();
