@@ -129,8 +129,9 @@ bench did not recognise.
    the bench refuses a value outside those limits before sending anything. A
    reading's **Pattern** is a regular expression with one capture group around
    the number in the reply.
-5. Add a **Safe command** if the instrument should be left in a safe state when
-   a run stops or ends.
+5. Enter a **Safe command**, such as `OUTP OFF` for a supply. Every declared
+   instrument needs one: the bench sends it when a run stops or ends, so the
+   instrument is left in a safe state.
 6. Choose the organization it belongs to and select **Declare and connect**.
 
 The bench sends a declared instrument's commands only to the port its role was
