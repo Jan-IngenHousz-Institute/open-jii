@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
 import { MockTransportAdapter } from "~/lib/iot/mock-devices";
 
-import type { IdentifyDeviceOptions, SensorFamily } from "@repo/iot";
+import type { DeviceIdentity, IdentifyDeviceOptions, SensorFamily } from "@repo/iot";
 import {
   AmbyteDriver,
   AmbyteRefusal,
@@ -89,7 +89,8 @@ function plugSilent(info?: Record<string, unknown>) {
   const connector = new GenericCommandConnector();
   vi.spyOn(connector, "initialize").mockImplementation(() => undefined);
   vi.spyOn(connector, "destroy").mockResolvedValue(undefined);
-  const identified = { family: "generic", info: { family: "generic", raw: {} }, connector };
+  const identity: DeviceIdentity = { family: "generic", raw: {} };
+  const identified = { family: "generic", info: identity, connector };
   return { port, adapter, connector, identified };
 }
 
@@ -639,6 +640,18 @@ describe("useIotGroupConnections", () => {
   it("never asks a silent Bluetooth port again as an Ambyte, which connects over USB only", async () => {
     const silent = plugSilent({ bluetoothServiceClassId: 0x1101 });
     wireSilent(silent, () => Promise.resolve(assumedAmbyte(ambyteConsole())));
+
+    const { result } = renderHook(() => useIotGroupConnections(WITH_AMBYTE));
+    await act(() => result.current.connect("serial"));
+
+    expect(mockIdentifyDevice).toHaveBeenCalledTimes(1);
+    expect(result.current.units[0]?.state).toMatchObject({ kind: "connected", family: "generic" });
+  });
+
+  it("never asks a device that named itself over hello again as an Ambyte", async () => {
+    const named = plugSilent();
+    named.identified.info = { family: "generic", name: "CO2Dot", raw: {} };
+    wireSilent(named, () => Promise.resolve(assumedAmbyte(ambyteConsole())));
 
     const { result } = renderHook(() => useIotGroupConnections(WITH_AMBYTE));
     await act(() => result.current.connect("serial"));
