@@ -1153,6 +1153,7 @@
       "SERIAL_IN_OTHER_ORGANIZATION": "Das Gerät mit der Seriennummer {{serialNumber}} ist bei einer anderen Organisation registriert. Bitten Sie den Eigentümer, es zu verschieben.",
       "FAMILY_TAKES_NO_SETTINGS_IMAGE": "Ein {{productName}} erhält kein Einstellungsabbild. Nur ein Ambyte wird mit seinen Zugangsdaten und Broker-Einstellungen geflasht.",
       "TIMEZONE_NOT_IN_FIRMWARE": "Die Firmware des Geräts kennt die Zeitzone {{timezone}} nicht und kann seine Uhr daher nicht danach stellen. Wählen Sie eine Standard-IANA-Zeitzone.",
+      "DEVICE_NAME_MISSING": "Geben Sie diesem Gerät einen Namen, bevor Sie es flashen.",
       "DEVICE_NAME_UNFIT_FOR_UNIT": "Das Gerät speichert einen Namen mit höchstens {{maxLength}} Zeichen aus einfachen Buchstaben, Ziffern, Leerzeichen und Satzzeichen, ohne Anführungszeichen oder Backslashes. Benennen Sie das Gerät zuerst um.",
       "CANNOT_CONTRIBUTE_TO_EXPERIMENT": "Nur Mitarbeitende und Verwaltende des Experiments können ihm ein Gerät zuordnen.",
       "EXPERIMENT_ARCHIVED": "Das Experiment {{experimentName}} ist archiviert, daher kann ihm kein Gerät mehr zugeordnet werden.",

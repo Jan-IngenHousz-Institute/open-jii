@@ -147,6 +147,17 @@ export class IssueIotSettingsImageUseCase {
     }
 
     const deviceName = device.name?.trim() ?? "";
+    const isNameMissing = deviceName === "";
+    if (isNameMissing) {
+      return failure(
+        AppError.reason(
+          "The device has no name. Give it one before flashing.",
+          "DEVICE_NAME_MISSING",
+          {},
+        ),
+      );
+    }
+
     const isNameWritable = this.settingsImage.holdsDeviceName(deviceName);
     if (!isNameWritable) {
       return failure(

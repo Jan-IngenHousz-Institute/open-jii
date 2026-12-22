@@ -37,6 +37,9 @@ export const zTimezoneNotInFirmwareDetails = z.object({
   timezone: z.string(),
 });
 
+/** A `DEVICE_NAME_MISSING` refusal carries no values. */
+export const zDeviceNameMissingDetails = z.object({});
+
 /** The values of a `DEVICE_NAME_UNFIT_FOR_UNIT` refusal: the longest name the unit keeps. */
 export const zDeviceNameUnfitForUnitDetails = z.object({
   maxLength: z.number().int().positive(),
@@ -70,6 +73,7 @@ export const REASON_CODES = {
   SERIAL_IN_OTHER_ORGANIZATION: zSerialInOtherOrganizationDetails,
   FAMILY_TAKES_NO_SETTINGS_IMAGE: zFamilyTakesNoSettingsImageDetails,
   TIMEZONE_NOT_IN_FIRMWARE: zTimezoneNotInFirmwareDetails,
+  DEVICE_NAME_MISSING: zDeviceNameMissingDetails,
   DEVICE_NAME_UNFIT_FOR_UNIT: zDeviceNameUnfitForUnitDetails,
   CANNOT_CONTRIBUTE_TO_EXPERIMENT: zCannotContributeToExperimentDetails,
   EXPERIMENT_ARCHIVED: zExperimentArchivedDetails,

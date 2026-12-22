@@ -5,6 +5,7 @@ import {
   isReasonCode,
   zCannotContributeToExperimentDetails,
   zDeviceHasCalibrationRunsDetails,
+  zDeviceNameMissingDetails,
   zDeviceNameUnfitForUnitDetails,
   zDeviceRetiredDetails,
   zDeviceServesHiddenExperimentsDetails,
@@ -37,6 +38,7 @@ describe("REASON_CODES", () => {
   it("lists the settings image refusals with their values schemas", () => {
     expect(REASON_CODES.FAMILY_TAKES_NO_SETTINGS_IMAGE).toBe(zFamilyTakesNoSettingsImageDetails);
     expect(REASON_CODES.TIMEZONE_NOT_IN_FIRMWARE).toBe(zTimezoneNotInFirmwareDetails);
+    expect(REASON_CODES.DEVICE_NAME_MISSING).toBe(zDeviceNameMissingDetails);
     expect(REASON_CODES.DEVICE_NAME_UNFIT_FOR_UNIT).toBe(zDeviceNameUnfitForUnitDetails);
     expect(REASON_CODES.DEVICE_RETIRED).toBe(zDeviceRetiredDetails);
   });

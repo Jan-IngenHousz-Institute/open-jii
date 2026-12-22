@@ -1153,6 +1153,7 @@
       "SERIAL_IN_OTHER_ORGANIZATION": "Het exemplaar met serienummer {{serialNumber}} staat geregistreerd bij een andere organisatie. Vraag de eigenaar het te verplaatsen.",
       "FAMILY_TAKES_NO_SETTINGS_IMAGE": "Een {{productName}} krijgt geen instellingenbestand. Alleen een Ambyte wordt geflasht met zijn inloggegevens en brokerinstellingen.",
       "TIMEZONE_NOT_IN_FIRMWARE": "De firmware van het exemplaar kent de tijdzone {{timezone}} niet en kan er zijn klok dus niet in bijhouden. Kies een standaard IANA-tijdzone.",
+      "DEVICE_NAME_MISSING": "Geef dit apparaat een naam voordat u het flasht.",
       "DEVICE_NAME_UNFIT_FOR_UNIT": "Het exemplaar bewaart een naam van hoogstens {{maxLength}} tekens: gewone letters, cijfers, spaties en leestekens, zonder aanhalingstekens of backslashes. Geef het apparaat eerst een andere naam.",
       "CANNOT_CONTRIBUTE_TO_EXPERIMENT": "Alleen medewerkers en beheerders van het experiment kunnen er een apparaat aan koppelen.",
       "EXPERIMENT_ARCHIVED": "Het experiment {{experimentName}} is gearchiveerd, dus er kan geen apparaat meer aan worden gekoppeld.",

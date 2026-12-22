@@ -236,6 +236,21 @@ describe("IssueIotSettingsImageUseCase", () => {
 
   it.each([
     ["no name", null],
+    ["an empty name", ""],
+    ["a name of only spaces", "   "],
+  ])("refuses a device with %s with DEVICE_NAME_MISSING", async (_, name) => {
+    const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
+    const device = await createAmbyte({ createdBy: userId, name });
+
+    const result = await useCase.execute(device.id, body(experiment.id), userId);
+
+    assertFailure(result);
+    expect(result.error.code).toBe("DEVICE_NAME_MISSING");
+    expect(result.error.details).toEqual({});
+    expectNothingIssued();
+  });
+
+  it.each([
     ["a quote in its name", 'Gateway "north"'],
     ["a name longer than the unit keeps", "G".repeat(64)],
     ["a letter outside plain ASCII", "Gewächshaus"],
