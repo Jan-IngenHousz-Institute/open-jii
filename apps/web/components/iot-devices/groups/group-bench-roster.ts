@@ -1,5 +1,6 @@
 import type {
   BenchFailure,
+  BenchRefusal,
   BenchUnit,
   BenchUnitState,
 } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
@@ -12,7 +13,9 @@ import type { SensorFamily } from "@repo/iot";
 /** Where a unit on this computer stands against the group's roster. */
 export type BenchUnitMatch =
   | { kind: "identifying" }
+  | { kind: "starting"; seconds: number }
   | { kind: "failed"; reason: BenchFailure }
+  | { kind: "refused"; refusal: BenchRefusal }
   | { kind: "noSerial" }
   // Another unit connected before it already reports this serial.
   | { kind: "duplicate"; serial: string }
@@ -78,8 +81,14 @@ export function benchRoster(
     if (state.kind === "identifying") {
       return { kind: "identifying" };
     }
+    if (state.kind === "starting") {
+      return { kind: "starting", seconds: state.seconds };
+    }
     if (state.kind === "failed") {
       return { kind: "failed", reason: state.reason };
+    }
+    if (state.refusal !== undefined) {
+      return { kind: "refused", refusal: state.refusal };
     }
 
     const serial = state.serial?.trim() ?? "";

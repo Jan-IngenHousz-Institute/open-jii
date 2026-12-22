@@ -13,6 +13,7 @@ import { GroupBenchOutsideUnit } from "./group-bench-outside-unit";
 import { GroupBenchPickDevice } from "./group-bench-pick-device";
 import type { BenchCandidate } from "./group-bench-pick-device";
 import type { BenchUnitMatch, BenchUnitStanding } from "./group-bench-roster";
+import { GroupBenchUnitRefusal } from "./group-bench-unit-refusal";
 
 export type UnmatchedStanding = BenchUnitStanding & {
   match: Exclude<BenchUnitMatch, { kind: "member" }>;
@@ -77,6 +78,13 @@ export function GroupBenchUnitRow({
             {t("iot.groups.bench.unit.identifying")}
           </p>
         );
+      case "starting":
+        return (
+          <p className="text-muted-foreground flex items-center gap-2 text-sm">
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+            {t("iot.groups.bench.unit.starting", { seconds: match.seconds })}
+          </p>
+        );
       case "failed":
         return (
           <div className="space-y-2">
@@ -94,6 +102,8 @@ export function GroupBenchUnitRow({
             </div>
           </div>
         );
+      case "refused":
+        return <GroupBenchUnitRefusal refusal={match.refusal} />;
       case "noSerial":
         return <p className="text-sm">{t("iot.groups.bench.unit.noSerial")}</p>;
       case "duplicate":

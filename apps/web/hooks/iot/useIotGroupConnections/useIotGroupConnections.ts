@@ -4,10 +4,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MockTransportAdapter, parseMockFamilies } from "~/lib/iot/mock-devices";
 import type { MockDeviceFamily } from "~/lib/iot/mock-devices";
 
-import type { DeviceIdentity, IDeviceDriver, ITransportAdapter, SensorFamily } from "@repo/iot";
+import type {
+  DeviceIdentity,
+  IDeviceDriver,
+  IdentifiedDevice,
+  ITransportAdapter,
+  SensorFamily,
+} from "@repo/iot";
 import {
+  AMBYTE_FRAMING,
+  AmbyteDriver,
+  AmbyteRefusal,
   GENERIC_BLE_UUIDS,
   GENERIC_SERIAL_DEFAULTS,
+  GenericCommandConnector,
   identifyDevice,
   readSerialOverInfo,
 } from "@repo/iot";
@@ -30,18 +40,34 @@ export type BenchSource =
 
 export type BenchUnitState =
   | { kind: "identifying" }
+  // Silent to every probe in a group with Ambytes, so asked again as an Ambyte still starting.
+  | { kind: "starting"; seconds: number }
   | { kind: "failed"; reason: BenchFailure }
   | {
       kind: "connected";
       family: SensorFamily;
       identity: DeviceIdentity;
-      /** The serial the unit reported, from its hello or, for a family that answers it, INFO. */
+      /**
+       * The serial the unit reported: from its hello, from INFO for a family that answers it, or
+       * an Ambyte's MAC from `identity`.
+       */
       serial: string | undefined;
       driver: IDeviceDriver;
+      /** Why the unit reported no serial, when it said so or never answered as an Ambyte. */
+      refusal?: BenchRefusal;
     }
   | { kind: "closed" };
 
 export type BenchFailure = "portInUse" | "openFailed";
+
+export type BenchRefusal =
+  | { code: "noPrompt"; seconds: number }
+  // An image without `identity`; what the console printed is kept as the unit printed it.
+  | { code: "identityUnsupported"; unitMessage: string }
+  | { code: "identityFailed"; unitMessage: string }
+  | { code: "identityUnreadable" };
+
+type BenchReading = Omit<Extract<BenchUnitState, { kind: "connected" }>, "kind">;
 
 export interface BenchUnit {
   id: string;
@@ -58,6 +84,11 @@ export interface BenchReconnectOptions {
   opensBluetooth: boolean;
 }
 
+export interface BenchGroupOptions {
+  /** A group with Ambyte members waits for a silent USB port to start as an Ambyte. */
+  waitsForAmbyte: boolean;
+}
+
 const BLE_CONFIG = {
   serviceUUID: GENERIC_BLE_UUIDS.SERVICE,
   writeUUID: GENERIC_BLE_UUIDS.WRITE,
@@ -65,6 +96,9 @@ const BLE_CONFIG = {
 };
 
 const PROBE_TIMEOUT_MS = 2000;
+
+/** How long the driver waits for an Ambyte's prompt when it connects as one. */
+const AMBYTE_START_SECONDS = AMBYTE_FRAMING.CONSOLE_READY_TIMEOUT / 1000;
 
 /** A paired Bluetooth Classic device in the serial list is the one kind of port with a service class. */
 function linkOf(source: BenchSource): BenchLink {
@@ -92,20 +126,102 @@ function openAdapter(source: BenchSource): Promise<ITransportAdapter> {
   }
 }
 
+/** The raw fallback for a port that answered no probe, unlike a device that named itself. */
+function isUnidentified({ connector, info }: IdentifiedDevice): boolean {
+  return connector instanceof GenericCommandConnector && info.name === undefined;
+}
+
+function identityRefusal(error: unknown): BenchRefusal {
+  if (!(error instanceof AmbyteRefusal)) {
+    return { code: "identityUnreadable" };
+  }
+
+  const unitMessage = error.unitMessage ?? "";
+  return error.reason === "unsupported"
+    ? { code: "identityUnsupported", unitMessage }
+    : { code: "identityFailed", unitMessage };
+}
+
+/** An Ambyte's MAC, from `identity`. Asked again when the handshake brought none, to learn why. */
+async function readAmbyte(driver: AmbyteDriver, info: DeviceIdentity): Promise<BenchReading> {
+  const reading: BenchReading = { family: "ambyte", identity: info, serial: info.deviceId, driver };
+  if (info.deviceId !== undefined) {
+    return reading;
+  }
+
+  try {
+    await driver.waitForConsole(PROBE_TIMEOUT_MS);
+  } catch {
+    return { ...reading, refusal: { code: "noPrompt", seconds: AMBYTE_START_SECONDS } };
+  }
+
+  try {
+    const identity = await driver.getDeviceIdentity();
+    return { ...reading, identity, serial: identity.deviceId };
+  } catch (error) {
+    console.error("Bench Ambyte did not report its identity:", error);
+    return { ...reading, refusal: identityRefusal(error) };
+  }
+}
+
+async function readIdentified({
+  family,
+  info,
+  connector,
+}: IdentifiedDevice): Promise<BenchReading> {
+  if (connector instanceof AmbyteDriver) {
+    return readAmbyte(connector, info);
+  }
+
+  const serial =
+    info.deviceId ?? (await readSerialOverInfo(connector, family).catch(() => undefined));
+  return { family, identity: info, serial, driver: connector };
+}
+
+/**
+ * Asks a silent port again as an Ambyte, which may restart when its port opens and show its
+ * prompt only 20 to 35 s later. The port stays open throughout, since reopening may restart it
+ * again. One that never shows its prompt goes back to the raw connector it had, saying why.
+ */
+async function readAsAmbyte(
+  adapter: ITransportAdapter,
+  silent: IdentifiedDevice,
+): Promise<BenchReading> {
+  const reading = await readIdentified(await identifyDevice(adapter, { assumeFamily: "ambyte" }));
+
+  // An unplug ends the driver's wait as silence would, but is no missing prompt.
+  if (!adapter.isConnected()) {
+    throw new Error("The port closed while the unit was starting");
+  }
+
+  const hasNoPrompt = reading.refusal?.code === "noPrompt";
+  if (!hasNoPrompt) {
+    return reading;
+  }
+
+  await silent.connector.initialize(adapter);
+  return { ...(await readIdentified(silent)), refusal: reading.refusal };
+}
+
 /**
  * The units on this computer for a group's bench: one connection per port, each identified on
  * its own so a slow unit holds up only itself. Each unit keeps its port, so a closed unit can be
  * opened again without the browser's list. Every connection closes when the hook unmounts.
  */
-export function useIotGroupConnections() {
+export function useIotGroupConnections({ waitsForAmbyte }: BenchGroupOptions) {
   const [units, setUnits] = useState<BenchUnit[]>([]);
   const [isPicking, setIsPicking] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
   const unitsRef = useRef(units);
   unitsRef.current = units;
+  // The group's members load after the hook mounts.
+  const waitsForAmbyteRef = useRef(waitsForAmbyte);
+  waitsForAmbyteRef.current = waitsForAmbyte;
   // A close reports false through the same callback an unplug does, so only the unit's current
   // connection may drop its row.
   const connectionsRef = useRef(new Map<string, ITransportAdapter>());
+  // Ports still identifying, which an Ambyte's start can keep open for most of a minute.
+  const openingRef = useRef(new Map<string, ITransportAdapter>());
   const isUnmountedRef = useRef(false);
   const mockCounterRef = useRef(0);
 
@@ -120,10 +236,16 @@ export function useIotGroupConnections() {
   useEffect(() => {
     isUnmountedRef.current = false;
     const connections = connectionsRef.current;
+    const opening = openingRef.current;
 
     return () => {
       isUnmountedRef.current = true;
       connections.clear();
+      for (const adapter of opening.values()) {
+        adapter
+          .disconnect()
+          .catch((error: unknown) => console.error("Cleanup disconnect error:", error));
+      }
       for (const unit of unitsRef.current) {
         if (unit.state.kind !== "connected") continue;
         unit.state.driver
@@ -139,14 +261,24 @@ export function useIotGroupConnections() {
 
       try {
         adapter = await openAdapter(unit.source);
-        const { family, info, connector } = await identifyDevice(adapter, {
+        openingRef.current.set(unit.id, adapter);
+        const identified = await identifyDevice(adapter, {
           probeTimeoutMs: PROBE_TIMEOUT_MS,
+          recogniseAmbyte: true,
         });
-        const serial =
-          info.deviceId ?? (await readSerialOverInfo(connector, family).catch(() => undefined));
+        // An Ambyte is reached over USB only.
+        const mayBeStartingAmbyte =
+          waitsForAmbyteRef.current && unit.link === "usb" && isUnidentified(identified);
+
+        if (mayBeStartingAmbyte) {
+          updateUnit(unit.id, { kind: "starting", seconds: AMBYTE_START_SECONDS });
+        }
+        const reading = mayBeStartingAmbyte
+          ? await readAsAmbyte(adapter, identified)
+          : await readIdentified(identified);
 
         if (isUnmountedRef.current) {
-          await connector.destroy();
+          await reading.driver.destroy();
           return { kind: "closed" };
         }
 
@@ -156,13 +288,7 @@ export function useIotGroupConnections() {
           if (!connected && connectionsRef.current.get(unit.id) === adapter) dropUnit(unit.id);
         });
 
-        const state: BenchUnitState = {
-          kind: "connected",
-          family,
-          identity: info,
-          serial,
-          driver: connector,
-        };
+        const state: BenchUnitState = { kind: "connected", ...reading };
         updateUnit(unit.id, state);
         return state;
       } catch (error) {
@@ -174,6 +300,8 @@ export function useIotGroupConnections() {
         };
         updateUnit(unit.id, state);
         return state;
+      } finally {
+        openingRef.current.delete(unit.id);
       }
     },
     [dropUnit, updateUnit],

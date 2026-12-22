@@ -46,7 +46,8 @@ export function GroupBenchContent() {
   const { data: group } = useIotDeviceGroup(groupId);
   const { data: membersData, isLoading: isLoadingMembers } = useIotDeviceGroupMembers(groupId);
   const members = membersData ?? [];
-  const bench = useIotGroupConnections();
+  const hasAmbyteMembers = members.some((member) => member.deviceType === "ambyte");
+  const bench = useIotGroupConnections({ waitsForAmbyte: hasAmbyteMembers });
   // The member each MultispeQ's four bytes were confirmed as, by unit id.
   const [confirmed, setConfirmed] = useState<ReadonlyMap<string, string>>(new Map());
   const [unopenedCount, setUnopenedCount] = useState(0);

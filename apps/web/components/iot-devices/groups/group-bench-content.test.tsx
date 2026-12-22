@@ -1,7 +1,9 @@
+import { useIotGroupConnections } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import type {
   BenchLink,
   BenchMembership,
   BenchReconnectOptions,
+  BenchRefusal,
   BenchUnit,
 } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import {
@@ -39,7 +41,7 @@ const bench = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/iot/useIotGroupConnections/useIotGroupConnections", () => ({
-  useIotGroupConnections: () => bench,
+  useIotGroupConnections: vi.fn(() => bench),
 }));
 
 const GROUP_ID = "11111111-1111-4111-8111-111111111111";
@@ -60,6 +62,23 @@ function unit(
       identity: { family, name: `Unit ${serial ?? "silent"}`, deviceId: serial, raw: {} },
       serial,
       driver: new GenericDeviceDriver(),
+    },
+  };
+}
+
+/** A unit that reported no serial and said why. */
+function refused(family: SensorFamily, refusal: BenchRefusal): BenchUnit {
+  return {
+    id: crypto.randomUUID(),
+    link: "usb",
+    source: { kind: "mock", index: 1, family: "minipar" },
+    state: {
+      kind: "connected",
+      family,
+      identity: { family, raw: {} },
+      serial: undefined,
+      driver: new GenericDeviceDriver(),
+      refusal,
     },
   };
 }
@@ -455,6 +474,117 @@ describe("GroupBenchContent", () => {
       "iot.groups.bench.reconnectUnopened",
     );
     expect(bench.reconnectKnown).toHaveBeenLastCalledWith(expect.any(Function), {
+      opensBluetooth: false,
+    });
+  });
+
+  it("matches an Ambyte to its member by the MAC it reports, and says USB", async () => {
+    mountGroup([
+      createDeviceGroupMember({
+        name: "Gateway 1",
+        deviceType: "ambyte",
+        serialNumber: "02-ab-cd-ef-01-23",
+      }),
+    ]);
+    bench.units = [unit("ambyte", "02:AB:CD:EF:01:23")];
+
+    render(<GroupBenchContent />);
+
+    const gateway = await rowOf("Gateway 1");
+    expect(gateway.getByText("iot.groups.bench.onComputer")).toBeInTheDocument();
+    expect(gateway.getByText("iot.groups.bench.link.usb")).toBeInTheDocument();
+    expect(screen.getByText("iot.groups.bench.unitsEmpty")).toBeInTheDocument();
+  });
+
+  it("refuses a second unit reporting an Ambyte's MAC already connected, on its own row", async () => {
+    mountGroup([
+      createDeviceGroupMember({
+        name: "Gateway 1",
+        deviceType: "ambyte",
+        serialNumber: "02:AB:CD:EF:01:23",
+      }),
+    ]);
+    bench.units = [unit("ambyte", "02:AB:CD:EF:01:23"), unit("ambyte", "02:ab:cd:ef:01:23")];
+
+    render(<GroupBenchContent />);
+
+    expect((await rowOf("Gateway 1")).getByText("iot.groups.bench.onComputer")).toBeInTheDocument();
+    expect(unitsCard().getAllByRole("listitem")).toHaveLength(1);
+    expect(unitsCard().getByRole("alert")).toHaveTextContent("iot.groups.bench.unit.duplicate");
+    expect(unitsCard().getByText(/02:ab:cd:ef:01:23/)).toBeInTheDocument();
+  });
+
+  it("waits for Ambytes to start only in a group with Ambyte members", async () => {
+    mountGroup([createDeviceGroupMember({ name: "PAR 1", deviceType: "minipar" })]);
+
+    const { unmount } = render(<GroupBenchContent />);
+
+    await screen.findByText("PAR 1");
+    expect(useIotGroupConnections).toHaveBeenLastCalledWith({ waitsForAmbyte: false });
+    unmount();
+
+    mountGroup([createDeviceGroupMember({ name: "Gateway 1", deviceType: "ambyte" })]);
+    render(<GroupBenchContent />);
+
+    await screen.findByText("Gateway 1");
+    expect(useIotGroupConnections).toHaveBeenLastCalledWith({ waitsForAmbyte: true });
+  });
+
+  it("says on its row that it waits for the unit to start", async () => {
+    mountGroup([createDeviceGroupMember({ name: "Gateway 1", deviceType: "ambyte" })]);
+    bench.units = [{ ...unit("ambyte", undefined), state: { kind: "starting", seconds: 45 } }];
+
+    render(<GroupBenchContent />);
+
+    await rowOf("Gateway 1");
+    expect(unitsCard().getByText("iot.groups.bench.unit.starting")).toBeInTheDocument();
+    expect(unitsCard().queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says why a unit that never showed its prompt is matched to no member", async () => {
+    mountGroup([createDeviceGroupMember({ name: "Gateway 1", deviceType: "ambyte" })]);
+    bench.units = [refused("generic", { code: "noPrompt", seconds: 45 })];
+
+    render(<GroupBenchContent />);
+
+    expect(
+      (await rowOf("Gateway 1")).getByText("iot.groups.bench.notOnComputer"),
+    ).toBeInTheDocument();
+    expect(unitsCard().getByRole("alert")).toHaveTextContent(
+      /^iot\.groups\.bench\.unit\.refused\.noPrompt$/,
+    );
+    expect(unitsCard().queryByText("iot.groups.bench.unit.noSerial")).not.toBeInTheDocument();
+  });
+
+  it("shows what an Ambyte printed when it refused its identity, labeled as coming from the device", async () => {
+    mountGroup([createDeviceGroupMember({ name: "Gateway 1", deviceType: "ambyte" })]);
+    bench.units = [
+      refused("ambyte", { code: "identityUnsupported", unitMessage: "Unrecognized command" }),
+    ];
+
+    render(<GroupBenchContent />);
+
+    await rowOf("Gateway 1");
+    expect(unitsCard().getByRole("alert")).toHaveTextContent(
+      /^iot\.groups\.bench\.unit\.refused\.identityUnsupported$/,
+    );
+    const printed = unitsCard().getByText("Unrecognized command");
+    expect(printed.parentElement).toHaveTextContent(
+      "iot.groups.bench.unit.fromDevice Unrecognized command",
+    );
+  });
+
+  it("offers no Bluetooth to a group of Ambytes, which connect over USB only", async () => {
+    mountGroup([createDeviceGroupMember({ name: "Gateway 1", deviceType: "ambyte" })]);
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+
+    await user.click(await screen.findByRole("button", { name: "iot.groups.bench.reconnect" }));
+    expect(
+      screen.queryByRole("button", { name: "iot.groups.bench.connectBle" }),
+    ).not.toBeInTheDocument();
+    expect(bench.reconnectKnown).toHaveBeenCalledWith(expect.any(Function), {
       opensBluetooth: false,
     });
   });
