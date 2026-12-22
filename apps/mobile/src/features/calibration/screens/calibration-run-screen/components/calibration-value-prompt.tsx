@@ -14,13 +14,8 @@ interface CalibrationValuePromptProps {
   request: Extract<OperatorRequest, { kind: "readValue" }>;
 }
 
-// A decimal comma is what a Dutch keypad types, and the reading is the same number.
-const zTypedNumber = z
-  .string()
-  .trim()
-  .min(1)
-  .transform((text) => Number(text.replace(",", ".")))
-  .refine(Number.isFinite);
+// Whole-string parse, as the web bench does: "142,92" is refused, never recorded as 142 or 142.92.
+const zTypedNumber = z.string().trim().min(1).transform(Number).refine(Number.isFinite);
 
 const zTypedText = z.string().trim().min(1);
 
