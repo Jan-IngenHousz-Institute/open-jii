@@ -208,6 +208,8 @@ export const REASON_CODES = {
   SETTINGS_IMAGE_NOT_BUILT: zNoDetails,
   RELEASE_UNREADABLE: zNoDetails,
   RECORD_REFUSED: zNoDetails,
+  SETTINGS_IMAGE_NOT_ISSUED: zNoDetails,
+  UNIT_NAMES_NO_FIRMWARE: zNoDetails,
 } satisfies Record<string, z.ZodObject>;
 
 export const zReasonCode = z.object(REASON_CODES).keyof();

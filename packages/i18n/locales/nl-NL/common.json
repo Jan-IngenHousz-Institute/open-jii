@@ -1189,7 +1189,9 @@
       "CREDENTIALS_WRITE_ALREADY_FINISHED": "Deze schrijfactie van inloggegevens heeft al een resultaat en kan niet nog eens worden afgerond.",
       "SETTINGS_IMAGE_NOT_BUILT": "De inloggegevens zijn uitgegeven, maar er is geen instellingenbestand gebouwd, dus het exemplaar heeft ze niet.",
       "RELEASE_UNREADABLE": "De release kon niet worden gelezen, dus er is niets geschreven.",
-      "RECORD_REFUSED": "De schrijfactie kon niet worden vastgelegd, dus er is niets geschreven."
+      "RECORD_REFUSED": "De schrijfactie kon niet worden vastgelegd, dus er is niets geschreven.",
+      "SETTINGS_IMAGE_NOT_ISSUED": "Het platform heeft de inloggegevens en het instellingenbestand van dit apparaat niet uitgegeven, dus er is niets naar het exemplaar geschreven.",
+      "UNIT_NAMES_NO_FIRMWARE": "Het exemplaar noemt geen firmware, dus het kan de release die het draait niet houden en dit apparaat is overgeslagen. Kies een release om met de inloggegevens te schrijven."
     },
     "firmwareRange": {
       "between": "{{oldest}} tot en met {{newest}}",

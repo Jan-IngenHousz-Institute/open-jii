@@ -83,6 +83,8 @@ describe("REASON_CODES", () => {
       "SETTINGS_IMAGE_NOT_BUILT",
       "RELEASE_UNREADABLE",
       "RECORD_REFUSED",
+      "SETTINGS_IMAGE_NOT_ISSUED",
+      "UNIT_NAMES_NO_FIRMWARE",
     ]);
     expect(REASON_CODES.UNIT_MISMATCH).toBe(zUnitMismatchDetails);
     expect(REASON_CODES.NO_FIRMWARE_FOR_FAMILY).toBe(zNoFirmwareForFamilyDetails);
@@ -151,6 +153,11 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.SETTINGS_IMAGE_NOT_BUILT).toBe(zNoDetails);
     expect(REASON_CODES.RELEASE_UNREADABLE).toBe(zNoDetails);
     expect(REASON_CODES.RECORD_REFUSED).toBe(zNoDetails);
+  });
+
+  it("lists the group credentials outcomes without values", () => {
+    expect(REASON_CODES.SETTINGS_IMAGE_NOT_ISSUED).toBe(zNoDetails);
+    expect(REASON_CODES.UNIT_NAMES_NO_FIRMWARE).toBe(zNoDetails);
   });
 
   it("lists the onboarding refusals with their values schemas", () => {

@@ -1189,7 +1189,9 @@
       "CREDENTIALS_WRITE_ALREADY_FINISHED": "Dieser Schreibvorgang der Zugangsdaten hat bereits ein Ergebnis und kann nicht erneut abgeschlossen werden.",
       "SETTINGS_IMAGE_NOT_BUILT": "Die Zugangsdaten wurden ausgestellt, aber es wurde kein Einstellungsabbild erstellt, daher hat das Gerät sie nicht.",
       "RELEASE_UNREADABLE": "Das Release konnte nicht gelesen werden, daher wurde nichts geschrieben.",
-      "RECORD_REFUSED": "Der Schreibvorgang konnte nicht erfasst werden, daher wurde nichts geschrieben."
+      "RECORD_REFUSED": "Der Schreibvorgang konnte nicht erfasst werden, daher wurde nichts geschrieben.",
+      "SETTINGS_IMAGE_NOT_ISSUED": "Die Plattform hat die Zugangsdaten und das Einstellungsabbild dieses Geräts nicht ausgestellt, daher wurde nichts auf das Gerät geschrieben.",
+      "UNIT_NAMES_NO_FIRMWARE": "Das Gerät nennt keine Firmware, daher kann es das laufende Release nicht behalten und wurde übersprungen. Wählen Sie ein Release, das mit den Zugangsdaten geschrieben wird."
     },
     "firmwareRange": {
       "between": "{{oldest}} bis {{newest}}",
