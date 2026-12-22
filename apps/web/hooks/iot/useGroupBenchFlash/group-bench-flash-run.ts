@@ -1,6 +1,6 @@
 import type { BenchFlashStage, BenchFlashStep } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type { BenchSource } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
-import { isSameFirmwareVersion } from "@/util/firmware-family";
+import { flashChoice, isSameFirmwareVersion } from "@/util/firmware-family";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 
 import type {
@@ -117,6 +117,15 @@ export class GroupBenchFlashRun {
       const reason: GroupFlashReason = {
         code: "ALREADY_ON_RELEASE",
         values: { version: release.version },
+      };
+      return { kind: "skip", reason };
+    }
+
+    const isOlder = reported !== undefined && flashChoice(release.version, reported) === "older";
+    if (isOlder) {
+      const reason: GroupFlashReason = {
+        code: "RELEASE_OLDER_THAN_UNIT",
+        values: { version: release.version, running: reported },
       };
       return { kind: "skip", reason };
     }

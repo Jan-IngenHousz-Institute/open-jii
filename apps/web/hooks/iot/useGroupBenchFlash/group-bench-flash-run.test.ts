@@ -223,6 +223,18 @@ describe("GroupBenchFlashRun", () => {
     });
   });
 
+  it("skips a member whose unit runs a newer release than the one picked", async () => {
+    const run = runOver([member("a1", "ambit", { release: V130, reported: "1.4.0" })], {});
+
+    await run.run.run();
+
+    expect(run.events).toEqual([]);
+    expect(run.last("a1")).toEqual({
+      kind: "skipped",
+      reason: { code: "RELEASE_OLDER_THAN_UNIT", values: { version: "v1.3.0", running: "1.4.0" } },
+    });
+  });
+
   it("skips a member whose family has no release picked", async () => {
     const run = runOver([member("a1", "ambit", { release: null })], {});
 

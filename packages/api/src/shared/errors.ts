@@ -104,6 +104,12 @@ export const zAlreadyOnReleaseDetails = z.object({
   version: z.string(),
 });
 
+/** The values of a `RELEASE_OLDER_THAN_UNIT` skip: the picked release is older than the unit's. */
+export const zReleaseOlderThanUnitDetails = z.object({
+  version: z.string(),
+  running: z.string(),
+});
+
 /** The values of a `NO_RELEASE_PICKED` skip: no release was picked for the device's family. */
 export const zNoReleasePickedDetails = z.object({
   productName: z.string(),
@@ -140,6 +146,7 @@ export const REASON_CODES = {
   RESTART_TIMEOUT: zRestartTimeoutDetails,
   RESTART_VERSION_MISMATCH: zRestartVersionMismatchDetails,
   ALREADY_ON_RELEASE: zAlreadyOnReleaseDetails,
+  RELEASE_OLDER_THAN_UNIT: zReleaseOlderThanUnitDetails,
   NO_RELEASE_PICKED: zNoReleasePickedDetails,
   FLASH_NOT_RECORDED: zNoDetails,
   FLASH_RESULT_NOT_RECORDED: zNoDetails,

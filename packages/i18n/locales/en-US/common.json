@@ -1170,6 +1170,7 @@
       "RESTART_TIMEOUT": "The unit did not report its firmware within {{seconds}} seconds of restarting.",
       "RESTART_VERSION_MISMATCH": "The restarted unit reports firmware {{reported}}, not {{expected}}.",
       "ALREADY_ON_RELEASE": "Already on {{version}}.",
+      "RELEASE_OLDER_THAN_UNIT": "{{version}} is older than {{running}}, which this unit runs, and names no release it can safely fall back to, so this device was skipped.",
       "NO_RELEASE_PICKED": "No release was picked for the {{productName}} devices, so this one was skipped.",
       "FLASH_NOT_RECORDED": "The platform did not record the flash, so nothing was written to the unit.",
       "FLASH_RESULT_NOT_RECORDED": "The flash ran, but the platform did not record its result. Check which firmware the unit reports before using it."
