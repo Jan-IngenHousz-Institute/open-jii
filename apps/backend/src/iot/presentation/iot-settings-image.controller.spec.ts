@@ -18,8 +18,11 @@ import { contract } from "@repo/api/contract";
 import type { IotSettingsImage } from "@repo/api/domains/iot/iot.schema";
 
 import { ErrorReporterService } from "../../common/modules/analytics/services/errors/error-reporter.service";
+import { assertSuccess } from "../../common/utils/fp-utils";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
+import { IssueIotSettingsImageUseCase } from "../application/use-cases/issue-iot-settings-image/issue-iot-settings-image";
+import { IotDeviceRepository } from "../core/repositories/iot-device.repository";
 
 const iotMock = mockClient(IoTClient);
 
@@ -141,12 +144,15 @@ describe("IotSettingsImageController", () => {
         : { thingArn: null }),
     });
 
-  const requestImage = async (deviceId: string, timezone = "Europe/Amsterdam") => {
-    const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
+  const requestImage = async (
+    deviceId: string,
+    { timezone = "Europe/Amsterdam", caller = userId }: { timezone?: string; caller?: string } = {},
+  ) => {
+    const { experiment } = await testApp.createExperiment({ name: "Canopy", userId: caller });
 
     return testApp
       .post(testApp.resolveOrpcPath(contract.iot.issueIotSettingsImage, { deviceId }))
-      .withAuth(userId)
+      .withAuth(caller)
       .send({
         experimentId: experiment.id,
         networks: NETWORKS,
@@ -155,10 +161,38 @@ describe("IotSettingsImageController", () => {
       });
   };
 
+  const certificateOf = async (deviceId: string) => {
+    const found = await testApp.module.get(IotDeviceRepository).findById(deviceId);
+    assertSuccess(found);
+    return found.value?.certificateId;
+  };
+
   // Runs first: the IoT service keeps a resolved broker endpoint for the process.
   describe("keeps every secret out of the logs and error reports", () => {
+    const expectNoSecrets = (response: SuperTestResponse<unknown>, secrets = SECRETS) => {
+      const surfaces = [...written, ...reportedText(reports), JSON.stringify(response.body)];
+      for (const secret of secrets) {
+        for (const surface of surfaces) {
+          expect(surface).not.toContain(secret);
+        }
+      }
+    };
+
+    it("when AWS fails the broker endpoint, before anything is issued or revoked", async () => {
+      stubIot("endpoint");
+      const device = await createAmbyte("active");
+
+      const response = await requestImage(device.id);
+
+      expect(response.status).toBe(StatusCodes.INTERNAL_SERVER_ERROR);
+      expect(reports).toHaveBeenCalled();
+      expect(iotMock.commandCalls(CreateKeysAndCertificateCommand)).toHaveLength(0);
+      expect(iotMock.commandCalls(UpdateCertificateCommand)).toHaveLength(0);
+      expect(await certificateOf(device.id)).toBe("cert-old");
+      expectNoSecrets(response);
+    });
+
     it.each([
-      ["the broker endpoint after issuing", "endpoint", "registered"],
       ["attaching the new certificate", "attach-principal", "registered"],
       ["attaching policies while rotating", "attach-policy", "active"],
     ] as const)("when AWS fails %s", async (_, failing, status) => {
@@ -169,12 +203,8 @@ describe("IotSettingsImageController", () => {
 
       expect(response.status).toBe(StatusCodes.INTERNAL_SERVER_ERROR);
       expect(reports).toHaveBeenCalled();
-      const surfaces = [...written, ...reportedText(reports), JSON.stringify(response.body)];
-      for (const secret of SECRETS) {
-        for (const surface of surfaces) {
-          expect(surface).not.toContain(secret);
-        }
-      }
+      expect(iotMock.commandCalls(CreateKeysAndCertificateCommand)).toHaveLength(1);
+      expectNoSecrets(response);
     });
 
     it("when the image is built", async () => {
@@ -208,12 +238,7 @@ describe("IotSettingsImageController", () => {
         });
 
       expect(response.status).toBe(StatusCodes.BAD_REQUEST);
-      const surfaces = [...written, ...reportedText(reports), JSON.stringify(response.body)];
-      for (const secret of [...SECRETS, fourth.password]) {
-        for (const surface of surfaces) {
-          expect(surface).not.toContain(secret);
-        }
-      }
+      expectNoSecrets(response, [...SECRETS, fourth.password]);
     });
 
     it("logs each request line with only its id, method and URL", async () => {
@@ -263,7 +288,7 @@ describe("IotSettingsImageController", () => {
       stubIot();
       const device = await createAmbyte();
 
-      const response = await requestImage(device.id, "Mars/Olympus_Mons");
+      const response = await requestImage(device.id, { timezone: "Mars/Olympus_Mons" });
 
       expect(response.status).toBe(StatusCodes.BAD_REQUEST);
       expect(response.body).toMatchObject({
@@ -281,6 +306,48 @@ describe("IotSettingsImageController", () => {
       expect(response.body).toMatchObject({
         data: { code: "FAMILY_TAKES_NO_SETTINGS_IMAGE", details: { productName: "MiniPAR" } },
       });
+    });
+  });
+
+  describe("device action access", () => {
+    async function grantedTo(role: "viewer" | "admin" | null) {
+      const device = await createAmbyte();
+      const caller = await testApp.createTestUser({});
+      if (role) {
+        await testApp.addResourceGrant({
+          resourceType: "device",
+          resourceId: device.id,
+          granteeType: "user",
+          granteeId: caller,
+          role,
+        });
+      }
+
+      return { deviceId: device.id, caller };
+    }
+
+    it.each([
+      { name: "a Can view grantee", role: "viewer" },
+      { name: "a stranger", role: null },
+    ] as const)("refuses $name (403) and issues nothing", async ({ role }) => {
+      stubIot();
+      const execute = vi.spyOn(testApp.module.get(IssueIotSettingsImageUseCase), "execute");
+      const { deviceId, caller } = await grantedTo(role);
+
+      const response = await requestImage(deviceId, { caller });
+
+      expect(response.status).toBe(StatusCodes.FORBIDDEN);
+      expect(execute).not.toHaveBeenCalled();
+      expect(iotMock.commandCalls(CreateKeysAndCertificateCommand)).toHaveLength(0);
+    });
+
+    it("answers a Can edit grantee (201)", async () => {
+      stubIot();
+      const { deviceId, caller } = await grantedTo("admin");
+
+      const response = await requestImage(deviceId, { caller });
+
+      expect(response.status).toBe(StatusCodes.CREATED);
     });
   });
 
