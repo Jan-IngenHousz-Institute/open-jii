@@ -148,6 +148,7 @@ export const REASON_CODES = {
   ALREADY_ON_RELEASE: zAlreadyOnReleaseDetails,
   RELEASE_OLDER_THAN_UNIT: zReleaseOlderThanUnitDetails,
   NO_RELEASE_PICKED: zNoReleasePickedDetails,
+  UNIT_NOT_CONNECTED: zNoDetails,
   FLASH_NOT_RECORDED: zNoDetails,
   FLASH_RESULT_NOT_RECORDED: zNoDetails,
 } satisfies Record<string, z.ZodObject>;

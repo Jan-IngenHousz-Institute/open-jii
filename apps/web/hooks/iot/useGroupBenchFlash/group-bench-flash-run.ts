@@ -62,6 +62,7 @@ export interface MemberFlasher {
 
 /** The group's own connection on each unit, closed while a flash holds its port. */
 export interface BenchHandOver {
+  isConnected(unitId: string): boolean;
   close(unitId: string): Promise<void>;
   reopen(unitId: string, port?: SerialPort): Promise<void>;
 }
@@ -75,8 +76,9 @@ export interface GroupBenchFlashRunParts {
 
 /**
  * Flashes a group's matched members one after another, one flasher on one port. A member that
- * fails or is unplugged ends its own row and the run goes on. Stopping lets the running member
- * finish, and the rest stay waiting.
+ * fails or is unplugged ends its own row and the run goes on, and a member whose unit is no
+ * longer connected at its turn is skipped. Stopping lets the running member finish, and the rest
+ * stay waiting.
  */
 export class GroupBenchFlashRun {
   private isStopping = false;
@@ -106,6 +108,12 @@ export class GroupBenchFlashRun {
   private turnOf(
     member: GroupFlashMember,
   ): { kind: "skip"; reason: GroupFlashReason } | { kind: "flash"; release: FirmwareRelease } {
+    // Unplugged, or opened again and not yet identified, since the run started.
+    const hasLeft = !this.parts.bench.isConnected(member.unitId);
+    if (hasLeft) {
+      return { kind: "skip", reason: { code: "UNIT_NOT_CONNECTED", values: {} } };
+    }
+
     const { release, reported } = member;
     if (release === null) {
       const productName = getSensorFamilyLabel(member.family);

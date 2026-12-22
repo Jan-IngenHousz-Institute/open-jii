@@ -55,6 +55,7 @@ describe("REASON_CODES", () => {
       "ALREADY_ON_RELEASE",
       "RELEASE_OLDER_THAN_UNIT",
       "NO_RELEASE_PICKED",
+      "UNIT_NOT_CONNECTED",
       "FLASH_NOT_RECORDED",
       "FLASH_RESULT_NOT_RECORDED",
     ]);
@@ -69,6 +70,7 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.ALREADY_ON_RELEASE).toBe(zAlreadyOnReleaseDetails);
     expect(REASON_CODES.RELEASE_OLDER_THAN_UNIT).toBe(zReleaseOlderThanUnitDetails);
     expect(REASON_CODES.NO_RELEASE_PICKED).toBe(zNoReleasePickedDetails);
+    expect(REASON_CODES.UNIT_NOT_CONNECTED).toBe(zNoDetails);
     expect(REASON_CODES.FLASH_NOT_RECORDED).toBe(zNoDetails);
   });
 

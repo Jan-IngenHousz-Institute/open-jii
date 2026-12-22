@@ -1172,6 +1172,7 @@
       "ALREADY_ON_RELEASE": "Draait al {{version}}.",
       "RELEASE_OLDER_THAN_UNIT": "{{version}} is ouder dan {{running}}, die dit exemplaar draait, en noemt geen release waarop het veilig kan terugvallen, dus dit apparaat is overgeslagen.",
       "NO_RELEASE_PICKED": "Er is geen release gekozen voor de {{productName}}-apparaten, dus dit apparaat is overgeslagen.",
+      "UNIT_NOT_CONNECTED": "Het exemplaar was niet meer met deze computer verbonden toen het aan de beurt was, dus dit apparaat is overgeslagen. Sluit het aan en flash het opnieuw.",
       "FLASH_NOT_RECORDED": "Het platform heeft de flash niet vastgelegd, dus er is niets naar het exemplaar geschreven.",
       "FLASH_RESULT_NOT_RECORDED": "De flash is uitgevoerd, maar het platform heeft het resultaat niet vastgelegd. Controleer welke firmware het exemplaar meldt voordat je het gebruikt."
     },

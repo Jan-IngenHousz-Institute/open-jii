@@ -268,6 +268,13 @@ export function useIotGroupConnections() {
     [updateUnit],
   );
 
+  /** Whether a unit is open and identified now, for a caller that runs between renders. */
+  const isConnected = useCallback(
+    (id: string) =>
+      unitsRef.current.some((unit) => unit.id === id && unit.state.kind === "connected"),
+    [],
+  );
+
   /** Drops a unit's row, closing its connection if it holds one. */
   const remove = useCallback(
     async (id: string) => {
@@ -339,5 +346,15 @@ export function useIotGroupConnections() {
     [dropUnit, openUnit, reopen],
   );
 
-  return { units, isPicking, pickError, connect, close, reopen, remove, reconnectKnown };
+  return {
+    units,
+    isPicking,
+    pickError,
+    connect,
+    close,
+    reopen,
+    remove,
+    reconnectKnown,
+    isConnected,
+  };
 }

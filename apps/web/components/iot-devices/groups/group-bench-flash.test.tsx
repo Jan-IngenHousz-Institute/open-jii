@@ -44,6 +44,8 @@ const bench = vi.hoisted(() => ({
   units: new Array<BenchUnit>(),
   isPicking: false,
   pickError: null,
+  isConnected: (unitId: string) =>
+    bench.units.some((unit) => unit.id === unitId && unit.state.kind === "connected"),
   connect: vi.fn(),
   close: vi.fn((unitId: string) => {
     events.push(`close ${unitId}`);
@@ -406,6 +408,32 @@ describe("GroupBenchFlash", () => {
       within(await resultsRow("Leaf 3")).getByText("iot.groups.bench.flash.row.waiting"),
     ).toBeVisible();
     expect(events.filter((event) => event.startsWith("flash"))).toHaveLength(1);
+  });
+
+  it("skips a device whose unit was unplugged while it waited, and flashes the next", async () => {
+    const [first, second, third] = [ambit("Leaf 1", 1), ambit("Leaf 2", 2), ambit("Leaf 3", 3)];
+    const leaves = [first, second, third];
+    mountBench({ members: leaves, units: leaves.map((member) => unitFor(member)) });
+    const running = held();
+    flasher.scripts.set(first.deviceId, running.script);
+    flasher.scripts.set(third.deviceId, succeeds);
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+
+    await user.click(await screen.findByRole("button", { name: "iot.groups.bench.flash.start:3" }));
+    bench.units = bench.units.filter((unit) => unit.id !== "unit-Leaf 2");
+    running.finish();
+
+    await waitFor(() => {
+      expect(events).toContain(`flash ${third.deviceId} v1.4.0`);
+    });
+    const skipped = await resultsRow("Leaf 2");
+    expect(within(skipped).getByText("iot.groups.bench.flash.row.skipped")).toBeVisible();
+    expect(skipped).toHaveTextContent("errors.reason.UNIT_NOT_CONNECTED");
+    expect(events).not.toContain(`flash ${second.deviceId} v1.4.0`);
+    expect(events).not.toContain("close unit-Leaf 2");
+    expect(requestPort).not.toHaveBeenCalled();
   });
 
   it("skips a device already on the picked release, by the version its unit reported", async () => {

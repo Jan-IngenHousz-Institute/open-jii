@@ -229,6 +229,7 @@ describe("useIotGroupConnections", () => {
       { kind: "serial", port: second.port },
     ]);
     expect(second.connector.destroy).not.toHaveBeenCalled();
+    expect(result.current.units.map((unit) => result.current.isConnected(unit.id))).toEqual([true]);
   });
 
   it("keeps a unit it closed itself, with its port, and opens it again without the list", async () => {
@@ -239,17 +240,20 @@ describe("useIotGroupConnections", () => {
     const { result } = renderHook(() => useIotGroupConnections());
     await act(() => result.current.connect("serial"));
     const id = result.current.units[0]?.id ?? "";
+    expect(result.current.isConnected(id)).toBe(true);
     await act(() => result.current.close(id));
 
     expect(unit.connector.destroy).toHaveBeenCalled();
     expect(result.current.units).toHaveLength(1);
     expect(result.current.units[0]?.state).toEqual({ kind: "closed" });
+    expect(result.current.isConnected(id)).toBe(false);
 
     await act(() => result.current.reopen(id));
 
     expect(mockRequestPort).toHaveBeenCalledTimes(1);
     expect(mockSerialConnect).toHaveBeenLastCalledWith(unit.port);
     expect(result.current.units[0]?.state).toMatchObject({ kind: "connected" });
+    expect(result.current.isConnected(id)).toBe(true);
   });
 
   it("opens a closed unit again on the port it came back on, keeping that port", async () => {

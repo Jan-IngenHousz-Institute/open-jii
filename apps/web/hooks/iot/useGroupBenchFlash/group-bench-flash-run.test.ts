@@ -110,8 +110,10 @@ function fakeFlasher(scripts: Record<string, Script>, events: string[]) {
   return { flasher, mostAtOnce: () => mostAtOnce };
 }
 
-function fakeBench(events: string[]) {
+/** The group's connections, with the units that are no longer connected. */
+function fakeBench(events: string[], gone: Set<string>) {
   return {
+    isConnected: (unitId: string) => !gone.has(unitId),
     close: (unitId: string) => {
       events.push(`close ${unitId}`);
       return Promise.resolve();
@@ -125,19 +127,20 @@ function fakeBench(events: string[]) {
 
 function runOver(members: GroupFlashMember[], scripts: Record<string, Script>) {
   const events: string[] = [];
+  const gone = new Set<string>();
   const rows = new Map<string, GroupFlashRow[]>();
   const { flasher, mostAtOnce } = fakeFlasher(scripts, events);
 
   const run = new GroupBenchFlashRun({
     members,
     flasher,
-    bench: fakeBench(events),
+    bench: fakeBench(events, gone),
     onRow: (deviceId, row) => {
       rows.set(deviceId, [...(rows.get(deviceId) ?? []), row]);
     },
   });
 
-  return { run, events, rows, mostAtOnce, last: (id: string) => rows.get(id)?.at(-1) };
+  return { run, events, gone, rows, mostAtOnce, last: (id: string) => rows.get(id)?.at(-1) };
 }
 
 describe("GroupBenchFlashRun", () => {
@@ -245,6 +248,26 @@ describe("GroupBenchFlashRun", () => {
       kind: "skipped",
       reason: { code: "NO_RELEASE_PICKED", values: { productName: "Ambit" } },
     });
+  });
+
+  it("skips a member whose unit was unplugged while it waited, and goes on to the next", async () => {
+    const run = runOver([member("a1"), member("a2"), member("a3")], {
+      a1: (report) => {
+        run.gone.add("unit-a2");
+        return succeeds(fakePort())(report);
+      },
+      a3: succeeds(fakePort()),
+    });
+
+    await run.run.run();
+
+    expect(run.last("a2")).toEqual({
+      kind: "skipped",
+      reason: { code: "UNIT_NOT_CONNECTED", values: {} },
+    });
+    expect(run.events).not.toContain("flash a2 v1.4.0");
+    expect(run.events).not.toContain("close unit-a2");
+    expect(run.last("a3")).toEqual({ kind: "succeeded", version: "1.4.0" });
   });
 
   it("lets the running member finish on Stop after this device, and leaves the rest waiting", async () => {
