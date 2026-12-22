@@ -1,6 +1,7 @@
 /**
  * Framed service v1: `<8 hex correlation> <body>*<8 hex CRC-32>\n`, the CRC being IEEE/zlib
- * CRC-32 over everything before the `*`. Mirrors the flash GUI's `service_wire.py`.
+ * CRC-32 over everything before the `*`, as the contract's "Clients and exact framing examples"
+ * show.
  */
 import { AMBYTE_FRAMING } from "./config.ts";
 
@@ -106,7 +107,7 @@ export function isStoreInstance(value: unknown): value is string {
   return typeof value === "string" && STORE.test(value) && value !== "0".repeat(16);
 }
 
-/** Exactly these keys, as the Python client's `_keys` demands. */
+/** Exactly these keys: a response with a missing or an extra key is not the contract's. */
 export function hasExactKeys(
   value: Record<string, unknown>,
   required: readonly string[],

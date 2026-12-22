@@ -1,6 +1,6 @@
 /**
- * Ambyte driver: the gateway's USB maintenance console v1 and framed service v1, as the flash
- * GUI speaks them (`flash_gui/ambyte_serial.py`, `service_client.py`).
+ * Ambyte driver: the gateway's USB maintenance console v1 and framed service v1, as the firmware's
+ * docs/usb-maintenance.md defines them.
  *
  * Console: one command line ending in CRLF, the echo, the handler's output, then the
  * `ambyte> ` prompt. A reply is complete when a prompt follows a line break. An image without
