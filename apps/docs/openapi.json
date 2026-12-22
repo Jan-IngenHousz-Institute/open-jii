@@ -31639,6 +31639,12 @@
                         }
                       ]
                     }
+                  },
+                  "sittingId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                    "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
                   }
                 },
                 "required": [
@@ -31966,6 +31972,19 @@
                         }
                       ]
                     },
+                    "sittingId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                          "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -31996,6 +32015,7 @@
                     "reviewedBy",
                     "reviewedAt",
                     "finishedAt",
+                    "sittingId",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -32340,6 +32360,19 @@
                           }
                         ]
                       },
+                      "sittingId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                            "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "createdAt": {
                         "type": "string",
                         "format": "date-time",
@@ -32370,6 +32403,7 @@
                       "reviewedBy",
                       "reviewedAt",
                       "finishedAt",
+                      "sittingId",
                       "createdAt",
                       "updatedAt"
                     ],
@@ -32578,6 +32612,12 @@
                     "type": "string",
                     "maxLength": 32,
                     "pattern": "^\\d+(\\.\\d+){1,2}(?:[-+][0-9A-Za-z][0-9A-Za-z.-]*)?$"
+                  },
+                  "sittingId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                    "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
                   }
                 },
                 "required": [
@@ -32905,6 +32945,19 @@
                         }
                       ]
                     },
+                    "sittingId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                          "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -32935,6 +32988,7 @@
                     "reviewedBy",
                     "reviewedAt",
                     "finishedAt",
+                    "sittingId",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -33278,6 +33332,19 @@
                         }
                       ]
                     },
+                    "sittingId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                          "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -33415,6 +33482,7 @@
                     "reviewedBy",
                     "reviewedAt",
                     "finishedAt",
+                    "sittingId",
                     "createdAt",
                     "updatedAt",
                     "payload",
@@ -34175,6 +34243,19 @@
                         }
                       ]
                     },
+                    "sittingId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                          "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -34205,6 +34286,7 @@
                     "reviewedBy",
                     "reviewedAt",
                     "finishedAt",
+                    "sittingId",
                     "createdAt",
                     "updatedAt"
                   ],
