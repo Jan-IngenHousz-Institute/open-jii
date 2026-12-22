@@ -152,27 +152,31 @@ function parseJsonHello(text: string): JsonHello | null {
 
 /**
  * An ESP-IDF log line, such as `I (5321) app_main: Persistence layer ready (internal store)`. An
- * Ambyte prints them on its console while it boots, some saying "ready", and none of them is an
- * Ambit's Ready sentinel.
+ * Ambyte prints them on its console while it boots, some saying "ready" or naming a MultispeQ
+ * topic, and none of them is any family's hello.
  */
 const ESP_IDF_LOG_LINE = /^[EWIDV] \(\d+\) [^:]+: /;
 
 /**
  * Classify a hello reply against the known firmware signatures, weakest
- * signature last. All matching is lowercase-normalized:
+ * signature last, once ESP-IDF log lines are dropped from it. All matching is
+ * lowercase-normalized:
  *  - JSON hello (e.g. `{"device":"MiniPAR","version":"1.1"}`): the `device`
  *    key names the family
  *  - miniPAR line mode: `MiniPAR,1.1,1.04`
  *  - MultispeQ: `MultispeQ Ready`, older firmware `Instrument Ready`
- *  - Ambit: any other `<name> Ready` line that is no ESP-IDF log line, with or
- *    without trailing build text
+ *  - Ambit: any other `<name> Ready` line, with or without trailing build text
  *    (`NEW AmbitV003 Ready FW:1.1.4-3-g2a76435-dirty`); never trust the name,
  *    only the sentinel, skipped
  *    when a JSON line self-declared an unrecognized device (e.g. CO2Dot):
  *    that must fall through rather than be handed to the AmbitDriver
  */
 function classifyHelloReply(reply: string): DeviceIdentity | null {
-  const text = reply.trim();
+  const text = reply
+    .split("\n")
+    .filter((line) => !ESP_IDF_LOG_LINE.test(line))
+    .join("\n")
+    .trim();
   if (!text) return null;
   const raw = { helloReply: text };
 
@@ -208,10 +212,8 @@ function classifyHelloReply(reply: string): DeviceIdentity | null {
   // Trailing text after the sentinel is allowed: shipping firmware appends its
   // build to the line (`NEW AmbitV003 Ready FW:1.1.4-3-g2a76435-dirty`), so
   // anchoring "ready" to end-of-line only ever matched the bare-name form.
-  const hasReadySentinel = text
-    .split("\n")
-    .some((line) => !ESP_IDF_LOG_LINE.test(line) && /^(.*?)\s*\bready\b(?:\s.*)?$/i.test(line));
-  if (hasReadySentinel) {
+  const readyMatch = /^(.*?)\s*\bready\b(?:\s.*)?$/im.exec(text);
+  if (readyMatch) {
     // Ambit firmware currently hardcodes the text before "Ready".  It is a
     // family signature, not a device name, so do not leak the placeholder into
     // $device.name.

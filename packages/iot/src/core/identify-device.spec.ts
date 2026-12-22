@@ -225,6 +225,21 @@ describe("identifyDevice", () => {
     },
   );
 
+  it("never takes an ESP-IDF log line naming a MultispeQ topic for a MultispeQ", async () => {
+    const line =
+      "I (4102) cmd_router: command router ready (status_topic=experiment/data_ingest/v1/665b6b18-3cfe-4d0a-85c7-3e84fa2f7834/multispeq/v1.0/AMBYTE_A4CF126B3E01/status)";
+    const transport = createMockTransport((payload, reply) => {
+      if (payload === HELLO) reply(`${line}\r\n`);
+    });
+
+    const identified = await identifyDevice(transport, { probeTimeoutMs: 30, helloRetries: 0 });
+
+    expect(identified.family).toBe("generic");
+    expect(identified.connector).toBeInstanceOf(GenericCommandConnector);
+    expect(identified.info.name).toBeUndefined();
+    expect(transport.sent).toEqual([HELLO, INFO]);
+  });
+
   it("classifies a JSON hello by its device key case-insensitively, capturing name and version", async () => {
     const jsonHello = '{"device":"Ambit","version":"2.0","name":"Greenhouse A"}\nAmbit Ready\n';
     const transport = createMockTransport((payload, reply) => {
