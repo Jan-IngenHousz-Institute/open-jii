@@ -1,67 +1,7 @@
 import type { Page } from "@playwright/test";
 
-import {
-  zExperimentVisualization,
-  zExperimentVisualizationList,
-} from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
-import type { CreateExperimentVisualizationBody } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
-
+import { firstAmbitReading as start, openAmbitChart } from "../ambit-over-time-fixtures.ts";
 import { expect, test } from "../fixtures.ts";
-import { findSeedExperiment, locale } from "../helpers.ts";
-
-const start = "2025-11-27T09:00:00.000Z";
-const timestamp = "measurement_time_utc";
-
-async function openChart(
-  page: Page,
-  chartType: "line" | "scatter",
-  mixed: boolean,
-  { useWebGL = false, reference = false } = {},
-) {
-  const experiment = await findSeedExperiment();
-  const api = process.env.E2E_API_URL ?? "http://localhost:3020";
-  const endpoint = `${api}/api/v1/experiments/${experiment.id}/visualizations`;
-  const name = `Ambit UTC ${chartType} ${mixed ? "with yield" : "trace"}${useWebGL ? " GL" : ""}${reference ? " reference" : ""}`;
-  const tableName = "ambit_trace_qa";
-  const body: CreateExperimentVisualizationBody = {
-    name,
-    chartType,
-    chartFamily: "basic",
-    config: {
-      xAxisType: "date",
-      mode: chartType === "line" ? "lines" : "markers",
-      useWebGL,
-      referenceLines: reference
-        ? [{ axis: "x", value: Date.parse(start), label: "Start" }]
-        : undefined,
-    },
-    dataConfig: {
-      tableName,
-      dataSources: [
-        { role: "x", tableName, columnName: timestamp },
-        { role: "y", tableName, columnName: "trace", timedList: true },
-      ],
-      filters: [
-        { column: timestamp, operator: "between", value: [start, "2025-11-27T14:59:59Z"] },
-        { column: "device_output", operator: "equals", value: "QA01" },
-      ],
-    },
-  };
-  if (mixed) body.dataConfig.dataSources.push({ role: "y", tableName, columnName: "phi2" });
-  const listed = await page.request.get(endpoint);
-  expect(listed.ok()).toBe(true);
-  const existing = zExperimentVisualizationList
-    .parse(await listed.json())
-    .find((chart) => chart.name === name);
-  const saved = existing
-    ? await page.request.patch(`${endpoint}/${existing.id}`, { data: body })
-    : await page.request.post(endpoint, { data: body });
-  expect(saved.ok(), await saved.text()).toBe(true);
-  const chart = zExperimentVisualization.parse(await saved.json());
-  await page.goto(
-    `/${locale}/platform/experiments/${experiment.id}/analysis/visualizations/${chart.id}`,
-  );
-}
 
 async function positions(page: Page) {
   return page
@@ -90,7 +30,7 @@ for (const timezoneId of ["UTC", "Europe/Amsterdam", "Australia/Darwin"]) {
     test.use({ timezoneId });
     for (const chartType of ["line", "scatter"] as const) {
       test(`${chartType} shows UTC dates on a list-only chart`, async ({ page }) => {
-        await openChart(page, chartType, false);
+        await openAmbitChart(page, chartType);
         await expect(page.locator(".xtick").filter({ hasText: "2025" }).first()).toBeVisible({
           timeout: 30_000,
         });
@@ -102,7 +42,7 @@ for (const timezoneId of ["UTC", "Europe/Amsterdam", "Australia/Darwin"]) {
     test("places an X reference line on the first reading of a list-only chart", async ({
       page,
     }) => {
-      await openChart(page, "scatter", false, { reference: true });
+      await openAmbitChart(page, "scatter", { reference: true });
       const plot = page.locator(".js-plotly-plot").first();
       const line = plot.locator(".shapelayer path").first();
       await line.waitFor({ state: "attached", timeout: 30_000 });
@@ -124,7 +64,10 @@ for (const timezoneId of ["UTC", "Europe/Amsterdam", "Australia/Darwin"]) {
       test(`${chartType} aligns the first reading and yield in ${gl ? "WebGL" : "SVG"}`, async ({
         page,
       }) => {
-        await openChart(page, chartType, true, { useWebGL: chartType === "line" && gl });
+        await openAmbitChart(page, chartType, {
+          second: "phi2",
+          useWebGL: chartType === "line" && gl,
+        });
         await expect
           .poll(async () => (await positions(page)).points.length, { timeout: 30_000 })
           .toBe(2);
@@ -140,3 +83,82 @@ for (const timezoneId of ["UTC", "Europe/Amsterdam", "Australia/Darwin"]) {
     }
   });
 }
+
+test.describe("Ambit reading windows", () => {
+  test.skip(!process.env.E2E_STORE_URL, "Requires the disposable Ambit QA store");
+
+  // The final steady measurement starts at 23:59 and has 45 readings spaced 850 ms apart.
+  const lastParent = Date.parse("2025-11-29T23:59:00Z");
+  const lastReading = lastParent + 44 * 850;
+  for (const [second, total, from, last] of [
+    ["phi2", "237,816", "28 Nov 2025 16:53", lastParent],
+    ["ref_trace", "466,560", "29 Nov 2025 09:00", lastReading],
+  ] as const) {
+    test(`trace and ${second} both reach the end of day three past the read limit`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await openAmbitChart(page, "line", { second, threeDays: true });
+      const plot = page.locator(".js-plotly-plot").first();
+      await expect(plot).toBeVisible({ timeout: 60_000 });
+      const ends = await plot.evaluate((element) => {
+        const { data } = element as HTMLElement & { data: { x: string[] }[] };
+        return data.map(({ x }) => Date.parse(x.at(-1) ?? ""));
+      });
+      expect(ends).toEqual([lastReading, last]);
+      await expect(
+        page.getByText(
+          `Showing the newest 100,000 of ${total} rows, from ${from} to 29 Nov 2025 23:59 UTC.`,
+        ),
+      ).toBeVisible();
+    });
+  }
+
+  const missingTimestamp =
+    "The other series have no timestamp on X, so they do not line up with the readings. Choose a timestamp column for X.";
+
+  test("explains how to align yield with the readings when X is empty", async ({ page }) => {
+    await openAmbitChart(page, "line", { second: "phi2", noX: true });
+    await expect(page.getByText(missingTimestamp).first()).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("keeps every yield and the newest readings past the limit when X is empty", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await openAmbitChart(page, "line", { second: "phi2", noX: true, threeDays: true });
+    await expect(
+      page.getByText(
+        "Showing the newest 100,000 of 237,816 rows. Reading times range from 28 Nov 2025 17:34 to 29 Nov 2025 23:59 UTC.",
+      ),
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(missingTimestamp).first()).toBeVisible();
+    await page.getByRole("button", { name: "Show every point", exact: true }).click();
+
+    // QA01 records one yield per minute and another at each of 72 daily flashes.
+    const parents = 3 * (1440 + 72);
+    const plot = page.locator(".js-plotly-plot").first();
+    await expect
+      .poll(
+        () =>
+          plot.evaluate((element) => {
+            const { data } = element as HTMLElement & { data?: { x: number[]; y: number[] }[] };
+            if (data?.length !== 2) return null;
+            const [trace, yieldSeries] = data;
+            return {
+              yields: yieldSeries.y.length,
+              readings: trace.x.length,
+              first: trace.x[0],
+              last: trace.x.at(-1),
+            };
+          }),
+        { timeout: 30_000 },
+      )
+      .toEqual({
+        yields: parents,
+        readings: 100_000 - parents,
+        first: Date.parse("2025-11-28T17:34:22.100Z"),
+        last: lastReading,
+      });
+  });
+});

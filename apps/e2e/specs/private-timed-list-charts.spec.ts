@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { zExperimentDataResponse } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { expect, test } from "../fixtures.ts";
@@ -10,6 +12,14 @@ import {
 import { plottedSeries } from "../timed-list-fixtures.ts";
 
 test.use({ screenshot: "off", video: "off", trace: "off" });
+
+async function showEveryPoint(page: Page) {
+  await expect.poll(async () => (await plottedSeries(page)).length).toBe(2);
+  const button = page.getByRole("button", { name: "Show every point", exact: true });
+  if (!(await button.isVisible())) return false;
+  await button.click();
+  return true;
+}
 
 test.describe("authorized private timed readings", () => {
   test.skip(
@@ -25,20 +35,22 @@ test.describe("authorized private timed readings", () => {
     const longest = Math.max(...readings.map((trace) => trace.length));
     const index = readings.findIndex((trace) => trace.length === longest);
     await openPrivateTimedChart(page, "line", index + 1);
-    await expect
-      .poll(async () => (await plottedSeries(page)).map((series) => series.x.length))
-      .toEqual([longest, 1]);
-    const series = await plottedSeries(page);
-    expect(
-      series[0].x.every(
-        (time, point) =>
-          time === readings[index][point].t && series[0].y[point] === readings[index][point].v,
-      ),
-    ).toBe(true);
+    async function checkBurst() {
+      await showEveryPoint(page);
+      await expect
+        .poll(async () => (await plottedSeries(page)).map((series) => series.x.length))
+        .toEqual([longest, 1]);
+      const [burst] = await plottedSeries(page);
+      expect(
+        burst.x.every(
+          (time, point) =>
+            time === readings[index][point].t && burst.y[point] === readings[index][point].v,
+        ),
+      ).toBe(true);
+    }
+    await checkBurst();
     await page.reload();
-    await expect
-      .poll(async () => (await plottedSeries(page)).map((series) => series.x.length))
-      .toEqual([longest, 1]);
+    await checkBurst();
     console.log(
       JSON.stringify({
         singleBurstPoints: longest,
@@ -83,10 +95,7 @@ test.describe("authorized private timed readings", () => {
 
       const initial = await plottedSeries(page);
       const reducedCount = initial[0].x.length;
-      if (type === "line") {
-        expect(reducedCount).toBeLessThan(expected.length);
-        await page.getByRole("button", { name: "Show every point", exact: true }).click();
-      }
+      const wasReduced = type === "line" && (await showEveryPoint(page));
       await expect
         .poll(async () => (await plottedSeries(page))[0]?.x.length ?? Infinity)
         .toBe(expected.length);
@@ -104,34 +113,29 @@ test.describe("authorized private timed readings", () => {
         ),
       ).toBe(true);
 
-      const drag = page.locator(".js-plotly-plot .nsewdrag").first();
-      const box = await drag.boundingBox();
-      if (!box) throw new Error("Missing plot zoom target");
-      await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.1);
-      await page.mouse.down();
-      await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.9, { steps: 10 });
-      await page.mouse.up();
+      const plot = page.locator(".js-plotly-plot").first();
       await expect
-        .poll(async () =>
-          page
-            .locator(".js-plotly-plot")
-            .first()
-            .evaluate((element) => {
-              const plot = element as HTMLElement & { layout: { xaxis: { autorange: boolean } } };
-              return plot.layout.xaxis.autorange;
-            }),
-        )
+        .poll(async () => {
+          await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+          return plot.evaluate((element) => {
+            const chart = element as HTMLElement & { layout?: { xaxis: { autorange: boolean } } };
+            return chart.layout?.xaxis.autorange;
+          });
+        })
         .toBe(false);
-      if (type === "line") {
-        await page.getByRole("button", { name: "Draw at screen resolution", exact: true }).click();
-        await expect
-          .poll(async () => (await plottedSeries(page))[0]?.x.length ?? Infinity)
-          .toBeLessThan(expected.length);
+      if (wasReduced) {
+        const reset = page.getByRole("button", { name: "Draw at screen resolution", exact: true });
+        await reset.click();
+        await expect(reset).toBeHidden();
+        // A chart can drop markers while retaining every point.
+        if (reducedCount < expected.length) {
+          await expect
+            .poll(async () => (await plottedSeries(page))[0]?.x.length ?? Infinity)
+            .toBeLessThan(expected.length);
+        }
       }
       await page.reload();
-      await expect
-        .poll(async () => (await plottedSeries(page))[0]?.x.length)
-        .toBe(type === "line" ? reducedCount : expected.length);
+      await expect.poll(async () => (await plottedSeries(page))[0]?.x.length).toBe(reducedCount);
       console.log(
         JSON.stringify({
           type,

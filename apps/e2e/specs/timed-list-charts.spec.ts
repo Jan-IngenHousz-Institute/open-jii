@@ -149,9 +149,22 @@ test.describe("timed list chart readings", () => {
     expect(response.ok()).toBe(true);
     const data = zExperimentDataResponse.parse(await response.json())[0].data;
     if (!data) throw new Error("Missing capped data response");
-    expect(data.rows).toHaveLength(4);
+    expect(data.rows.map((row) => Number(row.__openjii_reading_time))).toEqual([
+      99_997, 99_998, 99_999, 100_000,
+    ]);
     expect(data.totalRows).toBe(DATA_QUERY_MAX_LIMIT + 1);
     expect(data.truncated).toBe(true);
-    await expect(page.getByText(/100,000.*100,001/)).toBeVisible();
+    await expect(page.getByText(/newest 100,000 of 100,001 rows, from 1 to 100,000/)).toBeVisible();
+    const pointCount = () =>
+      page
+        .locator(".js-plotly-plot")
+        .first()
+        .evaluate((element) => {
+          const { data } = element as HTMLElement & { data?: { x: number[] }[] };
+          return data?.[0]?.x.length ?? Infinity;
+        });
+    await expect.poll(pointCount).toBeLessThan(DATA_QUERY_MAX_LIMIT);
+    await page.getByRole("button", { name: "Show every point", exact: true }).click();
+    await expect.poll(pointCount, { timeout: 30_000 }).toBe(DATA_QUERY_MAX_LIMIT);
   });
 });
