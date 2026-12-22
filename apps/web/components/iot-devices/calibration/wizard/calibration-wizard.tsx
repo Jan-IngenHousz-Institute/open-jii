@@ -55,6 +55,7 @@ import {
   canWriteCalibration,
   isSensorFamily,
   readSerialOverInfo,
+  readsSerialOnIdentify,
   writeCalibrationBlocks,
 } from "@repo/iot";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
@@ -85,6 +86,7 @@ import type { SerialAsk } from "./calibration-write-step";
 import { CalibrationWriteStep } from "./calibration-write-step";
 import type { SessionUnit, StepOutcome, StepReason, UnitFacts } from "./session-unit";
 import { isRecorded, unitAlreadyDone, withRecorded, withSteps, withWritten } from "./session-unit";
+import { mayBeUncomparableDevice } from "./unit-on-port";
 import { writeReportOf } from "./write-report";
 
 type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "write" | "done";
@@ -283,12 +285,19 @@ export function CalibrationWizard({
     isSitting &&
     capture.connection !== undefined &&
     (onPort.kind === "unnamed" || onPort.kind === "partial");
+  // A unit the lookup missed may be a device registered under a serial it cannot be held
+  // against, which the operator names by hand.
+  const isUncomparableOffered = isSitting && mayBeUncomparableDevice(onPort);
   // Only a bench that measures registers a unit; a write's device is already on record.
   const isRegisterInView = isSitting && !isWriteOnly && capture.connection?.family === family;
   const isUnitLookupFailed = isSitting && onPort.kind === "failed";
   // A unit that reported a serial nobody registered is registered as the sitting meets it; one
-  // that reported none, or only part of a MultispeQ's address, still needs its serial typed.
-  const spotSerial = isRegisterInView && onPort.kind === "unregistered" ? onPort.serial : null;
+  // that reported none, or only part of a MultispeQ's address, still needs its serial typed, and
+  // one that may be a device registered under a typed serial is left for the operator to name.
+  const spotSerial =
+    isRegisterInView && onPort.kind === "unregistered" && !isUncomparableOffered
+      ? onPort.serial
+      : null;
   const isRegisterOffered = isRegisterInView && spotSerial === null;
   // What the sitting did about the unit still on the port, so Register never reaches one unplugged.
   // Once registered the unit reads as its device, and the name it took stays in view.
@@ -415,13 +424,22 @@ export function CalibrationWizard({
       : undefined;
   const isAnswered = askedSerial !== null && askedSerial.connectionId === connection?.id;
   const isAskingSerial = askConnection !== undefined && !isAnswered;
-  const isUnanswered =
+  // A family asked for its serial while its port opened has already had its answer.
+  const isUnansweredOnConnect =
+    connection !== undefined &&
+    connection.identity.deviceId === undefined &&
+    writableFamily !== null &&
+    readsSerialOnIdentify(writableFamily);
+  // Firmware answers INFO from a release on, which the operator is told when a unit did not.
+  const isUnansweredOverInfo =
     askConnection !== undefined && isAnswered && askedSerial.serial === undefined;
+  const isUnanswered = isUnansweredOnConnect || isUnansweredOverInfo;
   const unitSerial = connection?.identity.deviceId ?? (isAnswered ? askedSerial.serial : undefined);
   const writeUnit =
     connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null, family);
   const isWrongUnit = writeUnit?.kind === "mismatch";
   const isUnitUnchecked = writeUnit?.kind === "unnamed";
+  const isUnitUncomparable = writeUnit?.kind === "uncomparable";
   const serialAsk: SerialAsk | undefined = isAskingSerial
     ? "asking"
     : isUnanswered
@@ -928,15 +946,31 @@ export function CalibrationWizard({
     );
   }
 
+  function choiceCandidates() {
+    switch (onPort.kind) {
+      case "partial":
+        return onPort.fits;
+      case "unregistered":
+        return onPort.uncomparable;
+      default:
+        return fleet.data?.filter((device) => device.deviceType === family);
+    }
+  }
+
+  function choiceHint() {
+    switch (onPort.kind) {
+      case "partial":
+        return t("iot.calibration.sitting.whichDevicePartHint", { reported: onPort.reported });
+      case "unregistered":
+        return t("iot.calibration.sitting.whichDeviceUncomparableHint");
+      default:
+        return t("iot.calibration.sitting.whichDeviceHint");
+    }
+  }
+
   function renderDeviceChoice() {
-    const candidates =
-      onPort.kind === "partial"
-        ? onPort.fits
-        : fleet.data?.filter((device) => device.deviceType === family);
-    const hint =
-      onPort.kind === "partial"
-        ? t("iot.calibration.sitting.whichDevicePartHint", { reported: onPort.reported })
-        : t("iot.calibration.sitting.whichDeviceHint");
+    const candidates = choiceCandidates();
+    const hint = choiceHint();
 
     return (
       <div className="space-y-3 rounded-lg border p-4">
@@ -1013,7 +1047,7 @@ export function CalibrationWizard({
           onRetry={storedConfiguration.retry}
         />
         {isUnitLookupFailed && <UnitLookupFailed onRetry={retryUnitLookup} />}
-        {isUnitUnnamed && renderDeviceChoice()}
+        {(isUnitUnnamed || isUncomparableOffered) && renderDeviceChoice()}
         {isUnitHeld && (
           <p className="text-muted-foreground text-sm">
             {t("iot.calibration.sitting.awaitingOrganizations", { serial: spotSerial })}
@@ -1276,6 +1310,7 @@ export function CalibrationWizard({
           registeredSerial={targetSerial}
           unit={writeUnit}
           serialAsk={serialAsk}
+          namesSerialFirmware={isUnansweredOverInfo}
           verifyEvents={hasChecked ? capture.events : []}
           isVerifying={hasChecked && capture.isRunning}
           verification={verification}
@@ -1297,8 +1332,10 @@ export function CalibrationWizard({
   }
 
   function uncheckedReason(): UncheckedReason | undefined {
-    if (isUnanswered) return { reason: "unanswered" };
-    if (isUnitUnchecked && writableFamily !== null) {
+    if (writableFamily === null) return undefined;
+    if (isUnanswered) return { reason: "unanswered", namesSerialFirmware: isUnansweredOverInfo };
+    if (isUnitUncomparable) return { reason: "uncomparable" };
+    if (isUnitUnchecked) {
       return { reason: "unreadable", family: getSensorFamilyLabel(writableFamily) };
     }
     return undefined;

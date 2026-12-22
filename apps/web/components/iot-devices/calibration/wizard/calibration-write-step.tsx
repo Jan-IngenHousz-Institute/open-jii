@@ -37,6 +37,8 @@ interface CalibrationWriteStepProps {
   /** The unit on the port, held against the registered serial. */
   unit: UnitIdentity | undefined;
   serialAsk?: SerialAsk;
+  /** The unit did not answer INFO, which its firmware does from a release on. */
+  namesSerialFirmware?: boolean;
   verifyEvents: ProcedureProgress[];
   isVerifying: boolean;
   verification: CalibrationRunPayload | null;
@@ -54,6 +56,7 @@ export function CalibrationWriteStep({
   registeredSerial,
   unit,
   serialAsk,
+  namesSerialFirmware = false,
   verifyEvents,
   isVerifying,
   verification,
@@ -118,6 +121,10 @@ export function CalibrationWriteStep({
           ) : (
             renderSerialLine("iot.calibration.write.unitReports", reported)
           )}
+          {reported === undefined && namesSerialFirmware && (
+            <p>{t("iot.calibration.write.ambitSerialFirmware")}</p>
+          )}
+          {unit.kind === "uncomparable" && <p>{t("iot.calibration.write.uncomparable")}</p>}
         </div>
         {unit.kind === "mismatch" && (
           <Alert variant="destructive">

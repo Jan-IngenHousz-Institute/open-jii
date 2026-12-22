@@ -1,0 +1,373 @@
+import { createFirmwareRelease } from "@/test/factories";
+import { describe, expect, it, vi } from "vitest";
+
+import type { FirmwareFamily } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
+import type { SerialPort } from "@repo/iot/transport/web";
+
+import { GroupBenchFlashRun } from "./group-bench-flash-run";
+import type {
+  GroupFlashMember,
+  GroupFlashRow,
+  MemberFlashReport,
+  MemberFlashed,
+  MemberFlasher,
+  UnitReturn,
+} from "./group-bench-flash-run";
+
+function fakePort(): SerialPort {
+  return {
+    readable: null,
+    writable: null,
+    open: () => Promise.resolve(),
+    close: () => Promise.resolve(),
+    getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }),
+    setSignals: () => Promise.resolve(),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  };
+}
+
+const V140 = createFirmwareRelease({ version: "v1.4.0" });
+const V130 = createFirmwareRelease({ version: "v1.3.0" });
+
+function member(
+  deviceId: string,
+  family: FirmwareFamily = "ambit",
+  overrides: Partial<GroupFlashMember> = {},
+): GroupFlashMember {
+  return {
+    deviceId,
+    serialNumber: `serial-${deviceId}`,
+    family,
+    unitId: `unit-${deviceId}`,
+    source: { kind: "serial", port: fakePort() },
+    release: { kind: "picked", release: V140 },
+    reported: "1.3.0",
+    ...overrides,
+  };
+}
+
+type Script = (report: MemberFlashReport) => Promise<MemberFlashed>;
+
+const succeeds =
+  (port: SerialPort): Script =>
+  (report) => {
+    report.onStage("writing");
+    report.onStage("restarting");
+    return Promise.resolve({
+      end: { kind: "succeeded", version: "1.4.0" },
+      unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port }),
+    });
+  };
+
+const fails: Script = (report) => {
+  report.onStage("connecting");
+  return Promise.resolve({
+    end: {
+      kind: "failed",
+      reason: { code: "UNIT_MISMATCH", values: { deviceSerial: "a", reportedSerial: "b" } },
+      step: "check_unit",
+    },
+    unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: fakePort() }),
+  });
+};
+
+const losesPort: Script = (report) => {
+  report.onStage("writing");
+  return Promise.resolve({
+    end: {
+      kind: "failed",
+      reason: { code: "FLASH_WRITE_FAILED", values: {} },
+      step: "write",
+    },
+    unitReturn: Promise.resolve<UnitReturn>({ kind: "lost" }),
+  });
+};
+
+/** A flasher that plays each member's script, and notes the order of everything it is asked. */
+function fakeFlasher(scripts: Record<string, Script>, events: string[]) {
+  let flashing = 0;
+  let mostAtOnce = 0;
+
+  const flasher: MemberFlasher = {
+    async flash(target, release, report) {
+      flashing += 1;
+      mostAtOnce = Math.max(mostAtOnce, flashing);
+      events.push(`flash ${target.deviceId} ${release.version}`);
+
+      const script = new Map(Object.entries(scripts)).get(target.deviceId);
+      if (script === undefined) throw new Error(`no script for ${target.deviceId}`);
+      const result = await script(report);
+
+      flashing -= 1;
+      return result;
+    },
+    offer: () => undefined,
+  };
+
+  return { flasher, mostAtOnce: () => mostAtOnce };
+}
+
+/** The group's connections, with the units that are no longer connected. */
+function fakeBench(events: string[], gone: Set<string>) {
+  return {
+    isConnected: (unitId: string) => !gone.has(unitId),
+    close: (unitId: string) => {
+      events.push(`close ${unitId}`);
+      return Promise.resolve();
+    },
+    reopen: (unitId: string, port?: SerialPort) => {
+      events.push(port === undefined ? `reopen ${unitId}` : `reopen ${unitId} on port`);
+      return Promise.resolve();
+    },
+    remove: (unitId: string) => {
+      events.push(`remove ${unitId}`);
+      return Promise.resolve();
+    },
+  };
+}
+
+function runOver(members: GroupFlashMember[], scripts: Record<string, Script>) {
+  const events: string[] = [];
+  const gone = new Set<string>();
+  const rows = new Map<string, GroupFlashRow[]>();
+  const { flasher, mostAtOnce } = fakeFlasher(scripts, events);
+
+  const run = new GroupBenchFlashRun({
+    members,
+    flasher,
+    bench: fakeBench(events, gone),
+    onRow: (deviceId, row) => {
+      rows.set(deviceId, [...(rows.get(deviceId) ?? []), row]);
+    },
+  });
+
+  return { run, events, gone, rows, mostAtOnce, last: (id: string) => rows.get(id)?.at(-1) };
+}
+
+describe("GroupBenchFlashRun", () => {
+  it("flashes members in turn on one port each, going on past a failure and a lost unit, which it drops", async () => {
+    const back = fakePort();
+    const run = runOver([member("a1"), member("a2"), member("a3"), member("m1", "minipar")], {
+      a1: succeeds(back),
+      a2: fails,
+      a3: losesPort,
+      m1: succeeds(fakePort()),
+    });
+
+    await run.run.run();
+
+    expect(run.events).toEqual([
+      "close unit-a1",
+      "flash a1 v1.4.0",
+      "reopen unit-a1 on port",
+      "close unit-a2",
+      "flash a2 v1.4.0",
+      "reopen unit-a2 on port",
+      "close unit-a3",
+      "flash a3 v1.4.0",
+      "remove unit-a3",
+      "close unit-m1",
+      "flash m1 v1.4.0",
+      "reopen unit-m1 on port",
+    ]);
+    expect(run.mostAtOnce()).toBe(1);
+    expect(run.last("a1")).toEqual({ kind: "succeeded", version: "1.4.0" });
+    expect(run.last("a2")).toMatchObject({
+      kind: "failed",
+      step: "check_unit",
+      reason: { code: "UNIT_MISMATCH" },
+    });
+    expect(run.last("a3")).toMatchObject({
+      kind: "failed",
+      step: "write",
+      reason: { code: "FLASH_WRITE_FAILED" },
+    });
+    expect(run.last("m1")).toEqual({ kind: "succeeded", version: "1.4.0" });
+  });
+
+  it("ends a failed member's row before the search for its unit's port ends", async () => {
+    let found: (unitReturn: UnitReturn) => void = () => undefined;
+    const run = runOver([member("a1"), member("a2")], {
+      a1: (report) => {
+        report.onStage("connecting");
+        return Promise.resolve({
+          end: {
+            kind: "failed",
+            reason: { code: "UNIT_MISMATCH", values: { deviceSerial: "a", reportedSerial: "b" } },
+            step: "check_unit",
+          },
+          unitReturn: new Promise<UnitReturn>((resolve) => {
+            found = resolve;
+          }),
+        });
+      },
+      a2: succeeds(fakePort()),
+    });
+
+    const running = run.run.run();
+    await vi.waitFor(() => {
+      expect(run.last("a1")).toMatchObject({ kind: "failed", step: "check_unit" });
+    });
+
+    expect(run.events).toEqual(["close unit-a1", "flash a1 v1.4.0"]);
+    found({ kind: "port", port: fakePort() });
+    await running;
+
+    expect(run.events).toEqual([
+      "close unit-a1",
+      "flash a1 v1.4.0",
+      "reopen unit-a1 on port",
+      "close unit-a2",
+      "flash a2 v1.4.0",
+      "reopen unit-a2 on port",
+    ]);
+  });
+
+  it("shows each member running with the step it is at", async () => {
+    const run = runOver([member("a1")], { a1: succeeds(fakePort()) });
+
+    await run.run.run();
+
+    expect(run.rows.get("a1")).toEqual([
+      { kind: "running", stage: "downloading", needsPerson: false },
+      { kind: "running", stage: "writing", needsPerson: false },
+      { kind: "running", stage: "restarting", needsPerson: false },
+      { kind: "succeeded", version: "1.4.0" },
+    ]);
+  });
+
+  it("says a member needs a person while its restart check waits for the port", async () => {
+    const run = runOver([member("a1")], {
+      a1: (report) => {
+        report.onStage("restarting");
+        report.onNeedsPerson(true);
+        return succeeds(fakePort())(report);
+      },
+    });
+
+    await run.run.run();
+
+    expect(run.rows.get("a1")).toContainEqual({
+      kind: "running",
+      stage: "restarting",
+      needsPerson: true,
+    });
+  });
+
+  it("skips a member already on the picked release, by the version its unit reported", async () => {
+    const run = runOver(
+      [member("a1", "ambit", { release: { kind: "picked", release: V130 }, reported: "1.3.0" })],
+      {},
+    );
+
+    await run.run.run();
+
+    expect(run.events).toEqual([]);
+    expect(run.last("a1")).toEqual({
+      kind: "skipped",
+      reason: { code: "ALREADY_ON_RELEASE", values: { version: "v1.3.0" } },
+    });
+  });
+
+  it("skips a member whose unit runs a newer release than the one picked", async () => {
+    const run = runOver(
+      [member("a1", "ambit", { release: { kind: "picked", release: V130 }, reported: "1.4.0" })],
+      {},
+    );
+
+    await run.run.run();
+
+    expect(run.events).toEqual([]);
+    expect(run.last("a1")).toEqual({
+      kind: "skipped",
+      reason: { code: "RELEASE_OLDER_THAN_UNIT", values: { version: "v1.3.0", running: "1.4.0" } },
+    });
+  });
+
+  it("skips a member whose family has no release picked", async () => {
+    const run = runOver([member("a1", "ambit", { release: { kind: "none" } })], {});
+
+    await run.run.run();
+
+    expect(run.events).toEqual([]);
+    expect(run.last("a1")).toEqual({
+      kind: "skipped",
+      reason: { code: "NO_RELEASE_PICKED", values: { productName: "Ambit" } },
+    });
+  });
+
+  it("skips a member whose unit was unplugged while it waited, and goes on to the next", async () => {
+    const run = runOver([member("a1"), member("a2"), member("a3")], {
+      a1: (report) => {
+        run.gone.add("unit-a2");
+        return succeeds(fakePort())(report);
+      },
+      a3: succeeds(fakePort()),
+    });
+
+    await run.run.run();
+
+    expect(run.last("a2")).toEqual({
+      kind: "skipped",
+      reason: { code: "UNIT_NOT_CONNECTED", values: {} },
+    });
+    expect(run.events).not.toContain("flash a2 v1.4.0");
+    expect(run.events).not.toContain("close unit-a2");
+    expect(run.last("a3")).toEqual({ kind: "succeeded", version: "1.4.0" });
+  });
+
+  it("skips a member whose family's releases could not be read, saying so", async () => {
+    const run = runOver([member("a1", "ambit", { release: { kind: "unread" } })], {});
+
+    await run.run.run();
+
+    expect(run.events).toEqual([]);
+    expect(run.last("a1")).toEqual({
+      kind: "skipped",
+      reason: { code: "RELEASES_NOT_READ", values: { productName: "Ambit" } },
+    });
+  });
+
+  it("lets the running member finish on Stop after this device, and leaves the rest waiting", async () => {
+    let finish: (() => void) | undefined;
+    const run = runOver([member("a1"), member("a2"), member("a3")], {
+      a1: (report) =>
+        new Promise((resolve) => {
+          finish = () => {
+            resolve(succeeds(fakePort())(report));
+          };
+        }),
+      a2: succeeds(fakePort()),
+      a3: succeeds(fakePort()),
+    });
+
+    const running = run.run.run();
+    await Promise.resolve();
+    run.run.stopAfterCurrent();
+    finish?.();
+    await running;
+
+    expect(run.last("a1")).toEqual({ kind: "succeeded", version: "1.4.0" });
+    expect(run.rows.has("a2")).toBe(false);
+    expect(run.rows.has("a3")).toBe(false);
+    expect(run.events).toEqual(["close unit-a1", "flash a1 v1.4.0", "reopen unit-a1 on port"]);
+  });
+
+  it("opens a mock unit's connection again on its own source", async () => {
+    const run = runOver(
+      [member("a1", "ambit", { source: { kind: "mock", index: 1, family: "ambit" } })],
+      {
+        a1: () =>
+          Promise.resolve({
+            end: { kind: "succeeded", version: "v1.4.0" },
+            unitReturn: Promise.resolve<UnitReturn>({ kind: "source" }),
+          }),
+      },
+    );
+
+    await run.run.run();
+
+    expect(run.events).toEqual(["close unit-a1", "flash a1 v1.4.0", "reopen unit-a1"]);
+  });
+});

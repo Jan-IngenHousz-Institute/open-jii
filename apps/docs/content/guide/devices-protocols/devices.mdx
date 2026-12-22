@@ -49,7 +49,9 @@ the link to reopen the same view. Changing the search, filters or sort returns t
 to page 1.
 
 **Groups**, under the list, gathers devices you manage together. A group has its own
-[monitoring](/guide/devices-protocols/continuous-sensors#monitor-a-device-group).
+[monitoring](/guide/devices-protocols/continuous-sensors#monitor-a-device-group), and a
+**Bench** tab that connects its members' units to your computer; see
+[Device groups](/guide/devices-protocols/device-groups).
 
 ## Register a device
 
@@ -121,10 +123,19 @@ again, and a unit you unplug and plug back in is not registered twice. If you sw
 another unit before **Next unit**, the new one takes the next turn and its own name, and
 the one you took off keeps its own row.
 
-A unit whose firmware reports no serial, such as a MiniPAR, cannot be looked up, so it
-is always offered **Register this unit**, registered or not. The wizard asks **Which
-device is this?** and, under the list, offers to register it with the family and its
-turn's name filled in and the serial left for you to type.
+**Flash a unit** on this page identifies an Ambit plugged into the computer, offers
+**Register this unit** when no device matches it, and flashes it, as
+[Flash a unit](/guide/devices-protocols/firmware#flash-a-unit) describes.
+
+A MiniPAR on firmware from mid-June 2026 reports its MAC and is looked up like any unit.
+On older firmware it reports no serial, so it cannot be looked up and is always offered
+**Register this unit**, registered or not: the wizard asks **Which device is this?** and,
+under the list, offers to register it with the family and its turn's name filled in and
+the serial left for you to type. When a MAC matches nothing but you can see MiniPARs
+registered under a typed serial before they reported their MAC, the wizard does not
+register the unit by itself: it lists those MiniPARs under **Which device is this?** and
+offers **Register this unit** beside them. Writing to one of them warns that the unit
+could not be checked.
 
 A MultispeQ reports four bytes of its address, which are not enough to name it on
 their own. The wizard lists the MultispeQs whose address starts or ends with those four
@@ -136,8 +147,10 @@ that neither starts nor ends with them.
 
 A protocol's **Connect & Test** panel does the same: a connected unit that matches no
 device you can see offers **Register this device**, and you stay on the protocol to keep
-testing. A unit that reports no serial is always offered **Not registered yet? Register
-this device**, since the panel cannot tell whether it is registered.
+testing. A MiniPAR whose MAC matches nothing is offered nothing while a MiniPAR you can
+see is registered under a typed serial, since the unit may be that one. A unit that
+reports no serial is always offered **Not registered yet? Register this device**, since
+the panel cannot tell whether it is registered.
 
 If the platform cannot be asked which device a unit is, the wizard and the panel say so
 and offer **Ask again**, and neither offers to register the unit until it answers.
@@ -158,7 +171,8 @@ Each device carries a status that says how far its setup has come:
 
 Retiring revokes the certificate and drops the device out of attention lists and
 pickers. Retire, reinstate and delete a device from **Actions** on its page, with **Can
-edit**.
+edit**. A device with recorded calibration runs cannot be deleted, because deleting it
+would delete the runs too, so retire it instead.
 
 Whether the device is on the broker right now is a separate live indicator beside the
 status: Online, Offline, Never connected, or Unknown when the fleet index is

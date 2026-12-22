@@ -7,13 +7,14 @@ import { IotDeviceDetailTabs } from "./iot-device-detail-tabs";
 
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 
-function renderTabs(isCalibrationEnabled: boolean, canManage = true) {
+function renderTabs(isCalibrationEnabled: boolean, canManage = true, holdsCredentials = true) {
   vi.mocked(usePathname).mockReturnValue(`/en-US/platform/devices/${DEVICE_ID}`);
   return render(
     <CalibrationFlagProvider isEnabled={isCalibrationEnabled}>
       <IotDeviceDetailTabs
         deviceId={DEVICE_ID}
         isMobileFamily={false}
+        holdsCredentials={holdsCredentials}
         hasManagedFirmware={false}
         canShare
         canLeave={false}
@@ -58,6 +59,13 @@ describe("IotDeviceDetailTabs", () => {
     expect(
       screen.getByRole("tab", { name: "iot.devices.detailTabs.onboarding" }),
     ).toBeInTheDocument();
+  });
+
+  it("leaves Credentials and Onboarding out for a family that holds no credentials", () => {
+    renderTabs(true, true, false);
+
+    expect(screen.queryByRole("tab", { name: "iot.devices.detailTabs.credentials" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "iot.devices.detailTabs.onboarding" })).toBeNull();
   });
 
   it("leaves the calibration tab out while calibration is flagged off", () => {

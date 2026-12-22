@@ -1,6 +1,7 @@
 "use client";
 
 import { DeviceCredentialsGuide } from "@/components/iot-devices/device-credentials-guide";
+import { familyHoldsCredentials } from "@/components/iot-devices/device-next-action";
 import { IotDeviceCredentialsCard } from "@/components/iot-devices/iot-device-credentials-card";
 import { TabBodyHeader } from "@/components/iot-devices/tab-body-header";
 import { useIotDevice } from "@/hooks/iot/useIotDevice/useIotDevice";
@@ -27,14 +28,15 @@ export default function DeviceCredentialsPage({ params }: DeviceCredentialsPageP
   // Only once the capabilities are actually in hand: "not yet known" must not read
   // as "nothing to show here".
   const mayManageCredentials = !!data && allowsDeviceAction(data.capabilities, "manageCredentials");
-  const hasNoSurface = !!data && (!mayManageCredentials || data.deviceType === "mobile");
+  const hasNoSurface =
+    !!data && (!mayManageCredentials || !familyHoldsCredentials(data.deviceType));
 
   useEffect(() => {
     // `replace`, not `push`: this route is not somewhere to come back to.
     if (hasNoSurface) router.replace(detailPath);
   }, [hasNoSurface, detailPath, router]);
 
-  if (!data || !mayManageCredentials || data.deviceType === "mobile") return null;
+  if (!data || hasNoSurface) return null;
 
   return (
     <div>

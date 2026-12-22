@@ -6,6 +6,9 @@ import { handshakeMatches, identityMatches } from "../interface.ts";
 import { MiniParReference } from "./instrument.ts";
 
 const HELLO = "MiniPAR,1.1,1.04\n";
+const SERIAL_REQUEST = '[{"label":"hello"}]\n';
+const SERIAL_REPLY =
+  '{"device_name":"MiniPAR","device_version":"1.1","device_id":"A4:CF:12:6B:3E:02","device_battery":"NaN","device_firmware":1.05,"sample":[{"protocol_id":"NaN","set":[{"device":"MiniPAR","version":"1.1"}]}]}7A1E3AA1\n';
 
 /** A minipar console: a scripted reply per wire payload, silence for anything else. */
 function miniparConsole(table: Partial<Record<string, string>>): MockTransport {
@@ -57,6 +60,22 @@ describe("MiniParReference", () => {
       "hello\n",
       "get_name\n",
     ]);
+  });
+
+  it("reads its serial the way a MiniPAR under test is asked", async () => {
+    const transport = miniparConsole({ [SERIAL_REQUEST]: SERIAL_REPLY });
+    const instrument = await reference(transport);
+
+    await expect(instrument.readSerial()).resolves.toBe("A4:CF:12:6B:3E:02");
+    expect(transport.send).toHaveBeenCalledExactlyOnceWith(SERIAL_REQUEST);
+  });
+
+  it("reports no serial for a unit that answers the JSON hello with no envelope", async () => {
+    const instrument = await reference(
+      miniparConsole({ [SERIAL_REQUEST]: "error:unknown_command\r\n" }),
+    );
+
+    await expect(instrument.readSerial()).resolves.toBeUndefined();
   });
 
   it("reads a calibrated and an uncalibrated PAR value as numbers", async () => {

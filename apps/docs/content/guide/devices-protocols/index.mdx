@@ -23,6 +23,8 @@ uses the same method.
   Ambit and MiniPAR are distinct measurement-device families.
 - Read [Calibration](/guide/devices-protocols/calibration) to calibrate a device
   at the bench and keep a record of the coefficients in force.
+- Read [Firmware](/guide/devices-protocols/firmware) to see which firmware a
+  device runs and to flash a release onto an Ambit at the bench.
 - Use [Protocols](/guide/devices-protocols/protocols) to choose an existing
   measurement recipe, create one, or fork someone else's recipe before editing.
 - Use [Device commands](/guide/devices-protocols/commands) to send a single raw
@@ -39,10 +41,11 @@ uses the same method.
 </Callout>
 
 <Callout type="info">
-  openJII uses **device** for handheld hardware that a person operates and **sensor** for autonomous
-  hardware that sends observations over time. The interface also uses **sensor family** as the
-  shared technical category for MultispeQ, Ambyte, Ambit, MiniPAR, and generic hardware. Despite
-  that legacy field name, Ambyte is a gateway, not a sensor.
+  In openJII a **device** is any unit registered to an organization, from a handheld MultispeQ to an
+  Ambyte gateway, and a **sensor** is one that sends observations over time on its own. The
+  interface also uses **sensor family** as the shared technical category for MultispeQ, Ambyte,
+  Ambit, MiniPAR, and generic hardware. Despite that legacy field name, Ambyte is a gateway, not a
+  sensor.
 </Callout>
 
 ## Prepare before leaving connectivity

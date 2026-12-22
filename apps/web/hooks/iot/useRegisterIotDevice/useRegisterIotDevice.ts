@@ -8,7 +8,7 @@ interface RegisterIotDeviceProps {
 }
 
 /**
- * A refusal is shown where the serial was typed, so the app-wide toast stays quiet. Lookups are
+ * Callers show a failure where it happened, so the app-wide toast stays quiet. Lookups are
  * refetched, so a unit found by its serial reads as the device it now is.
  */
 export const useRegisterIotDevice = (props: RegisterIotDeviceProps = {}) => {

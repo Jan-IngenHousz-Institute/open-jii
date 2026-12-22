@@ -3,21 +3,78 @@ import { describe, expect, it } from "vitest";
 import {
   REASON_CODES,
   isReasonCode,
+  zAlreadyOnReleaseDetails,
   zCalibrationNotReleasedDetails,
   zCalibrationSupersededDetails,
   zDeviceHasCalibrationRunsDetails,
+  zDeviceNotManagedDetails,
   zFamilyNeverConnectsDetails,
   zFirmwareOutOfRangeDetails,
+  zFlashAlreadyFinishedDetails,
+  zNoDetails,
+  zNoFirmwareForFamilyDetails,
+  zNoReleasePickedDetails,
+  zReasonCode,
   zReasonRefusal,
+  zReleaseFileDetails,
+  zReleaseOlderThanUnitDetails,
+  zReleasesNotReadDetails,
+  zRestartTimeoutDetails,
+  zRestartVersionMismatchDetails,
   zSerialInOtherOrganizationDetails,
   zSerialAlreadyRegisteredDetails,
   zTestRunNotApprovableDetails,
   zUnitMismatchDetails,
+  zWrongChipDetails,
 } from "./errors.ts";
 
 describe("REASON_CODES", () => {
-  it("lists UNIT_MISMATCH with its values schema", () => {
+  it("lists every code with its values schema", () => {
+    expect(Object.keys(REASON_CODES)).toEqual([
+      "UNIT_MISMATCH",
+      "CALIBRATION_SUPERSEDED",
+      "TEST_RUN_NOT_APPROVABLE",
+      "FIRMWARE_OUT_OF_RANGE",
+      "CALIBRATION_NOT_RELEASED",
+      "FAMILY_NEVER_CONNECTS",
+      "DEVICE_HAS_CALIBRATION_RUNS",
+      "SERIAL_IN_OTHER_ORGANIZATION",
+      "SERIAL_ALREADY_REGISTERED",
+      "DEVICE_NOT_MANAGED",
+      "NO_FIRMWARE_FOR_FAMILY",
+      "FLASH_ALREADY_FINISHED",
+      "RELEASE_DOWNLOAD_FAILED",
+      "IMAGE_DIGEST_MISMATCH",
+      "RELEASE_LAYOUT_REFUSED",
+      "BOOTLOADER_NO_ANSWER",
+      "WRONG_CHIP",
+      "PARTITION_TABLE_MISMATCH",
+      "FLASH_WRITE_FAILED",
+      "FLASH_VERIFY_MISMATCH",
+      "RESTART_TIMEOUT",
+      "RESTART_VERSION_MISMATCH",
+      "ALREADY_ON_RELEASE",
+      "RELEASE_OLDER_THAN_UNIT",
+      "NO_RELEASE_PICKED",
+      "RELEASES_NOT_READ",
+      "UNIT_NOT_CONNECTED",
+      "FLASH_NOT_RECORDED",
+      "FLASH_RESULT_NOT_RECORDED",
+    ]);
     expect(REASON_CODES.UNIT_MISMATCH).toBe(zUnitMismatchDetails);
+    expect(REASON_CODES.NO_FIRMWARE_FOR_FAMILY).toBe(zNoFirmwareForFamilyDetails);
+    expect(REASON_CODES.FLASH_ALREADY_FINISHED).toBe(zFlashAlreadyFinishedDetails);
+    expect(REASON_CODES.IMAGE_DIGEST_MISMATCH).toBe(zReleaseFileDetails);
+    expect(REASON_CODES.WRONG_CHIP).toBe(zWrongChipDetails);
+    expect(REASON_CODES.PARTITION_TABLE_MISMATCH).toBe(zNoDetails);
+    expect(REASON_CODES.RESTART_TIMEOUT).toBe(zRestartTimeoutDetails);
+    expect(REASON_CODES.RESTART_VERSION_MISMATCH).toBe(zRestartVersionMismatchDetails);
+    expect(REASON_CODES.ALREADY_ON_RELEASE).toBe(zAlreadyOnReleaseDetails);
+    expect(REASON_CODES.RELEASE_OLDER_THAN_UNIT).toBe(zReleaseOlderThanUnitDetails);
+    expect(REASON_CODES.NO_RELEASE_PICKED).toBe(zNoReleasePickedDetails);
+    expect(REASON_CODES.RELEASES_NOT_READ).toBe(zReleasesNotReadDetails);
+    expect(REASON_CODES.UNIT_NOT_CONNECTED).toBe(zNoDetails);
+    expect(REASON_CODES.FLASH_NOT_RECORDED).toBe(zNoDetails);
   });
 
   it("lists CALIBRATION_SUPERSEDED with its values schema", () => {
@@ -50,6 +107,17 @@ describe("REASON_CODES", () => {
 
   it("lists SERIAL_ALREADY_REGISTERED with its values schema", () => {
     expect(REASON_CODES.SERIAL_ALREADY_REGISTERED).toBe(zSerialAlreadyRegisteredDetails);
+  });
+
+  it("lists DEVICE_NOT_MANAGED with its values schema", () => {
+    expect(REASON_CODES.DEVICE_NOT_MANAGED).toBe(zDeviceNotManagedDetails);
+  });
+});
+
+describe("zReasonCode", () => {
+  it("accepts exactly the listed codes", () => {
+    expect(zReasonCode.options).toEqual(Object.keys(REASON_CODES));
+    expect(zReasonCode.safeParse("BAD_REQUEST").success).toBe(false);
   });
 });
 

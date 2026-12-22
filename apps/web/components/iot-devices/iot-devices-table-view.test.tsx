@@ -161,6 +161,19 @@ describe("IotDevicesTableView", () => {
     expect(await screen.findByText("iot.devices.bulkDialog.title")).toBeInTheDocument();
   });
 
+  it("offers Flash a unit beside Register device in the registry empty state", async () => {
+    server.mount(contract.iot.listIotDevices, { body: devicePage([]) });
+    server.mount(contract.iot.listIotDeviceGroups, { body: [] });
+    render(<IotDevicesTableView />);
+    await screen.findByText("iot.devices.empty.title");
+
+    expect(screen.getByRole("button", { name: "iot.devices.empty.cta" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "iot.devices.flashUnit.open" })).toHaveAttribute(
+      "href",
+      "/en-US/platform/devices/flash",
+    );
+  });
+
   it("searches on the server and distinguishes no matches from an empty registry", async () => {
     server.mount(contract.iot.listIotDevices, {
       body: (call: SpyCall) =>

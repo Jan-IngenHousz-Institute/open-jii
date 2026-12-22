@@ -195,10 +195,19 @@ describe("CalibrationWriteStep", () => {
       expect(screen.queryByText("iot.calibration.write.unitReportsNone")).toBeNull();
     });
 
-    it("says the unit was asked and did not report its serial", () => {
+    it("says a unit did not answer INFO for its serial, naming the firmware that does", () => {
+      renderStep({ unit: { kind: "unnamed" }, serialAsk: "unanswered", namesSerialFirmware: true });
+
+      expect(screen.getByText("iot.calibration.write.serialUnanswered")).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.write.ambitSerialFirmware")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.unitReportsNone")).toBeNull();
+    });
+
+    it("says a unit asked when it connected did not report its serial, naming no firmware", () => {
       renderStep({ unit: { kind: "unnamed" }, serialAsk: "unanswered" });
 
       expect(screen.getByText("iot.calibration.write.serialUnanswered")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.ambitSerialFirmware")).toBeNull();
       expect(screen.queryByText("iot.calibration.write.unitReportsNone")).toBeNull();
     });
 
@@ -209,6 +218,18 @@ describe("CalibrationWriteStep", () => {
 
       expect(screen.getByText("iot.calibration.write.wrongUnit")).toBeInTheDocument();
       expect(screen.getByText("A4:CF:12:AA:93:B1")).toBeInTheDocument();
+    });
+
+    it("says a unit cannot be checked against a serial registered before it reported one", () => {
+      renderStep({
+        unit: { kind: "uncomparable", serial: "A4:CF:12:6B:3E:01", expected: "MP-07" },
+      });
+
+      expect(screen.getByText("iot.calibration.write.unitReports")).toHaveTextContent(
+        "A4:CF:12:6B:3E:01",
+      );
+      expect(screen.getByText("iot.calibration.write.uncomparable")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.wrongUnit")).toBeNull();
     });
 
     it("says nothing about the unit with no port open", () => {

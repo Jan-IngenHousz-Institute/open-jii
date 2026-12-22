@@ -15,6 +15,7 @@ const GROUP_TABS = [
   { value: "overview", segment: "" },
   { value: "credentials", segment: "credentials" },
   { value: "onboarding", segment: "onboarding" },
+  { value: "bench", segment: "bench" },
   { value: "collaborators", segment: "collaborators" },
   { value: "monitoring", segment: "monitoring" },
 ] as const;
@@ -24,8 +25,13 @@ interface DeviceGroupDetailTabsProps {
   /** Hides a Collaborators route that would immediately redirect without share/leave access. */
   canShare: boolean;
   canLeave: boolean;
-  /** Gates the bulk credential lifecycle, which requires `manage`. */
+  /** Gates the bulk credential lifecycle and the bench, which require `manage`. */
   canManage: boolean;
+  /**
+   * Whether any member's family is issued certificates, from `familyHoldsCredentials`.
+   * Onboarding runs over the broker too, so it follows the same flag.
+   */
+  holdsCredentials: boolean;
   children: React.ReactNode;
 }
 
@@ -34,6 +40,7 @@ export function DeviceGroupDetailTabs({
   canShare,
   canLeave,
   canManage,
+  holdsCredentials,
   children,
 }: DeviceGroupDetailTabsProps) {
   const { t } = useTranslation("iot");
@@ -43,7 +50,9 @@ export function DeviceGroupDetailTabs({
   const basePath = `/${locale}/platform/devices/groups/${groupId}`;
   const tabs = GROUP_TABS.filter((tab) => {
     if (tab.value === "collaborators") return canShare || canLeave;
-    if (tab.value === "credentials") return canManage;
+    if (tab.value === "credentials") return canManage && holdsCredentials;
+    if (tab.value === "onboarding") return holdsCredentials;
+    if (tab.value === "bench") return canManage;
     return true;
   });
   // Match all routes first so a filtered-out tab does not highlight Overview.

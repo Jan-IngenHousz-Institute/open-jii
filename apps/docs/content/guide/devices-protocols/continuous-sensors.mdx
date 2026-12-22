@@ -18,15 +18,24 @@ families; MiniPAR is normally operated locally.
 
 ## Register the device and issue credentials
 
-Registration and credentials are the same for any continuous sensor:
+Registration is the same for every family, and only a device that connects to
+the broker itself, such as an Ambyte or a generic device, goes on to credentials:
 
 1. Open **Devices** and register the device using its physical identifier; see
-   [Register a device](/guide/devices-protocols/devices#register-a-device).
-   Registering issues no certificate.
-2. Issue device credentials (certificates) from the registered device's
-   **Credentials** tab.
+   [Register a device](/guide/devices-protocols/devices#register-a-device). This
+   stores its device identifier, the name its identity on the broker will have,
+   and creates nothing on the broker yet.
+2. Issue credentials from the registered device's **Credentials** tab. Issuing
+   creates the device's identity on the broker under that device identifier, then
+   its certificate.
 3. Install the credentials on the device or its gateway so it can authenticate
    against the platform's MQTT endpoint.
+
+A MiniPAR, an Ambit and a MultispeQ never connect to the broker: a MiniPAR is
+read over a direct connection, an Ambit's readings travel through its Ambyte or a
+phone, and a MultispeQ's through the mobile app. Their device page has no
+**Credentials** or **Onboarding** tab and suggests no next step, and they stay
+**Registered**.
 
 The device's status follows these steps, from **Registered** to **Provisioned**
 once it holds a certificate and **Onboarded** once it is bound to an experiment.
@@ -181,11 +190,17 @@ If the family selected in the workbook toolbar differs from what the device
 reports, the web host shows a **Different device identified** notice and uses the
 identified family.
 
+To write a new firmware release onto an Ambit over its cable, see
+[Flash at the bench](/guide/devices-protocols/firmware#flash-at-the-bench).
+
 The web host connects local devices through the browser: **USB/serial** over Web
-Serial, and **Bluetooth Low Energy (BLE)** over Web Bluetooth. Browsers cannot
-reach Bluetooth Classic (BR/EDR), so a Bluetooth-Classic device such as a
-MultispeQ connects over USB/serial on the web rather than over the browser's
-Bluetooth.
+Serial, and **Bluetooth Low Energy (BLE)** over Web Bluetooth. Web Bluetooth
+cannot reach Bluetooth Classic (BR/EDR), but Chrome and Edge on a computer list a
+Bluetooth Classic device paired in the computer's Bluetooth settings, such as a
+MultispeQ, in the Web Serial list beside the units on a cable. So a MultispeQ
+connects over **USB/serial** on the web, on a cable or paired. A
+[device group's Bench tab](/guide/devices-protocols/device-groups#connect-a-group-at-the-bench)
+connects a group's units the same way.
 
 ### Connect a MiniPAR to the Android app
 

@@ -16,6 +16,7 @@ import type {
   CreateCalibrationRunBody,
   FirmwareRange,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
@@ -85,6 +86,7 @@ export class CreateCalibrationRunUseCase {
     // than recorded, and later written, against this device.
     if (
       body.reportedSerial !== undefined &&
+      isComparableSerial(device.serialNumber, device.deviceType) &&
       !serialsMatch(body.reportedSerial, device.serialNumber, device.deviceType)
     ) {
       return failure(

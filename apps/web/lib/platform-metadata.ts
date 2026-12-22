@@ -447,12 +447,14 @@ export async function buildDeviceMetadata({
 /** Group tab labels reuse the device strip's copy (the strips are twins). */
 type DeviceGroupSection =
   | "overview"
+  | "bench"
   | "collaborators"
   | "credentials"
   | "monitoring"
   | "onboarding";
 
 const DEVICE_GROUP_SECTION_KEY: Record<Exclude<DeviceGroupSection, "overview">, string> = {
+  bench: "iot:iot.devices.detailTabs.bench",
   collaborators: "iot:iot.devices.detailTabs.collaborators",
   credentials: "iot:iot.devices.detailTabs.credentials",
   monitoring: "iot:iot.devices.detailTabs.monitoring",

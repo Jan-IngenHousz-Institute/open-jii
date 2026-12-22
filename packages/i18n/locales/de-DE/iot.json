@@ -75,6 +75,7 @@
         "overview": "Übersicht",
         "credentials": "Anmeldedaten",
         "onboarding": "Einrichtung",
+        "bench": "Werkbank",
         "collaborators": "Mitwirkende",
         "lineage": "Herkunft",
         "monitoring": "Überwachung",
@@ -115,7 +116,7 @@
           "processing": "In der Pipeline berechnet"
         },
         "inspectHint": "Wählen Sie einen Knoten aus, um ihn zu inspizieren.",
-        "thingNameLabel": "Thing-Name",
+        "thingNameLabel": "Gerätekennung",
         "serialLabel": "Seriennummer",
         "familyLabel": "Familie",
         "statusLabel": "Status",
@@ -124,7 +125,7 @@
         "connectivityLabel": "Verbindung",
         "uptimeLabel": "Verfügbarkeit",
         "sessionsLabel": "Sitzungen im Zeitraum",
-        "brokerHint": "Der Broker stempelt jede Zeile, die dieses Gerät veröffentlicht, mit seinem Thing-Namen als client_id, sodass Warehouse-Zeilen fälschungssicher zu ihm zurückführen.",
+        "brokerHint": "Der Broker stempelt jede Zeile, die dieses Gerät veröffentlicht, mit seiner Gerätekennung als client_id, sodass Warehouse-Zeilen fälschungssicher zu ihm zurückführen.",
         "warehouseHint": "Zeilen gelangen über die Broker-Regel nach Bronze, werden nach Silber bereinigt und speisen von dort die Experiment-Tabellen.",
         "lastDataLabel": "Letzte Daten",
         "experimentLabel": "Experiment",
@@ -262,6 +263,21 @@
         "failed": "Die Plattform konnte nicht gefragt werden, welches Gerät dieses Exemplar ist.",
         "retry": "Erneut fragen"
       },
+      "flashUnit": {
+        "open": "Gerät flashen",
+        "title": "Ein Gerät flashen",
+        "description": "Erkennen Sie ein an diesen Computer angeschlossenes Gerät, registrieren Sie es, falls das noch niemand getan hat, und flashen Sie ein Release darauf.",
+        "family": "Familie",
+        "plugIn": "Schließen Sie das Gerät über sein USB-Kabel an und wählen Sie seinen Port. Das Gerät wird in seinem Bootloader gelesen, daher wird auch ein leeres Gerät gefunden, und es bleibt, wie es war.",
+        "identifying": "Chip und MAC-Adresse des Geräts werden in seinem Bootloader gelesen",
+        "identified": "Das Gerät am Port hat die MAC-Adresse {{mac}}.",
+        "lookingUp": "Das unter dieser MAC-Adresse registrierte Gerät wird gesucht",
+        "matched": "Dieses Gerät ist {{name}}.",
+        "openDevice": "Gerät in einem neuen Tab öffnen",
+        "mayNotFlash": "Sie können {{name}} nicht flashen: Zum Flashen braucht es „Kann bearbeiten“ für das Gerät. Bitten Sie einen Eigentümer oder Administrator der Organisation des Geräts, Ihnen diesen Zugriff zu geben.",
+        "unregistered": "Kein Gerät, das Sie sehen können, ist unter {{mac}} registriert. Registrieren Sie das Gerät hier und flashen Sie es gleich.",
+        "register": "Dieses Gerät registrieren"
+      },
       "bulkDialog": {
         "open": "Sammelregistrierung",
         "title": "Geräte gesammelt registrieren",
@@ -310,7 +326,11 @@
       },
       "dialog": {
         "title": "Gerät registrieren",
-        "description": "Registrieren Sie ein Hardware-Gerät. In diesem Schritt wird kein Zertifikat ausgestellt.",
+        "description": {
+          "default": "Registrieren Sie ein Hardware-Gerät.",
+          "credentials": "Registrieren Sie ein Hardware-Gerät. In diesem Schritt wird kein Zertifikat ausgestellt.",
+          "noCredentials": "Registrieren Sie ein Hardware-Gerät. Diese Gerätefamilie verbindet sich nie mit dem Broker und erhält daher nie ein Zertifikat."
+        },
         "serialLabel": "Seriennummer",
         "serialPlaceholder": "E8:F6:0A:B1:1D:D4",
         "typeLabel": "Gerätetyp",
@@ -328,7 +348,8 @@
       "remove": {
         "title": "Gerät löschen",
         "confirm": "Dies löscht {{name}} und seinen Gerätedatensatz endgültig.",
-        "success": "Gerät gelöscht"
+        "success": "Gerät gelöscht",
+        "error": "Das Gerät konnte nicht gelöscht werden"
       },
       "detail": {
         "back": "Zurück zu Geräten",
@@ -386,10 +407,14 @@
         }
       },
       "credentials": {
-        "registeredDescription": "Dieses Gerät hat noch kein Zertifikat. Stellen Sie eines aus, um es bereitzustellen und die Verbindung zu AWS IoT zu ermöglichen.",
+        "registeredDescription": {
+          "ambyte": "Dieses Ambyte hat noch kein Zertifikat. Wenn Sie Anmeldedaten ausstellen, erhält es unter seiner Gerätekennung eine Identität beim Broker. Installieren Sie sie auf dem Gateway, damit es die Messwerte seiner Sensoren senden kann.",
+          "generic": "Dieses Gerät hat noch kein Zertifikat. Wenn Sie Anmeldedaten ausstellen, erhält es unter seiner Gerätekennung eine Identität beim Broker. Installieren Sie sie auf dem Gerät, damit es seine Daten veröffentlichen kann."
+        },
         "issue": "Zertifikat ausstellen",
         "reissue": "Zertifikat neu ausstellen",
         "issueError": "Zertifikat konnte nicht ausgestellt werden",
+        "rotateError": "Zertifikat konnte nicht rotiert werden",
         "activeLabel": "Zertifikat aktiv",
         "rotate": "Zertifikat rotieren",
         "rotateTitle": "Zertifikat rotieren",
@@ -461,7 +486,8 @@
         "noFirmwareLine": "JII veröffentlicht für diese Gerätefamilie noch keine Firmware.",
         "guide": {
           "title": "Wie Updates dieses Gerät erreichen",
-          "intro": "JII startet Rollouts über einen geprüften Workflow; Geräte werden nie über diese Seite aktualisiert.",
+          "intro": "JII startet Rollouts über einen geprüften Workflow.",
+          "bench": "Ein Gerät am Arbeitsplatz kann auch über sein Kabel mit „Am Arbeitsplatz flashen“ geflasht werden, und jeder Flash-Vorgang wird unter Flash-Vorgänge erfasst.",
           "step1": "Eine Version wird im Firmware-Repository veröffentlicht.",
           "step2": "Eine Bedienperson startet ein Rollout, das gestaffelt ausgeliefert und bei zu vielen Fehlern automatisch gestoppt wird.",
           "step3": "Das Gerät erhält einen Update-Auftrag, lädt das Abbild über einen kurzlebigen Link und prüft die Prüfsumme.",
@@ -471,7 +497,64 @@
         "upToDateShort": "Aktuell",
         "updateAvailableShort": "Update verfügbar",
         "reportedCaption": "Vom Gerät in den letzten 30 Tagen gemeldet.",
-        "toolingReleases": "Tooling- und sonstige Releases ({{count}})"
+        "toolingReleases": "Tooling- und sonstige Releases ({{count}})",
+        "flashes": {
+          "title": "Flash-Vorgänge",
+          "description": "Versionen, die an einem Arbeitsplatz per Kabel auf dieses Gerät geschrieben wurden.",
+          "empty": "Für dieses Gerät wurde noch kein Flash-Vorgang erfasst.",
+          "loadError": "Flash-Vorgänge konnten nicht geladen werden.",
+          "release": "Version {{tag}}",
+          "by": "Von {{name}}",
+          "stoppedAt": "Angehalten beim Schritt „{{step}}“",
+          "step": {
+            "download": "Herunterladen",
+            "connect": "Verbinden",
+            "check_unit": "Geräteprüfung",
+            "check_partition_table": "Prüfung der Partitionstabelle",
+            "write": "Schreiben",
+            "verify": "Zurücklesen",
+            "restart": "Neustart"
+          },
+          "deviceMessage": "Vom Gerät",
+          "outcome": {
+            "started": "Kein Ergebnis gemeldet",
+            "succeeded": "Erfolgreich",
+            "failed": "Fehlgeschlagen"
+          }
+        },
+        "flash": {
+          "title": "Am Arbeitsplatz flashen",
+          "description": "Schreiben Sie ein Release über das Kabel auf dieses Gerät. Die Einstellungen und die Kalibrierung des Geräts bleiben erhalten.",
+          "release": "Release",
+          "pickRelease": "Release wählen",
+          "noRelease": "Auf dieses Gerät kann noch kein Release geflasht werden.",
+          "update": "{{version}} flashen",
+          "reflash": "{{version}} erneut flashen",
+          "reflashHint": "Auf diesem Gerät läuft bereits {{version}}, ein weiteres Flashen ist also ein erneutes Flashen.",
+          "olderRefused": "{{version}} ist älter als {{running}}, das auf diesem Gerät läuft, und nennt kein Release, auf das es sicher zurückfallen kann, daher kann es nicht geflasht werden.",
+          "plugIn": "Schließen Sie das Gerät über sein USB-Kabel an und wählen Sie dann seinen Port, damit das Panel abfragen kann, welche Firmware es ausführt.",
+          "choosePort": "Port wählen",
+          "chooseOtherPort": "Anderen Port wählen",
+          "unitRuns": "Das Gerät meldet, dass es {{version}} ausführt.",
+          "unitSilent": "Das Gerät hat nicht gemeldet, welche Firmware es ausführt, daher werden Releases mit {{version}} verglichen, der neuesten Version, die die Plattform dafür kennt.",
+          "unitBlank": "Das Gerät hat nicht gemeldet, welche Firmware es ausführt, und die Plattform kennt keine, daher gilt es als leer und jedes Release kann geflasht werden.",
+          "noSerial": "Zum Flashen braucht es einen Desktop-Browser, der einen seriellen Port erreicht, etwa Chrome oder Edge.",
+          "stage": {
+            "choosingPort": "Wählen Sie den Port des Geräts im Dialog des Browsers.",
+            "readingUnit": "Das Gerät wird gefragt, welche Firmware es ausführt",
+            "downloading": "Release wird heruntergeladen und seine Images werden geprüft",
+            "connecting": "Verbindung zum Bootloader des Geräts und Prüfung, ob es dieses Gerät ist",
+            "writingRelease": "Release wird geschrieben",
+            "writing": "{{image}} wird geschrieben",
+            "verifying": "Die geschriebenen Images werden zurückgelesen",
+            "restarting": "Warten, bis das Gerät neu startet und seine Firmware meldet"
+          },
+          "chooseAgain": "Der Port des Geräts ist nicht von selbst zurückgekommen. Wählen Sie ihn erneut, damit das Gerät seine Firmware melden kann.",
+          "done": "Auf dem Gerät läuft {{version}}. Der Flash-Vorgang ist unter Flash-Vorgänge erfasst.",
+          "releaseUnreadable": "Das Release konnte nicht gelesen werden, daher wurde nichts geschrieben oder erfasst.",
+          "recordRefused": "Der Flash-Vorgang konnte nicht erfasst werden, daher wurde nichts geschrieben.",
+          "unrecorded": "Das Flashen wurde ausgeführt, aber sein Ergebnis konnte nicht erfasst werden. Prüfen Sie das Gerät, bevor Sie es verwenden."
+        }
       },
       "fleet": {
         "title": "Flottenpuls",
@@ -501,7 +584,10 @@
       },
       "reinstate": {
         "title": "Gerät wieder aufnehmen",
-        "confirm": "{{name}} kehrt als registriertes Gerät in die Registry zurück. Stellen Sie ein neues Zertifikat aus, um es wieder in Betrieb zu nehmen.",
+        "confirm": {
+          "credentials": "{{name}} kehrt als registriertes Gerät in die Registry zurück. Stellen Sie ein neues Zertifikat aus, um es wieder in Betrieb zu nehmen.",
+          "noCredentials": "{{name}} kehrt als registriertes Gerät in die Registry zurück und ist wieder einsatzbereit."
+        },
         "success": "Gerät wieder aufgenommen",
         "error": "Das Gerät konnte nicht wieder aufgenommen werden"
       }
@@ -521,7 +607,7 @@
       "loadError": "Experimente konnten nicht geladen werden. Bitte erneut versuchen.",
       "inactiveDevice": "Dieses Gerät hat keine aktiven Zugangsdaten und kann daher nicht onboardet werden. Stellen Sie zuerst Zugangsdaten aus.",
       "inlineProcedureNote": "Dieses Gerät akzeptiert keine gespeicherte Konfiguration; es erhält sein Verfahren pro Messung. Laden Sie die Konfiguration stattdessen herunter.",
-      "provisionNote": "Dieses Gerät kann nicht über eine Direktverbindung konfiguriert werden. Laden Sie die Konfiguration herunter und übertragen Sie sie bei der Bereitstellung auf das Gerät.",
+      "provisionNote": "Dieses Gerät kann nicht über eine Direktverbindung konfiguriert werden. Laden Sie die Konfiguration herunter und übertragen Sie sie auf das Gerät, wenn Sie die ausgestellten Anmeldedaten installieren.",
       "includeWorkbook": "Workbook-Prozeduren in die Konfiguration aufnehmen",
       "questionsTitle": "Antworten auf Messfragen vorbelegen",
       "questionsDescription": "Ein Gerät kann Fragen nicht interaktiv beantworten; hier gesetzte Antworten reisen in der Konfiguration mit und werden jeder Messung angehängt.",
@@ -546,7 +632,7 @@
         "issuedAt": "Ausgegeben {{time}}",
         "updating": "Wird aktualisiert…",
         "stale": "Veraltet",
-        "thingName": "Thing-Name",
+        "thingName": "Gerätekennung",
         "endpoint": "Broker-Endpunkt",
         "resolvedWhenIssued": "Wird bei Ausgabe aufgelöst",
         "copy": "Kopieren",
@@ -731,6 +817,7 @@
         "devicesDescription": "Nur für die gewählte Aktion geeignete Geräte können ausgewählt werden.",
         "devicesSelected": "{{selected}} von {{total}}",
         "mobileIneligible": "Für Telefone nicht anwendbar",
+        "familyIneligible": "Verbindet sich nie mit dem Broker",
         "hasCredentialsIneligible": "Hat bereits Zugangsdaten",
         "noCertificateIneligible": "Kein Zertifikat",
         "submitIssue_one": "{{count}} Zertifikat ausstellen",
@@ -775,7 +862,93 @@
       "showAll": "{{count}} weitere Gruppen anzeigen",
       "showFewer": "Weniger Gruppen anzeigen",
       "searchPlaceholder": "Gruppen durchsuchen",
-      "searchNoMatches": "Keine Gruppen entsprechen der Suche."
+      "searchNoMatches": "Keine Gruppen entsprechen der Suche.",
+      "bench": {
+        "title": "Werkbank",
+        "description": "Verbinden Sie die Geräte der Gruppe nacheinander mit diesem Computer und ordnen Sie jedes Exemplar seinem Mitglied zu.",
+        "connect": "Gerät verbinden",
+        "connectBle": "Über Bluetooth Low Energy verbinden",
+        "reconnect": "Bekannte Geräte erneut verbinden",
+        "reconnectUnopened_one": "Ein Anschluss, den diese Website verwenden darf, ließ sich nicht öffnen. Schließen Sie ein Programm, das ihn verwendet, oder ziehen Sie das Exemplar ab und schließen Sie es wieder an, und wählen Sie danach noch einmal Bekannte Geräte erneut verbinden.",
+        "reconnectUnopened_other": "{{count}} Anschlüsse, die diese Website verwenden darf, ließen sich nicht öffnen. Schließen Sie Programme, die sie verwenden, oder ziehen Sie die Exemplare ab und schließen Sie sie wieder an, und wählen Sie danach noch einmal Bekannte Geräte erneut verbinden.",
+        "pickFailed": "Der Browser konnte seine Geräteliste nicht öffnen.",
+        "membersTitle": "Mitglieder",
+        "membersDescription": "Jedes Gerät der Gruppe, und ob sein Exemplar mit diesem Computer verbunden ist.",
+        "membersOnComputer": "{{count}} von {{total}} an diesem Computer",
+        "membersEmpty": "Diese Gruppe hat noch keine Mitglieder. Verbinden Sie ein Exemplar und registrieren Sie es oder fügen Sie es der Gruppe hinzu.",
+        "onComputer": "An diesem Computer",
+        "notOnComputer": "Nicht an diesem Computer",
+        "link": {
+          "usb": "USB",
+          "bluetooth": "Bluetooth"
+        },
+        "unitsTitle": "Nicht zugeordnete Exemplare",
+        "unitsDescription": "Exemplare an diesem Computer, die noch keinem Mitglied entsprechen.",
+        "unitsEmpty": "Jedes Exemplar an diesem Computer ist einem Mitglied zugeordnet.",
+        "unit": {
+          "fromDevice": "Vom Gerät gemeldet:",
+          "identifying": "Das Exemplar an diesem Anschluss wird erkannt.",
+          "failed": {
+            "portInUse": "Ein anderes Programm verwendet diesen Anschluss. Schließen Sie einen seriellen Monitor und verbinden Sie das Exemplar erneut.",
+            "openFailed": "Dieser Anschluss ließ sich nicht öffnen. Ziehen Sie das Exemplar ab, schließen Sie es wieder an und verbinden Sie es erneut."
+          },
+          "noSerial": "Dieses Exemplar meldet keine Seriennummer und wird daher keinem Mitglied zugeordnet.",
+          "duplicate": "Ein anderes Exemplar an diesem Computer meldet bereits {{serial}}, daher wird dieses nicht zugeordnet.",
+          "fits_one": "Die vier Bytes {{reported}} passen zu diesem Gerät. Bestätigen Sie, dass es dieses Exemplar ist.",
+          "fits_other": "Die vier Bytes {{reported}} passen zu {{count}} Geräten. Wählen Sie das Gerät, das dieses Exemplar ist.",
+          "confirm": "Bestätigen",
+          "outsideGroup": "Dieses Exemplar ist {{name}}, das nicht in dieser Gruppe ist.",
+          "addToGroup": "Zur Gruppe hinzufügen",
+          "addFailed": "Das Gerät konnte nicht zur Gruppe hinzugefügt werden.",
+          "unregistered": "Kein für Sie sichtbares Gerät hat die Seriennummer {{serial}}.",
+          "unregisteredPart": "Kein für Sie sichtbares Gerät passt zu den vier Bytes {{reported}}. Registrieren Sie es mit seiner vollständigen Bluetooth-Adresse.",
+          "register": "In dieser Gruppe registrieren",
+          "uncomparable": "Kein Gerät ist als {{serial}} registriert, aber dieses Exemplar kann ein MiniPAR sein, der unter einer eingetippten Seriennummer registriert ist. Suchen Sie ihn auf der Seite Geräte, bevor Sie ihn erneut registrieren.",
+          "checking": "Die Plattform wird gefragt, welches Gerät dies ist."
+        },
+        "flash": {
+          "actionTitle": "Aktion",
+          "actionDescription": "Führen Sie eine Aktion für die Mitglieder an diesem Computer aus, ein Gerät nach dem anderen.",
+          "actionFlash": "Flashen",
+          "flashHint": "Schreibt das für jede Familie gewählte Release über das Kabel auf jedes Mitglied, startet es neu und prüft die Firmware, die es meldet.",
+          "releasesTitle": "Releases",
+          "releasesDescription": "Wählen Sie ein Release für jede Familie unter den Mitgliedern, die Flashen erreicht.",
+          "releasesEmpty": "Kein Mitglied an diesem Computer kann geflasht werden, daher gibt es kein Release zu wählen.",
+          "releaseLabel": "Release für {{productName}}",
+          "releaseNone": "Kein Release, diese Geräte überspringen",
+          "releaseUnflashable": "Kein Release von {{productName}} kann an der Werkbank geflasht werden, daher werden diese Geräte übersprungen.",
+          "releasesLoadError": "Die Releases von {{productName}} konnten nicht geladen werden.",
+          "devicesTitle": "Geräte an diesem Computer",
+          "devicesDescription": "Jedes Mitglied, das einem Gerät an diesem Computer zugeordnet ist, und ob Flashen es erreicht.",
+          "devicesEmpty": "Noch kein Mitglied ist an diesem Computer. Verbinden Sie oben ein Gerät.",
+          "reaches": "Flashen erreicht es",
+          "notFlashed": "Nicht geflasht",
+          "checking": "Wird geprüft",
+          "ineligible": {
+            "twoStageUpdater": "Ein MultispeQ wartet auf den zweistufigen Updater seiner Firmware und wird daher hier nicht geflasht.",
+            "noFirmware": "JII veröffentlicht keine Firmware für dieses Gerät.",
+            "notSwitchedOn": "Das Flashen eines {{productName}} an der Werkbank ist noch nicht eingeschaltet.",
+            "readingAccess": "Ihr Zugriff auf dieses Gerät wird geprüft"
+          },
+          "start_one": "{{count}} Gerät flashen",
+          "start_other": "{{count}} Geräte flashen",
+          "stop": "Nach diesem Gerät anhalten",
+          "stopping": "Hält an, sobald dieses Gerät fertig ist",
+          "connectPaused": "Verbinden ist pausiert, solange Flashen läuft, damit nichts anderes einen Port öffnet, den ein Flash belegt oder erwartet.",
+          "resultsTitle": "Ergebnisse",
+          "resultsEmpty": "Das Ergebnis jedes Geräts erscheint hier, sobald Flashen läuft. Ohne Lauf sehen Sie den letzten Flash-Vorgang jedes Mitglieds.",
+          "row": {
+            "waiting": "Wartet",
+            "running": "Läuft",
+            "needsPerson": "Braucht eine Person",
+            "succeeded": "Erfolgreich",
+            "skipped": "Übersprungen",
+            "failed": "Fehlgeschlagen",
+            "runs": "Läuft mit {{version}}",
+            "lastFlash": "Letzter Flash-Vorgang von {{version}}, {{when}}"
+          }
+        }
+      }
     },
     "calibration": {
       "title": "Kalibrierung",
@@ -919,6 +1092,7 @@
         "unitConfirmed": "Seriennummer {{serial}} stimmt mit dem Datensatz dieses Geräts überein.",
         "wrongUnit": "Dieses Gerät meldet die Seriennummer {{reported}}, registriert ist dieses Gerät aber als {{expected}}. Die Koeffizienten gingen an das falsche Gerät, daher kann der Lauf nicht starten.",
         "unnamedUnit": "Das Gerät an diesem Port hat keine Seriennummer gemeldet, daher lässt es sich nicht mit dem Datensatz dieses Geräts abgleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
+        "uncomparableUnit": "Dieses Gerät meldet die Seriennummer {{reported}}, registriert wurde dieses Gerät aber als {{expected}}, bevor die Plattform seine Seriennummer lesen konnte, daher lassen sich die beiden nicht vergleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
         "restartReading": "Dieser Ambit startet neu, damit seine gespeicherte Konfiguration festgehalten wird. Es kann bis zu 20 Sekunden dauern, bis er wieder antwortet.",
         "restartRead": "Die gespeicherte Konfiguration des Ambit ist für diese Sitzung festgehalten.",
         "restartIncomplete": "Ein Teil der Konfiguration des Ambit konnte nicht gelesen werden. Der Datensatz behält, was gelesen wurde, und kennzeichnet ihn als unvollständig.",
@@ -1021,10 +1195,13 @@
           "body": "Damit werden die freigegebenen Koeffizienten auf das Gerät am Port geschrieben. Prüfen Sie vor dem Schreiben, ob es dieses Gerät ist.",
           "unchecked": "Die Plattform kann die Seriennummer eines {{family}} noch nicht lesen und das Gerät am Port daher nicht prüfen.",
           "action": "Schreiben",
-          "unanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet, daher kann die Plattform es nicht prüfen. Ambit-Firmware ab Version 1.3.0 meldet sie."
+          "unanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet, daher kann die Plattform es nicht prüfen.",
+          "uncomparable": "Dieses Gerät wurde registriert, bevor die Plattform seine Seriennummer lesen konnte, daher kann die Plattform das Gerät am Port nicht prüfen."
         },
         "askingSerial": "Das Gerät am Port wird nach seiner Seriennummer gefragt…",
-        "serialUnanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet. Ambit-Firmware ab Version 1.3.0 meldet sie."
+        "serialUnanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet.",
+        "ambitSerialFirmware": "Ambit-Firmware ab Version 1.3.0 meldet sie.",
+        "uncomparable": "Dieses Gerät wurde registriert, bevor die Plattform seine Seriennummer lesen konnte, daher lässt sich das Gerät am Port nicht damit abgleichen."
       },
       "done": {
         "close": "Schließen",
@@ -1353,6 +1530,7 @@
         "whichDevice": "Welches Gerät ist das?",
         "whichDeviceHint": "Die Firmware dieser Einheit meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
         "whichDevicePartHint": "Dieses MultispeQ meldet nur {{reported}}, einen Teil seiner Bluetooth-Adresse, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
+        "whichDeviceUncomparableHint": "Wurde diese Einheit registriert, bevor die Plattform ihre Seriennummer lesen konnte, wählen Sie sie hier aus. Andernfalls registrieren Sie sie.",
         "unregistered": "Kein für Sie sichtbares Gerät ist mit der Seriennummer {{serial}} registriert. Registrieren Sie es hier, dann wird der Lauf ihm zugeordnet.",
         "registerHint": "Nicht in der Liste? Registrieren Sie diese Einheit hier, dann wird der Lauf ihr zugeordnet.",
         "register": "Diese Einheit registrieren",

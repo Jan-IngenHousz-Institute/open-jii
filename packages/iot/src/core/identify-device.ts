@@ -219,6 +219,14 @@ export function canReadSerialOverInfo(family: SensorFamily): boolean {
   return INFO_SERIAL_FAMILIES.includes(family);
 }
 
+/** Families whose driver asks the unit for its serial while identifying it, without restarting it. */
+const IDENTITY_SERIAL_FAMILIES: readonly SensorFamily[] = ["minipar"];
+
+/** A unit of such a family whose identity carries no serial was asked and did not say. */
+export function readsSerialOnIdentify(family: SensorFamily): boolean {
+  return IDENTITY_SERIAL_FAMILIES.includes(family);
+}
+
 /**
  * Ask the unit on the port for its serial over INFO. Undefined for a family that cannot
  * answer it, or when the unit does not say.
@@ -294,9 +302,10 @@ export async function identifyDevice(
 
   // Probe 1: every known console firmware answers "hello" with a signature.
   for (let attempt = 0; attempt <= helloRetries; attempt++) {
+    // Hello arrives in several writes, an Ambit's version last, so only a line ending completes it.
     const reply = await probe(HELLO_PROBE, {
       timeoutMs,
-      isComplete: (buffer) => buffer.includes("\n") || classifyHelloReply(buffer) !== null,
+      isComplete: (buffer) => buffer.includes("\n"),
     });
     if (reply.trim() === "") continue;
     helloReply = reply.trim();

@@ -75,6 +75,7 @@
         "overview": "Overzicht",
         "credentials": "Inloggegevens",
         "onboarding": "Onboarding",
+        "bench": "Werkbank",
         "collaborators": "Medewerkers",
         "lineage": "Herkomst",
         "monitoring": "Monitoring",
@@ -115,7 +116,7 @@
           "processing": "Berekend in de pijplijn"
         },
         "inspectHint": "Selecteer een knooppunt om het te inspecteren.",
-        "thingNameLabel": "Thing-naam",
+        "thingNameLabel": "Apparaat-identificatie",
         "serialLabel": "Serienummer",
         "familyLabel": "Familie",
         "statusLabel": "Status",
@@ -124,7 +125,7 @@
         "connectivityLabel": "Verbinding",
         "uptimeLabel": "Uptime",
         "sessionsLabel": "Sessies in periode",
-        "brokerHint": "De broker stempelt elke rij die dit apparaat publiceert met zijn thing-naam als client_id, zodat warehouse-rijen onvervalsbaar naar het apparaat terugleiden.",
+        "brokerHint": "De broker stempelt elke rij die dit apparaat publiceert met zijn apparaat-identificatie als client_id, zodat warehouse-rijen onvervalsbaar naar het apparaat terugleiden.",
         "warehouseHint": "Rijen komen via de broker-regel in brons binnen, worden opgeschoond naar zilver en voeden van daaruit de experiment-tabellen.",
         "lastDataLabel": "Laatste gegevens",
         "experimentLabel": "Experiment",
@@ -262,6 +263,21 @@
         "failed": "Het platform kon niet worden gevraagd welk apparaat dit exemplaar is.",
         "retry": "Opnieuw vragen"
       },
+      "flashUnit": {
+        "open": "Exemplaar flashen",
+        "title": "Een exemplaar flashen",
+        "description": "Herken een exemplaar dat op deze computer is aangesloten, registreer het als niemand dat deed, en flash er een release op.",
+        "family": "Familie",
+        "plugIn": "Sluit het exemplaar aan met zijn USB-kabel en kies de poort. Het exemplaar wordt in zijn bootloader gelezen, dus ook een leeg exemplaar wordt gevonden, en het blijft zoals het was.",
+        "identifying": "De chip en het MAC-adres van het exemplaar worden in zijn bootloader gelezen",
+        "identified": "Het exemplaar op de poort heeft MAC-adres {{mac}}.",
+        "lookingUp": "Het apparaat dat onder dit MAC-adres staat geregistreerd wordt gezocht",
+        "matched": "Dit exemplaar is {{name}}.",
+        "openDevice": "Het apparaat openen in een nieuw tabblad",
+        "mayNotFlash": "U kunt {{name}} niet flashen: flashen vereist „Kan bewerken” op het apparaat. Vraag een eigenaar of beheerder van de organisatie van het apparaat om u die toegang te geven.",
+        "unregistered": "Geen apparaat dat u kunt zien staat geregistreerd onder {{mac}}. Registreer het exemplaar hier en flash het meteen.",
+        "register": "Dit exemplaar registreren"
+      },
       "bulkDialog": {
         "open": "Bulkregistratie",
         "title": "Apparaten in bulk registreren",
@@ -310,7 +326,11 @@
       },
       "dialog": {
         "title": "Apparaat registreren",
-        "description": "Registreer een hardware-apparaat. In deze stap wordt geen certificaat uitgegeven.",
+        "description": {
+          "default": "Registreer een hardware-apparaat.",
+          "credentials": "Registreer een hardware-apparaat. In deze stap wordt geen certificaat uitgegeven.",
+          "noCredentials": "Registreer een hardware-apparaat. Deze apparaatfamilie maakt nooit verbinding met de broker en krijgt dus nooit een certificaat."
+        },
         "serialLabel": "Serienummer",
         "serialPlaceholder": "E8:F6:0A:B1:1D:D4",
         "typeLabel": "Apparaattype",
@@ -328,7 +348,8 @@
       "remove": {
         "title": "Apparaat verwijderen",
         "confirm": "Hiermee worden {{name}} en zijn apparaatrecord permanent verwijderd.",
-        "success": "Apparaat verwijderd"
+        "success": "Apparaat verwijderd",
+        "error": "Het apparaat kon niet worden verwijderd"
       },
       "detail": {
         "back": "Terug naar apparaten",
@@ -386,10 +407,14 @@
         }
       },
       "credentials": {
-        "registeredDescription": "Dit apparaat heeft nog geen certificaat. Geef er een uit om het in te richten en verbinding met AWS IoT toe te staan.",
+        "registeredDescription": {
+          "ambyte": "Deze Ambyte heeft nog geen certificaat. Door inloggegevens uit te geven krijgt hij een identiteit op de broker onder zijn apparaat-identificatie. Installeer ze op de gateway zodat hij de metingen van zijn sensoren kan versturen.",
+          "generic": "Dit apparaat heeft nog geen certificaat. Door inloggegevens uit te geven krijgt het een identiteit op de broker onder zijn apparaat-identificatie. Installeer ze op het apparaat zodat het zijn data kan publiceren."
+        },
         "issue": "Certificaat uitgeven",
         "reissue": "Certificaat opnieuw uitgeven",
         "issueError": "Certificaat uitgeven mislukt",
+        "rotateError": "Certificaat roteren mislukt",
         "activeLabel": "Certificaat actief",
         "rotate": "Certificaat roteren",
         "rotateTitle": "Certificaat roteren",
@@ -461,7 +486,8 @@
         "noFirmwareLine": "JII publiceert nog geen firmware voor deze apparaatfamilie.",
         "guide": {
           "title": "Hoe updates dit apparaat bereiken",
-          "intro": "JII start uitrollen via een beoordeelde workflow; apparaten worden nooit vanaf deze pagina bijgewerkt.",
+          "intro": "JII start uitrollen via een beoordeelde workflow.",
+          "bench": "Een exemplaar op de werkbank kan ook via zijn kabel worden geflasht met Flashen op de werkbank, en elke flash wordt vastgelegd onder Flashes.",
           "step1": "Een versie wordt gepubliceerd in de firmware-repository.",
           "step2": "Een operator start een uitrol, die gefaseerd wordt uitgeleverd en automatisch stopt bij te veel fouten.",
           "step3": "Het apparaat ontvangt een update-taak, downloadt het image via een kortlevende link en verifieert de checksum.",
@@ -471,7 +497,64 @@
         "upToDateShort": "Actueel",
         "updateAvailableShort": "Update beschikbaar",
         "reportedCaption": "In de afgelopen 30 dagen door het apparaat gemeld.",
-        "toolingReleases": "Tooling- en overige releases ({{count}})"
+        "toolingReleases": "Tooling- en overige releases ({{count}})",
+        "flashes": {
+          "title": "Flashes",
+          "description": "Versies die aan een werkbank via de kabel op dit exemplaar zijn gezet.",
+          "empty": "Voor dit apparaat is nog geen flash vastgelegd.",
+          "loadError": "Flashes konden niet worden geladen.",
+          "release": "Versie {{tag}}",
+          "by": "Door {{name}}",
+          "stoppedAt": "Gestopt bij {{step}}",
+          "step": {
+            "download": "downloaden",
+            "connect": "verbinden",
+            "check_unit": "controle van het exemplaar",
+            "check_partition_table": "controle van de partitietabel",
+            "write": "schrijven",
+            "verify": "teruglezen",
+            "restart": "herstart"
+          },
+          "deviceMessage": "Van het apparaat",
+          "outcome": {
+            "started": "Geen resultaat gemeld",
+            "succeeded": "Geslaagd",
+            "failed": "Mislukt"
+          }
+        },
+        "flash": {
+          "title": "Flashen op de werkbank",
+          "description": "Schrijf een release via de kabel naar dit exemplaar. De instellingen en kalibratie van het exemplaar blijven staan.",
+          "release": "Release",
+          "pickRelease": "Kies een release",
+          "noRelease": "Er kan nog geen release naar dit exemplaar worden geflasht.",
+          "update": "{{version}} flashen",
+          "reflash": "{{version}} opnieuw flashen",
+          "reflashHint": "Dit exemplaar draait al {{version}}, dus nog eens flashen is opnieuw flashen.",
+          "olderRefused": "{{version}} is ouder dan {{running}}, die dit exemplaar draait, en noemt geen release waarop het veilig kan terugvallen, dus deze kan niet worden geflasht.",
+          "plugIn": "Sluit het exemplaar aan met zijn USB-kabel en kies daarna de poort, zodat het paneel kan vragen welke firmware het draait.",
+          "choosePort": "Poort kiezen",
+          "chooseOtherPort": "Andere poort kiezen",
+          "unitRuns": "Het exemplaar meldt dat het {{version}} draait.",
+          "unitSilent": "Het exemplaar meldde niet welke firmware het draait, dus releases worden vergeleken met {{version}}, de nieuwste versie die het platform ervan kent.",
+          "unitBlank": "Het exemplaar meldde niet welke firmware het draait en het platform kent er geen, dus het geldt als leeg en elke release kan worden geflasht.",
+          "noSerial": "Flashen vraagt een desktopbrowser die een seriële poort kan bereiken, zoals Chrome of Edge.",
+          "stage": {
+            "choosingPort": "Kies de poort van het exemplaar in het venster van de browser.",
+            "readingUnit": "Het exemplaar vragen welke firmware het draait",
+            "downloading": "De release downloaden en de images controleren",
+            "connecting": "Verbinden met de bootloader van het exemplaar en controleren of het dit apparaat is",
+            "writingRelease": "De release schrijven",
+            "writing": "{{image}} schrijven",
+            "verifying": "De geschreven images teruglezen",
+            "restarting": "Wachten tot het exemplaar herstart en zijn firmware meldt"
+          },
+          "chooseAgain": "De poort van het exemplaar kwam niet vanzelf terug. Kies hem opnieuw zodat het exemplaar zijn firmware kan melden.",
+          "done": "Het exemplaar draait {{version}}. De flash staat onder Flashes.",
+          "releaseUnreadable": "De release kon niet worden gelezen, dus er is niets geschreven of vastgelegd.",
+          "recordRefused": "De flash kon niet worden vastgelegd, dus er is niets geschreven.",
+          "unrecorded": "Het flashen is uitgevoerd, maar het resultaat kon niet worden vastgelegd. Controleer het exemplaar voordat je het gebruikt."
+        }
       },
       "fleet": {
         "title": "Vlootpols",
@@ -501,7 +584,10 @@
       },
       "reinstate": {
         "title": "Apparaat weer in gebruik nemen",
-        "confirm": "{{name}} keert terug in het register als geregistreerd apparaat. Geef een nieuw certificaat uit om het weer in gebruik te nemen.",
+        "confirm": {
+          "credentials": "{{name}} keert terug in het register als geregistreerd apparaat. Geef een nieuw certificaat uit om het weer in gebruik te nemen.",
+          "noCredentials": "{{name}} keert terug in het register als geregistreerd apparaat en is weer klaar voor gebruik."
+        },
         "success": "Apparaat weer in gebruik genomen",
         "error": "Het apparaat kon niet weer in gebruik worden genomen"
       }
@@ -521,7 +607,7 @@
       "loadError": "Kon de experimenten niet laden. Probeer het opnieuw.",
       "inactiveDevice": "Dit apparaat heeft geen actieve inloggegevens en kan daarom niet worden onboardet. Geef eerst inloggegevens uit.",
       "inlineProcedureNote": "Dit apparaat accepteert geen opgeslagen configuratie; het ontvangt zijn procedure per meting. Download de configuratie in plaats daarvan.",
-      "provisionNote": "Dit apparaat kan niet via een directe verbinding worden geconfigureerd. Download de configuratie en laad deze op het apparaat tijdens het provisionen.",
+      "provisionNote": "Dit apparaat kan niet via een directe verbinding worden geconfigureerd. Download de configuratie en laad deze op het apparaat wanneer u de uitgegeven inloggegevens installeert.",
       "includeWorkbook": "Workbook-procedures opnemen in de configuratie",
       "questionsTitle": "Antwoorden op meetvragen vooraf invullen",
       "questionsDescription": "Een apparaat kan vragen niet interactief beantwoorden; hier ingevulde antwoorden reizen mee in de configuratie en worden aan elke meting toegevoegd.",
@@ -546,7 +632,7 @@
         "issuedAt": "Uitgegeven {{time}}",
         "updating": "Bijwerken…",
         "stale": "Verouderd",
-        "thingName": "Thing-naam",
+        "thingName": "Apparaat-identificatie",
         "endpoint": "Broker-endpoint",
         "resolvedWhenIssued": "Wordt bij uitgifte bepaald",
         "copy": "Kopiëren",
@@ -731,6 +817,7 @@
         "devicesDescription": "Alleen apparaten die voor de gekozen actie in aanmerking komen, zijn selecteerbaar.",
         "devicesSelected": "{{selected}} van {{total}}",
         "mobileIneligible": "Niet van toepassing op telefoons",
+        "familyIneligible": "Maakt nooit verbinding met de broker",
         "hasCredentialsIneligible": "Heeft al inloggegevens",
         "noCertificateIneligible": "Geen certificaat",
         "submitIssue_one": "{{count}} certificaat uitgeven",
@@ -775,7 +862,93 @@
       "showAll": "Nog {{count}} groepen tonen",
       "showFewer": "Minder groepen tonen",
       "searchPlaceholder": "Groepen zoeken",
-      "searchNoMatches": "Geen groepen voldoen aan de zoekopdracht."
+      "searchNoMatches": "Geen groepen voldoen aan de zoekopdracht.",
+      "bench": {
+        "title": "Werkbank",
+        "description": "Verbind de apparaten van de groep een voor een met deze computer en koppel elk exemplaar aan zijn lid.",
+        "connect": "Apparaat verbinden",
+        "connectBle": "Verbinden via Bluetooth Low Energy",
+        "reconnect": "Bekende apparaten opnieuw verbinden",
+        "reconnectUnopened_one": "Eén poort die deze site mag gebruiken kon niet worden geopend. Sluit een programma dat hem gebruikt, of koppel het exemplaar los en sluit het opnieuw aan, en kies daarna nog eens Bekende apparaten opnieuw verbinden.",
+        "reconnectUnopened_other": "{{count}} poorten die deze site mag gebruiken konden niet worden geopend. Sluit programma's die ze gebruiken, of koppel de exemplaren los en sluit ze opnieuw aan, en kies daarna nog eens Bekende apparaten opnieuw verbinden.",
+        "pickFailed": "De browser kon zijn lijst met apparaten niet openen.",
+        "membersTitle": "Leden",
+        "membersDescription": "Elk apparaat in de groep, en of zijn exemplaar met deze computer is verbonden.",
+        "membersOnComputer": "{{count}} van {{total}} op deze computer",
+        "membersEmpty": "Deze groep heeft nog geen leden. Verbind een exemplaar en registreer het of voeg het aan de groep toe.",
+        "onComputer": "Op deze computer",
+        "notOnComputer": "Niet op deze computer",
+        "link": {
+          "usb": "USB",
+          "bluetooth": "Bluetooth"
+        },
+        "unitsTitle": "Niet gekoppelde exemplaren",
+        "unitsDescription": "Exemplaren op deze computer die nog bij geen enkel lid horen.",
+        "unitsEmpty": "Elk exemplaar op deze computer is aan een lid gekoppeld.",
+        "unit": {
+          "fromDevice": "Gemeld door het apparaat:",
+          "identifying": "Het exemplaar op deze poort wordt herkend.",
+          "failed": {
+            "portInUse": "Een ander programma gebruikt deze poort. Sluit een eventuele seriële monitor en verbind het exemplaar opnieuw.",
+            "openFailed": "Deze poort kon niet worden geopend. Koppel het exemplaar los, sluit het opnieuw aan en verbind het opnieuw."
+          },
+          "noSerial": "Dit exemplaar meldt geen serienummer en wordt dus aan geen lid gekoppeld.",
+          "duplicate": "Een ander exemplaar op deze computer meldt al {{serial}}, dus dit exemplaar wordt niet gekoppeld.",
+          "fits_one": "De vier bytes {{reported}} passen bij dit apparaat. Bevestig dat het dit exemplaar is.",
+          "fits_other": "De vier bytes {{reported}} passen bij {{count}} apparaten. Kies welk apparaat dit exemplaar is.",
+          "confirm": "Bevestigen",
+          "outsideGroup": "Dit exemplaar is {{name}}, dat niet in deze groep zit.",
+          "addToGroup": "Aan groep toevoegen",
+          "addFailed": "Het apparaat kon niet aan de groep worden toegevoegd.",
+          "unregistered": "Geen apparaat dat u kunt zien heeft het serienummer {{serial}}.",
+          "unregisteredPart": "Geen apparaat dat u kunt zien past bij de vier bytes {{reported}}. Registreer het met zijn volledige Bluetooth-adres.",
+          "register": "Registreren in deze groep",
+          "uncomparable": "Er is geen apparaat geregistreerd als {{serial}}, maar dit exemplaar kan een MiniPAR zijn die onder een getypt serienummer is geregistreerd. Zoek hem op de pagina Apparaten voordat u hem opnieuw registreert.",
+          "checking": "Het platform wordt gevraagd welk apparaat dit is."
+        },
+        "flash": {
+          "actionTitle": "Actie",
+          "actionDescription": "Voer één actie uit op de leden op deze computer, één apparaat tegelijk.",
+          "actionFlash": "Flashen",
+          "flashHint": "Schrijft de release die voor elke familie is gekozen via de kabel naar elk lid, herstart het en controleert de firmware die het meldt.",
+          "releasesTitle": "Releases",
+          "releasesDescription": "Kies één release voor elke familie onder de leden die Flashen bereikt.",
+          "releasesEmpty": "Geen lid op deze computer kan worden geflasht, dus er is geen release te kiezen.",
+          "releaseLabel": "Release voor {{productName}}",
+          "releaseNone": "Geen release, deze apparaten overslaan",
+          "releaseUnflashable": "Geen release van {{productName}} kan aan de werkbank worden geflasht, dus deze apparaten worden overgeslagen.",
+          "releasesLoadError": "De releases van {{productName}} konden niet worden geladen.",
+          "devicesTitle": "Apparaten op deze computer",
+          "devicesDescription": "Elk lid dat aan een exemplaar op deze computer is gekoppeld, en of Flashen het bereikt.",
+          "devicesEmpty": "Er staat nog geen lid op deze computer. Verbind hierboven een apparaat.",
+          "reaches": "Flashen bereikt het",
+          "notFlashed": "Niet geflasht",
+          "checking": "Controleren",
+          "ineligible": {
+            "twoStageUpdater": "Een MultispeQ wacht op de updater in twee stappen voor zijn firmware, dus hij wordt hier niet geflasht.",
+            "noFirmware": "JII publiceert geen firmware voor dit apparaat.",
+            "notSwitchedOn": "Een {{productName}} flashen aan de werkbank is nog niet ingeschakeld.",
+            "readingAccess": "Je toegang tot dit apparaat wordt gecontroleerd"
+          },
+          "start_one": "{{count}} apparaat flashen",
+          "start_other": "{{count}} apparaten flashen",
+          "stop": "Stoppen na dit apparaat",
+          "stopping": "Stopt zodra dit apparaat klaar is",
+          "connectPaused": "Verbinden is gepauzeerd zolang Flashen loopt, zodat niets anders een poort opent die een flash gebruikt of verwacht.",
+          "resultsTitle": "Resultaten",
+          "resultsEmpty": "De uitkomst van elk apparaat verschijnt hier zodra Flashen loopt. Zonder run zie je de laatste flash van elk lid.",
+          "row": {
+            "waiting": "Wacht",
+            "running": "Bezig",
+            "needsPerson": "Heeft iemand nodig",
+            "succeeded": "Gelukt",
+            "skipped": "Overgeslagen",
+            "failed": "Mislukt",
+            "runs": "Draait {{version}}",
+            "lastFlash": "Laatste flash van {{version}}, {{when}}"
+          }
+        }
+      }
     },
     "calibration": {
       "title": "Kalibratie",
@@ -919,6 +1092,7 @@
         "unitConfirmed": "Serienummer {{serial}} komt overeen met het record van dit apparaat.",
         "wrongUnit": "Dit exemplaar meldt serienummer {{reported}}, maar dit apparaat staat geregistreerd als {{expected}}. De coëfficiënten zouden naar het verkeerde exemplaar gaan, dus de run kan niet starten.",
         "unnamedUnit": "Het exemplaar op deze poort meldde geen serienummer, dus het kan niet tegen het record van dit apparaat worden gecontroleerd. Zorg dat het juiste is aangesloten.",
+        "uncomparableUnit": "Dit exemplaar meldt serienummer {{reported}}, maar dit apparaat is als {{expected}} geregistreerd voordat het platform het serienummer van het exemplaar kon lezen, dus de twee zijn niet te vergelijken. Zorg dat het juiste is aangesloten.",
         "restartReading": "Deze Ambit start opnieuw op zodat zijn opgeslagen configuratie wordt vastgelegd. Het kan tot 20 seconden duren voordat hij terug is.",
         "restartRead": "De opgeslagen configuratie van de Ambit is vastgelegd voor deze sessie.",
         "restartIncomplete": "Een deel van de configuratie van de Ambit kon niet worden gelezen. Het record bewaart wat wel is gelezen en markeert het als onvolledig.",
@@ -1021,10 +1195,13 @@
           "body": "Hiermee worden de goedgekeurde coëfficiënten naar het exemplaar op de poort geschreven. Controleer of het dit apparaat is voordat u schrijft.",
           "unchecked": "Het platform kan het serienummer van een {{family}} nog niet lezen, dus het kan het exemplaar op de poort niet controleren.",
           "action": "Schrijven",
-          "unanswered": "Het exemplaar op de poort meldde zijn serienummer niet, dus het platform kan het niet controleren. Ambit-firmware 1.3.0 of nieuwer meldt het wel."
+          "unanswered": "Het exemplaar op de poort meldde zijn serienummer niet, dus het platform kan het niet controleren.",
+          "uncomparable": "Dit apparaat is geregistreerd voordat het platform het serienummer van zijn exemplaar kon lezen, dus het platform kan het exemplaar op de poort niet controleren."
         },
         "askingSerial": "Het exemplaar op de poort wordt om zijn serienummer gevraagd…",
-        "serialUnanswered": "Het exemplaar op de poort meldde zijn serienummer niet. Ambit-firmware 1.3.0 of nieuwer meldt het wel."
+        "serialUnanswered": "Het exemplaar op de poort meldde zijn serienummer niet.",
+        "ambitSerialFirmware": "Ambit-firmware 1.3.0 of nieuwer meldt het wel.",
+        "uncomparable": "Dit apparaat is geregistreerd voordat het platform het serienummer van zijn exemplaar kon lezen, dus het exemplaar op de poort kan er niet tegen worden gecontroleerd."
       },
       "done": {
         "close": "Sluiten",
@@ -1353,6 +1530,7 @@
         "whichDevice": "Welk apparaat is dit?",
         "whichDeviceHint": "De firmware van deze unit meldt geen identificatie via de console, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst.",
         "whichDevicePartHint": "Deze MultispeQ meldt alleen {{reported}}, een deel van zijn Bluetooth-adres, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst.",
+        "whichDeviceUncomparableHint": "Is dit exemplaar geregistreerd voordat het platform zijn serienummer kon lezen, wijs het dan hier aan. Registreer het anders.",
         "unregistered": "Geen apparaat dat je kunt zien is geregistreerd met serienummer {{serial}}. Registreer het hier, dan wordt de meting erop vastgelegd.",
         "registerHint": "Staat het er niet tussen? Registreer deze unit hier, dan wordt de meting erop vastgelegd.",
         "register": "Deze unit registreren",

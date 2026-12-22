@@ -1,6 +1,15 @@
+import { createFirmwareRelease } from "@/test/factories";
 import { describe, expect, it } from "vitest";
 
-import { hasManagedFirmware, isSameFirmwareVersion } from "./firmware-family";
+import {
+  FLASHABLE_RELEASE,
+  flashChoice,
+  hasManagedFirmware,
+  isBenchFlashFamily,
+  isFlashableAmbitRelease,
+  isSameFirmwareVersion,
+  newerFirmwareVersion,
+} from "./firmware-family";
 
 describe("hasManagedFirmware", () => {
   it("accepts the families JII builds firmware for", () => {
@@ -16,6 +25,18 @@ describe("hasManagedFirmware", () => {
   });
 });
 
+describe("isBenchFlashFamily", () => {
+  it("holds only the families switched on for a bench flash", () => {
+    expect(isBenchFlashFamily("ambit")).toBe(true);
+    expect(isBenchFlashFamily("minipar")).toBe(false);
+    expect(isBenchFlashFamily("multispeq")).toBe(false);
+  });
+
+  it("reads each switched-on family's releases with its own rule", () => {
+    expect(FLASHABLE_RELEASE.ambit).toBe(isFlashableAmbitRelease);
+  });
+});
+
 describe("isSameFirmwareVersion", () => {
   it("matches a device-reported version against the release tag despite the v prefix", () => {
     expect(isSameFirmwareVersion("1.3.0", "v1.3.0")).toBe(true);
@@ -26,5 +47,85 @@ describe("isSameFirmwareVersion", () => {
   it("keeps a dirty or in-between build distinct from the release", () => {
     expect(isSameFirmwareVersion("1.3.0-2-gabc123", "v1.3.0")).toBe(false);
     expect(isSameFirmwareVersion("1.2.0", "v1.3.0")).toBe(false);
+  });
+});
+
+describe("isFlashableAmbitRelease", () => {
+  const assets = (...names: string[]) =>
+    names.map((name) => ({
+      name,
+      sizeBytes: 1024,
+      downloadUrl: `https://github.com/org/ambit/releases/download/v1.4.0/${name}`,
+    }));
+  const AMBIT_ASSETS = assets(
+    "manifest.json",
+    "bootloader.bin",
+    "partitions.bin",
+    "boot_app0.bin",
+    "ambit-fw-v1.4.0.bin",
+  );
+
+  it("takes a version-tagged release with its manifest and four images", () => {
+    expect(isFlashableAmbitRelease(createFirmwareRelease({ assets: AMBIT_ASSETS }))).toBe(true);
+    expect(
+      isFlashableAmbitRelease(
+        createFirmwareRelease({ version: "v1.4.0-rc.3", assets: AMBIT_ASSETS }),
+      ),
+    ).toBe(true);
+  });
+
+  it("leaves out a release whose tag is not a version number", () => {
+    expect(
+      isFlashableAmbitRelease(
+        createFirmwareRelease({ version: "calibratron-2", assets: AMBIT_ASSETS }),
+      ),
+    ).toBe(false);
+  });
+
+  it("leaves out a release missing its manifest or an image", () => {
+    expect(
+      isFlashableAmbitRelease(
+        createFirmwareRelease({
+          assets: assets(
+            "bootloader.bin",
+            "partitions.bin",
+            "boot_app0.bin",
+            "ambit-fw-v1.4.0.bin",
+          ),
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isFlashableAmbitRelease(
+        createFirmwareRelease({
+          assets: assets("manifest.json", "bootloader.bin", "partitions.bin", "boot_app0.bin"),
+        }),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("flashChoice", () => {
+  it("offers a newer release, or any release when the running version is unknown", () => {
+    expect(flashChoice("v1.4.0", "1.3.2")).toBe("update");
+    expect(flashChoice("v1.4.0", null)).toBe("update");
+  });
+
+  it("calls the running version, or its release candidate, a reflash", () => {
+    expect(flashChoice("v1.4.0", "1.4.0")).toBe("reflash");
+    expect(flashChoice("v1.4.0-rc.3", "v1.4.0")).toBe("reflash");
+  });
+
+  it("calls a release older than the running one older", () => {
+    expect(flashChoice("v1.3.0", "1.4.0")).toBe("older");
+  });
+});
+
+describe("newerFirmwareVersion", () => {
+  it("takes the newer of two versions and either one when the other is unknown", () => {
+    expect(newerFirmwareVersion("1.3.0", "v1.4.0")).toBe("v1.4.0");
+    expect(newerFirmwareVersion("1.4.1", "1.4.0")).toBe("1.4.1");
+    expect(newerFirmwareVersion(null, "1.4.0")).toBe("1.4.0");
+    expect(newerFirmwareVersion(null, null)).toBeNull();
   });
 });

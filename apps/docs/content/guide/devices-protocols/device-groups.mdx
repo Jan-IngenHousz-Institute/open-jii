@@ -1,0 +1,222 @@
+---
+title: "Device groups"
+description: "Connect a group's devices to a computer at the bench, match each unit to its member and flash the members one by one."
+---
+
+{/* verified: code@fb4ccca7a7 2026-12-21 */}
+
+A **device group** gathers devices you look after together, such as the sensors of one
+field kit. Open **Devices** in the sidebar and pick the group under **Groups**. Its tabs
+show the members, issue and onboard credentials for the members that hold them, and
+[monitor](/guide/devices-protocols/continuous-sensors#monitor-a-device-group) the members'
+connectivity and data. **Bench** connects the members' units to the computer in front of
+you and flashes them.
+
+## Connect a group at the bench
+
+The **Bench** tab sits after **Onboarding** and shows only to people who can manage the
+group. It needs Chrome or Edge on a computer, since it reaches units through the
+browser's serial ports.
+
+1. Plug the units in by USB. Pair a MultispeQ you want to reach over Bluetooth in the
+   computer's Bluetooth settings first.
+2. Open the group and choose **Bench**.
+3. Select **Connect a device** and pick one unit in the browser's list. The list holds
+   the units on USB and any paired MultispeQ. One pick connects one unit, so repeat it
+   for each.
+
+**Members** lists every device in the group as **On this computer** or **Not on this
+computer**. These words are about this browser only: whether a member is online on the
+broker is what **Monitoring** shows. A member on this computer also says how it is
+reached, **USB** or **Bluetooth**. A unit reads **Bluetooth** when the browser reached it
+through a paired Bluetooth device, and **USB** otherwise, which includes a paired
+MultispeQ that the operating system presents as an ordinary serial port.
+
+A group with generic devices among its members also offers **Connect over Bluetooth Low
+Energy**, which opens the browser's Bluetooth list. No other family offers it.
+
+The tab sets no limit on how many units you connect. Each connects on its own, so a
+unit that is slow to answer holds up only itself, and a unit that fails says so on its
+own row.
+
+### How a unit finds its member
+
+Each unit is identified by its family and the serial it reports, and compared with the
+serials of the group's members, ignoring letter case and separators such as colons. A
+MiniPAR reports its MAC. An Ambit is asked for its serial the way **Write to device**
+asks it. A unit that matches a member counts as that member at once.
+
+A MultispeQ reports four bytes of its Bluetooth address, which are not enough to name a
+device on their own. **Units not matched** lists the members whose address starts or
+ends with those four bytes. When one fits, it is already selected and **Confirm** makes
+the unit count as that member. When several fit, pick the one this unit is, then
+**Confirm**.
+
+### Units not matched
+
+Every connected unit that does not count as a member yet is listed under **Units not
+matched**, with what it reported about itself after **Reported by the device**, exactly
+as it reported it. Its row says what stands in the way:
+
+- A unit that reports no serial is not matched to any member.
+- A unit that reports a serial another unit on this computer already reports is
+  refused on its own row. The first unit keeps the member.
+- A unit registered as a device you can see, outside the group, offers **Add to group**.
+- A unit whose serial no device you can see has offers **Register to this group**.
+- A MultispeQ whose four bytes fit no member but fit devices outside the group lists
+  them; pick one and select **Add to group**.
+- A MiniPAR whose MAC matches nothing is offered nothing while a MiniPAR you can see is
+  registered under a typed serial, since the unit may be that one. Find it under
+  **Devices** first.
+- A port another program holds says so; close that program, such as a serial monitor.
+  Any other port that would not open asks you to unplug the unit and plug it in again.
+  **Try again** opens it again without the browser's list, and **Remove** takes the row
+  away. Picking the same port again with **Connect a device** also tries it again on the
+  same row.
+
+If the platform cannot be asked which device a unit is, the row says so and offers **Ask
+again**.
+
+## Register to this group
+
+**Register to this group** opens the
+[Register device](/guide/devices-protocols/devices#register-a-device) dialog with the
+unit's family and serial filled in. The device is registered into the group's
+organization, which the dialog does not let you change, and added to the group in the
+same step. You stay on the **Bench** tab and every connection stays open, so the unit
+counts as the new member at once.
+
+A MultispeQ registers under its full Bluetooth address, so the dialog asks you to type
+it, and refuses an address that neither starts nor ends with the four bytes the unit
+reported. See [A MultispeQ's address](/guide/devices-protocols/devices#a-multispeqs-address).
+
+If the serial is registered in an organization you cannot see, the dialog says so
+without naming that organization, nothing is registered, and the unit stays unmatched.
+
+## Flash the group's devices
+
+Below the members, **Action** runs one action over the members on this computer, one
+device at a time. **Flash** is the only action so far. It writes a firmware release onto
+each member over its cable, restarts the unit and checks the firmware it reports, the
+same steps as [Flash at the bench](/guide/devices-protocols/firmware#flash-at-the-bench)
+on a device's **Firmware** tab. Each flash is recorded on its device and shows in that
+device's **Flashes** list.
+
+### Which members Flash reaches
+
+**Devices on this computer** lists each member matched to a unit on this computer, and
+says whether Flash reaches it. A unit under **Units not matched** is never flashed.
+
+| Member                  | What Flash does                                                        |
+| ----------------------- | ---------------------------------------------------------------------- |
+| **Ambit**               | Reaches it, when you have **Can edit** on the device.                  |
+| **MiniPAR**, **Ambyte** | Leaves it out: flashing it at the bench is not switched on yet.        |
+| **MultispeQ**           | Leaves it out: a MultispeQ waits for its firmware's two-stage updater. |
+| **Generic device**      | Leaves it out: JII publishes no firmware for it.                       |
+
+A member you have only **Can view** on says that flashing needs **Can edit**, and whom to
+ask for it.
+
+### Pick a release for each family
+
+**Releases** holds one release for each family among the members Flash reaches, and
+every member of that family gets it. The newest stable release that can be flashed at a
+bench is picked for you; pick another if you need to. **No release, skip these devices**
+leaves that family out of the run.
+
+Flash cannot start until every family's releases have loaded. A family whose releases
+could not be read says so and offers **Try again**. If they still cannot be read when you
+run Flash, that family's members are skipped, saying their releases could not be read.
+
+### Run Flash
+
+Select the **Flash** button, which counts the members Flash reaches, such as **Flash 3
+devices**. The run takes the members in turn. For each one it closes the group's
+connection to the unit, flashes it on the port that connection held, and opens the
+connection again on the port the restarted unit answered on, so the tab and the flash
+never hold a port at the same time. While the run goes, **Connect a device**, **Reconnect
+known devices** and each unit's **Try again** and **Remove** cannot be selected until it
+ends.
+
+**Results** has one row for each member in the run:
+
+- **Waiting**: its turn has not come.
+- **Running**: being flashed, with the step it is at, such as writing the release or
+  waiting for the unit to restart.
+- **Succeeded**: the restarted unit reports the release's version.
+- **Skipped**: left out with the reason, and no flash is recorded. A member whose unit
+  reported the picked release when it connected is skipped as already on it. A member
+  whose unit runs a newer release than the one picked is skipped too, since a release
+  older than the unit's names nothing it can safely fall back to. A member whose family
+  has **No release** is skipped with that. A member whose unit was unplugged, or was not
+  connected for another reason, by the time its turn came is skipped, and the run goes on
+  with the next member.
+- **Failed**: the step it stopped at and the reason, as the device's **Flashes** list
+  shows it. Text the unit printed is shown as it printed it, labelled as coming from the
+  device.
+
+A member that fails, or whose unit is unplugged part way, ends its own row, and the run
+goes on with the next member. A unit that does not come back after its flash reads **Not
+on this computer**: plug it in again and select **Reconnect known devices**. The run
+checks that each unit is still the member it was matched to before writing, so a unit
+swapped for another since it connected is refused and nothing is written to it.
+
+### Stop after this device
+
+While Flash runs, **Stop after this device** lets the member being flashed finish. The
+members after it stay **Waiting** and are not flashed.
+
+### Needs a person
+
+After a restart the run waits for the unit's port to come back on its own. When it does
+not, the row reads **Needs a person** with the instruction to choose the port again, and
+the run waits. Select **Choose the port** on that row and pick the unit's port in the
+browser's list. The run never opens that list at any other time.
+
+### Leave during a run
+
+Stay on the **Bench** tab until the run ends. If you open another tab or page during a
+run, the member being flashed carries on to the end and its flash is recorded, and no
+other member starts. The tab you come back to does not know about that flash, so give it
+time to end before you select **Reconnect known devices**, which could otherwise open the
+port the unit restarts on.
+
+When you come back, or after a reload, **Results** shows the last flash of each member
+that has one, as its device records it. Rows that were still **Waiting** are gone.
+
+{/* MEDIA: SHOT (needs simulated units through ?mockDevices= or real Ambits, and a group you manage) the Bench tab during a Flash run, with one member Succeeded, one Running at its restart, one Skipped as already on the release and a MultispeQ left out with its reason. */}
+
+## Leave and come back
+
+Leaving the **Bench** tab, for another tab or another page, closes every connection.
+When you come back, **Reconnect known devices** opens the ports this site was allowed
+before, without the browser's list. It identifies each one and keeps those whose family
+and serial match a member, and closes again any other port without a word. When some
+ports would not open, the tab says how many, so you can close the program holding them
+or plug their units in again and reconnect. A unit whose port would not open earlier is
+tried again on its own row. A MultispeQ's four bytes still wait for **Confirm**.
+
+Every allowed USB port is opened, since units of different families can share the same
+USB ids. A paired Bluetooth port is opened only when the group has a MultispeQ, the one
+family here that pairs over Bluetooth Classic.
+
+A generic device over Bluetooth Low Energy is not reconnected this way: pick it from the
+Bluetooth list on every visit.
+
+### Which permissions last between visits
+
+Chrome and Edge keep the permission to use a port from one visit to the next only when
+the port has a display name and also one of these:
+
+- a Bluetooth service class, as a paired MultispeQ has;
+- on Windows, a device instance id;
+- on macOS and Linux, a USB vendor id, product id and serial number, and on macOS also a
+  USB driver name.
+
+Any other permission ends when the unit is unplugged. Such a unit stays **Not on this
+computer** after **Reconnect known devices** until you pick it again with **Connect a
+device**. On macOS and Linux this depends on whether the unit's USB chip reports a
+serial number.
+
+{/* NEEDS-LIVE-CHECK: which families' ports meet the rule on Windows, macOS and Linux, checked on hardware at JII, so the guide can name the families that need Connect a device on every visit. */}
+{/* MEDIA: SHOT (needs simulated or real units on serial ports and a group you manage) the Bench tab with members on and not on this computer, a MultispeQ waiting for Confirm and an unregistered MiniPAR offering Register to this group. */}

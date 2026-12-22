@@ -75,6 +75,7 @@
         "overview": "Overview",
         "credentials": "Credentials",
         "onboarding": "Onboarding",
+        "bench": "Bench",
         "collaborators": "Collaborators",
         "lineage": "Lineage",
         "monitoring": "Monitoring",
@@ -115,7 +116,7 @@
           "processing": "Computed in the pipeline"
         },
         "inspectHint": "Select a node to inspect it.",
-        "thingNameLabel": "Thing name",
+        "thingNameLabel": "Device identifier",
         "serialLabel": "Serial number",
         "familyLabel": "Family",
         "statusLabel": "Status",
@@ -124,7 +125,7 @@
         "connectivityLabel": "Connectivity",
         "uptimeLabel": "Uptime",
         "sessionsLabel": "Sessions in range",
-        "brokerHint": "The broker stamps every row this device publishes with its thing name as client_id, so warehouse rows join back to it unforgeably.",
+        "brokerHint": "The broker stamps every row this device publishes with its device identifier as client_id, so warehouse rows join back to it unforgeably.",
         "warehouseHint": "Rows arrive through the broker rule into bronze, are cleaned into silver, and feed the experiment tables from there.",
         "lastDataLabel": "Last data",
         "experimentLabel": "Experiment",
@@ -262,6 +263,21 @@
         "failed": "The platform could not be asked which device this unit is.",
         "retry": "Ask again"
       },
+      "flashUnit": {
+        "open": "Flash a unit",
+        "title": "Flash a unit",
+        "description": "Identify a unit plugged into this computer, register it if nobody has, and flash a release onto it.",
+        "family": "Family",
+        "plugIn": "Plug the unit in by its USB cable and choose its port. The unit is read in its bootloader, so a blank unit is found too, and it is left as it was.",
+        "identifying": "Reading the unit's chip and MAC in its bootloader",
+        "identified": "The unit on the port has MAC {{mac}}.",
+        "lookingUp": "Looking for the device registered under this MAC",
+        "matched": "This unit is {{name}}.",
+        "openDevice": "Open the device in a new tab",
+        "mayNotFlash": "You cannot flash {{name}}: flashing needs Can edit access on the device. Ask an owner or admin of its organization to give it to you.",
+        "unregistered": "No device you can see is registered under {{mac}}. Register the unit here and flash it straight away.",
+        "register": "Register this unit"
+      },
       "bulkDialog": {
         "open": "Bulk register",
         "title": "Bulk register devices",
@@ -310,7 +326,11 @@
       },
       "dialog": {
         "title": "Register device",
-        "description": "Register a hardware device. No certificate is issued at this stage.",
+        "description": {
+          "default": "Register a hardware device.",
+          "credentials": "Register a hardware device. No certificate is issued at this stage.",
+          "noCredentials": "Register a hardware device. This device family never connects to the broker, so it is never issued a certificate."
+        },
         "serialLabel": "Serial number",
         "serialPlaceholder": "E8:F6:0A:B1:1D:D4",
         "typeLabel": "Device type",
@@ -328,7 +348,8 @@
       "remove": {
         "title": "Delete device",
         "confirm": "This permanently deletes {{name}} and its device record.",
-        "success": "Device deleted"
+        "success": "Device deleted",
+        "error": "Could not delete the device"
       },
       "detail": {
         "back": "Back to devices",
@@ -386,10 +407,14 @@
         }
       },
       "credentials": {
-        "registeredDescription": "This device has no certificate yet. Issue one to provision it and let it connect to AWS IoT.",
+        "registeredDescription": {
+          "ambyte": "This Ambyte has no certificate yet. Issuing credentials creates its identity on the broker under its device identifier. Install them on the gateway so it can send its sensors' readings.",
+          "generic": "This device has no certificate yet. Issuing credentials creates its identity on the broker under its device identifier. Install them on the device so it can publish its data."
+        },
         "issue": "Issue certificate",
         "reissue": "Re-issue certificate",
         "issueError": "Failed to issue certificate",
+        "rotateError": "Failed to rotate certificate",
         "activeLabel": "Certificate active",
         "rotate": "Rotate certificate",
         "rotateTitle": "Rotate certificate",
@@ -461,7 +486,8 @@
         "noFirmwareLine": "JII does not publish firmware for this device family yet.",
         "guide": {
           "title": "How updates reach this device",
-          "intro": "JII starts rollouts from a reviewed workflow; devices are never updated from this page.",
+          "intro": "JII starts rollouts from a reviewed workflow.",
+          "bench": "A unit on a bench can also be flashed over its cable from Flash at the bench, and each flash is recorded under Flashes.",
           "step1": "A release is published in the firmware repository.",
           "step2": "An operator starts a rollout, which stages it across devices and stops automatically if too many fail.",
           "step3": "The device receives an update job, downloads the image over a short-lived link, and verifies its checksum.",
@@ -471,7 +497,64 @@
         "upToDateShort": "Up to date",
         "updateAvailableShort": "Update available",
         "reportedCaption": "Reported by the device in the last 30 days.",
-        "toolingReleases": "Tooling and other releases ({{count}})"
+        "toolingReleases": "Tooling and other releases ({{count}})",
+        "flashes": {
+          "title": "Flashes",
+          "description": "Releases written onto this unit over the cable at a bench.",
+          "empty": "No flash has been recorded for this device.",
+          "loadError": "Flashes could not be loaded.",
+          "release": "Release {{tag}}",
+          "by": "By {{name}}",
+          "stoppedAt": "Stopped at {{step}}",
+          "step": {
+            "download": "download",
+            "connect": "connection",
+            "check_unit": "unit check",
+            "check_partition_table": "partition table check",
+            "write": "write",
+            "verify": "read-back",
+            "restart": "restart"
+          },
+          "deviceMessage": "From the device",
+          "outcome": {
+            "started": "No result reported",
+            "succeeded": "Succeeded",
+            "failed": "Failed"
+          }
+        },
+        "flash": {
+          "title": "Flash at the bench",
+          "description": "Write a release onto this unit over its cable. The unit's settings and calibration stay where they are.",
+          "release": "Release",
+          "pickRelease": "Choose a release",
+          "noRelease": "No release can be flashed onto this unit yet.",
+          "update": "Flash {{version}}",
+          "reflash": "Reflash {{version}}",
+          "reflashHint": "This unit already runs {{version}}, so flashing it again is a reflash.",
+          "olderRefused": "{{version}} is older than {{running}}, which this unit runs, and names no release it can safely fall back to, so it cannot be flashed.",
+          "plugIn": "Plug the unit in by its USB cable, then choose its port so the panel can ask which firmware it runs.",
+          "choosePort": "Choose the port",
+          "chooseOtherPort": "Choose another port",
+          "unitRuns": "The unit says it runs {{version}}.",
+          "unitSilent": "The unit did not say which firmware it runs, so releases are judged against {{version}}, the newest version the platform knows for it.",
+          "unitBlank": "The unit did not say which firmware it runs and the platform knows none, so it is treated as blank and any release can be flashed.",
+          "noSerial": "Flashing needs a desktop browser that can reach a serial port, such as Chrome or Edge.",
+          "stage": {
+            "choosingPort": "Choose the unit's port in the browser's dialog.",
+            "readingUnit": "Asking the unit which firmware it runs",
+            "downloading": "Downloading the release and checking its images",
+            "connecting": "Connecting to the unit's bootloader and checking it is this device",
+            "writingRelease": "Writing the release",
+            "writing": "Writing {{image}}",
+            "verifying": "Reading the written images back",
+            "restarting": "Waiting for the unit to restart and report its firmware"
+          },
+          "chooseAgain": "The unit's port did not come back on its own. Choose it again so the unit can report its firmware.",
+          "done": "The unit runs {{version}}. The flash is recorded under Flashes.",
+          "releaseUnreadable": "The release could not be read, so nothing was written or recorded.",
+          "recordRefused": "The flash could not be recorded, so nothing was written.",
+          "unrecorded": "The flash ran, but its result could not be recorded. Check the unit before using it."
+        }
       },
       "fleet": {
         "title": "Fleet pulse",
@@ -501,7 +584,10 @@
       },
       "reinstate": {
         "title": "Reinstate device",
-        "confirm": "{{name}} returns to the registry as a registered device. Issue a new certificate to bring it back into service.",
+        "confirm": {
+          "credentials": "{{name}} returns to the registry as a registered device. Issue a new certificate to bring it back into service.",
+          "noCredentials": "{{name}} returns to the registry as a registered device, ready to use again."
+        },
         "success": "Device reinstated",
         "error": "Could not reinstate the device"
       }
@@ -521,7 +607,7 @@
       "loadError": "Could not load experiments. Try again.",
       "inactiveDevice": "This device has no active credentials, so it cannot be onboarded. Issue credentials first.",
       "inlineProcedureNote": "This device does not accept a stored configuration; it receives its procedure per measurement. Download the configuration instead.",
-      "provisionNote": "This device cannot be configured over a direct connection. Download the configuration and load it onto the device when provisioning it.",
+      "provisionNote": "This device cannot be configured over a direct connection. Download the configuration and load it onto the device when you install the credentials you issued for it.",
       "includeWorkbook": "Include workbook procedures in the configuration",
       "questionsTitle": "Prefill measurement answers",
       "questionsDescription": "A device cannot answer questions interactively; answers set here travel inside the configuration and the device attaches them to every measurement.",
@@ -546,7 +632,7 @@
         "issuedAt": "Issued {{time}}",
         "updating": "Updating…",
         "stale": "Stale",
-        "thingName": "Thing name",
+        "thingName": "Device identifier",
         "endpoint": "Broker endpoint",
         "resolvedWhenIssued": "Resolved when issued",
         "copy": "Copy",
@@ -731,6 +817,7 @@
         "devicesDescription": "Only devices eligible for the chosen action can be selected.",
         "devicesSelected": "{{selected}} of {{total}}",
         "mobileIneligible": "Not applicable to phones",
+        "familyIneligible": "Never connects to the broker",
         "hasCredentialsIneligible": "Already has credentials",
         "noCertificateIneligible": "No certificate",
         "submitIssue_one": "Issue {{count}} certificate",
@@ -775,7 +862,93 @@
       "showAll": "Show {{count}} more groups",
       "showFewer": "Show fewer groups",
       "searchPlaceholder": "Search groups",
-      "searchNoMatches": "No groups match that search."
+      "searchNoMatches": "No groups match that search.",
+      "bench": {
+        "title": "Bench",
+        "description": "Connect the group's devices to this computer, one at a time, and match each unit to its member.",
+        "connect": "Connect a device",
+        "connectBle": "Connect over Bluetooth Low Energy",
+        "reconnect": "Reconnect known devices",
+        "reconnectUnopened_one": "One port this site may use would not open. Close any program using it, or unplug its unit and plug it in again, then select Reconnect known devices again.",
+        "reconnectUnopened_other": "{{count}} ports this site may use would not open. Close any program using them, or unplug their units and plug them in again, then select Reconnect known devices again.",
+        "pickFailed": "The browser could not open its list of devices.",
+        "membersTitle": "Members",
+        "membersDescription": "Every device in the group, and whether its unit is connected to this computer.",
+        "membersOnComputer": "{{count}} of {{total}} on this computer",
+        "membersEmpty": "This group has no members yet. Connect a unit and register it or add it to the group.",
+        "onComputer": "On this computer",
+        "notOnComputer": "Not on this computer",
+        "link": {
+          "usb": "USB",
+          "bluetooth": "Bluetooth"
+        },
+        "unitsTitle": "Units not matched",
+        "unitsDescription": "Units on this computer that count as no member yet.",
+        "unitsEmpty": "Every unit on this computer is matched to a member.",
+        "unit": {
+          "fromDevice": "Reported by the device:",
+          "identifying": "Identifying the unit on this port.",
+          "failed": {
+            "portInUse": "Another program is using this port. Close any serial monitor and connect the unit again.",
+            "openFailed": "This port would not open. Unplug the unit, plug it in again and connect it again."
+          },
+          "noSerial": "This unit reports no serial, so it is matched to no member.",
+          "duplicate": "Another unit on this computer already reports {{serial}}, so this one is not matched.",
+          "fits_one": "The four bytes {{reported}} fit this device. Confirm it is this unit.",
+          "fits_other": "The four bytes {{reported}} fit {{count}} devices. Pick the one this unit is.",
+          "confirm": "Confirm",
+          "outsideGroup": "This unit is {{name}}, which is not in this group.",
+          "addToGroup": "Add to group",
+          "addFailed": "The device could not be added to the group.",
+          "unregistered": "No device you can see has the serial {{serial}}.",
+          "unregisteredPart": "No device you can see fits the four bytes {{reported}}. Register it by its full Bluetooth address.",
+          "register": "Register to this group",
+          "uncomparable": "No device is registered as {{serial}}, but this unit may be a MiniPAR registered under a typed serial. Find it on the Devices page before registering it again.",
+          "checking": "Asking the platform which device this is."
+        },
+        "flash": {
+          "actionTitle": "Action",
+          "actionDescription": "Run one action over the members on this computer, one device at a time.",
+          "actionFlash": "Flash",
+          "flashHint": "Writes the release picked for each family onto each member over its cable, restarts it and checks the firmware it reports.",
+          "releasesTitle": "Releases",
+          "releasesDescription": "Pick one release for each family among the members Flash reaches.",
+          "releasesEmpty": "No member on this computer can be flashed, so there is no release to pick.",
+          "releaseLabel": "{{productName}} release",
+          "releaseNone": "No release, skip these devices",
+          "releaseUnflashable": "No {{productName}} release can be flashed at a bench, so these devices are skipped.",
+          "releasesLoadError": "The {{productName}} releases could not be loaded.",
+          "devicesTitle": "Devices on this computer",
+          "devicesDescription": "Each member matched to a unit on this computer, and whether Flash reaches it.",
+          "devicesEmpty": "No member is on this computer yet. Connect a device above.",
+          "reaches": "Flash reaches it",
+          "notFlashed": "Not flashed",
+          "checking": "Checking",
+          "ineligible": {
+            "twoStageUpdater": "A MultispeQ waits for its firmware's two-stage updater, so it is not flashed here.",
+            "noFirmware": "JII publishes no firmware for this device.",
+            "notSwitchedOn": "Flashing a {{productName}} at the bench is not switched on yet.",
+            "readingAccess": "Checking your access to this device"
+          },
+          "start_one": "Flash {{count}} device",
+          "start_other": "Flash {{count}} devices",
+          "stop": "Stop after this device",
+          "stopping": "Stopping once this device finishes",
+          "connectPaused": "Connecting is paused while Flash runs, so nothing else opens a port a flash holds or waits for.",
+          "resultsTitle": "Results",
+          "resultsEmpty": "Each device's outcome shows here once Flash runs. Without a run, each member's last flash shows.",
+          "row": {
+            "waiting": "Waiting",
+            "running": "Running",
+            "needsPerson": "Needs a person",
+            "succeeded": "Succeeded",
+            "skipped": "Skipped",
+            "failed": "Failed",
+            "runs": "Runs {{version}}",
+            "lastFlash": "Last flash of {{version}}, {{when}}"
+          }
+        }
+      }
     },
     "calibration": {
       "title": "Calibration",
@@ -919,6 +1092,7 @@
         "unitConfirmed": "Serial {{serial}} matches this device's record.",
         "wrongUnit": "This unit reports serial {{reported}}, but this device is registered as {{expected}}. Coefficients would go to the wrong unit, so the run cannot start.",
         "unnamedUnit": "The unit on this port did not report a serial number, so it cannot be checked against this device's record. Make sure the right one is connected.",
+        "uncomparableUnit": "This unit reports serial {{reported}}, but this device was registered as {{expected}} before the platform could read the unit's serial, so the two cannot be compared. Make sure the right one is connected.",
         "restartReading": "This Ambit restarts so its stored configuration goes on record. It can take up to 20 seconds to come back.",
         "restartRead": "The Ambit's stored configuration is on record for this session.",
         "restartIncomplete": "Part of the Ambit's configuration could not be read. The record keeps what was read and marks it incomplete.",
@@ -1021,10 +1195,13 @@
           "body": "This writes the approved coefficients to the unit on the port. Check that it is this device before you write.",
           "unchecked": "The platform cannot read this {{family}}'s serial yet, so it cannot check the unit on the port.",
           "action": "Write",
-          "unanswered": "The unit on the port did not report its serial, so the platform cannot check it. Ambit firmware 1.3.0 or later reports it."
+          "unanswered": "The unit on the port did not report its serial, so the platform cannot check it.",
+          "uncomparable": "This device was registered before the platform could read its unit's serial, so the platform cannot check the unit on the port."
         },
         "askingSerial": "Asking the unit on the port for its serial…",
-        "serialUnanswered": "The unit on the port did not report its serial. Ambit firmware 1.3.0 or later reports it."
+        "serialUnanswered": "The unit on the port did not report its serial.",
+        "ambitSerialFirmware": "Ambit firmware 1.3.0 or later reports it.",
+        "uncomparable": "This device was registered before the platform could read its unit's serial, so the unit on the port cannot be checked against it."
       },
       "done": {
         "close": "Close",
@@ -1353,6 +1530,7 @@
         "whichDevice": "Which device is this?",
         "whichDeviceHint": "This unit's firmware does not report an identifier over the console, so the run has to be recorded against a device you name.",
         "whichDevicePartHint": "This MultispeQ reports only {{reported}}, part of its Bluetooth address, so the run has to be recorded against a device you name.",
+        "whichDeviceUncomparableHint": "If this unit is one registered before the platform could read its serial, name it here. Otherwise register it.",
         "unregistered": "No device you can see is registered with serial {{serial}}. Register it here, and the run is recorded against it.",
         "registerHint": "Not in the list? Register this unit here, and the run is recorded against it.",
         "register": "Register this unit",

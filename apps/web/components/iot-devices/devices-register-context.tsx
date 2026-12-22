@@ -15,16 +15,27 @@ const DevicesRegisterContext = createContext<DevicesRegisterContextValue>({
 
 export const useDevicesRegister = () => useContext(DevicesRegisterContext);
 
+interface DevicesRegisterProviderProps {
+  children: React.ReactNode;
+  /** False on a page that answers the section's create requests itself. */
+  answersCreateRequests?: boolean;
+}
+
+const ignoreCreateRequest = () => undefined;
+
 /**
  * Provides the single "register device" dialog for the devices section, so the
  * header button and the overview's empty-state CTA open the same dialog.
  */
-export function DevicesRegisterProvider({ children }: { children: React.ReactNode }) {
+export function DevicesRegisterProvider({
+  children,
+  answersCreateRequests = true,
+}: DevicesRegisterProviderProps) {
   const [open, setOpen] = useState(false);
   const openRegister = useCallback(() => setOpen(true), []);
   const value = useMemo(() => ({ openRegister }), [openRegister]);
 
-  useCreateRequest("devices", openRegister);
+  useCreateRequest("devices", answersCreateRequests ? openRegister : ignoreCreateRequest);
 
   return (
     <DevicesRegisterContext.Provider value={value}>

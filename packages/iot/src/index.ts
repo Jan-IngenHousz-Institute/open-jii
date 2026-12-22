@@ -242,7 +242,7 @@ export type {
 export { MiniParDriver } from "./driver/minipar/driver.ts";
 export type { MiniParDriverConfig } from "./driver/minipar/config.ts";
 export { MINIPAR_SERIAL_DEFAULTS, MINIPAR_FRAMING } from "./driver/minipar/config.ts";
-export { MINIPAR_COMMANDS } from "./driver/minipar/commands.ts";
+export { MINIPAR_COMMANDS, MINIPAR_SERIAL_PROTOCOL } from "./driver/minipar/commands.ts";
 export type {
   MiniParMeasurementEnvelope,
   MiniParStreamEvents,
@@ -257,8 +257,32 @@ export {
   createConnectorForFamily,
   canReadSerialOverInfo,
   readSerialOverInfo,
+  readsSerialOnIdentify,
 } from "./core/identify-device.ts";
 
 // ── Logger (public DI contract) ─────────────────────
 export type { Logger } from "./utils/logger/logger.ts";
 export { defaultLogger } from "./utils/logger/logger.ts";
+
+export type {
+  BootloaderEntry,
+  BootloaderExit,
+  FlashChip,
+  FlashFamily,
+  FlashFamilySpec,
+  FlashRange,
+  FlashRegionSpec,
+} from "./flash/flash-families.ts";
+export {
+  FLASH_FAMILIES,
+  FLASH_FAMILY_SPECS,
+  FLASH_SECTOR_BYTES,
+  ROM_BAUD_RATE,
+  isFlashFamily,
+} from "./flash/flash-families.ts";
+export type { FlashImage, FlashRefusal } from "./flash/flash-plan.ts";
+export { FlashPlan, FlashRefusedError } from "./flash/flash-plan.ts";
+export type { BootloaderUnit, FlashBootloader, FlashProgress } from "./flash/flash-bootloader.ts";
+export { Md5 } from "./flash/md5.ts";
+export type { AmbitManifestFile } from "./flash/ambit-manifest.ts";
+export { AMBIT_MANIFEST_ASSET, AmbitManifest, AmbitManifestError } from "./flash/ambit-manifest.ts";

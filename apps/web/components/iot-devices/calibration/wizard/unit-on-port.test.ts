@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { lookupSerial, offersRegister, registerPrefill, unitOnPort } from "./unit-on-port";
+import {
+  lookupSerial,
+  mayBeUncomparableDevice,
+  offersRegister,
+  registerPrefill,
+  unitOnPort,
+} from "./unit-on-port";
 import type { UnitOnPort } from "./unit-on-port";
 
 const AMBIT = {
@@ -15,6 +21,13 @@ const MULTISPEQ = {
   name: "MultispeQ E4:F5",
   serialNumber: "A0:B1:C2:D3:E4:F5",
   deviceType: "multispeq",
+};
+
+const TYPED_MINIPAR = {
+  id: "33333333-3333-4333-8333-333333333333",
+  name: "MiniPAR 07",
+  serialNumber: "MP-07",
+  deviceType: "minipar",
 };
 
 describe("unitOnPort", () => {
@@ -37,6 +50,7 @@ describe("unitOnPort", () => {
     expect(unitOnPort("ff:ff:ff:ff:ff:ff", "ambit", { device: null }, undefined)).toEqual({
       kind: "unregistered",
       serial: "ff:ff:ff:ff:ff:ff",
+      uncomparable: [],
     });
   });
 
@@ -93,6 +107,33 @@ describe("unitOnPort", () => {
       ).toMatchObject({ kind: "registered", device: MULTISPEQ });
     });
   });
+
+  describe("a MiniPAR the lookup did not find", () => {
+    const MAC = "A4:CF:12:6B:3E:01";
+
+    it("carries the MiniPARs registered under a serial that is not a MAC", () => {
+      const byMac = { ...TYPED_MINIPAR, id: "m", serialNumber: "11:22:33:44:55:66" };
+      const typedAmbit = { ...AMBIT, serialNumber: "MP-08" };
+
+      expect(
+        unitOnPort(MAC, "minipar", { device: null }, [TYPED_MINIPAR, byMac, typedAmbit]),
+      ).toEqual({ kind: "unregistered", serial: MAC, uncomparable: [TYPED_MINIPAR] });
+    });
+
+    it("claims nothing before the device list has loaded", () => {
+      expect(unitOnPort(MAC, "minipar", { device: null }, undefined)).toEqual({
+        kind: "unchecked",
+        serial: MAC,
+      });
+    });
+
+    it("says the platform failed to answer once the device list failed", () => {
+      expect(unitOnPort(MAC, "minipar", { device: null }, undefined, true)).toEqual({
+        kind: "failed",
+        serial: MAC,
+      });
+    });
+  });
 });
 
 describe("lookupSerial", () => {
@@ -115,7 +156,10 @@ describe("lookupSerial", () => {
 
 describe("offersRegister", () => {
   const offered: { name: string; unit: UnitOnPort }[] = [
-    { name: "a unit the lookup did not find", unit: { kind: "unregistered", serial: "S" } },
+    {
+      name: "a unit the lookup did not find",
+      unit: { kind: "unregistered", serial: "S", uncomparable: [] },
+    },
     { name: "a unit that named no serial", unit: { kind: "unnamed" } },
     {
       name: "a MultispeQ no device fits",
@@ -142,9 +186,24 @@ describe("offersRegister", () => {
   });
 });
 
+describe("mayBeUncomparableDevice", () => {
+  it("holds for a unit the lookup did not find while a device's serial cannot be compared", () => {
+    expect(
+      mayBeUncomparableDevice({ kind: "unregistered", serial: "S", uncomparable: [TYPED_MINIPAR] }),
+    ).toBe(true);
+  });
+
+  it("holds for no other unit", () => {
+    expect(mayBeUncomparableDevice({ kind: "unregistered", serial: "S", uncomparable: [] })).toBe(
+      false,
+    );
+    expect(mayBeUncomparableDevice({ kind: "unnamed" })).toBe(false);
+  });
+});
+
 describe("registerPrefill", () => {
   it("fills in the serial a unit reported", () => {
-    expect(registerPrefill({ kind: "unregistered", serial: "A4:CF" })).toEqual({
+    expect(registerPrefill({ kind: "unregistered", serial: "A4:CF", uncomparable: [] })).toEqual({
       serialNumber: "A4:CF",
     });
   });

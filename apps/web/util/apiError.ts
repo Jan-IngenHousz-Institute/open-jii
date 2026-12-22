@@ -3,7 +3,7 @@ import z from "zod";
 
 import type { FirmwareRange } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
-import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
+import type { ReasonCode, ReasonCodeDetails, ReasonRefusal } from "@repo/api/shared/errors";
 import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
@@ -87,6 +87,20 @@ function localizeReasonValues(values: Record<string, unknown>, locale: string) {
   );
 }
 
+function reasonSentence(
+  code: string | undefined,
+  details: unknown,
+  t: Translate,
+  locale: string,
+): { code: ReasonCode; text: string } | null {
+  if (code === undefined || !isReasonCode(code)) {
+    return null;
+  }
+
+  const text = describeReason(code, details, t, locale);
+  return text === null ? null : { code, text };
+}
+
 /**
  * A code `REASON_CODES` lists, with values its schema accepts, reads as the sentence at
  * `errors.reason.<CODE>` in the common namespace; every namespace falls back to common, so
@@ -95,20 +109,29 @@ function localizeReasonValues(values: Record<string, unknown>, locale: string) {
 export function describeApiError(error: unknown, t: Translate, locale: string): ApiErrorText {
   const parsed = parseApiError(error);
 
-  if (parsed?.code !== undefined && isReasonCode(parsed.code)) {
-    const values = REASON_CODES[parsed.code].safeParse(parsed.details);
-    if (values.success) {
-      const key: ReasonSentenceKey = `errors.reason.${parsed.code}`;
-      return {
-        kind: "reason",
-        code: parsed.code,
-        text: t(key, localizeReasonValues(sentenceValues(values.data, t), locale)),
-      };
-    }
+  const reason = reasonSentence(parsed?.code, parsed?.details, t, locale);
+  if (reason !== null) {
+    return { kind: "reason", ...reason };
   }
 
   const fallback = error instanceof Error ? error.message : String(error);
   return { kind: "message", text: parsed?.message ?? fallback };
+}
+
+/** The sentence for a reason code, or null when the values are not the ones its schema declares. */
+export function describeReason(
+  code: ReasonCode,
+  details: unknown,
+  t: Translate,
+  locale: string,
+): string | null {
+  const values = REASON_CODES[code].safeParse(details);
+  if (!values.success) {
+    return null;
+  }
+
+  const key: ReasonSentenceKey = `errors.reason.${code}`;
+  return t(key, localizeReasonValues(sentenceValues(values.data, t), locale));
 }
 
 /** `FIRMWARE_OUT_OF_RANGE` is the one code with structured values; its ranges reach the sentence as words. */
@@ -137,4 +160,15 @@ export function firmwareRangeInWords(
     return t("errors.firmwareRange.upTo", { newest });
   }
   return t("errors.firmwareRange.any");
+}
+
+/** A batch row's refusal reads like a thrown one: its reason's sentence, else the server's message. */
+export function describeRowError(
+  error: string,
+  reason: ReasonRefusal | null,
+  t: Translate,
+  locale: string,
+): ApiErrorText {
+  const sentence = reason === null ? null : reasonSentence(reason.code, reason.details, t, locale);
+  return sentence === null ? { kind: "message", text: error } : { kind: "reason", ...sentence };
 }

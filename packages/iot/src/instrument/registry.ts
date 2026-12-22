@@ -36,6 +36,9 @@ export interface BenchIdentification {
 
   /** What the port answered, so a caller can match a declared role's handshake against it. */
   reply: string;
+
+  /** The unit's serial, where its instrument reports one and the unit said. */
+  serial?: string;
 }
 
 export interface BenchUnrecognised {
@@ -69,7 +72,8 @@ export async function identifyBenchInstrument(
       const reply = await instrument.identify();
       if (identityMatches(instrument, reply)) {
         probe.stop();
-        return { kind: "identified", instrument, reply };
+        const serial = await instrument.readSerial?.();
+        return { kind: "identified", instrument, reply, serial };
       }
     } catch {
       // A silent or malformed answer just means "not this one".

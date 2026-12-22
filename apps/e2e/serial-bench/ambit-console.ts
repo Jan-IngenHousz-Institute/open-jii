@@ -226,6 +226,7 @@ export class AmbitConsole implements SimulatedUnit {
             ? -weight * 0.0075 * PAR_OFFSET
             : 0,
       ),
+      mac: truth.mac,
     });
   }
 

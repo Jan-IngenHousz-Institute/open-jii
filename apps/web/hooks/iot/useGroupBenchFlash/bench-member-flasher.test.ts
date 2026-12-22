@@ -1,0 +1,403 @@
+import type { SerialAccess, UnitReply } from "@/hooks/iot/useBenchFlash/web-serial-access";
+import { stubBlobReading } from "@/test/blob-reading";
+import { createFirmwareRelease, createFlashAction } from "@/test/factories";
+import type { SpyCall } from "@/test/msw/mount";
+import { server } from "@/test/msw/server";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { contract } from "@repo/api/contract";
+import type { BootloaderUnit, FlashPlan } from "@repo/iot";
+import { Md5 } from "@repo/iot";
+import type { SerialPort } from "@repo/iot/transport/web";
+
+import { BenchMemberFlasher } from "./bench-member-flasher";
+import type { GroupFlashMember, MemberFlashReport, MemberFlashed } from "./group-bench-flash-run";
+
+const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
+const FLASH_ID = "22222222-2222-4222-8222-222222222222";
+const SERIAL = "94A9901C2B3D";
+
+const unit = vi.hoisted(() => {
+  const state: {
+    mac: string;
+    version?: string;
+    memory: Map<number, Uint8Array>;
+    unplugsAtWrite: boolean;
+    writes: number;
+  } = {
+    mac: "94:a9:90:1c:2b:3d",
+    version: "1.3.0",
+    memory: new Map(),
+    unplugsAtWrite: false,
+    writes: 0,
+  };
+  return state;
+});
+
+/** The ROM bootloader of the unit on the port, keeping the flash it was written. */
+vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
+  EsptoolBootloader: class {
+    connect(): Promise<BootloaderUnit> {
+      return Promise.resolve({ chip: "ESP32-C3", mac: unit.mac });
+    }
+    regionMd5(offset: number, size: number) {
+      const region = new Uint8Array(size).fill(0xff);
+      region.set((unit.memory.get(offset) ?? new Uint8Array()).subarray(0, size));
+      return Promise.resolve(Md5.hex(region));
+    }
+    write(plan: FlashPlan) {
+      unit.writes += 1;
+      if (unit.unplugsAtWrite) {
+        return Promise.reject(new Error("The device has been lost."));
+      }
+      for (const image of plan.images) {
+        unit.memory.set(image.offset, image.data);
+      }
+      unit.version = "1.4.0";
+      return Promise.resolve();
+    }
+    leave() {
+      return Promise.resolve();
+    }
+    close() {
+      return Promise.resolve();
+    }
+  },
+}));
+
+const PARTITION_TABLE = new Uint8Array([0xaa, 0x50, 0x01, 0x02]);
+
+const IMAGES: Record<string, { offset: string; data: Uint8Array<ArrayBuffer> }> = {
+  "bootloader.bin": { offset: "0x0", data: new Uint8Array([0xe9, 0x03, 0x02, 0x1f]) },
+  "partitions.bin": { offset: "0x8000", data: PARTITION_TABLE },
+  "boot_app0.bin": { offset: "0xe000", data: new Uint8Array([0xff, 0xff, 0xff, 0xff]) },
+  "ambit-fw-v1.4.0.bin": { offset: "0x10000", data: new Uint8Array([0xe9, 0x04, 0x02, 0x20]) },
+};
+
+async function sha256(data: Uint8Array<ArrayBuffer>) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function manifest() {
+  const flash = await Promise.all(
+    Object.entries(IMAGES).map(async ([file, { offset, data }]) => ({
+      file,
+      offset,
+      sha256: await sha256(data),
+    })),
+  );
+  return new TextEncoder().encode(JSON.stringify({ version: "1.4.0", flash }));
+}
+
+function octetStream(data: Uint8Array) {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(data);
+      controller.close();
+    },
+  });
+}
+
+async function serveRelease() {
+  const manifestBytes = await manifest();
+
+  return server.mount(contract.iot.downloadIotFirmwareAsset, {
+    headers: {
+      "content-type": "application/octet-stream",
+      "content-disposition": 'attachment; filename="asset"',
+    },
+    body: (call: SpyCall) => {
+      const name = String(call.params.asset);
+      const image = new Map(Object.entries(IMAGES)).get(name)?.data ?? new Uint8Array();
+      return octetStream(name === "manifest.json" ? manifestBytes : image);
+    },
+  });
+}
+
+function serveRecord(startStatus?: number) {
+  const row = createFlashAction({ id: FLASH_ID, deviceId: DEVICE_ID, outcome: "started" });
+  return {
+    start: server.mount(contract.iot.startDeviceFlash, { body: row, status: startStatus }),
+    finish: server.mount(contract.iot.finishDeviceFlash, { body: row }),
+  };
+}
+
+function fakePort(): SerialPort {
+  return {
+    readable: null,
+    writable: null,
+    open: () => Promise.resolve(),
+    close: () => Promise.resolve(),
+    getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }),
+    setSignals: () => Promise.resolve(),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  };
+}
+
+/**
+ * The bench's serial ports: which ones answer, on a clock that moves only when the flasher waits.
+ * Each wait also waits for `held`, when given.
+ */
+function fakeAccess(answers: (port: SerialPort) => boolean, held?: Promise<void>): SerialAccess {
+  let clock = 0;
+
+  return {
+    read: (port) => {
+      const reply: UnitReply = { version: unit.version, printed: "" };
+      return Promise.resolve(answers(port) ? reply : undefined);
+    },
+    grantedPorts: () => Promise.resolve([]),
+    pause: (ms) => {
+      clock += ms;
+      return held ?? Promise.resolve();
+    },
+    now: () => clock,
+  };
+}
+
+function target(port: SerialPort): GroupFlashMember {
+  return {
+    deviceId: DEVICE_ID,
+    serialNumber: SERIAL,
+    family: "ambit",
+    unitId: "unit-1",
+    source: { kind: "serial", port },
+    release: { kind: "picked", release: V140 },
+    reported: "1.3.0",
+  };
+}
+
+/** The flash's end, with where the unit went once the search for it ended. */
+async function settled(flashing: Promise<MemberFlashed>) {
+  const { end, unitReturn } = await flashing;
+  return { end, unitReturn: await unitReturn };
+}
+
+function reporter() {
+  const stages: string[] = [];
+  const needsPerson: boolean[] = [];
+  const report: MemberFlashReport = {
+    onStage: (stage) => stages.push(stage),
+    onNeedsPerson: (needs) => needsPerson.push(needs),
+  };
+  return { report, stages, needsPerson };
+}
+
+const V140 = createFirmwareRelease({ version: "v1.4.0" });
+
+const requestPort = vi.fn();
+let restoreBlobReading: () => void;
+
+beforeAll(() => {
+  restoreBlobReading = stubBlobReading();
+});
+
+afterAll(() => {
+  restoreBlobReading();
+});
+
+beforeEach(() => {
+  unit.mac = "94:a9:90:1c:2b:3d";
+  unit.version = "1.3.0";
+  unit.unplugsAtWrite = false;
+  unit.writes = 0;
+  unit.memory.clear();
+  unit.memory.set(0x8000, PARTITION_TABLE);
+  requestPort.mockReset();
+  vi.stubGlobal("navigator", { ...navigator, serial: { requestPort, getPorts: vi.fn() } });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("BenchMemberFlasher", () => {
+  it("writes the release, records the flash row and hands back the port the unit answered on", async () => {
+    await serveRelease();
+    const record = serveRecord();
+    const port = fakePort();
+    const { report, stages } = reporter();
+
+    const flashed = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, report),
+    );
+
+    expect(flashed).toEqual({
+      end: { kind: "succeeded", version: "1.4.0" },
+      unitReturn: { kind: "port", port },
+    });
+    expect(record.start.params).toMatchObject({ deviceId: DEVICE_ID });
+    expect(record.start.body).toEqual({ tag: "v1.4.0", version: "1.4.0" });
+    expect(record.finish.body).toEqual({ outcome: "succeeded" });
+    expect(stages).toEqual([
+      "downloading",
+      "downloading",
+      "connecting",
+      "writing",
+      "verifying",
+      "restarting",
+    ]);
+    expect(requestPort).not.toHaveBeenCalled();
+  });
+
+  it("refuses a unit swapped since the match, records it failed and finds the unit again", async () => {
+    unit.mac = "94:a9:90:1c:2b:ff";
+    await serveRelease();
+    const record = serveRecord();
+    const port = fakePort();
+
+    const flashed = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, reporter().report),
+    );
+
+    expect(flashed.end).toMatchObject({
+      kind: "failed",
+      step: "check_unit",
+      reason: { code: "UNIT_MISMATCH" },
+    });
+    expect(record.finish.body).toMatchObject({
+      outcome: "failed",
+      failure: { step: "check_unit", code: "UNIT_MISMATCH" },
+    });
+    expect(flashed.unitReturn).toEqual({ kind: "port", port });
+    expect(unit.writes).toBe(0);
+  });
+
+  it("ends a refused flash before it has searched for the unit's port", async () => {
+    unit.mac = "94:a9:90:1c:2b:ff";
+    await serveRelease();
+    serveRecord();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const flashed = await new BenchMemberFlasher(fakeAccess(() => false, held)).flash(
+      target(fakePort()),
+      V140,
+      reporter().report,
+    );
+    let isSearched = false;
+    void flashed.unitReturn.then(() => {
+      isSearched = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(flashed.end).toMatchObject({ kind: "failed", reason: { code: "UNIT_MISMATCH" } });
+    expect(isSearched).toBe(false);
+
+    release();
+
+    expect(await flashed.unitReturn).toEqual({ kind: "lost" });
+  });
+
+  it("records a unit unplugged mid-write as failed at the write, and hands back no port", async () => {
+    unit.unplugsAtWrite = true;
+    await serveRelease();
+    const record = serveRecord();
+
+    const flashed = await settled(
+      new BenchMemberFlasher(fakeAccess(() => false)).flash(
+        target(fakePort()),
+        V140,
+        reporter().report,
+      ),
+    );
+
+    expect(flashed).toEqual({
+      end: {
+        kind: "failed",
+        reason: { code: "FLASH_WRITE_FAILED", values: {} },
+        step: "write",
+        deviceMessage: undefined,
+      },
+      unitReturn: { kind: "lost" },
+    });
+    expect(record.finish.body).toMatchObject({ outcome: "failed", failure: { step: "write" } });
+    expect(requestPort).not.toHaveBeenCalled();
+  });
+
+  it("needs a person when the port does not come back, and finishes on the port they choose", async () => {
+    await serveRelease();
+    const record = serveRecord();
+    const chosen = fakePort();
+    const { report, needsPerson } = reporter();
+    const flasher = new BenchMemberFlasher(fakeAccess((port) => port === chosen));
+    report.onNeedsPerson = (needs) => {
+      needsPerson.push(needs);
+      if (needs) {
+        flasher.offer(chosen);
+      }
+    };
+
+    const flashed = await settled(flasher.flash(target(fakePort()), V140, report));
+
+    expect(needsPerson).toContain(true);
+    expect(flashed).toEqual({
+      end: { kind: "succeeded", version: "1.4.0" },
+      unitReturn: { kind: "port", port: chosen },
+    });
+    expect(record.finish.body).toEqual({ outcome: "succeeded" });
+    expect(requestPort).not.toHaveBeenCalled();
+  });
+
+  it("records no row and leaves the port alone when the release cannot be read", async () => {
+    server.mount(contract.iot.downloadIotFirmwareAsset, { status: 404 });
+    const record = serveRecord();
+    const port = fakePort();
+
+    const flashed = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, reporter().report),
+    );
+
+    expect(flashed).toEqual({
+      end: {
+        kind: "failed",
+        reason: { code: "RELEASE_DOWNLOAD_FAILED", values: { file: "manifest.json" } },
+        step: "download",
+      },
+      unitReturn: { kind: "port", port },
+    });
+    expect(record.start.called).toBe(false);
+  });
+
+  it("writes nothing when the record refuses the start", async () => {
+    await serveRelease();
+    serveRecord(403);
+    const port = fakePort();
+
+    const flashed = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, reporter().report),
+    );
+
+    expect(flashed).toEqual({
+      end: { kind: "failed", reason: { code: "FLASH_NOT_RECORDED", values: {} } },
+      unitReturn: { kind: "port", port },
+    });
+    expect(unit.writes).toBe(0);
+  });
+
+  it("walks a mock unit through the stages without recording anything", async () => {
+    const assets = await serveRelease();
+    const record = serveRecord();
+    const { report, stages } = reporter();
+
+    const flashed = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(
+        { ...target(fakePort()), source: { kind: "mock", index: 1, family: "ambit" } },
+        V140,
+        report,
+      ),
+    );
+
+    expect(flashed).toEqual({
+      end: { kind: "succeeded", version: "v1.4.0" },
+      unitReturn: { kind: "source" },
+    });
+    expect(stages).toEqual(["downloading", "connecting", "writing", "verifying", "restarting"]);
+    expect(assets.called).toBe(false);
+    expect(record.start.called).toBe(false);
+  });
+});

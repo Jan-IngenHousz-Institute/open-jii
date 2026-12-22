@@ -55,12 +55,14 @@ import type {
   CalibrationRunDetail,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { FlashAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type {
   IotDeviceGroupDetail,
   IotDeviceGroupListItem,
   IotDeviceGroupMember,
   IotDeviceGroupMemberHealth,
 } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
+import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { IotDeviceDetail, IotDeviceWithConnectivity } from "@repo/api/domains/iot/iot.schema";
 import type { Macro, MacroDetail, MacroProtocolEntry } from "@repo/api/domains/macro/macro.schema";
 import type { OrganizationJoinRequest } from "@repo/api/domains/organization/join-requests/organization-join-requests.schema";
@@ -1549,6 +1551,49 @@ export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): C
     sittingId: null,
     createdAt: "2026-09-01T10:00:00.000Z",
     updatedAt: "2026-09-01T10:00:05.000Z",
+    ...overrides,
+  };
+}
+
+export function createFlashAction(overrides: Partial<FlashAction> = {}): FlashAction {
+  return {
+    id: crypto.randomUUID(),
+    deviceId: crypto.randomUUID(),
+    kind: "flash",
+    channel: "bench",
+    performedBy: { id: crypto.randomUUID(), name: "Bea Bench" },
+    written: { tag: "v1.4.0", version: "1.4.0" },
+    outcome: "succeeded",
+    failure: null,
+    startedAt: "2026-12-01T10:00:00.000Z",
+    finishedAt: "2026-12-01T10:02:30.000Z",
+    ...overrides,
+  };
+}
+
+export function createFirmwareRelease(overrides: Partial<FirmwareRelease> = {}): FirmwareRelease {
+  const version = overrides.version ?? "v1.4.0";
+  const asset = (name: string) => ({
+    name,
+    sizeBytes: 1024,
+    downloadUrl: `https://github.com/Jan-IngenHousz-Institute/ambit/releases/download/${version}/${name}`,
+  });
+
+  return {
+    version,
+    name: null,
+    publishedAt: "2026-10-06T12:00:00.000Z",
+    prerelease: false,
+    latest: false,
+    notesHtml: null,
+    releaseUrl: `https://github.com/Jan-IngenHousz-Institute/ambit/releases/tag/${version}`,
+    assets: [
+      asset("manifest.json"),
+      asset("bootloader.bin"),
+      asset("partitions.bin"),
+      asset("boot_app0.bin"),
+      asset(`ambit-fw-${version}.bin`),
+    ],
     ...overrides,
   };
 }

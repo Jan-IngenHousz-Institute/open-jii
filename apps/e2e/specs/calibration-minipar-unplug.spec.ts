@@ -4,7 +4,7 @@ import { BenchModel } from "../serial-bench/bench-model.ts";
 import type { MiniParTruth } from "../serial-bench/bench-model.ts";
 import { CalibrationWizardPage } from "../serial-bench/calibration-wizard-page.ts";
 import { MiniParConsole } from "../serial-bench/minipar-console.ts";
-import { MINIPAR_PAR_PROCEDURE } from "../serial-bench/seeded-procedures.ts";
+import { MINIPAR_PAR_PROCEDURE, SEEDED_MINIPAR_MAC } from "../serial-bench/seeded-procedures.ts";
 
 test.skip(process.env.E2E_CALIBRATION !== "1", "Calibration specs run when E2E_CALIBRATION=1");
 test.use({
@@ -22,6 +22,7 @@ const TRUTH: MiniParTruth = {
   channelCoefficients: [
     0.0015, 0.0013, 0.0014, 0.0016, 0.0012, 0.0015, 0.0013, 0.0014, 0.0016, 0.0012,
   ],
+  mac: SEEDED_MINIPAR_MAC,
 };
 
 test("unplugging the MiniPAR in the middle of a run stops it and says why", async ({

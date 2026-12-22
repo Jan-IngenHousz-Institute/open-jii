@@ -26,11 +26,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@repo/ui/components/card";
-import { EmptyState } from "@repo/ui/components/empty-state";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@repo/ui/components/toggle-group";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { familyHoldsCredentials } from "../device-next-action";
 import { DeviceRow } from "../device-row";
 import { GroupCredentialResults } from "./group-credential-results";
 import type { GroupCredentialBatch } from "./group-credential-results";
@@ -46,9 +46,10 @@ const ELIGIBLE_STATUSES: Record<CredentialAction, readonly IotDeviceGroupMember[
   revoke: ["active"],
 };
 
-/** Phones authenticate through the user's session; certificates never apply. */
 function isEligible(member: IotDeviceGroupMember, action: CredentialAction): boolean {
-  return member.deviceType !== "mobile" && ELIGIBLE_STATUSES[action].includes(member.status);
+  return (
+    familyHoldsCredentials(member.deviceType) && ELIGIBLE_STATUSES[action].includes(member.status)
+  );
 }
 
 export function GroupCredentialsContent() {
@@ -75,10 +76,12 @@ export function GroupCredentialsContent() {
   const isPending =
     issueCredentials.isPending || rotateCredentials.isPending || revokeCredentials.isPending;
 
-  // Manage-gated like the device credentials route: the tab strip hides the
-  // tab, this covers direct visits.
+  // Gated like the device credentials route: the tab strip hides the tab, this
+  // covers direct visits.
   const overviewPath = `/${locale}/platform/devices/groups/${groupId}`;
-  const hasNoSurface = !!group && !group.capabilities.canManage;
+  const holdsAnyCredentials = members.some((member) => familyHoldsCredentials(member.deviceType));
+  const hasNoSurface =
+    !!group && (!group.capabilities.canManage || (!!membersData && !holdsAnyCredentials));
 
   useEffect(() => {
     // `replace`, not `push`: this route is not somewhere to come back to.
@@ -193,6 +196,9 @@ export function GroupCredentialsContent() {
     if (member.deviceType === "mobile") {
       return t("iot.groups.credentials.mobileIneligible");
     }
+    if (!familyHoldsCredentials(member.deviceType)) {
+      return t("iot.groups.credentials.familyIneligible");
+    }
     if (member.status === "retired") {
       return t("iot.groups.credentials.retiredIneligible");
     }
@@ -304,11 +310,7 @@ export function GroupCredentialsContent() {
               <CardDescription>{t("iot.groups.credentials.devicesDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {members.length === 0 ? (
-                <EmptyState size="inline" description={t("iot.groups.noMembers")} />
-              ) : (
-                <ul className="divide-y rounded-lg border">{members.map(renderMemberRow)}</ul>
-              )}
+              <ul className="divide-y rounded-lg border">{members.map(renderMemberRow)}</ul>
 
               <div className="flex items-center justify-end gap-4">
                 {isOverCap && (

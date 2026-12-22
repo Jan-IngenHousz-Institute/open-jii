@@ -5,6 +5,8 @@ export interface MiniParTruth {
   intercept: number;
   /** The per-channel weights that turn the unit's basic counts into par_raw. */
   channelCoefficients: readonly number[];
+  /** The eFuse MAC the unit reports as its serial, `AA:BB:CC:DD:EE:FF`. */
+  mac: string;
 }
 
 /** The largest count the spectral chip's 16-bit channels hold. */

@@ -1,4 +1,5 @@
-// Follows the MiniPAR firmware at 7bc7716, Firmware/src/app/commands.cpp, with its line loop in Firmware/src/main.cpp.
+// Follows the MiniPAR firmware at 7bc7716, Firmware/src/app/commands.cpp, with its line loop in Firmware/src/main.cpp
+// and the frame footer in Firmware/include/app/device_config.h.
 import type { SpectralSensor } from "./bench-model.ts";
 import type { ReplySegment, SimulatedUnit } from "./serial-bench.ts";
 
@@ -9,6 +10,7 @@ const MODEL = "AS7341";
 const STORED_CHANNELS = 18;
 const NAME_MAX_CHARS = 19;
 const DEFAULT_NAME = "NoName";
+const FRAME_FOOTER = "7A1E3AA1";
 
 /** The AS7341 as the firmware initialises it: ATIME 100, ASTEP 999, gain register 2 (2x). */
 const ATIME = 100;
@@ -111,10 +113,33 @@ interface ConsoleCommand {
   run: (cmd: string) => string | ReplySegment[];
 }
 
-/** A MiniPAR's serial console in LINE mode, reading its light through a sensor on the bench. */
+/** One entry of a JSON protocol's command list. */
+interface ProtocolEntry {
+  label: string;
+  repeats: number;
+}
+
+/** ArduinoJson's `obj["key"].as<JsonArray>()`: the array, or nothing. */
+function arrayOf(value: unknown): unknown[] | undefined {
+  return Array.isArray(value) ? value : undefined;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * A MiniPAR's serial console, reading its light through a sensor on the bench. LINE mode answers
+ * the console commands; JSON mode answers `hello`, inside the envelope the firmware frames every
+ * JSON reply with.
+ */
 export class MiniParConsole implements SimulatedUnit {
   private rx = "";
   private mode: "unknown" | "line" | "json" = "unknown";
+  private braceDepth = 0;
+  private bracketDepth = 0;
+  private inString = false;
+  private prev = "";
   private slope: number;
   private intercept: number;
   private name: string;
@@ -232,8 +257,12 @@ export class MiniParConsole implements SimulatedUnit {
       }
 
       if (this.mode === "json") {
-        this.reset();
-        throw new Error("The simulated MiniPAR does not answer the JSON protocol yet");
+        if (this.trackJson(c)) {
+          const json = this.rx.trim();
+          this.reset();
+          output.push(...this.handleJson(json));
+        }
+        continue;
       }
 
       if (this.mode === "line" && c === "\n") {
@@ -251,6 +280,85 @@ export class MiniParConsole implements SimulatedUnit {
   private reset(): void {
     this.rx = "";
     this.mode = "unknown";
+    this.braceDepth = 0;
+    this.bracketDepth = 0;
+    this.inString = false;
+    this.prev = "";
+  }
+
+  /** The firmware's brace and bracket count: true once the outermost one closes. */
+  private trackJson(c: string): boolean {
+    if (c === '"' && this.prev !== "\\") {
+      this.inString = !this.inString;
+    }
+    if (!this.inString) {
+      if (c === "{") this.braceDepth++;
+      else if (c === "}") this.braceDepth--;
+      else if (c === "[") this.bracketDepth++;
+      else if (c === "]") this.bracketDepth--;
+    }
+    this.prev = c;
+    return !this.inString && this.braceDepth === 0 && this.bracketDepth === 0;
+  }
+
+  /**
+   * handleJsonProtocol(): the header naming the unit by its eFuse MAC, each listed command's
+   * JSON reply joined by commas, then the footer. A list with no command still prints the frame,
+   * then main.cpp's dispatch error.
+   */
+  private handleJson(json: string): ReplySegment[] {
+    let doc: unknown;
+    try {
+      doc = JSON.parse(json);
+    } catch {
+      return this.notSimulated(json);
+    }
+
+    const entries = this.protocolEntries(doc);
+    const replies = entries.flatMap(({ label, repeats }) =>
+      Array.from({ length: repeats }, () => this.handleJsonCommand(label)),
+    );
+    const frame = `${this.jsonHeader()}${replies.join(",")}]}]}${FRAME_FOOTER}\n`;
+    const dispatchFailed = entries.length === 0 ? '{"error":"json_dispatch_failed"}\r\n' : "";
+
+    return [{ afterMs: 0, text: `${frame}${dispatchFailed}` }];
+  }
+
+  /** The command list the firmware runs: every `set` of an array, else the array itself, else an object's first array. */
+  private protocolEntries(doc: unknown): ProtocolEntry[] {
+    if (Array.isArray(doc)) {
+      const sets = doc.flatMap((entry) => (isObject(entry) ? (arrayOf(entry.set) ?? []) : []));
+      const fromSets = this.labelled(sets);
+      return fromSets.length > 0 ? fromSets : this.labelled(doc);
+    }
+    if (isObject(doc)) {
+      const list = Object.values(doc)
+        .map(arrayOf)
+        .find((value) => value !== undefined);
+      return this.labelled(list ?? []);
+    }
+    return [];
+  }
+
+  private labelled(list: unknown[]): ProtocolEntry[] {
+    return list.flatMap((entry) => {
+      if (!isObject(entry) || typeof entry.label !== "string") return [];
+      const repeats = typeof entry.protocol_repeats === "number" ? entry.protocol_repeats : 1;
+      return [{ label: entry.label, repeats: repeats === 0 ? 1 : repeats }];
+    });
+  }
+
+  /** serial_string_init(): the eFuse MAC printed `%02X:%02X:%02X:%02X:%02X:%02X`. */
+  private jsonHeader(): string {
+    const mac = this.sensor.truth.mac.toUpperCase();
+    return `{"device_name":"${PRODUCT}","device_version":"${VERSION}","device_id":"${mac}","device_battery":"NaN","device_firmware":${FIRMWARE},"sample":[{"protocol_id":"NaN","set":[`;
+  }
+
+  private handleJsonCommand(label: string): string {
+    if (label === "hello") {
+      return `{"device":"${PRODUCT}","version":"${VERSION}"}`;
+    }
+    throw new Error(`The simulated MiniPAR does not answer "${label}" in the JSON protocol yet`);
   }
 
   private handle(cmd: string): ReplySegment[] {

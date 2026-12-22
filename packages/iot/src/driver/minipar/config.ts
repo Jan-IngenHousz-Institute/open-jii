@@ -19,6 +19,8 @@ export const MINIPAR_FRAMING = {
   DEFAULT_TIMEOUT: 10_000,
   /** JSON protocol timeout; no estimator exists for MiniPAR protocols yet. */
   PROTOCOL_TIMEOUT: 60_000,
+  /** The serial read's JSON `hello` measures nothing, so it answers as fast as the LINE `hello`. */
+  SERIAL_TIMEOUT: 3_000,
 } as const;
 
 export interface MiniParDriverConfig {
@@ -26,4 +28,6 @@ export interface MiniParDriverConfig {
   timeoutMs?: number;
   /** JSON protocol reply timeout in ms (default 60000). */
   protocolTimeoutMs?: number;
+  /** Serial read reply timeout in ms (default 3000). */
+  serialTimeoutMs?: number;
 }

@@ -1,11 +1,18 @@
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-export const useAddIotDeviceGroupMembers = () => {
+export interface UseAddIotDeviceGroupMembersOptions {
+  errorToast?: boolean;
+}
+
+export const useAddIotDeviceGroupMembers = ({
+  errorToast = true,
+}: UseAddIotDeviceGroupMembersOptions = {}) => {
   const queryClient = useQueryClient();
 
   return useMutation(
     orpc.iot.addIotDeviceGroupMembers.mutationOptions({
+      meta: { errorToast },
       // Membership touches the roster, the group's member count, and the list.
       onSettled: async () => {
         await queryClient.invalidateQueries({

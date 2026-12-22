@@ -94,6 +94,24 @@ describe("GroupCredentialResults", () => {
     expect(downloads).toEqual(["Field-trial-credentials.zip"]);
   });
 
+  it("says why a member was refused, in the sentence written for its reason code", () => {
+    renderResults({
+      action: "issue",
+      rows: [
+        {
+          deviceId: DEVICE_ID,
+          thingName: "minipar_A4-CF",
+          credentials: null,
+          error: "A MiniPAR never connects to the broker",
+          reason: { code: "FAMILY_NEVER_CONNECTS", details: { productName: "MiniPAR" } },
+        },
+      ],
+    });
+
+    expect(screen.getByText("errors.reason.FAMILY_NEVER_CONNECTS:MiniPAR")).toBeInTheDocument();
+    expect(screen.queryByText("A MiniPAR never connects to the broker")).not.toBeInTheDocument();
+  });
+
   it("reports revocations without offering any download", () => {
     renderResults({
       action: "revoke",

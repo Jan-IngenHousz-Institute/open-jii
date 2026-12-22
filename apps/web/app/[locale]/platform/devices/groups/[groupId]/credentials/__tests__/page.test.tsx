@@ -1,4 +1,4 @@
-import { createDeviceGroupDetail } from "@/test/factories";
+import { createDeviceGroupDetail, createDeviceGroupMember } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen } from "@/test/test-utils";
 import { useParams } from "next/navigation";
@@ -32,11 +32,13 @@ describe("DeviceGroupCredentialsPage", () => {
     server.mount(contract.iot.getIotDeviceGroup, {
       body: createDeviceGroupDetail({ id: GROUP_ID }),
     });
-    server.mount(contract.iot.listIotDeviceGroupMembers, { body: [] });
+    server.mount(contract.iot.listIotDeviceGroupMembers, {
+      body: [createDeviceGroupMember({ name: "Gateway", status: "registered" })],
+    });
 
     render(<DeviceGroupCredentialsPage />);
 
     expect(await screen.findByText("iot.groups.credentials.title")).toBeInTheDocument();
-    expect(screen.getByText("iot.groups.noMembers")).toBeInTheDocument();
+    expect(screen.getByText("Gateway")).toBeInTheDocument();
   });
 });

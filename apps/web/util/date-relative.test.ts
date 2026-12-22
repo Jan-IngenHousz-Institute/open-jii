@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   daysUntil,
   formatDateTime,
+  formatDateTimeWithYear,
   formatRelativeTime,
   formatShortDate,
   formatTimestamp,
@@ -40,6 +41,18 @@ describe("formatDateTime", () => {
 
   it("renders month names in the viewer's locale", () => {
     expect(formatDateTime("2026-07-01T09:30:00.000Z", "de-DE")).toContain("Juli");
+  });
+});
+
+describe("formatDateTimeWithYear", () => {
+  it("carries the year as well as the day, the month and the time of day", () => {
+    expect(formatDateTimeWithYear("2026-07-01T12:00:00.000Z", "en-US")).toMatch(
+      /Jul \d{1,2}, 2026, \d{2}:\d{2}/,
+    );
+  });
+
+  it("renders month names in the viewer's locale", () => {
+    expect(formatDateTimeWithYear("2026-07-01T12:00:00.000Z", "de-DE")).toContain("Juli");
   });
 });
 

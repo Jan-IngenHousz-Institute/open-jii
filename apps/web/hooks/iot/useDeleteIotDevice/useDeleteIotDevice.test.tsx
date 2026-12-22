@@ -2,9 +2,12 @@ import { orpc } from "@/lib/orpc";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act } from "@/test/test-utils";
 import { QueryClient } from "@tanstack/react-query";
+import { renderHook as renderHookWithoutProviders } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
+import { QueryProvider } from "~/providers/QueryProvider";
 
 import { contract } from "@repo/api/contract";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { useDeleteIotDevice } from "./useDeleteIotDevice";
 
@@ -60,5 +63,16 @@ describe("useDeleteIotDevice", () => {
     await waitFor(() => {
       expect(result.current.isError).toBe(true);
     });
+  });
+
+  it("leaves a refusal to the device header instead of the app-wide toast", async () => {
+    server.mount(contract.iot.deleteIotDevice, { status: 409 });
+
+    const { result } = renderHookWithoutProviders(() => useDeleteIotDevice(), {
+      wrapper: QueryProvider,
+    });
+
+    await expect(result.current.mutateAsync({ deviceId: "dev-9" })).rejects.toBeDefined();
+    expect(toast).not.toHaveBeenCalled();
   });
 });

@@ -4,13 +4,21 @@ import { describe, expect, it, vi } from "vitest";
 
 import { DeviceGroupDetailTabs } from "./device-group-detail-tabs";
 
-function renderTabs(caps: { canShare?: boolean; canLeave?: boolean; canManage?: boolean } = {}) {
+function renderTabs(
+  caps: {
+    canShare?: boolean;
+    canLeave?: boolean;
+    canManage?: boolean;
+    holdsCredentials?: boolean;
+  } = {},
+) {
   render(
     <DeviceGroupDetailTabs
       groupId="g-1"
       canShare={caps.canShare ?? true}
       canLeave={caps.canLeave ?? false}
       canManage={caps.canManage ?? true}
+      holdsCredentials={caps.holdsCredentials ?? true}
     >
       <p>tab body</p>
     </DeviceGroupDetailTabs>,
@@ -32,6 +40,35 @@ describe("DeviceGroupDetailTabs", () => {
 
     expect(screen.queryByText("iot.devices.detailTabs.credentials")).not.toBeInTheDocument();
     expect(screen.queryByText("iot.devices.detailTabs.collaborators")).not.toBeInTheDocument();
+    expect(screen.getByText("iot.devices.detailTabs.monitoring")).toBeInTheDocument();
+  });
+
+  it("puts Bench right after Onboarding", () => {
+    renderTabs();
+
+    const labels = screen.getAllByRole("tab").map((tab) => tab.textContent);
+    expect(labels.indexOf("iot.devices.detailTabs.bench")).toBe(
+      labels.indexOf("iot.devices.detailTabs.onboarding") + 1,
+    );
+  });
+
+  it("shows Bench to someone who manages the group whatever its families", () => {
+    renderTabs({ holdsCredentials: false });
+
+    expect(screen.getByText("iot.devices.detailTabs.bench")).toBeInTheDocument();
+  });
+
+  it("hides Bench from someone who cannot manage the group", () => {
+    renderTabs({ canManage: false });
+
+    expect(screen.queryByText("iot.devices.detailTabs.bench")).not.toBeInTheDocument();
+  });
+
+  it("hides credentials and onboarding when no member's family holds credentials", () => {
+    renderTabs({ holdsCredentials: false });
+
+    expect(screen.queryByText("iot.devices.detailTabs.credentials")).not.toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.detailTabs.onboarding")).not.toBeInTheDocument();
     expect(screen.getByText("iot.devices.detailTabs.monitoring")).toBeInTheDocument();
   });
 

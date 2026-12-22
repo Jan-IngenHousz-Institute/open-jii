@@ -1,5 +1,5 @@
 {
-  "id": "1d0207be-f487-4a8e-a81e-7c81fbdf8608",
+  "id": "36e720d9-3f5e-498c-9111-229e71fc85b1",
   "prevId": "85f2add1-4c53-459b-8af9-1108e51af9f4",
   "version": "7",
   "dialect": "postgresql",
@@ -832,12 +832,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sitting_id": {
-          "name": "sitting_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -986,6 +980,149 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.device_actions": {
+      "name": "device_actions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "device_id": {
+          "name": "device_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "device_action_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "device_action_channel",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "performed_by": {
+          "name": "performed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "written": {
+          "name": "written",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "device_action_outcome",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'started'"
+        },
+        "failure": {
+          "name": "failure",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "(now() AT TIME ZONE 'UTC')"
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "device_actions_device_id_kind_started_at_idx": {
+          "name": "device_actions_device_id_kind_started_at_idx",
+          "columns": [
+            {
+              "expression": "device_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "device_actions_device_id_iot_devices_id_fk": {
+          "name": "device_actions_device_id_iot_devices_id_fk",
+          "tableFrom": "device_actions",
+          "tableTo": "iot_devices",
+          "columnsFrom": [
+            "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "device_actions_performed_by_users_id_fk": {
+          "name": "device_actions_performed_by_users_id_fk",
+          "tableFrom": "device_actions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "performed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "device_actions_failure_check": {
+          "name": "device_actions_failure_check",
+          "value": "(\"device_actions\".\"outcome\" = 'failed') = (\"device_actions\".\"failure\" IS NOT NULL)"
+        },
+        "device_actions_finished_at_check": {
+          "name": "device_actions_finished_at_check",
+          "value": "(\"device_actions\".\"outcome\" = 'started') = (\"device_actions\".\"finished_at\" IS NULL)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.device_calibration_writes": {
@@ -7889,6 +8026,33 @@
         "correlation-matrix",
         "alluvial",
         "trace"
+      ]
+    },
+    "public.device_action_channel": {
+      "name": "device_action_channel",
+      "schema": "public",
+      "values": [
+        "bench",
+        "air"
+      ]
+    },
+    "public.device_action_kind": {
+      "name": "device_action_kind",
+      "schema": "public",
+      "values": [
+        "flash",
+        "credentials",
+        "configuration",
+        "check"
+      ]
+    },
+    "public.device_action_outcome": {
+      "name": "device_action_outcome",
+      "schema": "public",
+      "values": [
+        "started",
+        "succeeded",
+        "failed"
       ]
     },
     "public.device_status": {
