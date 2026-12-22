@@ -94,6 +94,7 @@ export class ExperimentDataExportsRepository {
   async listForTable(
     experimentId: string,
     tableName: string,
+    options: { anonymizedOnly?: boolean } = {},
   ): Promise<Result<ExperimentExportDto[]>> {
     return tryCatch(async () => {
       const rows = await this.database
@@ -103,6 +104,7 @@ export class ExperimentDataExportsRepository {
           and(
             eq(experimentExports.experimentId, experimentId),
             eq(experimentExports.tableName, tableName),
+            options.anonymizedOnly ? eq(experimentExports.anonymizeContributors, true) : undefined,
           ),
         )
         .orderBy(desc(experimentExports.createdAt))
