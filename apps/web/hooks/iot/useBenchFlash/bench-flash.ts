@@ -25,6 +25,7 @@ export const BENCH_FLASH_STEPS = [
   "restart",
   "check_identity",
   "record",
+  "issue",
 ] as const;
 
 export type BenchFlashStep = (typeof BENCH_FLASH_STEPS)[number];

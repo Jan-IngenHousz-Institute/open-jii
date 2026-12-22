@@ -2,28 +2,31 @@
 
 import type { GroupFlashRows } from "@/hooks/iot/useGroupBenchFlash/useGroupBenchFlash";
 
-import type { FlashAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import type { DeviceAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 import { useTranslation } from "@repo/i18n";
 
+import type { GroupBenchAction } from "./group-bench-action-card";
 import { GroupBenchFlashLatestRow } from "./group-bench-flash-latest-row";
 import { GroupBenchFlashResultRow } from "./group-bench-flash-result-row";
 
 interface GroupBenchFlashResultsProps {
   members: IotDeviceGroupMember[];
   rows: GroupFlashRows;
-  latestByMember: ReadonlyMap<string, FlashAction>;
+  runAction: GroupBenchAction;
+  latestByMember: ReadonlyMap<string, DeviceAction>;
   labelByDeviceId: ReadonlyMap<string, string>;
   onChooseAgain: () => void;
 }
 
 /**
  * One row per member in this visit's run, each with its own outcome. Without a run, as after a
- * reload, each member's latest flash from the device action record.
+ * reload, each member's latest flash or credentials write from the device action record.
  */
 export function GroupBenchFlashResults({
   members,
   rows,
+  runAction,
   latestByMember,
   labelByDeviceId,
   onChooseAgain,
@@ -45,6 +48,7 @@ export function GroupBenchFlashResults({
           key={member.deviceId}
           label={labelOf(member)}
           row={row}
+          isCredentials={runAction === "credentials"}
           onChooseAgain={onChooseAgain}
         />
       )
@@ -52,10 +56,10 @@ export function GroupBenchFlashResults({
   }
 
   function renderLatestRow(member: IotDeviceGroupMember) {
-    const flash = latestByMember.get(member.deviceId);
+    const action = latestByMember.get(member.deviceId);
     return (
-      flash !== undefined && (
-        <GroupBenchFlashLatestRow key={member.deviceId} label={labelOf(member)} flash={flash} />
+      action !== undefined && (
+        <GroupBenchFlashLatestRow key={member.deviceId} label={labelOf(member)} action={action} />
       )
     );
   }

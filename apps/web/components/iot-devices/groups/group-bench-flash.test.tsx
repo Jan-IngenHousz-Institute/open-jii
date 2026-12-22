@@ -72,7 +72,11 @@ const flasher = vi.hoisted(() => {
 
 vi.mock("@/hooks/iot/useGroupBenchFlash/bench-member-flasher", () => ({
   BenchMemberFlasher: class {
-    flash(member: { deviceId: string }, release: { version: string }, report: MemberFlashReport) {
+    flash(
+      member: { deviceId: string },
+      { release }: { release: { version: string } },
+      report: MemberFlashReport,
+    ) {
       events.push(`flash ${member.deviceId} ${release.version}`);
       const script = flasher.scripts.get(member.deviceId);
       if (script === undefined) throw new Error(`no script for ${member.deviceId}`);

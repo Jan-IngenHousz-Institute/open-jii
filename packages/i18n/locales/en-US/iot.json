@@ -519,7 +519,8 @@
             "verify": "read-back",
             "restart": "restart",
             "check_identity": "identity check",
-            "record": "recording"
+            "record": "recording",
+            "issue": "credentials issue"
           },
           "deviceMessage": "From the device",
           "outcome": {
@@ -996,7 +997,8 @@
             "twoStageUpdater": "A MultispeQ waits for its firmware's two-stage updater, so it is not flashed here.",
             "noFirmware": "JII publishes no firmware for this device.",
             "notSwitchedOn": "Flashing a {{productName}} at the bench is not switched on yet.",
-            "readingAccess": "Checking your access to this device"
+            "readingAccess": "Checking your access to this device",
+            "onlyAmbyte": "Only an Ambyte takes credentials over the cable."
           },
           "start_one": "Flash {{count}} device",
           "start_other": "Flash {{count}} devices",
@@ -1015,6 +1017,25 @@
             "runs": "Runs {{version}}",
             "lastFlash": "Last flash of {{version}}, {{when}}"
           }
+        },
+        "credentials": {
+          "action": "Credentials",
+          "hint": "Issues each Ambyte's credentials for the picked experiment and writes them with the site's Wi-Fi network over its cable, with the picked release or alone over the release it runs.",
+          "settingsTitle": "Experiment and site",
+          "settingsDescription": "Asked once and written to every Ambyte in the run. Nothing here is stored, and it is gone when the run ends.",
+          "releasesDescription": "Pick the release each family's devices get with their credentials, or keep the release each unit runs.",
+          "keepRunning": "Keep the release each unit runs",
+          "devicesDescription": "Each member matched to a unit on this computer, and whether Credentials reaches it.",
+          "reaches": "Credentials reach it",
+          "notWritten": "Not written",
+          "boundElsewhere_one": "Also bound to {{count}} other experiment. Its unit will send only to the picked experiment.",
+          "boundElsewhere_other": "Also bound to {{count}} other experiments. Its unit will send only to the picked experiment.",
+          "start_one": "Write credentials to {{count}} device",
+          "start_other": "Write credentials to {{count}} devices",
+          "rotateConfirm_one": "{{count}} of these Ambytes already holds a certificate. It gets a new one, and the one it holds stops working at once, before its unit has the new credentials.",
+          "rotateConfirm_other": "{{count}} of these Ambytes already hold a certificate. Each gets a new one, and the one it holds stops working at once, before its unit has the new credentials.",
+          "notOnUnitNext": "Its credentials are not on the unit yet. Its next credentials write issues new ones and replaces its certificate.",
+          "lastWrite": "Last credentials write, {{when}}"
         }
       }
     },

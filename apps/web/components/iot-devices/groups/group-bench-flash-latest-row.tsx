@@ -5,32 +5,32 @@ import { FirmwareFlashOutcomeBadge } from "@/components/iot-devices/firmware/fir
 import { useLocale } from "@/hooks/useLocale";
 import { formatDateTimeWithYear } from "@/util/date";
 
-import type { FlashAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import type { DeviceAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import { useTranslation } from "@repo/i18n";
 
 interface GroupBenchFlashLatestRowProps {
   label: string;
-  flash: FlashAction;
+  action: DeviceAction;
 }
 
-/** A member's latest flash in the device action record, as its Firmware tab lists it. */
-export function GroupBenchFlashLatestRow({ label, flash }: GroupBenchFlashLatestRowProps) {
+/** A member's latest flash or credentials write in the device action record. */
+export function GroupBenchFlashLatestRow({ label, action }: GroupBenchFlashLatestRowProps) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
+  const when = formatDateTimeWithYear(action.startedAt, locale);
+  const summary =
+    action.kind === "flash"
+      ? t("iot.groups.bench.flash.row.lastFlash", { version: action.written.version, when })
+      : t("iot.groups.bench.credentials.lastWrite", { when });
 
   return (
     <li className="space-y-1.5 py-2">
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
-        <FirmwareFlashOutcomeBadge outcome={flash.outcome} />
+        <FirmwareFlashOutcomeBadge outcome={action.outcome} />
       </div>
-      <p className="text-muted-foreground text-xs">
-        {t("iot.groups.bench.flash.row.lastFlash", {
-          version: flash.written.version,
-          when: formatDateTimeWithYear(flash.startedAt, locale),
-        })}
-      </p>
-      {flash.failure !== null && <FirmwareFlashFailure failure={flash.failure} />}
+      <p className="text-muted-foreground text-xs">{summary}</p>
+      {action.failure !== null && <FirmwareFlashFailure failure={action.failure} />}
     </li>
   );
 }

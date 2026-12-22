@@ -221,7 +221,7 @@ describe("BenchMemberFlasher", () => {
     const { report, stages } = reporter();
 
     const flashed = await settled(
-      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, report),
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), { release: V140 }, report),
     );
 
     expect(flashed).toEqual({
@@ -249,7 +249,11 @@ describe("BenchMemberFlasher", () => {
     const port = fakePort();
 
     const flashed = await settled(
-      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, reporter().report),
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(
+        target(port),
+        { release: V140 },
+        reporter().report,
+      ),
     );
 
     expect(flashed.end).toMatchObject({
@@ -276,7 +280,7 @@ describe("BenchMemberFlasher", () => {
 
     const flashed = await new BenchMemberFlasher(fakeAccess(() => false, held)).flash(
       target(fakePort()),
-      V140,
+      { release: V140 },
       reporter().report,
     );
     let isSearched = false;
@@ -301,7 +305,7 @@ describe("BenchMemberFlasher", () => {
     const flashed = await settled(
       new BenchMemberFlasher(fakeAccess(() => false)).flash(
         target(fakePort()),
-        V140,
+        { release: V140 },
         reporter().report,
       ),
     );
@@ -332,7 +336,7 @@ describe("BenchMemberFlasher", () => {
       }
     };
 
-    const flashed = await settled(flasher.flash(target(fakePort()), V140, report));
+    const flashed = await settled(flasher.flash(target(fakePort()), { release: V140 }, report));
 
     expect(needsPerson).toContain(true);
     expect(flashed).toEqual({
@@ -349,13 +353,17 @@ describe("BenchMemberFlasher", () => {
     const port = fakePort();
 
     const flashed = await settled(
-      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, reporter().report),
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(
+        target(port),
+        { release: V140 },
+        reporter().report,
+      ),
     );
 
     expect(flashed).toEqual({
       end: {
         kind: "failed",
-        reason: { code: "RELEASE_DOWNLOAD_FAILED", values: { file: "manifest.json" } },
+        reason: { code: "RELEASE_UNREADABLE", values: {} },
         step: "download",
       },
       unitReturn: { kind: "port", port },
@@ -369,7 +377,11 @@ describe("BenchMemberFlasher", () => {
     const port = fakePort();
 
     const flashed = await settled(
-      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, reporter().report),
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(
+        target(port),
+        { release: V140 },
+        reporter().report,
+      ),
     );
 
     expect(flashed).toEqual({
@@ -387,7 +399,7 @@ describe("BenchMemberFlasher", () => {
     const flashed = await settled(
       new BenchMemberFlasher(fakeAccess(() => true)).flash(
         { ...target(fakePort()), source: { kind: "mock", index: 1, family: "ambit" } },
-        V140,
+        { release: V140 },
         report,
       ),
     );

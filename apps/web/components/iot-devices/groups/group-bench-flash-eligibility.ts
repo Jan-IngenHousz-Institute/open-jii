@@ -5,11 +5,12 @@ import type { ResourceCapabilities } from "@repo/api/domains/authorization/capab
 import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 
-/** Why Flash does not reach a member that is on this computer. */
+/** Why Flash, or Credentials, does not reach a member that is on this computer. */
 export type FlashIneligibility =
   | "twoStageUpdater"
   | "noFirmware"
   | "notSwitchedOn"
+  | "onlyAmbyte"
   | "readingAccess"
   | "mayNotFlash";
 
@@ -43,4 +44,19 @@ export function flashEligibility(
   }
 
   return { kind: "eligible", family: deviceType };
+}
+
+/**
+ * Whether Credentials applies to a member: an Ambyte only, whose settings image goes on with a
+ * bench flash, so it needs what a flash needs.
+ */
+export function credentialsEligibility(
+  deviceType: SensorFamily,
+  capabilities: Pick<ResourceCapabilities, "canManage"> | undefined,
+): FlashEligibility {
+  if (deviceType !== "ambyte") {
+    return { kind: "ineligible", reason: "onlyAmbyte" };
+  }
+
+  return flashEligibility(deviceType, capabilities);
 }

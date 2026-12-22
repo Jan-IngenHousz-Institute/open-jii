@@ -90,10 +90,13 @@ function fakeFlasher(scripts: Record<string, Script>, events: string[]) {
   let mostAtOnce = 0;
 
   const flasher: MemberFlasher = {
-    async flash(target, release, report) {
+    async flash(target, write, report) {
       flashing += 1;
       mostAtOnce = Math.max(mostAtOnce, flashing);
-      events.push(`flash ${target.deviceId} ${release.version}`);
+      const { release } = write;
+      events.push(
+        `flash ${target.deviceId} ${"keeps" in release ? release.keeps : release.version}`,
+      );
 
       const script = new Map(Object.entries(scripts)).get(target.deviceId);
       if (script === undefined) throw new Error(`no script for ${target.deviceId}`);
@@ -134,6 +137,7 @@ function runOver(members: GroupFlashMember[], scripts: Record<string, Script>) {
   const { flasher, mostAtOnce } = fakeFlasher(scripts, events);
 
   const run = new GroupBenchFlashRun({
+    action: { kind: "flash" },
     members,
     flasher,
     bench: fakeBench(events, gone),

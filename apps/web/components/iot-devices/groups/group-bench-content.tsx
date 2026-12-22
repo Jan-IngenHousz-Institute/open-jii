@@ -26,6 +26,8 @@ import {
 } from "@repo/ui/components/card";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
+import type { GroupBenchAction } from "./group-bench-action-card";
+import { GroupBenchCredentials } from "./group-bench-credentials";
 import { GroupBenchFlash } from "./group-bench-flash";
 import { GroupBenchMemberRow } from "./group-bench-member-row";
 import { belongsToRoster, benchRoster } from "./group-bench-roster";
@@ -54,6 +56,7 @@ export function GroupBenchContent() {
   // The member each MultispeQ's four bytes were confirmed as, by unit id.
   const [confirmed, setConfirmed] = useState<ReadonlyMap<string, string>>(new Map());
   const [unopenedCount, setUnopenedCount] = useState(0);
+  const [action, setAction] = useState<GroupBenchAction>("flash");
 
   // Gated like the credentials route: the tab strip hides the tab, this covers direct visits.
   const overviewPath = `/${locale}/platform/devices/groups/${groupId}`;
@@ -254,12 +257,23 @@ export function GroupBenchContent() {
         </div>
       </div>
 
-      <GroupBenchFlash
-        members={members}
-        unitByMember={roster.unitByMember}
-        bench={bench}
-        flash={flash}
-      />
+      {action === "flash" ? (
+        <GroupBenchFlash
+          members={members}
+          unitByMember={roster.unitByMember}
+          bench={bench}
+          flash={flash}
+          onActionChange={setAction}
+        />
+      ) : (
+        <GroupBenchCredentials
+          members={members}
+          unitByMember={roster.unitByMember}
+          bench={bench}
+          flash={flash}
+          onActionChange={setAction}
+        />
+      )}
     </div>
   );
 }
