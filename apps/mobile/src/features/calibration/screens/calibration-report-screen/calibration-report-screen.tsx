@@ -60,7 +60,10 @@ export function CalibrationReportScreen() {
   return (
     <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
       <Card className="gap-2">
-        <CalibrationReportFact label={t("report.calibration")} value={definitionName ?? ""} />
+        <CalibrationReportFact
+          label={t("report.calibration")}
+          value={definitionName ?? t("report.unknown")}
+        />
         <CalibrationReportFact label={t("report.version")} value={version} />
         <CalibrationReportFact
           label={t("report.firmware")}
