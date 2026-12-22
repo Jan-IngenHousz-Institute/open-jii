@@ -173,6 +173,9 @@ export const REASON_CODES = {
   THING_NAME_MISMATCH: zThingNameMismatchDetails,
   THING_NAME_UNREADABLE: zNoDetails,
   CREDENTIALS_WRITE_ALREADY_FINISHED: zNoDetails,
+  SETTINGS_IMAGE_NOT_BUILT: zNoDetails,
+  RELEASE_UNREADABLE: zNoDetails,
+  RECORD_REFUSED: zNoDetails,
 } satisfies Record<string, z.ZodObject>;
 
 export const zReasonCode = z.object(REASON_CODES).keyof();

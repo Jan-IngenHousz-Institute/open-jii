@@ -117,7 +117,12 @@ export const zFinishDeviceFlashBody = zDeviceFlashPathParam
 
 /** A write of a settings image the page already holds, so the row is started without issuing. */
 export const zStartDeviceCredentialsWriteBody = zIotDevicePathParam.extend({
-  experimentId: z.string().guid(),
+  retriedWriteId: z
+    .string()
+    .guid()
+    .describe(
+      "An earlier write of the same image, whose thing name, experiment and certificate the row copies",
+    ),
 });
 
 export const zDeviceCredentialsWritePathParam = zIotDevicePathParam.extend({

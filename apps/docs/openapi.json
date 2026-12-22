@@ -35548,7 +35548,10 @@
                                 "DEVICE_RETIRED",
                                 "THING_NAME_MISMATCH",
                                 "THING_NAME_UNREADABLE",
-                                "CREDENTIALS_WRITE_ALREADY_FINISHED"
+                                "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                "SETTINGS_IMAGE_NOT_BUILT",
+                                "RELEASE_UNREADABLE",
+                                "RECORD_REFUSED"
                               ]
                             },
                             "values": {
@@ -35721,7 +35724,10 @@
                           "DEVICE_RETIRED",
                           "THING_NAME_MISMATCH",
                           "THING_NAME_UNREADABLE",
-                          "CREDENTIALS_WRITE_ALREADY_FINISHED"
+                          "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                          "SETTINGS_IMAGE_NOT_BUILT",
+                          "RELEASE_UNREADABLE",
+                          "RECORD_REFUSED"
                         ]
                       },
                       "values": {
@@ -35845,7 +35851,10 @@
                                 "DEVICE_RETIRED",
                                 "THING_NAME_MISMATCH",
                                 "THING_NAME_UNREADABLE",
-                                "CREDENTIALS_WRITE_ALREADY_FINISHED"
+                                "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                "SETTINGS_IMAGE_NOT_BUILT",
+                                "RELEASE_UNREADABLE",
+                                "RECORD_REFUSED"
                               ]
                             },
                             "values": {
@@ -35959,14 +35968,15 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "experimentId": {
+                  "retriedWriteId": {
                     "type": "string",
                     "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                    "description": "An earlier write of the same image, whose thing name, experiment and certificate the row copies"
                   }
                 },
                 "required": [
-                  "experimentId"
+                  "retriedWriteId"
                 ]
               }
             }
@@ -36066,7 +36076,10 @@
                                 "DEVICE_RETIRED",
                                 "THING_NAME_MISMATCH",
                                 "THING_NAME_UNREADABLE",
-                                "CREDENTIALS_WRITE_ALREADY_FINISHED"
+                                "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                "SETTINGS_IMAGE_NOT_BUILT",
+                                "RELEASE_UNREADABLE",
+                                "RECORD_REFUSED"
                               ]
                             },
                             "values": {
@@ -36244,7 +36257,10 @@
                           "DEVICE_RETIRED",
                           "THING_NAME_MISMATCH",
                           "THING_NAME_UNREADABLE",
-                          "CREDENTIALS_WRITE_ALREADY_FINISHED"
+                          "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                          "SETTINGS_IMAGE_NOT_BUILT",
+                          "RELEASE_UNREADABLE",
+                          "RECORD_REFUSED"
                         ]
                       },
                       "values": {
@@ -36368,7 +36384,10 @@
                                 "DEVICE_RETIRED",
                                 "THING_NAME_MISMATCH",
                                 "THING_NAME_UNREADABLE",
-                                "CREDENTIALS_WRITE_ALREADY_FINISHED"
+                                "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                "SETTINGS_IMAGE_NOT_BUILT",
+                                "RELEASE_UNREADABLE",
+                                "RECORD_REFUSED"
                               ]
                             },
                             "values": {
@@ -36620,7 +36639,10 @@
                                           "DEVICE_RETIRED",
                                           "THING_NAME_MISMATCH",
                                           "THING_NAME_UNREADABLE",
-                                          "CREDENTIALS_WRITE_ALREADY_FINISHED"
+                                          "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                          "SETTINGS_IMAGE_NOT_BUILT",
+                                          "RELEASE_UNREADABLE",
+                                          "RECORD_REFUSED"
                                         ]
                                       },
                                       "values": {
@@ -36794,7 +36816,10 @@
                                           "DEVICE_RETIRED",
                                           "THING_NAME_MISMATCH",
                                           "THING_NAME_UNREADABLE",
-                                          "CREDENTIALS_WRITE_ALREADY_FINISHED"
+                                          "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                          "SETTINGS_IMAGE_NOT_BUILT",
+                                          "RELEASE_UNREADABLE",
+                                          "RECORD_REFUSED"
                                         ]
                                       },
                                       "values": {

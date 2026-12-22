@@ -67,6 +67,9 @@ describe("REASON_CODES", () => {
       "THING_NAME_MISMATCH",
       "THING_NAME_UNREADABLE",
       "CREDENTIALS_WRITE_ALREADY_FINISHED",
+      "SETTINGS_IMAGE_NOT_BUILT",
+      "RELEASE_UNREADABLE",
+      "RECORD_REFUSED",
     ]);
     expect(REASON_CODES.UNIT_MISMATCH).toBe(zUnitMismatchDetails);
     expect(REASON_CODES.NO_FIRMWARE_FOR_FAMILY).toBe(zNoFirmwareForFamilyDetails);
@@ -122,6 +125,9 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.THING_NAME_MISMATCH).toBe(zThingNameMismatchDetails);
     expect(REASON_CODES.THING_NAME_UNREADABLE).toBe(zNoDetails);
     expect(REASON_CODES.CREDENTIALS_WRITE_ALREADY_FINISHED).toBe(zNoDetails);
+    expect(REASON_CODES.SETTINGS_IMAGE_NOT_BUILT).toBe(zNoDetails);
+    expect(REASON_CODES.RELEASE_UNREADABLE).toBe(zNoDetails);
+    expect(REASON_CODES.RECORD_REFUSED).toBe(zNoDetails);
   });
 
   it("lists the onboarding refusals with their values schemas", () => {
