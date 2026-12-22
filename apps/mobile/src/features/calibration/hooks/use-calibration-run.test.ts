@@ -17,7 +17,13 @@ import type {
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
-import type { CalibrationWriteResults, IDeviceDriver } from "@repo/iot";
+import type {
+  AmbitDeviceState,
+  CalibrationWriteResults,
+  CommandResult,
+  IDeviceDriver,
+} from "@repo/iot";
+import { AMBIT_COMMANDS, AmbitDriver } from "@repo/iot";
 
 import type { CaptureOutcome } from "./use-calibration-capture";
 import { useCalibrationRun } from "./use-calibration-run";
@@ -159,6 +165,17 @@ const WITH_CHECK: CalibrationDefinitionVersion = {
     ],
   },
 };
+
+function isReadbackListener(
+  options: unknown,
+): options is { onSharedReadback: (command: string, result: CommandResult<unknown>) => void } {
+  return (
+    typeof options === "object" &&
+    options !== null &&
+    "onSharedReadback" in options &&
+    typeof options.onSharedReadback === "function"
+  );
+}
 
 const VERIFIED = { verified: true, exchanges: [] };
 const NOT_VERIFIED = { verified: false, error: "read back 0.9", exchanges: [] };
@@ -331,6 +348,7 @@ describe("useCalibrationRun", () => {
       expect.anything(),
       "minipar",
       CALIBRATION.blocks,
+      expect.objectContaining({ onSharedReadback: expect.any(Function) }),
     );
     expect(mocks.reportWrite).toHaveBeenCalledWith({
       calibrationId: CALIBRATION.id,
@@ -431,6 +449,41 @@ describe("useCalibrationRun", () => {
     expect(mocks.reportWrite).toHaveBeenCalledTimes(1);
     expect(mocks.verify).not.toHaveBeenCalled();
     expect(sessionNow().end).toEqual({ kind: "cancelled" });
+  });
+
+  it("records an Ambit's stored configuration before the run and from the write's own restart after it", async () => {
+    const ambit = new AmbitDriver();
+    const before: AmbitDeviceState = {
+      family: "ambit",
+      coefficients: { spec: 1.1 },
+      isComplete: true,
+    };
+    const afterWrite: AmbitDeviceState = {
+      family: "ambit",
+      coefficients: { spec: 1.2 },
+      isComplete: true,
+    };
+    const readState = vi
+      .spyOn(ambit, "readDeviceState")
+      .mockResolvedValueOnce(before)
+      .mockResolvedValueOnce(afterWrite);
+    mocks.writeBlocks.mockImplementation((...args: unknown[]) => {
+      const options = args[3];
+      if (isReadbackListener(options)) {
+        options.onSharedReadback(AMBIT_COMMANDS.REBOOT, { success: true, data: "boot dump" });
+      }
+      return Promise.resolve({ par: VERIFIED });
+    });
+    const view = renderRun(targetWith({ executor: executorOf(ambit), family: "ambit" }));
+    await approvedSession(view);
+
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.createRun).toHaveBeenCalledWith(expect.objectContaining({ preInfo: before }));
+    expect(readState).toHaveBeenLastCalledWith("boot dump");
+    expect(mocks.reportWrite).toHaveBeenCalledWith(
+      expect.objectContaining({ postInfo: afterWrite }),
+    );
   });
 
   it("ends as disconnected when the sensor goes away during the write", async () => {

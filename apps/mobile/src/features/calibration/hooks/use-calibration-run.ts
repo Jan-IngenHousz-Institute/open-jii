@@ -21,8 +21,13 @@ import type {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
-import type { CalibrationWriteResults, DeviceIdentity, IDeviceDriver } from "@repo/iot";
-import { writeCalibrationBlocks } from "@repo/iot";
+import type {
+  CalibrationWriteResults,
+  CommandResult,
+  DeviceIdentity,
+  IDeviceDriver,
+} from "@repo/iot";
+import { AMBIT_COMMANDS, AmbitDriver, writeCalibrationBlocks } from "@repo/iot";
 
 import { useCalibrationCapture } from "./use-calibration-capture";
 import type { CaptureOutcome } from "./use-calibration-capture";
@@ -55,11 +60,25 @@ async function isStillConnected(device: Device): Promise<boolean> {
   return connected.some((candidate) => candidate.id === device.id);
 }
 
-/** A unit that does not answer leaves the state after the write out, rather than failing it. */
+/**
+ * A unit that does not answer leaves the state after the write out, rather than failing it. An
+ * Ambit's state comes from the restart the write's readback already spent; one that failed is not
+ * tried again, and only a write that reached no readback restarts the unit for it.
+ */
 async function readPostWriteInfo(
   driver: IDeviceDriver,
+  readbackRestart: CommandResult<unknown> | undefined,
 ): Promise<Record<string, unknown> | undefined> {
   try {
+    if (driver instanceof AmbitDriver) {
+      if (readbackRestart === undefined) {
+        return { ...(await driver.readDeviceState()) };
+      }
+      if (!readbackRestart.success || typeof readbackRestart.data !== "string") {
+        return undefined;
+      }
+      return { ...(await driver.readDeviceState(readbackRestart.data)) };
+    }
     const identity = await driver.getDeviceIdentity?.();
     return identity === undefined ? undefined : { ...identity.raw };
   } catch {
@@ -98,9 +117,22 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
   const parsedFirmware = zReportedFirmwareVersion.safeParse(identity?.firmwareVersion);
   const firmwareVersion = parsedFirmware.success ? parsedFirmware.data : undefined;
 
+  /** An Ambit's stored configuration, as the web bench records it; any other unit's hello. */
+  async function readPreRunInfo(): Promise<Record<string, unknown>> {
+    try {
+      const driver = await executor?.calibrationDriver();
+      if (driver instanceof AmbitDriver) {
+        return { ...(await driver.readDeviceState()) };
+      }
+    } catch {
+      // A unit that does not answer is recorded with what it said when it connected.
+    }
+    return { ...identity?.raw };
+  }
+
   async function start() {
     session.start();
-    const preInfo = { ...identity?.raw };
+    const preInfo = await readPreRunInfo();
     const outcome = await capture.capture();
     if (outcome.kind !== "captured") {
       session.captureEnded(outcome);
@@ -209,9 +241,14 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
 
     let driver: IDeviceDriver;
     let results: CalibrationWriteResults;
+    let readbackRestart: CommandResult<unknown> | undefined;
     try {
       driver = await executor.calibrationDriver();
-      results = await writeCalibrationBlocks(driver, family, calibration.blocks);
+      results = await writeCalibrationBlocks(driver, family, calibration.blocks, {
+        onSharedReadback: (command, result) => {
+          if (command === AMBIT_COMMANDS.REBOOT) readbackRestart = result;
+        },
+      });
     } catch (error) {
       if (await isStillConnected(device)) {
         session.captureEnded({ kind: "failed", message: messageOf(error) });
@@ -222,7 +259,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     }
 
     // Read before the check starts: a check is operator-paced and the phone may not outlive it.
-    const postInfo = await readPostWriteInfo(driver);
+    const postInfo = await readPostWriteInfo(driver, readbackRestart);
     const refusal = await report(calibration, writeId, {
       results,
       postInfo,
