@@ -15,6 +15,14 @@ const localNotes = new Map([
   ],
   ["EMAIL_SERVER", "No local SMTP service listens on this address."],
   ["MAILCHIMP_API_KEY", "Mailchimp keys are all-or-none; leave all unset locally."],
+  [
+    "AWS_IMAGES_BUCKET_NAME",
+    "Uploaded images go to a local container; start it with pnpm --filter backend images:up.",
+  ],
+  [
+    "IMAGES_SELF_CHECK_ENABLED",
+    'The image store check at start is off unless this is exactly "true".',
+  ],
   ["AWS_LAMBDA_FUNCTION_NAME", "Leave unset outside Lambda."],
   ["SERVING_STORE_URL", "No local serving store; experiment data reads from the warehouse."],
 ]);

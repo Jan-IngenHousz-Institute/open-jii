@@ -1,20 +1,33 @@
-import { S3Client, GetObjectCommand, NoSuchKey, PutObjectCommand } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  NoSuchKey,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Injectable } from "@nestjs/common";
 
 import { ErrorCodes } from "../../../../utils/error-codes";
+import { getErrorMessage } from "../../../../utils/error-message";
 import { AppError, Result, tryCatch } from "../../../../utils/fp-utils";
 import { AwsConfigService } from "../config/config.service";
-import type { IotUploadUrl, SignedDownloadUrl } from "./s3.types";
+import type { IotUploadUrl, PutImageRequest, SignedDownloadUrl } from "./s3.types";
 
 const PRESIGNED_URL_EXPIRY_SECONDS = 900; // 15 minutes
 
 // Long enough for a download manager to start every part of a large export in turn.
 const EXPORT_DOWNLOAD_EXPIRY_SECONDS = 3600;
 
+// The most keys S3 takes in one DeleteObjects request.
+const DELETE_BATCH_SIZE = 1000;
+
 @Injectable()
 export class AwsS3Service {
   private readonly s3Client: S3Client;
+  private localImagesClient: S3Client | undefined;
 
   constructor(private readonly awsConfig: AwsConfigService) {
     this.s3Client = new S3Client({ region: this.awsConfig.region });
@@ -98,6 +111,106 @@ export class AwsS3Service {
       },
       (error) => this.toAppError(error, ErrorCodes.AWS_S3_READ_FAILED),
     );
+  }
+
+  async putImage(request: PutImageRequest): Promise<Result<void>> {
+    return tryCatch(
+      async () => {
+        await this.imagesClient().send(
+          new PutObjectCommand({
+            Bucket: this.awsConfig.imagesConfig.bucketName,
+            Key: request.key,
+            Body: request.body,
+            ContentType: request.contentType,
+            CacheControl: request.cacheControl,
+          }),
+        );
+      },
+      (error) => this.toImageError(error, "write", ErrorCodes.AWS_S3_WRITE_FAILED),
+    );
+  }
+
+  /** Succeeds for an object that is already gone, as S3 does. */
+  async deleteImage(key: string): Promise<Result<void>> {
+    return tryCatch(
+      async () => {
+        await this.imagesClient().send(
+          new DeleteObjectCommand({ Bucket: this.awsConfig.imagesConfig.bucketName, Key: key }),
+        );
+      },
+      (error) => this.toImageError(error, "delete", ErrorCodes.AWS_S3_DELETE_FAILED),
+    );
+  }
+
+  async listImages(prefix: string): Promise<Result<string[]>> {
+    return tryCatch(
+      async () => {
+        const keys: string[] = [];
+        let continuationToken: string | undefined;
+
+        do {
+          const response = await this.imagesClient().send(
+            new ListObjectsV2Command({
+              Bucket: this.awsConfig.imagesConfig.bucketName,
+              Prefix: prefix,
+              ContinuationToken: continuationToken,
+            }),
+          );
+          keys.push(...(response.Contents ?? []).flatMap(({ Key }) => Key ?? []));
+          continuationToken = response.NextContinuationToken;
+        } while (continuationToken !== undefined);
+
+        return keys;
+      },
+      (error) => this.toImageError(error, "list", ErrorCodes.AWS_S3_LIST_FAILED),
+    );
+  }
+
+  /** A failure can leave some of the images deleted. */
+  async deleteImages(keys: string[]): Promise<Result<void>> {
+    return tryCatch(
+      async () => {
+        for (let start = 0; start < keys.length; start += DELETE_BATCH_SIZE) {
+          const batch = keys.slice(start, start + DELETE_BATCH_SIZE);
+          const { Errors: refused = [] } = await this.imagesClient().send(
+            new DeleteObjectsCommand({
+              Bucket: this.awsConfig.imagesConfig.bucketName,
+              Delete: { Objects: batch.map((key) => ({ Key: key })), Quiet: true },
+            }),
+          );
+          // S3 answers 200 even when it refuses some of the keys.
+          if (refused.length > 0) {
+            throw new Error(`${refused.length} of ${batch.length} refused, ${refused[0].Code}`);
+          }
+        }
+      },
+      (error) => this.toImageError(error, "delete", ErrorCodes.AWS_S3_DELETE_FAILED),
+    );
+  }
+
+  /** A local stand-in gets placeholder credentials: a real access key must never reach it. */
+  private imagesClient(): S3Client {
+    const { endpoint } = this.awsConfig.imagesConfig;
+    if (!endpoint) {
+      return this.s3Client;
+    }
+
+    this.localImagesClient ??= new S3Client({
+      region: this.awsConfig.region,
+      endpoint,
+      forcePathStyle: true,
+      maxAttempts: 1,
+      credentials: { accessKeyId: "local", secretAccessKey: "local" },
+    });
+    return this.localImagesClient;
+  }
+
+  private toImageError(
+    error: unknown,
+    action: "write" | "delete" | "list",
+    code: ErrorCodes,
+  ): AppError {
+    return AppError.internal(`Image ${action} failed: ${getErrorMessage(error)}`, code);
   }
 
   private toAppError(error: unknown, code: ErrorCodes): AppError {

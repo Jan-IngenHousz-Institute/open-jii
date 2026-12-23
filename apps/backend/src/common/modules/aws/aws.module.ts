@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 
 import { AwsAdapter } from "./aws.adapter";
+import { AwsCloudFrontService } from "./services/cloudfront/cloudfront.service";
 import { AwsCloudWatchService } from "./services/cloudwatch/cloudwatch.service";
 import { CognitoService } from "./services/cognito/cognito.service";
 import { AwsConfigService } from "./services/config/config.service";
@@ -21,6 +22,7 @@ import { AwsS3Service } from "./services/s3/s3.service";
     AwsLambdaService,
     AwsS3Service,
     AwsCloudWatchService,
+    AwsCloudFrontService,
     AwsRdsService,
     AwsAdapter,
   ],

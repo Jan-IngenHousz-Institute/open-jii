@@ -35,6 +35,11 @@ output "docs_domain" {
   value       = "docs.${local.base_domain}"
 }
 
+output "images_domain" {
+  description = "Uploaded images domain name for environment"
+  value       = "images.${local.base_domain}"
+}
+
 output "status_domain" {
   description = "Public status page domain name for environment"
   value       = "status.${local.base_domain}"

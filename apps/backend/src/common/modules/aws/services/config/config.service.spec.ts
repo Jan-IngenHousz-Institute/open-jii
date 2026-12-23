@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { ConfigType } from "@nestjs/config";
 
@@ -119,6 +120,117 @@ describe("AwsConfigService", () => {
       );
 
       getOrThrowSpy.mockRestore();
+    });
+  });
+
+  describe("images", () => {
+    const BUCKET = "test-images";
+    const BASE = "https://images.test.org";
+
+    function configWith(images: Record<string, string | boolean> | undefined): AwsConfigService {
+      const aws = testApp.module.get(ConfigService).get<ConfigType<typeof awsConfig>>("aws");
+      if (!aws) {
+        throw new Error("The aws configuration namespace is not loaded");
+      }
+      return new AwsConfigService(new ConfigService({ aws: { ...aws, images } }));
+    }
+
+    function warnings() {
+      const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      return () => warn.mock.calls.map(([line]) => (line as { msg: string }).msg);
+    }
+
+    it("holds every setting, and the public address without its trailing slash", () => {
+      const messages = warnings();
+
+      const { imagesConfig } = configWith({
+        bucketName: BUCKET,
+        baseUrl: `${BASE}/`,
+        cloudfrontDistributionId: "E123",
+        selfCheckEnabled: true,
+      });
+
+      expect(imagesConfig).toEqual({
+        bucketName: BUCKET,
+        baseUrl: BASE,
+        cloudfrontDistributionId: "E123",
+        endpoint: "",
+        selfCheckEnabled: true,
+      });
+      expect(messages()).toEqual([]);
+    });
+
+    it.each([
+      ["absent", undefined],
+      ["blank", { bucketName: "", baseUrl: " " }],
+    ])("boots with the settings %s, and says once that the store is off", (_, images) => {
+      const messages = warnings();
+
+      const { imagesConfig } = configWith(images);
+
+      expect(imagesConfig).toEqual({
+        bucketName: "",
+        baseUrl: "",
+        cloudfrontDistributionId: "",
+        endpoint: "",
+        selfCheckEnabled: false,
+      });
+      expect(messages()).toEqual([expect.stringContaining("The image store is off")]);
+    });
+
+    it.each([
+      ["IMAGES_BASE_URL is missing", { bucketName: BUCKET }],
+      ["AWS_IMAGES_BUCKET_NAME is missing", { baseUrl: BASE }],
+    ])("refuses half a configuration: %s", (message, images) => {
+      vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
+      expect(() => configWith(images)).toThrow(message);
+    });
+
+    it("refuses a public address that is not http", () => {
+      vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+
+      expect(() => configWith({ bucketName: BUCKET, baseUrl: "data:text/html,x" })).toThrow(
+        "AWS configuration validation failed",
+      );
+    });
+
+    it("warns at start when images go to a local endpoint", () => {
+      const messages = warnings();
+
+      configWith({
+        bucketName: BUCKET,
+        baseUrl: BASE,
+        endpoint: "http://localhost:9005",
+      });
+
+      expect(messages()).toEqual(["Uploaded images go to a local endpoint"]);
+    });
+
+    describe("without a CDN distribution to clear on a delete", () => {
+      const store = { bucketName: BUCKET, baseUrl: BASE };
+
+      it("warns once, and names the setting", () => {
+        const messages = warnings();
+
+        configWith(store);
+
+        expect(messages()).toEqual([
+          expect.stringMatching(/not cleared from the CDN.*AWS_IMAGES_CLOUDFRONT_DISTRIBUTION_ID/),
+        ]);
+      });
+
+      it.each([
+        ["the images go to a local endpoint", { ...store, endpoint: "http://localhost:9005" }],
+        ["the store is off", { bucketName: "", baseUrl: "" }],
+        ["the distribution is set", { ...store, cloudfrontDistributionId: "E123" }],
+      ])("does not warn when %s", (_, images) => {
+        const messages = warnings();
+
+        configWith(images);
+
+        expect(messages()).not.toContainEqual(expect.stringContaining("not cleared from the CDN"));
+      });
     });
   });
 });
