@@ -1,4 +1,4 @@
-import { createExperiment, createExportRecord } from "@/test/factories";
+import { createExperiment, createExperimentAccess, createExportRecord } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,6 +41,13 @@ function mountExportHandlers(initiateOverrides?: {
   });
   server.mount(contract.experiments.listExports, { body: { exports: [] } });
   return spy;
+}
+
+function mountAccess({ canManage }: { canManage: boolean }) {
+  const access = createExperimentAccess({ isAdmin: canManage });
+  server.mount(contract.experiments.getExperimentAccess, {
+    body: { ...access, capabilities: { ...access.capabilities, canManage } },
+  });
 }
 
 describe("DataExportModal", () => {
@@ -150,6 +157,7 @@ describe("DataExportModal", () => {
     server.mount(contract.experiments.getExperiment, {
       body: createExperiment({ anonymizeContributors: false }),
     });
+    mountAccess({ canManage: true });
 
     render(<DataExportModal {...defaultProps} />);
     const user = userEvent.setup();
@@ -170,6 +178,75 @@ describe("DataExportModal", () => {
       format: "csv",
       anonymizeContributors: true,
     });
+  });
+
+  it("locks the checkbox for a reader of an experiment that anonymizes, and says why", async () => {
+    const initiateSpy = mountExportHandlers();
+    server.mount(contract.experiments.getExperiment, {
+      body: createExperiment({ anonymizeContributors: true }),
+    });
+    mountAccess({ canManage: false });
+
+    render(<DataExportModal {...defaultProps} />);
+    const user = userEvent.setup();
+
+    expect(
+      await screen.findByText("experimentData.exportModal.anonymityRequired"),
+    ).toBeInTheDocument();
+    const checkbox = screen.getByRole("checkbox", {
+      name: /exportModal\.anonymizeContributors/,
+    });
+    expect(checkbox).toBeChecked();
+    expect(checkbox).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Create CSV Export" }));
+
+    await waitFor(() => expect(initiateSpy.callCount).toBe(1));
+    expect(initiateSpy.body).toEqual({ tableName: "raw_data", format: "csv" });
+  });
+
+  it("lets a manager export contributor names when the experiment anonymizes", async () => {
+    const initiateSpy = mountExportHandlers();
+    server.mount(contract.experiments.getExperiment, {
+      body: createExperiment({ anonymizeContributors: true }),
+    });
+    mountAccess({ canManage: true });
+
+    render(<DataExportModal {...defaultProps} />);
+    const user = userEvent.setup();
+
+    const checkbox = await screen.findByRole("checkbox", {
+      name: /exportModal\.anonymizeContributors/,
+    });
+    await waitFor(() => expect(checkbox).not.toBeDisabled());
+    expect(checkbox).toBeChecked();
+    expect(screen.queryByText("experimentData.exportModal.anonymityRequired")).toBeNull();
+    await user.click(checkbox);
+    await user.click(screen.getByRole("button", { name: "Create CSV Export" }));
+
+    await waitFor(() => expect(initiateSpy.callCount).toBe(1));
+    expect(initiateSpy.body).toEqual({
+      tableName: "raw_data",
+      format: "csv",
+      anonymizeContributors: false,
+    });
+  });
+
+  it("lets a reader choose anonymity when the experiment does not anonymize", async () => {
+    mountExportHandlers();
+    server.mount(contract.experiments.getExperiment, {
+      body: createExperiment({ anonymizeContributors: false }),
+    });
+    mountAccess({ canManage: false });
+
+    render(<DataExportModal {...defaultProps} />);
+
+    const checkbox = await screen.findByRole("checkbox", {
+      name: /exportModal\.anonymizeContributors/,
+    });
+    await waitFor(() => expect(checkbox).not.toBeDisabled());
+    expect(checkbox).not.toBeChecked();
+    expect(screen.queryByText("experimentData.exportModal.anonymityRequired")).toBeNull();
   });
 
   it("resets creationStatus when modal closes and reopens", async () => {

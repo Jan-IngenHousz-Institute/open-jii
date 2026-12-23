@@ -11,6 +11,7 @@ import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort } from "../../../core/ports/aws.port";
 import { ExperimentDataExportsRepository } from "../../../core/repositories/experiment-data-exports.repository";
 import { ExperimentRepository } from "../../../core/repositories/experiment.repository";
+import { ExportAnonymityPolicy } from "../../services/export-anonymity-policy.service";
 
 /**
  * Signs one short-lived link per part of a completed export, so the browser downloads the
@@ -23,6 +24,7 @@ export class GetExportDownloadLinksUseCase {
   constructor(
     private readonly experimentRepository: ExperimentRepository,
     private readonly exportsRepository: ExperimentDataExportsRepository,
+    private readonly anonymityPolicy: ExportAnonymityPolicy,
     @Inject(AWS_PORT)
     private readonly awsPort: AwsPort,
   ) {}
@@ -30,6 +32,7 @@ export class GetExportDownloadLinksUseCase {
   async execute(
     experimentId: string,
     exportId: string,
+    userId: string,
   ): Promise<Result<ExperimentExportDownloadLinksResponse>> {
     // The experiment name is what makes the download recognisable on disk
     const experimentResult = await this.experimentRepository.findOne(experimentId);
@@ -54,8 +57,14 @@ export class GetExportDownloadLinksUseCase {
       return failure(exportResult.error);
     }
 
+    // An export the caller may not see answers exactly as a missing one does, so the
+    // response does not confirm that a named export exists.
     const record = exportResult.value;
-    if (!record) {
+    const restricted =
+      record !== null &&
+      !record.anonymizeContributors &&
+      (await this.anonymityPolicy.isRequiredFor(experiment, userId));
+    if (!record || restricted) {
       return failure(AppError.notFound("Export not found"));
     }
     const hasExpired =

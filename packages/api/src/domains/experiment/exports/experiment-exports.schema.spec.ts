@@ -23,6 +23,7 @@ const completedRecord = {
   experimentId: uuidB,
   tableName: "raw_data",
   format: "parquet",
+  anonymizeContributors: false,
   status: "completed",
   rowCount: 2_500_000,
   totalBytes: 2_000_000_000,

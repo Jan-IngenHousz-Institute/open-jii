@@ -119,6 +119,51 @@ describe("InitiateExportUseCase", () => {
     expect(trigger.mock.calls.map(([input]) => input.anonymizeContributors)).toEqual([true, false]);
   });
 
+  it("anonymizes a reader's export when the experiment requires it, whatever the request asks", async () => {
+    const { experiment } = await testApp.createExperiment({
+      name: "Anonymised for readers",
+      userId: testUserId,
+      visibility: "public",
+      anonymizeContributors: true,
+    });
+    const readerId = await testApp.createTestUser({});
+    const trigger = vi
+      .spyOn(databricksPort, "triggerDataExportJob")
+      .mockResolvedValue(success({ run_id: 1, number_in_job: 1 }));
+
+    const result = await useCase.execute(experiment.id, readerId, {
+      tableName: "raw_data",
+      format: "csv",
+      anonymizeContributors: false,
+    });
+
+    assertSuccess(result);
+    expect(result.value.anonymizeContributors).toBe(true);
+    expect(trigger).toHaveBeenCalledWith(expect.objectContaining({ anonymizeContributors: true }));
+  });
+
+  it("lets a reader choose anonymity when the experiment does not require it", async () => {
+    const { experiment } = await testApp.createExperiment({
+      name: "Open",
+      userId: testUserId,
+      visibility: "public",
+      anonymizeContributors: false,
+    });
+    const readerId = await testApp.createTestUser({});
+    vi.spyOn(databricksPort, "triggerDataExportJob").mockResolvedValue(
+      success({ run_id: 1, number_in_job: 1 }),
+    );
+
+    const result = await useCase.execute(experiment.id, readerId, {
+      tableName: "raw_data",
+      format: "csv",
+      anonymizeContributors: true,
+    });
+
+    assertSuccess(result);
+    expect(result.value.anonymizeContributors).toBe(true);
+  });
+
   it("returns not found when the experiment does not exist", async () => {
     const result = await useCase.execute(faker.string.uuid(), testUserId, {
       tableName: "raw_data",

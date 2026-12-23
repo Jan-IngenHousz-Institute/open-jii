@@ -162,6 +162,18 @@ describe("ExportListStep", () => {
     expect(screen.getByText("experimentData.exportModal.expiresOn")).toBeInTheDocument();
   });
 
+  it("says whether each export is anonymized", async () => {
+    mountExports([
+      createExportRecord({ exportId: "anonymized", anonymizeContributors: true }),
+      createExportRecord({ exportId: "named", anonymizeContributors: false }),
+    ]);
+
+    render(<ExportListStep {...defaultProps} />);
+
+    expect(await screen.findByText("experimentData.exportModal.anonymized")).toBeInTheDocument();
+    expect(screen.getByText("experimentData.exportModal.contributorNames")).toBeInTheDocument();
+  });
+
   it("keeps Create Export outside the scrolling list so it stays in view", async () => {
     mountExports([completedExport]);
 
