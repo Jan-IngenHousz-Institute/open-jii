@@ -29,7 +29,7 @@ export default function MqttApiPage() {
   const { info, servers, channels, components } = loadSpec();
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8">
+    <div className="px-(--public-gutter) mx-auto w-full max-w-5xl py-8">
       <AsyncApiDocsApiHeader info={info} servers={servers} />
       <AsyncApiDocsServers servers={servers} />
       <AsyncApiDocsSecurity securitySchemes={components?.securitySchemes} />

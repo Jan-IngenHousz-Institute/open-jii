@@ -6,6 +6,171 @@
 
 @source "../node_modules/fumadocs-ui/dist/**/*.js";
 @source "../node_modules/fumadocs-openapi/dist/**/*.js";
+@source "../../../packages/ui/src/components/public-site";
+@source "../../../packages/ui/src/components/button.tsx";
+@source "../../../packages/ui/src/components/theme.tsx";
+
+:root,
+.dark {
+  --color-fd-info: var(--primary);
+  --color-fd-warning: var(--status-stale-foreground);
+}
+
+/* Keep the small REST method labels readable on light pages. */
+:root:not(.dark) {
+  --color-green-600: var(--status-active-foreground);
+  --color-orange-600: var(--public-sunlight);
+  --color-yellow-600: var(--status-stale-foreground);
+}
+
+/* The page between the header and the footer of the website. */
+:root {
+  --docs-row: 3rem;
+}
+.docs-page {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+html:not(:has(#nd-notebook-layout)) {
+  scroll-padding-top: calc(var(--docs-row) + 1rem);
+}
+
+/* The docs' own row below the header. It alone stays while the page scrolls. */
+.docs-row {
+  --docs-row-line: var(--border);
+  --docs-row-hover: var(--accent);
+  --docs-row-mark: var(--public-teal);
+  --docs-row-current: var(--primary);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: var(--docs-row);
+  border-bottom: 1px solid var(--docs-row-line);
+  background-color: var(--background);
+  color: var(--foreground);
+  font-size: 1rem;
+  transition:
+    background-color 150ms,
+    color 150ms;
+}
+.dark .docs-row {
+  --docs-row-mark: var(--primary);
+}
+/* On the docs home both rows lie on the picture. This one gets its ground when the header is gone. */
+body:has([data-public-opening]) .docs-row {
+  margin-top: var(--public-header);
+
+  &:not([data-stuck]) {
+    --docs-row-line: color-mix(in oklab, var(--brand-chrome-foreground) 45%, transparent);
+    --docs-row-hover: color-mix(in oklab, var(--brand-chrome-foreground) 14%, transparent);
+    --docs-row-mark: var(--brand-accent);
+    --docs-row-current: var(--brand-chrome-foreground);
+    --color-fd-ring: var(--brand-accent);
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--brand-chrome-foreground);
+  }
+}
+/* Without scripts these would do nothing. The last three are buttons of Fumadocs. */
+@media (scripting: none) {
+  [data-needs-scripts],
+  .docs-page [data-toc-popover],
+  .docs-page button[aria-label="Copy Anchor Link"],
+  .docs-page button[aria-label="Copy Text"] {
+    display: none !important;
+  }
+}
+/* Without scripts nothing says when the header is gone, so the row goes with it. */
+@media (scripting: none) {
+  body:has([data-public-opening]) .docs-row {
+    position: relative;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .docs-row {
+    transition: none;
+  }
+}
+
+/* The list of pages, the text and "On this page" stand between the edges of the header. Fumadocs
+   keeps 1rem inside its columns. */
+#nd-notebook-layout {
+  --docs-edge: calc(var(--public-gutter) - 1rem);
+  --fd-layout-width: calc(1440px - 2 * var(--docs-edge));
+  padding-inline: var(--docs-edge);
+
+  & > .docs-row {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    margin-inline: calc(-1 * var(--docs-edge));
+    /* The width of the row must not widen the columns. */
+    contain: inline-size;
+  }
+  & #nd-sidebar {
+    background-color: transparent;
+  }
+  /* The narrow "On this page" bar reaches the edge of the window, as the row above it does. */
+  & [data-toc-popover] {
+    margin-inline-end: calc(-1 * var(--docs-edge));
+
+    & > header {
+      padding-inline-end: var(--docs-edge);
+    }
+    @media (width < 768px) {
+      margin-inline-start: calc(-1 * var(--docs-edge));
+
+      & > header {
+        padding-inline-start: var(--docs-edge);
+      }
+    }
+  }
+  /* The columns are as tall as the window below the row. Until the header is gone their end is
+     below the window, so their last lines keep that distance. */
+  & #nd-sidebar [data-radix-scroll-area-viewport],
+  & #nd-toc {
+    padding-bottom: var(--public-header);
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+}
+:is(h1, h2, h3, h4, h5, h6):where(:not(.public-site *)) {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.prose :where(a:not([data-card], .no-underline, :is(h1, h2, h3, h4, h5, h6) *, .not-prose *)) {
+  color: var(--color-fd-primary);
+  font-weight: inherit;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.2em;
+}
+.prose :where(a:not([data-card], .no-underline, :is(h1, h2, h3, h4, h5, h6) *)):hover {
+  opacity: 1;
+  text-decoration-thickness: 2px;
+}
+/* In a layer, so a control of Fumadocs that marks focus its own way keeps doing so. */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-fd-ring);
+    outline-offset: 2px;
+  }
+}
+[data-card] h3 {
+  font-size: 1.0625rem;
+}
+
+/* A callout is told apart by its icon, not by a colored edge. */
+[style*="--callout-color"] {
+  padding-inline-start: 0.75rem;
+  box-shadow: none;
+}
+[style*="--callout-color"] > [role="none"] {
+  display: none;
+}
 
 /* Tailwind v4 preflight dropped the v3 `button { cursor: pointer }` rule. */
 button:not(:disabled),
@@ -25,13 +190,22 @@ img[src^="/img/workbooks/"] {
   height: auto;
 }
 
-/* Keep portrait mobile captures readable without letting them fill the page. */
-img[src^="/img/mobile/"] {
+/* A screen of the phone app, in the frame the website draws around it. mdx-components.tsx sets the
+   class. The address of a picture cannot be used: the build gives every picture a new one. */
+.phone-screen {
   display: block;
-  width: auto;
-  max-width: 100%;
-  max-height: min(680px, 72vh);
+  width: min(100%, 19rem);
   height: auto;
   margin-inline: auto;
-  object-fit: contain;
+  border: 7px solid var(--brand-chrome);
+  border-radius: 34px;
+  background: var(--brand-chrome);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--public-teal) 55%, white),
+    0 18px 36px -22px var(--public-teal);
+}
+.dark .phone-screen {
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 18px 36px -22px black;
 }

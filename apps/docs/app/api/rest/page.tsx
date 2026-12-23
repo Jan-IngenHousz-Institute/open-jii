@@ -36,8 +36,8 @@ export default async function RestApiPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8">
-      <section className="border-fd-border bg-fd-card mb-8 rounded-lg border p-6">
+    <div className="px-(--public-gutter) mx-auto w-full max-w-5xl py-8">
+      <section className="border-fd-border bg-fd-card mb-8 rounded-lg border p-6 [&_p>code]:text-[0.875em]">
         <h1 id="authenticate-with-an-api-key" className="text-2xl font-semibold">
           Authenticate with an API key
         </h1>
@@ -47,7 +47,7 @@ export default async function RestApiPage() {
           <code className="text-fd-foreground mx-1">x-api-key</code> header. The key is shown only
           once when it is created.
         </p>
-        <pre className="bg-fd-secondary mt-4 overflow-x-auto rounded-md p-4 text-sm">
+        <pre tabIndex={0} className="bg-fd-secondary mt-4 overflow-x-auto rounded-md p-4 text-sm">
           <code>
             {'curl -H "x-api-key: jii_..." "https://<backend-host>/api/v1/search?view=experiment"'}
           </code>
@@ -77,7 +77,9 @@ export default async function RestApiPage() {
           Only collection GETs change. Creation, detail and nested routes keep their URLs.
         </p>
       </section>
-      <OpenAPIPage payload={{ bundled }} operations={operations} showTitle showDescription />
+      <div className="[&_h2]:text-xl [&_h3]:text-base">
+        <OpenAPIPage payload={{ bundled }} operations={operations} showTitle showDescription />
+      </div>
     </div>
   );
 }

@@ -3,6 +3,20 @@
 import { useTheme } from "next-themes";
 import { useEffect, useId, useState } from "react";
 
+// Mermaid reads hex colors only, so the page's own colors are painted on a pixel and read back.
+function pageColors() {
+  const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const styles = getComputedStyle(document.documentElement);
+
+  return (token: string) => {
+    if (!context) return "#000000";
+    context.fillStyle = styles.getPropertyValue(`--color-fd-${token}`);
+    context.fillRect(0, 0, 1, 1);
+    const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+    return `#${[red, green, blue].map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+  };
+}
+
 interface MermaidProps {
   // Mermaid source, e.g. a `flowchart LR` or `sequenceDiagram` body.
   chart: string;
@@ -34,10 +48,28 @@ export function Mermaid({ chart }: MermaidProps) {
 
     void (async () => {
       const { default: mermaid } = await import("mermaid");
+      // Mermaid measures the labels before it draws their boxes.
+      await document.fonts.ready;
+      const color = pageColors();
 
       mermaid.initialize({
         startOnLoad: false,
-        theme: resolvedTheme === "dark" ? "dark" : "default",
+        theme: "base",
+        themeVariables: {
+          darkMode: resolvedTheme === "dark",
+          background: color("background"),
+          primaryColor: color("secondary"),
+          primaryTextColor: color("foreground"),
+          primaryBorderColor: color("primary"),
+          secondaryColor: color("card"),
+          tertiaryColor: color("card"),
+          lineColor: color("muted-foreground"),
+          textColor: color("foreground"),
+          edgeLabelBackground: color("background"),
+          noteBkgColor: color("card"),
+          noteTextColor: color("foreground"),
+          noteBorderColor: color("border"),
+        },
         fontFamily: "inherit",
         // Mermaid 12's defaults (ELK, the neo look, narrower node wrapping) re-lay out the
         // existing diagrams; these keep the layout they were drawn for.
