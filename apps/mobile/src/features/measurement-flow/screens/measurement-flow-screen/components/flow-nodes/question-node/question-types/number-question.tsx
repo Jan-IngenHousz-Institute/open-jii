@@ -17,7 +17,11 @@ export function NumberQuestion({ content, value, onChange }: NumberQuestionProps
   const { t } = useTranslation("measurementFlow");
 
   const handleTextChange = (text: string) => {
-    const numericValue = text.replace(/[^0-9.-]/g, "");
+    // Some keyboards type a comma as the decimal sign. Several commas, as in a pasted 1,234,567,
+    // group thousands.
+    const isDecimalComma = !text.includes(".") && text.split(",").length === 2;
+    const withPoint = isDecimalComma ? text.replace(",", ".") : text;
+    const numericValue = withPoint.replace(/[^0-9.-]/g, "");
     onChange(numericValue);
   };
 
