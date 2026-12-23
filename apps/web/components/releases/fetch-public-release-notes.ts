@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
+import { withoutUnpublishedLinks } from "~/lib/contentful-partial";
 
 import type {
   ComponentReleaseNoteDetailFieldsFragment,
@@ -17,11 +18,13 @@ import type {
 
 async function fetchAllReleaseNotes(locale: string, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
-  return (preview ? previewClient : client).allReleaseNotes({
-    preview,
-    now: new Date().toISOString(),
-    locale,
-  });
+  return withoutUnpublishedLinks(
+    (preview ? previewClient : client).allReleaseNotes({
+      preview,
+      now: new Date().toISOString(),
+      locale,
+    }),
+  );
 }
 
 const getPublishedReleaseNotes = unstable_cache(
@@ -32,7 +35,9 @@ const getPublishedReleaseNotes = unstable_cache(
 
 async function fetchReleaseNoteBySlug(locale: string, slug: string, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
-  return (preview ? previewClient : client).releaseNoteBySlug({ slug, locale, preview });
+  return withoutUnpublishedLinks(
+    (preview ? previewClient : client).releaseNoteBySlug({ slug, locale, preview }),
+  );
 }
 
 const getPublishedReleaseNoteBySlug = unstable_cache(

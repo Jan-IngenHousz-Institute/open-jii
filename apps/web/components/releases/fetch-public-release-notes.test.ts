@@ -1,3 +1,4 @@
+import { unpublishedLink } from "@/test/unpublished-link";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAllReleaseNotes, getReleaseNoteBySlug } from "./fetch-public-release-notes";
@@ -35,6 +36,12 @@ describe("getAllReleaseNotes", () => {
     expect(preview.allReleaseNotes).not.toHaveBeenCalled();
   });
 
+  it("keeps the notes when something they link to is not published", async () => {
+    published.allReleaseNotes.mockRejectedValue(unpublishedLink(collectionOf([null, note("a")])));
+
+    expect(await getAllReleaseNotes("en-US", false)).toEqual([note("a")]);
+  });
+
   it("reads drafts through the preview client", async () => {
     preview.allReleaseNotes.mockResolvedValue(collectionOf([]));
 
@@ -56,6 +63,13 @@ describe("getReleaseNoteBySlug", () => {
       locale: "en-US",
       preview: false,
     });
+  });
+
+  it("keeps the note when something it links to is not published", async () => {
+    const withoutButton = { ...note("e"), cta: null };
+    published.releaseNoteBySlug.mockRejectedValue(unpublishedLink(collectionOf([withoutButton])));
+
+    expect(await getReleaseNoteBySlug("en-US", "release-e", false)).toEqual(withoutButton);
   });
 
   it("hides a published note until its scheduled time", async () => {
