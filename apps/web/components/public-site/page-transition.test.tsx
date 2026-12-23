@@ -148,6 +148,13 @@ describe("fadeTheme", () => {
 });
 
 describe("PublicThemeToggle", () => {
+  // Test files share one page, so the next file would start in dark mode.
+  afterEach(() => {
+    localStorage.clear();
+    document.documentElement.classList.remove("dark");
+    document.documentElement.style.removeProperty("color-scheme");
+  });
+
   it("applies the last of two quick presses, while the page still shows the first theme", () => {
     setReducedMotion(false);
     const waiting: (() => void)[] = [];
@@ -172,7 +179,6 @@ describe("PublicThemeToggle", () => {
     fireEvent.click(button);
     act(() => waiting.splice(0).forEach((update) => update()));
     expect(document.documentElement).toHaveClass("dark");
-    localStorage.clear();
   });
 });
 
