@@ -26,9 +26,11 @@ export function PasskeyLoginButton({ callbackUrl, locale, isLastUsed }: PasskeyL
 
   const handleClick = async () => {
     try {
-      const data = await signInPasskey.mutateAsync(undefined);
+      const { data, isRefreshed } = await signInPasskey.mutateAsync(undefined);
       if (!didFollowAppRedirect(data)) {
-        navigateFromAuth(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl), router);
+        navigateFromAuth(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl), router, {
+          isFullLoad: !isRefreshed,
+        });
       }
     } catch (error) {
       const destination = getOAuthErrorReturn(locale, error);
