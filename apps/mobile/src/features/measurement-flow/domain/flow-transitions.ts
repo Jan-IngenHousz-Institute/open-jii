@@ -33,6 +33,13 @@ export interface DevicePlanEntry {
   targetCellId: string;
 }
 
+/** A device-scoped branch's routing as it was made, and the step of that branch. */
+export interface Dispatch {
+  step: number;
+  plan: DevicePlanEntry[];
+  consumedNodeIds: string[];
+}
+
 /** The branch path the flow last routed through, surfaced inline in the hero. */
 export interface MatchedPath {
   label: string;
@@ -93,6 +100,9 @@ export interface FlowState {
   devicePlan?: DevicePlanEntry[];
   // Dispatch targets already executed this round; nextStep skips each once.
   consumedNodeIds: string[];
+  // The last dispatch of this iteration, kept after its round is done and its
+  // skips are used up. Transient like devicePlan.
+  dispatch?: Dispatch;
   // Measurement and command steps that gave a result in this iteration. The
   // answers before them are in use.
   measuredNodeIds: string[];
@@ -123,6 +133,7 @@ export const initialFlowState: FlowState = {
   branchReturnStack: [],
   devicePlan: undefined,
   consumedNodeIds: [],
+  dispatch: undefined,
   measuredNodeIds: [],
 };
 
@@ -134,6 +145,7 @@ const clearedBranchIteration: Partial<FlowState> = {
   branchReturnStack: [],
   devicePlan: undefined,
   consumedNodeIds: [],
+  dispatch: undefined,
   measuredNodeIds: [],
 };
 
@@ -320,12 +332,27 @@ function clearedFromStep(state: FlowState, step: number): Partial<FlowState> {
   const isScanKept = state.producerCellId !== undefined && kept.has(state.producerCellId);
   return {
     ...clearedBranchIteration,
+    ...dispatchFromStep(state, step),
     ...(isScanKept
       ? {}
       : { scanResult: undefined, scanResults: undefined, producerCellId: undefined }),
     cellOutputs: keepIds(state.cellOutputs),
     branchVisitCounts: keepIds(state.branchVisitCounts),
     measuredNodeIds: state.measuredNodeIds.filter((id) => kept.has(id)),
+  };
+}
+
+// A dispatch made before `step` still stands, so its protocols are skipped again.
+// When its round lies ahead, every device needs its own protocol again.
+function dispatchFromStep({ dispatch, flowNodes }: FlowState, step: number): Partial<FlowState> {
+  if (!dispatch || dispatch.step >= step) return {};
+  const targets = new Set(dispatch.plan.map((p) => p.targetCellId));
+  const isRoundAhead = flowNodes.findIndex((n) => targets.has(n.id)) >= step;
+  const ahead = new Set(flowNodes.slice(step).map((n) => n.id));
+  return {
+    dispatch,
+    devicePlan: isRoundAhead ? dispatch.plan : undefined,
+    consumedNodeIds: dispatch.consumedNodeIds.filter((id) => ahead.has(id)),
   };
 }
 
