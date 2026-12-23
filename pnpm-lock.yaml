@@ -1363,6 +1363,9 @@ importers:
       '@repo/multispeq-protocol':
         specifier: workspace:*
         version: link:../../packages/multispeq-protocol
+      '@repo/sun':
+        specifier: workspace:*
+        version: link:../../packages/sun
       '@repo/theme':
         specifier: workspace:*
         version: link:../../packages/theme
@@ -2254,6 +2257,9 @@ importers:
       jsdom:
         specifier: catalog:testing
         version: 26.1.0(supports-color@8.1.1)
+      next:
+        specifier: 'catalog:'
+        version: 16.4.5(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.62.1)(@types/node@26.6.10)(babel-plugin-macros@2.8.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       prettier:
         specifier: 'catalog:'
         version: 3.5.3

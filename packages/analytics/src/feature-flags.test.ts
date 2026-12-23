@@ -52,6 +52,11 @@ describe("feature flags", () => {
   it("defaults external agent access to off", () => {
     expect(FEATURE_FLAG_DEFAULTS[FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]).toBe(false);
   });
+
+  it("defaults the public assistant page to off, on a flag of its own", () => {
+    expect(FEATURE_FLAG_DEFAULTS[FEATURE_FLAGS.PUBLIC_ASSISTANT_PAGE]).toBe(false);
+    expect(FEATURE_FLAGS.PUBLIC_ASSISTANT_PAGE).not.toBe(FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS);
+  });
 });
 
 describe("flagPersonProperties", () => {
