@@ -22,7 +22,7 @@ USB setup follow different paths. MultispeQ is the most common case.
 1. Turn on the device. To make a MultispeQ discoverable, hold its button for
    about three seconds.
 2. In the openJII mobile app, open **Devices** from the device chip.
-3. Allow Bluetooth access when Android asks.
+3. Select **Allow Bluetooth scanning** if prompted and grant access when Android asks.
 4. Select **Scan**, then **Connect** beside the intended device.
 5. Check that the sheet shows the device as connected.
 
@@ -44,7 +44,7 @@ holds one device; a wired setup can accumulate several devices through a USB hub
 On the web, a MultispeQ connects over USB/serial only. Its wireless link is
 Bluetooth Classic (BR/EDR), which the browser's Web Bluetooth API cannot reach.
 
-![The mobile Devices sheet before connecting a MultispeQ](/img/mobile/device-pairing.png)
+![The Devices sheet with Bluetooth scanning off and a reminder to check power, discoverability or the cable](/img/mobile/device-pairing.png)
 
 {/* NEEDS-LIVE-CHECK: confirm the connection labels, the three-second discoverability action, and battery/firmware display on the current production Android build with a real MultispeQ. */}
 {/* MEDIA-PARTIAL: the Devices/Scan/discoverability state is captured; connection type, battery, and firmware require hardware. */}

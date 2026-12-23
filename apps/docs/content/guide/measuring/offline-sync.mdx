@@ -19,7 +19,7 @@ collection, provided the experiment flow was cached first.
 An experiment without an attached workbook version cannot become offline ready.
 New experiments and workbook updates need a later online refresh.
 
-![An experiment selected with the Offline ready badge](/img/mobile/offline-ready.png)
+![The Measure screen with a paused measurement and an experiment marked Offline ready](/img/mobile/offline-ready.png)
 
 **Offline ready** applies to the workbook version on the phone. It does not mean
 a new or changed workbook has already been refreshed. Two other lines can stand
@@ -29,8 +29,9 @@ in its place:
   once and open the app.
 - **Nothing to measure yet**: the experiment has no workbook.
 
-A paused flow resumes where you left off, including offline. In the rare case
-that the app no longer holds the workbook code for that flow, it shows **Can't
+You can resume a paused flow offline. Your answers and progress are kept, but in
+a second or later reading the flow can open on an earlier step than the one you
+left. In the rare case that the app no longer holds the workbook code for that flow, it shows **Can't
 resume this flow** instead of its steps; choose **Exit flow** to pause or
 discard it and start a new one.
 
@@ -94,10 +95,10 @@ quick return can skip it.
 | openJII did not accept this reading. Export it and send it to the experiment's organizer. | The platform refused the reading itself.                              | Keep the reading, export it as below, and send it to the organizer or [get in touch](/guide/reference/getting-help).                                                                          |
 | The upload failed. Try again, or export the reading to be safe.                           | Something else went wrong.                                            | Tap the reading and select **Try again**.                                                                                                                                                     |
 
-![The Recent screen showing one synced demo measurement and no unsynced rows](/img/mobile/sync-state.png)
+![Recent shows one reading waiting to upload and 14 uploaded](/img/mobile/sync-state.png)
 
 {/* NEEDS-LIVE-CHECK: test cold start without connectivity, a full offline flow, reconnect, broker acknowledgement, failed-row recovery, and the web processing delay. */}
-{/* MEDIA-PARTIAL: Offline ready and a real synced row are captured. A queued/failed row and network transition remain for the full offline test. Current authenticated screens do not expose the planned persistent offline banner. */}
+{/* MEDIA-PARTIAL: The example shows waiting and uploaded readings. A failed upload and a network transition remain to be tested. */}
 
 ## Recover safely
 
