@@ -35,14 +35,14 @@ output "docs_domain" {
   value       = "docs.${local.base_domain}"
 }
 
-output "images_domain" {
-  description = "Uploaded images domain name for environment"
-  value       = "images.${local.base_domain}"
-}
-
 output "status_domain" {
   description = "Public status page domain name for environment"
   value       = "status.${local.base_domain}"
+}
+
+output "cloudfront_domains" {
+  description = "A map of CloudFront domain logical names to their domain names."
+  value       = var.cloudfront_domain_configs
 }
 
 output "cloudfront_certificate_arns" {

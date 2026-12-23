@@ -139,6 +139,13 @@ module "images_s3" {
   cloudfront_distribution_arn = module.images_cloudfront.cloudfront_distribution_arn
   create_cloudfront_policy    = true
 
+  tags = {
+    Environment = var.environment
+    Project     = "open-jii"
+    ManagedBy   = "Terraform"
+    Component   = "images-s3"
+  }
+
   lifecycle_rules = [
     {
       id                           = "expire-delete-markers"
@@ -3362,7 +3369,7 @@ module "backend_ecs" {
     },
     {
       name  = "IMAGES_BASE_URL"
-      value = "https://${module.route53.images_domain}"
+      value = "https://${module.route53.cloudfront_domains["images"]}"
     },
     {
       name  = "AWS_IMAGES_CLOUDFRONT_DISTRIBUTION_ID"
@@ -3382,7 +3389,7 @@ module "backend_ecs" {
     module.calibration_sandbox.invoke_policy_arn,
     module.iot_core.backend_s3_presign_policy_arn,
     module.data_exports.backend_read_policy_arn,
-    module.image_store.backend_write_policy_arn,
+    module.image_store_access.backend_write_policy_arn,
   ]
 
   tags = {
@@ -3623,13 +3630,15 @@ module "status_cloudfront" {
   compress = true
 }
 
-# WAF for uploaded images
+# WAF for uploaded images. Every public CDN here has one on purpose; this one only serves files,
+# so the managed rules see little. The rate limit is sized for pages that load dozens of images,
+# shared by everyone behind one address.
 module "images_waf" {
   source = "../../modules/waf"
 
   service_name       = "images"
   environment        = var.environment
-  rate_limit         = 500
+  rate_limit         = 2000
   rate_limit_action  = "count"
   log_retention_days = 365
 
@@ -3647,7 +3656,7 @@ module "images_cloudfront" {
   aws_region      = var.aws_region
   bucket_name     = module.images_s3.bucket_name
   certificate_arn = module.route53.cloudfront_certificate_arns["images"]
-  custom_domain   = module.route53.images_domain
+  custom_domain   = module.route53.cloudfront_domains["images"]
   waf_acl_id      = module.images_waf.cloudfront_web_acl_arn
 
   # Files only: no index page, and a missing image must not answer 200.
@@ -3655,8 +3664,8 @@ module "images_cloudfront" {
   enable_spa_error_response = false
 }
 
-module "image_store" {
-  source = "../../modules/image-store"
+module "image_store_access" {
+  source = "../../modules/image-store-access"
 
   environment      = var.environment
   bucket_arn       = module.images_s3.bucket_arn

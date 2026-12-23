@@ -1,4 +1,4 @@
-# Image Store Module
+# Image Store Access Module
 
 Creates the IAM policy that lets the backend manage uploaded images: store, list and delete objects in the image bucket, and invalidate the CDN's copies of them. The bucket and the distribution come from the [`s3`](../s3) and [`cloudfront`](../cloudfront) modules.
 
@@ -7,8 +7,8 @@ The backend can see the file names in this bucket and cannot read a file. Images
 ## Usage
 
 ```hcl
-module "image_store" {
-  source = "../../modules/image-store"
+module "image_store_access" {
+  source = "../../modules/image-store-access"
 
   environment      = var.environment
   bucket_arn       = module.images_s3.bucket_arn
