@@ -1,0 +1,74 @@
+.section {
+  position: relative;
+  z-index: 1;
+  padding-bottom: calc(var(--public-band) * 0.75);
+}
+/* The picture above ends within this height, see `--tail` of the opening. */
+.overField {
+  margin-top: calc(clamp(8.5rem, 13.5vw, 13rem) * -0.92);
+}
+/* In light the window stands on the page, below its round edge. */
+@media (min-width: 961px) {
+  :global(:root:not(.dark)) .overField {
+    margin-top: calc(clamp(8.5rem, 13.5vw, 13rem) * -0.84);
+  }
+}
+
+/* On a phone the app floats beside the title and hangs over the window's lower edge. */
+.stage {
+  display: flow-root;
+}
+.phone {
+  position: relative;
+  float: right;
+  width: min(38vw, 210px);
+  margin: -11.5rem -4px 12px 20px;
+}
+.text {
+  padding-top: 28px;
+}
+.text h2 {
+  display: flow-root;
+}
+.text h2,
+.text p:not(:last-child) {
+  margin-bottom: 16px;
+}
+
+@media (min-width: 700px) {
+  .phone {
+    margin-top: -15rem;
+  }
+}
+
+@media (min-width: 1000px) {
+  .stage {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 28px;
+  }
+  .window {
+    grid-area: 1 / 1 / 2 / 13;
+  }
+  .withPhone .window {
+    grid-column-end: 12;
+  }
+  .phone {
+    grid-area: 1 / 11 / 3 / 13;
+    float: none;
+    align-self: end;
+    width: clamp(190px, 17.5vw, 262px);
+    margin: 0;
+    justify-self: end;
+  }
+  .text {
+    display: grid;
+    grid-area: 2 / 1 / 3 / 13;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px clamp(28px, 4vw, 64px);
+    padding-top: clamp(40px, 4vw, 60px);
+  }
+  .withPhone .text {
+    grid-column-end: 10;
+  }
+}

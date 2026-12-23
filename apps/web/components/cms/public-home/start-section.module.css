@@ -1,0 +1,58 @@
+.layout {
+  display: grid;
+  gap: 40px 28px;
+}
+.steps {
+  display: grid;
+  gap: 32px;
+}
+.steps li {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  align-items: baseline;
+}
+.steps p {
+  grid-column: 2;
+  margin-top: 6px;
+}
+.number {
+  color: var(--primary);
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+@media (min-width: 1000px) {
+  .layout {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    row-gap: clamp(64px, 6vw, 96px);
+  }
+  .title {
+    grid-column: 1 / 5;
+  }
+  .steps {
+    grid-column: 6 / 13;
+    gap: 36px;
+  }
+  /* Each step stands a little further on than the one before it. */
+  .steps li {
+    grid-template-columns: 5rem minmax(0, 1fr);
+  }
+  .steps li:nth-child(2) {
+    margin-left: 12%;
+  }
+  .steps li:nth-child(n + 3) {
+    margin-left: 24%;
+  }
+  .number {
+    font-size: 4.5rem;
+  }
+  .questions {
+    display: grid;
+    grid-column: 1 / 13;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: clamp(32px, 5vw, 80px);
+  }
+}
