@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { MaintenancePage } from "~/components/maintenance-page";
 import { loadPostHog } from "~/lib/posthog-client";
 
+import { usePublicInfo } from "./public-info";
+
 export default function InfoError({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => {
     console.error("Info page failed to render:", error);
@@ -12,5 +14,6 @@ export default function InfoError({ error }: { error: Error & { digest?: string 
     );
   }, [error]);
 
-  return <MaintenancePage />;
+  const launched = usePublicInfo();
+  return <MaintenancePage launched={launched} />;
 }

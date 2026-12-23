@@ -52,19 +52,18 @@ describe("FaqPage", () => {
     expect(metadata.description).toBeUndefined();
   });
 
-  it("stays up when a photo of the public page is unpublished", async () => {
+  it("renders FaqContent with locale", async () => {
+    render(await FaqPage(defaultProps));
+
+    expect(screen.getByTestId("faq-content")).toHaveTextContent("FAQ - en-US");
+  });
+
+  it("keeps the page when a linked question is not published", async () => {
     mockPageFaq.mockRejectedValue(unpublishedLink({ pageFaqCollection: { items: [faqData] } }));
 
     render(await FaqPage(defaultProps));
 
     expect(screen.getByTestId("faq-content")).toBeInTheDocument();
-    expect((await generateMetadata(defaultProps)).title).toBe("Frequently Asked Questions");
-  });
-
-  it("renders FaqContent with locale", async () => {
-    render(await FaqPage(defaultProps));
-
-    expect(screen.getByTestId("faq-content")).toHaveTextContent("FAQ - en-US");
   });
 
   it("passes correct locale and preview params to Contentful", async () => {

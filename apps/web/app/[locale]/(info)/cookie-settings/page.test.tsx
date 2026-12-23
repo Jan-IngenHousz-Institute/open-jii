@@ -5,13 +5,19 @@ import { setAnalyticsConsent } from "~/lib/cookie-consent";
 
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { PublicInfo } from "../public-info";
 import CookieSettingsPage from "./page";
 
 let mockConsentStatus = "pending";
 vi.mock("~/lib/cookie-consent", () => ({
   getConsentStatus: () => mockConsentStatus,
+  subscribeToConsentStatus: (listener: () => void) => {
+    window.addEventListener("jii-cookie-consent-change", listener);
+    return () => window.removeEventListener("jii-cookie-consent-change", listener);
+  },
   setAnalyticsConsent: vi.fn((_posthog: unknown, s: string) => {
     mockConsentStatus = s;
+    window.dispatchEvent(new Event("jii-cookie-consent-change"));
   }),
 }));
 
@@ -19,6 +25,24 @@ describe("CookieSettingsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockConsentStatus = "pending";
+  });
+
+  it("puts the analytics choice first in the public layout and updates the announced status", async () => {
+    const user = userEvent.setup();
+    render(
+      <PublicInfo>
+        <CookieSettingsPage />
+      </PublicInfo>,
+    );
+    expect(screen.getAllByRole("heading", { level: 2 }).map((e) => e.textContent)).toEqual([
+      "cookieSettings.analyticsTitle",
+      "cookieSettings.essentialTitle",
+    ]);
+    expect(screen.getByRole("status")).toHaveTextContent("cookieSettings.statusNotSet");
+    await user.click(screen.getByRole("button", { name: "cookieSettings.enableAnalytics" }));
+    expect(screen.getByRole("status")).toHaveTextContent("cookieSettings.statusEnabled");
+    await user.click(screen.getByRole("button", { name: "cookieSettings.disableAnalytics" }));
+    expect(screen.getByRole("status")).toHaveTextContent("cookieSettings.statusDisabled");
   });
 
   it("renders page title and cookie cards", () => {
