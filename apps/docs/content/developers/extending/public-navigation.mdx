@@ -20,6 +20,121 @@ Published navigation is cached for an hour, so allow about an hour and a fresh p
 
 Button labels are localized in Contentful. Edit Label for each supported locale; missing translations use the CMS fallback locale. The link list and URLs are shared across locales, with locale-relative destinations resolved by the website.
 
+## After the 2027 home page is published
+
+The public website has a second look, which waits for its content. It appears once both entries of the new home page are published: the **Headline** on the "Home - Hero" entry, and at least one titled entry under **Home sections** on the "Home - Features" entry. Until then every page keeps the header described above. In Contentful preview the drafts decide, so editors can see the new pages before anyone else.
+
+Publishing those entries changes these pages within about an hour, or a little more when a page was cached just before:
+
+- The home page is replaced.
+- `/{locale}/plots` exists and is listed in the sitemap. Before that, and while no plot is linked to the "Home - Features" entry, it answers "not found".
+- The other public pages, such as the blog, FAQ, release and policy pages, take the new look with its header and footer. Their own text stays as it is.
+- The five sign-in pages (login, registration, verification, login error and app approval) take the new layout. It has no menu, only the way home and the light and dark button. When a visitor comes from a link to an experiment or a dashboard, login and registration say so in one line above the form. They never show its name, because it may have become private.
+
+The new header reads the same **Public header links** list, with three differences. It always shows "Log in" and "Sign up for free", or "Platform" and the account menu to someone who is signed in, so those need no entry in the list. It leaves out an unpublished linked Button and keeps the others. When the links cannot be read it shows none and keeps its own buttons.
+
+### Light and dark
+
+Every page in the new look follows the visitor's system setting. The light and dark button changes it, and the browser remembers the choice for the public site and the platform. The docs have an address of their own, so a link between the two carries the choice as `theme=light` or `theme=dark`, and the page it opens takes it out of the address again. A page accepts the choice only from a visitor who comes from the other site, so nobody else's link can change it. `theme-handover.tsx` in `packages/ui/src/components/public-site` does this for both. The button is in the header, inside the menu on a phone. Without scripts the pages are light.
+
+The public pages, platform, docs and status page share the colors and corner radius in `packages/theme/src/theme.css`. All load `@repo/theme/fonts/inter`. The web app and docs also load `@repo/theme/fonts/jetbrains-mono` for code. The `.public-site` class scopes layout and typography. Light mode is white and teal. Dark mode is black and green, like the phone app, so no surface there may look blue. Use `--public-teal` for header and footer bands: it is teal in light mode and deep green in dark mode. The `--primary` color becomes a lighter green in dark mode so links remain readable.
+
+Partner logos turn white on a dark page, so upload each one with a transparent background. A logo on a white rectangle would become a white block.
+
+You can add the buttons for `/product` and `/plots` at any time. A link to the Product, Plots or assistant page appears in the header, menu and footer once that page is live. Until then it is left out, also in the look the site has today.
+
+Once the new home page is published, the photos on all five sign-in pages come from **Login page photos** on the Landing Metadata entry. Each page load picks one. Before that, and without any published photos, the pages use the four photos in `apps/web/public`.
+
+The photo that opens the Plots page is **Plots page photo** on the "Home - Features" entry, with its description in **Plots page photo description**. Publish the asset as well as the entry. Without a published photo, or when it cannot load, the title stands on the page itself. A wide screen shows the upper part of the photo with a small chart over its lower right corner. A phone shows more of the left side than the right, with the chart over the lower half. Pick a photo with blue sky at the top, because that edge fades into a blue background, and with the subject on the left. The chart leads to the eight-day barley plot and disappears when that plot is not on the page.
+
+**Featured experiments** appears below the plots. On "Home - Features", add up to six `componentFeature` entries to `featuredExperiments` in the order you want. Give each a title, the experiment name as its subtitle, a short description and a link label. Use a path such as `/platform/experiments/<id>` or `/platform/experiments/<id>/dashboards/<dashboardId>`, without a locale. Visitors need a free account to open them. Pictures appear only when every tile has a photo or plot. Leave the list empty to hide the section.
+
+**Remove a tile and publish the change when its experiment becomes private.** The public page shows only what editors enter. No API can check an experiment’s visibility without sign-in.
+
+The home page opens with a day in a barley field, where visitors move the sun and see the readings of that hour. To show a photo there, fill in **Opening photo, instead of the barley day** on the "Home - Hero" entry and describe it in **Opening photo description**. Publish the asset as well as the entry. Empty the photo field and publish the entry to bring the barley day back.
+
+`loadPublicHome` in `apps/web/components/cms/public-home/load-public-home.ts` holds the check for all of these pages.
+
+### Header, menu and footer
+
+The website and the docs draw the same header, phone menu and footer, from `packages/ui/src/components/public-site`. Each passes in what only it knows. The website adds the session, the translations, the language list and the moving line under the current page. The docs add a second row with their own links and the search.
+
+On a phone the home page leaves "Sign up for free" out of the header, because its opening has the same button.
+
+Editors enter the address of the live docs. The website's header and footer change it to the docs of their own environment, from `NEXT_PUBLIC_DOCS_URL`.
+
+The header has no color of its own on a page that opens with a picture or with its title on the page. The opening says so with the `data-public-opening` attribute (`page` when the header stands on the page's own color), and `public-chrome.css` in `packages/ui/src/styles` does the rest. The lower edge of every opening is the `public-dissolve` class from `public-site.css` in `apps/web/components/public-site`. It is a layer over the picture that leads into the color of the page, white in light mode and black in dark mode, and `--dissolve-from` and `--dissolve-to` say where it starts and ends. In light mode the opening of the home page ends in a rounded edge instead.
+
+A photo with a dark edge does not get this layer in light mode, because dark turns to gray on its way to white. The code gives it a frame there: the title and text stand on the page, and the photo stands below them with rounded corners. This applies to the photos of the Releases page and the assistant page, and to the photo of the `sensors` chapter on the Product page. For every other photo that fills the width of the page, choose one whose lower edge is light or green, such as leaves, grass or soil in the sun. A photo with a dark lower edge needs a change in the code first.
+
+On screens narrower than 1000 pixels the menu covers the whole screen. It is a `details` element, so it opens without scripts. Keep labels short, because they are set at 44 to 48 pixels.
+
+The barley above the footer and in the menu is three SVG files in `packages/ui/src/styles/barley`. They are used as masks, so their color follows the theme. The home page ends in the photo of its institute entry, which runs on behind the barley. When that entry has no photo, the text and the partner logos stand on the page.
+
+### Moving between pages
+
+In the new look a click inside the public site shows what stays. The header stands still while its current-page line slides to the new item. The picture of an article or release grows into the page it opens. Between the sign-in pages the photo stays and only the form moves. Everything else is a short crossfade, and so is the light and dark button. Each lasts less than half a second.
+
+Nothing moves for visitors who ask their system for reduced motion, or whose browser lacks view transitions. The browser's Back and Forward buttons change the page at once, because React skips the animation there. The platform and the old look are not affected.
+
+The styles are in `page-transition.css` in `apps/web/components/public-site`, with the components in `page-transition.tsx` beside it, and in `fade-theme.css` in `packages/ui/src/styles`. A mouse click in the first moments of a change can be lost. It is never passed on to another element. Two rules keep the changes working:
+
+- Wrap a picture in `OpensIntoPage` only once per entry on a page. The browser needs a unique name for each moving picture. Related articles below an article pass `opensIntoPage={false}` for that reason.
+- Keep the page and its footer inside `PublicBody`, and the header outside it.
+
+### The software on the home page
+
+Five more sections of the home page show the software. They come from the "Home - Features" entry too, and each one is left out while its field is empty. They have a query of their own, `publicProduct.graphql` in `packages/cms/src/lib/graphql`, so the rest of the home page stands when that query fails.
+
+- **`product`** is the web platform below the opening. The first entry under its **Parts** is the phone in front of it. Its link to `/product` appears only while there is a Product page.
+- **Home sections** are the steps that lead through a season, up to six. The place in the list decides how the pictures stand:
+
+  1. A screen that goes on below. Its lower edge fades.
+  2. A photo with the phone beside it. The phone is the first entry under **Parts**.
+  3. A photo with a chart beside it. The chart is the first entry under **Parts**. Its **Caption** stands below it: say where the data comes from and, when the axis is in UTC, how far local time is from it.
+  4. A table with more columns and rows than it shows. Its right and lower edges fade.
+  5. A small panel, shown whole.
+
+  Give a screen about 2100 by 1380 pixels that shows one thing. It is drawn 754 pixels wide on a wide window, so its smallest label needs about 36 pixels of height in the file. Put a chart in the third or fifth place, because a fading edge would take its axis or legend away.
+
+- **`worksWith`** lists instruments, files and code, one short line for each part. Its own link leads to the facts on the Product page. That link and any other to `/product` appear only while there is a Product page.
+- **`start`** holds the first steps as parts, and `startQuestions` up to four questions below them.
+- The first three **Featured experiments** of the Plots page also appear here. Remove one there and it leaves both pages.
+
+The opening's small link leads to `/#measure`. Set `anchor` to `measure` on the step it should reach. Without that, it reaches the first step.
+
+A picture of the software can have four versions: `image`, `imageDark` for dark mode, and `imageNarrow` and `imageNarrowDark` for screens narrower than 700 pixels. Only `image` is required. A whole window cannot be read on a phone, so give a narrow crop of the part that matters. The steps on the home page also show the crop in windows 1000 to 1149 pixels wide, where the picture stands beside its text. `ProductScreen` in `apps/web/components/cms/public-home/product-screen.tsx` chooses between them. Take the screens from a public experiment, without names, email addresses or device identifiers in view.
+
+## The Product page
+
+`/{locale}/product` exists once the 2027 home page is published and the entry in `productPage` on "Home - Features" is published with a title. Until then the address answers "not found", and the sitemap and all menus leave it out.
+
+Each entry under **Parts** is a chapter, in the order of the list. Its `anchor` is its address on the page and chooses its layout: `web-platform`, `phone-app`, `sensors`, `data-and-sharing`, `api`, `assistants` or `facts`. A chapter with another anchor, or with none, is shown as plain text. The `assistants` chapter is left out while there is no assistant page.
+
+Use the `caption` field on the device list and the embargo timeline to tell readers when they show example data.
+
+Put `facts` last so that links to `/product#facts` reach the practical details. Each of its six parts needs a title, an answer in `text` and a link to the relevant guide. Rows without a title or answer stay hidden. The chapter’s own link leads to the [Quick start](/guide/get-started/quick-start), beside the sign-up button from the Product page entry.
+
+The docs are a static site and cannot see Contentful. Their header and footer links are in `apps/docs/lib/site-links.ts`, so make a change of the Contentful lists there too. They show "Product" and "Plots" when they are built with `PLATFORM_HAS_PRODUCT_PAGE=true`. The deployment takes that from the GitHub Actions variable of the same name. Set it to `true` in the `prod` environment only when Product and Plots are both published, then deploy the docs again. Before you take either page back, turn it off and deploy the docs first. Otherwise the docs link to a page that answers "not found".
+
+## The assistant page
+
+`/{locale}/assistant` explains how to connect an AI assistant to openJII and what the assistant can then read. It has a switch of its own, the PostHog flag `public-assistant-page` in `infrastructure/modules/posthog/flags.json`. The switch is separate from `external-agent-access`, which turns on the connection itself.
+
+The page exists once three things are true: the 2027 home page is published, the switch is on, and the entry linked as **Assistant page** on the "Home - Features" entry is published with a title. Until then the address answers "not found", the sitemap leaves it out, and neither the home page section nor the "Ask an assistant" link in the footer is shown. A change of the switch reaches cached pages on the first visits after five minutes. In Contentful preview the switch does not count, so editors can finish the texts first.
+
+The switch is on, so Contentful decides when the page appears. Before you publish its entry, follow the [connection guide](/guide/get-started/connect-an-assistant) once in production. If the connection does not work, leave the entry unpublished. To hide the page later, set the switch to 0% in `flags.json`, which OpenTofu applies. To turn it on in one environment only, add a condition on `environment`. The flag is asked for no one in particular, so conditions on people or organizations never match.
+
+The footer link comes from the code, so a Button for this page in the footer would show it twice.
+
+The entries under **Parts** decide what the page shows:
+
+- The first is the framed notice about private data, so keep it first.
+- One whose text contains quotes becomes the list of questions. Give each question its own quote.
+- Every other one becomes a titled explanation, in the order of the list.
+
+The photo of the page's own entry stands after the questions.
+
 ## About JII
 
 JII has a short section in the homepage mission content and an external footer link to the institute website. The old `/{locale}/about` route permanently redirects to `/{locale}#about-jii` and no longer appears in the sitemap. The About content type and its entry are no longer in Contentful; `packages/cms/content-archive/pageAbout.json` keeps a copy of both. The removal is permanent; that copy is no guarantee that browsers will forget the permanent redirect if the route is restored.
@@ -28,4 +143,4 @@ JII has a short section in the homepage mission content and an external footer l
 
 `packages/cms/content-models/footer.json` records the additive `navigationButtons` field. Apply and publish that field in each Contentful environment before generating the SDK or deploying the change. It is an optional array of links to `componentButton`, limited to six items. Populate the existing Footer entry rather than creating another Footer entry. Also enable localization for the Button `label` field as recorded in `packages/cms/content-models/componentButton.json`. Preserve all existing field values and other model settings when applying these changes.
 
-The query is `packages/cms/src/lib/graphql/public-navigation.graphql`. After changing the model or query, regenerate the SDK with `pnpm --filter @repo/cms codegen` using the Contentful environment variables. The web server loads it in `apps/web/components/navigation/public-navbar.tsx`; both header layouts consume the same resolved link list. Contentful management credentials are not used by the website.
+The query is `packages/cms/src/lib/graphql/public-navigation.graphql`. After changing the model or query, regenerate the SDK with `pnpm --filter @repo/cms codegen` using the Contentful environment variables. The web server loads it in `apps/web/components/navigation/public-navbar.tsx`, and for the new header in `apps/web/components/navigation/public-header/load-public-navigation.ts`; both header layouts consume the same resolved link list. Contentful management credentials are not used by the website.

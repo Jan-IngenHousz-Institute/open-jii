@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "quick-start",
+    "try-a-small-trial",
     "create-account",
     "account-security-api-keys",
     "connect-an-assistant",

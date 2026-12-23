@@ -6,6 +6,7 @@
     "transactional-emails",
     "alert-banners",
     "force-update-gate",
-    "public-navigation"
+    "public-navigation",
+    "blog-posts"
   ]
 }

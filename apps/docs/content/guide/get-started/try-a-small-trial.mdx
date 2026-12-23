@@ -1,0 +1,101 @@
+---
+title: "Try a small trial before the season"
+description: "Practise collecting readings offline and ask a colleague to check the exported plot IDs and times against your field plan."
+---
+
+{/* NEEDS-LIVE-CHECK: run the rehearsal with a field team on the intended phones and instrument. Check workbook refresh after a correction, offline saving, upload, time display and the downloaded file. */}
+
+Choose a few plots from one trial. Use the phones and instrument you plan to
+take into the field. Ask a colleague who did not take the readings to check
+the file at the end. Can they tell which plots you measured and which you missed?
+
+## Make a short field plan with the group leader
+
+Write down the plot IDs and how many readings you expect for each one. For
+example, plan one reading each for **B011**, **B012** and **B013**. Leave space
+beside each ID for the time you save the reading. Give your colleague a copy.
+
+1. Choose a workbook with a text question for the plot ID and the protocol you
+   plan to use. Check that the question comes before the measurement.
+2. [Create a separate practice experiment](/guide/experiments/creating) to keep
+   practice readings out of the trial data. Check visibility before you create
+   it. Experiments start out public by default. Use practice labels and a
+   location you can share.
+3. In **Design**, [attach the workbook](/guide/experiments/workbooks#attach-a-workbook)
+   if you have not already done so. Write the version shown beside its name on
+   the plan.
+4. [Invite the people taking and checking the readings](/guide/experiments/collaborators).
+   If you use more than one phone, assign each plot to one person.
+
+## Get every phone ready while online
+
+On each Android phone, [install openJII](/guide/measuring/installing-app) and sign in.
+If you have a code, [join the experiment](/guide/get-started/quick-start#i-have-a-join-code). Open **Measure**, choose the practice experiment and check
+for **Offline ready**. [Connect the instrument](/guide/get-started/quick-start#connect-your-multispeq)
+if the workbook requires one.
+
+<Callout type="warn">
+  **Offline ready** can still refer to the earlier workbook. After a correction, check that the
+  experiment uses the [corrected version](/guide/experiments/workbooks#edit-and-publish-changes) in
+  **Design**. On **every phone**, go online and pull down the experiment list in **Measure** to
+  refresh it. Choose the experiment again and start a fresh run. Check the changed question or
+  instruction itself before leaving. If anyone still sees the old version, stop and check the
+  version in **Design** together before you take more readings.
+</Callout>
+
+## Save a practice reading offline
+
+1. Turn off Wi-Fi and mobile data. Leave Bluetooth on for the instrument.
+2. In **Measure**, choose the experiment and select **Start measuring**.
+   Enter the first plot ID exactly as it appears on the plan.
+3. [Take the reading](/guide/measuring/taking-measurements#take-a-reading) and
+   select **Accept data** after reviewing the result. For a questions-only
+   workbook, select **Finish** on the answer review.
+4. Write the time on your phone next to the plot ID as you save. Note the time
+   zone. Open **Recent** and look for the reading under **Waiting**. Repeat for your remaining plots.
+
+## Reconnect and find the reading
+
+Turn Wi-Fi or mobile data back on. In **Recent**, **Uploaded**
+confirms that openJII received the upload. It does not confirm that processing
+has finished or that the row is visible in the browser.
+
+On the web, open the practice experiment's **Data** tab and
+[choose **Raw Data** under **Source**](/guide/data-analysis/viewing-data#inspect-a-table).
+Match each plot answer and its timestamp to your plan. Account for any time
+zone difference. Use the time you saved the reading, even if you reconnected
+hours later.
+
+If a row is missing, keep the phone copy. Check **Recent** → **Not uploaded** and
+[follow the recovery steps](/guide/measuring/offline-sync#recover-safely).
+If the reading says **Uploaded** and the row still does not appear, [ask for help](/guide/reference/getting-help)
+before measuring that plot again.
+
+## Ask a colleague to check the export
+
+Give your colleague the completed plan. Ask them to open **Raw Data**, select
+**Export Dataset** and [create an Excel export](/guide/data-analysis/exporting-data#create-an-export).
+When its status is **Completed**, download the file and check it in both directions.
+
+- For each planned ID, count the readings in the file and compare their times
+  with the plan. Mark missing IDs and any extra readings.
+- For each ID in the file, find its place on the plan. Flag unexpected spellings
+  and check repeated IDs with the person who measured them.
+
+For example, a file with **B011**, **B012** and **B012** has three rows, just
+as planned. **B013** is missing and **B012** appears twice. Check the field
+notes and the phone before deciding which plot needs another reading.
+
+## Decide whether to use it for the season
+
+Go ahead when everyone can save a reading offline, find it after reconnecting
+and explain every row in the export. If the team has to guess which plot a
+reading belongs to, fix the question or the plan. Use a fresh set of IDs for the next practice run.
+Keep the checked file with the plan and workbook version.
+
+Keep the practice experiment separate. Attach the same workbook to the field
+experiment and check the version in **Design** against your plan. Attaching
+uses the current draft, which may have changed since practice. If the numbers
+differ, ask someone with **Can edit** to open **Version history** in the field
+experiment and select **Restore** beside the version you tested. Confirm the
+version number before anyone starts measuring.

@@ -1,0 +1,59 @@
+---
+title: "Blog posts"
+description: "How to write code, questions, link rows and pictures in a Contentful blog post."
+---
+
+A blog post has no special blocks for code or for questions to an assistant. You write them as normal paragraphs in the **Content** field, and the website recognizes them by their format. These rules apply once the new home page is published. Release notes and policies follow the ones for code, links and pictures too.
+
+## The rules
+
+| You want                       | You write                                                                                                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An introduction                | The first paragraph of the text. It is shown larger.                                                                                                     |
+| A section                      | A **Heading 2**. The page lists these beside the text. Use **Heading 3** below it, which is not listed.                                                  |
+| A note about an old post       | An italic first paragraph that starts with "Updated", such as _Updated December 2026: the app is available for Android._                                 |
+| A caption for the cover        | An italic paragraph at the very start that does not begin with "Updated".                                                                                |
+| Code                           | A paragraph that is completely in the code mark. Press Shift + Enter for a new line.                                                                     |
+| A name for the code            | A **Heading 6** right above it.                                                                                                                          |
+| The same step for several apps | A Heading 6 and its code, then the next Heading 6 and its code. They become tabs.                                                                        |
+| A remark below the code        | An italic paragraph right below it.                                                                                                                      |
+| A step with a command          | A numbered list item with a paragraph of text and a paragraph in the code mark.                                                                          |
+| A question to an assistant     | A quote whose first paragraph is completely bold. It gets a "Copy this question" button.                                                                 |
+| A link row with an arrow       | A paragraph with one link and nothing else. Text after Shift + Enter is its description.                                                                 |
+| Pictures side by side          | Two or more pictures with nothing between them. A phone shows them below each other.                                                                     |
+| A caption                      | The **Caption** field of the picture, or an italic paragraph right below it if the caption needs a link.                                                 |
+| A light and a dark picture     | Two pictures in a row. End the titles of their assets with "(light)" and "(dark)", and keep the rest the same: "Data tab (light)" and "Data tab (dark)". |
+
+"Completely" means every word of the paragraph. An empty paragraph does not count as something in between.
+
+## Questions to an assistant
+
+Inside the quote, below the bold question, you can add:
+
+- An italic paragraph with what the assistant also needs, such as the experiment ID. The page shows it, and the button copies it with the question.
+- A paragraph in the code mark with what the assistant looked up. Write one line for each tool: its name, a space, and what came back.
+- Normal paragraphs with the answer.
+- A paragraph with one link. It appears beside the button.
+
+A table cannot stand in a quote. Put it right below, and it belongs to the answer. A quote that does not start in bold is a normal quote.
+
+## Copied text
+
+The website replaces curly quotes, nonbreaking spaces and invisible characters when it copies code or a question, so the text works in a terminal. It does not correct dashes: check that `--` in a command has not become a long dash.
+
+## The cover
+
+The website picks the top of the page from the cover's file:
+
+- A JPEG, WebP or AVIF at least 2400 pixels wide opens the page at full width and fades into it. The title stands below.
+- A PNG or an SVG, and any smaller picture, keeps its shape. It stands beside the title, or below it if it is more than twice as wide as high.
+
+Save a screenshot as PNG, so it is not taken for a photo. Export a photo at 2400 pixels or more if you want it at full width. The screen never cuts a photo at its sides, only at the top and bottom.
+
+An SVG is never cut, so it can hold words. Give it a transparent background and colors for both modes: the page opens the file with `#light` or `#dark` at the end of its address, and the drawing can react with `:target`. Give the asset a description, because screen readers read it.
+
+Links on other websites cannot show an SVG. Add a PNG of 2400 × 1260 pixels to **Share images** in the SEO fields.
+
+## Video
+
+The page shows the picture at one second as the still, because recordings often start empty. Trim a recording so that something is visible by then.
