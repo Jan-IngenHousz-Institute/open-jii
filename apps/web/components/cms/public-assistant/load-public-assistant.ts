@@ -6,6 +6,7 @@ import { env } from "~/env";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
 import { withoutUnpublishedLinks } from "~/lib/contentful-partial";
+import { orLastAnswer } from "~/lib/last-answer";
 import { isFeatureFlagEnabled } from "~/lib/posthog-server";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
@@ -53,10 +54,9 @@ export const loadPublicAssistant = cache(async (locale: string) => {
 });
 
 /** Whether other pages may lead to the assistant page. */
-export async function hasPublicAssistant(locale: string) {
-  try {
-    return (await loadPublicAssistant(locale)) !== null;
-  } catch {
-    return false;
-  }
-}
+export const hasPublicAssistant = (locale: string) =>
+  orLastAnswer(
+    `hasPublicAssistant ${locale}`,
+    async () => (await loadPublicAssistant(locale)) !== null,
+    false,
+  );
