@@ -3,7 +3,10 @@ import reactHooks from "eslint-plugin-react-hooks";
 
 /** @type {Awaited<import('typescript-eslint').Config>} */
 export default [
-  ...reactHooks.configs.recommended,
+  ...reactHooks.configs.recommended.map((config) => ({
+    ...config,
+    files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+  })),
   {
     files: ["**/*.ts", "**/*.tsx"],
     rules: {
