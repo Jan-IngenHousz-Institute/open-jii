@@ -1,0 +1,21 @@
+/* The photo has no sky and its subject is a dark phone in its middle: shade only for the header and,
+   low on the left, for the title. */
+.opening {
+  --opening-sky: linear-gradient(#34383a, #6b7072 9%, white 26%);
+  --opening-shade: radial-gradient(
+    66% 56% at 4% 74%,
+    rgb(0 0 0 / 0.66) 62%,
+    rgb(0 0 0 / 0.28) 82%,
+    transparent
+  );
+}
+@media (max-width: 1099px) {
+  .opening {
+    --opening-shade: linear-gradient(
+      transparent 40%,
+      rgb(0 0 0 / 0.7) 58%,
+      rgb(0 0 0 / 0.7) 80%,
+      transparent
+    );
+  }
+}

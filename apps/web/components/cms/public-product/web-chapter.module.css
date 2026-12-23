@@ -1,0 +1,61 @@
+/* The page's edge to the right of the column that the texts and screens stand in. */
+.steps {
+  --to-edge: calc(var(--public-gutter) + max(0px, (100vw - 1440px) / 2));
+  display: grid;
+  row-gap: clamp(56px, 12vw, 88px);
+  padding-top: clamp(40px, 5vw, 72px);
+}
+.step {
+  display: grid;
+  gap: 1.5rem;
+}
+.screen {
+  /* Runs off the page on the right, on a phone as well. */
+  margin-right: calc(-1 * var(--to-edge) - 14px);
+}
+
+@media (min-width: 1000px) {
+  .steps {
+    grid-template-columns: minmax(0, 21rem) minmax(0, 1fr);
+    column-gap: clamp(40px, 5vw, 80px);
+    row-gap: 0;
+    padding-top: 0;
+  }
+  .step {
+    display: contents;
+  }
+  .text {
+    grid-column: 1;
+    display: grid;
+    align-content: center;
+    min-height: max(74svh, 36rem);
+  }
+  .screen {
+    --width: calc(100vw - 21rem - clamp(40px, 5vw, 80px) - var(--to-edge) + 5vw);
+    grid-column: 2;
+    align-self: center;
+    width: min(var(--width), 84rem);
+    max-width: none;
+    margin-right: 0;
+  }
+
+  /* All screens lie in one place and stay there while the texts pass. */
+  .staged .screen {
+    position: sticky;
+    top: max(1.5rem, calc(50svh - min(var(--width), 84rem) * 0.3125));
+    grid-row: 1 / span var(--steps, 6);
+    align-self: start;
+    margin-block: calc(max(74svh, 36rem) / 2 - min(var(--width), 84rem) * 0.3125);
+    opacity: 0;
+    transition: opacity 260ms ease-out;
+  }
+  .staged .current .screen {
+    z-index: 1;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .staged .screen {
+    transition: none;
+  }
+}
