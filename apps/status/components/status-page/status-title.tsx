@@ -9,7 +9,7 @@ export function StatusTitle({ children }: { children?: ReactNode }) {
 
   return (
     <div className="flex flex-col gap-1">
-      <h1 className="text-foreground text-3xl font-bold tracking-tight">{t("title")}</h1>
+      <h1 className="text-foreground text-4xl font-semibold leading-tight">{t("title")}</h1>
       {children}
     </div>
   );
