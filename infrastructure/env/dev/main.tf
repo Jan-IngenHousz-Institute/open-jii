@@ -1154,6 +1154,8 @@ module "pipeline_hours" {
   }
 }
 
+# Nothing schedules it: the serving store computes these figures. It stays so that the warehouse
+# read path, which serves wherever the store flag is off, can catch up with one start-update.
 module "metrics_pipeline" {
   source = "../../modules/databricks/pipeline"
 
@@ -1217,80 +1219,6 @@ module "metrics_pipeline" {
   depends_on = [databricks_grants.centrum_schema]
 }
 
-module "metrics_pipeline_scheduler" {
-  source = "../../modules/databricks/job"
-
-  name        = "Metrics-Pipeline-Scheduler-DEV"
-  description = "Triggers the public metrics pipeline refresh"
-
-  # Hourly, which is how often the backend reads the figures, at half past while the pipelines run.
-  # The heartbeat export reads the tables' age at about five and 35 past, so a healthy refresh is
-  # read at about 30 or 60 minutes and a missed last one passes 90 before the night. Nobody reads
-  # dev's public metrics overnight.
-  # Format: "seconds minutes hours day-of-month month day-of-week"
-  schedule          = "0 30 ${local.pipeline_hours.start_hour}-${local.pipeline_hours.stop_hour} * * ?"
-  schedule_timezone = local.pipeline_hours.timezone
-
-  max_concurrent_runs           = 1
-  use_serverless                = true
-  continuous                    = false
-  serverless_performance_target = "PERFORMANCE_OPTIMIZED"
-
-  run_as = {
-    service_principal_name = local.node_service_principal_application_id
-  }
-
-  task_retry_config = {
-    retries                   = 2
-    min_retry_interval_millis = 60000
-    retry_on_timeout          = true
-  }
-
-  tasks = [
-    {
-      key         = "trigger_metrics_pipeline"
-      task_type   = "pipeline"
-      pipeline_id = module.metrics_pipeline.pipeline_id
-    }
-  ]
-
-  # The metrics pipeline only ever runs through this job, so job-level failure
-  # notifications cover every run; no in-pipeline event hook needed.
-  webhook_notifications = {
-    on_failure = [
-      module.slack_notification_destination.notification_destination_id
-    ]
-  }
-
-  permissions = [
-    {
-      principal_application_id = local.node_service_principal_application_id
-      permission_level         = "CAN_MANAGE_RUN"
-    },
-    {
-      principal_application_id = local.github_cicd_service_principal_application_id
-      permission_level         = "CAN_MANAGE"
-    }
-  ]
-
-  providers = {
-    databricks.workspace = databricks.workspace
-  }
-
-  depends_on = [module.metrics_pipeline]
-}
-
-# The heartbeat export runs on its own schedule rather than as a second task on the
-# metrics scheduler.
-#
-# Measured on dev: the pipeline task takes 575s and the export adds 421s, of which 216s
-# is serverless environment setup. Together that is 997s against a 900s schedule, so
-# every other run was skipped for maximum concurrent runs and each skip raised a job
-# failure notification.
-#
-# Decoupling also makes the dead-man honest. As a dependent task the export could not
-# write when the parent run was skipped, so collector silence and scheduler skew were
-# indistinguishable. Standing alone, its absence means the collector is gone.
 module "metrics_heartbeat_export" {
   source = "../../modules/databricks/job"
 

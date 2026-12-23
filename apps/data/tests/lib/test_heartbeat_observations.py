@@ -37,7 +37,6 @@ def test_metric_names_are_the_literals_the_catalog_binds():
     assert heartbeat.COLLECTOR_HEARTBEAT_METRIC == "CollectorHeartbeat"
     assert heartbeat.COLLECTOR_FAILURES_METRIC == "CollectorFailures"
     assert heartbeat.GOLD_AGE_METRIC == "GoldMaterializationAgeMinutes"
-    assert heartbeat.METRICS_AGE_METRIC == "MetricsPipelineAgeMinutes"
     assert heartbeat.STALE_EXPERIMENTS_METRIC == "StaleExperimentsCount"
     assert heartbeat.SILENT_DEVICES_METRIC == "SilentDevicesCount"
     assert heartbeat.INGEST_BAD_PAYLOAD_RATE_METRIC == "IngestBadPayloadRate"
@@ -93,7 +92,6 @@ def test_every_metric_and_detail_name_is_exported():
         "COLLECTOR_HEARTBEAT_METRIC",
         "COLLECTOR_FAILURES_METRIC",
         "GOLD_AGE_METRIC",
-        "METRICS_AGE_METRIC",
         "STALE_EXPERIMENTS_METRIC",
         "SILENT_DEVICES_METRIC",
         "INGEST_BAD_PAYLOAD_RATE_METRIC",
