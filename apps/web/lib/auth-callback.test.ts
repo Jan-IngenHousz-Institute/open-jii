@@ -30,4 +30,15 @@ describe("navigation from authentication pages", () => {
     expect(document ? assign : push).toHaveBeenCalledExactlyOnceWith(destination);
     expect(document ? push : assign).not.toHaveBeenCalled();
   });
+
+  it("loads the destination as a new document when asked to", () => {
+    const assign = vi.fn();
+    const push = vi.fn();
+    vi.stubGlobal("window", { location: { href: "https://openjii.example/en-US/login", assign } });
+
+    navigateFromAuth("/en-US/platform", { push }, { isFullLoad: true });
+
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/en-US/platform");
+    expect(push).not.toHaveBeenCalled();
+  });
 });
