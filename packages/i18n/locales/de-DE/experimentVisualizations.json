@@ -94,6 +94,12 @@
     "preview": "Diagramm-Vorschau",
     "showLegend": "Legende anzeigen",
     "truncated": "{{shown}} von {{total}} Zeilen werden angezeigt. Fügen Sie einen Filter hinzu, um alle passenden Zeilen zu sehen.",
+    "rowCount": "Angezeigt werden {{shown}} von {{total}} Zeilen.",
+    "newestWindow": "Angezeigt werden die neuesten {{shown}} von {{total}} Zeilen, von {{from}} bis {{to}}.",
+    "keptFirst": "Angezeigt werden {{shown}} von {{total}} Zeilen. Zeilen ohne Zeitstempel oder Unix-Zeit in Millisekunden auf der X-Achse haben Vorrang.",
+    "timeRange": "Die angezeigten Zeiten reichen von {{from}} bis {{to}}.",
+    "noReadings": "Für Messwerte aus Listen war kein Platz mehr.",
+    "missingSeries": "Die angezeigten Zeilen enthalten keine Punkte für {{series}}.",
     "reduced": "In Bildschirmauflösung aus {{total}} Zeilen gezeichnet.",
     "partialResolution": "In Bildschirmauflösung aus einem Teil der passenden Zeilen gezeichnet. Fügen Sie einen Filter hinzu, um alle zu sehen.",
     "showingAllPoints": "Jeder Punkt wird angezeigt.",
@@ -308,6 +314,11 @@
       "expandLabel": "Configuration"
     },
     "shelves": {
+      "timedListHint": "Jeder Messwert hat eine eigene Zeit (t) und einen Wert (v). Das Diagramm addiert t nie zur Zeit der Zeile. Filter wählen Zeilen vor der Aufteilung aus.",
+      "mixedReadingXHelp": "Bei Messzeiten in Unix-Millisekunden wähle eine Zeitstempelspalte für X, damit die anderen Reihen zeitlich zu den Messwerten passen.",
+      "readingXHelp": "Jede Liste liefert ihre eigenen Messzeiten.",
+      "mixedReadingAxisHelp": "Bei einer Zeitstempelspalte und einer Liste mit Zeitangaben bestimmen die Messzeiten den Achsentyp. Diese Einstellung hat keine Wirkung.",
+      "readingAxisHelp": "Unix-ms erscheinen als UTC-Datum, andere Zeiten als Zahlen.",
       "xAxis": "X-Achse",
       "yAxis": "Y-Achse",
       "barYAxisHelp": "Optional. Leer lassen, um Zeilen pro X-Wert zu zählen.",
@@ -426,6 +437,7 @@
       "temporalChangeSeriesName": "{{column}} Änderung (s)"
     },
     "axisTypes": {
+      "automatic": "Automatisch",
       "linear": "Linear",
       "log": "Logarithmic",
       "date": "Date"
@@ -878,6 +890,8 @@
       "traceTime": "Zeit",
       "traceRowsSkipped_one": "{{count}} Zeile übersprungen, weil sie keine gültigen Messpunkte enthält oder ein anderes Format verwendet.",
       "traceRowsSkipped_other": "{{count}} Zeilen übersprungen, weil sie keine gültigen Messpunkte enthalten oder ein anderes Format verwenden.",
+      "readingNeedsTimestamp": "Die anderen Reihen haben keinen Zeitstempel auf der X-Achse. Deshalb stimmen ihre Positionen nicht mit den Messzeiten überein. Wähle eine Zeitstempelspalte für X.",
+      "readingMixedTimes": "Einige Messzeiten sind keine Unix-Millisekunden. Die Achse zeigt Zahlen. Zeige auf einen Zeitstempel, um die UTC-Zeit zu sehen.",
       "traceMixedTimes": "Verstrichene Zeiten und Zeitstempel können auf dieser Achse weit auseinanderliegen. Zeige auf einen Zeitstempel, um die genaue UTC-Zeit zu sehen.",
       "traceDrawingLimit_one": "1 Kurve überschreitet das Darstellungslimit des Diagramms. Mit Filtern kannst du andere Kurven anzeigen.",
       "traceDrawingLimit_other": "{{count}} Kurven überschreiten das Darstellungslimit des Diagramms. Mit Filtern kannst du andere Kurven anzeigen.",

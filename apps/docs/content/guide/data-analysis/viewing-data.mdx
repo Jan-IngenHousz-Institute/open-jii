@@ -558,3 +558,50 @@ remove the filter on purpose.
 
 For R, Python, or another statistics tool, continue with
 [Exporting data](/guide/data-analysis/exporting-data).
+
+### Plot every reading in a timed list
+
+On a **Line** or **Scatter** chart, the **Y axis** column picker also offers
+lists of `{t, v}` pairs, where `t` is a numeric time and `v` is a numeric value.
+Choose that column to plot every reading at its own time. Lists of plain numbers
+are available on trace charts, but are not offered here.
+
+Use **Add series** to combine up to 20 distinct timed list columns with
+ordinary columns, including columns from a second table. Ordinary series use
+the chart's **X axis** column. Each timed list uses its own `t` values, so you
+can leave X empty when every series is a timed list.
+
+With only timed lists, **Automatic** uses a heuristic to recognize Unix
+milliseconds. If every time falls between the start of 2000 and the end of
+9999 in milliseconds since 1 January 1970 UTC, the chart shows UTC dates.
+The same rule applies when ordinary series use a date or timestamp column for X.
+Hover over a reading to see its UTC time to the millisecond. If X contains
+Unix milliseconds as numbers, choose **Date** to show both series in UTC.
+With a row index, a category or a different number scale on X, the other
+series do not line up with the readings. Choose a timestamp column for X.
+
+If any time falls outside that range, the axis shows numbers. A time of
+`250` means 250 on that axis. The chart never adds it to the row's time.
+If the chart also includes timestamps, it shows them as Unix milliseconds.
+Hover over a timestamp to see its UTC time.
+
+Chart and dashboard filters select rows first. The chart then expands the
+lists in those rows and skips readings with no time. A burst of 45 readings
+with times counts as 45 rows toward the read limit.
+
+At the limit, the chart keeps the newest readings together with ordinary
+rows whose X is a date, a timestamp or a number in the Unix millisecond
+range above. It checks each number separately, whatever axis type you choose.
+Rows with no X column, a category or a number outside that range get priority.
+The chart treats timestamps stored as text as rows without a time, even
+when you choose **Date** for X. It keeps those rows first too. Rows with
+missing dates or missing numeric values come last.
+
+The notice shows the row count and the range of times the chart received.
+It tells you if any rows took priority, if no list readings fit or if a
+series is missing. Filter by time to see earlier readings.
+
+Timed lists use raw readings. To aggregate readings or group them into time
+buckets, remove the timed lists first. For long lists, the chart draws fewer
+points to fit the screen. Choose **Show every point** to inspect all the
+readings the chart received.

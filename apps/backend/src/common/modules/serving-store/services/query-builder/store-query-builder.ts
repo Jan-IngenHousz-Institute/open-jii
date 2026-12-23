@@ -1394,10 +1394,19 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     }
 
     const selectKeyword = this.isDistinct ? "SELECT DISTINCT" : "SELECT";
-    const projection = this.projection();
+    let projection = this.projection();
     const scoped = this.scoped(this.whereConditions);
     const where = scoped.length > 0 ? `WHERE ${scoped.join(" AND ")}` : "";
-    const order = this.ordering === undefined ? "" : `ORDER BY ${this.sortClause(this.ordering)}`;
+    const ordering = this.ordering;
+    if (ordering?.projectKeysAs) {
+      // Keep native numbers and registry sort values separate from the formatted result.
+      const values = this.sortValues(ordering.column);
+      const target = values.length === 1 ? values[0] : `tuple(${values.join(", ")})`;
+      const keys = [target, this.rowIdFor(ordering)].filter(Boolean);
+      projection += `, tuple(${keys.join(", ")}) AS ${this.quoteName(ordering.projectKeysAs)}`;
+    }
+    const order =
+      ordering && !ordering.projectKeysAs ? `ORDER BY ${this.sortClause(ordering)}` : "";
     const limitClause = this.limitValue === undefined ? "" : `LIMIT ${this.limitValue}`;
     const offsetClause = this.offsetValue === undefined ? "" : `OFFSET ${this.offsetValue}`;
 
@@ -1706,42 +1715,67 @@ export class StoreQueryBuilder extends BaseQueryBuilder {
     );
   }
 
-  /** Spark sorts nulls first going up and last going down; the store puts them last both ways. */
-  private sortClause(ordering: QueryOrdering): string {
-    const { column, direction = "ASC", mode } = ordering;
-    const idOrder = this.orderIds;
-    const nulls = direction === "ASC" ? "NULLS FIRST" : "NULLS LAST";
-    const rowIdSql = this.rowIdFor(ordering);
-    const tieBreak = rowIdSql ? `, ${rowIdSql} ASC` : "";
-    if (idOrder !== undefined) {
-      const [name] = this.structPath(column);
-      const base = this.baseColumn(name);
-      if (base.idOf !== "device") {
-        return `${this.orderPlace(base.expression)} ${direction} ${nulls}${tieBreak}`;
-      }
-      // A whole device sorts as Spark sorts its struct: by the registry's id, which only the ids
-      // in the order carry, then by its label.
-      const { clientId, label } = this.devicePartsOf(base);
-      return `${this.orderPlace(clientId)} ${direction} ${nulls}, ${label} ${direction} ${nulls}${tieBreak}`;
-    }
+  private sortValues(column: string): string[] {
+    if (this.orderIds === undefined) return [this.projectedExpression(column)];
+    const [name] = this.structPath(column);
+    const base = this.baseColumn(name);
+    if (base.idOf !== "device") return [this.orderPlace(base.expression)];
+    // A whole device sorts by the registry's id, then its label.
+    const { clientId, label } = this.devicePartsOf(base);
+    return [this.orderPlace(clientId), label];
+  }
 
-    // A payload read whole sorts by its typed value, as the warehouse sorts its projected column.
-    const target = this.projectedExpression(column);
+  private sortClause(ordering: QueryOrdering): string {
+    const { column, direction = "ASC" } = ordering;
+    const values = this.sortValues(column);
+    const rowId = this.rowIdFor(ordering);
+    if (this.orderIds !== undefined) {
+      const nulls = direction === "ASC" ? "NULLS FIRST" : "NULLS LAST";
+      const keys = values.map((value) => `${value} ${direction} ${nulls}`);
+      if (rowId) keys.push(`${rowId} ASC`);
+      return keys.join(", ");
+    }
+    return this.valueOrdering(ordering, values[0], this.outputColumn(column).type, rowId);
+  }
+
+  /** Sort a projected tuple of the parent's native value and optional row id. */
+  reverseProjectedOrdering(ordering: QueryOrdering, name: string, type?: string): string {
+    const keys = this.quoteName(name);
+    return this.valueOrdering(
+      { ...ordering, direction: ordering.direction === "DESC" ? "ASC" : "DESC" },
+      `${keys}.1`,
+      type,
+      ordering.rowId ? `${keys}.2` : undefined,
+      true,
+    );
+  }
+
+  /** Spark sorts nulls first going up and last going down; the store puts them last both ways. */
+  private valueOrdering(
+    ordering: QueryOrdering,
+    target: string,
+    type?: string,
+    rowIdSql?: string,
+    reverse = false,
+  ): string {
+    const { direction = "ASC", mode } = ordering;
+    const nulls = direction === "ASC" ? "NULLS FIRST" : "NULLS LAST";
+    const tieBreak = rowIdSql ? `, ${rowIdSql} ${reverse ? "DESC" : "ASC"}` : "";
     if (mode?.kind === "numericString") {
-      return numericStringOrdering(this.numericStringKeys(target, rowIdSql), direction);
+      return numericStringOrdering(this.numericStringKeys(target, rowIdSql), direction, reverse);
     }
     if (mode?.kind === "number") {
       const sorted = this.nanApart(
         target,
-        this.outputColumn(column).type,
-        `${direction} NULLS LAST`,
+        type,
+        `${direction} NULLS ${reverse ? "FIRST" : "LAST"}`,
       );
       return `${sorted}${tieBreak}`;
     }
     if (mode?.kind === "pseudonym") {
       return `${this.contributorPseudonym(target, mode.salt)} ${direction} ${nulls}${tieBreak}`;
     }
-    const sorted = this.nanApart(target, this.outputColumn(column).type, `${direction} ${nulls}`);
+    const sorted = this.nanApart(target, type, `${direction} ${nulls}`);
     return `${sorted}${tieBreak}`;
   }
 

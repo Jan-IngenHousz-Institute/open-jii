@@ -525,6 +525,7 @@ describe("StoreAggregation", () => {
       ],
       carriesTotal: true,
       experiment: "charts",
+      readKind: "chart",
     });
   });
 

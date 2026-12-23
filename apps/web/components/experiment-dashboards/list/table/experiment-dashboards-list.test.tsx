@@ -188,12 +188,12 @@ describe("ExperimentDashboardsList", () => {
             createExperimentDashboard({
               id: "a1",
               name: "Same",
-              updatedAt: "2024-01-01T00:00:00.000Z",
+              updatedAt: "2024-01-01T12:00:00.000Z",
             }),
             createExperimentDashboard({
               id: "a2",
               name: "Same",
-              updatedAt: "2024-02-01T00:00:00.000Z",
+              updatedAt: "2024-02-01T12:00:00.000Z",
             }),
           ]}
           experimentId="exp-1"
@@ -210,7 +210,7 @@ describe("ExperimentDashboardsList", () => {
           .getAllByRole("row")
           .slice(1)
           .map((row) => within(row).getByText(/2024/u).textContent),
-      ).toEqual([formatDate("2024-01-01T00:00:00.000Z"), formatDate("2024-02-01T00:00:00.000Z")]);
+      ).toEqual([formatDate("2024-01-01T12:00:00.000Z"), formatDate("2024-02-01T12:00:00.000Z")]);
       expect(sortButton("updated")).toHaveAccessibleName(/common\.sortSecondary/u);
     });
 

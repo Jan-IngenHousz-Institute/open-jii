@@ -1,3 +1,4 @@
+import type { QueryOrdering } from "../../../common/modules/databricks/services/query-builder/query-builder.types";
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
 import type { Result } from "../../../common/utils/fp-utils";
 import type {
@@ -6,26 +7,31 @@ import type {
   ExperimentTableType,
   ExperimentViewColumn,
 } from "../models/experiment-data.model";
-import type { StoreQueryColumn } from "./serving-store.port";
+import type { StoreQuery } from "./serving-store.port";
 
 /**
  * A read one source built and only that source runs. The store's fields stay on the one shape,
  * which the warehouse leaves empty, so neither source checks at run time who built a query.
  */
-export interface TableQuery {
-  sql: string;
-  /** What the store's rows hold. The warehouse's results type themselves, so it lists none. */
-  columns: StoreQueryColumn[];
+export interface TableQuery extends StoreQuery {
   distinct: boolean;
   /** A distinct store read's limit, applied once filled devices that read alike are one row. */
   limitAfterDetails?: number;
-  /** The experiment a store read names to the tables' row policy. */
-  experiment?: string;
-  /**
-   * Set on a store read whose result's `totalRows` counts every row it holds before its limit, so
-   * a read stopped short needs no count of its own.
-   */
-  carriesTotal?: boolean;
+}
+
+export const READING_ORDER = "__openjii_reading_order";
+export const READING_PARENT_X = "__openjii_reading_parent_x";
+
+/** Without a limit the engine counts the points directly, without expanding them. */
+export interface TimedListRead {
+  lists: { name: string; time: string; value: string }[];
+  context: string[];
+  includeRows: boolean;
+  ordering?: QueryOrdering;
+  orderType?: string;
+  parentTime?: "numeric" | "temporal";
+  privateParentX?: boolean;
+  limit?: number;
 }
 
 /** Where experiment data is read from: the warehouse's views, or the serving store. */
@@ -61,6 +67,8 @@ export interface ExperimentTableReads {
 
   /** A read of how many rows another would return, in a column named `total`. */
   countQuery(query: TableQuery): TableQuery;
+
+  timedListsQuery(query: TableQuery, read: TimedListRead): TableQuery;
 
   /**
    * The distinct device labels a read of `device.serial_number` holds, blank ones left out, case

@@ -17,12 +17,16 @@ export function numericStringKeys(value: string, rowId?: string): NumericStringK
 }
 
 /** ORDER BY terms over the keys, given as expressions or as the names they were projected as. */
-export function numericStringOrdering(keys: NumericStringKeys, direction: "ASC" | "DESC"): string {
+export function numericStringOrdering(
+  keys: NumericStringKeys,
+  direction: "ASC" | "DESC",
+  reverse = false,
+): string {
   return [
-    `${keys.group} ASC`,
+    `${keys.group} ${reverse ? "DESC" : "ASC"}`,
     `(${keys.decimal}) ${direction}`,
-    `${keys.value} ${direction} NULLS LAST`,
-    ...(keys.rowId ? [`${keys.rowId} ASC`] : []),
+    `${keys.value} ${direction} NULLS ${reverse ? "FIRST" : "LAST"}`,
+    ...(keys.rowId ? [`${keys.rowId} ${reverse ? "DESC" : "ASC"}`] : []),
   ].join(", ");
 }
 
@@ -30,6 +34,7 @@ export function numericStringOrder(
   value: string,
   direction: "ASC" | "DESC",
   rowId?: string,
+  reverse = false,
 ): string {
-  return numericStringOrdering(numericStringKeys(value, rowId), direction);
+  return numericStringOrdering(numericStringKeys(value, rowId), direction, reverse);
 }

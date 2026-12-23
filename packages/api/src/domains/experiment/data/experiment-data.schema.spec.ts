@@ -747,3 +747,24 @@ describe("read filter bounds", () => {
     ).toBe(false);
   });
 });
+
+it.each([zExperimentDataQuery, zExperimentDataReadBody])(
+  "documents the timed read and its limit",
+  (schema) => {
+    const description = schema.shape.timedLists.description;
+    for (const term of [
+      "__openjii_reading_series",
+      "__openjii_reading_time",
+      "__openjii_reading_value",
+      "newest",
+      "finite time",
+      "heuristic",
+      "start of 2000 through the end of 9999 UTC",
+      "Unix milliseconds",
+      "text X (even when displayed as Date)",
+      "before any reading",
+      "400",
+    ])
+      expect(description).toContain(term);
+  },
+);

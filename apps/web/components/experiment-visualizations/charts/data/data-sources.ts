@@ -1,3 +1,4 @@
+import type { ExperimentTimedLists } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type {
   ExperimentDataSourceConfig,
   ExperimentRole,
@@ -42,4 +43,16 @@ export function makeDataSource(
   role: ExperimentRole,
 ): ExperimentDataSourceConfig {
   return { tableName, columnName: "", role, alias: "" };
+}
+
+export function timedListsOf(
+  sources: ExperimentDataSourceConfig[],
+): ExperimentTimedLists | undefined {
+  const configured = sources.filter((source) => source.role === "y" && source.columnName);
+  const columns = [
+    ...new Set(configured.filter((source) => source.timedList).map((source) => source.columnName)),
+  ];
+  return columns.length > 0
+    ? { columns, includeRows: configured.some((source) => !source.timedList) }
+    : undefined;
 }

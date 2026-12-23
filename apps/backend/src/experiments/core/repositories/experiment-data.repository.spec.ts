@@ -10,6 +10,7 @@ import {
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import type { AggregationSpec } from "../../../common/modules/databricks/services/query-builder/query-builder.types";
+import { ServingStoreClientService } from "../../../common/modules/serving-store/services/client/client.service";
 import { ErrorCodes } from "../../../common/utils/error-codes";
 import {
   AppError,
@@ -44,6 +45,13 @@ import { ExperimentDataRepository } from "./experiment-data.repository";
 type ExperimentQuery = Parameters<DatabricksPort["buildExperimentQuery"]>[0];
 
 const WAREHOUSE: ExperimentDataSource = "warehouse";
+
+const burst = {
+  name: "burst",
+  type_name: "ARRAY",
+  type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>",
+};
+const burstSchema = "OBJECT<burst: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>>";
 
 function viewColumns(names: string[]) {
   return names.map((name) => ({ name, type: name === "id" ? "bigint" : "string" }));
@@ -150,6 +158,219 @@ describe("ExperimentDataRepository", () => {
       tableName: "raw_data",
       source: WAREHOUSE,
     };
+
+    it.each([
+      { columns: [] },
+      { columns: ["burst"], page: 1 },
+      { columns: ["burst"], pageSize: 10 },
+      { columns: ["burst"], aggregation: { groupBy: [{ column: "device" }] } },
+    ])("rejects incompatible timed list options before reading the table: %j", async (options) => {
+      const result = await repository.getTableData({
+        ...baseParams,
+        ...options,
+        timedLists: { columns: ["burst"], includeRows: false },
+      });
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(400);
+      expect(result.error.message).toMatch(/Timed list reads require columns/);
+      expect(databricksPort.getExperimentTableColumns).not.toHaveBeenCalled();
+    });
+
+    it("returns the newest suffix in ascending order after warehouse byte truncation without row ids", async () => {
+      vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(
+        success([
+          {
+            identifier: "macro_1",
+            tableType: "macro",
+            displayName: null,
+            rowCount: 2,
+            latestRowAt: null,
+            schemaRevision: "r1",
+            macroSchema: burstSchema,
+          },
+        ]),
+      );
+      vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
+        success(viewColumns(["macro_output"])),
+      );
+      vi.spyOn(repository, "getTableColumns").mockResolvedValue(success([burst]));
+      const execute = vi
+        .spyOn(databricksPort, "executeSqlQuery")
+        .mockResolvedValueOnce(
+          success({
+            columns: [
+              {
+                name: "__openjii_reading_time",
+                type_text: "DOUBLE",
+                type_name: "DOUBLE",
+                position: 0,
+              },
+            ],
+            rows: [["3"], ["2"]],
+            totalRows: 2,
+            truncated: true,
+          }),
+        )
+        .mockResolvedValueOnce(
+          success({ columns: [], rows: [["3"]], totalRows: 1, truncated: false }),
+        );
+      const result = await repository.getTableData({
+        ...baseParams,
+        tableName: "macro_1",
+        columns: ["burst"],
+        limit: 10,
+        timedLists: { columns: ["burst"], includeRows: false },
+      });
+      assertSuccess(result);
+      expect(result.value[0].data).toMatchObject({
+        rows: [{ __openjii_reading_time: "2" }, { __openjii_reading_time: "3" }],
+        truncated: true,
+        totalRows: 3,
+      });
+      expect(execute.mock.calls[1][1]).toContain("size(filter(");
+      const sql = execute.mock.calls[0][1];
+      expect(sql).not.toContain("__openjii_reading_order");
+      expect(sql).toContain(
+        "__openjii_reading_point.pos DESC, __openjii_reading_point.v DESC NULLS FIRST",
+      );
+    });
+
+    it("orders the warehouse numeric parents in their own slots after the row and byte cuts", async () => {
+      const table = {
+        identifier: "macro_1",
+        tableType: "macro" as const,
+        displayName: null,
+        rowCount: 9,
+        latestRowAt: null,
+        schemaRevision: "r1",
+        macroSchema: burstSchema,
+      };
+      vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(
+        success([table, { ...table, identifier: "macro_2" }]),
+      );
+      const column = (name: string, type: string, position: number) => ({
+        name,
+        type_name: type,
+        type_text: type,
+        position,
+      });
+      const metadata = [
+        column("id", "BIGINT", 0),
+        column("timestamp", "TIMESTAMP", 1),
+        column("X", "DOUBLE", 2),
+        burst,
+      ];
+      vi.spyOn(repository, "getTableColumns").mockResolvedValue(success(metadata));
+      const execute = vi.spyOn(databricksPort, "executeSqlQuery");
+      const values = [
+        null,
+        "NaN",
+        "-Infinity",
+        "946684799999",
+        "946684800000",
+        "946684800000",
+        "253402300799999",
+        "253402300800000",
+        "Infinity",
+      ];
+      const read = async (
+        limit: number,
+        direction: "ASC" | "DESC",
+        {
+          byteCut = false,
+          omitX = false,
+          empty = false,
+        }: { byteCut?: boolean; omitX?: boolean; empty?: boolean } = {},
+      ) => {
+        const context = omitX ? ["id"] : ["id", "second__X"];
+        const names = [
+          ...context,
+          "__openjii_reading_series",
+          "__openjii_reading_time",
+          "__openjii_reading_value",
+        ];
+        // Positive keys are parent ids, negative keys encode reading values from parent 6.
+        // The warehouse first keeps the outside parents, then the newest times, then missing X.
+        const selection =
+          direction === "ASC"
+            ? [9, 8, 4, 3, -40, 7, -30, -20, 6, 5, -10, 2, 1]
+            : [3, 4, 8, 9, -40, 7, -30, -20, 6, 5, -10, 1, 2];
+        const statement = execute.mock.calls.length;
+        const columns = [...names, ...(omitX ? ["__openjii_reading_parent_x"] : [])].map(
+          (name, i) =>
+            column(
+              name,
+              name === "id" ? "BIGINT" : name === "__openjii_reading_series" ? "STRING" : "DOUBLE",
+              i,
+            ),
+        );
+        const rows = (empty ? [] : selection.slice(0, byteCut ? 9 : limit + 1)).map((key) => {
+          const id = key < 0 ? 6 : key;
+          const x = values[id - 1];
+          return [
+            String(id),
+            ...(omitX ? [] : [x]),
+            key < 0 ? "burst" : "",
+            key < 0 ? values[id - 1] : null,
+            key < 0 ? String(-key) : null,
+            ...(omitX ? [key < 0 ? null : x] : []),
+          ];
+        });
+        execute.mockResolvedValueOnce(
+          success({ columns, rows, totalRows: rows.length, truncated: byteCut }),
+        );
+        if (byteCut || limit < 13)
+          execute.mockResolvedValueOnce(
+            success({ columns: [], rows: [["13"]], totalRows: 1, truncated: false }),
+          );
+        const result = await repository.getTableData({
+          ...baseParams,
+          tableName: "macro_1",
+          columns: [...context, "burst"],
+          orderBy: "SECOND__X",
+          orderDirection: direction,
+          limit,
+          timedLists: { columns: ["burst"], includeRows: true },
+          join: {
+            tableName: "macro_2",
+            matchColumn: "id",
+            primaryTimeColumn: "timestamp",
+            secondaryTimeColumn: "timestamp",
+            toleranceMinutes: 5,
+          },
+        });
+        assertSuccess(result);
+        expect(execute.mock.calls[statement][1].includes(" AS __openjii_reading_parent_x")).toBe(
+          omitX,
+        );
+        const data = result.value[0].data;
+        expect(data?.totalRows).toBe(empty ? 0 : 13);
+        expect(data?.truncated).toBe(byteCut || limit < 13);
+        expect(data?.columns.map((c) => c.name)).toEqual(names);
+        return data?.rows.map((row) => {
+          expect(Object.keys(row)).toEqual(names);
+          if (!omitX) expect(row.second__X).toBe(values[Number(row.id) - 1]);
+          return row.__openjii_reading_series === ""
+            ? Number(row.id)
+            : -Number(row.__openjii_reading_value);
+        });
+      };
+      expect.soft(await read(20, "ASC")).toEqual([1, 2, -10, 3, 4, -20, -30, 5, -40, 6, 7, 8, 9]);
+      expect.soft(await read(20, "DESC")).toEqual([9, 8, -10, 7, 5, -20, -30, 6, -40, 4, 3, 2, 1]);
+      const cut = [3, -20, -30, 4, -40, 6, 7, 8, 9];
+      expect.soft(await read(9, "ASC")).toEqual(cut);
+      expect.soft(await read(9, "DESC")).toEqual([9, -20, -30, 8, -40, 7, 6, 4, 3]);
+      for (const limit of [9, 20]) {
+        for (const direction of ["ASC", "DESC"] as const) {
+          expect
+            .soft(await read(limit, direction, { omitX: true }))
+            .toEqual(await read(limit, direction));
+        }
+      }
+      expect(await read(20, "ASC", { byteCut: true })).toEqual(cut);
+      expect(await read(20, "ASC", { byteCut: true, omitX: true })).toEqual(cut);
+      expect(await read(20, "ASC", { omitX: true, empty: true })).toEqual([]);
+    });
 
     it("should successfully get table data with pagination", async () => {
       const mockMetadata: ExperimentTableMetadata[] = [
@@ -3840,6 +4061,73 @@ describe("ExperimentDataRepository", () => {
       },
     );
 
+    it.each([
+      ["points", undefined],
+      ["count", undefined],
+      ["points", "only"],
+      ["count", "exclude"],
+    ] as const)(
+      "checks the expanded %s statement after a fitting parent (flags %s)",
+      async (part, flagged) => {
+        const metadata = {
+          ...largeTable,
+          identifier: "macro_1",
+          tableType: "macro" as const,
+          macroSchema: burstSchema,
+        };
+        vi.spyOn(servingStore, "getExperimentTableMetadata").mockResolvedValue(success([metadata]));
+        const warehouseMetadata = vi
+          .spyOn(databricksPort, "getExperimentTableMetadata")
+          .mockResolvedValue(success([metadata]));
+        vi.spyOn(repository, "getTableColumns").mockResolvedValue(success([burst]));
+        const warehouse = vi
+          .spyOn(databricksPort, "executeSqlQuery")
+          .mockResolvedValue(success({ columns: [], rows: [], totalRows: 0, truncated: false }));
+        const checked = vi
+          .spyOn(ServingStoreClientService.prototype, "fitsQuerySize")
+          .mockImplementation(
+            (sql) => !sql.includes(part === "count" ? "arrayCount(" : "ARRAY JOIN"),
+          );
+        const sent = vi
+          .spyOn(ServingStoreClientService.prototype, "stream")
+          .mockImplementation((_sql, _settings, take) => {
+            take(["burst", 1, 10]);
+            take(["burst", 2, 20]);
+            return Promise.resolve(success({ complete: true }));
+          });
+
+        const result = await repository.getTableData({
+          experimentId,
+          experiment: mockExperiment,
+          tableName: "macro_1",
+          columns: ["burst"],
+          timedLists: { columns: ["burst"], includeRows: false },
+          limit: 1,
+          source: "store",
+          flagged,
+        });
+
+        expect(checked.mock.calls.some(([sql]) => !sql.includes("ARRAY JOIN"))).toBe(true);
+        const expanded = checked.mock.calls.at(-1)?.[0];
+        expect(expanded).toContain(part === "count" ? "arrayCount(" : "ARRAY JOIN");
+        if (part === "count") {
+          expect(expanded).not.toMatch(
+            /arrayEnumerate|__openjii_reading_(position|order)|ORDER BY/,
+          );
+        }
+        expect(sent).toHaveBeenCalledTimes(part === "count" ? 1 : 0);
+        if (flagged) {
+          assertFailure(result);
+          expect(result.error.code).toBe("FLAGGED_READ_TOO_LARGE");
+          expect(warehouseMetadata).not.toHaveBeenCalled();
+          expect(warehouse).not.toHaveBeenCalled();
+        } else {
+          assertSuccess(result);
+          expect(warehouse.mock.calls[0][1]).toContain("LATERAL VIEW EXPLODE");
+        }
+      },
+    );
+
     it("reads a chart from the warehouse when its statement would pass the store's query size", async () => {
       const store = vi.spyOn(servingStore, "executeQuery");
       vi.spyOn(servingStore, "buildExperimentQuery").mockReturnValue(
@@ -4739,6 +5027,62 @@ describe("ExperimentDataRepository", () => {
       expect(annotationsOf(result.value[0].data?.rows)).toEqual([
         [phoneComment, expect.objectContaining({ id: flag.id, type: "flag" })],
       ]);
+    });
+
+    it("merges phone and later annotations on every expanded warehouse reading without returning the phone column", async () => {
+      const macro = { ...table, tableType: "macro" as const, macroSchema: burstSchema };
+      vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(success([macro]));
+      vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
+        success(viewColumns(["id", "annotations", "payload_annotations", "macro_output"])),
+      );
+      vi.spyOn(repository, "getTableColumns").mockResolvedValue(success([burst]));
+      const execute = vi.spyOn(databricksPort, "executeSqlQuery").mockResolvedValue(
+        success({
+          columns: [
+            "id",
+            "annotations",
+            "payload_annotations",
+            "__openjii_reading_series",
+            "__openjii_reading_time",
+            "__openjii_reading_value",
+          ].map(column),
+          rows: ["1", "2"].map((time) => [
+            "1",
+            "[]",
+            JSON.stringify([phoneComment]),
+            "burst",
+            time,
+            "7",
+          ]),
+          totalRows: 2,
+          truncated: false,
+        }),
+      );
+      const result = await repository.getTableData({
+        experimentId: experiment.id,
+        experiment,
+        tableName: macro.identifier,
+        columns: ["id", "annotations", "burst"],
+        timedLists: { columns: ["burst"], includeRows: false },
+        source: WAREHOUSE,
+      });
+
+      assertSuccess(result);
+      const sql = execute.mock.calls[0][1];
+      expect(sql).toContain(
+        "SELECT `id`, `annotations`, `payload_annotations`, __openjii_reading_point.series AS __openjii_reading_series",
+      );
+      expect(sql).toContain("struct('burst' AS series");
+      expect(sql).toContain("named_struct('value', `id`) AS `__openjii_reading_order`");
+      expect(sql).toContain(
+        "`__openjii_reading_order`.value DESC, __openjii_reading_point.pos DESC",
+      );
+      const data = result.value[0].data;
+      expect(data?.columns.map(({ name }) => name)).not.toContain("payload_annotations");
+      expect(data?.rows).toHaveLength(2);
+      for (const row of data?.rows ?? []) expect(row).not.toHaveProperty("payload_annotations");
+      const merged = [phoneComment, expect.objectContaining({ id: flag.id, type: "flag" })];
+      expect(annotationsOf(data?.rows)).toEqual([merged, merged]);
     });
 
     it("reads distinct annotations without the phone's column, which nothing merges there", async () => {

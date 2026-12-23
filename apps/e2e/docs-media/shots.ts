@@ -1,8 +1,12 @@
 import type { CDPSession, Locator, Page } from "@playwright/test";
+import { realpath, stat } from "node:fs/promises";
 import postgres from "postgres";
 
+import { openAmbitChart } from "../ambit-over-time-fixtures.ts";
 import { databaseUrl, dismissCookieBanner } from "../helpers.ts";
 import { appName, authorization, withOAuthApp } from "../oauth-fixtures.ts";
+import { openPrivateTimedChart, seedPrivateTimedReadings } from "../private-timed-list-fixtures.ts";
+import { openTimedListChart, openTimedListDashboard } from "../timed-list-fixtures.ts";
 import type { FrameName } from "./frames.ts";
 import { enterPulseExample, pulseExample } from "./multispeq.ts";
 import { choose, chooseOrderedBy, configureGap, openSyntheticChart } from "./ordered-aggregates.ts";
@@ -236,7 +240,120 @@ const privacyShots: readonly Shot[] = privacyCaptureEmail
     ]
   : [];
 
+const timedListShots: readonly Shot[] = process.env.E2E_STORE_URL
+  ? [
+      ...(["line", "scatter"] as const).map(
+        (type): Shot => ({
+          slug: `timed-list-${type}`,
+          publish: `img/guide/web/timed-list-${type}.webp`,
+          frame: "desktop",
+          route: "/platform",
+          async prepare(page) {
+            await openTimedListChart(page, type, { filtered: true });
+            await page
+              .getByRole("tabpanel", { name: "Data", exact: true })
+              .locator("..")
+              .evaluate((container) => {
+                const heading = [...container.querySelectorAll("h3")].find(
+                  (item) => item.textContent === "Y axis",
+                );
+                if (heading)
+                  container.scrollTop +=
+                    heading.getBoundingClientRect().top - container.getBoundingClientRect().top;
+              });
+            await page
+              .getByText(
+                "Each reading uses its own time (t) and value (v). The chart never adds t to the row time. Filters select rows before readings are expanded.",
+              )
+              .first()
+              .waitFor();
+            await assertNoSecretVisible(page);
+          },
+          scope: `${type} chart with independent timed list points, a scalar baseline and matched second-table readings from the real local ClickHouse store`,
+        }),
+      ),
+      {
+        slug: "timed-list-dashboard",
+        publish: "img/guide/web/timed-list-dashboard.webp",
+        frame: "desktop",
+        route: "/platform",
+        async prepare(page) {
+          await openTimedListDashboard(page);
+          await assertNoSecretVisible(page);
+        },
+        scope:
+          "A dashboard cohort filter selects parent rows before independent list expansion in the real local stack",
+      },
+      {
+        slug: "readings-newest-window",
+        publish: "img/guide/web/readings-newest-window.webp",
+        frame: "desktop",
+        route: "/platform",
+        async prepare(page) {
+          await openAmbitChart(page, "line", { second: "phi2", threeDays: true });
+          await page.getByText(/newest 100,000 of 237,816 rows/).waitFor({ timeout: 60_000 });
+          await page.locator(".js-plotly-plot").first().waitFor();
+          await assertNoSecretVisible(page);
+        },
+        scope: "The newest readings and yields share a UTC window across three days of sensor data",
+      },
+      {
+        slug: "timed-list-truncation",
+        publish: "img/guide/web/timed-list-truncation.webp",
+        frame: "desktop",
+        route: "/platform",
+        async prepare(page) {
+          await openTimedListChart(page, "line", { cap: true });
+          await page.getByText(/100,000.*100,001/).scrollIntoViewIfNeeded();
+          await assertNoSecretVisible(page);
+        },
+        scope:
+          "A single parent row expands to 100001 readings and the chart reports the 100000 point read cap",
+      },
+    ]
+  : [];
+
+const privateTimedListShots: readonly Shot[] = process.env.E2E_PRIVATE_TIMED_READINGS
+  ? (
+      [
+        { type: "line", burst: false },
+        { type: "scatter", burst: false },
+        { type: "line", burst: true },
+      ] as const
+    ).map(
+      ({ type, burst }): Shot => ({
+        slug: `timed-list-ambit-${burst ? "burst" : type}`,
+        publish: `img/guide/web/timed-list-ambit-${burst ? "burst" : type}.webp`,
+        frame: "desktop",
+        route: "/platform",
+        async prepare(page) {
+          const staging = process.env.OPENJII_CAPTURE_STAGING_DIR;
+          if (
+            !staging ||
+            !(await realpath(staging)).startsWith(`${await realpath("/tmp")}/`) ||
+            ((await stat(staging)).mode & 0o777) !== 0o700
+          )
+            throw new Error(
+              "Private sample captures require owner-only temporary staging outside Git",
+            );
+          const { readings } = await seedPrivateTimedReadings();
+          const longest = Math.max(...readings.map((trace) => trace.length));
+          await openPrivateTimedChart(
+            page,
+            type,
+            burst ? readings.findIndex((trace) => trace.length === longest) + 1 : undefined,
+          );
+          await assertNoSecretVisible(page);
+        },
+        scope:
+          "Authorized AMBIT sample rendered by the local app with relative times and identifying metadata removed",
+      }),
+    )
+  : [];
+
 export const SHOTS: readonly Shot[] = [
+  ...privateTimedListShots,
+  ...timedListShots,
   ...privacyShots,
   {
     slug: "ordered-aggregates-gap",

@@ -1223,6 +1223,18 @@ describe("utils", () => {
       expect(nth(shapes, 1).line).toEqual({ color: "#9ca3af", width: 1.5, dash: "dash" });
     });
 
+    it("anchors a vertical line and its label at the same UTC instant", () => {
+      const layout: Partial<Layout> = {};
+      const value = "2025-11-27T09:00:00.123Z";
+      applyReferenceLines(layout, [
+        { axis: "x", value, label: "Start" },
+        { axis: "x", value: "invalidZ" },
+        { axis: "x", value: "1000" },
+      ]);
+      expect(readShapes(layout)).toMatchObject([{ x0: value, x1: value }]);
+      expect(readAnnotations(layout)).toMatchObject([{ x: value, text: "Start" }]);
+    });
+
     it("skips lines with non-finite value", () => {
       const layout: Partial<Layout> = {};
       applyReferenceLines(layout, [

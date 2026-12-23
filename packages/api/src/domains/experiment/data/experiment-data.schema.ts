@@ -517,7 +517,28 @@ function experimentDataReadNumbers<N extends z.ZodNumber | z.ZodCoercedNumber>(n
 const experimentDataQueryNumbers = experimentDataReadNumbers(() => z.coerce.number());
 const readFilterDescription = `A read accepts at most ${MAX_READ_FILTERS} filters and ${DISTINCT_VALUES_MAX_LIMIT} values per list. not_in supports numeric, STRING, and BOOLEAN columns and keeps nulls. Use JSON strings for numeric tokens whose exact spelling matters. JSON numbers are parsed before the comparison checks and may already have rounded.`;
 
+export const MAX_TIMED_LIST_COLUMNS = 20;
+export const EPOCH_TIME_BOUNDS = {
+  min: Date.UTC(2000, 0, 1),
+  max: Date.UTC(9999, 11, 31, 23, 59, 59, 999),
+} as const;
+
+export const zExperimentTimedLists = z.object({
+  columns: z.array(z.string().min(1)).min(1).max(MAX_TIMED_LIST_COLUMNS),
+  includeRows: z.boolean(),
+});
+export type ExperimentTimedLists = z.infer<typeof zExperimentTimedLists>;
+
+export const READING_SERIES = "__openjii_reading_series";
+export const READING_TIME = "__openjii_reading_time";
+export const READING_VALUE = "__openjii_reading_value";
+
+const timedListsDescription = `Expand the selected lists of {t, v} pairs after filtering and time matching. Only readings with a finite time are included. The reserved output columns ${READING_SERIES}, ${READING_TIME} and ${READING_VALUE} contain the list name, time and value. With includeRows, each parent row also appears with an empty series name and null time and value. The limit counts readings and included parent rows together and keeps the newest across all series. Parent rows share the time window when orderBy is a timestamp or date. For numeric X, a heuristic treats values from the start of 2000 through the end of 9999 UTC as Unix milliseconds, inclusive. Null and NaN numeric values and missing timestamps sort last at the limit. Other numeric values, a text X (even when displayed as Date) and no X give the parent no time, so those rows are kept before any reading at the limit. Paging or aggregation returns HTTP 400.`;
+
 export const zExperimentDataQuery = z.object({
+  timedLists: jsonQuerySchema(zExperimentTimedLists)
+    .optional()
+    .describe(`JSON-encoded. ${timedListsDescription}`),
   page: experimentDataQueryNumbers.page,
   pageSize: experimentDataQueryNumbers.pageSize,
   tableName: zExperimentTableNameInput.describe(
@@ -556,6 +577,7 @@ export const zExperimentDataQuery = z.object({
 
 /** The read zExperimentDataQuery takes, as a JSON body: the same fields, as JSON values. */
 export const zExperimentDataReadBody = zExperimentDataQuery.extend({
+  timedLists: zExperimentTimedLists.optional().describe(timedListsDescription),
   ...experimentDataReadNumbers(() => z.number()),
   filters: zExperimentDataFilters
     .optional()

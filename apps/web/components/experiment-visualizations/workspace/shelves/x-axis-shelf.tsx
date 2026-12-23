@@ -30,7 +30,12 @@ import {
   setColumnBucket,
   setDataSourceAggregate,
 } from "../../charts/data/aggregation";
-import { dataSourcesByRole, firstDataSourceByRole } from "../../charts/data/data-sources";
+import {
+  dataSourcesByRole,
+  firstDataSourceByRole,
+  makeDataSource,
+  timedListsOf,
+} from "../../charts/data/data-sources";
 
 const BUCKET_NONE = "__none__";
 
@@ -65,8 +70,10 @@ export function XAxisShelf({
 
   const sources = useWatch({ control: form.control, name: "dataConfig.dataSources" });
   const aggregation = useWatch({ control: form.control, name: "dataConfig.aggregation" });
+  const lists = timedListsOf(sources);
+  const onlyTimedLists = lists?.includeRows === false;
+  const xAxisType = useWatch({ control: form.control, name: "config.xAxisType" });
   const indexed = firstDataSourceByRole(sources, "x");
-  const xIndex = indexed?.index ?? 0;
   const xColumnName = indexed?.source.columnName ?? "";
   const xColumn = columns.find((c) => c.name === xColumnName);
   const isTemporal = getColumnKind(xColumn?.type_text) === "temporal";
@@ -75,7 +82,15 @@ export function XAxisShelf({
 
   const handleColumnChange = (value: string) => {
     const tableName = form.getValues("dataConfig.tableName");
-    form.setValue(`dataConfig.dataSources.${xIndex}.tableName`, tableName);
+    if (indexed) {
+      form.setValue(`dataConfig.dataSources.${indexed.index}.tableName`, tableName);
+    } else {
+      form.setValue(
+        "dataConfig.dataSources",
+        [...sources, { ...makeDataSource(tableName, "x"), columnName: value }],
+        { shouldDirty: true, shouldValidate: true },
+      );
+    }
 
     // The "None" sentinel maps to an empty `columnName`. The renderer
     // synthesises X from row index. Clear the axis-title and reset the
@@ -131,12 +146,80 @@ export function XAxisShelf({
 
   // The time-bucket dropdown only renders for temporal columns, and chart
   // types can suppress it via `hideTimeBucket`.
-  const showTimeBucket = isTemporal && !hideTimeBucket;
+  const showTimeBucket =
+    isTemporal && !hideTimeBucket && !sources.some((source) => source.timedList);
 
   // When axis-type is hidden and there's no time bucket, the column and
   // axis-title are the only two controls. Pair them side-by-side instead
   // of stacking.
   const inlineTitleWithColumn = hideAxisType && !showTimeBucket;
+
+  // A saved chart can omit X entirely. Registering a field at a guessed index
+  // would bind it to a different role or create a partial source on mount.
+  const isNone = allowNone && !xColumnName;
+  const columnPicker = (onChange?: (value: string) => void) => (
+    <FormItem className="min-w-0">
+      <FormLabel className="text-xs font-medium">{t("workspace.shelves.column")}</FormLabel>
+      <Select
+        value={isNone ? X_NONE_SENTINEL : xColumnName}
+        onValueChange={(value) => {
+          const next = value === X_NONE_SENTINEL ? "" : value;
+          onChange?.(next);
+          handleColumnChange(next);
+        }}
+      >
+        <FormControl>
+          <SelectTrigger>
+            <SelectValue placeholder={t("workspace.shelves.selectColumn")} />
+          </SelectTrigger>
+        </FormControl>
+        <SelectContent>
+          {allowNone && (
+            <SelectItem value={X_NONE_SENTINEL}>
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground italic">
+                  {t("workspace.shelves.xAxisNone")}
+                </span>
+                {!lists && (
+                  <Badge
+                    variant="outline"
+                    className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
+                  >
+                    INDEX
+                  </Badge>
+                )}
+              </div>
+            </SelectItem>
+          )}
+          {columns.map((column) => (
+            <SelectItem key={column.name} value={column.name}>
+              <div className="flex min-w-0 items-center gap-2">
+                <ColumnName column={column} />
+                <Badge
+                  variant="outline"
+                  className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
+                >
+                  {column.type_name}
+                </Badge>
+              </div>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {isNone && (
+        <p className="text-muted-foreground text-xs italic">
+          {t(
+            onlyTimedLists
+              ? "workspace.shelves.readingXHelp"
+              : lists
+                ? "workspace.shelves.mixedReadingXHelp"
+                : "workspace.shelves.xAxisNoneHelp",
+          )}
+        </p>
+      )}
+      <FormMessage />
+    </FormItem>
+  );
 
   const titleField = (
     <FormField
@@ -167,76 +250,15 @@ export function XAxisShelf({
               : ""
         }
       >
-        <FormField
-          control={form.control}
-          name={`dataConfig.dataSources.${xIndex}.columnName` as const}
-          render={({ field }) => {
-            // Map the form's empty-string "no column" state onto the
-            // explicit `__none__` sentinel so the Select can render the
-            // "None" item as the active choice. Without this, an empty
-            // value would fall through to the placeholder and users
-            // wouldn't see that they had picked the no-column path.
-            const isNone = allowNone && field.value === "";
-            const selectValue = isNone ? X_NONE_SENTINEL : field.value;
-            return (
-              <FormItem className="min-w-0">
-                <FormLabel className="text-xs font-medium">
-                  {t("workspace.shelves.column")}
-                </FormLabel>
-                <Select
-                  value={selectValue}
-                  onValueChange={(value) => {
-                    const next = value === X_NONE_SENTINEL ? "" : value;
-                    field.onChange(next);
-                    handleColumnChange(next);
-                  }}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder={t("workspace.shelves.selectColumn")} />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {allowNone && (
-                      <SelectItem value={X_NONE_SENTINEL}>
-                        <div className="flex items-center gap-2">
-                          <span className="text-muted-foreground italic">
-                            {t("workspace.shelves.xAxisNone")}
-                          </span>
-                          <Badge
-                            variant="outline"
-                            className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
-                          >
-                            INDEX
-                          </Badge>
-                        </div>
-                      </SelectItem>
-                    )}
-                    {columns.map((column) => (
-                      <SelectItem key={column.name} value={column.name}>
-                        <div className="flex min-w-0 items-center gap-2">
-                          <ColumnName column={column} />
-                          <Badge
-                            variant="outline"
-                            className="text-muted-foreground h-4 px-1.5 py-0 font-mono text-[10px] font-normal leading-none"
-                          >
-                            {column.type_name}
-                          </Badge>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {isNone && (
-                  <p className="text-muted-foreground text-xs italic">
-                    {t("workspace.shelves.xAxisNoneHelp")}
-                  </p>
-                )}
-                <FormMessage />
-              </FormItem>
-            );
-          }}
-        />
+        {indexed ? (
+          <FormField
+            control={form.control}
+            name={`dataConfig.dataSources.${indexed.index}.columnName`}
+            render={({ field }) => columnPicker(field.onChange)}
+          />
+        ) : (
+          columnPicker()
+        )}
 
         {/* Time bucket: only for temporal X. Drives `dataConfig.aggregation`
             directly. None == raw timestamps (no bucketing). */}
@@ -279,17 +301,36 @@ export function XAxisShelf({
                   <FormLabel className="text-xs font-medium">
                     {t("workspace.shelves.axisType")}
                   </FormLabel>
-                  <Select value={String(field.value ?? "linear")} onValueChange={field.onChange}>
+                  <Select
+                    value={
+                      onlyTimedLists && field.value !== "log"
+                        ? "linear"
+                        : String(field.value ?? "linear")
+                    }
+                    onValueChange={field.onChange}
+                  >
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="linear">{t("workspace.axisTypes.linear")}</SelectItem>
+                      <SelectItem value="linear">
+                        {t(
+                          onlyTimedLists
+                            ? "workspace.axisTypes.automatic"
+                            : "workspace.axisTypes.linear",
+                        )}
+                      </SelectItem>
                       <SelectItem value="log">{t("workspace.axisTypes.log")}</SelectItem>
-                      <SelectItem value="date">{t("workspace.axisTypes.date")}</SelectItem>
-                      <SelectItem value="category">{t("workspace.axisTypes.category")}</SelectItem>
+                      {!onlyTimedLists && (
+                        <SelectItem value="date">{t("workspace.axisTypes.date")}</SelectItem>
+                      )}
+                      {!onlyTimedLists && (
+                        <SelectItem value="category">
+                          {t("workspace.axisTypes.category")}
+                        </SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                   <FormMessage />
@@ -298,6 +339,14 @@ export function XAxisShelf({
             />
           )}
         </div>
+      )}
+      {onlyTimedLists && !hideAxisType && xAxisType !== "log" && (
+        <p className="text-muted-foreground text-xs">{t("workspace.shelves.readingAxisHelp")}</p>
+      )}
+      {lists?.includeRows && isTemporal && !hideAxisType && (
+        <p className="text-muted-foreground text-xs">
+          {t("workspace.shelves.mixedReadingAxisHelp")}
+        </p>
       )}
     </section>
   );

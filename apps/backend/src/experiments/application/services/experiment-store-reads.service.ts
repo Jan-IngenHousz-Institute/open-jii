@@ -8,6 +8,7 @@ import { hasAggregationContent } from "../../../common/modules/databricks/servic
 import { FlattenedFields } from "../../../common/modules/databricks/services/query-builder/schema/flattened-fields";
 import type { FlattenedField } from "../../../common/modules/databricks/services/query-builder/schema/flattened-fields";
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
+import { storeTimedListsQuery } from "../../../common/modules/serving-store/services/query-builder/timed-lists-query";
 import { AppError, failure, success } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import { UserRepository } from "../../../users/core/repositories/user.repository";
@@ -23,6 +24,7 @@ import { PageBytes } from "../../core/models/page-bytes.model";
 import type {
   ExperimentTableReads,
   TableQuery,
+  TimedListRead,
 } from "../../core/ports/experiment-table-reads.port";
 import { SERVING_STORE_PORT } from "../../core/ports/serving-store.port";
 import type { ServingStorePort, StoreQueryColumn } from "../../core/ports/serving-store.port";
@@ -180,6 +182,10 @@ export class ExperimentStoreReadsService implements ExperimentTableReads {
       distinct: params.distinct ?? false,
       limitAfterDetails: isDistinctDevice ? params.limit : undefined,
     });
+  }
+
+  timedListsQuery(query: TableQuery, read: TimedListRead): TableQuery {
+    return storeTimedListsQuery(query, read);
   }
 
   countQuery(query: TableQuery): TableQuery {

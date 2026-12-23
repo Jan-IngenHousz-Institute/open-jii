@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   aggregateKind,
+  MAX_TIMED_LIST_COLUMNS,
   hasRowWindowGroupingConflict,
   ORDER_COLUMN_REQUIRED_MESSAGE,
   ORDER_COLUMN_FORBIDDEN_MESSAGE,
@@ -131,6 +132,7 @@ export const zExperimentDataSourceConfig = z.object({
   // value alongside `columnName` and emits error bars on each point. Only
   // consumed by the error-bar chart today; other chart types ignore it.
   errorColumn: z.string().optional(),
+  timedList: z.literal(true).optional(),
 });
 
 // Axis configuration schema
@@ -198,10 +200,37 @@ export function unsupportedSlopedReferenceLineIndexes(
   return lines.flatMap((line: unknown, index) => (isSlopedReferenceLine(line) ? [index] : []));
 }
 
-function validateReferenceLineChartType(
-  body: { chartType: ExperimentChartType; config?: ExperimentChartConfig },
+function validateChartWrite(
+  body: {
+    chartType: ExperimentChartType;
+    config?: ExperimentChartConfig;
+    dataConfig: ExperimentChartDataConfig;
+  },
   ctx: z.RefinementCtx,
 ): void {
+  if (
+    body.chartType !== "line" &&
+    body.chartType !== "scatter" &&
+    body.dataConfig.dataSources.some((source) => source.timedList)
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["dataConfig", "dataSources"],
+      message: "Timed list series require a line or scatter chart.",
+    });
+  }
+  const timedColumns = new Set(
+    body.dataConfig.dataSources
+      .filter((source) => source.timedList && source.columnName)
+      .map((source) => source.columnName),
+  );
+  if (timedColumns.size > MAX_TIMED_LIST_COLUMNS) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["dataConfig", "dataSources"],
+      message: `Choose at most ${MAX_TIMED_LIST_COLUMNS} distinct timed list columns.`,
+    });
+  }
   for (const index of unsupportedSlopedReferenceLineIndexes(body.chartType, body.config)) {
     ctx.addIssue({
       code: "custom",
@@ -224,6 +253,27 @@ export const zExperimentChartDataConfig = z
     aggregation: zExperimentDataAggregation.optional(),
   })
   .superRefine((config, ctx) => {
+    const hasTimedLists = config.dataSources.some((source) => source.timedList);
+    if (
+      hasTimedLists &&
+      ((config.aggregation?.functions?.length ?? 0) > 0 ||
+        (config.aggregation?.groupBy?.length ?? 0) > 0 ||
+        config.dataSources.some((source) => source.aggregate))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["aggregation"],
+        message: "Timed list series require unaggregated rows.",
+      });
+    }
+    config.dataSources.forEach((source, index) => {
+      if (source.timedList && source.role !== "y")
+        ctx.addIssue({
+          code: "custom",
+          path: ["dataSources", index, "timedList"],
+          message: "Timed lists are Y series.",
+        });
+    });
     const functions = [
       ...(config.aggregation?.functions?.map((item) => item.function) ?? []),
       ...config.dataSources.flatMap((source) => (source.aggregate ? [source.aggregate] : [])),
@@ -300,7 +350,7 @@ export const zCreateExperimentVisualizationBody = z
     config: zExperimentChartConfigForWrite,
     dataConfig: zExperimentChartDataConfig,
   })
-  .superRefine(validateReferenceLineChartType);
+  .superRefine(validateChartWrite);
 
 // Update visualization request
 export const zUpdateExperimentVisualizationBody = z
@@ -312,7 +362,7 @@ export const zUpdateExperimentVisualizationBody = z
     config: zExperimentChartConfigForWrite,
     dataConfig: zExperimentChartDataConfig,
   })
-  .superRefine(validateReferenceLineChartType);
+  .superRefine(validateChartWrite);
 
 // List visualizations query parameters
 export const zListExperimentVisualizationsQuery = z.object({

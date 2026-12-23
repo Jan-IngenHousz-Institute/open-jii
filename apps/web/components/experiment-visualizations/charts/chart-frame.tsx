@@ -96,7 +96,10 @@ export function ChartFrame({
 
   if (!hasRows) {
     return (
-      <ChartWithReadNotice skippedFilters={skippedFilters}>
+      <ChartWithReadNotice
+        skippedFilters={skippedFilters}
+        truncation={truncation?.missingSeries ? truncation : undefined}
+      >
         <InsetPanel dashed padding="none" className="flex h-full items-center justify-center">
           <div className="text-center">
             <div className="text-muted-foreground mb-2 font-medium">{t("errors.noData")}</div>

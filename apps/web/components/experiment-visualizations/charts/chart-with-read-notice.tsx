@@ -13,6 +13,7 @@ import type { SkippedFilter } from "../../experiment-dashboards/dashboard-filter
 import { SkippedFiltersNotice } from "../../experiment-dashboards/widgets/shell/skipped-filters-notice";
 import { ChartResolutionNotice } from "./chart-resolution-notice";
 import type { ChartResolution } from "./chart-resolution-notice";
+import { isEpochTime } from "./data/reading-time";
 import type { ChartTruncation } from "./hooks/use-chart-data";
 
 interface ChartWithReadNoticeProps {
@@ -33,12 +34,38 @@ export function ChartWithReadNotice({
 }: ChartWithReadNoticeProps) {
   const { t } = useTranslation("experimentVisualizations");
   const locale = useLocale();
-  const truncationNotice = truncation
-    ? t("charts.truncated", {
-        shown: formatLocaleNumber(truncation.shown, locale),
-        total: formatLocaleNumber(truncation.total, locale),
-      })
-    : undefined;
+  let truncationNotice: string | undefined;
+  if (truncation) {
+    const { shown, total, readingWindow, keptFirst, noReadings, missingSeries } = truncation;
+    const counts = {
+      shown: formatLocaleNumber(shown, locale),
+      total: formatLocaleNumber(total, locale),
+    };
+    if (readingWindow) {
+      const { from, to } = readingWindow;
+      const utc = isEpochTime(from) && isEpochTime(to);
+      const format = (time: number) =>
+        utc
+          ? formatUtc(time, locale, clockLength(from, to))
+          : time.toLocaleString(locale, { maximumSignificantDigits: 17 });
+      const bounds = {
+        from: format(from),
+        to: format(to) + (utc ? " UTC" : ""),
+      };
+      truncationNotice = keptFirst
+        ? `${t("charts.keptFirst", counts)} ${t("charts.timeRange", bounds)}`
+        : t("charts.newestWindow", { ...counts, ...bounds });
+    } else if (keptFirst) {
+      truncationNotice = t("charts.keptFirst", counts);
+    } else {
+      truncationNotice = t(readingWindow === null ? "charts.rowCount" : "charts.truncated", counts);
+    }
+    if (noReadings) {
+      truncationNotice += ` ${t("charts.noReadings")}`;
+    } else if (missingSeries?.length) {
+      truncationNotice += ` ${t("charts.missingSeries", { series: missingSeries.join(", ") })}`;
+    }
+  }
 
   const registerFigure = useContext(ChartFigureRegistration);
   const noticeRef = useRef(truncationNotice);
@@ -81,4 +108,23 @@ export function ChartWithReadNotice({
       {notice && <p className="text-muted-foreground shrink-0 px-3 py-2 text-xs">{notice}</p>}
     </div>
   );
+}
+
+/** Minutes, unless the window lies within one: then seconds or milliseconds tell its ends apart. */
+function clockLength(from: number, to: number) {
+  const minute = 60_000;
+  if (from === to || Math.floor(from / minute) !== Math.floor(to / minute)) return "09:00".length;
+  const wholeSeconds = from % 1000 === 0 && to % 1000 === 0;
+  return wholeSeconds ? "09:00:00".length : "09:00:00.000".length;
+}
+
+function formatUtc(time: number, locale: string, length: number) {
+  const date = new Date(time);
+  const day = date.toLocaleDateString(locale === "en-US" ? "en-GB" : locale, {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return `${day} ${date.toISOString().slice(11, 11 + length)}`;
 }

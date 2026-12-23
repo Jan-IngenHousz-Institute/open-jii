@@ -94,6 +94,12 @@
     "preview": "Grafiek Voorvertoning",
     "showLegend": "Legenda tonen",
     "truncated": "{{shown}} van {{total}} rijen weergegeven. Voeg een filter toe om alle overeenkomende rijen te zien.",
+    "rowCount": "Je ziet {{shown}} van {{total}} rijen.",
+    "newestWindow": "Je ziet de nieuwste {{shown}} van {{total}} rijen, van {{from}} tot {{to}}.",
+    "keptFirst": "Je ziet {{shown}} van {{total}} rijen. Rijen zonder tijdstempel of Unix-tijd in milliseconden op de X-as krijgen voorrang.",
+    "timeRange": "De getoonde tijden lopen van {{from}} tot {{to}}.",
+    "noReadings": "Er was geen ruimte meer voor metingen uit lijsten.",
+    "missingSeries": "De weergegeven rijen bevatten geen punten voor {{series}}.",
     "reduced": "Getekend op schermresolutie uit {{total}} rijen.",
     "partialResolution": "Getekend op schermresolutie uit een deel van de overeenkomende rijen. Voeg een filter toe om ze allemaal te zien.",
     "showingAllPoints": "Elk punt wordt getoond.",
@@ -305,6 +311,11 @@
       "expandLabel": "Configuration"
     },
     "shelves": {
+      "timedListHint": "Elke meting heeft een eigen tijd (t) en waarde (v). De grafiek telt t nooit op bij de tijd van de rij. Filters selecteren rijen voordat de metingen worden uitgeklapt.",
+      "mixedReadingXHelp": "Kies bij meettijden in Unix-milliseconden een kolom met tijdstempels voor X, zodat de andere reeksen aansluiten op de meettijden.",
+      "readingXHelp": "Elke lijst levert haar eigen meettijden.",
+      "mixedReadingAxisHelp": "Bij een kolom met tijdstempels en een lijst met meettijden bepalen de meettijden het astype. Deze instelling heeft geen effect.",
+      "readingAxisHelp": "Unix-ms zie je als UTC-datums, andere tijden als getallen.",
       "xAxis": "X-as",
       "yAxis": "Y-as",
       "barYAxisHelp": "Optioneel. Laat leeg om rijen per X-waarde te tellen.",
@@ -400,6 +411,7 @@
       "colorScaleHeatmap": "Heatmap color scale"
     },
     "axisTypes": {
+      "automatic": "Automatisch",
       "linear": "Linear",
       "log": "Logarithmic",
       "date": "Date"
@@ -852,6 +864,8 @@
       "traceTime": "Tijd",
       "traceRowsSkipped_one": "{{count}} rij overgeslagen omdat die geen geldige meetpunten bevat of een ander formaat gebruikt.",
       "traceRowsSkipped_other": "{{count}} rijen overgeslagen omdat ze geen geldige meetpunten bevatten of een ander formaat gebruiken.",
+      "readingNeedsTimestamp": "De andere reeksen hebben geen tijdstempel op de X-as. Daardoor sluiten ze niet aan op de meettijden. Kies een kolom met tijdstempels voor X.",
+      "readingMixedTimes": "Sommige meettijden zijn geen Unix-milliseconden. De as toont getallen. Wijs een tijdstempel aan om de UTC-tijd te zien.",
       "traceMixedTimes": "Verstreken tijden en tijdstempels kunnen ver uit elkaar liggen op deze as. Wijs een tijdstempel aan om de exacte UTC-tijd te zien.",
       "traceDrawingLimit_one": "1 curve valt buiten de tekenlimiet van deze grafiek. Gebruik filters om andere curves te zien.",
       "traceDrawingLimit_other": "{{count}} curves vallen buiten de tekenlimiet van deze grafiek. Gebruik filters om andere curves te zien.",

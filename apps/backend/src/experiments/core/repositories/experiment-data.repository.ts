@@ -1,5 +1,6 @@
 import { Injectable, Inject, Logger } from "@nestjs/common";
 
+import type { ExperimentTimedLists } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import {
   takesWindow,
   DATA_QUERY_MAX_LIMIT,
@@ -58,7 +59,9 @@ import type { CachePort } from "../ports/cache.port";
 import { DATABRICKS_PORT } from "../ports/databricks.port";
 import type { DatabricksPort } from "../ports/databricks.port";
 import type { ExperimentTableReads, TableQuery } from "../ports/experiment-table-reads.port";
+import { READING_ORDER, READING_PARENT_X } from "../ports/experiment-table-reads.port";
 import { STORE_QUERY_TOO_LARGE } from "../ports/serving-store.port";
+import { restoreParentOrder, timedListRead } from "./timed-list-query";
 
 type ReadMode =
   | "aggregation"
@@ -100,7 +103,9 @@ interface ChartRead {
   join?: ExperimentDataJoin;
   shape: TableShape;
   read: ReadTrace;
-  query: Pick<ExperimentQueryParams, "columns" | "filters" | "aggregation">;
+  query: Pick<ExperimentQueryParams, "columns" | "filters" | "aggregation"> & {
+    timedLists?: ExperimentTimedLists;
+  };
   ordering?: QueryOrdering;
   ceiling: number;
 }
@@ -197,6 +202,7 @@ export class ExperimentDataRepository {
     columns?: string[];
     filters?: FilterCondition[];
     aggregation?: AggregationSpec;
+    timedLists?: ExperimentTimedLists;
     join?: ExperimentDataJoin;
     orderBy?: string;
     orderDirection?: "ASC" | "DESC";
@@ -213,6 +219,7 @@ export class ExperimentDataRepository {
       columns,
       filters,
       aggregation,
+      timedLists,
       join,
       orderBy,
       orderDirection = "ASC",
@@ -227,7 +234,15 @@ export class ExperimentDataRepository {
       (aggregation?.groupBy?.length ?? 0) > 0 || (aggregation?.functions?.length ?? 0) > 0;
     // A flag filter narrows the rows as a filter does, so the read counts them itself.
     const hasFilters = (filters?.length ?? 0) > 0 || flagged !== undefined;
-    const hasColumns = join !== undefined || (columns?.length ?? 0) > 0;
+    const hasColumns = timedLists !== undefined || join !== undefined || (columns?.length ?? 0) > 0;
+    if (
+      timedLists &&
+      (hasAggregation || page !== undefined || pageSize !== undefined || !columns?.length)
+    ) {
+      return failure(
+        AppError.badRequest("Timed list reads require columns and cannot be paged or aggregated"),
+      );
+    }
     const hasPaging = page !== undefined && pageSize !== undefined;
     const ceiling = limit ?? DATA_QUERY_MAX_LIMIT;
     const isUnflaggedChart =
@@ -396,7 +411,7 @@ export class ExperimentDataRepository {
         join,
         shape,
         read,
-        query: { columns, filters: effectiveFilters },
+        query: { columns, filters: effectiveFilters, timedLists },
         ordering,
         ceiling,
       });
@@ -1159,12 +1174,52 @@ export class ExperimentDataRepository {
     ordering,
     ceiling,
   }: ChartRead): Promise<Result<TableDataDto[]>> {
-    const queryResult = await this.buildQuery(experimentId, shape, {
-      ...query,
-      ordering,
-      limit: ceiling + 1,
-      isChartRead: true,
-    });
+    const build = async (limit?: number): Promise<Result<TableQuery>> => {
+      if (!query.timedLists) {
+        return this.buildQuery(experimentId, shape, {
+          ...query,
+          ordering,
+          limit,
+          isChartRead: true,
+        });
+      }
+      // Equal times need a stable parent even when no shared X was chosen.
+      // An explicit X sorts first, with rowOrdering adding the id for ties.
+      const x =
+        ordering && !query.timedLists.columns.includes(ordering.column) ? ordering : undefined;
+      const parentOrder =
+        x ?? (shape.baseColumns?.includes(ROW_ID) ? { column: ROW_ID } : undefined);
+      const sort =
+        limit !== undefined && parentOrder
+          ? this.rowOrdering(shape, { ...parentOrder, projectKeysAs: READING_ORDER })
+          : undefined;
+      // Expansion must pass the phone annotations through to the merger, which
+      // replaces the warehouse cell and removes the private column.
+      const columns = [...new Set(this.withPhoneAnnotations(shape, query.columns))];
+      const built = await this.buildQuery(experimentId, shape, {
+        ...query,
+        columns,
+        ordering: sort,
+        isChartRead: true,
+      });
+      if (built.isFailure()) return built;
+      const metadata = shape.columns
+        ? success(shape.columns)
+        : await this.getTableColumns({ experimentId, tableName, source: shape.source });
+      if (metadata.isFailure()) return metadata;
+      const plan = timedListRead(
+        columns,
+        query.timedLists,
+        metadata.value,
+        limit,
+        sort,
+        x !== undefined,
+      );
+      return plan.isFailure()
+        ? plan
+        : success(this.reads(shape).timedListsQuery(built.value, plan.value));
+    };
+    const queryResult = await build(ceiling + 1);
     if (queryResult.isFailure()) {
       return queryResult;
     }
@@ -1178,7 +1233,12 @@ export class ExperimentDataRepository {
       experiment,
       shape,
       query: queryResult.value,
-      countQuery: () => this.countQuery(experimentId, shape, { ...counted, isChartRead: true }),
+      countQuery: () =>
+        query.timedLists
+          ? build()
+          : this.countQuery(experimentId, shape, { ...counted, isChartRead: true }),
+      newestFirst: query.timedLists !== undefined,
+      parentOrder: query.timedLists?.includeRows ? ordering : undefined,
       ceiling,
       read,
     });
@@ -1198,6 +1258,21 @@ export class ExperimentDataRepository {
 
   private reads(shape: TableShape): ExperimentTableReads {
     return this.dataSource.readsFor(shape.source);
+  }
+
+  private rowOrdering(shape: TableShape, ordering?: QueryOrdering): QueryOrdering | undefined {
+    if (!ordering) return undefined;
+    const rowId =
+      ordering.column !== ROW_ID && shape.baseColumns?.includes(ROW_ID) ? ROW_ID : undefined;
+    const questionType = !ordering.mode ? this.questionType(shape, ordering.column) : undefined;
+    if (questionType === "STRING" || questionType === "DOUBLE") {
+      return {
+        ...ordering,
+        rowId,
+        mode: { kind: questionType === "STRING" ? "numericString" : "number" },
+      };
+    }
+    return { ...ordering, rowId };
   }
 
   private async buildQuery(
@@ -1221,19 +1296,7 @@ export class ExperimentDataRepository {
     const readsRows = !distinct && aggregation === undefined;
     const columns = readsRows ? this.withPhoneAnnotations(shape, options.columns) : options.columns;
 
-    const hasRowId = shape.baseColumns?.includes(ROW_ID) ?? false;
-    const isSortedById = ordering?.column === ROW_ID;
-    const rowId = hasRowId && !isSortedById ? ROW_ID : undefined;
-    let effectiveOrdering = ordering && { ...ordering, rowId };
-    const questionType =
-      ordering && !ordering.mode ? this.questionType(shape, ordering.column) : undefined;
-    if (effectiveOrdering && (questionType === "STRING" || questionType === "DOUBLE")) {
-      effectiveOrdering = {
-        ...effectiveOrdering,
-        mode: { kind: questionType === "STRING" ? "numericString" : "number" },
-      };
-    }
-
+    const effectiveOrdering = this.rowOrdering(shape, ordering);
     let effectiveAggregation = aggregation;
     if (aggregation?.functions?.some((item) => takesWindow(item.function))) {
       const columnsResult = shape.columns
@@ -1368,6 +1431,8 @@ export class ExperimentDataRepository {
     shape: TableShape;
     query: TableQuery;
     countQuery: () => Promise<Result<TableQuery>>;
+    newestFirst: boolean;
+    parentOrder?: QueryOrdering;
     ceiling: number;
     read: ReadTrace;
   }): Promise<Result<TableDataDto[]>> {
@@ -1380,6 +1445,8 @@ export class ExperimentDataRepository {
     }
 
     const rows = dataResult.value.rows.slice(0, ceiling);
+    // The engine and the byte guard both keep a prefix. Restore chart order only after both cuts.
+    if (params.newestFirst) rows.reverse();
     const truncated = dataResult.value.rows.length > ceiling || dataResult.value.truncated;
 
     const carriesTotal = query.carriesTotal === true;
@@ -1391,6 +1458,19 @@ export class ExperimentDataRepository {
     }
 
     const data: SchemaData = { ...dataResult.value, rows, totalRows: totalResult.value, truncated };
+    if (params.parentOrder) {
+      const privateX = data.columns.at(-1)?.name === READING_PARENT_X;
+      restoreParentOrder(
+        rows,
+        data.columns,
+        privateX ? { ...params.parentOrder, column: READING_PARENT_X } : params.parentOrder,
+      );
+      if (privateX) {
+        // Other callers may share the same in-flight query's columns and row arrays.
+        data.columns = data.columns.slice(0, -1);
+        data.rows = rows.map((row) => row.slice(0, -1));
+      }
+    }
     const filled = await this.mergedAnnotations(read, shape, data);
     this.logRead(read, data);
     if (filled.isFailure()) {

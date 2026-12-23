@@ -2567,6 +2567,16 @@
           },
           {
             "in": "query",
+            "name": "timedLists",
+            "schema": {
+              "type": "string",
+              "description": "JSON-encoded. Expand the selected lists of {t, v} pairs after filtering and time matching. Only readings with a finite time are included. The reserved output columns __openjii_reading_series, __openjii_reading_time and __openjii_reading_value contain the list name, time and value. With includeRows, each parent row also appears with an empty series name and null time and value. The limit counts readings and included parent rows together and keeps the newest across all series. Parent rows share the time window when orderBy is a timestamp or date. For numeric X, a heuristic treats values from the start of 2000 through the end of 9999 UTC as Unix milliseconds, inclusive. Null and NaN numeric values and missing timestamps sort last at the limit. Other numeric values, a text X (even when displayed as Date) and no X give the parent no time, so those rows are kept before any reading at the limit. Paging or aggregation returns HTTP 400."
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "in": "query",
             "name": "page",
             "schema": {
               "type": "integer",
@@ -2907,6 +2917,28 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "timedLists": {
+                    "type": "object",
+                    "properties": {
+                      "columns": {
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "includeRows": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "columns",
+                      "includeRows"
+                    ],
+                    "description": "Expand the selected lists of {t, v} pairs after filtering and time matching. Only readings with a finite time are included. The reserved output columns __openjii_reading_series, __openjii_reading_time and __openjii_reading_value contain the list name, time and value. With includeRows, each parent row also appears with an empty series name and null time and value. The limit counts readings and included parent rows together and keeps the newest across all series. Parent rows share the time window when orderBy is a timestamp or date. For numeric X, a heuristic treats values from the start of 2000 through the end of 9999 UTC as Unix milliseconds, inclusive. Null and NaN numeric values and missing timestamps sort last at the limit. Other numeric values, a text X (even when displayed as Date) and no X give the parent no time, so those rows are kept before any reading at the limit. Paging or aggregation returns HTTP 400."
+                  },
                   "page": {
                     "type": "integer",
                     "minimum": 1,
@@ -12569,6 +12601,10 @@
                                 },
                                 "errorColumn": {
                                   "type": "string"
+                                },
+                                "timedList": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [
@@ -12991,6 +13027,10 @@
                             },
                             "errorColumn": {
                               "type": "string"
+                            },
+                            "timedList": {
+                              "type": "boolean",
+                              "const": true
                             }
                           },
                           "required": [
@@ -13378,6 +13418,10 @@
                               },
                               "errorColumn": {
                                 "type": "string"
+                              },
+                              "timedList": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -13827,6 +13871,10 @@
                               },
                               "errorColumn": {
                                 "type": "string"
+                              },
+                              "timedList": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -14259,6 +14307,10 @@
                             },
                             "errorColumn": {
                               "type": "string"
+                            },
+                            "timedList": {
+                              "type": "boolean",
+                              "const": true
                             }
                           },
                           "required": [
@@ -14646,6 +14698,10 @@
                               },
                               "errorColumn": {
                                 "type": "string"
+                              },
+                              "timedList": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
