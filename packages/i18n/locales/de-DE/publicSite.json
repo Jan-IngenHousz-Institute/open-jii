@@ -1,0 +1,118 @@
+{
+  "experimentLink": "Experiment ansehen (kostenloses Konto nötig)",
+  "seeAllPlots": "Alle Diagramme ansehen",
+  "hero": {
+    "field": "Sonnenlicht auf einem Weg zwischen Gerstenparzellen.",
+    "drawn": "Feld und Himmel sind gezeichnet.",
+    "move": "Sonne durch Ihren Tag bewegen",
+    "yourTime": "{{time}} Uhr bei Ihnen",
+    "down": "Bei Ihnen ist es {{time}} Uhr, und die Sonne steht unter dem Horizont.",
+    "raise": "Ziehen Sie sie hoch oder nutzen Sie die Pfeiltasten.",
+    "raiseTouch": "Ziehen Sie sie hoch.",
+    "downAllDay": "Bei Ihnen geht die Sonne heute nicht auf.",
+    "used": "Das Photosystem II nutzte etwa {{percent}} % des aufgenommenen Lichts.",
+    "measuredNote": "Gemessen am 28. September 2026 um {{time}} Uhr.",
+    "measuredStage": "In diesem Abschnitt des Tages gemessen, am 28. September 2026 um {{time}} Uhr.",
+    "estimatedNote": "Aus stündlichen Messungen geschätzt, für den 28. September 2026 um {{time}} Uhr.",
+    "estimatedStage": "Geschätzt aus Stundenwerten dieses Tagesabschnitts, 28. September 2026, {{time}} Uhr."
+  },
+  "opening": {
+    "steadyGlow": "gleichmäßiges Leuchten",
+    "flashLength": "Blitz, {{seconds}} s"
+  },
+  "week": {
+    "chooseHour": "Stunde wählen",
+    "lightAxis": "Licht am Sensor (PAR, µmol m⁻² s⁻¹)",
+    "yieldAxis": "Ausbeute von Photosystem II",
+    "reading": "{{when}}: Licht {{light}} µmol m⁻² s⁻¹, Ausbeute von Photosystem II {{psiiYield}}, Blatt {{temperature}} °C, {{sensors}} Sensoren",
+    "readingSpoken": "{{when}}: Licht {{light}} Mikromol pro Quadratmeter und Sekunde, Ausbeute von Photosystem II {{psiiYield}}, Blatt {{temperature}} Grad Celsius, {{sensors}} Sensoren",
+    "description": "Zwei Diagramme mit gemeinsamer Zeitachse, {{from}} bis {{to}}. An jedem Tag steigt das Licht und nimmt zum Abend hin ab. An allen {{days}} Tagen war die mittlere Effizienz von Photosystem II mittags niedriger als morgens oder abends.",
+    "table": "Stundenwerte",
+    "columnHour": "Stunde",
+    "columnLight": "Licht (PAR, µmol m⁻² s⁻¹)",
+    "columnYield": "Ausbeute von Photosystem II",
+    "columnTemperature": "Blatttemperatur (°C)",
+    "columnSensors": "Sensoren"
+  },
+  "flash": {
+    "signalAxis": "Fluoreszenz (Signal ÷ Referenz)",
+    "timeAxis": "Zeit (Sekunden)",
+    "description": "Fluoreszenz eines Gerstenblatts über {{recording}} Sekunden. Sie liegt gleichmäßig bei {{steady}}, springt während eines Blitzes von {{seconds}} Sekunden auf etwa {{peak}} und kehrt auf {{steady}} zurück. Kurz vor dem Blitz nutzte Photosystem II schätzungsweise {{percent}} % des aufgenommenen Lichts für die Photochemie."
+  },
+  "tomato": {
+    "axis": "Blatt- minus Lufttemperatur (°C)",
+    "sameAsAir": "0: so warm wie die Luft",
+    "watered": "bewässert",
+    "drought": "trocken",
+    "wateredAgain": "neu bewässert",
+    "description": "Blatttemperatur minus Lufttemperatur von Tomatenpflanzen an {{days}} Tagen im {{month}}. Mittel der bewässerten Pflanzen: minus {{watered1}}, minus {{watered2}} und minus {{watered3}} Grad. Mittel der trocken gehaltenen Pflanzen: minus {{other1}} am {{day1}} und minus {{other3}} am {{day3}}. Am {{day2}}, nachdem diese Pflanzen wieder bewässert wurden, minus {{other2}}."
+  },
+  "plots": {
+    "plotYourOwn": "Stellen Sie Ihre Messwerte als Diagramm dar",
+    "featuredExperiments": "Ausgewählte Experimente",
+    "accountNeeded": "Zum Öffnen dieser Experimente benötigen Sie ein kostenloses Konto.",
+    "title": "Diagramme",
+    "dayTitle": "Ausbeute von Photosystem II bei Gerste",
+    "dayDescription": "Stundenmittel der Ausbeute von Photosystem II bei Gerste am {{date}}. Sie sank am Vormittag und stieg am Nachmittag wieder an.",
+    "allDays": "Alle {{days}} Tage ansehen",
+    "crop": "Kulturpflanze",
+    "instrument": "Instrument",
+    "recording": "Aufnahme",
+    "oneFlash": "Ein gemessener Blitz auf einem Blatt",
+    "date": "Datum",
+    "dates": "Zeitraum",
+    "sensors": "Sensoren",
+    "sensorsEachHour": "{{fewest}} bis {{most}} in jeder Stunde",
+    "flashes": "Blitze in diesem Diagramm",
+    "plants": "Pflanzen",
+    "plantGroups": "{{watered}} bewässert, {{drought}} trocken",
+    "source": "Quelle",
+    "barley": "Gerste",
+    "tomato": "Tomate, Moneymaker-Wildtyp",
+    "ambit": "Ambit, ein Sensor, der am Blatt bleibt",
+    "multispeq": "Tragbares MultispeQ",
+    "dateTime": "{{date}}, {{time}}",
+    "period": "{{from}} bis {{to}}",
+    "limits": "Was dieses Diagramm nicht zeigen kann",
+    "copyLink": "Link zu diesem Diagramm kopieren",
+    "copied": "Link kopiert"
+  },
+  "blog": {
+    "title": "Blog",
+    "related": "Ähnliche Artikel",
+    "all": "Alle Artikel",
+    "minutes_one": "{{count}} Minute Lesezeit",
+    "minutes_other": "{{count}} Minuten Lesezeit"
+  },
+  "faq": {
+    "question": "Noch eine Frage?",
+    "write": "Schreiben Sie uns an"
+  },
+  "releases": {
+    "filter": "Releases nach Art anzeigen"
+  },
+  "reading": {
+    "sections": "Auf dieser Seite",
+    "table": "Tabelle",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copyFailed": "Das Kopieren hat nicht geklappt. Bitte den Text markieren.",
+    "copyNamed": "{{name}} kopieren",
+    "copyCode": "Code kopieren",
+    "code": "Code",
+    "choices": "Varianten dieses Codes",
+    "question": "Frage",
+    "calls": "Was der Assistent bei openJII abgefragt hat",
+    "copyQuestion": "Diese Frage kopieren",
+    "copiedToo": "Wird mitkopiert:"
+  },
+  "product": {
+    "private": "Privat",
+    "privateFor": "Für Sie und alle, mit denen Sie es teilen, bis zu 365 Tage lang",
+    "public": "Öffentlich",
+    "publicFor": "Ab dann für alle"
+  },
+  "experiments": {
+    "title": "Experimente, die Sie öffnen können"
+  }
+}

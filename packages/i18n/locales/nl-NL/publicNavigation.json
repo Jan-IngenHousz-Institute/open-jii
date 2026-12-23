@@ -1,0 +1,24 @@
+{
+  "header": {
+    "main": "Hoofdmenu",
+    "home": "openJII-startpagina",
+    "menu": "Menu",
+    "close": "Sluiten",
+    "skip": "Naar de inhoud",
+    "logIn": "Inloggen",
+    "signUp": "Gratis registreren",
+    "signUpShort": "Registreren",
+    "platform": "Platform",
+    "accountMenu": "Accountmenu"
+  },
+  "signIn": {
+    "experiment": "Log in of registreer je om dit experiment te openen.",
+    "dashboard": "Log in of registreer je om dit dashboard te openen."
+  },
+  "footer": {
+    "assistant": "Vraag het een assistent",
+    "links": "Voettekst",
+    "releases": "Releases",
+    "cookieSettings": "Cookie-instellingen"
+  }
+}

@@ -1,0 +1,147 @@
+/* The menu of a narrow public page. It covers the screen and grows out of its button. Everything
+   here works from the `open` attribute alone, so it does without scripts. */
+@layer properties, theme, base, components, utilities;
+
+@layer components {
+  @media (max-width: 999.98px) {
+    html:has(.public-menu[open]) {
+      overflow: hidden;
+    }
+
+    /* The logo and the button stay where they are, above the menu. */
+    .public-header:has(.public-menu[open]) {
+      z-index: 60;
+
+      & .public-header-row {
+        position: fixed;
+        inset: 0 0 auto;
+      }
+      & .public-header-row > :not(.public-menu, .public-header-logo) {
+        visibility: hidden;
+      }
+    }
+    .public-header-logo,
+    .public-menu > summary {
+      position: relative;
+      z-index: 1;
+    }
+  }
+
+  .public-menu-panel {
+    --menu-horizon: color-mix(in oklch, var(--public-teal), var(--brand-accent) 38%);
+    --menu-soil: 78px;
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template-rows: var(--public-header) minmax(0, 1fr);
+    /* The last light stands behind the middle of the field, and the sky darkens away from it. */
+    background:
+      radial-gradient(
+        max(78vw, 300px) min(58vh, 460px) at 50% calc(100% - var(--menu-soil)) in oklab,
+        var(--menu-horizon),
+        color-mix(in oklab, var(--menu-horizon) 52%, transparent) 38%,
+        color-mix(in oklab, var(--menu-horizon) 14%, transparent) 72%,
+        transparent
+      ),
+      linear-gradient(
+        to bottom in oklab,
+        color-mix(in oklab, var(--public-teal), var(--brand-chrome) 75%),
+        color-mix(in oklab, var(--public-teal), var(--brand-chrome) 22%)
+      );
+    clip-path: circle(0 at calc(100% - var(--public-gutter) - 22px) calc(var(--public-header) / 2));
+    transition: clip-path 180ms cubic-bezier(0.5, 0, 0.8, 0.4);
+  }
+  .public-menu[open] > .public-menu-panel,
+  .public-menu[open]::details-content {
+    transition-duration: 330ms;
+    transition-timing-function: cubic-bezier(0.35, 0, 0.15, 1);
+  }
+  .public-menu[open] > .public-menu-panel {
+    clip-path: circle(
+      150% at calc(100% - var(--public-gutter) - 22px) calc(var(--public-header) / 2)
+    );
+
+    @starting-style {
+      clip-path: circle(
+        0 at calc(100% - var(--public-gutter) - 22px) calc(var(--public-header) / 2)
+      );
+    }
+  }
+  /* Keeps the menu drawn while it closes. A browser without this closes it at once. */
+  .public-menu::details-content {
+    transition: content-visibility 180ms allow-discrete;
+  }
+
+  .public-menu[open] .public-menu-entry {
+    animation: public-menu-entry 180ms cubic-bezier(0.2, 0, 0.2, 1) both;
+    animation-delay: calc(60ms + min(var(--entry), 6) * 18ms);
+  }
+  @keyframes public-menu-entry {
+    from {
+      opacity: 0;
+      translate: 0 18px;
+    }
+  }
+
+  /* The field as a silhouette against the last light. */
+  .public-menu-panel > .public-barley {
+    --barley-far: color-mix(in oklab, var(--brand-chrome) 35%, var(--menu-horizon));
+    --barley-mid: color-mix(in oklab, var(--brand-chrome) 72%, var(--menu-horizon));
+    --barley-near: var(--brand-chrome);
+    position: absolute;
+    inset: auto 0 0;
+    height: min(252px + var(--menu-soil), 32% + var(--menu-soil));
+    border-bottom: var(--menu-soil) solid var(--brand-chrome);
+  }
+  /* The name and address of a signed-in visitor stand on the soil, not among the ears. */
+  .public-menu-panel:has(.public-menu-account) {
+    --menu-soil: 196px;
+  }
+  @media (max-height: 480px) {
+    .public-menu-panel:has(.public-menu-account) > .public-barley {
+      display: none;
+    }
+  }
+
+  .public-menu-icon {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+
+    & > span {
+      grid-area: 1 / 1;
+      width: 100%;
+      height: 2.5px;
+      border-radius: 2px;
+      background: currentColor;
+      transition:
+        rotate 220ms ease,
+        translate 220ms ease;
+    }
+    & > :first-child {
+      translate: 0 -4.5px;
+    }
+    & > :last-child {
+      translate: 0 4.5px;
+    }
+    [open] > summary & > span {
+      translate: 0 0;
+    }
+    [open] > summary & > :first-child {
+      rotate: 45deg;
+    }
+    [open] > summary & > :last-child {
+      rotate: -45deg;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .public-menu,
+    .public-menu *,
+    .public-menu::details-content {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
