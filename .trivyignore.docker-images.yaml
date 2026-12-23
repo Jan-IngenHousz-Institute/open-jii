@@ -5,6 +5,20 @@
 # The dependency scan of the lockfile reads the root .trivyignore instead. Add an
 # id there too only when its justification holds for the lockfile as well.
 
-# Currently empty. Pin each suppression with purls to the detected copy, so a bump that
-# ships a different vulnerable version re-fails the scan instead of inheriting it.
-vulnerabilities: []
+# Pin each suppression with purls to the detected copy, so a bump that ships a
+# different vulnerable version re-fails the scan instead of inheriting it.
+vulnerabilities:
+  # Only domutils 4.1.0 fixes these, and nothing in the backend can take it: html-to-text, even at
+  # its latest version, parses with htmlparser2 10, which needs domutils 3. The backend's copy
+  # arrives through react-email's plain-text render, where html-to-text calls only htmlparser2's
+  # parseDocument, on HTML our own templates produce.
+  - id: CVE-2026-145164
+    purls:
+      - pkg:npm/domutils@3.2.2
+    statement: Needs getFeed(), which only htmlparser2's parseFeed calls; nothing in the backend reads feeds.
+    expired_at: 2027-03-31
+  - id: CVE-2026-145165
+    purls:
+      - pkg:npm/domutils@3.2.2
+    statement: Needs removeSubsets(), which css-select calls; the backend image ships no css-select.
+    expired_at: 2027-03-31
