@@ -46,7 +46,7 @@ const getLanguageExtension = (language: CodeLanguage) => {
 const baseTheme = EditorView.theme({
   "&": { fontSize: "14px" },
   ".cm-content": {
-    fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
+    fontFamily: "var(--font-mono)",
     padding: "16px 0",
     lineHeight: "20px",
   },
@@ -96,7 +96,7 @@ const compactTheme = EditorView.theme({
 });
 
 /**
- * Applied last, after any dark token theme, so the editor's chrome comes from
+ * Added before any dark token theme, so the editor's chrome comes from
  * the contract rather than from CodeMirror's built-in palette. The background
  * is transparent on purpose: the surrounding panel already paints `bg-card`, so
  * the editor inherits it and follows a theme swap without knowing anything.
@@ -261,12 +261,12 @@ export function CodeEditorView({
       );
     }
 
-    // Order matters: the dark token palette first, then our surface, so the
-    // editor's background and gutters stay on the contract either way.
+    // Order matters: CodeMirror lets the earlier theme win, so our surface comes before the
+    // dark token palette, whose own background is a slate blue.
+    exts.push(surfaceTheme);
     if (isDark) {
       exts.push(oneDark);
     }
-    exts.push(surfaceTheme);
 
     return exts;
   }, [
