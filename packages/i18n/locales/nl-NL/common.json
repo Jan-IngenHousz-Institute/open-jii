@@ -1187,7 +1187,9 @@
     "resourceNotFoundMessage": "De bron die je zoekt kon niet worden gevonden.",
     "backToDashboard": "Terug naar Dashboard",
     "viewExperiments": "Experimenten bekijken",
-    "viewWorkbook": "Werkboek bekijken"
+    "viewWorkbook": "Werkboek bekijken",
+    "maintenanceTitle": null,
+    "maintenanceMessage": null
   },
   "footer": {
     "aboutUs": "Over ons",

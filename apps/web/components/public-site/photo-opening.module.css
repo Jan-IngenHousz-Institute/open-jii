@@ -1,0 +1,50 @@
+/* `--foot` is the part below the text, where the photo fades into the page. */
+.opening {
+  padding-bottom: var(--foot);
+}
+.dissolve {
+  --dissolve-from: calc(100% - var(--foot) + 0.75rem);
+}
+/* Tints the sky behind the header instead of greying it: white clouds turn blue, dark leaves stay. */
+.sky {
+  mix-blend-mode: multiply;
+  background: var(
+    --opening-sky,
+    linear-gradient(to bottom, #0d4a68 0%, #1b5d7c 11%, #7fb0c8 24%, #fff 42%)
+  );
+}
+/* A page whose photo needs other shades sets `--opening-sky` and `--opening-shade`.
+
+   Black, which only dims the photo and keeps its colors. Behind the title, and gone where the photo
+   fades, so that nothing turns to fog. */
+.shade {
+  mask-image: linear-gradient(
+    black calc(100% - var(--foot)),
+    transparent calc(100% - var(--foot) * 0.3)
+  );
+  background: var(
+    --opening-shade,
+    radial-gradient(
+      60% 60% at 6% calc(100% - var(--foot) - 6rem),
+      rgb(0 0 0 / 0.7) 0%,
+      rgb(0 0 0 / 0.66) 54%,
+      rgb(0 0 0 / 0.22) 80%,
+      transparent 100%
+    )
+  );
+}
+@media (max-width: 1099px) {
+  .shade {
+    background: var(
+      --opening-shade,
+      linear-gradient(
+        to bottom,
+        transparent 12%,
+        rgb(0 0 0 / 0.66) 40%,
+        rgb(0 0 0 / 0.7) 62%,
+        rgb(0 0 0 / 0.6) 84%,
+        transparent
+      )
+    );
+  }
+}
