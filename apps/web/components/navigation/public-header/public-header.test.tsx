@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { draftMode } from "next/headers";
 import { usePathname } from "next/navigation";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadLivePages } from "~/components/cms/live-pages";
 import { getContentfulClients } from "~/lib/contentful";
 
@@ -211,6 +211,13 @@ describe("PublicHeader for a signed-in visitor", () => {
 describe("PublicHeader theme button", () => {
   const themeButton = { name: "common.switchToDarkMode" };
 
+  // Test files share one page, so the next file would start in dark mode.
+  afterEach(() => {
+    localStorage.clear();
+    document.documentElement.classList.remove("dark");
+    document.documentElement.style.removeProperty("color-scheme");
+  });
+
   it("switches to dark from the wide row and from the phone menu", async () => {
     const user = userEvent.setup();
     render(
@@ -224,7 +231,6 @@ describe("PublicHeader theme button", () => {
     expect(
       phoneMenu().getByRole("button", { name: "common.switchToLightMode" }),
     ).toBeInTheDocument();
-    localStorage.clear();
   });
 
   it("is not in the server's markup, because it does nothing without scripts", async () => {
