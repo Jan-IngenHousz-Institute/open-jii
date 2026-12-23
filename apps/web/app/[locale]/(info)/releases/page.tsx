@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { draftMode } from "next/headers";
+import { isPublicSiteLaunched } from "~/components/cms/public-home/load-public-home";
+import { loadReleasesPhoto } from "~/components/cms/release-notes/load-releases-photo";
+import { PublicReleases } from "~/components/cms/release-notes/public-releases";
 import { Container } from "~/components/cms/shared/container";
 import { getAllReleaseNotes } from "~/components/releases/fetch-public-release-notes";
 import { ReleasesChangelog } from "~/components/releases/releases-changelog";
@@ -38,6 +41,19 @@ export default async function ReleasesPage({ params }: ReleasesPageProps) {
   const { isEnabled: preview } = await draftMode();
   const { t } = await initTranslations({ locale, namespaces: ["navigation"] });
   const entries = await getAllReleaseNotes(locale, preview);
+
+  if (await isPublicSiteLaunched(locale)) {
+    const opening = await loadReleasesPhoto(locale, preview);
+    return (
+      <PublicReleases
+        entries={entries}
+        photo={opening?.releasesPhoto}
+        photoAlt={opening?.releasesPhotoAlt}
+        locale={locale}
+        preview={preview}
+      />
+    );
+  }
 
   return (
     <Container className="max-w-4xl pb-20 pt-10 md:pt-14">

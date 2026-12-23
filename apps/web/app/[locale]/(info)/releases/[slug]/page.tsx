@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { draftMode } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { isPublicSiteLaunched } from "~/components/cms/public-home/load-public-home";
+import { PublicReleaseNote } from "~/components/cms/release-notes/public-release-note";
 import { ReleaseNoteArticle } from "~/components/cms/release-notes/release-note-article";
 import { Container } from "~/components/cms/shared/container";
 import {
@@ -87,6 +89,18 @@ export default async function ReleaseDetailPage({ params }: ReleaseDetailPagePro
   const newer = currentIndex > 0 ? toNeighbor(all[currentIndex - 1]) : null;
   const older =
     currentIndex >= 0 && currentIndex < all.length - 1 ? toNeighbor(all[currentIndex + 1]) : null;
+
+  if (await isPublicSiteLaunched(locale)) {
+    return (
+      <PublicReleaseNote
+        entry={entry}
+        older={older}
+        newer={newer}
+        locale={locale}
+        preview={preview}
+      />
+    );
+  }
 
   return (
     <>
