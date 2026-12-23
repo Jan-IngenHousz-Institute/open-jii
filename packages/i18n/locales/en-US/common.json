@@ -1187,7 +1187,9 @@
     "resourceNotFoundMessage": "The resource you're looking for could not be found.",
     "backToDashboard": "Back to Dashboard",
     "viewExperiments": "View Experiments",
-    "viewWorkbook": "View Workbook"
+    "viewWorkbook": "View Workbook",
+    "maintenanceTitle": "We'll be back soon",
+    "maintenanceMessage": "We're currently performing maintenance. Please check back in a little while."
   },
   "footer": {
     "aboutUs": "About Us",
