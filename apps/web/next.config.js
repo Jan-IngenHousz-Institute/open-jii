@@ -16,6 +16,11 @@ const nextConfig = {
   outputFileTracingRoot: join(import.meta.dirname, "../../"),
   images: {
     formats: ["image/avif", "image/webp"],
+    // The default widths, and one between 2048 and 3840 for sharp laptop screens. Here and not
+    // among `deviceSizes`, so that a picture without `sizes` is served as before.
+    imageSizes: [32, 48, 64, 96, 128, 256, 384, 2880],
+    // 90 is for photos that fill the screen.
+    qualities: [75, 90],
     remotePatterns: [
       {
         protocol: "https",
