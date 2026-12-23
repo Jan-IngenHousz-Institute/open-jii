@@ -397,7 +397,7 @@
     "codeLabel": "Ihr Beitrittscode",
     "openApp": "In der openJII-App öffnen",
     "getApp": "openJII-App bei Google Play holen",
-    "haveApp": "Sie haben die App bereits? Öffnen Sie sie, gehen Sie zu Profil → Experimente und Organisationen finden, tippen Sie dann auf „Haben Sie einen Beitrittscode?“ und geben Sie diesen Code ein."
+    "haveApp": "Sie haben die App bereits? Öffnen Sie sie, gehen Sie zu „Measure“ → „Join with a code or QR“ und geben Sie diesen Code ein. In einer älteren Version: „Profile“ → „Find experiments and organizations“ → „Have a join code?“"
   },
   "experimentVisibility": {
     "visibilityCardTitle": null,
