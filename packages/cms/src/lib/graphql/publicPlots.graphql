@@ -1,0 +1,33 @@
+fragment PublicPlotsFields on PageHomeFeatures {
+  __typename
+  sys {
+    id
+  }
+  plotsTitle
+  plotsIntro
+  plotsImage {
+    ...ImageFields
+  }
+  plotsImageAlt
+  plotsCollection(limit: 12) {
+    items {
+      ...PublicFeatureFields
+    }
+  }
+  featuredExperimentsCollection(limit: 6) {
+    items {
+      ...PublicFeatureFields
+    }
+  }
+  plotsSeo {
+    ...SeoFields
+  }
+}
+
+query publicPlots($locale: String, $preview: Boolean) {
+  pageHomeFeaturesCollection(limit: 1, locale: $locale, preview: $preview) {
+    items {
+      ...PublicPlotsFields
+    }
+  }
+}

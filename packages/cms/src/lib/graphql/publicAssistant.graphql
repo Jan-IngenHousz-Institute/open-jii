@@ -1,0 +1,25 @@
+fragment PublicAssistantFields on PageHomeFeatures {
+  __typename
+  sys {
+    id
+  }
+  assistantPage {
+    ...PublicFeatureFields
+    partsCollection(limit: 12) {
+      items {
+        ...PublicFeatureFields
+      }
+    }
+  }
+  assistantSeo {
+    ...SeoFields
+  }
+}
+
+query publicAssistant($locale: String, $preview: Boolean) {
+  pageHomeFeaturesCollection(limit: 1, locale: $locale, preview: $preview) {
+    items {
+      ...PublicAssistantFields
+    }
+  }
+}

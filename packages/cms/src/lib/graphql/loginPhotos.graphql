@@ -1,0 +1,11 @@
+query loginPhotos($locale: String, $preview: Boolean) {
+  landingMetadataCollection(limit: 1, locale: $locale, preview: $preview) {
+    items {
+      loginPhotosCollection(limit: 8) {
+        items {
+          ...ImageFields
+        }
+      }
+    }
+  }
+}
