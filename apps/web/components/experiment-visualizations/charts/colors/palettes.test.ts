@@ -35,6 +35,7 @@ describe("getSuggestedSeriesColor", () => {
 
   it("prefers the theme's first chart slot", () => {
     const root = document.documentElement;
+    // eslint-disable-next-line no-restricted-syntax -- jsdom needs a test value to exercise theme resolution.
     root.style.setProperty("--chart-1", "oklch(0.5551 0.0516 190.6334)");
     try {
       expect(getSuggestedSeriesColor()).toBe("#4e7d7a");

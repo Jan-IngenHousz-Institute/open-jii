@@ -1,4 +1,4 @@
-import { reactHooksDirectives, themeTokenGuard } from "@repo/eslint-config/theme-tokens";
+import { reactHooksDirectives, themeClassGuard } from "@repo/eslint-config/theme-tokens";
 
 /**
  * The theme guard, and only the theme guard, over `src`.
@@ -16,4 +16,4 @@ import { reactHooksDirectives, themeTokenGuard } from "@repo/eslint-config/theme
  *
  * @type {Awaited<import('typescript-eslint').Config>}
  */
-export default [{ ignores: ["dist/**"] }, ...reactHooksDirectives, ...themeTokenGuard];
+export default [{ ignores: ["dist/**"] }, ...reactHooksDirectives, ...themeClassGuard];
