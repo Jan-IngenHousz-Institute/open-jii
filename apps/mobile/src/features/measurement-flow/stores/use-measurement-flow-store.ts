@@ -169,7 +169,12 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
       setCellOutput: (cellId, data) =>
         set((state) => ({ cellOutputs: { ...state.cellOutputs, [cellId]: data } })),
 
-      setDevicePlan: (plan, consumedNodeIds) => set({ devicePlan: plan, consumedNodeIds }),
+      setDevicePlan: (plan, consumedNodeIds) =>
+        set((state) => ({
+          devicePlan: plan,
+          consumedNodeIds,
+          dispatch: plan && { step: state.currentFlowStep, plan, consumedNodeIds },
+        })),
 
       completeDevicePlan: () => set({ devicePlan: undefined }),
 
@@ -194,6 +199,14 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
       version: 3,
       migrate: (persisted, version) =>
         (version < 3 ? initialFlowState : persisted) as MeasurementFlowStore,
+      // Flows paused before measuredNodeIds was saved know only their last scan.
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<FlowState> | undefined;
+        const { scanResult, producerCellId } = saved ?? {};
+        const measuredNodeIds =
+          saved?.measuredNodeIds ?? (scanResult && producerCellId ? [producerCellId] : []);
+        return { ...current, ...saved, measuredNodeIds };
+      },
       // protocolId was dropped from the persisted slice; uploads resolve it
       // from the exact producer measurement node. Legacy payloads carrying it
       // merge in as an ignored extra key.

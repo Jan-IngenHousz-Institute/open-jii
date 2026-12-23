@@ -434,3 +434,25 @@ describe("flow stores discard pre-fix v0 payloads on upgrade", () => {
     expect(state.rememberAnswerSettings).toEqual({});
   });
 });
+
+describe("a flow paused before measuredNodeIds was saved", () => {
+  const resume = async (saved: Record<string, unknown>) => {
+    const { measuredNodeIds: _, ...older } = MEASUREMENT_STATE;
+    const state = { ...older, ...saved };
+    await AsyncStorage.setItem(MEASUREMENT_KEY, JSON.stringify({ state, version: 3 }));
+    await useMeasurementFlowStore.persist.rehydrate();
+    return useMeasurementFlowStore.getState().measuredNodeIds;
+  };
+
+  it("starts the list with the step that gave the saved result", async () => {
+    expect(await resume({})).toEqual(["node-m1"]);
+  });
+
+  it("starts with an empty list without a result", async () => {
+    expect(await resume({ scanResult: undefined, scanResults: undefined })).toEqual([]);
+  });
+
+  it("keeps a list that was saved, also an empty one", async () => {
+    expect(await resume({ measuredNodeIds: [] })).toEqual([]);
+  });
+});
