@@ -19,6 +19,19 @@ export const inter = localFont({
   ],
 });
 
+// Inter 4.001 from google/fonts (ofl/inter), optical size 14. The standard
+// subsets omit ⁻ ₂ → ≤ ≥ used in scientific labels.
+const _interSymbols = localFont({
+  src: "./inter-symbols-wght-normal.woff2",
+  weight: "100 900",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [
+    { prop: "font-family", value: "inter" },
+    { prop: "unicode-range", value: "U+207B, U+2082, U+2192, U+2264-2265" },
+  ],
+});
+
 const _interLatinExt = localFont({
   src: "./inter-latin-ext-wght-normal.woff2",
   weight: "100 900",

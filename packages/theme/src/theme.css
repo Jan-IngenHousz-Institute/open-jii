@@ -7,7 +7,7 @@
  * Replace the contract from a tweakcn export in BOTH blocks, which are authored
  * independently, then:
  *
- *   keep       --status-*, --node-*, --brand-*, --canvas-*  (ours; no theme has them)
+ *   keep       --status-*, --node-*, --brand-*, --canvas-*, --public-*  (ours)
  *   re-derive  --canvas-*                                  (relative to the theme)
  *   re-apply   --shadow-2xs/xs/sm: none, --font-* as var(), --radius from light
  *   check      --input reads as a field edge, --accent ≠ any hover foreground  
@@ -227,6 +227,17 @@
   --node-branch: oklch(0.68 0.12 65);
 }
 
+/* Brand bands: the logo teal in light, a deep green in dark, one step above --brand-chrome.
+   The second trace needs contrast on the chart card. */
+:root {
+  --public-teal: oklch(0.4363 0.0745 194.7689);
+  --public-sunlight: oklch(0.474 0.1136 49.55);
+}
+.dark {
+  --public-teal: oklch(0.32 0.06 156);
+  --public-sunlight: oklch(0.76 0.13 58);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -266,6 +277,9 @@
   --color-brand-accent: var(--brand-accent);
   --color-brand-chrome-accent: var(--brand-chrome-accent);
   --color-brand-chrome-border: var(--brand-chrome-border);
+
+  --color-public-teal: var(--public-teal);
+  --color-public-sunlight: var(--public-sunlight);
 
   --color-status-active: var(--status-active);
   --color-status-active-foreground: var(--status-active-foreground);
