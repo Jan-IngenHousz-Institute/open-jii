@@ -3,14 +3,18 @@ import { redirect } from "next/navigation";
 import z from "zod";
 import { getOAuthCookieSession, submitOAuthConsent } from "~/app/actions/oauth-consent";
 import { AuthBackground } from "~/components/auth/auth-background";
+import { loadAuthLook } from "~/components/auth/auth-photo";
 import { OAuthConsentForm } from "~/components/auth/oauth-consent-form";
+import { PublicAuthPage } from "~/components/auth/public-auth-page";
 import { PublicNavbar } from "~/components/navigation/public-navbar";
+import { env } from "~/env";
 import {
   getOAuthConsentRequest,
   getVerifiedOAuthApp,
   offersOAuthWrites,
   previousWriteGrant,
 } from "~/lib/oauth-consent";
+import { hasOAuthRequestInParams } from "~/lib/oauth-request-url";
 import type { SearchParamType, SearchParamsType } from "~/util/searchParams";
 
 async function consentContent({
@@ -90,12 +94,29 @@ export default async function OAuthConsentPage({
 }) {
   const { locale } = await params;
   const query = await searchParams;
+  // Decided first: the request expires soon, and a redirect needs nothing from Contentful.
+  const content = await consentContent({ locale, params: query });
+  const { isLaunched, photo } = await loadAuthLook(locale);
+
+  if (isLaunched) {
+    return (
+      <PublicAuthPage
+        photo={photo}
+        locale={locale}
+        documentNavigation={hasOAuthRequestInParams(query, env.NEXT_PUBLIC_BASE_URL)}
+        hasLanguages={false}
+      >
+        {content}
+      </PublicAuthPage>
+    );
+  }
+
   return (
     <>
       <PublicNavbar isAuthPage locale={locale} searchParams={query} />
-      <AuthBackground alt="" />
+      <AuthBackground photo={photo} alt="" />
       <main className="relative z-10 flex min-h-[calc(100svh-4rem)] items-center justify-center px-4 py-8">
-        {await consentContent({ locale, params: query })}
+        {content}
       </main>
     </>
   );

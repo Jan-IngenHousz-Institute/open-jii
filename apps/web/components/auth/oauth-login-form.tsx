@@ -64,8 +64,6 @@ export function OAuthLoginForm({
     }
   }
 
-  const providerName = provider.id.charAt(0).toUpperCase() + provider.id.slice(1);
-
   return (
     <form onSubmit={handleSubmit} className="relative">
       <Button
@@ -77,7 +75,7 @@ export function OAuthLoginForm({
         {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         <ProviderButtonContent
           providerId={provider.id}
-          providerName={providerName}
+          providerName={provider.name}
           layoutCount={layoutCount}
           continueWith={t("auth.continueWith")}
           loginWithKey={`auth.loginWith-${provider.id}`}

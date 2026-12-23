@@ -12,6 +12,7 @@ import { z } from "zod";
 import type ConsentPage from "~/app/[locale]/(auth)/oauth/consent/page";
 import type { PublicNavbar as PublicNavbarComponent } from "~/components/navigation/public-navbar";
 import { env } from "~/env";
+import { getContentfulClients } from "~/lib/contentful";
 import type { SearchParamType } from "~/util/searchParams";
 
 import { createInstance } from "@repo/i18n/client";
@@ -538,6 +539,32 @@ describe("App consent", () => {
 
     await expect(showConsent()).rejects.toThrow(/^\/en-US\/login\?/);
     expect(lookups).not.toHaveBeenCalled();
+  });
+
+  describe("while Contentful does not answer", () => {
+    beforeEach(() => {
+      const never = () => new Promise<never>(() => undefined);
+      const client = { publicHome: never, loginPhotos: never, publicNavigation: never };
+      vi.mocked(getContentfulClients).mockResolvedValue({ client, previewClient: client } as never);
+    });
+    afterEach(() => void vi.mocked(getContentfulClients).mockReset());
+
+    it("sends a signed-out researcher to sign in at once", async () => {
+      server.use(http.get(sessionUrl, () => HttpResponse.json(null)));
+      vi.mocked(redirect).mockImplementation((destination) => {
+        throw new Error(destination);
+      });
+      const started = performance.now();
+      await expect(showConsent()).rejects.toThrow(/\/en-US\/login\?.*sig=signed/);
+      expect(performance.now() - started).toBeLessThan(1500);
+    });
+
+    it("shows the request over a bundled photo", async () => {
+      mountApp();
+      const { container } = await showConsent();
+      expect(screen.getByRole("button", { name: "Approve" })).toBeVisible();
+      expect(container.querySelector("img[src*='login-background-']")).not.toBeNull();
+    });
   });
 
   it("asks the researcher to sign in when the session lookup loses its connection", async () => {

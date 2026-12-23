@@ -26,5 +26,5 @@ export default async function UnsubscribePage({ params, searchParams }: Unsubscr
     return notFound();
   }
 
-  return <UnsubscribeContent token={token} locale={locale} />;
+  return <UnsubscribeContent key={token} token={token} locale={locale} />;
 }

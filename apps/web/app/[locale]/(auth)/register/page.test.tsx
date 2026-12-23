@@ -2,8 +2,11 @@ import { createSession, createUserProfileResponse } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen } from "@/test/test-utils";
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { auth } from "~/app/actions/auth";
+import { TermsAndConditionsDialog } from "~/components/auth/terms-and-conditions-dialog";
+import { isPublicSiteLaunched } from "~/components/cms/public-home/load-public-home";
 
 import { contract } from "@repo/api/contract";
 
@@ -17,13 +20,24 @@ vi.mock("@/components/navigation/public-navbar", () => ({
 vi.mock("~/components/auth/auth-hero-section", () => ({
   AuthHeroSection: () => <section aria-label="auth hero" />,
 }));
+vi.mock("~/components/auth/public-auth-page", () => ({
+  PublicAuthPage: ({ callback, children }: { callback: string; children: ReactNode }) => (
+    <main aria-label="public look">
+      <p>after signing in: {callback}</p>
+      {children}
+    </main>
+  ),
+}));
+vi.mock("~/components/cms/public-home/load-public-home", () => ({
+  isPublicSiteLaunched: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock("~/components/auth/registration-form", () => ({
   RegistrationForm: ({ emailOnly }: { emailOnly?: boolean }) => (
     <form aria-label={emailOnly ? "registration email" : "registration"} />
   ),
 }));
 vi.mock("~/components/auth/terms-and-conditions-dialog", () => ({
-  TermsAndConditionsDialog: () => Promise.resolve({ terms: [] }),
+  TermsAndConditionsDialog: vi.fn(() => Promise.resolve({ terms: [] })),
 }));
 
 describe("RegisterPage", () => {
@@ -117,9 +131,23 @@ describe("RegisterPage", () => {
     });
     const ui = await RegisterPage(props);
     expect(profile.called).toBe(false);
+    expect(TermsAndConditionsDialog).toHaveBeenCalledWith({ locale: "en-US", publishedOnly: true });
     render(ui);
     expect(screen.getByRole("navigation", { name: "main navigation" })).toBeInTheDocument();
     expect(screen.getByRole("form", { name: /registration/i })).toBeInTheDocument();
     expect(screen.getByAltText(/registration background/i)).toBeInTheDocument();
+  });
+
+  it("shows the same content in the new look once the new site is launched", async () => {
+    vi.mocked(isPublicSiteLaunched).mockResolvedValueOnce(true);
+    const callbackUrl = "/en-US/platform/experiments/abc-1";
+    render(await RegisterPage({ ...props, searchParams: Promise.resolve({ callbackUrl }) }));
+    expect(screen.getByText(`after signing in: ${callbackUrl}`)).toBeInTheDocument();
+    expect(TermsAndConditionsDialog).toHaveBeenCalledWith({ locale: "en-US", publishedOnly: true });
+    expect(screen.getByRole("main", { name: "public look" })).toContainElement(
+      screen.getByRole("form", { name: /registration/i }),
+    );
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /auth hero/i })).not.toBeInTheDocument();
   });
 });

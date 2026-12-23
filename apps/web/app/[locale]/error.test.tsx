@@ -1,10 +1,28 @@
 import { render, screen, waitFor } from "@/test/test-utils";
 import posthog from "posthog-js";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 import LocaleError from "./error";
 
 describe("LocaleError", () => {
+  it.each(["/platform", "/en-US/platform", "/de-DE/platform/experiments"])(
+    "does not query the public site on %s",
+    (path) => {
+      const previous = window.location.href;
+      const check = vi.fn().mockResolvedValue(Response.json(true));
+      vi.stubGlobal("fetch", check);
+      try {
+        window.history.replaceState(null, "", path);
+        render(<LocaleError error={new Error("platform")} />);
+        expect(screen.getByRole("heading")).toHaveTextContent(/we'll be back soon/i);
+        expect(check).not.toHaveBeenCalled();
+      } finally {
+        window.history.replaceState(null, "", previous);
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it("renders the maintenance page", () => {
     render(<LocaleError error={new Error("boom")} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/we'll be back soon/i);

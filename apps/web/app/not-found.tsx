@@ -1,3 +1,4 @@
+import { NotFoundTheme } from "@/components/error-theme";
 import { Home, Search, Sprout } from "lucide-react";
 import Link from "next/link";
 import React from "react";
@@ -28,7 +29,30 @@ import { Card, CardContent } from "@repo/ui/components/card";
 export default async function NotFound() {
   const { t } = await initTranslations({ locale: defaultLocale, namespaces: ["common"] });
 
-  return (
+  const publicPage = (
+    <div className="text-center">
+      <div className="px-[var(--public-gutter)] pt-[var(--action-top)]">
+        <h1 className="text-primary text-[clamp(5rem,10vw,9rem)] leading-none">
+          {t("errors.notFoundTitle")}
+        </h1>
+        <h2>{t("errors.notFoundHeading")}</h2>
+        <p className="mx-auto mt-4">{t("errors.notFoundMessage")}</p>
+      </div>
+      <div className="public-wrap py-10">
+        <h3>{t("errors.whereToGo")}</h3>
+        <div className="action-buttons mx-auto mt-5 grid max-w-sm gap-3">
+          <Link href="/" className="action-primary">
+            {t("errors.goToHomepage")}
+          </Link>
+          <Link href="/platform">{t("errors.accessPlatform")}</Link>
+          <Link href={`/${defaultLocale}#about-jii`}>{t("errors.learnAboutUs")}</Link>
+        </div>
+        <p className="text-muted-foreground mx-auto mt-10 text-base">{t("errors.brandTagline")}</p>
+      </div>
+    </div>
+  );
+
+  const fallback = (
     <div className="bg-background flex min-h-screen flex-col items-center justify-center px-4 py-16">
       <div className="w-full max-w-md text-center">
         {/* Brand Logo/Icon */}
@@ -97,5 +121,16 @@ export default async function NotFound() {
         </div>
       </div>
     </div>
+  );
+  // This fallback lives above the locale provider. Pass just the two labels
+  // needed by the hydrated toggle, since every route carries the fallback.
+  const labels = {
+    switchToLightMode: t("common.switchToLightMode"),
+    switchToDarkMode: t("common.switchToDarkMode"),
+  };
+  return (
+    <NotFoundTheme fallback={fallback} labels={labels} logo={t("navigation.openJII")}>
+      {publicPage}
+    </NotFoundTheme>
   );
 }
