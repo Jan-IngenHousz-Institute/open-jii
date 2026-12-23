@@ -6,6 +6,8 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ArticleHero } from "~/components/cms/article/article-hero";
 import { ArticleTileGrid } from "~/components/cms/article/article-title-grid";
+import { PublicBlog } from "~/components/cms/article/public-blog";
+import { isPublicSiteLaunched } from "~/components/cms/public-home/load-public-home";
 import { Container } from "~/components/cms/shared/container";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
@@ -26,7 +28,7 @@ async function fetchBlog(locale: string, preview: boolean) {
   return withoutUnpublishedLinks(
     (preview ? previewClient : client).pageBlog({
       locale,
-      limit: 7,
+      limit: 100,
       order: "publishedDate_DESC",
       preview,
     }),
@@ -87,17 +89,30 @@ export default async function Page({ params }: LandingPageProps) {
     notFound();
   }
 
-  let filteredPosts = posts ?? [];
+  if (await isPublicSiteLaunched(locale)) {
+    return (
+      <PublicBlog
+        featured={page.featuredBlogPost}
+        posts={posts ?? []}
+        photo={page.openingPhoto}
+        photoAlt={page.openingPhotoAlt}
+        locale={locale}
+        preview={preview}
+      />
+    );
+  }
+
+  let filteredPosts = (posts ?? []).filter((post) => post !== null);
 
   // Filter out the featured post from the grid of posts
   if (page.featuredBlogPost?.slug) {
-    filteredPosts = filteredPosts.filter((post) => post?.slug !== page.featuredBlogPost?.slug);
+    filteredPosts = filteredPosts.filter((post) => post.slug !== page.featuredBlogPost?.slug);
   }
 
   // Always cap at 6
   filteredPosts = filteredPosts.slice(0, 6);
 
-  if (!page.featuredBlogPost || filteredPosts.length === 0) {
+  if (filteredPosts.length === 0) {
     return;
   }
 
@@ -110,11 +125,13 @@ export default async function Page({ params }: LandingPageProps) {
       />
 
       <div className="py-20">
-        <Container>
-          <Link href={`/${locale}/blog/${page.featuredBlogPost.slug}`}>
-            <ArticleHero article={page.featuredBlogPost} isFeatured={true} />
-          </Link>
-        </Container>
+        {page.featuredBlogPost && (
+          <Container>
+            <Link href={`/${locale}/blog/${page.featuredBlogPost.slug}`}>
+              <ArticleHero article={page.featuredBlogPost} isFeatured={true} />
+            </Link>
+          </Container>
+        )}
 
         <Container className="mt-8">
           <h2 className="mb-4 text-2xl font-medium md:mb-6 md:text-3xl">
