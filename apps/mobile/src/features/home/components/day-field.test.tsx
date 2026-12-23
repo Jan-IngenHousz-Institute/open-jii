@@ -126,7 +126,8 @@ describe("the move to the real sun", () => {
 
   it("shows the real sun at once with reduced motion", () => {
     phone.motion = "none";
-    render(field());
+    // A fixed moment: 13:00 in Wageningen, in any time zone the tests run in.
+    render(field({ now: Date.UTC(2026, 5, 22, 11) }));
     // Only the two pictures for this hour, no dawn field below them.
     expect(pictures().map(({ index }) => index)).toEqual([3, 4]);
   });

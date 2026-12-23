@@ -39,7 +39,8 @@ const clockIn = (timeZone: string, offset?: number) => {
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.resetAllMocks();
-  clockIn("America/Guayaquil");
+  // The clock fits the positions below, wherever the tests run.
+  clockIn("America/Guayaquil", -60);
 });
 
 describe("useSunPlace", () => {
