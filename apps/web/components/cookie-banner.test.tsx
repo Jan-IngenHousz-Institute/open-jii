@@ -8,8 +8,13 @@ import type { CookieBanner as CookieBannerComponent } from "./cookie-banner";
 let mockConsentStatus = "pending";
 vi.mock("~/lib/cookie-consent", () => ({
   getConsentStatus: () => mockConsentStatus,
+  subscribeToConsentStatus: (listener: () => void) => {
+    window.addEventListener("jii-cookie-consent-change", listener);
+    return () => window.removeEventListener("jii-cookie-consent-change", listener);
+  },
   setAnalyticsConsent: vi.fn((_posthog: unknown, s: string) => {
     mockConsentStatus = s;
+    window.dispatchEvent(new Event("jii-cookie-consent-change"));
   }),
 }));
 
@@ -63,6 +68,22 @@ describe("CookieBanner", () => {
     expect(setAnalyticsConsent).toHaveBeenCalledWith(posthog, "accepted");
     expect(screen.queryByText("cookieBanner.intro", { exact: false })).not.toBeInTheDocument();
   });
+
+  it.each(["rejectAll", "acceptAll", "saveClose"])(
+    "dismisses a blocked %s choice only for this visit",
+    async (action) => {
+      const user = userEvent.setup();
+      vi.mocked(setAnalyticsConsent).mockReturnValueOnce(undefined);
+      const { unmount } = render(<CookieBanner />);
+      if (action === "saveClose")
+        await user.click(screen.getByRole("button", { name: "cookieBanner.managePreferences" }));
+      await user.click(screen.getByRole("button", { name: "cookieBanner." + action }));
+      expect(screen.queryByText("cookieBanner.intro", { exact: false })).toBeNull();
+      unmount();
+      render(<CookieBanner />);
+      expect(screen.getByRole("button", { name: "cookieBanner.rejectAll" })).toBeInTheDocument();
+    },
+  );
 
   it("persists rejection on reject", async () => {
     const user = userEvent.setup();

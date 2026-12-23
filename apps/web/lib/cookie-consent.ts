@@ -67,7 +67,8 @@ export function setAnalyticsConsent(
 ): void {
   setConsentStatus(status);
 
-  if (status === "accepted") {
+  // A browser can silently discard the write. Never let a persistent opt-in outlive the cookie.
+  if (status === "accepted" && getConsentStatus() === "accepted") {
     posthog?.set_config({ persistence: "localStorage+cookie" });
     posthog?.opt_in_capturing();
     return;
