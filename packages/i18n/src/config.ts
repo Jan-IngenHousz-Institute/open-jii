@@ -36,6 +36,8 @@ export const namespaces = [
   "iot",
   "newsletter",
   "publicMetrics",
+  "publicNavigation",
+  "publicSite",
   "notifications",
   "status",
 ] as const;

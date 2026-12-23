@@ -1,0 +1,24 @@
+{
+  "header": {
+    "main": "Main",
+    "home": "openJII home",
+    "menu": "Menu",
+    "close": "Close",
+    "skip": "Skip to content",
+    "logIn": "Log in",
+    "signUp": "Sign up for free",
+    "signUpShort": "Sign up for free",
+    "platform": "Platform",
+    "accountMenu": "Account menu"
+  },
+  "signIn": {
+    "experiment": "Log in or sign up to open this experiment.",
+    "dashboard": "Log in or sign up to open this dashboard."
+  },
+  "footer": {
+    "assistant": "Ask an assistant",
+    "links": "Footer",
+    "releases": "Releases",
+    "cookieSettings": "Cookie Settings"
+  }
+}
