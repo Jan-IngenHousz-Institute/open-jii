@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { unstable_cache } from "next/cache";
 import { draftMode } from "next/headers";
 import { notFound } from "next/navigation";
@@ -6,6 +6,10 @@ import { cache } from "react";
 import { ArticleContent } from "~/components/cms/article/article-content";
 import { ArticleHero } from "~/components/cms/article/article-hero";
 import { ArticleTileGrid } from "~/components/cms/article/article-title-grid";
+import { PublicArticle } from "~/components/cms/article/public-article";
+import { isPublicSiteLaunched } from "~/components/cms/public-home/load-public-home";
+import { hasImage } from "~/components/cms/public-home/public-photo";
+import type { CoverImage } from "~/components/cms/reading/cover-picture";
 import { Container } from "~/components/cms/shared/container";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
@@ -20,6 +24,21 @@ interface BlogPageProps {
     locale: string;
     slug: string;
   }>;
+}
+
+const SHARE_WIDTH = 1200;
+
+/** Covers are up to 6000 pixels wide, more than other sites accept. */
+function shareImage(image: CoverImage) {
+  const width = Math.min(image.width, SHARE_WIDTH);
+  const url = new URL(image.url);
+  url.searchParams.set("w", String(width));
+  return {
+    url: url.href,
+    width,
+    height: Math.round((image.height / image.width) * width),
+    alt: image.description ?? undefined,
+  };
 }
 
 async function fetchBlogDetail(locale: string, slug: string, preview: boolean) {
@@ -45,7 +64,10 @@ const getBlogDetailData = cache(async (locale: string, slug: string, preview: bo
   };
 });
 
-export function generateMetadata({ params }: BlogPageProps): Promise<Metadata> {
+export function generateMetadata(
+  { params }: BlogPageProps,
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
   return safeMetadata(async () => {
     const { locale, slug } = await params;
     const { isEnabled: preview } = await draftMode();
@@ -67,6 +89,29 @@ export function generateMetadata({ params }: BlogPageProps): Promise<Metadata> {
         follow: !blogPost.seoFields.nofollow,
         index: !blogPost.seoFields.noindex,
       };
+    }
+
+    if (blogPost) {
+      // The picture of a link on another site, which cannot show a drawing or a video.
+      const shared = [
+        ...(blogPost.seoFields?.shareImagesCollection?.items ?? []),
+        blogPost.featuredImage,
+      ].find((image) => hasImage(image) && /^image\/(?!svg)/.test(image.contentType ?? ""));
+      const title = metadata.title ?? blogPost.title ?? undefined;
+      const description = metadata.description ?? blogPost.shortDescription ?? undefined;
+      // The words of a post replace the site's whole card, so they bring its picture along.
+      const images = hasImage(shared)
+        ? [shareImage(shared)]
+        : ((await parent).openGraph?.images ?? undefined);
+      metadata.openGraph = {
+        title,
+        description,
+        siteName: "openJII",
+        type: "article",
+        url: canonical,
+        images,
+      };
+      metadata.twitter = { card: "summary_large_image", title, description, images };
     }
 
     return metadata;
@@ -92,13 +137,19 @@ export default async function Page({ params }: BlogPageProps) {
   const { isEnabled: preview } = await draftMode();
   const { t } = await initTranslations({ locale });
   const { blogPost, landingPage } = await getBlogDetailData(locale, slug, preview);
-  const relatedPosts = blogPost?.relatedBlogPostsCollection?.items;
+  const relatedPosts = blogPost?.relatedBlogPostsCollection?.items.filter(
+    (post): post is NonNullable<typeof post> => !!post?.slug,
+  );
   const isFeatured = Boolean(
     blogPost?.slug && landingPage?.featuredBlogPost?.slug === blogPost.slug,
   );
 
   if (!blogPost) {
     notFound();
+  }
+
+  if (await isPublicSiteLaunched(locale)) {
+    return <PublicArticle article={blogPost} locale={locale} preview={preview} />;
   }
 
   return (
@@ -114,10 +165,7 @@ export default async function Page({ params }: BlogPageProps) {
           <h2 className="mb-4 text-2xl font-medium md:mb-6 md:text-3xl">
             {t("article.relatedArticles")}
           </h2>
-          <ArticleTileGrid
-            articles={relatedPosts.filter((post): post is NonNullable<typeof post> => !!post?.slug)}
-            locale={locale}
-          />
+          <ArticleTileGrid articles={relatedPosts} locale={locale} />
         </Container>
       )}
     </div>
