@@ -73,15 +73,19 @@ export function carryForwardAnswers(args: {
     const content = node.content as QuestionContent | undefined;
     if (!content) continue;
 
-    const previous = answerOf(answers, iterationCount - 1, node.id)?.trim();
+    const stored = answerOf(answers, iterationCount - 1, node.id) ?? "";
+    const previous = stored.trim();
     if (!previous) continue;
 
     if (content.kind === "multi_choice" && isAutoincrementEnabled(answers, node.id)) {
       const options = content.options ?? [];
       if (!options.length) continue;
-      const idx = options.findIndex((option) => option.trim() === previous);
-      // Unknown or old value: ask again rather than jump to the first option.
-      if (idx < 0) continue;
+      const matches = options.includes(stored)
+        ? [stored]
+        : options.filter((option) => option.trim() === previous);
+      // Unknown, old or unclear value: ask again rather than guess an option.
+      if (matches.length !== 1) continue;
+      const idx = options.indexOf(matches[0]);
       carried[node.id] = options[(idx + 1) % options.length];
       continue;
     }

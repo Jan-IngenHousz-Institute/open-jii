@@ -95,18 +95,19 @@ describe("Auto proceed", () => {
     ...makeQuestion("plot"),
     content: { kind: "multi_choice", options: ["P1", " P2", "P3", "P4 "] },
   };
-  const next = (previous: string) => {
+  const next = (previous: string, options = plot.content.options) => {
+    const question = { ...plot, content: { ...plot.content, options } };
     const a = answers({
       answersHistory: [{ plot: previous }],
       autoincrementSettings: { plot: true },
     });
-    const carried = carryForwardAnswers({ flowNodes: [plot], iterationCount: 1, answers: a });
+    const carried = carryForwardAnswers({ flowNodes: [question], iterationCount: 1, answers: a });
     const answersHistory = [...a.answersHistory, carried];
     return {
       answer: carried.plot,
       step: findNextMandatoryStep({
         fromIndex: -1,
-        flowNodes: [plot, makeQuestion("q2")],
+        flowNodes: [question, makeQuestion("q2")],
         iterationCount: 1,
         answers: { ...a, answersHistory },
       }),
@@ -119,6 +120,16 @@ describe("Auto proceed", () => {
     [" P2", "P3"],
   ])("goes on from '%s', with or without a space in the option", (previous, answer) => {
     expect(next(previous)).toEqual({ answer, step: 1 });
+  });
+
+  it("takes the exact option when another one differs only by a space", () => {
+    const options = ["P1 ", "P2", "P1", "P3"];
+    expect(next("P1", options)).toEqual({ answer: "P3", step: 1 });
+    expect(next("P1 ", options)).toEqual({ answer: "P2", step: 1 });
+  });
+
+  it("asks again when more than one option could be meant", () => {
+    expect(next("P1", ["P1 ", "P2", " P1", "P3"])).toEqual({ answer: undefined, step: 0 });
   });
 
   it("asks an optional question again when the last answer is no longer an option", () => {

@@ -106,6 +106,32 @@ describe("CommandNode", () => {
       expect(screen.getByText(CONTINUE)).toBeTruthy();
     });
 
+    it("does not go on with the old reply when both buttons are tapped at once", async () => {
+      const nextStep = vi.fn();
+      useMeasurementFlowStore.setState({ nextStep });
+      executeCommand.mockResolvedValueOnce("93%");
+      render(<CommandNode content={{ format: "string", content: "battery" }} nodeId="cmd" />);
+      fireEvent.press(screen.getByText(RUN));
+      const goOn = await screen.findByText(CONTINUE);
+      executeCommand.mockReturnValueOnce(deferred<string>().promise);
+      act(() => {
+        fireEvent.press(screen.getByText(RUN));
+        fireEvent.press(goOn);
+      });
+      expect(executeCommand).toHaveBeenCalledTimes(2);
+      expect(nextStep).not.toHaveBeenCalled();
+    });
+
+    it("goes on with its own reply", async () => {
+      const nextStep = vi.fn();
+      useMeasurementFlowStore.setState({ nextStep });
+      executeCommand.mockResolvedValueOnce("93%");
+      render(<CommandNode content={{ format: "string", content: "battery" }} nodeId="cmd" />);
+      fireEvent.press(screen.getByText(RUN));
+      fireEvent.press(await screen.findByText(CONTINUE));
+      expect(nextStep).toHaveBeenCalledOnce();
+    });
+
     it("has to be repeated when it fails", async () => {
       const reply = await renderAfterFirstRun();
       await act(async () => {

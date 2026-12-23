@@ -88,7 +88,8 @@ const MEASUREMENT_FIXTURE = `{
     "edges": [{ "id": "edge-1", "source": "node-q1", "target": "node-m1" }],
     "lastMatchedPath": { "label": "High N", "color": "#22c55e" },
     "branchVisitCounts": { "node-b1": 2 },
-    "branchReturnStack": [{ "landing": 3, "step": 1 }]
+    "branchReturnStack": [{ "landing": 3, "step": 1 }],
+    "measuredNodeIds": ["node-m1"]
   },
   "version": 3
 }`;
@@ -178,6 +179,7 @@ describe("measurement-flow-storage v3 wire format", () => {
       "isQuestionsSubmitPending",
       "iterationCount",
       "lastMatchedPath",
+      "measuredNodeIds",
       "overviewReturnStep",
       "producerCellId",
       "scanResult",

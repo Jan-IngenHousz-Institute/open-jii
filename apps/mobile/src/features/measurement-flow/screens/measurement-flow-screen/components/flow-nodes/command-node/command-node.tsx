@@ -76,6 +76,11 @@ export function CommandNode({ content, nodeId }: CommandNodeProps) {
     }
   };
 
+  // A tap in the same moment as Run would go on with the reply of the run before.
+  const handleContinue = () => {
+    if (!isRunningRef.current) nextStep();
+  };
+
   return (
     <StepPage
       footer={
@@ -83,7 +88,7 @@ export function CommandNode({ content, nodeId }: CommandNodeProps) {
           {response !== undefined ? (
             <Button
               title={t("measurementFlow:commandNode.continue")}
-              onPress={() => nextStep()}
+              onPress={handleContinue}
               size="lg"
             />
           ) : null}

@@ -80,7 +80,10 @@ vi.mock("~/features/measurement-flow/stores/use-measurement-flow-store", () => (
       nextStep,
       setScanResults,
     }),
-    { getState: () => ({ workbookRunId: "run-1", currentFlowStep: 0 }) },
+    {
+      getState: () => ({ workbookRunId: "run-1", currentFlowStep: 0 }),
+      subscribe: () => () => undefined,
+    },
   ),
 }));
 
