@@ -1,119 +1,110 @@
 {
   "schemaVersion": 1,
   "captureContext": {
-    "captureStartedOn": "2026-07-19",
-    "lastRecapturedOn": "2026-09-22",
+    "captureStartedOn": "2026-12-22",
+    "lastRecapturedOn": "2026-12-23",
     "applicationId": "com.openjii.app",
-    "appVersion": "2.16.1",
-    "appVersionCode": 160,
-    "environment": "dev",
-    "environmentConfirmation": "Human-confirmed; DEV badge visible in the production app",
-    "deviceModel": "NX789J",
-    "androidVersion": "15",
-    "displayPixels": "1216x2688",
-    "captureMethod": "adb exec-out screencap / adb shell screenrecord; ffmpeg metadata stripping and compression"
+    "environment": "local example servers",
+    "environmentConfirmation": "Android 16 emulator, preview build, local example servers",
+    "deviceModel": "Android emulator",
+    "androidVersion": "16",
+    "captureMethod": "Light mode screenshots and a screen recording from the preview build"
   },
   "review": {
     "status": "passed-for-listed-assets",
     "notes": [
-      "No credentials, tokens, precise locations, private datasets, or expanded notification content are visible.",
-      "The visible first name belongs to the user's dev testing account and was explicitly approved for publication.",
-      "The public Google Play URL was verified, but the signed-in phone showed the account-specific Internal Beta listing and linked device names; that screenshot was rejected.",
-      "The Offline ready picker was recaptured with the visible Classroom search filter so only the meaningful demo experiment appears; no experiment data was renamed, deleted, or modified.",
-      "The two organizations captures (2026-09-15) were taken on an Android emulator (1344x2992) against the local seeded stack as the seed persona otto@orgseed.local; only seeded organization names and a seeded message appear, and the join request shown was not sent. Reviewed and published by Vlad.",
-      "The three Discover/join-code captures (2026-09-22) were taken on an Android emulator (1344x2992) against the local seeded stack as the seed persona elif@orgseed.local; only seeded organization and experiment names appear (Canopy Lab, Delta Phenotyping Centre, [Seed] Field Trial 2025), the search term was trial, and the join shown was not sent. Reviewed and published by Vlad."
+      "A reviewer approved all ten screenshots and the recording. The app shows example data from local servers.",
+      "The recording ends at the answer overview before submission. The organization join request was not sent."
     ]
   },
   "assets": [
     {
       "path": "/img/mobile/app-home.png",
       "kind": "screenshot",
-      "sha256": "6497f46f2ff07a799f5c337b74fec2fc390d28a1b8a913dabf38f8f932692f8e",
+      "sha256": "198bde645af265aff8b8a656c8580346c9f994420f9e4c771be82d5a59d5828c",
       "disposition": "published",
-      "scope": "Authenticated app home; no measurements were present at capture time"
+      "scope": "Home with 15 readings today, 14 uploaded and one waiting",
+      "recapturedOn": "2026-12-23"
     },
     {
       "path": "/img/mobile/device-pairing.png",
       "kind": "screenshot",
-      "sha256": "d0116a0ad7cee7914d64e7a289aeb8dc754c6480e7673247b8d8306dc667e97e",
+      "sha256": "0e3e3fe0a40117889ed3232fc73f3434c89acf25a5375d4fdf99b54d16ee55e0",
       "disposition": "published",
-      "scope": "Devices sheet with Bluetooth scanning disabled and no MultispeQ connected"
+      "scope": "Devices sheet with Bluetooth scanning off and no connected device",
+      "recapturedOn": "2026-12-23"
     },
     {
       "path": "/img/mobile/offline-ready.png",
       "kind": "screenshot",
-      "sha256": "c18b636d7dd7b589c394736a00a2af2f9778479516c360540ab6239bf7c9623a",
+      "sha256": "6997d96297db6bce182d7b5cb231bae60bf6ed2d2a81d238076d323336685bcf",
       "disposition": "published",
-      "recapturedOn": "2026-07-20",
-      "scope": "Experiment picker filtered to the clean Classroom demo with Offline ready state"
+      "recapturedOn": "2026-12-23",
+      "scope": "Measure with a paused measurement and a barley experiment marked Offline ready"
     },
     {
       "path": "/img/mobile/sync-state.png",
       "kind": "screenshot",
-      "sha256": "c8759b5b10f940bdf17e6a457c0a62ca941666613e3214741283f43e0a52b0c2",
+      "sha256": "58d23c99f19b0473397c495910cdd6acb957ebf51720b18730aa82365109b04c",
       "disposition": "published",
-      "scope": "Recent screen with one synced questions-only demo measurement and zero unsynced rows"
+      "scope": "Recent with one reading waiting and 14 uploaded",
+      "recapturedOn": "2026-12-23"
     },
     {
       "path": "/img/mobile/measurement-question.png",
       "kind": "screenshot",
-      "sha256": "caa7127d49ff0a8d910e9e340555837abbdf502f9b00c69de42fe354a06cc315",
+      "sha256": "dbfb0bdc7dcb7d4fad8fb271addafd1caf24a322d4c533eae00a034178921f67",
       "disposition": "published",
-      "scope": "Questions-only flow, required single-choice step"
+      "scope": "A choice question with Dark green selected and Next available",
+      "recapturedOn": "2026-12-23"
     },
     {
       "path": "/img/mobile/measurement-review.png",
       "kind": "screenshot",
-      "sha256": "930bc364fade213fa6ab4ff59fe8117d18cbc66e56ac2309d53f3640e4a36bb3",
+      "sha256": "2fa7d03d0a636ab70b2849d07bf4ea40e52fac15a7c2d96bf0be0706d86278a3",
       "disposition": "published",
-      "scope": "Questions-only review screen before submission"
+      "scope": "Answer overview with Submit & Continue and Finish",
+      "recapturedOn": "2026-12-23"
     },
     {
       "path": "/img/mobile/question-flow.webm",
       "kind": "recording",
-      "sha256": "0501541323247f09ecec9abf0dce880000adbd65945405a631c46067ffafa9d5",
+      "sha256": "c7bb5a345c8ffc22bc01b31d1227267a26e18227b6af66dcadf4aedab2abc84a",
       "disposition": "published",
-      "scope": "Trimmed questions-only flow excerpt; excludes the dev experiment list and does not show final submission or MultispeQ hardware"
-    },
-    {
-      "path": "/img/mobile/organizations-directory.png",
-      "kind": "screenshot",
-      "sha256": "7ef3e14c0712a7022f1dd3161f94f397936d813dbcd4255cda582d70861e7b9c",
-      "disposition": "published",
-      "recapturedOn": "2026-09-15",
-      "scope": "Organization directory, light mode, four seeded organizations with a Joined tag on the persona's own organization"
+      "scope": "An 18-second questions-only flow ending at the answer overview before submission",
+      "recapturedOn": "2026-12-23"
     },
     {
       "path": "/img/mobile/organizations-join-sheet.png",
       "kind": "screenshot",
-      "sha256": "d9e115ebc2f4c9c5dd6adb8c01538814db132447c3e2b551e7ba922042c0b7cb",
+      "sha256": "9aa7c4b1b7318df868de909473bd1783ce07f2f940530d326e7f741f5fc4d38a",
       "disposition": "published",
-      "recapturedOn": "2026-09-15",
-      "scope": "Request to join sheet over the seeded Canopy Lab profile with a seeded message and counter; request not sent"
+      "recapturedOn": "2026-12-23",
+      "scope": "Request to join Coastal Field Station with a draft message"
     },
     {
       "path": "/img/mobile/discover-experiments-tab.png",
       "kind": "screenshot",
-      "sha256": "1f8dfae95a895283da7cb43f0526ca7727289feaae20af18275d89e21b095beb",
+      "sha256": "b1133f76c24aafa5dce9137757e4035c622761755bd58a7626364386087a6c36",
       "disposition": "published",
-      "recapturedOn": "2026-09-22",
-      "scope": "Discover hub on the Experiments tab, light, search term trial; the Have a join code row first, four seeded experiments, one with a Stale tag"
+      "recapturedOn": "2026-12-23",
+      "scope": "Discover on the Experiments tab with Joined and Requested labels"
     },
     {
       "path": "/img/mobile/discover-organizations-tab.png",
       "kind": "screenshot",
-      "sha256": "a0e8c0c9c196bc23d076ec60610a0e1161fc075784ef70c958d3d271cba99a6d",
+      "sha256": "bcb665a8a0073c53e74458e5ad4dd7bce6352783fa18dc0a41aa1e721cbc45b1",
       "disposition": "published",
-      "recapturedOn": "2026-09-22",
-      "scope": "Discover hub on the Organizations tab, four seeded organizations under the same search field"
+      "recapturedOn": "2026-12-23",
+      "scope": "Discover on the Organizations tab with two example organizations"
     },
     {
       "path": "/img/mobile/join-code-preview.png",
       "kind": "screenshot",
-      "sha256": "082f0271fd1cbf34fc43efee061021b2031e618280fb82157e09675d5500d317",
+      "sha256": "dd2be1bf1c8b80c1911e2c5760ccf90efd5aca47367c41790c8308baff271c92",
       "disposition": "published",
-      "recapturedOn": "2026-09-23",
-      "scope": "Join code preview for the seeded Cereal Photosynthesis Atlas / Canopy Lab, redesigned to mirror the experiment detail card: identity block, description, Code / Valid until / You'll join as rows, Join experiment, no-workbook caption; not tapped"
+      "recapturedOn": "2026-12-23",
+      "scope": "Join preview for Lettuce under LED light with no expiry date and Can view access"
     }
   ],
   "unmetCaptures": [

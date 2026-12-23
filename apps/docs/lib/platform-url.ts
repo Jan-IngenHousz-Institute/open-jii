@@ -14,6 +14,11 @@ export type PlatformEnv = "prod" | "dev";
 export const PLATFORM_ENV: PlatformEnv =
   new URL(PLATFORM_URL).hostname === "openjii.org" ? "prod" : "dev";
 
+// The platform's public Product page exists only once its texts are published in
+// Contentful, which this static site cannot see, so the build is told. The Plots
+// page goes live with it.
+export const HAS_PRODUCT_PAGE = process.env.PLATFORM_HAS_PRODUCT_PAGE === "true";
+
 // Absolute platform URL for a path (leading slash optional).
 export function platformUrl(path = ""): string {
   if (!path) return PLATFORM_URL;

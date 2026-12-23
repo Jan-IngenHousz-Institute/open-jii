@@ -24,7 +24,7 @@ export default async function OpengraphImage() {
           flexDirection: "column",
           justifyContent: "center",
           padding: "80px",
-          background: "linear-gradient(135deg, #003d3d 0%, #005e5e 100%)",
+          background: "#005e5e",
           color: "#ffffff",
         }}
       >
@@ -38,7 +38,7 @@ export default async function OpengraphImage() {
         <div style={{ fontSize: 68, fontWeight: 700, marginTop: 30, lineHeight: 1.1 }}>
           Documentation
         </div>
-        <div style={{ fontSize: 34, marginTop: 24, color: "#cfeede", maxWidth: 900 }}>
+        <div style={{ fontSize: 34, marginTop: 24, color: "#cfe5e1", maxWidth: 900 }}>
           Open science for photosynthesis research. Measure, analyze, and share your data.
         </div>
       </div>
