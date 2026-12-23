@@ -93,6 +93,9 @@ export interface FlowState {
   devicePlan?: DevicePlanEntry[];
   // Dispatch targets already executed this round; nextStep skips each once.
   consumedNodeIds: string[];
+  // Measurement and command steps that gave a result in this iteration. The
+  // answers before them are in use.
+  measuredNodeIds: string[];
 }
 
 export const initialFlowState: FlowState = {
@@ -120,6 +123,7 @@ export const initialFlowState: FlowState = {
   branchReturnStack: [],
   devicePlan: undefined,
   consumedNodeIds: [],
+  measuredNodeIds: [],
 };
 
 // Iteration-scoped branch routing, cleared on every new iteration, retry,
@@ -130,6 +134,7 @@ const clearedBranchIteration: Partial<FlowState> = {
   branchReturnStack: [],
   devicePlan: undefined,
   consumedNodeIds: [],
+  measuredNodeIds: [],
 };
 
 // One readable interpretation of the mode flags. Precedence mirrors the
@@ -284,21 +289,58 @@ export function navigateToQuestionFromOverviewState(
   };
 }
 
-// Back to the step the question was opened from. A branch in between that has
-// routed in this iteration decides again, because the answer may have changed.
+// Back to the step the question was opened from, or to an earlier one that has
+// used the answer in this iteration: the answer may have changed, so that step
+// measures or decides again.
 export function returnToOverviewState(state: FlowState): Partial<FlowState> {
   if (isQuestionsOnlyFlow(state.flowNodes)) {
     return { isQuestionsSubmitPending: true, isFromOverview: false, branchReturnStack: [] };
   }
   const from = state.overviewReturnStep ?? firstMeasurementStep(state.flowNodes);
-  const branch = state.flowNodes.findIndex(
-    (n, i) =>
-      n.type === "branch" && i > state.currentFlowStep && i < from && state.branchVisitCounts[n.id],
+  const used = state.flowNodes.findIndex(
+    ({ id }, i) =>
+      i > state.currentFlowStep &&
+      i < from &&
+      (state.measuredNodeIds.includes(id) || state.branchVisitCounts[id]),
   );
   return {
-    currentFlowStep: branch === -1 ? from : branch,
+    ...(used === -1 ? {} : clearedFromStep(state, used)),
+    currentFlowStep: used === -1 ? from : used,
     isFromOverview: false,
     branchReturnStack: [],
+  };
+}
+
+// Drops what `step` and the steps after it produced. A macro before `step` does
+// not run again, so its output stays.
+function clearedFromStep(state: FlowState, step: number): Partial<FlowState> {
+  const kept = new Set(state.flowNodes.slice(0, step).map((n) => n.id));
+  const keepIds = <T>(record: Record<string, T>) =>
+    Object.fromEntries(Object.entries(record).filter(([id]) => kept.has(id)));
+  const isScanKept = state.producerCellId !== undefined && kept.has(state.producerCellId);
+  return {
+    ...clearedBranchIteration,
+    ...(isScanKept
+      ? {}
+      : { scanResult: undefined, scanResults: undefined, producerCellId: undefined }),
+    cellOutputs: keepIds(state.cellOutputs),
+    branchVisitCounts: keepIds(state.branchVisitCounts),
+    measuredNodeIds: state.measuredNodeIds.filter((id) => kept.has(id)),
+  };
+}
+
+export function recordScanState(
+  state: FlowState,
+  results: ScanResultEntry[] | undefined,
+  producerCellId: string | undefined,
+): Partial<FlowState> {
+  const isNew =
+    !!results?.length && !!producerCellId && !state.measuredNodeIds.includes(producerCellId);
+  return {
+    scanResults: results,
+    scanResult: results?.[0]?.result,
+    producerCellId,
+    ...(isNew ? { measuredNodeIds: [...state.measuredNodeIds, producerCellId] } : {}),
   };
 }
 

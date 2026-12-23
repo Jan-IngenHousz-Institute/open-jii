@@ -259,8 +259,14 @@ export function useMeasurementCapture(content: MeasurementContent, nodeId?: stri
 
       // The cached device list is polled (~3s) and lags a real drop; probe the
       // live connections first so we fail with a reconnect prompt, not a long hang.
-      const { data: liveDevices } = await refetchConnectedDevices();
-      if (!isCurrent()) return;
+      // A scan that has not started is over once the flow leaves the step, even
+      // if it comes back. One that runs is cancelled where the flow leaves.
+      let hasLeft = false;
+      const unwatch = useMeasurementFlowStore.subscribe(() => {
+        hasLeft ||= !isSameStep();
+      });
+      const { data: liveDevices } = await refetchConnectedDevices().finally(unwatch);
+      if (hasLeft || !isCurrent()) return;
 
       // Only scan devices that haven't succeeded in a previous round; a
       // dispatch round additionally covers only the devices in the plan.

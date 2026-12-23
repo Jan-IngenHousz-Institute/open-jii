@@ -18,6 +18,7 @@ import {
   nextStepState,
   previousStepState,
   recordBranchJumpState,
+  recordScanState,
   resetFlowState,
   retryIterationState,
   returnToOverviewState,
@@ -120,6 +121,7 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
           branchVisitCounts: {},
           lastMatchedPath: undefined,
           branchReturnStack: [],
+          measuredNodeIds: [],
         }),
 
       rehydrateFlowNodes: (nodes) => set({ flowNodes: nodes }),
@@ -135,6 +137,7 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
           branchVisitCounts: {},
           lastMatchedPath: undefined,
           branchReturnStack: [],
+          measuredNodeIds: [],
         }),
 
       setLastMatchedPath: (path) => set({ lastMatchedPath: path }),
@@ -156,14 +159,12 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
       finishFlow: () => set(finishFlowState),
 
       setScanResult: (result, producerCellId) =>
-        set({
-          scanResult: result,
-          scanResults: result === undefined ? undefined : [{ result }],
-          producerCellId,
-        }),
+        set((state) =>
+          recordScanState(state, result === undefined ? undefined : [{ result }], producerCellId),
+        ),
 
       setScanResults: (results, producerCellId) =>
-        set({ scanResults: results, scanResult: results[0]?.result, producerCellId }),
+        set((state) => recordScanState(state, results, producerCellId)),
 
       setCellOutput: (cellId, data) =>
         set((state) => ({ cellOutputs: { ...state.cellOutputs, [cellId]: data } })),
@@ -224,6 +225,7 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
         branchVisitCounts: state.branchVisitCounts,
         lastMatchedPath: state.lastMatchedPath,
         branchReturnStack: state.branchReturnStack,
+        measuredNodeIds: state.measuredNodeIds,
       }),
     },
   ),

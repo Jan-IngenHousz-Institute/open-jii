@@ -43,6 +43,7 @@ function resetStore() {
     branchReturnStack: [],
     devicePlan: undefined,
     consumedNodeIds: [],
+    measuredNodeIds: [],
   });
 }
 
@@ -433,6 +434,36 @@ describe("useMeasurementFlowStore", () => {
       expect(state.currentFlowStep).toBe(2);
       expect(state.isFromOverview).toBe(true);
       expect(state.isQuestionsSubmitPending).toBe(false);
+    });
+  });
+
+  describe("measuredNodeIds", () => {
+    const measured = () => useMeasurementFlowStore.getState().measuredNodeIds;
+
+    it("lists each step that gave a result once", () => {
+      const { setScanResult, setScanResults } = useMeasurementFlowStore.getState();
+      setScanResults([{ result: { value: 1 } }], "m1");
+      setScanResult({ value: 2 }, "cmd");
+      setScanResults([{ result: { value: 3 } }], "m1");
+      expect(measured()).toEqual(["m1", "cmd"]);
+    });
+
+    it("lists nothing without a result or without a step", () => {
+      const { setScanResult, setScanResults } = useMeasurementFlowStore.getState();
+      setScanResult(undefined, "cmd");
+      setScanResults([], "m1");
+      setScanResult({ value: 1 });
+      expect(measured()).toEqual([]);
+    });
+
+    it.each([
+      ["a new graph", () => useMeasurementFlowStore.getState().setFlowGraph([], [], [])],
+      ["new nodes", () => useMeasurementFlowStore.getState().setFlowNodes([])],
+      ["a retry", () => useMeasurementFlowStore.getState().retryCurrentIteration()],
+    ])("starts again with %s", (_, start) => {
+      useMeasurementFlowStore.getState().setScanResult({ value: 1 }, "cmd");
+      start();
+      expect(measured()).toEqual([]);
     });
   });
 

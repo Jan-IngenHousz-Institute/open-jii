@@ -38,7 +38,18 @@ const mocks = vi.hoisted(() => {
     }[],
   };
   const useMeasurementFlowStore = vi.fn(() => flowState);
-  Object.assign(useMeasurementFlowStore, { getState: () => flowState });
+  const flowListeners = new Set<() => void>();
+  Object.assign(useMeasurementFlowStore, {
+    getState: () => flowState,
+    subscribe: (listener: () => void) => {
+      flowListeners.add(listener);
+      return () => flowListeners.delete(listener);
+    },
+  });
+  const moveFlow = (moved: Partial<typeof flowState>) => {
+    Object.assign(flowState, moved);
+    flowListeners.forEach((listener) => listener());
+  };
 
   const executorState = {
     executors: new Map<
@@ -71,6 +82,8 @@ const mocks = vi.hoisted(() => {
     toastError: vi.fn(),
     resolveInlineCommand: vi.fn(),
     flowState,
+    flowListeners,
+    moveFlow,
     useMeasurementFlowStore,
     executorState,
     useScannerCommandExecutorStore,
@@ -463,6 +476,36 @@ describe("useMeasurementCapture", () => {
       await scan;
 
       expect(mocks.executeScanAll).not.toHaveBeenCalled();
+    });
+
+    it("does not start a scan after a look at an answer during the liveness check", async () => {
+      const probe = deferred<{ data: Device[] }>();
+      mocks.refetchConnectedDevices.mockReturnValueOnce(probe.promise);
+      const { result } = renderHook(() => useMeasurementCapture(CONTENT));
+      const scan = result.current.startScan();
+      mocks.moveFlow({ currentFlowStep: 0 });
+      mocks.moveFlow({ currentFlowStep: 2 });
+
+      probe.resolve({ data: [DEVICE_A] });
+      await scan;
+
+      expect(mocks.executeScanAll).not.toHaveBeenCalled();
+      expect(mocks.flowListeners.size).toBe(0);
+    });
+
+    it("starts a scan that was only paused during the liveness check", async () => {
+      const probe = deferred<{ data: Device[] }>();
+      mocks.refetchConnectedDevices.mockReturnValueOnce(probe.promise);
+      mocks.executeScanAll.mockResolvedValueOnce(DONE);
+      const { result, unmount } = renderHook(() => useMeasurementCapture(CONTENT));
+      const scan = result.current.startScan();
+      unmount();
+      mocks.moveFlow({});
+
+      probe.resolve({ data: [DEVICE_A] });
+      await scan;
+
+      expect(mocks.flowState.setScanResults).toHaveBeenCalledOnce();
     });
 
     it("arrives while the same measurement is only paused", async () => {
