@@ -1,13 +1,16 @@
 import { TranslationsProvider } from "@/components/translations-provider";
 import { draftMode } from "next/headers";
 import { notFound } from "next/navigation";
-import React from "react";
+import React, { Suspense } from "react";
 import type { ReactNode } from "react";
 import { ContentfulPreviewProvider } from "~/components/cms/contentful/ctf-preview-provider";
+import { isPublicSiteLaunched } from "~/components/cms/public-home/load-public-home";
+import { env } from "~/env";
 
 import { isKnownLocale } from "@repo/i18n";
 import type { Namespace } from "@repo/i18n";
 import initTranslations from "@repo/i18n/server";
+import { ThemeHandover } from "@repo/ui/components/public-site/theme-handover";
 
 import { AlertsBar } from "../../components/alerts-bar";
 import { PostHogIdentifier } from "../../hooks/usePostHogAuth";
@@ -24,6 +27,12 @@ interface LocaleLayoutProps {
 }
 
 const allowedOriginList = ["https://app.contentful.com", "https://app.eu.contentful.com"];
+
+/** Links to the documentation carry the choice of light or dark once both sites share their look. */
+async function ThemeToDocs({ locale }: { locale: string }) {
+  if (!(await isPublicSiteLaunched(locale))) return null;
+  return <ThemeHandover to={[env.NEXT_PUBLIC_DOCS_URL]} />;
+}
 
 export default async function LocaleLayout({ children, params }: LocaleLayoutProps) {
   const { locale } = await params;
@@ -47,7 +56,13 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
         targetOrigin={allowedOriginList}
       >
         <TranslationsProvider locale={locale} namespaces={PAGE_NAMESPACES} resources={resources}>
-          <AlertsBar locale={locale} preview={preview} />
+          {/* Alerts come from Contentful, and signing in does not wait for them. */}
+          <Suspense fallback={null}>
+            <AlertsBar locale={locale} preview={preview} />
+          </Suspense>
+          <Suspense fallback={null}>
+            <ThemeToDocs locale={locale} />
+          </Suspense>
           <QueryProvider>
             <PostHogIdentifier />
             {children}

@@ -1,0 +1,102 @@
+/* How one public page turns into the next. Only the public pages load this, and only they hold a
+   `<ViewTransition>`, so nothing here starts a transition on the platform. */
+@layer properties, theme, base, components, utilities;
+
+@layer components {
+  /* The page between the headers. The old one stays below until the new one covers it: fading both
+     would let the pale background through between two dark pages. */
+  ::view-transition-old(.public-body) {
+    animation: none;
+  }
+  ::view-transition-new(.public-body) {
+    animation: public-fade 180ms ease-out both;
+  }
+
+  /* The header lies over the page, so it is always a part of its own. It is the same on both sides,
+     and blending the two leaves it still. */
+  .public-header {
+    view-transition-name: public-header;
+    view-transition-class: public-header;
+  }
+  ::view-transition-group(.public-header) {
+    z-index: 2;
+    animation-duration: 180ms;
+  }
+  ::view-transition-old(.public-header),
+  ::view-transition-new(.public-header) {
+    animation-duration: 180ms;
+  }
+  ::view-transition-group(.public-mark) {
+    z-index: 3;
+    animation-duration: 240ms;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+  }
+  ::view-transition-old(.public-mark) {
+    display: none;
+  }
+  ::view-transition-new(.public-mark) {
+    width: 100%;
+    height: 100%;
+    animation: none;
+  }
+
+  /* A picture or a plot that opens into the page it leads to. */
+  ::view-transition-group(.public-open) {
+    z-index: 1;
+    overflow: clip;
+    border-radius: 0.5rem;
+    animation-duration: 320ms;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+  }
+  ::view-transition-old(.public-open),
+  ::view-transition-new(.public-open) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation-duration: 160ms;
+  }
+
+  /* From one sign-in step to the next. The page around the form stands still. */
+  ::view-transition-group(.public-still),
+  ::view-transition-new(.public-still),
+  ::view-transition-group(.public-step-forward),
+  ::view-transition-group(.public-step-back) {
+    animation: none;
+  }
+  ::view-transition-old(.public-still) {
+    display: none;
+  }
+  ::view-transition-group(.public-step-forward),
+  ::view-transition-group(.public-step-back) {
+    z-index: 1;
+  }
+  ::view-transition-old(.public-step-forward) {
+    animation: public-step-out 90ms ease-in both;
+    --public-step: -40px;
+  }
+  ::view-transition-new(.public-step-forward) {
+    animation: public-step-in 220ms ease-out both;
+    --public-step: 40px;
+  }
+  ::view-transition-old(.public-step-back) {
+    animation: public-step-out 90ms ease-in both;
+    --public-step: 40px;
+  }
+  ::view-transition-new(.public-step-back) {
+    animation: public-step-in 220ms ease-out both;
+    --public-step: -40px;
+  }
+
+  @keyframes public-step-out {
+    to {
+      opacity: 0;
+      translate: var(--public-step);
+    }
+  }
+  @keyframes public-step-in {
+    from {
+      opacity: 0;
+      translate: var(--public-step);
+    }
+  }
+}

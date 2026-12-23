@@ -6,7 +6,9 @@ import { auth } from "~/app/actions/auth";
 import LoginPage from "./page";
 
 vi.mock("@/components/navigation/public-navbar", () => ({
-  PublicNavbar: () => <nav aria-label="main navigation" />,
+  PublicNavbar: ({ isAuthPage }: { isAuthPage?: boolean }) => (
+    <nav aria-label={isAuthPage ? "main navigation" : "navigation that may wait"} />
+  ),
 }));
 vi.mock("~/components/auth/auth-hero-section", () => ({
   AuthHeroSection: () => <section aria-label="auth hero" />,
@@ -39,7 +41,7 @@ describe("LoginPage", () => {
 
   it("renders navbar, login form, hero section, and background image", async () => {
     await renderPage();
-    expect(screen.getByRole("navigation", { name: /main/i })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "main navigation" })).toBeInTheDocument();
     expect(screen.getByRole("form", { name: /login/i })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: /auth hero/i })).toBeInTheDocument();
     expect(screen.getByAltText(/login background/i)).toBeInTheDocument();

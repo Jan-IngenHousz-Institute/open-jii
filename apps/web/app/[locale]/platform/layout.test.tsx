@@ -1,8 +1,12 @@
 import { createSession } from "@/test/factories";
+import { droughtPath } from "@/test/public-home-fixtures";
 import { render, screen } from "@/test/test-utils";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { auth } from "~/app/actions/auth";
+
+import { loadNamespaceBundles } from "@repo/i18n/server";
 
 import AppLayout from "./layout";
 
@@ -44,6 +48,14 @@ describe("AppLayout", () => {
     expect(screen.getByText("Site header")).toBeInTheDocument();
   });
 
+  it("ships the platform's texts without those of the public pages", async () => {
+    await AppLayout(defaultProps);
+    const [, shipped] = vi.mocked(loadNamespaceBundles).mock.calls[0];
+    expect(shipped).toEqual(expect.arrayContaining(["navigation", "experiments", "newsletter"]));
+    expect(shipped).not.toContain("publicSite");
+    expect(shipped).not.toContain("publicNavigation");
+  });
+
   it("passes the session user to the sidebar for the footer account menu", async () => {
     render(await AppLayout(defaultProps));
 
@@ -51,6 +63,22 @@ describe("AppLayout", () => {
       expect.objectContaining({
         user: { id: "user-1", email: "test@example.com" },
       }),
+    );
+  });
+
+  it.each([
+    ["login", null],
+    ["register", createSession({ user: { registered: false } })],
+  ] as const)("keeps a featured dashboard through the %s redirect", async (step, session) => {
+    const path = `/en-US${droughtPath}`;
+    vi.mocked(headers).mockResolvedValueOnce(new Headers({ "x-current-path": path }));
+    vi.mocked(auth).mockResolvedValue(session);
+    mockRedirect.mockImplementationOnce(() => {
+      throw new Error("NEXT_REDIRECT");
+    });
+    await expect(AppLayout(defaultProps)).rejects.toThrow("NEXT_REDIRECT");
+    expect(mockRedirect).toHaveBeenCalledWith(
+      `/en-US/${step}?callbackUrl=${encodeURIComponent(path)}`,
     );
   });
 
