@@ -1,0 +1,92 @@
+.frame {
+  transform: scale(1.2);
+  transform-origin: 0 62%;
+}
+.photo {
+  object-position: 50% 50%;
+  animation: focus-pull 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+/* Dark behind the text and the header only, so the instrument and the barley keep their light. */
+.shade {
+  background:
+    radial-gradient(
+      78% 92% at 0% 100%,
+      rgb(0 0 0 / 0.68) 0%,
+      rgb(0 0 0 / 0.62) 38%,
+      rgb(0 0 0 / 0.32) 68%,
+      transparent 100%
+    ),
+    linear-gradient(to bottom, rgb(0 0 0 / 0.48) 0%, transparent 18%);
+}
+.headline {
+  font-size: clamp(2.875rem, 1.1rem + 4.7vw, 5.75rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  max-width: 10em;
+}
+.text {
+  padding-top: 8rem;
+}
+/* Upright, the photo fills the top of the screen and the text stands on the page below it, so a long
+   text on a small phone makes the section taller instead of climbing over the instrument. */
+@media (max-aspect-ratio: 1/1) {
+  .hero {
+    background: var(--background);
+    color: var(--foreground);
+  }
+  .hero :focus-visible {
+    outline-color: var(--ring);
+  }
+  .frame {
+    bottom: auto;
+    height: 60svh;
+    transform: none;
+  }
+  .photo {
+    object-position: 58% 50%;
+  }
+  .shade {
+    background: linear-gradient(to bottom, rgb(0 0 0 / 0.48) 0, transparent 14svh);
+  }
+  .text {
+    padding-top: 57svh;
+  }
+}
+@keyframes focus-pull {
+  from {
+    filter: blur(14px);
+    scale: 1.05;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo {
+    animation: none;
+  }
+}
+
+.fade {
+  position: relative;
+  --tail: clamp(8.5rem, 13.5vw, 13rem);
+  --edge-radius: clamp(28px, 3.4vw, 56px);
+}
+/* In light the page comes up over the picture with a round edge, as in the phone app. A fade to white
+   would pass through gray, because the field is dark at its foot. In dark the picture fades out. */
+.edge {
+  --edge: calc(100% - var(--tail) * 1.16);
+  --dissolve-from: calc(100% - var(--tail) * 1.25);
+  --dissolve-to: calc(100% - var(--tail) * 0.1);
+}
+:global(:root:not(.dark)) .edge {
+  top: var(--edge);
+  /* A hair further than the section, whose edge may fall between two pixels. */
+  bottom: -1px;
+  border-radius: var(--edge-radius) var(--edge-radius) 0 0;
+  background: var(--background);
+}
+@media (max-aspect-ratio: 1/1) {
+  .hero .edge {
+    --edge: calc(57svh - 1.75rem);
+    --dissolve-from: 34svh;
+    --dissolve-to: 59svh;
+  }
+}
