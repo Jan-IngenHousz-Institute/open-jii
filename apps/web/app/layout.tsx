@@ -3,9 +3,12 @@ import { ListDepartureProvider } from "@/components/navigation/list-departure/li
 import { INDEXABLE, SITE_URL } from "@/lib/site-url";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { env } from "~/env";
 
+import common from "@repo/i18n/locales/en-US/common.json";
 import { inter } from "@repo/theme/fonts/inter";
 import { jetbrainsMono } from "@repo/theme/fonts/jetbrains-mono";
+import { ThemeHandover } from "@repo/ui/components/public-site/theme-handover";
 import { ThemeProvider } from "@repo/ui/components/theme";
 import { cn } from "@repo/ui/lib/utils";
 
@@ -81,6 +84,8 @@ export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html suppressHydrationWarning className={cn(inter.variable, jetbrainsMono.variable)}>
       <body className="h-full">
+        {/* Takes the choice that a link from the documentation brings. */}
+        <ThemeHandover from={[env.NEXT_PUBLIC_DOCS_URL]} />
         {/* The swap is instant rather than a cross-fade. `transition-colors` is
             on most primitives, so without this the class change animates the
             whole tree at the moment every chart is re-resolving its palette. */}
@@ -93,7 +98,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
           <PostHogProvider>
             <ListDepartureProvider>
               <BrowserPrincipalProvider>{children}</BrowserPrincipalProvider>
-              <CookieBanner />
+              <CookieBanner fallback={common.cookieBanner} />
             </ListDepartureProvider>
           </PostHogProvider>
         </ThemeProvider>
