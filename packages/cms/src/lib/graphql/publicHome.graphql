@@ -1,0 +1,95 @@
+# The 2027 home page. It has a query of its own because a link to an unpublished entry makes
+# Contentful report an error for the whole query, and that must not reach the page of today.
+
+fragment PublicFeatureFields on ComponentFeature {
+  __typename
+  sys {
+    id
+  }
+  title
+  subtitle
+  text {
+    json
+  }
+  image {
+    ...ImageFields
+  }
+  imageAlt
+  imageFocus
+  link {
+    ...ButtonFields
+  }
+  plot
+  caption
+  limits
+}
+
+fragment PublicHeroFields on PageHomeHero {
+  __typename
+  sys {
+    id
+  }
+  headline
+  intro
+  primaryButton {
+    ...ButtonFields
+  }
+  setupLink {
+    ...ButtonFields
+  }
+  openingText
+  openingPlaysByItself
+  openingPhoto {
+    ...ImageFields
+  }
+  openingPhotoAlt
+}
+
+fragment PublicHomeSectionsFields on PageHomeFeatures {
+  __typename
+  sys {
+    id
+  }
+  sectionsCollection(limit: 6) {
+    items {
+      ...PublicFeatureFields
+    }
+  }
+  featuredPlot {
+    ...PublicFeatureFields
+  }
+  assistantTeaser {
+    ...PublicFeatureFields
+  }
+  institute {
+    ...PublicFeatureFields
+  }
+}
+
+query publicHome($locale: String, $preview: Boolean) {
+  pageHomeHeroCollection(limit: 1, locale: $locale, preview: $preview) {
+    items {
+      ...PublicHeroFields
+    }
+  }
+  pageHomeFeaturesCollection(limit: 1, locale: $locale, preview: $preview) {
+    items {
+      ...PublicHomeSectionsFields
+    }
+  }
+  pageHomePartnersCollection(limit: 1, locale: $locale, preview: $preview) {
+    items {
+      ...PageHomePartnersFields
+    }
+  }
+  footerCollection(limit: 1, locale: $locale, preview: $preview) {
+    items {
+      ...FooterFields
+    }
+  }
+  landingMetadataCollection(limit: 1, locale: $locale, preview: $preview) {
+    items {
+      ...LandingMetadataFields
+    }
+  }
+}

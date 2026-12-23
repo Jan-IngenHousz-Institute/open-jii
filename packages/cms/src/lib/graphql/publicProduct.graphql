@@ -1,0 +1,106 @@
+# What the software looks like: the sections of the home page that show it, and the Product page.
+# Both have a query of their own, so the rest of the home page does not depend on them.
+
+fragment ProductFeatureFields on ComponentFeature {
+  ...PublicFeatureFields
+  anchor
+  imageDark {
+    ...ImageFields
+  }
+  imageNarrow {
+    ...ImageFields
+  }
+  imageNarrowDark {
+    ...ImageFields
+  }
+}
+
+fragment PublicHomeProductFields on PageHomeFeatures {
+  __typename
+  sys {
+    id
+  }
+  product {
+    ...ProductFeatureFields
+    partsCollection(limit: 1) {
+      items {
+        ...ProductFeatureFields
+      }
+    }
+  }
+  sectionsCollection(limit: 6) {
+    items {
+      ...ProductFeatureFields
+      partsCollection(limit: 1) {
+        items {
+          ...ProductFeatureFields
+        }
+      }
+    }
+  }
+  worksWith {
+    ...ProductFeatureFields
+    partsCollection(limit: 6) {
+      items {
+        ...ProductFeatureFields
+      }
+    }
+  }
+  featuredExperimentsCollection(limit: 3) {
+    items {
+      ...PublicFeatureFields
+    }
+  }
+  start {
+    ...ProductFeatureFields
+    partsCollection(limit: 4) {
+      items {
+        ...ProductFeatureFields
+      }
+    }
+  }
+  startQuestionsCollection(limit: 4) {
+    items {
+      ...FaqQuestionFields
+    }
+  }
+}
+
+fragment PublicProductFields on PageHomeFeatures {
+  __typename
+  sys {
+    id
+  }
+  productPage {
+    ...ProductFeatureFields
+    partsCollection(limit: 8) {
+      items {
+        ...ProductFeatureFields
+        partsCollection(limit: 6) {
+          items {
+            ...ProductFeatureFields
+          }
+        }
+      }
+    }
+  }
+  productSeo {
+    ...SeoFields
+  }
+}
+
+query publicHomeProduct($locale: String, $preview: Boolean) {
+  pageHomeFeaturesCollection(limit: 1, locale: $locale, preview: $preview) {
+    items {
+      ...PublicHomeProductFields
+    }
+  }
+}
+
+query publicProduct($locale: String, $preview: Boolean) {
+  pageHomeFeaturesCollection(limit: 1, locale: $locale, preview: $preview) {
+    items {
+      ...PublicProductFields
+    }
+  }
+}
