@@ -1,0 +1,26 @@
+# Local dev: an S3-compatible server on port 9005 that stands in for the image bucket, which is
+# what AWS_IMAGES_ENDPOINT points the backend at. S3Mock checks no credentials, so it listens on
+# this machine only.
+
+name: openjii-images
+
+services:
+  s3mock:
+    image: adobe/s3mock:5.2.3
+    ports:
+      - "127.0.0.1:${IMAGES_PORT:-9005}:9090"
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: local-openjii-images
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /s3mockroot
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
+    volumes:
+      - images_data:/s3mockroot
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:9090/local-openjii-images"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  images_data:
+    driver: local

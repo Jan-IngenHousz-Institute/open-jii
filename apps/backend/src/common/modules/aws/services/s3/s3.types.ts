@@ -4,6 +4,13 @@ export interface IotUploadUrl {
   expiresAt: Date;
 }
 
+export interface PutImageRequest {
+  key: string;
+  body: Uint8Array;
+  contentType: string;
+  cacheControl: string;
+}
+
 export interface SignedDownloadUrl {
   url: string;
   expiresAt: Date;

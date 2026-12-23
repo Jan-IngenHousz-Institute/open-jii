@@ -10,11 +10,16 @@ import { contract } from "@repo/api/contract";
 import { AppModule } from "./app.module";
 import { ErrorReporterService } from "./common/modules/analytics/services/errors/error-reporter.service";
 import { backendAuthModule, withStandardRetryAfter } from "./common/modules/auth/auth.module";
+import { ImageStoreModule } from "./common/modules/image-store/image-store.module";
 import { TestHarness } from "./test/test-harness";
 import { ListRecentlyOpenedUseCase } from "./visits/application/use-cases/list-recently-opened/list-recently-opened";
 
 it("imports the auth registration in AppModule", () => {
   expect(Reflect.getMetadata(MODULE_METADATA.IMPORTS, AppModule)).toContain(backendAuthModule);
+});
+
+it("loads the image store, so a missing image library stops the backend at start", () => {
+  expect(Reflect.getMetadata(MODULE_METADATA.IMPORTS, AppModule)).toContain(ImageStoreModule);
 });
 
 describe("Better Auth retry responses", () => {

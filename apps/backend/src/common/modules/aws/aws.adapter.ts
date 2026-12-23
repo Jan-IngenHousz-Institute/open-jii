@@ -14,11 +14,14 @@ import type { MetricsPort as NotificationMetricsPort } from "../../../notificati
 import { ErrorCodes } from "../../utils/error-codes";
 import type { Result } from "../../utils/fp-utils";
 import { success, failure, AppError } from "../../utils/fp-utils";
+import { AwsCloudFrontService } from "./services/cloudfront/cloudfront.service";
+import type { InvalidationRequest } from "./services/cloudfront/cloudfront.types";
 import { AwsCloudWatchService } from "./services/cloudwatch/cloudwatch.service";
 import type { MetricPoint } from "./services/cloudwatch/cloudwatch.types";
 import { CognitoService } from "./services/cognito/cognito.service";
 import type { IotCredentials } from "./services/cognito/cognito.types";
 import { AwsConfigService } from "./services/config/config.service";
+import type { ImagesConfig } from "./services/config/config.types";
 import { AwsIotService } from "./services/iot/iot.service";
 import type {
   CreateThingInput,
@@ -32,7 +35,7 @@ import type { InvokeLambdaResponse } from "./services/lambda/lambda.types";
 import { AwsLocationService } from "./services/location/location.service";
 import { AwsRdsService } from "./services/rds/rds.service";
 import { AwsS3Service } from "./services/s3/s3.service";
-import type { IotUploadUrl, SignedDownloadUrl } from "./services/s3/s3.types";
+import type { IotUploadUrl, PutImageRequest, SignedDownloadUrl } from "./services/s3/s3.types";
 
 @Injectable()
 export class AwsAdapter implements IotAwsPort, LambdaPort, HealthAwsPort, NotificationMetricsPort {
@@ -47,6 +50,7 @@ export class AwsAdapter implements IotAwsPort, LambdaPort, HealthAwsPort, Notifi
     private readonly awsIotService: AwsIotService,
     private readonly awsCloudWatchService: AwsCloudWatchService,
     private readonly awsRdsService: AwsRdsService,
+    private readonly awsCloudFrontService: AwsCloudFrontService,
   ) {}
 
   /**
@@ -166,6 +170,30 @@ export class AwsAdapter implements IotAwsPort, LambdaPort, HealthAwsPort, Notifi
 
   async readExportObject(key: string): Promise<Result<string | null>> {
     return this.awsS3Service.readExportObject(key);
+  }
+
+  getImagesConfig(): ImagesConfig {
+    return this.awsConfigService.imagesConfig;
+  }
+
+  putImage(request: PutImageRequest): Promise<Result<void>> {
+    return this.awsS3Service.putImage(request);
+  }
+
+  deleteImage(key: string): Promise<Result<void>> {
+    return this.awsS3Service.deleteImage(key);
+  }
+
+  listImages(prefix: string): Promise<Result<string[]>> {
+    return this.awsS3Service.listImages(prefix);
+  }
+
+  deleteImages(keys: string[]): Promise<Result<void>> {
+    return this.awsS3Service.deleteImages(keys);
+  }
+
+  invalidateDistribution(request: InvalidationRequest): Promise<Result<void>> {
+    return this.awsCloudFrontService.invalidate(request);
   }
 
   /**

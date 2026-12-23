@@ -60,10 +60,23 @@ export enum ErrorCodes {
   AWS_IOT_SEARCH_INDEX_FAILED = "AWS_IOT_SEARCH_INDEX_FAILED", // IoT fleet-index connectivity search failed
   AWS_S3_PRESIGN_FAILED = "AWS_S3_PRESIGN_FAILED", // S3 pre-signed URL generation failed
   AWS_S3_READ_FAILED = "AWS_S3_READ_FAILED", // S3 object could not be read
+  AWS_S3_WRITE_FAILED = "AWS_S3_WRITE_FAILED", // S3 object could not be written
+  AWS_S3_DELETE_FAILED = "AWS_S3_DELETE_FAILED", // S3 object could not be deleted
+  AWS_S3_LIST_FAILED = "AWS_S3_LIST_FAILED", // S3 objects could not be listed
+  AWS_CLOUDFRONT_INVALIDATE_FAILED = "AWS_CLOUDFRONT_INVALIDATE_FAILED", // CloudFront CreateInvalidation failed
   AWS_CLOUDWATCH_READ_FAILED = "AWS_CLOUDWATCH_READ_FAILED", // CloudWatch GetMetricData failed
   AWS_CLOUDWATCH_PUBLISH_FAILED = "AWS_CLOUDWATCH_PUBLISH_FAILED", // CloudWatch PutMetricData failed
   AWS_RDS_DESCRIBE_FAILED = "AWS_RDS_DESCRIBE_FAILED", // RDS DescribeDBClusters failed
   AWS_OPERATION_FAILED = "AWS_OPERATION_FAILED", // Other AWS operations failed
+
+  // ==================== Image Store ====================
+  // Location: src/common/modules/image-store/
+  IMAGE_TOO_LARGE = "IMAGE_TOO_LARGE", // The uploaded file is over the byte limit
+  IMAGE_NOT_SUPPORTED = "IMAGE_NOT_SUPPORTED", // The content is not a JPEG, PNG or WebP that decodes
+  IMAGE_DIMENSIONS_TOO_LARGE = "IMAGE_DIMENSIONS_TOO_LARGE", // A side is over the pixel limit
+  IMAGE_STORE_NOT_CONFIGURED = "IMAGE_STORE_NOT_CONFIGURED", // No image bucket is set on this environment
+  IMAGE_STORE_BUSY = "IMAGE_STORE_BUSY", // Too many images are waiting to be re-encoded
+  IMAGE_STORE_SELF_CHECK_FAILED = "IMAGE_STORE_SELF_CHECK_FAILED", // A step of the check at start failed
 
   // ==================== Email Operations ====================
   // Location: src/common/modules/email/

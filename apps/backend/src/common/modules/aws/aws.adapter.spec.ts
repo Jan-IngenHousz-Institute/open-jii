@@ -2,6 +2,7 @@ import { TestHarness } from "../../../test/test-harness";
 import { ErrorCodes } from "../../utils/error-codes";
 import { AppError, assertFailure, assertSuccess, failure, success } from "../../utils/fp-utils";
 import { AwsAdapter } from "./aws.adapter";
+import { AwsCloudFrontService } from "./services/cloudfront/cloudfront.service";
 import { CognitoService } from "./services/cognito/cognito.service";
 import { AwsConfigService } from "./services/config/config.service";
 import { AwsIotService } from "./services/iot/iot.service";
@@ -404,6 +405,52 @@ describe("AwsAdapter", () => {
 
       assertSuccess(result);
       expect(result.value).toBe("{}");
+    });
+  });
+
+  describe("images", () => {
+    it("delegates writing and deleting an image to AwsS3Service", async () => {
+      const put = vi.spyOn(awsS3Service, "putImage").mockResolvedValue(success(undefined));
+      const remove = vi.spyOn(awsS3Service, "deleteImage").mockResolvedValue(success(undefined));
+      const image = {
+        key: "avatars/a/1.webp",
+        body: Buffer.from("webp"),
+        contentType: "image/webp",
+        cacheControl: "public",
+      };
+
+      assertSuccess(await awsAdapter.putImage(image));
+      assertSuccess(await awsAdapter.deleteImage(image.key));
+
+      expect(put).toHaveBeenCalledWith(image);
+      expect(remove).toHaveBeenCalledWith(image.key);
+    });
+
+    it("delegates listing images and deleting many to AwsS3Service", async () => {
+      const keys = ["avatars/a/1.webp", "avatars/a/2.webp"];
+      const list = vi.spyOn(awsS3Service, "listImages").mockResolvedValue(success(keys));
+      const remove = vi.spyOn(awsS3Service, "deleteImages").mockResolvedValue(success(undefined));
+
+      expect(await awsAdapter.listImages("avatars/a/")).toEqual(success(keys));
+      assertSuccess(await awsAdapter.deleteImages(keys));
+
+      expect(list).toHaveBeenCalledWith("avatars/a/");
+      expect(remove).toHaveBeenCalledWith(keys);
+    });
+
+    it("delegates an invalidation to AwsCloudFrontService", async () => {
+      const invalidate = vi
+        .spyOn(testApp.module.get(AwsCloudFrontService), "invalidate")
+        .mockResolvedValue(success(undefined));
+      const request = { distributionId: "E123", paths: ["/avatars/a/1.webp"] };
+
+      assertSuccess(await awsAdapter.invalidateDistribution(request));
+
+      expect(invalidate).toHaveBeenCalledWith(request);
+    });
+
+    it("answers the image settings", () => {
+      expect(awsAdapter.getImagesConfig()).toBe(awsConfigService.imagesConfig);
     });
   });
 
