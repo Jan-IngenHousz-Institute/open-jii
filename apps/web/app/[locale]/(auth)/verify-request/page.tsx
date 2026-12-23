@@ -24,7 +24,7 @@ export default async function VerifyRequestPage(props: {
 
   return (
     <>
-      <PublicNavbar locale={locale} />
+      <PublicNavbar isAuthPage locale={locale} />
 
       <AuthBackground alt="Verify request background" />
 

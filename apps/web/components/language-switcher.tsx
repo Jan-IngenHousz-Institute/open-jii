@@ -23,9 +23,11 @@ const allLocales = [
 interface LanguageSwitcherProps {
   locale: string;
   variant?: "default" | "header";
+  /** What follows the `?`, for a page that needs it in the other language too. */
+  query?: string;
 }
 
-export function LanguageSwitcher({ locale, variant = "default" }: LanguageSwitcherProps) {
+export function LanguageSwitcher({ locale, variant = "default", query }: LanguageSwitcherProps) {
   const pathname = usePathname();
   const isMultiLanguageEnabled = useFeatureFlagEnabled(FEATURE_FLAGS.MULTI_LANGUAGE);
   // If feature flag is disabled, only show English
@@ -44,7 +46,7 @@ export function LanguageSwitcher({ locale, variant = "default" }: LanguageSwitch
     const pathWithoutLocale = pathname.replace(`/${locale}`, "") || "/";
 
     // Construct new path with new locale
-    return `/${newLocale}${pathWithoutLocale}`;
+    return `/${newLocale}${pathWithoutLocale}${query ? `?${query}` : ""}`;
   };
 
   const buttonClassName =

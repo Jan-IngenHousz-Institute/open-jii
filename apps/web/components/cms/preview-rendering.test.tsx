@@ -35,6 +35,8 @@ function faq(ids: string[]): PageFaqFieldsFragment {
     internalName: null,
     title: "Questions",
     intro: null,
+    openingPhoto: null,
+    openingPhotoAlt: null,
     questionsCollection: {
       items: ids.map((id) => ({
         __typename: "ComponentFaqQuestion",
@@ -91,7 +93,7 @@ describe("CMS preview rendering", () => {
   it("keeps button inspector IDs and localized links when footer collections change", () => {
     const view = (ids: string[]) => (
       <Preview>
-        <HomeFooter footerData={footer(ids)} locale="en-US" preview={false} />
+        <HomeFooter footerData={footer(ids)} livePages={[]} locale="en-US" preview={false} />
       </Preview>
     );
     const { rerender } = render(view(["first"]));
