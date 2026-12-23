@@ -95,6 +95,44 @@ async function animatedPng(first: Colour, second: Colour): Promise<Buffer> {
   ]);
 }
 
+function jpegSegment(code: number, ...data: number[]): Buffer {
+  return Buffer.from([0xff, code, 0, data.length + 2, ...data]);
+}
+
+/**
+ * A valid grey 64 px progressive JPEG with up to 2,647 scans: one for the blocks' averages, then
+ * one for each bit of each frequency of each colour. sharp has no setting for it.
+ */
+function jpegWithScans(count: number, { restarts = false } = {}): Buffer {
+  const zeros = (length: number) => Array<number>(length).fill(0);
+  const averages = Array.from({ length: 8 }, (_, row) =>
+    restarts && row < 7 ? [0, 0, 0, 0xff, 0xd0 + row] : [0, 0, 0],
+  ).flat();
+  const scans = [
+    Buffer.concat([jpegSegment(0xda, 3, 1, 0, 2, 0, 3, 0, 0, 0, 0), Buffer.from(averages)]),
+  ];
+  for (const colour of [1, 2, 3]) {
+    for (let frequency = 1; frequency < 64; frequency++) {
+      for (let bit = 13; bit >= 0; bit--) {
+        const bits = ((bit === 13 ? 0 : bit + 1) << 4) | bit;
+        const header = jpegSegment(0xda, 1, colour, 0, frequency, frequency, bits);
+        // One code: all 64 blocks are zero.
+        scans.push(Buffer.concat([header, Buffer.from([1])]));
+      }
+    }
+  }
+  return Buffer.concat([
+    Buffer.from([0xff, 0xd8]),
+    jpegSegment(0xdb, 0, ...Array<number>(64).fill(1)),
+    jpegSegment(0xc2, 8, 0, 64, 0, 64, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0),
+    jpegSegment(0xc4, 0x00, 1, ...zeros(15), 0),
+    jpegSegment(0xc4, 0x10, 1, ...zeros(15), 0x60),
+    ...(restarts ? [jpegSegment(0xdd, 0, 8)] : []),
+    ...scans.slice(0, count),
+    Buffer.from([0xff, 0xd9]),
+  ]);
+}
+
 async function pixelAt(image: Buffer, left: number, top: number): Promise<number[]> {
   const pixel = await sharp(image).extract({ left, top, width: 1, height: 1 }).raw().toBuffer();
   return [...pixel];
@@ -335,32 +373,97 @@ describe("ImageProcessingService", () => {
 
   describe("scans", () => {
     const LIMIT = 100;
+    const refused = { status: 400, code: "IMAGE_NOT_SUPPORTED" };
     const markers = (count: number) => Buffer.alloc(count * 2, Buffer.from([0xff, 0xda]));
+    /** Puts bytes right after the two that open a JPEG. */
+    const withStart = (jpeg: Buffer, ...start: Buffer[]) =>
+      Buffer.concat([jpeg.subarray(0, 2), ...start, jpeg.subarray(2)]);
 
-    const progressive = () => noise(300, 300).jpeg({ progressive: true }).toBuffer();
-    const scansIn = (jpeg: Buffer) => jpeg.toString("latin1").split("\xff\xda").length - 1;
+    async function expectRefusedUnread(jpeg: Buffer) {
+      const read = vi.spyOn(sharp.prototype, "metadata");
+      const warn = vi.spyOn(Logger.prototype, "warn");
+
+      expect(await refusalOf(jpeg)).toEqual(refused);
+      expect(read).not.toHaveBeenCalled();
+      expect(warn).not.toHaveBeenCalled();
+    }
 
     it("accepts a progressive JPEG", async () => {
-      const image = await progressive();
-      expect(scansIn(image)).toBeGreaterThan(1);
+      const image = await noise(300, 300).jpeg({ progressive: true }).toBuffer();
+      expect(image.toString("latin1").split("\xff\xda").length).toBeGreaterThan(2);
 
       await processed(image);
     });
 
-    // The library ignores what follows the end of a JPEG, so only the count can refuse these.
-    it("accepts a JPEG with the most scans allowed, and refuses one more unread", async () => {
-      const image = await progressive();
-      const atLimit = Buffer.concat([image, markers(LIMIT - scansIn(image))]);
-      await processed(atLimit);
-      const read = vi.spyOn(sharp.prototype, "metadata");
-      const warn = vi.spyOn(Logger.prototype, "warn");
+    it("accepts a JPEG with the most scans allowed", async () => {
+      await processed(jpegWithScans(LIMIT));
+    });
 
-      expect(await refusalOf(Buffer.concat([atLimit, markers(1)]))).toEqual({
-        status: 400,
-        code: "IMAGE_NOT_SUPPORTED",
-      });
-      expect(read).not.toHaveBeenCalled();
-      expect(warn).not.toHaveBeenCalled();
+    it.each([LIMIT + 1, 2647])("refuses a JPEG with %i scans unread", async (count) => {
+      await expectRefusedUnread(jpegWithScans(count));
+    });
+
+    it.each([
+      ["a comment", 0xfe],
+      ["an application segment", 0xe1],
+    ])("does not count scan markers inside %s", async (_, code) => {
+      const image = await solid(64, 64, GREEN).jpeg().toBuffer();
+
+      await processed(withStart(image, jpegSegment(code, ...markers(LIMIT + 1))));
+    });
+
+    it("does not count what follows the end of a JPEG", async () => {
+      const image = await noise(300, 300).jpeg().toBuffer();
+      expect(image.includes(Buffer.from([0xff, 0x00]))).toBe(true);
+
+      await processed(Buffer.concat([image, markers(LIMIT + 1)]));
+      await processed(Buffer.concat([jpegWithScans(1, { restarts: true }), markers(LIMIT + 1)]));
+    });
+
+    it("reads past the bytes that pad a marker", async () => {
+      const image = await solid(64, 64, GREEN).jpeg().toBuffer();
+      const comment = jpegSegment(0xfe, ...markers(LIMIT + 1));
+
+      await processed(withStart(image, Buffer.from([0xff, 0xff]), comment));
+    });
+
+    it.each([
+      ["a segment is too short to hold its length", [0xff, 0xfe, 0, 1]],
+      ["a marker is missing", [0]],
+      ["a segment runs past the end", [0xff, 0xfe, 0xff, 0xff]],
+    ])("still counts every scan where %s", async (_, start) => {
+      await expectRefusedUnread(withStart(jpegWithScans(LIMIT + 1), Buffer.from(start)));
+    });
+
+    it("does not trust the structure after a scan header with no length", async () => {
+      const image = await solid(64, 64, GREEN).jpeg().toBuffer();
+      const comment = jpegSegment(0xfe, ...markers(LIMIT + 1));
+
+      await expectRefusedUnread(withStart(image, Buffer.from([0xff, 0xda, 0, 0]), comment));
+    });
+
+    it.each([
+      ["a reserved marker", 0x05],
+      ["a restart marker", 0xd0],
+      ["a second start", 0xd8],
+    ])("does not let %s pass for a segment that hides the scans", async (_, code) => {
+      const image = jpegWithScans(LIMIT + 1);
+      const start = Buffer.from([0xff, code, 0, 0]);
+      // Read as a length, this reaches exactly to the end-of-image marker.
+      start.writeUInt16BE(image.length - 2, 2);
+
+      await expectRefusedUnread(withStart(image, start));
+    });
+
+    it("adds the scans before a break to those after it", async () => {
+      const image = jpegWithScans(LIMIT / 2 + 1);
+      const broken = Buffer.concat([
+        image.subarray(0, -2),
+        Buffer.from([0xff, 0xfe, 0, 1]),
+        markers(LIMIT / 2),
+      ]);
+
+      await expectRefusedUnread(broken);
     });
 
     it("does not count in a PNG or a WebP", async () => {
@@ -481,14 +584,13 @@ describe("ImageProcessingService", () => {
 
     it("are refused for what they are, however long the line is", async () => {
       const image = await solid(300, 300, GREEN).png().toBuffer();
-      const jpeg = await solid(300, 300, GREEN).jpeg().toBuffer();
       const finish = holdNextImage();
       const accepted = Array.from({ length: 11 }, () => service.process("avatar", image));
 
       const codes = [
         await refusalOf(Buffer.from("text")),
         await refusalOf(Buffer.alloc(UPLOADED_IMAGE_MAX_BYTES + 1)),
-        await refusalOf(Buffer.concat([jpeg, Buffer.alloc(202, Buffer.from([0xff, 0xda]))])),
+        await refusalOf(jpegWithScans(101)),
       ].map(({ code }) => code);
 
       expect(codes).toEqual(["IMAGE_NOT_SUPPORTED", "IMAGE_TOO_LARGE", "IMAGE_NOT_SUPPORTED"]);

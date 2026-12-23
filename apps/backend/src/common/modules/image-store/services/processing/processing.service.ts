@@ -30,14 +30,54 @@ const JPEG_SCAN_MARKER = Buffer.from([0xff, 0xda]);
 // Each waiting image holds its whole upload in memory.
 const MAX_WAITING_IMAGES = 10;
 
-function hasTooManyScans(jpeg: Buffer): boolean {
-  let scans = 0;
-  let at = jpeg.indexOf(JPEG_SCAN_MARKER);
-  while (at !== -1 && scans <= MAX_JPEG_SCANS) {
-    scans++;
-    at = jpeg.indexOf(JPEG_SCAN_MARKER, at + JPEG_SCAN_MARKER.length);
+function countScanMarkers(bytes: Buffer): number {
+  let count = 0;
+  let at = bytes.indexOf(JPEG_SCAN_MARKER);
+  while (at !== -1 && count <= MAX_JPEG_SCANS) {
+    count++;
+    at = bytes.indexOf(JPEG_SCAN_MARKER, at + JPEG_SCAN_MARKER.length);
   }
-  return scans > MAX_JPEG_SCANS;
+  return count;
+}
+
+/**
+ * Skips each segment by its length, because metadata can hold the bytes of a scan marker. Where the
+ * structure breaks, every such pair in the rest counts, so that a crafted file cannot hide scans.
+ */
+function hasTooManyScans(jpeg: Buffer): boolean {
+  const isRestart = (code: number) => code >= 0xd0 && code <= 0xd7;
+  let scans = 0;
+  let at = 2;
+
+  while (scans <= MAX_JPEG_SCANS) {
+    // A marker may be padded with any number of FF bytes.
+    while (jpeg[at] === 0xff && jpeg[at + 1] === 0xff) {
+      at++;
+    }
+    const code = jpeg[at] === 0xff ? jpeg[at + 1] : 0;
+    if (code === 0xd9) {
+      return false;
+    }
+
+    const length = at + 4 <= jpeg.length ? jpeg.readUInt16BE(at + 2) : 0;
+    const end = at + 2 + length;
+    const hasLength = code >= 0xc0 && code !== 0xd8 && !isRestart(code);
+    if (!hasLength || length < 2 || end > jpeg.length) {
+      return scans + countScanMarkers(jpeg.subarray(at)) > MAX_JPEG_SCANS;
+    }
+
+    at = end;
+    if (code === 0xda) {
+      scans++;
+      while (
+        at < jpeg.length &&
+        (jpeg[at] !== 0xff || jpeg[at + 1] === 0 || isRestart(jpeg[at + 1]))
+      ) {
+        at++;
+      }
+    }
+  }
+  return true;
 }
 
 @Injectable()

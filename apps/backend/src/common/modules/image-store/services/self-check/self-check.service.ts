@@ -53,13 +53,19 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
       [
         "store",
         async () => {
-          url = await this.storeTestImage(owner);
+          url = await this.storeTestImage(owner, "white");
         },
       ],
       ["load", () => this.expectImage(url)],
       ["delete", () => this.deleteTestImage(owner, url)],
       ["gone", () => this.waitUntilGone(url)],
-      ["sweep", () => this.sweep(owner)],
+      [
+        "sweep",
+        async () => {
+          url = await this.storeTestImage(owner, "black");
+          await this.sweep(owner, url);
+        },
+      ],
     ];
 
     for (const [step, perform] of steps) {
@@ -98,10 +104,8 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
     });
   }
 
-  private async storeTestImage(owner: TestOwner): Promise<string> {
-    const bytes = await sharp({
-      create: { width: 64, height: 64, channels: 3, background: "white" },
-    })
+  private async storeTestImage(owner: TestOwner, background: string): Promise<string> {
+    const bytes = await sharp({ create: { width: 64, height: 64, channels: 3, background } })
       .png()
       .toBuffer();
 
@@ -129,11 +133,16 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
     }
   }
 
-  private async sweep(owner: TestOwner): Promise<void> {
+  /** An image left by a failure here is removed by the bucket's own rule after a day. */
+  private async sweep(owner: TestOwner, url: string): Promise<void> {
     const removed = await this.imageStore.deleteAll(owner);
     if (removed.isFailure()) {
       throw removed.error;
     }
+    if (removed.value.deleted === 0) {
+      throw new Error("The store found nothing to delete in a folder that holds an image");
+    }
+    await this.waitUntilGone(url);
   }
 
   /** Without this, a broken address would leave one more image in the store at every start. */

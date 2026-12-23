@@ -11,6 +11,7 @@ import { ImageStoreSelfCheckService } from "./self-check.service";
 const HOST = "https://images.test.org";
 const PATH = `/avatars/self-check-0a1b2c3d/${"a".repeat(64)}.webp`;
 const ADDRESS = `${HOST}${PATH}`;
+const SECOND_PATH = PATH.replaceAll("a".repeat(64), "b".repeat(64));
 
 interface LogLine {
   msg: string;
@@ -20,10 +21,14 @@ interface LogLine {
 
 async function setup({ selfCheckEnabled = true, bucketName = "test-images" } = {}) {
   const calls: string[] = [];
+  let firstImage: Uint8Array | undefined;
   const adapter = {
-    store: vi.fn<ImageStoreAdapter["store"]>(() => {
+    // The same image gets the same address, as in the store itself.
+    store: vi.fn<ImageStoreAdapter["store"]>(({ bytes }) => {
       calls.push("store");
-      return Promise.resolve(success({ url: ADDRESS }));
+      firstImage ??= bytes;
+      const path = Buffer.from(firstImage).equals(bytes) ? PATH : SECOND_PATH;
+      return Promise.resolve(success({ url: `${HOST}${path}` }));
     }),
     delete: vi.fn<ImageStoreAdapter["delete"]>(() => {
       calls.push("delete");
@@ -31,7 +36,7 @@ async function setup({ selfCheckEnabled = true, bucketName = "test-images" } = {
     }),
     deleteAll: vi.fn<ImageStoreAdapter["deleteAll"]>(() => {
       calls.push("delete all");
-      return Promise.resolve(success({ deleted: 0 }));
+      return Promise.resolve(success({ deleted: 1 }));
     }),
   };
   const module = await Test.createTestingModule({
@@ -57,7 +62,15 @@ async function setup({ selfCheckEnabled = true, bucketName = "test-images" } = {
         calls.push(`get ${status}`);
         return [status, "body", { "content-type": contentType }];
       });
-  return { module, service, adapter, calls, answer };
+  /** Answers one request for the address of the image that the sweep stores. */
+  const answerSecond = (status: number) =>
+    nock(HOST)
+      .get(SECOND_PATH)
+      .reply(() => {
+        calls.push(`get second ${status}`);
+        return [status, "body"];
+      });
+  return { module, service, adapter, calls, answer, answerSecond };
 }
 
 describe("ImageStoreSelfCheckService", () => {
@@ -125,19 +138,31 @@ describe("ImageStoreSelfCheckService", () => {
     await vi.waitFor(() => expect(adapter.store).toHaveBeenCalledTimes(1));
   });
 
-  it("stores, loads, deletes, watches the address stop and clears its folder, in that order", async () => {
-    const { service, adapter, calls, answer } = await setup();
+  it("stores, loads, deletes, watches the address stop and sweeps a second image, in that order", async () => {
+    const { service, adapter, calls, answer, answerSecond } = await setup();
     answer(200);
     answer(403);
+    answerSecond(200);
+    answerSecond(403);
 
     await service.run();
 
-    expect(calls).toEqual(["store", "get 200", "delete", "get 403", "delete all"]);
+    expect(calls).toEqual([
+      "store",
+      "get 200",
+      "delete",
+      "get 403",
+      "store",
+      "delete all",
+      "get second 200",
+      "get second 403",
+    ]);
     expect(failed).toEqual([]);
     expect(stepsPassed()).toEqual(["store", "load", "delete", "gone", "sweep"]);
     expect(passed.at(-1)?.msg).toBe("Image store self-check passed");
     const [{ kind, ownerId }] = adapter.store.mock.calls[0];
     expect(kind).toBe("avatar");
+    expect(adapter.store.mock.calls[1][0]).toMatchObject({ kind, ownerId });
     expect(adapter.delete).toHaveBeenCalledWith({ kind, ownerId, url: ADDRESS });
     expect(adapter.deleteAll).toHaveBeenCalledWith({ kind, ownerId });
   });
@@ -234,8 +259,9 @@ describe("ImageStoreSelfCheckService", () => {
   });
 
   it("passes when the address stops on the third request", async () => {
-    const { service, calls, answer } = await setup();
+    const { service, calls, answer, answerSecond } = await setup();
     [200, 200, 200, 404].forEach((status) => answer(status));
+    answerSecond(404);
 
     await service.run();
 
@@ -246,18 +272,21 @@ describe("ImageStoreSelfCheckService", () => {
       "get 200",
       "get 200",
       "get 404",
+      "store",
       "delete all",
+      "get second 404",
     ]);
     expect(stepsPassed()).toEqual(["store", "load", "delete", "gone", "sweep"]);
   });
 
   it.each([500, 429, 302])("does not take a %i for a deleted image", async (status) => {
-    const { service, calls, answer } = await setup();
+    const { service, calls, answer, answerSecond } = await setup();
     [200, status, 404].forEach((next) => answer(next));
+    answerSecond(404);
 
     await service.run();
 
-    expect(calls).toEqual(["store", "get 200", "delete", `get ${status}`, "get 404", "delete all"]);
+    expect(calls.slice(0, 5)).toEqual(["store", "get 200", "delete", `get ${status}`, "get 404"]);
     expect(failed).toEqual([]);
   });
 
@@ -272,16 +301,52 @@ describe("ImageStoreSelfCheckService", () => {
     expectFailureAt("gone", expect.stringContaining("socket hang up"));
   });
 
-  it("stops at the sweep when the folder cannot be cleared", async () => {
-    const { service, adapter, answer } = await setup();
+  it.each([
+    [
+      "the folder cannot be cleared",
+      failure(AppError.internal("Image list failed: no")),
+      "Image list failed: no",
+    ],
+    ["nothing was deleted", success({ deleted: 0 }), "found nothing to delete"],
+  ])("stops at the sweep when %s", async (_, removed, reason) => {
+    const { service, adapter, answer, answerSecond } = await setup();
     answer(200);
     answer(403);
-    adapter.deleteAll.mockResolvedValue(failure(AppError.internal("Image list failed: no")));
+    answerSecond(403);
+    adapter.deleteAll.mockResolvedValue(removed);
 
     await service.run();
 
-    expectFailureAt("sweep", "Image list failed: no");
+    expectFailureAt("sweep", expect.stringContaining(reason));
     expect(stepsPassed()).toEqual(["store", "load", "delete", "gone"]);
+  });
+
+  it("stops at the sweep when the second image cannot be stored", async () => {
+    const { service, adapter, answer } = await setup();
+    answer(200);
+    answer(403);
+    adapter.store
+      .mockResolvedValueOnce(success({ url: ADDRESS }))
+      .mockResolvedValueOnce(failure(AppError.internal("Image write failed: no")));
+
+    await service.run();
+
+    expectFailureAt("sweep", "Image write failed: no");
+    expect(adapter.deleteAll).not.toHaveBeenCalled();
+  });
+
+  it("stops at the sweep when the second address keeps answering", async () => {
+    const { service, adapter, answer } = await setup();
+    answer(200);
+    answer(403);
+    nock(HOST).get(SECOND_PATH).times(500).reply(200, "body");
+    service.giveUpAfterMs = 30;
+
+    await service.run();
+
+    expectFailureAt("sweep", "Not gone after 30 ms: it still answers 200");
+    expect(failed[0]).toMatchObject({ url: `${HOST}${SECOND_PATH}` });
+    expect(adapter.delete).toHaveBeenCalledTimes(1);
   });
 
   it.each([200, 500])("gives up when the address keeps answering %i", async (status) => {
