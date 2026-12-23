@@ -1,3 +1,4 @@
+import { droughtPath } from "@/test/public-home-fixtures";
 import { fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { ORPCError } from "@orpc/client";
 import { useRouter } from "next/navigation";
@@ -307,6 +308,7 @@ describe("RegistrationForm", () => {
   it.each([
     ["http://localhost:3100/login/openjii", "http://localhost:3100/login/openjii"],
     ["https://example.com", "/platform"],
+    [`/en-US${droughtPath}`, `/en-US${droughtPath}`],
   ])("validates the registration return address %s", async (callbackUrl, expected) => {
     render(<RegistrationForm {...defaultProps} callbackUrl={callbackUrl} />);
     const user = userEvent.setup();

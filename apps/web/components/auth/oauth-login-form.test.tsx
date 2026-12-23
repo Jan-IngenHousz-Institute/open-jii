@@ -116,12 +116,21 @@ describe("OAuthLoginForm", () => {
   describe("layout variants", () => {
     const github = { id: "github", name: "GitHub" };
 
-    it("shows provider name for layoutCount 2", () => {
-      render(
-        <OAuthLoginForm locale="en-US" provider={github} callbackUrl="/platform" layoutCount={2} />,
-      );
-      expect(screen.getByText("Github")).toBeInTheDocument();
-    });
+    it.each([github, { id: "orcid", name: "ORCID" }])(
+      "spells $name as the provider does for layoutCount 2",
+      (provider) => {
+        render(
+          <OAuthLoginForm
+            locale="en-US"
+            provider={provider}
+            callbackUrl="/platform"
+            layoutCount={2}
+          />,
+        );
+        expect(screen.getByText(provider.name)).toBeInTheDocument();
+        expect(screen.getByText(`auth.continueWith ${provider.name}`)).toBeInTheDocument();
+      },
+    );
 
     it("renders button for layoutCount 3", () => {
       render(

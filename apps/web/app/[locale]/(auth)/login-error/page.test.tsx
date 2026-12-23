@@ -1,7 +1,9 @@
 import { render, screen } from "@/test/test-utils";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { auth } from "~/app/actions/auth";
+import { isPublicSiteLaunched } from "~/components/cms/public-home/load-public-home";
 
 import LoginErrorPage from "./page";
 
@@ -12,6 +14,14 @@ vi.mock("@/components/navigation/public-navbar", () => ({
 }));
 vi.mock("~/components/auth/auth-hero-section", () => ({
   AuthHeroSection: () => <section aria-label="auth hero" />,
+}));
+vi.mock("~/components/auth/public-auth-page", () => ({
+  PublicAuthPage: ({ children }: { children: ReactNode }) => (
+    <main aria-label="public look">{children}</main>
+  ),
+}));
+vi.mock("~/components/cms/public-home/load-public-home", () => ({
+  isPublicSiteLaunched: vi.fn(() => Promise.resolve(false)),
 }));
 vi.mock("~/components/auth/error-content", () => ({
   ErrorContent: ({ error }: { error?: string }) => (
@@ -53,5 +63,15 @@ describe("LoginErrorPage", () => {
   it("renders when error param is an empty string", async () => {
     await renderPage({ error: "" });
     expect(screen.getByRole("region", { name: /error content/i })).toBeInTheDocument();
+  });
+
+  it("shows the same content in the new look once the new site is launched", async () => {
+    vi.mocked(isPublicSiteLaunched).mockResolvedValueOnce(true);
+    await renderPage({ error: "AccessDenied" });
+    expect(screen.getByRole("main", { name: "public look" })).toContainElement(
+      screen.getByRole("region", { name: /error content/i }),
+    );
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /auth hero/i })).not.toBeInTheDocument();
   });
 });
