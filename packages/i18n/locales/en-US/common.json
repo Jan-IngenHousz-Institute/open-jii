@@ -1212,6 +1212,8 @@
       "SETTINGS_IMAGE_NOT_BUILT": "The credentials were issued, but no settings image was built, so the unit does not hold them.",
       "RELEASE_UNREADABLE": "The release could not be read, so nothing was written.",
       "RECORD_REFUSED": "The write could not be recorded, so nothing was written.",
+      "SETTINGS_IMAGE_NOT_ISSUED": "The platform did not issue this device's credentials and settings image, so nothing was written to the unit.",
+      "UNIT_NAMES_NO_FIRMWARE": "The unit names no firmware, so it cannot keep the release it runs and this device was skipped. Pick a release to write with its credentials.",
       "SERIAL_ALREADY_REGISTERED": "The unit with serial {{serialNumber}} is already registered in the organization you chose. Find it under Devices.",
       "DEVICE_NOT_MANAGED": "Only someone who manages a device can add it to a group.",
       "CALIBRATION_SUPERSEDED": "A later approval on this device replaced this calibration on {{supersededAt}}, so it can no longer be written.",

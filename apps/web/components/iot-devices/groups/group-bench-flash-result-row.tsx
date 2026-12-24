@@ -1,5 +1,6 @@
 "use client";
 
+import { FirmwareAmbyteReport } from "@/components/iot-devices/firmware/firmware-ambyte-report";
 import { FirmwareFlashFailure } from "@/components/iot-devices/firmware/firmware-flash-failure";
 import { StatusBadge } from "@/components/shared/status-badge";
 import type { StatusTone } from "@/components/shared/status-badge";
@@ -15,6 +16,8 @@ import { Button } from "@repo/ui/components/button";
 interface GroupBenchFlashResultRowProps {
   label: string;
   row: GroupFlashRow;
+  /** The record says the member's latest credentials write has not reached its unit. */
+  isNotOnUnit: boolean;
   onChooseAgain: () => void;
 }
 
@@ -37,10 +40,13 @@ const STAGE_KEY = {
 
 type FailedRow = Extract<GroupFlashRow, { kind: "failed" }>;
 
+type RunningRow = Extract<GroupFlashRow, { kind: "running" }>;
+
 /** One member's own outcome in a run, never the run's. */
 export function GroupBenchFlashResultRow({
   label,
   row,
+  isNotOnUnit,
   onChooseAgain,
 }: GroupBenchFlashResultRowProps) {
   const { t } = useTranslation("iot");
@@ -57,7 +63,13 @@ export function GroupBenchFlashResultRow({
     return describeReason(code, values, t, locale) ?? code;
   }
 
-  function renderFailure(failed: FailedRow) {
+  function stageText(running: RunningRow) {
+    return running.stage === "issuing"
+      ? t("iot.devices.firmware.flash.ambyte.issuing")
+      : t(`iot.devices.firmware.flash.stage.${STAGE_KEY[running.stage]}`);
+  }
+
+  function renderStopped(failed: FailedRow) {
     if (failed.step === undefined) {
       return (
         <p className="text-destructive text-sm">
@@ -78,6 +90,30 @@ export function GroupBenchFlashResultRow({
     );
   }
 
+  function renderFailure(failed: FailedRow) {
+    return (
+      <>
+        {renderStopped(failed)}
+        {isNotOnUnit && (
+          <p className="text-muted-foreground text-xs">
+            {t("iot.groups.bench.credentials.notOnUnitNext")}
+          </p>
+        )}
+      </>
+    );
+  }
+
+  function renderSucceeded(succeeded: Extract<GroupFlashRow, { kind: "succeeded" }>) {
+    return (
+      <>
+        <p className="text-muted-foreground text-xs">
+          {t("iot.groups.bench.flash.row.runs", { version: succeeded.version })}
+        </p>
+        {succeeded.unit !== undefined && <FirmwareAmbyteReport unit={succeeded.unit} />}
+      </>
+    );
+  }
+
   function renderDetail() {
     switch (row.kind) {
       case "waiting":
@@ -93,15 +129,11 @@ export function GroupBenchFlashResultRow({
         ) : (
           <p role="status" className="text-muted-foreground flex items-center gap-2 text-xs">
             <Loader2 className="size-3.5 animate-spin" aria-hidden />
-            {t(`iot.devices.firmware.flash.stage.${STAGE_KEY[row.stage]}`)}
+            {stageText(row)}
           </p>
         );
       case "succeeded":
-        return (
-          <p className="text-muted-foreground text-xs">
-            {t("iot.groups.bench.flash.row.runs", { version: row.version })}
-          </p>
-        );
+        return renderSucceeded(row);
       case "skipped":
         return (
           <p className="text-muted-foreground text-xs">

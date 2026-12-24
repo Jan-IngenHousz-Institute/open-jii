@@ -21,8 +21,10 @@ interface GroupBenchFlashReleaseSelectProps {
   family: BenchFlashFamily;
   /** The family's releases a bench can flash, newest first; undefined while they load. */
   releases: FirmwareRelease[] | undefined;
+  /** Null keeps the release each unit runs, rather than skipping the family's members. */
+  keepsRunning: boolean;
   isError: boolean;
-  /** The picked tag, or null when the family's members are to be skipped. */
+  /** The picked tag, or null for no release. */
   picked: string | null;
   disabled: boolean;
   onPick: (family: BenchFlashFamily, tag: string | null) => void;
@@ -35,6 +37,7 @@ const NONE = "none";
 export function GroupBenchFlashReleaseSelect({
   family,
   releases,
+  keepsRunning,
   isError,
   picked,
   disabled,
@@ -44,6 +47,10 @@ export function GroupBenchFlashReleaseSelect({
   const { t } = useTranslation("iot");
   const productName = getSensorFamilyLabel(family);
   const id = `group-bench-flash-release-${family}`;
+  const noneLabel = keepsRunning
+    ? t("iot.groups.bench.credentials.keepRunning")
+    : t("iot.groups.bench.flash.releaseNone");
+  const hasNoRelease = releases?.length === 0 && !keepsRunning;
 
   function handleChange(value: string) {
     onPick(family, value === NONE ? null : value);
@@ -81,7 +88,7 @@ export function GroupBenchFlashReleaseSelect({
     return <Skeleton className="h-9 w-full rounded-md" />;
   }
 
-  if (releases.length === 0) {
+  if (hasNoRelease) {
     return (
       <p className="text-muted-foreground text-sm">
         {t("iot.groups.bench.flash.releaseUnflashable", { productName })}
@@ -98,7 +105,7 @@ export function GroupBenchFlashReleaseSelect({
         </SelectTrigger>
         <SelectContent>
           {releases.map(renderOption)}
-          <SelectItem value={NONE}>{t("iot.groups.bench.flash.releaseNone")}</SelectItem>
+          <SelectItem value={NONE}>{noneLabel}</SelectItem>
         </SelectContent>
       </Select>
     </div>

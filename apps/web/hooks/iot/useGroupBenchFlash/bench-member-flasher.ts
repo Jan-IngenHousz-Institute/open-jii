@@ -1,16 +1,21 @@
+import { AmbyteUnitCheck } from "@/hooks/iot/useBenchFlash/ambyte-unit-check";
+import type { AmbyteClock } from "@/hooks/iot/useBenchFlash/ambyte-unit-check";
 import { BenchFlash } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type {
   BenchFlashRecord,
+  BenchFlashRelease,
   BenchFlashResult,
   BenchFlashStage,
+  KeptRelease,
 } from "@/hooks/iot/useBenchFlash/bench-flash";
+import { SerialAmbyteClock } from "@/hooks/iot/useBenchFlash/serial-ambyte-clock";
 import { SerialUnitRestart } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import { SERIAL_ACCESS, flashRecord, readRelease } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { SerialAccess } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
-import { AMBIT_MANIFEST_ASSET, FLASH_FAMILY_SPECS } from "@repo/iot";
+import { FLASH_FAMILY_SPECS } from "@repo/iot";
 import { EsptoolBootloader } from "@repo/iot/flash/web/esptool-bootloader";
 import type { SerialPort } from "@repo/iot/transport/web";
 
@@ -20,6 +25,7 @@ import type {
   MemberFlashReport,
   MemberFlashed,
   MemberFlasher,
+  MemberWrite,
   UnitReturn,
 } from "./group-bench-flash-run";
 
@@ -36,25 +42,40 @@ const MOCK_STAGES: readonly BenchFlashStage[] = [
 
 const MOCK_STAGE_MS = 600;
 
+const RELEASE_UNREADABLE: BenchFlashResult = {
+  outcome: "failed",
+  failure: { step: "download", code: "RELEASE_UNREADABLE", values: {} },
+};
+
 function endOf(result: BenchFlashResult, version: string): MemberFlashEnd {
   if (result.outcome === "succeeded") {
-    return { kind: "succeeded", version };
+    return result.unit === undefined
+      ? { kind: "succeeded", version }
+      : { kind: "succeeded", version, unit: result.unit };
   }
 
   const { step, code, values, deviceMessage } = result.failure;
   return { kind: "failed", reason: { code, values }, step, deviceMessage };
 }
 
+/** The clock an Ambyte's check sets, on whichever port the restarted unit answered on. */
+type ClockOn = (portOf: () => SerialPort | undefined) => AmbyteClock;
+
+const serialClock: ClockOn = (portOf) => new SerialAmbyteClock(portOf);
+
 /**
  * The Firmware tab's bench flash for one member of a group, on the port the group's connection
- * held. A mock unit walks the same stages and records nothing, so the tab can be tried without a
- * board.
+ * held, with a settings image when one was issued for it. A mock unit walks the same stages and
+ * records nothing, so the tab can be tried without a board.
  */
 export class BenchMemberFlasher implements MemberFlasher {
   private restart: SerialUnitRestart | null = null;
 
   /** `access` stands in for every family's serial access, for a bench without real ports. */
-  constructor(private readonly access?: SerialAccess) {}
+  constructor(
+    private readonly access?: SerialAccess,
+    private readonly clockOn: ClockOn = serialClock,
+  ) {}
 
   offer(port: SerialPort): void {
     this.restart?.offer(port);
@@ -62,14 +83,14 @@ export class BenchMemberFlasher implements MemberFlasher {
 
   flash(
     member: GroupFlashMember,
-    release: FirmwareRelease,
+    write: MemberWrite,
     report: MemberFlashReport,
   ): Promise<MemberFlashed> {
     switch (member.source.kind) {
       case "serial":
-        return this.flashPort(member, member.source.port, release, report);
+        return this.flashPort(member, member.source.port, write, report);
       case "mock":
-        return this.simulate(member.family, release, report);
+        return this.simulate(member.family, write.release, report);
       case "bluetooth":
         // No ROM bootloader answers over Bluetooth, so nothing is started.
         return Promise.resolve({
@@ -82,18 +103,22 @@ export class BenchMemberFlasher implements MemberFlasher {
   private async flashPort(
     member: GroupFlashMember,
     port: SerialPort,
-    release: FirmwareRelease,
+    write: MemberWrite,
     report: MemberFlashReport,
   ): Promise<MemberFlashed> {
     report.onStage("downloading");
 
     const access = this.accessFor(member.family);
-    const loaded = await readRelease(member.family, release).catch(() => undefined);
+    const settings = "settings" in write ? write.settings : undefined;
+    const loaded = await this.load(member, write.release);
     if (loaded === undefined) {
+      // No session runs to finish the issued image's row, so it is failed here.
+      await settings?.record.finish(RELEASE_UNREADABLE).catch(() => undefined);
+
       return {
         end: {
           kind: "failed",
-          reason: { code: "RELEASE_DOWNLOAD_FAILED", values: { file: AMBIT_MANIFEST_ASSET } },
+          reason: { code: "RELEASE_UNREADABLE", values: {} },
           step: "download",
         },
         unitReturn: Promise.resolve({ kind: "port", port }),
@@ -115,30 +140,52 @@ export class BenchMemberFlasher implements MemberFlasher {
     );
     this.restart = restart;
 
-    const record = flashRecord(member, release.version, loaded.manifest.version);
-    const tracked: BenchFlashRecord = {
-      start: async () => {
-        await record.start();
-        flow.isStarted = true;
-      },
-      finish: (result) => record.finish(result),
-    };
+    // The credentials row comes first, as on the Firmware tab; a release adds its flash row.
+    const { release } = write;
+    const flashRows =
+      "keeps" in release || "keeps" in loaded
+        ? []
+        : [flashRecord(member, release.version, loaded.manifest.version)];
+    const records = [...(settings === undefined ? [] : [settings.record]), ...flashRows];
+    // Started once every row is, as a refused start fails the rows before it.
+    const tracked = records.map((record, index): BenchFlashRecord => {
+      const isLast = index === records.length - 1;
+      return {
+        start: async () => {
+          await record.start();
+          if (isLast) {
+            flow.isStarted = true;
+          }
+        },
+        finish: (result) => record.finish(result),
+      };
+    });
 
     const spec = FLASH_FAMILY_SPECS[member.family];
+    const check =
+      settings === undefined
+        ? undefined
+        : new AmbyteUnitCheck(
+            settings.held.thingName,
+            this.clockOn(() => restart.answeredOn),
+          );
     const benchFlash = new BenchFlash({
       spec,
       deviceSerial: member.serialNumber,
       release: loaded,
+      settings: settings?.held.image,
       bootloader: new EsptoolBootloader(port, spec),
-      records: [tracked],
+      records: tracked,
       restart,
+      check,
       onStage,
       onProgress: () => undefined,
     });
 
+    const version = "keeps" in loaded ? loaded.keeps : loaded.manifest.version;
     let end: MemberFlashEnd;
     try {
-      end = endOf(await benchFlash.run(), loaded.manifest.version);
+      end = endOf(await benchFlash.run(), version);
     } catch {
       // The record refused the start, or could not take the result.
       end = {
@@ -155,6 +202,16 @@ export class BenchMemberFlasher implements MemberFlasher {
 
     const isUntouched = !flow.isStarted || (end.kind === "failed" && end.step === "download");
     return { end, unitReturn: this.unitReturn(access, port, restart, end, isUntouched) };
+  }
+
+  private async load(
+    member: GroupFlashMember,
+    release: FirmwareRelease | KeptRelease,
+  ): Promise<BenchFlashRelease | KeptRelease | undefined> {
+    if ("keeps" in release) {
+      return release;
+    }
+    return readRelease(member.family, release).catch(() => undefined);
   }
 
   private accessFor(family: BenchFlashFamily): SerialAccess {
@@ -188,7 +245,7 @@ export class BenchMemberFlasher implements MemberFlasher {
 
   private async simulate(
     family: BenchFlashFamily,
-    release: FirmwareRelease,
+    release: FirmwareRelease | KeptRelease,
     report: MemberFlashReport,
   ): Promise<MemberFlashed> {
     for (const stage of MOCK_STAGES) {
@@ -197,7 +254,7 @@ export class BenchMemberFlasher implements MemberFlasher {
     }
 
     return {
-      end: { kind: "succeeded", version: release.version },
+      end: { kind: "succeeded", version: "keeps" in release ? release.keeps : release.version },
       unitReturn: Promise.resolve({ kind: "source" }),
     };
   }

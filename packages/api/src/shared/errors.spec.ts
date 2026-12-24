@@ -132,6 +132,11 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.RELEASE_UNREADABLE).toBe(zNoDetails);
     expect(REASON_CODES.RECORD_REFUSED).toBe(zNoDetails);
   });
+
+  it("lists the group credentials codes with their values schemas", () => {
+    expect(REASON_CODES.SETTINGS_IMAGE_NOT_ISSUED).toBe(zNoDetails);
+    expect(REASON_CODES.UNIT_NAMES_NO_FIRMWARE).toBe(zNoDetails);
+  });
 });
 
 describe("zReasonCode", () => {

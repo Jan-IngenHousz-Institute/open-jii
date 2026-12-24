@@ -16,27 +16,25 @@ import { useQueries } from "@tanstack/react-query";
 import { Loader2, Square, Zap } from "lucide-react";
 import { useState } from "react";
 
-import type { FlashAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import { useTranslation } from "@repo/i18n";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@repo/ui/components/card";
-import { ToggleGroup, ToggleGroupItem } from "@repo/ui/components/toggle-group";
 
+import { GroupBenchActionCard } from "./group-bench-action-card";
+import type { GroupBenchAction } from "./group-bench-action-card";
 import { flashEligibility } from "./group-bench-flash-eligibility";
 import type { FlashEligibility } from "./group-bench-flash-eligibility";
 import { GroupBenchFlashMemberRow } from "./group-bench-flash-member-row";
 import { GroupBenchFlashReleaseSelect } from "./group-bench-flash-release-select";
-import { GroupBenchFlashResults } from "./group-bench-flash-results";
+import { GroupBenchResultsCard } from "./group-bench-results-card";
 
 interface GroupBenchFlashProps {
   members: IotDeviceGroupMember[];
@@ -45,6 +43,7 @@ interface GroupBenchFlashProps {
   bench: BenchHandOver;
   /** Held by the tab, so its own buttons can wait while a run holds ports. */
   flash: GroupBenchFlashControls;
+  onActionChange: (action: GroupBenchAction) => void;
 }
 
 function eligibleFamily(eligibility: FlashEligibility | undefined): BenchFlashFamily | undefined {
@@ -59,7 +58,13 @@ function isDefined<T>(value: T | undefined): value is T {
  * The Bench tab's action area: Flash over the members on this computer, with one release per
  * family, each member's reason when Flash does not reach it, and each member's own outcome.
  */
-export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBenchFlashProps) {
+export function GroupBenchFlash({
+  members,
+  unitByMember,
+  bench,
+  flash,
+  onActionChange,
+}: GroupBenchFlashProps) {
   const { t } = useTranslation("iot");
   // Only the families the operator changed; the rest keep the newest stable release.
   const [picks, setPicks] = useState<ReadonlyMap<BenchFlashFamily, string | null>>(new Map());
@@ -95,20 +100,6 @@ export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBe
   );
   // A start now would skip a family whose releases have not arrived as if none was picked.
   const isReadingReleases = releaseReads.some((read) => read.isPending);
-
-  const latestReads = useQueries({
-    queries: members.map((member) =>
-      orpc.iot.listDeviceActions.queryOptions({
-        input: { deviceId: member.deviceId, kind: "flash", page: 1 },
-      }),
-    ),
-  });
-  const latestByMember = new Map(
-    members.flatMap((member, index): [string, FlashAction][] => {
-      const latest = latestReads.at(index)?.data?.items.at(0);
-      return latest?.kind === "flash" ? [[member.deviceId, latest]] : [];
-    }),
-  );
 
   const labels = new Map(members.map((member) => [member.deviceId, resolveDeviceLabel(member, t)]));
 
@@ -159,7 +150,7 @@ export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBe
   }
 
   function handleStart() {
-    void flash.start(runMembers, bench);
+    void flash.start(runMembers, bench, { kind: "flash" });
   }
 
   function handleChooseAgain() {
@@ -176,6 +167,7 @@ export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBe
         key={family}
         family={family}
         releases={flashableByFamily.get(family)}
+        keepsRunning={false}
         isError={readByFamily.get(family)?.isError ?? false}
         picked={pickedRelease(family)?.version ?? null}
         disabled={isRunning}
@@ -224,25 +216,7 @@ export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBe
   return (
     <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
       <div className="space-y-6">
-        <Card className="shadow-none">
-          <CardHeader>
-            <CardTitle className="text-base">{t("iot.groups.bench.flash.actionTitle")}</CardTitle>
-            <CardDescription>{t("iot.groups.bench.flash.actionDescription")}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <ToggleGroup
-              type="single"
-              size="sm"
-              value="flash"
-              className="bg-muted w-fit rounded-md p-0.5"
-            >
-              <ToggleGroupItem value="flash">
-                {t("iot.groups.bench.flash.actionFlash")}
-              </ToggleGroupItem>
-            </ToggleGroup>
-            <p className="text-muted-foreground text-xs">{t("iot.groups.bench.flash.flashHint")}</p>
-          </CardContent>
-        </Card>
+        <GroupBenchActionCard action="flash" disabled={isRunning} onActionChange={onActionChange} />
 
         <Card className="shadow-none">
           <CardHeader>
@@ -283,27 +257,14 @@ export function GroupBenchFlash({ members, unitByMember, bench, flash }: GroupBe
         </Card>
       </div>
 
-      <div className="lg:sticky lg:top-20 lg:self-start">
-        <Card className="shadow-none">
-          <CardHeader>
-            <CardTitle className="text-base">{t("iot.groups.bench.flash.resultsTitle")}</CardTitle>
-            {isRunning && (
-              <CardAction>
-                <Badge variant="outline">{t("iot.groups.bench.flash.row.running")}</Badge>
-              </CardAction>
-            )}
-          </CardHeader>
-          <CardContent>
-            <GroupBenchFlashResults
-              members={members}
-              rows={flash.rows}
-              latestByMember={latestByMember}
-              labelByDeviceId={labels}
-              onChooseAgain={handleChooseAgain}
-            />
-          </CardContent>
-        </Card>
-      </div>
+      <GroupBenchResultsCard
+        members={members}
+        rows={flash.rows}
+        runAction={flash.runAction}
+        isRunning={isRunning}
+        labelByDeviceId={labels}
+        onChooseAgain={handleChooseAgain}
+      />
     </div>
   );
 }

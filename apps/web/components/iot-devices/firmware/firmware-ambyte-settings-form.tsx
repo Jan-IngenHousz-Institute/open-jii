@@ -1,38 +1,17 @@
 "use client";
 
-import { orpc } from "@/lib/orpc";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
 import { Loader2, Zap } from "lucide-react";
 import { useMemo } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
-import type { FieldArrayWithId } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { listQueries } from "~/hooks/resource-list-queries";
 
-import type { Experiment } from "@repo/api/domains/experiment/experiment.schema";
 import { zWifiNetwork } from "@repo/api/domains/iot/iot.schema";
-import { listItems } from "@repo/api/shared/listing";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
-import { Checkbox } from "@repo/ui/components/checkbox";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@repo/ui/components/form";
-import { Input } from "@repo/ui/components/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@repo/ui/components/select";
+import { Form } from "@repo/ui/components/form";
+
+import { FirmwareAmbyteSettingsFields } from "./firmware-ambyte-settings-fields";
 
 type Translate = ReturnType<typeof useTranslation>["t"];
 
@@ -40,7 +19,7 @@ type Translate = ReturnType<typeof useTranslation>["t"];
 const AMBYTE_NETWORK_CAPACITY = 1;
 
 // The contract's network rules, with sentences the form can show.
-function ambyteSettingsFormSchema(t: Translate) {
+export function ambyteSettingsFormSchema(t: Translate) {
   return z.object({
     experimentId: z.string().min(1, t("iot.devices.firmware.flash.ambyte.experimentRequired")),
     networks: z
@@ -71,6 +50,16 @@ function ambyteSettingsFormSchema(t: Translate) {
 
 export type AmbyteSettingsValues = z.infer<ReturnType<typeof ambyteSettingsFormSchema>>;
 
+/** Empty fields, with the browser's time zone, which a person still has to confirm. */
+export function ambyteSettingsDefaults(): AmbyteSettingsValues {
+  return {
+    experimentId: "",
+    networks: [{ ssid: "", password: "" }],
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timezoneConfirmed: false,
+  };
+}
+
 /** A release written with the settings image, or the settings image alone over the running one. */
 export type AmbyteWriteMode = "release" | "settings";
 
@@ -97,19 +86,9 @@ export function FirmwareAmbyteSettingsForm({
   const formSchema = useMemo(() => ambyteSettingsFormSchema(t), [t]);
   const form = useForm<AmbyteSettingsValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      experimentId: "",
-      networks: [{ ssid: "", password: "" }],
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      timezoneConfirmed: false,
-    },
+    defaultValues: ambyteSettingsDefaults(),
   });
-  const { fields } = useFieldArray({ control: form.control, name: "networks" });
-  const experimentsRead = useQuery(
-    listQueries(orpc).experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
-  );
 
-  const experiments = listItems(experimentsRead.data);
   const canFlashRelease = releaseVersion !== null && !isIssuing;
   const canWriteSettingsOnly = runningVersion !== null && !isIssuing;
 
@@ -129,130 +108,10 @@ export function FirmwareAmbyteSettingsForm({
     void writeSettingsOnly();
   }
 
-  function renderExperiment(experiment: Experiment) {
-    return (
-      <SelectItem key={experiment.id} value={experiment.id}>
-        {experiment.name}
-      </SelectItem>
-    );
-  }
-
-  function renderNetwork(
-    network: FieldArrayWithId<AmbyteSettingsValues, "networks">,
-    index: number,
-  ) {
-    return (
-      <div key={network.id} className="grid gap-3 sm:grid-cols-2">
-        <FormField
-          control={form.control}
-          name={`networks.${index}.ssid`}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t("iot.devices.firmware.flash.ambyte.ssid")}</FormLabel>
-              <FormControl>
-                <Input {...field} autoComplete="off" />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name={`networks.${index}.password`}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t("iot.devices.firmware.flash.ambyte.password")}</FormLabel>
-              <FormControl>
-                <Input {...field} type="password" autoComplete="off" />
-              </FormControl>
-              <FormDescription>
-                {t("iot.devices.firmware.flash.ambyte.passwordHint")}
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-      </div>
-    );
-  }
-
   return (
     <Form {...form}>
       <form className="space-y-4" onSubmit={writeWithRelease}>
-        <FormField
-          control={form.control}
-          name="experimentId"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t("iot.devices.firmware.flash.ambyte.experiment")}</FormLabel>
-              <Select value={field.value} onValueChange={field.onChange}>
-                <FormControl>
-                  <SelectTrigger aria-label={t("iot.devices.firmware.flash.ambyte.experiment")}>
-                    <SelectValue
-                      placeholder={t("iot.devices.firmware.flash.ambyte.experimentPlaceholder")}
-                    />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>{experiments.map(renderExperiment)}</SelectContent>
-              </Select>
-              {experimentsRead.isError && (
-                <p className="text-destructive text-sm">
-                  {t("iot.devices.firmware.flash.ambyte.experimentsLoadError")}
-                </p>
-              )}
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">
-            {t("iot.devices.firmware.flash.ambyte.network")}
-          </legend>
-          <p className="text-muted-foreground text-xs">
-            {t("iot.devices.firmware.flash.ambyte.networkHint")}
-          </p>
-          {fields.map(renderNetwork)}
-        </fieldset>
-
-        <FormField
-          control={form.control}
-          name="timezone"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t("iot.devices.firmware.flash.ambyte.timezone")}</FormLabel>
-              <FormControl>
-                <Input {...field} />
-              </FormControl>
-              <FormDescription>
-                {t("iot.devices.firmware.flash.ambyte.timezoneHint")}
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="timezoneConfirmed"
-          render={({ field }) => (
-            <FormItem>
-              <div className="flex items-center gap-2">
-                <FormControl>
-                  <Checkbox
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    onBlur={field.onBlur}
-                    ref={field.ref}
-                  />
-                </FormControl>
-                <FormLabel className="font-normal">
-                  {t("iot.devices.firmware.flash.ambyte.timezoneConfirm")}
-                </FormLabel>
-              </div>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        <FirmwareAmbyteSettingsFields form={form} />
 
         <p className="text-muted-foreground text-xs">{settingsOnlyHint}</p>
 

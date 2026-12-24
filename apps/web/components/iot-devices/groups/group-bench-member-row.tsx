@@ -19,6 +19,7 @@ interface GroupBenchMemberRowProps {
 export function GroupBenchMemberRow({ member, unit }: GroupBenchMemberRowProps) {
   const { t } = useTranslation("iot");
   const isOnComputer = unit !== undefined;
+  const isNotOnUnit = member.credentialsNotOnUnit;
 
   return (
     <li>
@@ -40,6 +41,11 @@ export function GroupBenchMemberRow({ member, unit }: GroupBenchMemberRowProps) 
           </Badge>
         }
       />
+      {isNotOnUnit && (
+        <p className="text-status-stale-foreground px-3 pb-2.5 text-xs">
+          {t("iot.devices.credentials.notOnUnit")}
+        </p>
+      )}
     </li>
   );
 }

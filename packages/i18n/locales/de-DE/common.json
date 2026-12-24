@@ -1212,6 +1212,8 @@
       "SETTINGS_IMAGE_NOT_BUILT": "Die Zugangsdaten wurden ausgestellt, aber es wurde kein Einstellungsabbild erstellt, daher hat das Gerät sie nicht.",
       "RELEASE_UNREADABLE": "Das Release konnte nicht gelesen werden, daher wurde nichts geschrieben.",
       "RECORD_REFUSED": "Der Schreibvorgang konnte nicht erfasst werden, daher wurde nichts geschrieben.",
+      "SETTINGS_IMAGE_NOT_ISSUED": "Die Plattform hat die Zugangsdaten und das Einstellungsabbild dieses Geräts nicht ausgestellt, daher wurde nichts auf das Gerät geschrieben.",
+      "UNIT_NAMES_NO_FIRMWARE": "Das Gerät nennt keine Firmware, daher kann es das laufende Release nicht behalten und wurde übersprungen. Wählen Sie ein Release, das mit den Zugangsdaten geschrieben wird.",
       "SERIAL_ALREADY_REGISTERED": "Das Gerät mit der Seriennummer {{serialNumber}} ist in der gewählten Organisation bereits registriert. Sie finden es unter Geräte.",
       "DEVICE_NOT_MANAGED": "Nur wer ein Gerät verwaltet, kann es einer Gruppe hinzufügen.",
       "CALIBRATION_SUPERSEDED": "Eine spätere Freigabe auf diesem Gerät hat diese Kalibrierung am {{supersededAt}} ersetzt, daher kann sie nicht mehr geschrieben werden.",

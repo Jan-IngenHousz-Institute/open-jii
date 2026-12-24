@@ -1,17 +1,25 @@
+import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import { SERIAL_ACCESS } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { SerialAccess, UnitReply } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import { stubBlobReading } from "@/test/blob-reading";
 import { createFirmwareRelease, createFlashAction } from "@/test/factories";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
+import { zipSync } from "fflate";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import type { BootloaderUnit, FlashPlan } from "@repo/iot";
+import type { AmbyteIdentity, BootloaderUnit, FlashPlan } from "@repo/iot";
 import { Md5 } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import { BenchMemberFlasher } from "./bench-member-flasher";
-import type { GroupFlashMember, MemberFlashReport, MemberFlashed } from "./group-bench-flash-run";
+import type {
+  GroupFlashMember,
+  MemberFlashReport,
+  MemberFlashed,
+  MemberWrite,
+} from "./group-bench-flash-run";
 
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 const FLASH_ID = "22222222-2222-4222-8222-222222222222";
@@ -19,17 +27,24 @@ const SERIAL = "94A9901C2B3D";
 
 const unit = vi.hoisted(() => {
   const state: {
+    chip: string;
     mac: string;
     version?: string;
+    /** The thing name an Ambyte's `identity` names, absent for an Ambit. */
+    thingName?: string;
     memory: Map<number, Uint8Array>;
     unplugsAtWrite: boolean;
     writes: number;
+    /** The offsets of each write, in hex. */
+    plans: string[];
   } = {
+    chip: "ESP32-C3",
     mac: "94:a9:90:1c:2b:3d",
     version: "1.3.0",
     memory: new Map(),
     unplugsAtWrite: false,
     writes: 0,
+    plans: [],
   };
   return state;
 });
@@ -38,7 +53,7 @@ const unit = vi.hoisted(() => {
 vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
   EsptoolBootloader: class {
     connect(): Promise<BootloaderUnit> {
-      return Promise.resolve({ chip: "ESP32-C3", mac: unit.mac });
+      return Promise.resolve({ chip: unit.chip, mac: unit.mac });
     }
     regionMd5(offset: number, size: number) {
       const region = new Uint8Array(size).fill(0xff);
@@ -53,7 +68,9 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
       for (const image of plan.images) {
         unit.memory.set(image.offset, image.data);
       }
-      unit.version = "1.4.0";
+      unit.plans.push(plan.images.map((image) => image.offset.toString(16)).join(","));
+      const isRelease = plan.images.some((image) => image.offset === 0);
+      unit.version = isRelease ? "1.4.0" : unit.version;
       return Promise.resolve();
     }
     leave() {
@@ -136,6 +153,22 @@ function fakePort(): SerialPort {
   };
 }
 
+/** What a restarted Ambyte names in its `identity`, when it names a thing. */
+function identity(): AmbyteIdentity | undefined {
+  if (unit.thingName === undefined) {
+    return undefined;
+  }
+
+  return {
+    mac: unit.mac,
+    thingName: unit.thingName,
+    firmware: unit.version ?? null,
+    contract: 1,
+    schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
+    capabilities: ["identity", "rtc"],
+  };
+}
+
 /**
  * The bench's serial ports: which ones answer, on a clock that moves only when the flasher waits.
  * Each wait also waits for `held`, when given.
@@ -145,7 +178,7 @@ function fakeAccess(answers: (port: SerialPort) => boolean, held?: Promise<void>
 
   return {
     read: (port) => {
-      const reply: UnitReply = { version: unit.version, printed: "" };
+      const reply: UnitReply = { version: unit.version, printed: "", identity: identity() };
       return Promise.resolve(answers(port) ? reply : undefined);
     },
     grantedPorts: () => Promise.resolve([]),
@@ -199,6 +232,9 @@ afterAll(() => {
 });
 
 beforeEach(() => {
+  unit.chip = "ESP32-C3";
+  unit.thingName = undefined;
+  unit.plans = [];
   unit.mac = "94:a9:90:1c:2b:3d";
   unit.version = "1.3.0";
   unit.unplugsAtWrite = false;
@@ -211,6 +247,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("BenchMemberFlasher", () => {
@@ -221,7 +258,7 @@ describe("BenchMemberFlasher", () => {
     const { report, stages } = reporter();
 
     const flashed = await settled(
-      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, report),
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), { release: V140 }, report),
     );
 
     expect(flashed).toEqual({
@@ -249,7 +286,11 @@ describe("BenchMemberFlasher", () => {
     const port = fakePort();
 
     const flashed = await settled(
-      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, reporter().report),
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(
+        target(port),
+        { release: V140 },
+        reporter().report,
+      ),
     );
 
     expect(flashed.end).toMatchObject({
@@ -276,7 +317,7 @@ describe("BenchMemberFlasher", () => {
 
     const flashed = await new BenchMemberFlasher(fakeAccess(() => false, held)).flash(
       target(fakePort()),
-      V140,
+      { release: V140 },
       reporter().report,
     );
     let isSearched = false;
@@ -301,7 +342,7 @@ describe("BenchMemberFlasher", () => {
     const flashed = await settled(
       new BenchMemberFlasher(fakeAccess(() => false)).flash(
         target(fakePort()),
-        V140,
+        { release: V140 },
         reporter().report,
       ),
     );
@@ -332,7 +373,7 @@ describe("BenchMemberFlasher", () => {
       }
     };
 
-    const flashed = await settled(flasher.flash(target(fakePort()), V140, report));
+    const flashed = await settled(flasher.flash(target(fakePort()), { release: V140 }, report));
 
     expect(needsPerson).toContain(true);
     expect(flashed).toEqual({
@@ -349,13 +390,17 @@ describe("BenchMemberFlasher", () => {
     const port = fakePort();
 
     const flashed = await settled(
-      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, reporter().report),
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(
+        target(port),
+        { release: V140 },
+        reporter().report,
+      ),
     );
 
     expect(flashed).toEqual({
       end: {
         kind: "failed",
-        reason: { code: "RELEASE_DOWNLOAD_FAILED", values: { file: "manifest.json" } },
+        reason: { code: "RELEASE_UNREADABLE", values: {} },
         step: "download",
       },
       unitReturn: { kind: "port", port },
@@ -369,7 +414,11 @@ describe("BenchMemberFlasher", () => {
     const port = fakePort();
 
     const flashed = await settled(
-      new BenchMemberFlasher(fakeAccess(() => true)).flash(target(port), V140, reporter().report),
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(
+        target(port),
+        { release: V140 },
+        reporter().report,
+      ),
     );
 
     expect(flashed).toEqual({
@@ -387,7 +436,7 @@ describe("BenchMemberFlasher", () => {
     const flashed = await settled(
       new BenchMemberFlasher(fakeAccess(() => true)).flash(
         { ...target(fakePort()), source: { kind: "mock", index: 1, family: "ambit" } },
-        V140,
+        { release: V140 },
         report,
       ),
     );
@@ -398,6 +447,209 @@ describe("BenchMemberFlasher", () => {
     });
     expect(stages).toEqual(["downloading", "connecting", "writing", "verifying", "restarting"]);
     expect(assets.called).toBe(false);
+    expect(record.start.called).toBe(false);
+  });
+});
+
+const AMBYTE_V140 = createFirmwareRelease({
+  version: "v1.4.0",
+  assets: [
+    {
+      name: "ambyte-iot-v1.4.0.zip",
+      sizeBytes: 1024,
+      downloadUrl: "https://example.org/ambyte-iot-v1.4.0.zip",
+    },
+  ],
+});
+
+/** The firmware's own bundle layout, its partition table the one the unit already has. */
+function serveAmbyteRelease() {
+  const files: Record<string, [string, Uint8Array]> = {
+    "0x0": ["bootloader/bootloader.bin", new Uint8Array([0xe9, 0x03, 0x02, 0x1f])],
+    "0x8000": ["partition_table/partition-table.bin", PARTITION_TABLE],
+    "0xf000": ["ota_data_initial.bin", new Uint8Array([0xff, 0xff, 0xff, 0xff])],
+    "0x20000": ["ambyte-iot.bin", new Uint8Array([0xe9, 0x07, 0x02, 0x30])],
+  };
+  const flasherArgs = Object.fromEntries(
+    Object.entries(files).map(([offset, [file]]) => [offset, file]),
+  );
+  const bundle = zipSync({
+    "flasher_args.json": new TextEncoder().encode(JSON.stringify({ flash_files: flasherArgs })),
+    ...Object.fromEntries(Object.values(files)),
+  });
+
+  return server.mount(contract.iot.downloadIotFirmwareAsset, {
+    headers: {
+      "content-type": "application/octet-stream",
+      "content-disposition": 'attachment; filename="asset"',
+    },
+    body: () => octetStream(bundle),
+  });
+}
+
+const SETTINGS_IMAGE = new Uint8Array([0x4e, 0x56, 0x53]);
+
+/** An issued settings image for the bench Ambyte, with its credentials row as call records. */
+function issuedSettings(): SettingsWrite & { calls: string[] } {
+  const calls: string[] = [];
+  return {
+    held: {
+      thingName: "ambyte_bench_1",
+      issuedWriteId: "55555555-5555-4555-8555-555555555555",
+      networkCount: 1,
+      image: { name: "settings", offset: 0x9000, data: SETTINGS_IMAGE },
+    },
+    record: {
+      start: () => {
+        calls.push("start");
+        return Promise.resolve();
+      },
+      finish: (result) => {
+        calls.push(result.outcome === "succeeded" ? "succeeded" : `failed ${result.failure.code}`);
+        return Promise.resolve();
+      },
+    },
+    calls,
+  };
+}
+
+const setClock = () => ({
+  set: (epochSeconds: number) => Promise.resolve({ epochSeconds, utc: "2026-12-22 20:00:00" }),
+});
+
+function ambyteTarget(port: SerialPort): GroupFlashMember {
+  return {
+    ...target(port),
+    family: "ambyte",
+    release: { kind: "picked", release: AMBYTE_V140 },
+  };
+}
+
+function flashAmbyte(port: SerialPort, write: MemberWrite, access?: SerialAccess) {
+  return settled(
+    new BenchMemberFlasher(access, setClock).flash(ambyteTarget(port), write, reporter().report),
+  );
+}
+
+describe("BenchMemberFlasher for an Ambyte", () => {
+  beforeEach(() => {
+    unit.chip = "ESP32-S3";
+  });
+
+  it("writes the release alone on Flash, and reads the restarted version as the Ambyte panel does", async () => {
+    serveAmbyteRelease();
+    const record = serveRecord();
+    const port = fakePort();
+    const ambyteRead = vi
+      .spyOn(SERIAL_ACCESS.ambyte, "read")
+      .mockImplementation(() =>
+        Promise.resolve({ version: unit.version, printed: "", identity: identity() }),
+      );
+    const ambitRead = vi.spyOn(SERIAL_ACCESS.ambit, "read");
+
+    const flashed = await flashAmbyte(port, { release: AMBYTE_V140 });
+
+    expect(flashed).toEqual({
+      end: { kind: "succeeded", version: "1.4.0" },
+      unitReturn: { kind: "port", port },
+    });
+    expect(unit.plans).toEqual(["0,8000,f000,20000"]);
+    expect(unit.memory.has(0x9000)).toBe(false);
+    expect(ambyteRead).toHaveBeenCalledWith(port);
+    expect(ambitRead).not.toHaveBeenCalled();
+    expect(record.start.body).toEqual({ tag: "v1.4.0", version: "1.4.0" });
+    expect(record.finish.body).toEqual({ outcome: "succeeded" });
+    expect(requestPort).not.toHaveBeenCalled();
+  });
+
+  it("writes the release with the issued image, finishes both rows and sets the clock", async () => {
+    unit.thingName = "ambyte_bench_1";
+    serveAmbyteRelease();
+    const record = serveRecord();
+    const settings = issuedSettings();
+
+    const flashed = await flashAmbyte(
+      fakePort(),
+      { release: AMBYTE_V140, settings },
+      fakeAccess(() => true),
+    );
+
+    expect(flashed.end).toEqual({
+      kind: "succeeded",
+      version: "1.4.0",
+      unit: {
+        firmware: "1.4.0",
+        schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
+        clock: { outcome: "set", utc: "2026-12-22 20:00:00" },
+        connection: "notChecked",
+      },
+    });
+    expect(unit.plans).toEqual(["0,8000,9000,f000,20000"]);
+    expect(Array.from(unit.memory.get(0x9000) ?? [])).toEqual(Array.from(SETTINGS_IMAGE));
+    expect(settings.calls).toEqual(["start", "succeeded"]);
+    expect(record.finish.body).toEqual({ outcome: "succeeded" });
+  });
+
+  it("writes the image alone over the release the unit runs, starting no flash row", async () => {
+    unit.thingName = "ambyte_bench_1";
+    const assets = serveAmbyteRelease();
+    const record = serveRecord();
+    const settings = issuedSettings();
+
+    const flashed = await flashAmbyte(
+      fakePort(),
+      { release: { keeps: "1.3.0" }, settings },
+      fakeAccess(() => true),
+    );
+
+    expect(flashed.end).toMatchObject({ kind: "succeeded", version: "1.3.0" });
+    expect(unit.plans).toEqual(["9000"]);
+    expect(settings.calls).toEqual(["start", "succeeded"]);
+    expect(assets.called).toBe(false);
+    expect(record.start.called).toBe(false);
+  });
+
+  it("fails the credentials row when the restarted unit names another thing", async () => {
+    unit.thingName = "ambyte_other";
+    serveAmbyteRelease();
+    serveRecord();
+    const settings = issuedSettings();
+
+    const flashed = await flashAmbyte(
+      fakePort(),
+      { release: AMBYTE_V140, settings },
+      fakeAccess(() => true),
+    );
+
+    expect(flashed.end).toMatchObject({
+      kind: "failed",
+      step: "check_identity",
+      reason: {
+        code: "THING_NAME_MISMATCH",
+        values: { expected: "ambyte_bench_1", reported: "ambyte_other" },
+      },
+    });
+    expect(settings.calls).toEqual(["start", "failed THING_NAME_MISMATCH"]);
+  });
+
+  it("fails the issued image's row when the release cannot be read, and writes nothing", async () => {
+    server.mount(contract.iot.downloadIotFirmwareAsset, { status: 404 });
+    const record = serveRecord();
+    const settings = issuedSettings();
+
+    const flashed = await flashAmbyte(
+      fakePort(),
+      { release: AMBYTE_V140, settings },
+      fakeAccess(() => true),
+    );
+
+    expect(flashed.end).toEqual({
+      kind: "failed",
+      reason: { code: "RELEASE_UNREADABLE", values: {} },
+      step: "download",
+    });
+    expect(settings.calls).toEqual(["failed RELEASE_UNREADABLE"]);
+    expect(unit.writes).toBe(0);
     expect(record.start.called).toBe(false);
   });
 });

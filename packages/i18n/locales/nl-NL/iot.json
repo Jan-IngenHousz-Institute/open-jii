@@ -519,7 +519,8 @@
             "verify": "teruglezen",
             "restart": "herstart",
             "check_identity": "identiteitscontrole",
-            "record": "vastleggen"
+            "record": "vastleggen",
+            "issue": "uitgifte van de inloggegevens"
           },
           "deviceMessage": "Van het apparaat",
           "outcome": {
@@ -996,7 +997,8 @@
             "twoStageUpdater": "Een MultispeQ wacht op de updater in twee stappen voor zijn firmware, dus hij wordt hier niet geflasht.",
             "noFirmware": "JII publiceert geen firmware voor dit apparaat.",
             "notSwitchedOn": "Een {{productName}} flashen aan de werkbank is nog niet ingeschakeld.",
-            "readingAccess": "Je toegang tot dit apparaat wordt gecontroleerd"
+            "readingAccess": "Je toegang tot dit apparaat wordt gecontroleerd",
+            "onlyAmbyte": "Alleen een Ambyte krijgt inloggegevens via de kabel."
           },
           "start_one": "{{count}} apparaat flashen",
           "start_other": "{{count}} apparaten flashen",
@@ -1015,6 +1017,25 @@
             "runs": "Draait {{version}}",
             "lastFlash": "Laatste flash van {{version}}, {{when}}"
           }
+        },
+        "credentials": {
+          "action": "Inloggegevens",
+          "hint": "Geeft de inloggegevens van elke Ambyte uit voor het gekozen experiment en schrijft ze met het wifi-netwerk van de locatie via de kabel, met de gekozen release of alleen, over de release die het exemplaar draait.",
+          "settingsTitle": "Experiment en locatie",
+          "settingsDescription": "Eén keer gevraagd en naar elke Ambyte in de reeks geschreven. Niets hiervan wordt opgeslagen, en het is weg zodra de reeks eindigt.",
+          "releasesDescription": "Kies de release die de apparaten van elke familie met hun inloggegevens krijgen, of houd de release die elk exemplaar draait.",
+          "keepRunning": "Houd de release die elk exemplaar draait",
+          "devicesDescription": "Elk lid dat aan een exemplaar op deze computer is gekoppeld, en of Inloggegevens het bereikt.",
+          "reaches": "Inloggegevens bereiken het",
+          "notWritten": "Niet geschreven",
+          "boundElsewhere_one": "Ook gekoppeld aan {{count}} ander experiment. Het exemplaar stuurt alleen naar het gekozen experiment.",
+          "boundElsewhere_other": "Ook gekoppeld aan {{count}} andere experimenten. Het exemplaar stuurt alleen naar het gekozen experiment.",
+          "start_one": "Inloggegevens naar {{count}} apparaat schrijven",
+          "start_other": "Inloggegevens naar {{count}} apparaten schrijven",
+          "rotateConfirm_one": "{{count}} van deze Ambytes heeft al een certificaat. Het krijgt een nieuw, en het huidige werkt meteen niet meer, voordat het exemplaar de nieuwe inloggegevens heeft.",
+          "rotateConfirm_other": "{{count}} van deze Ambytes hebben al een certificaat. Elk krijgt een nieuw, en het huidige werkt meteen niet meer, voordat het exemplaar de nieuwe inloggegevens heeft.",
+          "notOnUnitNext": "De inloggegevens staan nog niet op het exemplaar. De volgende keer dat ze worden geschreven, worden nieuwe uitgegeven en wordt het certificaat vervangen.",
+          "lastWrite": "Laatste keer inloggegevens geschreven, {{when}}"
         }
       }
     },

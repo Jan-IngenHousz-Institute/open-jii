@@ -57,7 +57,10 @@ import type {
   CalibrationRunDetail,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { FlashAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import type {
+  CredentialsAction,
+  FlashAction,
+} from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type {
   IotDeviceGroupDetail,
   IotDeviceGroupListItem,
@@ -1589,6 +1592,28 @@ export function createFlashAction(overrides: Partial<FlashAction> = {}): FlashAc
   };
 }
 
+export function createCredentialsAction(
+  overrides: Partial<CredentialsAction> = {},
+): CredentialsAction {
+  return {
+    id: crypto.randomUUID(),
+    deviceId: crypto.randomUUID(),
+    kind: "credentials",
+    channel: "bench",
+    performedBy: { id: crypto.randomUUID(), name: "Bea Bench" },
+    written: {
+      thingName: "ambyte_bench_1",
+      experimentId: crypto.randomUUID(),
+      certificateId: null,
+    },
+    outcome: "succeeded",
+    failure: null,
+    startedAt: "2026-12-01T10:00:00.000Z",
+    finishedAt: "2026-12-01T10:02:30.000Z",
+    ...overrides,
+  };
+}
+
 export function createFirmwareRelease(overrides: Partial<FirmwareRelease> = {}): FirmwareRelease {
   const version = overrides.version ?? "v1.4.0";
   const asset = (name: string) => ({
@@ -1779,6 +1804,7 @@ export function createDeviceGroupMember(
     deviceType: "ambyte",
     status: "active",
     boundExperimentCount: 0,
+    credentialsNotOnUnit: false,
     connected: null,
     lastSeenAt: null,
     addedAt: new Date().toISOString(),
