@@ -333,6 +333,59 @@ describe("IotCalibrationRunRepository", () => {
     expect(second.value.writtenSerial).toBeNull();
   });
 
+  describe("listByDefinition", () => {
+    it("lists this calibration's runs on the given devices only, each block cut to coefficients and R²", async () => {
+      const run = await createComputedRun();
+      const otherDevice = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+      });
+      const elsewhere = await repository.create({
+        definitionId,
+        definitionVersionId,
+        deviceId: otherDevice.id,
+        requestedBy: userId,
+        inputSource: "bench_wizard",
+        status: "running",
+      });
+      assertSuccess(elsewhere);
+
+      const listed = await repository.listByDefinition(definitionId, [deviceId]);
+
+      assertSuccess(listed);
+      expect(listed.value).toMatchObject([
+        {
+          id: run.id,
+          blocks: { par: { status: "computed", coefficients: { spec: 1.19 }, r2: null } },
+        },
+      ]);
+    });
+
+    it("names the people as the run's own page does, and keeps a run whose requester has no profile", async () => {
+      const run = await createComputedRun();
+      const nameless = await testApp.createTestUser({ createProfile: false });
+      const unprofiled = await repository.create({
+        definitionId,
+        definitionVersionId,
+        deviceId,
+        requestedBy: nameless,
+        inputSource: "bench_wizard",
+        status: "running",
+      });
+      assertSuccess(unprofiled);
+
+      const listed = await repository.listByDefinition(definitionId, [deviceId]);
+      const detail = await repository.findDetailById(unprofiled.value.id);
+
+      assertSuccess(listed);
+      assertSuccess(detail);
+      expect(listed.value.map((row) => [row.id, row.requestedByName])).toEqual([
+        [unprofiled.value.id, detail.value?.requestedByName],
+        [run.id, "Calibration Operator"],
+      ]);
+    });
+  });
+
   describe("write log", () => {
     const TWO_BLOCKS = {
       par: { coefficients: { spec: 1.19 } },

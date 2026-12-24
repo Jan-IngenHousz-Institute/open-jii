@@ -17,6 +17,7 @@ import { CreateCalibrationRunUseCase } from "../application/use-cases/create-cal
 import { CreateExternalCalibrationRunUseCase } from "../application/use-cases/create-external-calibration-run/create-external-calibration-run";
 import { GetActiveDeviceCalibrationUseCase } from "../application/use-cases/get-active-device-calibration/get-active-device-calibration";
 import { GetCalibrationRunUseCase } from "../application/use-cases/get-calibration-run/get-calibration-run";
+import { ListCalibrationDefinitionRunsUseCase } from "../application/use-cases/list-calibration-definition-runs/list-calibration-definition-runs";
 import { ListDeviceCalibrationRunsUseCase } from "../application/use-cases/list-device-calibration-runs/list-device-calibration-runs";
 import { ListDeviceCalibrationsUseCase } from "../application/use-cases/list-device-calibrations/list-device-calibrations";
 import { RejectCalibrationRunUseCase } from "../application/use-cases/reject-calibration-run/reject-calibration-run";
@@ -34,6 +35,7 @@ export class IotCalibrationRunController {
     private readonly createCalibrationRunUseCase: CreateCalibrationRunUseCase,
     private readonly createExternalCalibrationRunUseCase: CreateExternalCalibrationRunUseCase,
     private readonly listDeviceCalibrationRunsUseCase: ListDeviceCalibrationRunsUseCase,
+    private readonly listCalibrationDefinitionRunsUseCase: ListCalibrationDefinitionRunsUseCase,
     private readonly getCalibrationRunUseCase: GetCalibrationRunUseCase,
     private readonly approveCalibrationRunUseCase: ApproveCalibrationRunUseCase,
     private readonly rejectCalibrationRunUseCase: RejectCalibrationRunUseCase,
@@ -105,6 +107,28 @@ export class IotCalibrationRunController {
         }
 
         return throwOrpcFailure(result, this.logger, "listDeviceCalibrationRuns");
+      },
+    );
+  }
+
+  // Gated on the calibration, as its other routes are; the devices are scoped in the use case.
+  @CanAccess({ resource: "calibration_definition", action: "read", param: "definitionId" })
+  @Implement(iotCalibrationContract.listCalibrationDefinitionRuns)
+  listCalibrationDefinitionRuns(@Session() session: UserSession) {
+    return implement(iotCalibrationContract.listCalibrationDefinitionRuns).handler(
+      async ({ input }) => {
+        await this.requireCalibration(session, "listCalibrationDefinitionRuns");
+
+        const result = await this.listCalibrationDefinitionRunsUseCase.execute(
+          input.definitionId,
+          session.user.id,
+        );
+
+        if (result.isSuccess()) {
+          return formatDatesList(result.value);
+        }
+
+        return throwOrpcFailure(result, this.logger, "listCalibrationDefinitionRuns");
       },
     );
   }

@@ -467,6 +467,42 @@ export const zCalibrationRunDetail = zCalibrationRun.extend({
   reviewedByName: z.string().nullable(),
 });
 
+/** A block as runs are compared: its coefficients and the R² its quality record reports. */
+export const zCalibrationRunBlockSummary = z.object({
+  status: zCalibrationBlockStatus,
+  coefficients: z.record(zCoefficientName, zCoefficientValue).nullable(),
+  r2: z.number().nullable(),
+});
+
+/**
+ * One run of a calibration on a device the caller's Devices page lists, without the readings.
+ * A run follows its device, so it is listed for whoever reads the device now.
+ */
+export const zCalibrationDefinitionRun = z.object({
+  id: z.string().guid(),
+  definitionId: z.string().guid(),
+  /** The number of the released version the run recorded; null for a test run. */
+  definitionVersion: z.number().int().positive().nullable(),
+  definitionVersionId: z.string().guid().nullable(),
+  deviceId: z.string().guid(),
+  // A nameless device goes by its serial number.
+  deviceName: z.string(),
+  status: zCalibrationRunStatus,
+  requestedBy: z.string().guid(),
+  requestedByName: z.string().nullable(),
+  reviewedBy: z.string().guid().nullable(),
+  reviewedByName: z.string().nullable(),
+  reviewedAt: z.string().datetime().nullable(),
+  finishedAt: z.string().datetime().nullable(),
+  createdAt: z.string().datetime(),
+  blocks: z.record(zCoefficientName, zCalibrationRunBlockSummary).nullable(),
+  instruments: zRecordedBenchInstrumentList.nullable(),
+  // Set once every block its approval applied has verified on the device; null until then.
+  writtenToDeviceAt: z.string().datetime().nullable(),
+});
+
+export const zCalibrationDefinitionRunList = z.array(zCalibrationDefinitionRun);
+
 const RUN_PARAMS_MAX_KEYS = 64;
 const RUN_PARAMS_MAX_BYTES = 16_384;
 
@@ -1009,6 +1045,8 @@ export type UpdateCalibrationDefinitionBody = z.infer<typeof zUpdateCalibrationD
 export type CalibrationRunPayload = z.infer<typeof zCalibrationRunPayload>;
 export type CalibrationRun = z.infer<typeof zCalibrationRun>;
 export type CalibrationRunDetail = z.infer<typeof zCalibrationRunDetail>;
+export type CalibrationRunBlockSummary = z.infer<typeof zCalibrationRunBlockSummary>;
+export type CalibrationDefinitionRun = z.infer<typeof zCalibrationDefinitionRun>;
 export type CreateCalibrationRunBody = z.infer<typeof zCreateCalibrationRunBody>;
 export type CreateExternalCalibrationRunBody = z.infer<typeof zCreateExternalCalibrationRunBody>;
 export type ReportDeviceCalibrationWriteBody = z.infer<typeof zReportDeviceCalibrationWriteBody>;

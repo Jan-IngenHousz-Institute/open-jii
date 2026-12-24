@@ -69,6 +69,29 @@ from any procedure, and is also how you change a procedure someone else owns: th
 copy is yours, and it starts private too, even when the original is public. A
 procedure no run has recorded can be removed with **Delete**.
 
+The **Runs** tab of a procedure's page, which everyone who can read the procedure
+sees, compares its runs across devices. It lists every run of the procedure on the
+devices in your **Devices** list, newest first: your organizations' devices and
+those shared with you. A device you can open only because it is bound to one of your
+experiments is not among them, and a device that moves to another organization
+takes its runs along. Each row shows the device, the date, the version or a **Test
+run** badge, the outcome, who ran it, the reference, the coefficients, R² and
+whether the run was written, which reads **Verified** once every block was verified
+on the device. **Reference** names the reference instruments the bench recorded, by
+model and the line each one answered, and leaves out a lamp supply; a run without
+one reads "Reference meter, entered by hand". A block without an R² shows a dash.
+
+Above the table, a chart plots the coefficient chosen under **Coefficient** over
+time, with one line per device. A procedure with several blocks adds **Block**
+beside it, and the chart and the table both follow the chosen block. Test runs are
+hidden until you switch on **Show test runs**. **Export** downloads the rows on
+screen as a CSV file named after the procedure and the day, with the columns the
+table shows: the coefficients and the fit, never the readings. The file is meant
+for a spreadsheet, so it holds values rather than the table's text: times are in
+UTC, coefficients and R² keep every digit the run stored, and a cell the table
+shows as a dash is empty. Select a row to open
+that run's **Session record** on its device's **Calibration** tab.
+
 ## Drafts, test runs and releasing
 
 A new or duplicated procedure is a draft, marked **Draft** beside its name, and its

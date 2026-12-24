@@ -173,8 +173,8 @@ function ownsTitleMetadata(source: string): boolean {
 describe("platform metadata ownership inventory", () => {
   const pageRoutes = findPageRoutes(platformDirectory).sort();
 
-  it("covers all 68 current page routes", () => {
-    expect(pageRoutes).toHaveLength(68);
+  it("covers all 69 current page routes", () => {
+    expect(pageRoutes).toHaveLength(69);
   });
 
   it.each(pageRoutes)("gives %s title ownership or a documented redirect exception", (route) => {

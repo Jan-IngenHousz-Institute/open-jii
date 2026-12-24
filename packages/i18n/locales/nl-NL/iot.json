@@ -1071,6 +1071,32 @@
         "definition": "v{{version}}",
         "testRun": "Testrun"
       },
+      "runsTab": {
+        "tab": "Runs",
+        "description": "Elke run van deze kalibratie op de apparaten in je lijst Apparaten, de nieuwste eerst. Selecteer een run om het sessieverslag te openen.",
+        "empty": "Geen van de apparaten in je lijst Apparaten heeft al een run van deze kalibratie.",
+        "onlyTestRuns": "Elke run tot nu toe is een testrun. Toon de testruns om ze te zien.",
+        "showTestRuns_one": "{{count}} testrun tonen",
+        "showTestRuns_other": "{{count}} testruns tonen",
+        "block": "Blok",
+        "coefficient": "Coëfficiënt",
+        "chartEmpty": "Geen van de getoonde runs heeft een waarde voor {{coefficient}}.",
+        "export": "Exporteren",
+        "referenceByHand": "Referentiemeter, met de hand ingevoerd",
+        "referenceInstrument": "{{model}} ({{identity}})",
+        "verified": "Geverifieerd",
+        "notVerified": "Niet geverifieerd",
+        "columns": {
+          "device": "Apparaat",
+          "date": "Datum",
+          "version": "Versie",
+          "outcome": "Uitkomst",
+          "operator": "Operator",
+          "reference": "Referentie",
+          "r2": "R²",
+          "written": "Geschreven"
+        }
+      },
       "run": {
         "back": "Alle sessies",
         "title": "Sessieverslag",

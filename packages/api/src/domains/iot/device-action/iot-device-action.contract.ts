@@ -1,7 +1,7 @@
 import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 
-import { firstPartyOnly } from "../../../shared/disclosure.ts";
+import { excludedFromBasicReads } from "../../../shared/disclosure.ts";
 import {
   zCredentialsAction,
   zDeviceActionList,
@@ -58,7 +58,7 @@ export const iotDeviceActionContract = {
     )
     .input(zFinishDeviceCredentialsWriteBody)
     .output(zCredentialsAction),
-  listDeviceActions: firstPartyOnly("device-state")
+  listDeviceActions: excludedFromBasicReads("device-state")
     .meta(
       openapi({
         method: "GET",

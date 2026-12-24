@@ -1071,6 +1071,32 @@
         "definition": "v{{version}}",
         "testRun": "Testlauf"
       },
+      "runsTab": {
+        "tab": "Läufe",
+        "description": "Jeder Lauf dieser Kalibrierung auf den Geräten in Ihrer Geräteliste, die neuesten zuerst. Wählen Sie einen Lauf aus, um sein Sitzungsprotokoll zu öffnen.",
+        "empty": "Keines der Geräte in Ihrer Geräteliste hat bisher einen Lauf dieser Kalibrierung.",
+        "onlyTestRuns": "Bisher ist jeder Lauf ein Testlauf. Blenden Sie die Testläufe ein, um sie zu sehen.",
+        "showTestRuns_one": "{{count}} Testlauf einblenden",
+        "showTestRuns_other": "{{count}} Testläufe einblenden",
+        "block": "Block",
+        "coefficient": "Koeffizient",
+        "chartEmpty": "Keiner der angezeigten Läufe hat einen Wert für {{coefficient}}.",
+        "export": "Exportieren",
+        "referenceByHand": "Referenzmessgerät, von Hand eingegeben",
+        "referenceInstrument": "{{model}} ({{identity}})",
+        "verified": "Verifiziert",
+        "notVerified": "Nicht verifiziert",
+        "columns": {
+          "device": "Gerät",
+          "date": "Datum",
+          "version": "Version",
+          "outcome": "Ergebnis",
+          "operator": "Bediener",
+          "reference": "Referenz",
+          "r2": "R²",
+          "written": "Geschrieben"
+        }
+      },
       "run": {
         "back": "Alle Sitzungen",
         "title": "Sitzungsprotokoll",

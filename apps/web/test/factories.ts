@@ -50,6 +50,7 @@ import type {
   ActiveDeviceCalibration,
   CalibrationDefinition,
   CalibrationDefinitionDetail,
+  CalibrationDefinitionRun,
   CalibrationDefinitionSummary,
   CalibrationDefinitionVersion,
   CalibrationDefinitionVersionSummary,
@@ -1638,6 +1639,33 @@ export function createFirmwareRelease(overrides: Partial<FirmwareRelease> = {}):
       asset("boot_app0.bin"),
       asset(`ambit-fw-${version}.bin`),
     ],
+    ...overrides,
+  };
+}
+
+export function createCalibrationDefinitionRun(
+  overrides: Partial<CalibrationDefinitionRun> = {},
+): CalibrationDefinitionRun {
+  return {
+    id: crypto.randomUUID(),
+    definitionId: crypto.randomUUID(),
+    definitionVersion: 1,
+    definitionVersionId: crypto.randomUUID(),
+    deviceId: crypto.randomUUID(),
+    deviceName: "MiniPAR 01",
+    status: "approved",
+    requestedBy: crypto.randomUUID(),
+    requestedByName: "Ada Bench",
+    reviewedBy: crypto.randomUUID(),
+    reviewedByName: "Lin Reviewer",
+    reviewedAt: "2026-09-01T10:05:00.000Z",
+    finishedAt: "2026-09-01T10:00:05.000Z",
+    createdAt: "2026-09-01T10:00:00.000Z",
+    blocks: {
+      par: { status: "computed", coefficients: { slope: 0.96, intercept: -1.08 }, r2: 0.9998 },
+    },
+    instruments: null,
+    writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
     ...overrides,
   };
 }
