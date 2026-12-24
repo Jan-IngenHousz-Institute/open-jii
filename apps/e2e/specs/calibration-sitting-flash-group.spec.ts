@@ -63,9 +63,10 @@ const RELEASES = {
   ],
 };
 
+/** The MACs the tray's two Ambits are registered under. */
 interface Tray {
-  macs: { a: string; b: string };
-  names: { a: string; b: string };
+  a: string;
+  b: string;
 }
 
 function hexBytes(count: number): string[] {
@@ -86,10 +87,17 @@ function benchMac(): string {
 async function setUpTray(page: Page, serialBench: SerialBench, run: string): Promise<Tray> {
   const api = new DeviceGroupApi(page.request);
   const macs = { a: benchMac(), b: benchMac() };
-  const names = { a: `Sitting Ambit A ${run}`, b: `Sitting Ambit B ${run}` };
 
-  await api.register({ serialNumber: macs.a, deviceType: "ambit", name: names.a });
-  await api.register({ serialNumber: macs.b, deviceType: "ambit", name: names.b });
+  await api.register({
+    serialNumber: macs.a,
+    deviceType: "ambit",
+    name: `Sitting Ambit A ${run}`,
+  });
+  await api.register({
+    serialNumber: macs.b,
+    deviceType: "ambit",
+    name: `Sitting Ambit B ${run}`,
+  });
 
   const model = new BenchModel(2482);
   serialBench.plug(
@@ -107,7 +115,7 @@ async function setUpTray(page: Page, serialBench: SerialBench, run: string): Pro
     }),
   );
 
-  return { macs, names };
+  return macs;
 }
 
 async function serveReleases(page: Page) {
@@ -147,18 +155,6 @@ function flashResults(page: Page): Locator {
   return page.getByRole("list", { name: "Flash", exact: true });
 }
 
-/** An Ambit's hello names no serial, so the operator names the unit from the fleet. */
-async function connectAs(
-  wizard: CalibrationWizardPage,
-  page: Page,
-  serialBench: SerialBench,
-  unitId: string,
-  name: string,
-) {
-  await wizard.connectDevice(serialBench, unitId);
-  await page.getByRole("radio", { name }).check();
-}
-
 test("flashes each Ambit of a two-unit sitting in its turn, puts both in a group made by name, and takes the next unit after a flash stops", async ({
   page,
   serialBench,
@@ -185,7 +181,7 @@ test("flashes each Ambit of a two-unit sitting in its turn, puts both in a group
   await expect(page.getByRole("combobox", { name: "Group for this tray" })).toHaveText(groupName);
 
   for (const unit of ["a", "b"] as const) {
-    await connectAs(wizard, page, serialBench, `ambit-${unit}`, tray.names[unit]);
+    await wizard.connectDevice(serialBench, `ambit-${unit}`);
     await page.getByRole("button", { name: "Flash v1.5.0" }).click();
 
     await expect(flashResults(page).getByText("Stopped at download")).toBeVisible({
@@ -200,9 +196,7 @@ test("flashes each Ambit of a two-unit sitting in its turn, puts both in a group
   expect(assets.count).toBe(2);
 
   const members = await new DeviceGroupApi(page.request).members(groupId);
-  expect(members.map((member) => member.serialNumber).sort()).toEqual(
-    [tray.macs.a, tray.macs.b].sort(),
-  );
+  expect(members.map((member) => member.serialNumber).sort()).toEqual([tray.a, tray.b].sort());
 });
 
 test("does not flash an Ambit already on the picked release, and its row says so", async ({
@@ -212,7 +206,7 @@ test("does not flash an Ambit already on the picked release, and its row says so
   const run = Date.now().toString(36);
   await serveReleases(page);
   const assets = await refuseAssets(page);
-  const tray = await setUpTray(page, serialBench, run);
+  await setUpTray(page, serialBench, run);
   const wizard = new CalibrationWizardPage(page);
 
   await wizard.openSitting(AMBIT_FACTORY_PROCEDURE);
@@ -221,7 +215,7 @@ test("does not flash an Ambit already on the picked release, and its row says so
   await release.click();
   await page.getByRole("option").filter({ hasText: "v1.4.0" }).click();
 
-  await connectAs(wizard, page, serialBench, "ambit-a", tray.names.a);
+  await wizard.connectDevice(serialBench, "ambit-a");
   await page.getByRole("button", { name: "Flash v1.4.0" }).click();
 
   await expect(rail(page).getByText("Already on the release", { exact: true })).toBeVisible({

@@ -14,8 +14,7 @@ test.setTimeout(120_000);
 
 /**
  * The seeded Ambit, with the MAC its device record is registered under. The unit reports the
- * MAC only in its boot dump, its INFO reply and as `sensor_id` in every measurement trace, and
- * connecting reads none of them.
+ * MAC only in its boot dump, its INFO reply and as `sensor_id` in every measurement trace.
  */
 const AMBIT: AmbitTruth = {
   mac: "A0:B1:C2:D3:E4:F5",
@@ -70,9 +69,9 @@ test("connects the Ambit and both reference MiniPARs for the seeded Ambit factor
   await wizard.start(AMBIT_FACTORY_PROCEDURE);
   await wizard.connectDevice(serialBench, "ambit-01");
   await expect(page.getByText(/^Expected an? \w+ device but/)).toHaveCount(0);
-  // Its hello names no serial, so the wizard can neither confirm nor refuse the unit.
-  await expect(page.getByText("did not report a serial number")).toBeVisible();
-  await expect(page.getByText(/^This unit reports serial /)).toHaveCount(0);
+  // Its hello names no serial, so the wizard asks it over INFO while its port opens.
+  await expect(page.getByText(`Serial ${AMBIT.mac} matches this device's record.`)).toBeVisible();
+  await expect(page.getByText("did not report a serial number")).toHaveCount(0);
 
   await wizard.connectRole(serialBench, "par-ref", "par_ref");
   await wizard.connectRole(serialBench, "emit-ref", "emit_ref");
