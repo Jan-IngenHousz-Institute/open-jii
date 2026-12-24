@@ -15,6 +15,14 @@ import { contract } from "@repo/api/contract";
 
 import { ListCalibrationDefinitions } from "./list-calibration-definitions";
 
+function rowOf(name: HTMLElement): HTMLElement {
+  const row = name.closest("tr");
+  if (row === null) {
+    throw new Error(`No row for ${name.textContent}`);
+  }
+  return row;
+}
+
 describe("ListCalibrationDefinitions", () => {
   it("lists the procedures with their family and version", async () => {
     server.mount(contract.iot.listCalibrationDefinitions, {
@@ -40,6 +48,37 @@ describe("ListCalibrationDefinitions", () => {
 
     await screen.findByText("PAR bench");
     expect(screen.getAllByText("resourceVisibility.privateStatus").length).toBeGreaterThan(0);
+  });
+
+  // Private is the precedent: a draft that is also private carries both.
+  it("marks a draft beside its name, and a private draft as both", async () => {
+    server.mount(contract.iot.listCalibrationDefinitions, {
+      body: [
+        createCalibrationDefinitionSummary({
+          name: "Private draft",
+          isDraft: true,
+          visibility: "private",
+        }),
+        createCalibrationDefinitionSummary({ name: "Public draft", isDraft: true }),
+        createCalibrationDefinitionSummary({ name: "Released bench", isDraft: false }),
+      ],
+    });
+
+    render(<ListCalibrationDefinitions />);
+
+    const privateDraft = within(rowOf(await screen.findByText("Private draft")));
+    expect(privateDraft.getByText("iot.calibration.detail.draftBadge")).toBeInTheDocument();
+    expect(privateDraft.getAllByText("resourceVisibility.privateStatus").length).toBeGreaterThan(0);
+    expect(
+      within(rowOf(screen.getByText("Public draft"))).getByText(
+        "iot.calibration.detail.draftBadge",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(rowOf(screen.getByText("Released bench"))).queryByText(
+        "iot.calibration.detail.draftBadge",
+      ),
+    ).toBeNull();
   });
 
   it("narrows to one device family", async () => {

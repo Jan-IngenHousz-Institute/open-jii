@@ -36,6 +36,15 @@ const definition = createCalibrationDefinitionDetail({
   },
 });
 
+const RELEASED = {
+  isDraft: false,
+  releasedAt: "2026-12-20T10:00:00.000Z",
+  releasedBy: definition.createdBy,
+  releasedByName: "Ada Bench",
+};
+
+const RELEASED_NOTICE = /^iot\.calibration\.detail\.released:/;
+
 function mountDefinition() {
   server.mount(contract.iot.getCalibrationDefinition, { body: definition });
   return server.mount(contract.iot.updateCalibrationDefinition, { body: definition });
@@ -55,6 +64,7 @@ function rowFor(value: string) {
 describe("CalibrationDefinitionDetail", () => {
   beforeEach(() => {
     vi.mocked(useParams).mockReturnValue({ locale: "en-US", definitionId: definition.id });
+    server.mount(contract.iot.listCalibrationDefinitionVersions, { body: [] });
   });
 
   // The rig, the schema and the script are one document: a rename that reaches into the
@@ -182,6 +192,54 @@ describe("CalibrationDefinitionDetail", () => {
     });
   });
 
+  it("tells an author a draft runs as test runs and stays editable", async () => {
+    mountDefinition();
+
+    renderDetail();
+
+    expect(await screen.findByText("iot.calibration.detail.draft")).toBeInTheDocument();
+    expect(screen.queryByText(RELEASED_NOTICE)).toBeNull();
+    expect(screen.getByRole("button", { name: "iot.calibration.rig.handshake" })).toBeEnabled();
+  });
+
+  it("tells an author which version a device keeps using while the next one is a draft", async () => {
+    server.mount(contract.iot.getCalibrationDefinition, {
+      body: { ...definition, version: 2, latestReleasedVersion: 1 },
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("iot.calibration.detail.draftNext:2:1")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.detail.draft")).toBeNull();
+    expect(screen.getByRole("button", { name: "iot.calibration.rig.handshake" })).toBeEnabled();
+  });
+
+  // New version is theirs to select only if they can edit; anyone else takes a copy.
+  it("gives a reader of a released calibration the notice that keeps Duplicate", async () => {
+    server.mount(contract.iot.getCalibrationDefinition, {
+      body: {
+        ...definition,
+        ...RELEASED,
+        capabilities: { ...definition.capabilities, canUpdate: false },
+      },
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("iot.calibration.detail.readOnly")).toBeInTheDocument();
+    expect(screen.queryByText(RELEASED_NOTICE)).toBeNull();
+  });
+
+  it("falls back to an unnamed account when the detail carries no releaser name", async () => {
+    server.mount(contract.iot.getCalibrationDefinition, {
+      body: { ...definition, ...RELEASED, releasedByName: undefined },
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText(RELEASED_NOTICE)).toHaveTextContent(/:common\.unnamedAccount$/);
+  });
+
   it("offers nothing to change to a reader", async () => {
     server.mount(contract.iot.getCalibrationDefinition, {
       body: {
@@ -193,6 +251,8 @@ describe("CalibrationDefinitionDetail", () => {
     renderDetail();
 
     expect(await screen.findByText("iot.calibration.detail.readOnly")).toBeInTheDocument();
+    // The draft notice says they can keep editing, which a reader cannot.
+    expect(screen.queryByText("iot.calibration.detail.draft")).toBeNull();
     expect(
       screen.queryByRole("button", { name: /iot.calibration.rig.add/ }),
     ).not.toBeInTheDocument();
@@ -204,14 +264,17 @@ describe("CalibrationDefinitionDetail", () => {
 
   // The server refuses the save outright. Offering every field and then failing once, at
   // the save, is how an author loses an afternoon's edits.
-  it("closes a definition a run already points at", async () => {
+  it("closes a released definition with a notice of when and by whom", async () => {
     server.mount(contract.iot.getCalibrationDefinition, {
-      body: { ...definition, runCount: 2 },
+      body: { ...definition, ...RELEASED },
     });
 
     renderDetail();
 
-    expect(await screen.findByText("iot.calibration.detail.frozen")).toBeInTheDocument();
+    const notice = await screen.findByText(RELEASED_NOTICE);
+    expect(notice).toHaveTextContent(/:Ada Bench$/);
+    expect(notice).toHaveTextContent(new Date(RELEASED.releasedAt).toLocaleDateString("en-US"));
+    expect(screen.queryByText("iot.calibration.detail.draft")).toBeNull();
     expect(screen.queryByText("iot.calibration.detail.readOnly")).toBeNull();
 
     expect(screen.queryByRole("button", { name: "iot.calibration.rig.handshake" })).toBeNull();
@@ -221,12 +284,12 @@ describe("CalibrationDefinitionDetail", () => {
   // A closed procedure is read, so it is the sentences and nothing to click.
   it("reads a closed procedure as its steps, with nothing to change", async () => {
     server.mount(contract.iot.getCalibrationDefinition, {
-      body: { ...definition, runCount: 2 },
+      body: { ...definition, ...RELEASED },
     });
 
     renderDetail();
 
-    await screen.findByText("iot.calibration.detail.frozen");
+    await screen.findByText(RELEASED_NOTICE);
     expect(screen.getAllByRole("listitem").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "iot.calibration.procedure.addStep" })).toBeNull();
     expect(screen.queryByRole("button", { name: "iot.calibration.procedure.values" })).toBeNull();

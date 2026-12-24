@@ -1166,6 +1166,9 @@
     "reason": {
       "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}.",
       "CALIBRATION_SUPERSEDED": "A later approval on this device replaced this calibration on {{supersededAt}}, so it can no longer be written.",
+      "TEST_RUN_NOT_APPROVABLE": "This is a test run of {{definitionName}}, which is still a draft, so it cannot be approved. Release the calibration and run it again to calibrate this device.",
+      "FIRMWARE_OUT_OF_RANGE": "No released version of this calibration applies to firmware {{firmwareVersion}}. The released versions apply to {{ranges, list(type: unit)}}.",
+      "CALIBRATION_NOT_RELEASED": "{{definitionName}} has no released version yet, so it cannot calibrate a device. Release it first.",
       "OUTPUT_SCHEMA_FAILED": "The computed coefficients fail the calibration's output schema.",
       "SCHEMA_BLOCK_MISSING": "Block {{block}} is required by the output schema but missing.",
       "SCHEMA_BLOCK_UNDECLARED": "Block {{block}} is not declared in the output schema.",
@@ -1190,6 +1193,12 @@
       "FIT_NRMSE_ABOVE_MAX": "Normalised RMSE {{value}} is above the allowed {{max}}.",
       "FIT_RESIDUAL_ABOVE_MAX": "The largest residual, {{value}} of full scale, is above the allowed {{max}}.",
       "FIT_INTERCEPT_ABOVE_MAX": "The free-fit intercept, {{value}} of full scale, is above the allowed {{max}}."
+    },
+    "firmwareRange": {
+      "between": "{{oldest}} to {{newest}}",
+      "from": "{{oldest}} and later",
+      "upTo": "up to {{newest}}",
+      "any": "any firmware"
     },
     "pageNotFound": "Page not found",
     "pageNotFoundDescription": "This page doesn't seem to exist. <0>Click here</0> to go back to the homepage.",

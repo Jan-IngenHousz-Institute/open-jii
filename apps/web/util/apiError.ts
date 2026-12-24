@@ -1,13 +1,14 @@
 import { ORPCError, ResponseError } from "@orpc/client";
 import z from "zod";
 
+import type { FirmwareRange } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
   REASON_CODES,
   isFitValueCheck,
   isReasonCode,
   zOutputSchemaFailedDetails,
 } from "@repo/api/shared/errors";
-import type { ReasonCode } from "@repo/api/shared/errors";
+import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
 import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
@@ -118,11 +119,12 @@ export function describeReason(
   const parsed = REASON_CODES[code].safeParse(values);
   if (!parsed.success) return null;
 
-  const formatted: Record<string, string> = {};
+  const formatted: Record<string, string | string[]> = {};
   for (const [name, value] of Object.entries(parsed.data)) {
     const text = formatReasonValue(name, value, locale);
     if (text !== null) formatted[name] = text;
   }
+  if ("ranges" in parsed.data) formatted.ranges = firmwareRangesInWords(parsed.data.ranges, t);
 
   const isNotComputed = "value" in parsed.data && parsed.data.value === null;
   if (isFitValueCheck(code) && isNotComputed) {
@@ -162,4 +164,31 @@ export function describeOutputSchemaChecks(
   return details.data.checks.flatMap(
     (check) => describeReason(check.code, check.values, t, locale) ?? [],
   );
+}
+
+/** `FIRMWARE_OUT_OF_RANGE` is the one code with structured values; its ranges reach the sentence as words. */
+function firmwareRangesInWords(
+  ranges: ReasonCodeDetails<"FIRMWARE_OUT_OF_RANGE">["ranges"],
+  t: Translate,
+): string[] {
+  const words = ranges
+    .toSorted((a, b) => a.version - b.version)
+    .map((range) => firmwareRangeInWords(range, t));
+  return [...new Set(words)];
+}
+
+export function firmwareRangeInWords(
+  { minFirmwareVersion: oldest, maxFirmwareVersion: newest }: FirmwareRange,
+  t: Translate,
+) {
+  if (oldest !== null && newest !== null) {
+    return t("errors.firmwareRange.between", { oldest, newest });
+  }
+  if (oldest !== null) {
+    return t("errors.firmwareRange.from", { oldest });
+  }
+  if (newest !== null) {
+    return t("errors.firmwareRange.upTo", { newest });
+  }
+  return t("errors.firmwareRange.any");
 }

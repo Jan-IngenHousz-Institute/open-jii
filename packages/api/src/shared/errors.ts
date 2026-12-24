@@ -110,6 +110,32 @@ export const zCalibrationSupersededDetails = z.object({
   supersededAt: z.string().datetime(),
 });
 
+/** The values of a `TEST_RUN_NOT_APPROVABLE` refusal: the run tried a draft, which nothing may rely on. */
+export const zTestRunNotApprovableDetails = z.object({
+  definitionName: z.string(),
+});
+
+/** The firmware one released version of a calibration applies to; a null end is open. */
+export const zReleasedFirmwareRange = z.object({
+  version: z.number().int().positive(),
+  minFirmwareVersion: z.string().nullable(),
+  maxFirmwareVersion: z.string().nullable(),
+});
+
+/**
+ * The values of a `FIRMWARE_OUT_OF_RANGE` refusal: the firmware the unit reported, and the range
+ * each released version of the calibration applies to.
+ */
+export const zFirmwareOutOfRangeDetails = z.object({
+  firmwareVersion: z.string(),
+  ranges: z.array(zReleasedFirmwareRange),
+});
+
+/** The values of a `CALIBRATION_NOT_RELEASED` refusal: the calibration has no released version to run. */
+export const zCalibrationNotReleasedDetails = z.object({
+  definitionName: z.string(),
+});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -123,6 +149,9 @@ export const REASON_CODES = {
   ...OUTPUT_SCHEMA_CHECKS,
   ...FIT_CHECKS,
   CALIBRATION_SUPERSEDED: zCalibrationSupersededDetails,
+  TEST_RUN_NOT_APPROVABLE: zTestRunNotApprovableDetails,
+  FIRMWARE_OUT_OF_RANGE: zFirmwareOutOfRangeDetails,
+  CALIBRATION_NOT_RELEASED: zCalibrationNotReleasedDetails,
 } satisfies Record<string, z.ZodObject>;
 
 export type ReasonCode = keyof typeof REASON_CODES;

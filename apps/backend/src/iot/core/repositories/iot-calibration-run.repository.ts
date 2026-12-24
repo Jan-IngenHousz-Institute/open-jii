@@ -26,6 +26,7 @@ import {
   alias,
   and,
   asc,
+  calibrationDefinitionVersions,
   calibrationDefinitions,
   calibrationRuns,
   desc,
@@ -58,6 +59,8 @@ import type {
 
 interface InsertRunDto {
   definitionId: string;
+  /** The released version the run relied on; null records a test run of a draft. */
+  definitionVersionId: string | null;
   deviceId: string;
   requestedBy: string;
   inputSource: "bench_wizard" | "external_bench";
@@ -143,16 +146,16 @@ export class IotCalibrationRunRepository {
       const rows = await this.database
         .select({
           run: calibrationRuns,
-          definitionVersion: calibrationDefinitions.version,
+          definitionVersion: calibrationDefinitionVersions.version,
           requesterFirstName: getAnonymizedFirstName(requester),
           requesterLastName: getAnonymizedLastName(requester),
           reviewerFirstName: getAnonymizedFirstName(reviewer),
           reviewerLastName: getAnonymizedLastName(reviewer),
         })
         .from(calibrationRuns)
-        .innerJoin(
-          calibrationDefinitions,
-          eq(calibrationRuns.definitionId, calibrationDefinitions.id),
+        .leftJoin(
+          calibrationDefinitionVersions,
+          eq(calibrationRuns.definitionVersionId, calibrationDefinitionVersions.id),
         )
         .leftJoin(requester, eq(calibrationRuns.requestedBy, requester.userId))
         .leftJoin(reviewer, eq(calibrationRuns.reviewedBy, reviewer.userId))
@@ -204,11 +207,14 @@ export class IotCalibrationRunRepository {
   async listByDevice(deviceId: string): Promise<Result<CalibrationRunSummaryDto[]>> {
     return tryCatch(async () => {
       const rows = await this.database
-        .select({ run: runSummaryColumns, definitionVersion: calibrationDefinitions.version })
+        .select({
+          run: runSummaryColumns,
+          definitionVersion: calibrationDefinitionVersions.version,
+        })
         .from(calibrationRuns)
-        .innerJoin(
-          calibrationDefinitions,
-          eq(calibrationRuns.definitionId, calibrationDefinitions.id),
+        .leftJoin(
+          calibrationDefinitionVersions,
+          eq(calibrationRuns.definitionVersionId, calibrationDefinitionVersions.id),
         )
         .where(eq(calibrationRuns.deviceId, deviceId))
         .orderBy(desc(calibrationRuns.createdAt));
@@ -413,12 +419,12 @@ export class IotCalibrationRunRepository {
     return this.database
       .select({
         run: calibrationRuns,
-        definitionVersion: calibrationDefinitions.version,
+        definitionVersion: calibrationDefinitionVersions.version,
       })
       .from(calibrationRuns)
-      .innerJoin(
-        calibrationDefinitions,
-        eq(calibrationRuns.definitionId, calibrationDefinitions.id),
+      .leftJoin(
+        calibrationDefinitionVersions,
+        eq(calibrationRuns.definitionVersionId, calibrationDefinitionVersions.id),
       );
   }
 
@@ -430,7 +436,7 @@ export class IotCalibrationRunRepository {
   /** jsonb columns come back untyped; the contract schemas are the narrowing gate. */
   private parseRun(row: {
     run: typeof calibrationRuns.$inferSelect;
-    definitionVersion: number;
+    definitionVersion: number | null;
   }): CalibrationRunWithVersionDto {
     return {
       ...row.run,

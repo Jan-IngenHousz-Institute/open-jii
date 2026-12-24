@@ -155,6 +155,41 @@ describe("CalibrationRunDetail", () => {
     });
   });
 
+  it("marks a test run where a released run shows its version", async () => {
+    server.mount(contract.iot.getCalibrationRun, {
+      body: createCalibrationRunDetail({
+        id: RUN_ID,
+        deviceId: DEVICE_ID,
+        definitionVersion: null,
+        definitionVersionId: null,
+      }),
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("MiniPAR bench")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.runs.testRun")).toBeInTheDocument();
+    expect(screen.queryByText(/MiniPAR bench v/)).toBeNull();
+  });
+
+  it("names version 2 on a run of the second release", async () => {
+    server.mount(contract.iot.getCalibrationRun, {
+      body: createCalibrationRunDetail({ id: RUN_ID, deviceId: DEVICE_ID, definitionVersion: 2 }),
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("MiniPAR bench v2")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.runs.testRun")).toBeNull();
+  });
+
+  it("shows no Test run badge on a run of a released calibration", async () => {
+    renderDetail();
+
+    expect(await screen.findByText("MiniPAR bench v1")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.runs.testRun")).toBeNull();
+  });
+
   // Approval and the write are separate events; a run can be approved on record with
   // nothing on the hardware.
   it("says so when approved coefficients never reached the device", async () => {
@@ -470,6 +505,54 @@ describe("CalibrationRunDetail", () => {
         expect(approveSpy.called).toBe(true);
       });
       expect(approveSpy.params.runId).toBe(RUN_ID);
+      expect(screen.queryByText("iot.calibration.review.testRun")).toBeNull();
+    });
+
+    it("offers only Reject on a test run, and says why", async () => {
+      server.mount(contract.iot.getCalibrationRun, {
+        body: createCalibrationRunDetail({
+          id: RUN_ID,
+          deviceId: DEVICE_ID,
+          definitionVersionId: null,
+        }),
+      });
+      renderManaged();
+
+      expect(await screen.findByText("iot.calibration.review.testRun")).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.runs.testRun")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.review.reject" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "iot.calibration.review.approve" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      ).toBeNull();
+    });
+
+    // The platform stays the guard; its refusal reads as the sentence written for its code.
+    it("says why the platform refused an approval", async () => {
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 400,
+        body: {
+          defined: false,
+          code: "BAD_REQUEST",
+          status: 400,
+          message: "A test run of a draft calibration cannot be approved",
+          data: { code: "TEST_RUN_NOT_APPROVABLE", details: { definitionName: "MiniPAR bench" } },
+        },
+      });
+      renderManaged();
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(toast).toHaveBeenCalledTimes(1);
+      });
+      const [shown] = vi.mocked(toast).mock.calls[0];
+      render(<>{shown.description}</>);
+      expect(
+        screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE:MiniPAR bench"),
+      ).not.toHaveClass("font-mono");
     });
 
     it("names each failed check when the output schema refuses the approval", async () => {
@@ -590,9 +673,10 @@ describe("CalibrationRunDetail", () => {
       id: RUN_ID,
       deviceId: DEVICE_ID,
       status: "approved",
+      definitionVersion: 2,
     });
 
-    it("carries the approved calibration and its procedure to the write", async () => {
+    it("carries the approved calibration and the version that took it to the write", async () => {
       const applied = createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null });
       server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
       server.mount(contract.iot.listDeviceCalibrations, { body: [applied] });
@@ -605,6 +689,7 @@ describe("CalibrationRunDetail", () => {
       expect(onWriteToDevice).toHaveBeenCalledWith({
         calibration: applied,
         definitionId: APPROVED.definitionId,
+        definitionVersion: 2,
       });
     });
 

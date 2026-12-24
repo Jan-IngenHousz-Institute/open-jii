@@ -14,6 +14,8 @@ import { parseApiError } from "~/util/apiError";
 import type { CalibrationDefinitionDetail } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { CalibrationDraftBadge } from "./calibration-draft-badge";
+
 interface CalibrationLayoutContentProps {
   definitionId: string;
   definition: CalibrationDefinitionDetail;
@@ -35,10 +37,10 @@ export function CalibrationLayoutContent({
     useUpdateCalibrationDefinition(definitionId);
   const autosave = useAutosaveStatus();
 
-  // Capability, not ownership: a "Can edit" grantee renames and edits here too. A run
-  // closes the definition regardless, because the run points at it rather than at a copy.
+  // Capability, not ownership: a "Can edit" grantee renames and edits here too. A release
+  // closes the definition regardless, because runs from then on rely on it.
   const { canUpdate, canShare, canLeave } = definition.capabilities;
-  const canEdit = canUpdate && definition.runCount === 0;
+  const canEdit = canUpdate && definition.isDraft;
 
   // A document nothing can save has no save state, and "All changes saved" above a
   // read-only page reports on something that is not happening.
@@ -71,6 +73,7 @@ export function CalibrationLayoutContent({
                 {getSensorFamilyLabel(definition.family)}
               </StatusBadge>
               <VisibilityBadge visibility={definition.visibility} />
+              <CalibrationDraftBadge isDraft={definition.isDraft} />
             </>
           }
           actions={actions}

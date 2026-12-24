@@ -16,6 +16,7 @@ import {
   zSkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
+  calibrationDefinitionVersions,
   calibrationDefinitions,
   calibrationRuns,
   deviceCalibrationWrites,
@@ -45,6 +46,13 @@ export const selectCalibrationDefinitionSchema = createSelectSchema(calibrationD
     captureProcedure: zCaptureProcedure,
     outputSchema: zCalibrationOutputSchema,
   });
+
+export const selectCalibrationDefinitionVersionSchema = createSelectSchema(
+  calibrationDefinitionVersions,
+).extend({
+  captureProcedure: zCaptureProcedure,
+  outputSchema: zCalibrationOutputSchema,
+});
 
 export const selectCalibrationRunSchema = createSelectSchema(calibrationRuns).extend({
   payload: zCalibrationRunPayload.nullable(),
@@ -77,6 +85,26 @@ export type CreateCalibrationDefinitionDto = z.infer<typeof createCalibrationDef
 export type CalibrationDefinitionDto = z.infer<typeof selectCalibrationDefinitionSchema> & {
   organizationName?: string | null;
 };
+export type CalibrationDefinitionVersionDto = z.infer<
+  typeof selectCalibrationDefinitionVersionSchema
+>;
+
+/** A version row read with the name of whoever released it. */
+export type CalibrationReleaseDto = CalibrationDefinitionVersionDto & {
+  releasedByName?: string;
+};
+
+/** Whether the definition is still a draft, and once released, when and by whom. */
+export interface CalibrationReleaseStateDto {
+  isDraft: boolean;
+  releasedAt: Date | null;
+  releasedBy: string | null;
+  releasedByName?: string;
+  latestReleasedVersion: number | null;
+}
+
+export type CalibrationDefinitionSummaryDto = CalibrationDefinitionDto & CalibrationReleaseStateDto;
+
 export type CalibrationRunDto = z.infer<typeof selectCalibrationRunSchema>;
 export type DeviceCalibrationWriteDto = z.infer<typeof selectDeviceCalibrationWriteSchema>;
 export type DeviceCalibrationDto = z.infer<typeof selectDeviceCalibrationSchema>;
@@ -89,8 +117,8 @@ export type DeviceCalibrationSummaryDto = Omit<DeviceCalibrationDto, "writes"> &
   writes: DeviceCalibrationWriteSummaryDto[];
 };
 
-/** Run row plus the version of the definition that produced it (join-derived). */
-export type CalibrationRunWithVersionDto = CalibrationRunDto & { definitionVersion: number };
+/** Run row plus the number of the version it recorded (join-derived); null for a test run. */
+export type CalibrationRunWithVersionDto = CalibrationRunDto & { definitionVersion: number | null };
 
 /** A run as its own page reads it, naming who ran it and who reviewed it. */
 export type CalibrationRunDetailDto = CalibrationRunWithVersionDto & {

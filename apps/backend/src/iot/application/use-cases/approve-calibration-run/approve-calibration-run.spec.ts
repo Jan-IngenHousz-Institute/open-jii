@@ -1,7 +1,10 @@
 import { Logger } from "@nestjs/common";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
-import type { CalibrationBlocks } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type {
+  CalibrationBlocks,
+  CalibrationOutputSchema,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
 import { AppError, assertFailure, assertSuccess, failure } from "../../../../common/utils/fp-utils";
 import { NotificationDispatchService } from "../../../../notifications/application/services/notification-dispatch.service";
@@ -42,6 +45,7 @@ describe("ApproveCalibrationRunUseCase", () => {
   let userId: string;
   let deviceId: string;
   let definitionId: string;
+  let definitionVersionId: string;
 
   beforeAll(async () => {
     await testApp.setup();
@@ -70,6 +74,7 @@ describe("ApproveCalibrationRunUseCase", () => {
     );
     assertSuccess(definition);
     definitionId = definition.value[0].id;
+    definitionVersionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
   });
 
   afterEach(() => {
@@ -86,6 +91,7 @@ describe("ApproveCalibrationRunUseCase", () => {
   ) => {
     const created = await runRepository.create({
       definitionId,
+      definitionVersionId,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -155,6 +161,36 @@ describe("ApproveCalibrationRunUseCase", () => {
     expect(result.error.message).toContain("Only a computed run can be approved");
   });
 
+  // A test run tried a draft that may still change, so nothing may rely on what it fitted.
+  it("refuses a test run with its reason code and the calibration's name", async () => {
+    const created = await runRepository.create({
+      definitionId,
+      definitionVersionId: null,
+      deviceId,
+      requestedBy: userId,
+      inputSource: "bench_wizard",
+      status: "running",
+    });
+    assertSuccess(created);
+    assertSuccess(
+      await runRepository.saveResult(created.value.id, { status: "computed", blocks: PARTIAL }),
+    );
+    const definition = await testApp.module
+      .get(IotCalibrationDefinitionRepository)
+      .findById(definitionId);
+    assertSuccess(definition);
+
+    const result = await useCase.execute(created.value.id, userId);
+
+    assertFailure(result);
+    expect(result.error.code).toBe("TEST_RUN_NOT_APPROVABLE");
+    expect(result.error.statusCode).toBe(400);
+    expect(result.error.details).toEqual({ definitionName: definition.value?.name });
+    const active = await runRepository.findActiveByDevice(deviceId);
+    assertSuccess(active);
+    expect(active.value).toBeNull();
+  });
+
   it("refuses a run whose blocks all failed or were skipped", async () => {
     const runId = await seedRun({
       par: { status: "rejected", reason: "R-squared below 0.99" },
@@ -185,6 +221,50 @@ describe("ApproveCalibrationRunUseCase", () => {
           values: { coefficient: "par.spec", value: 250, max: 100 },
         }),
       ],
+    });
+  });
+
+  // Version 2 tightens the bound to 2; the run waiting on version 1 is judged by version 1.
+  describe("a run waiting while a newer version is released", () => {
+    const TIGHTER_SCHEMA: CalibrationOutputSchema = {
+      blocks: {
+        par: { spec: { type: "number", min: 0.05, max: 2 } },
+        led: { act: { type: "number" } },
+      },
+    };
+    const WITHIN_VERSION_ONE: CalibrationBlocks = {
+      par: { status: "computed", coefficients: { spec: 42 } },
+      led: { status: "skipped", reason: "no reference connected" },
+    };
+
+    const releaseVersionTwo = async () => {
+      const definitionRepository = testApp.module.get(IotCalibrationDefinitionRepository);
+      assertSuccess(await definitionRepository.openDraft(definitionId));
+      assertSuccess(
+        await definitionRepository.update(definitionId, { outputSchema: TIGHTER_SCHEMA }),
+      );
+      assertSuccess(await definitionRepository.release(definitionId, userId));
+    };
+
+    it("is approved against its own version's output schema", async () => {
+      const runId = await seedRun(WITHIN_VERSION_ONE);
+      await releaseVersionTwo();
+
+      const approved = await useCase.execute(runId, userId);
+
+      assertSuccess(approved);
+      expect(approved.value.blocks.par.coefficients).toEqual({ spec: 42 });
+    });
+
+    it("is approved against its own version while the next one is still a draft", async () => {
+      const runId = await seedRun(WITHIN_VERSION_ONE);
+      const definitionRepository = testApp.module.get(IotCalibrationDefinitionRepository);
+      assertSuccess(await definitionRepository.openDraft(definitionId));
+      assertSuccess(
+        await definitionRepository.update(definitionId, { outputSchema: TIGHTER_SCHEMA }),
+      );
+
+      assertSuccess(await useCase.execute(runId, userId));
     });
   });
 
@@ -227,6 +307,7 @@ describe("ApproveCalibrationRunUseCase", () => {
     const seedRunBy = async (requestedBy: string, status: "computed" | "running" = "computed") => {
       const created = await runRepository.create({
         definitionId,
+        definitionVersionId,
         deviceId: audience.deviceId,
         requestedBy,
         inputSource: "bench_wizard",

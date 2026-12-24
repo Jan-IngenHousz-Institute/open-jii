@@ -23,6 +23,7 @@ describe("GetCalibrationRunUseCase", () => {
   let userId: string;
   let deviceId: string;
   let definitionId: string;
+  let definitionVersionId: string;
   let runId: string;
 
   beforeAll(async () => {
@@ -50,10 +51,12 @@ describe("GetCalibrationRunUseCase", () => {
     assertSuccess(definition);
     deviceId = device.id;
     definitionId = definition.value[0].id;
+    definitionVersionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
 
     const run = await testApp.module.get(IotCalibrationRunRepository).create({
       definitionId,
       deviceId,
+      definitionVersionId,
       requestedBy: userId,
       inputSource: "bench_wizard",
       status: "running",
@@ -105,6 +108,7 @@ describe("GetCalibrationRunUseCase", () => {
     const run = await testApp.module.get(IotCalibrationRunRepository).create({
       definitionId,
       deviceId,
+      definitionVersionId,
       requestedBy: runnerId,
       inputSource: "external_bench",
       status: "computed",

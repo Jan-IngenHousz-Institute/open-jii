@@ -11,6 +11,10 @@ import {
   zCalibrationDefinitionDetail,
   zCalibrationDefinitionList,
   zCalibrationDefinitionPathParam,
+  zCalibrationDefinitionVersion,
+  zCalibrationDefinitionVersionList,
+  zCalibrationDefinitionVersionPathParam,
+  zCalibrationVersionForFirmwareQuery,
   zCalibrationRun,
   zCalibrationRunDetail,
   zCalibrationRunList,
@@ -28,9 +32,9 @@ import {
 
 export const iotCalibrationContract = {
   // A name is a label, as it is for a protocol or a workbook, not a key: two definitions
-  // may share one. Versioning is not designed yet, so `version` stays at 1.
+  // may share one.
   listCalibrationDefinitions: basicRead(
-    "Browse calibration definitions and versions available to you. Filter by device family when needed.",
+    "Browse calibration definitions and versions available to you. Filter by device family, or by whether a definition is released, when needed.",
   )
     .meta(openapi({ method: "GET", path: "/api/v1/calibration-definitions", successStatus: 200 }))
     .input(zListCalibrationDefinitionsQuery)
@@ -69,6 +73,60 @@ export const iotCalibrationContract = {
     )
     .input(zCalibrationDefinitionPathParam)
     .output(z.void()),
+  // Release freezes the draft into a version runs rely on. It is not Publish, which is visibility.
+  releaseCalibrationDefinition: oc
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/calibration-definitions/{definitionId}/versions",
+        successStatus: 201,
+      }),
+    )
+    .input(zCalibrationDefinitionPathParam)
+    .output(zCalibrationDefinitionVersion),
+  // New version: the next number opens as a draft from the latest release. A calibration has at
+  // most one draft, so on a draft this changes nothing and answers with it.
+  createCalibrationDraft: oc
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/calibration-definitions/{definitionId}/draft",
+        successStatus: 200,
+      }),
+    )
+    .input(zCalibrationDefinitionPathParam)
+    .output(zCalibrationDefinition),
+  listCalibrationDefinitionVersions: oc
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/calibration-definitions/{definitionId}/versions",
+        successStatus: 200,
+      }),
+    )
+    .input(zCalibrationDefinitionPathParam)
+    .output(zCalibrationDefinitionVersionList),
+  getCalibrationDefinitionVersion: oc
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/calibration-definitions/{definitionId}/versions/{version}",
+        successStatus: 200,
+      }),
+    )
+    .input(zCalibrationDefinitionVersionPathParam)
+    .output(zCalibrationDefinitionVersion),
+  // The latest released version, by number, whose firmware range holds what the unit reported.
+  getCalibrationVersionForFirmware: oc
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/calibration-definitions/{definitionId}/version",
+        successStatus: 200,
+      }),
+    )
+    .input(zCalibrationVersionForFirmwareQuery)
+    .output(zCalibrationDefinitionVersion),
   // Publish (monotonic private→public, gated on `manage`).
   setCalibrationDefinitionVisibility: oc
     .meta(

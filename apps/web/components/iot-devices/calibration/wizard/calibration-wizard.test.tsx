@@ -3,17 +3,26 @@ import { useIotConnections } from "@/hooks/iot/useIotConnections/useIotConnectio
 import {
   createCalibrationDefinition,
   createCalibrationDefinitionSummary,
+  createCalibrationDefinitionVersion,
   createCalibrationRun,
   createDeviceCalibration,
   createIotDevice,
 } from "@/test/factories";
+import { API_URL } from "@/test/msw/mount";
+import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { act, createTestQueryClient, render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { contract } from "@repo/api/contract";
+import type {
+  CalibrationDefinition,
+  CalibrationDefinitionVersion,
+  DeviceCalibration,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
   zAmbitDeviceState,
   zReportDeviceCalibrationWriteBody,
@@ -319,6 +328,25 @@ const AUTOMATED_DEFINITION = createCalibrationDefinition({
   },
 });
 
+/** A definition's procedure released as the given version, as the version route answers. */
+function releasedAs(definition: CalibrationDefinition, version = 1): CalibrationDefinitionVersion {
+  return createCalibrationDefinitionVersion({
+    definitionId: definition.id,
+    version,
+    captureProcedure: definition.captureProcedure,
+    script: definition.script,
+    outputSchema: definition.outputSchema,
+  });
+}
+
+/** Calibrate on a device runs the released version; only the draft's own page reads the definition. */
+function mountProcedure(definition: CalibrationDefinition) {
+  server.mount(contract.iot.getCalibrationDefinition, { body: definition });
+  return server.mount(contract.iot.getCalibrationVersionForFirmware, {
+    body: releasedAs(definition),
+  });
+}
+
 type Connections = ReturnType<typeof useIotConnections>;
 
 function mountConnections(overrides: Partial<Connections> = {}): Connections {
@@ -336,7 +364,7 @@ function mountConnections(overrides: Partial<Connections> = {}): Connections {
 }
 
 /** MiniPAR firmware names no unit, so `deviceId` is only set where identity is the subject. */
-function attachMiniPar(readings: number[], deviceId?: string) {
+function attachMiniPar(readings: number[], deviceId?: string, firmwareVersion?: string) {
   const console = miniparConsole(readings);
   const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
   driver.initialize(console.transport);
@@ -346,7 +374,7 @@ function attachMiniPar(readings: number[], deviceId?: string) {
         id: "conn-1",
         label: "MiniPAR",
         family: "minipar",
-        identity: { family: "minipar", deviceId, raw: {} },
+        identity: { family: "minipar", deviceId, firmwareVersion, raw: {} },
         driver,
       },
     ],
@@ -410,12 +438,12 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     server.mount(contract.iot.listCalibrationDefinitions, {
       body: [createCalibrationDefinitionSummary({ id: DEFINITION_ID, family: "minipar" })],
     });
-    server.mount(contract.iot.getCalibrationDefinition, { body: DEFINITION });
+    mountProcedure(DEFINITION);
     server.mount(contract.iot.getActiveDeviceCalibration, { body: null });
   });
 
   it("runs the manual MiniPAR procedure from choosing it to a confirmed, checked write", async () => {
-    server.mount(contract.iot.getCalibrationDefinition, { body: DEFINITION_WITH_CHECK });
+    mountProcedure(DEFINITION_WITH_CHECK);
     const console = miniparConsole([420, 150, 8.33]);
     const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
     driver.initialize(console.transport);
@@ -803,6 +831,45 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     expect(screen.getAllByText("iot.calibration.review.previousUnknown")).toHaveLength(2);
   });
 
+  describe("the review of a computed run", () => {
+    it("offers Approve on a run of a released calibration", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+
+      expect(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      ).toBeEnabled();
+      expect(screen.getByText("iot.calibration.review.hint")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.review.testRun")).toBeNull();
+    });
+
+    it("offers only Reject on a test run, and says why", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({
+          deviceId: DEVICE_ID,
+          definitionId: DEFINITION_ID,
+          definitionVersionId: null,
+        }),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+
+      expect(await screen.findByText("iot.calibration.review.testRun")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.review.reject" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "iot.calibration.review.approve" })).toBeNull();
+      expect(screen.queryByText("iot.calibration.review.hint")).toBeNull();
+    });
+  });
+
   it("stays on the review and says so when approval fails", async () => {
     attachMiniPar([420, 150, 8.33]);
     server.mount(contract.iot.createCalibrationRun, {
@@ -818,10 +885,12 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     );
 
     await waitFor(() => {
-      expect(vi.mocked(toast)).toHaveBeenCalledWith({
-        title: "iot.calibration.review.approveFailed",
-        variant: "destructive",
-      });
+      expect(vi.mocked(toast)).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "iot.calibration.review.approveFailed",
+          variant: "destructive",
+        }),
+      );
     });
     expect(screen.getByRole("button", { name: "iot.calibration.review.approve" })).toBeEnabled();
   });
@@ -913,7 +982,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
   // The coefficients are already on the device when the operator walks away
   // from the check; the write is recorded as it stands, without a verification.
   it("records the write without a check when the operator declines it", async () => {
-    server.mount(contract.iot.getCalibrationDefinition, { body: DEFINITION_WITH_CHECK });
+    mountProcedure(DEFINITION_WITH_CHECK);
     const console = attachMiniPar([420, 150, 8.33]);
     server.mount(contract.iot.createCalibrationRun, {
       status: 201,
@@ -967,7 +1036,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     beforeEach(() => {
       Object.defineProperty(navigator, "serial", { value: {}, configurable: true });
       mockOpenSerialPort.mockReset();
-      server.mount(contract.iot.getCalibrationDefinition, { body: AUTOMATED_DEFINITION });
+      mountProcedure(AUTOMATED_DEFINITION);
     });
 
     afterEach(() => {
@@ -1090,6 +1159,74 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
       expect(lastWriteWhenClosed).toBe(KIPRIM_COMMANDS.setCurrent(0));
       expect(supply.transport.isConnected()).toBe(false);
+    });
+
+    // Nothing connected for one version's rig may read into a run of another.
+    it("drops the rig it connected when the unit's firmware switches to another version", async () => {
+      attachMiniPar([420, 150, 8.33], undefined, "1.06");
+      const supply = supplyPort();
+      const reference = referencePort([402.12, 142.92, 6.92]);
+      mockOpenSerialPort
+        .mockResolvedValueOnce(supply.transport)
+        .mockResolvedValueOnce(reference.transport);
+      server.mount(contract.iot.getCalibrationVersionForFirmware, {
+        body: (call: SpyCall) =>
+          call.query.firmware === "1.05"
+            ? releasedAs(DEFINITION, 1)
+            : releasedAs(AUTOMATED_DEFINITION, 2),
+      });
+      const createSpy = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      // A new element each time, or React keeps the first render and never reads the new unit.
+      const wizard = () => (
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="minipar"
+          serialNumber={SERIAL}
+          onClose={vi.fn()}
+        />
+      );
+      const { rerender } = render(wizard());
+
+      await chooseProcedure();
+      expect(screen.getByText("iot.calibration.connect.runsVersion:2")).toBeInTheDocument();
+      await connectBenchRole(0);
+      await connectBenchRole(1);
+      await waitFor(() => {
+        expect(
+          within(benchRow(1)).getByText("iot.calibration.connect.roleConnected"),
+        ).toBeInTheDocument();
+      });
+
+      // Another unit on the port, on firmware only version 1 holds.
+      const device = attachMiniPar([420, 150, 8.33], undefined, "1.05");
+      rerender(wizard());
+
+      expect(await screen.findByText("iot.calibration.connect.runsVersion:1")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(supply.transport.isConnected()).toBe(false);
+      });
+      expect(reference.transport.isConnected()).toBe(false);
+      expect(screen.queryByText("iot.calibration.connect.roleHeading")).toBeNull();
+
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      await answerThreePoints();
+      await screen.findByRole("button", { name: "iot.calibration.review.approve" });
+
+      expect(createSpy.body).toMatchObject({
+        definitionVersion: 1,
+        firmwareVersion: "1.05",
+        payload: {
+          par_sweep: [
+            { stimulus: "bright", par_raw: 420, par_ref: 402.12 },
+            { stimulus: "medium", par_raw: 150, par_ref: 142.92 },
+            { stimulus: "dim", par_raw: 8.33, par_ref: 6.92 },
+          ],
+        },
+      });
+      expect(device.sent).toEqual(["par_raw", "par_raw", "par_raw"]);
     });
 
     it("returns the rig to rest when the run aborts", async () => {
@@ -1283,6 +1420,34 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     function refusal(code: string, message: string, details?: unknown) {
       return { defined: false, code: "BAD_REQUEST", status: 400, message, data: { code, details } };
     }
+
+    // The platform stays the guard; its refusal reads as the sentence written for its code.
+    it("says why the platform refused an approval", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 400,
+        body: refusal("TEST_RUN_NOT_APPROVABLE", "Test run", { definitionName: "MiniPAR bench" }),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(toast).toHaveBeenCalledTimes(1);
+      });
+      const [shown] = vi.mocked(toast).mock.calls[0];
+      render(<>{shown.description}</>);
+      expect(
+        screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE:MiniPAR bench"),
+      ).not.toHaveClass("font-mono");
+    });
 
     it("names both serials when recording a run is refused for another unit", async () => {
       attachMiniPar([420, 150, 8.33]);
@@ -1506,7 +1671,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
   // The check runs whether or not the write's own report landed, so the retry carries both.
   it("retries a failed report of a checked write under the write's own id, with the check", async () => {
-    server.mount(contract.iot.getCalibrationDefinition, { body: DEFINITION_WITH_CHECK });
+    mountProcedure(DEFINITION_WITH_CHECK);
     attachMiniPar([420, 150, 8.33]);
     server.mount(contract.iot.createCalibrationRun, {
       status: 201,
@@ -1639,7 +1804,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     }
 
     beforeEach(() => {
-      server.mount(contract.iot.getCalibrationDefinition, { body: AMBIT_DEFINITION });
+      mountProcedure(AMBIT_DEFINITION);
     });
 
     afterEach(() => {
@@ -1780,21 +1945,33 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
   // A run left approved when the tab closed had no later path to the hardware at all.
   describe("a session that only writes", () => {
-    it("connects, writes the approved calibration and records it", async () => {
-      const device = attachMiniPar([]);
-      const applied = createDeviceCalibration({ deviceId: DEVICE_ID, writtenToDeviceAt: null });
-      const reportSpy = server.mount(contract.iot.reportDeviceCalibrationWrite, {
-        body: { ...applied, writtenToDeviceAt: "2026-09-02T09:00:00.000Z" },
+    const APPLIED = createDeviceCalibration({ deviceId: DEVICE_ID, writtenToDeviceAt: null });
+
+    function mountReport() {
+      return server.mount(contract.iot.reportDeviceCalibrationWrite, {
+        body: { ...APPLIED, writtenToDeviceAt: "2026-09-02T09:00:00.000Z" },
       });
+    }
+
+    function renderWriteOnly(calibration: DeviceCalibration, definitionVersion: number) {
       render(
         <CalibrationWizard
           deviceId={DEVICE_ID}
           family="minipar"
           serialNumber={SERIAL}
-          writeSession={{ calibration: applied, definitionId: DEFINITION_ID }}
+          writeSession={{ calibration, definitionId: DEFINITION_ID, definitionVersion }}
           onClose={vi.fn()}
         />,
       );
+    }
+
+    it("connects, writes the approved calibration and records it", async () => {
+      const device = attachMiniPar([]);
+      server.mount(contract.iot.getCalibrationDefinitionVersion, {
+        body: releasedAs(DEFINITION, 1),
+      });
+      const reportSpy = mountReport();
+      renderWriteOnly(APPLIED, 1);
 
       // No procedure to choose and nothing to measure: connect, then write.
       expect(await screen.findByText("iot.calibration.connect.connected")).toBeInTheDocument();
@@ -1819,7 +1996,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       await waitFor(() => {
         expect(reportSpy.called).toBe(true);
       });
-      expect(reportSpy.params.calibrationId).toBe(applied.id);
+      expect(reportSpy.params.calibrationId).toBe(APPLIED.id);
       expect(device.sent).toContain("get_cal_par");
       // The only read of what the unit holds is the write's own readback.
       expect(device.sent.at(0)).not.toBe("get_cal_par");
@@ -1829,21 +2006,12 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     // procedure would otherwise write with that check silently left out.
     it("writes nothing and says why when the procedure cannot be read", async () => {
       const device = attachMiniPar([]);
-      server.mount(contract.iot.getCalibrationDefinition, {
+      server.mount(contract.iot.getCalibrationDefinitionVersion, {
         status: 403,
         body: { message: "Forbidden" },
       });
-      const applied = createDeviceCalibration({ deviceId: DEVICE_ID, writtenToDeviceAt: null });
-      const reportSpy = server.mount(contract.iot.reportDeviceCalibrationWrite, { body: applied });
-      render(
-        <CalibrationWizard
-          deviceId={DEVICE_ID}
-          family="minipar"
-          serialNumber={SERIAL}
-          writeSession={{ calibration: applied, definitionId: DEFINITION_ID }}
-          onClose={vi.fn()}
-        />,
-      );
+      const reportSpy = mountReport();
+      renderWriteOnly(APPLIED, 1);
 
       expect(
         await screen.findByText("iot.calibration.write.procedureUnreadable"),
@@ -1856,14 +2024,20 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
     it("stops offering the write when a later read of the procedure is refused", async () => {
       attachMiniPar([]);
+      server.mount(contract.iot.getCalibrationDefinitionVersion, {
+        body: releasedAs(DEFINITION, 1),
+      });
       const queryClient = createTestQueryClient();
-      const applied = createDeviceCalibration({ deviceId: DEVICE_ID, writtenToDeviceAt: null });
       render(
         <CalibrationWizard
           deviceId={DEVICE_ID}
           family="minipar"
           serialNumber={SERIAL}
-          writeSession={{ calibration: applied, definitionId: DEFINITION_ID }}
+          writeSession={{
+            calibration: APPLIED,
+            definitionId: DEFINITION_ID,
+            definitionVersion: 1,
+          }}
           onClose={vi.fn()}
         />,
         { queryClient },
@@ -1872,7 +2046,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
       });
 
-      server.mount(contract.iot.getCalibrationDefinition, {
+      server.mount(contract.iot.getCalibrationDefinitionVersion, {
         status: 403,
         body: { message: "Forbidden" },
       });
@@ -1883,12 +2057,231 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
     });
+
+    it("checks the write with the version its run recorded while a later one is the latest release", async () => {
+      attachMiniPar([], undefined, "1.05");
+      const versionTwo = releasedAs(
+        createCalibrationDefinition({
+          ...DEFINITION_WITH_CHECK,
+          captureProcedure: {
+            ...DEFINITION_WITH_CHECK.captureProcedure,
+            verify: [
+              {
+                kind: "read",
+                series: "par_recheck",
+                read: [{ instrument: "dut", command: "par", as: "par" }],
+              },
+            ],
+          },
+        }),
+        2,
+      );
+      const routeSpy = server.mount(contract.iot.getCalibrationVersionForFirmware, {
+        body: versionTwo,
+      });
+      const versionSpy = server.mount(contract.iot.getCalibrationDefinitionVersion, {
+        body: releasedAs(DEFINITION_WITH_CHECK, 1),
+      });
+      const reportSpy = mountReport();
+      renderWriteOnly(APPLIED, 1);
+
+      expect(await screen.findByText("iot.calibration.connect.runsVersion:1")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.write.action" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.write.confirm.action" }),
+      );
+
+      // Version 1's check: the operator's reference beside the calibrated read.
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.prompt.continue" }),
+      );
+      await userEvent.type(await screen.findByRole("textbox"), "398.5");
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.prompt.submit" }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.prompt.keepReading" }),
+      );
+
+      await waitFor(() => {
+        expect(reportSpy.callCount).toBe(2);
+      });
+      expect(reportSpy.body).toMatchObject({
+        verification: { par_check: [{ par: 398.1, par_ref: 398.5 }] },
+      });
+      expect(versionSpy.params).toMatchObject({ definitionId: DEFINITION_ID, version: "1" });
+      expect(routeSpy.called).toBe(false);
+    });
+
+    it("holds back a unit whose firmware the run's version does not apply to, and says why", async () => {
+      const device = attachMiniPar([], undefined, "1.06");
+      server.mount(contract.iot.getCalibrationDefinitionVersion, {
+        body: {
+          ...releasedAs(DEFINITION, 1),
+          minFirmwareVersion: "1.03",
+          maxFirmwareVersion: "1.05",
+        },
+      });
+      renderWriteOnly(APPLIED, 1);
+
+      expect(
+        await screen.findByText(
+          "iot.calibration.connect.outsideVersion:1:errors.firmwareRange.between:1.06",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+      expect(screen.queryByText("iot.calibration.connect.runsVersion:1")).toBeNull();
+      expect(device.sent).toEqual([]);
+    });
+  });
+
+  describe("the version a unit runs", () => {
+    function refusal(code: string, status: number, details: unknown) {
+      return {
+        defined: false,
+        code: "BAD_REQUEST",
+        status,
+        message: code,
+        data: { code, details },
+      };
+    }
+
+    function versionRoute(answer: (firmware: string | null) => Response) {
+      server.use(
+        http.get(`${API_URL}/api/v1/calibration-definitions/:definitionId/version`, ({ request }) =>
+          answer(new URL(request.url).searchParams.get("firmware")),
+        ),
+      );
+    }
+
+    it("records the run against the version the route picked", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      const versionSpy = mountProcedure(DEFINITION);
+      const createSpy = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+      await screen.findByRole("button", { name: "iot.calibration.review.approve" });
+
+      expect(versionSpy.calls[0].query).not.toHaveProperty("firmware");
+      expect(createSpy.body).toMatchObject({ definitionId: DEFINITION_ID, definitionVersion: 1 });
+    });
+
+    it("shows the latest release first, then asks with the unit's firmware and runs what fits", async () => {
+      attachMiniPar([420, 150, 8.33], undefined, "1.05");
+      const versionSpy = server.mount(contract.iot.getCalibrationVersionForFirmware, {
+        body: (call: SpyCall) =>
+          call.query.firmware === "1.05" ? releasedAs(DEFINITION, 1) : releasedAs(DEFINITION, 2),
+      });
+      const createSpy = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      renderWizard();
+
+      await userEvent.click(await screen.findByRole("radio"));
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      expect(await screen.findByText("iot.calibration.connect.runsVersion:1")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      await answerThreePoints();
+      await screen.findByRole("button", { name: "iot.calibration.review.approve" });
+
+      expect(versionSpy.calls.map((call) => call.query.firmware)).toEqual([undefined, "1.05"]);
+      expect(createSpy.body).toMatchObject({ definitionVersion: 1, firmwareVersion: "1.05" });
+    });
+
+    it("refuses a unit outside every range in words, before anything is measured", async () => {
+      const device = attachMiniPar([420, 150, 8.33], undefined, "1.02");
+      versionRoute((firmware) =>
+        firmware === "1.02"
+          ? HttpResponse.json(
+              refusal("FIRMWARE_OUT_OF_RANGE", 400, {
+                firmwareVersion: "1.02",
+                ranges: [{ version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" }],
+              }),
+              { status: 400 },
+            )
+          : HttpResponse.json(releasedAs(DEFINITION, 1)),
+      );
+      renderWizard();
+
+      await userEvent.click(await screen.findByRole("radio"));
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+
+      expect(
+        await screen.findByText(
+          "errors.reason.FIRMWARE_OUT_OF_RANGE:1.02:errors.firmwareRange.between",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+      expect(device.sent).toEqual([]);
+    });
+
+    it("says a calibration with no release cannot calibrate a device", async () => {
+      attachMiniPar([420]);
+      versionRoute(() =>
+        HttpResponse.json(
+          refusal("CALIBRATION_NOT_RELEASED", 404, { definitionName: "MiniPAR bench" }),
+          { status: 404 },
+        ),
+      );
+      renderWizard();
+
+      await userEvent.click(await screen.findByRole("radio"));
+
+      expect(
+        await screen.findByText("errors.reason.CALIBRATION_NOT_RELEASED:MiniPAR bench"),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+    });
+
+    it("runs the open draft from its own page as a test run, naming no version", async () => {
+      attachMiniPar([420, 150, 8.33], undefined, "1.05");
+      const versionSpy = mountProcedure(DEFINITION);
+      const createSpy = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionVersionId: null }),
+      });
+      render(
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="minipar"
+          serialNumber={SERIAL}
+          presetDefinitionId={DEFINITION_ID}
+          runsDraft
+          onClose={vi.fn()}
+        />,
+      );
+
+      await screen.findByText("iot.calibration.connect.connected");
+      expect(screen.queryByText(/iot\.calibration\.connect\.runsVersion/)).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      await answerThreePoints();
+      await screen.findByText("iot.calibration.review.testRun");
+
+      expect(versionSpy.called).toBe(false);
+      expect(createSpy.body).not.toHaveProperty("definitionVersion");
+      expect(createSpy.body).toMatchObject({
+        definitionId: DEFINITION_ID,
+        firmwareVersion: "1.05",
+      });
+    });
   });
 
   // A write goes to whatever is on the port, and two units of one family on a bench is the
   // ordinary case, so the unit is held against the device the calibration belongs to.
   describe("writing to the unit on the port", () => {
     const OTHER_SERIAL = "A4:CF:12:AA:93:B1";
+
+    beforeEach(() => {
+      server.mount(contract.iot.getCalibrationDefinitionVersion, {
+        body: releasedAs(DEFINITION, 1),
+      });
+    });
 
     function mountWrite() {
       server.mount(contract.iot.createCalibrationRun, {
@@ -1910,7 +2303,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           family="minipar"
           serialNumber={SERIAL}
           deviceName="MiniPAR 02"
-          writeSession={{ calibration: applied, definitionId: DEFINITION_ID }}
+          writeSession={{ calibration: applied, definitionId: DEFINITION_ID, definitionVersion: 1 }}
           onClose={vi.fn()}
         />
       );
@@ -2085,7 +2478,11 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
             family="ambit"
             serialNumber="348518abcdef"
             deviceName="Ambit 07"
-            writeSession={{ calibration: AMBIT_CALIBRATION, definitionId: DEFINITION_ID }}
+            writeSession={{
+              calibration: AMBIT_CALIBRATION,
+              definitionId: DEFINITION_ID,
+              definitionVersion: 1,
+            }}
             onClose={vi.fn()}
           />
         );

@@ -8,7 +8,7 @@ import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
-import type { DeviceCalibrationDto } from "../../../core/models/iot-calibration.model";
+import type { CalibrationRunDto, DeviceCalibrationDto } from "../../../core/models/iot-calibration.model";
 import { IotCalibrationDefinitionRepository } from "../../../core/repositories/iot-calibration-definition.repository";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
@@ -63,13 +63,12 @@ export class ReportDeviceCalibrationWriteUseCase {
     if (!run.value) {
       return failure(AppError.notFound("Calibration run not found"));
     }
-    const { definitionId } = run.value;
 
     // The write is checked against the calibration's own procedure, which someone who
     // cannot read it never saw.
     const readable = await this.authz.can(userId, {
       resourceType: "calibration_definition",
-      resourceId: definitionId,
+      resourceId: run.value.definitionId,
       action: "read",
     });
     if (!readable.allow) {
@@ -122,7 +121,7 @@ export class ReportDeviceCalibrationWriteUseCase {
     }
 
     if (verification) {
-      const verificationIssue = await this.checkVerificationSeries(definitionId, verification);
+      const verificationIssue = await this.checkVerificationSeries(run.value, verification);
       if (verificationIssue.isFailure()) {
         return failure(verificationIssue.error);
       }
@@ -143,20 +142,24 @@ export class ReportDeviceCalibrationWriteUseCase {
     return success(updated.value);
   }
 
-  /** Only series the procedure's verify phase produces; anything else is not this calibration's check. */
+  /** Only series the verify phase of the version the run ran produces; anything else is not its check. */
   private async checkVerificationSeries(
-    definitionId: string,
+    run: CalibrationRunDto,
     verification: NonNullable<ReportDeviceCalibrationWriteBody["verification"]>,
   ): Promise<Result<void>> {
-    const definition = await this.definitionRepository.findById(definitionId);
-    if (definition.isFailure()) {
-      return failure(definition.error);
+    const versionId = run.definitionVersionId;
+    if (versionId === null) {
+      return failure(AppError.badRequest("A test run is never written to a device"));
     }
-    if (!definition.value) {
-      return failure(AppError.notFound("Calibration definition not found"));
+    const version = await this.definitionRepository.findVersionById(versionId);
+    if (version.isFailure()) {
+      return failure(version.error);
+    }
+    if (!version.value) {
+      return failure(AppError.notFound("Calibration version not found"));
     }
 
-    const issue = verificationSeriesIssue(definition.value.captureProcedure, verification);
+    const issue = verificationSeriesIssue(version.value.captureProcedure, verification);
     if (issue) {
       return failure(AppError.badRequest(issue));
     }

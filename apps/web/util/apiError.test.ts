@@ -1,10 +1,10 @@
 import { renderHook } from "@/test/test-utils";
 import { ORPCError } from "@orpc/client";
-import { describe, it, expect } from "vitest";
-import { z } from "zod";
+import { beforeAll, describe, it, expect, vi } from "vitest";
 
 import { FIT_VALUE_CHECKS, REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
 import { useTranslation } from "@repo/i18n";
+import { createInstance } from "@repo/i18n/client";
 import deCommon from "@repo/i18n/locales/de-DE/common.json";
 import enCommon from "@repo/i18n/locales/en-US/common.json";
 import nlCommon from "@repo/i18n/locales/nl-NL/common.json";
@@ -15,6 +15,8 @@ import {
   describeReason,
   parseApiError,
 } from "./apiError";
+
+vi.unmock("@repo/i18n/client");
 
 describe("parseApiError", () => {
   it("reads message from .message and app code from .data.code on an ORPCError", () => {
@@ -170,6 +172,48 @@ describe("describeApiError", () => {
       text: "Port closed",
     });
   });
+
+  describe("in en-US", () => {
+    const i18n = createInstance();
+
+    beforeAll(async () => {
+      await i18n.init({
+        lng: "en-US",
+        resources: { "en-US": { common: enCommon } },
+        defaultNS: "common",
+        interpolation: { escapeValue: false },
+      });
+    });
+
+    it("puts the firmware ranges of a refusal into words, oldest version first", () => {
+      const error = refusal("FIRMWARE_OUT_OF_RANGE", {
+        firmwareVersion: "1.02",
+        ranges: [
+          { version: 2, minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+          { version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" },
+        ],
+      });
+
+      expect(describeApiError(error, i18n.t, "en-US").text).toBe(
+        "No released version of this calibration applies to firmware 1.02. The released versions apply to 1.03 to 1.05, 1.06 and later.",
+      );
+    });
+
+    it("names a range once however many versions share it", () => {
+      const error = refusal("FIRMWARE_OUT_OF_RANGE", {
+        firmwareVersion: "1.06",
+        ranges: [
+          { version: 1, minFirmwareVersion: null, maxFirmwareVersion: "1.05" },
+          { version: 2, minFirmwareVersion: null, maxFirmwareVersion: "1.05" },
+          { version: 3, minFirmwareVersion: null, maxFirmwareVersion: null },
+        ],
+      });
+
+      expect(describeApiError(error, i18n.t, "en-US").text).toBe(
+        "No released version of this calibration applies to firmware 1.06. The released versions apply to up to 1.05, any firmware.",
+      );
+    });
+  });
 });
 
 describe("reason code sentences", () => {
@@ -181,11 +225,10 @@ describe("reason code sentences", () => {
       const sentence = bundle.errors.reason[code];
 
       // A list of checks reads as a sentence per check, not inside the heading's sentence.
-      const fields = Object.entries(REASON_CODES[code].shape).filter(
-        ([, schema]) => !(schema instanceof z.ZodArray),
-      );
-      for (const [field] of fields) {
-        expect(sentence).toContain(`{{${field}}}`);
+      const fields = Object.keys(REASON_CODES[code].shape).filter((field) => field !== "checks");
+      // A value may carry a format, as a list of ranges does.
+      for (const field of fields) {
+        expect(sentence).toMatch(new RegExp(`\\{\\{${field}(, [^}]+)?\\}\\}`));
       }
     }
   });
