@@ -20,8 +20,13 @@ import { isSensorFamily, SENSOR_FAMILIES } from "./families.ts";
 export interface IdentifyDeviceOptions {
   /** Per-probe reply timeout in ms (default 2000). */
   probeTimeoutMs?: number;
-  /** Extra hello attempts after a silent first one (default 1). */
+  /** Extra hello attempts after silence or an unrecognized reply (default 1). */
   helloRetries?: number;
+  /**
+   * Quiet gap that ends the pre-probe drain of startup output, in ms (default
+   * 150, capped at 1000 overall; 0 skips the drain).
+   */
+  settleMs?: number;
   /** Skip probing entirely and connect as this family. */
   assumeFamily?: SensorFamily;
   /**
@@ -42,6 +47,8 @@ const HELLO_PROBE = "hello\r\n";
 const INFO_PROBE = '{"command":"INFO"}\n';
 const DEFAULT_PROBE_TIMEOUT_MS = 2000;
 const DEFAULT_HELLO_RETRIES = 1;
+const DEFAULT_SETTLE_MS = 150;
+const SETTLE_CAP_MS = 1000;
 
 /** Instantiate the concrete connector for a known sensor family. */
 export function createConnectorForFamily(family: SensorFamily, logger?: Logger): IDeviceDriver {
@@ -79,7 +86,28 @@ function createProbeSession(transport: ITransportAdapter) {
     onChunk?.();
   });
 
-  return async function probe(payload: string, options: ProbeOptions): Promise<string> {
+  /** Discard input until the line has been quiet for quietMs (capped); returns the discarded text. */
+  function settle(quietMs: number): Promise<string> {
+    return new Promise<string>((resolve) => {
+      let quietTimer: ReturnType<typeof setTimeout> | undefined;
+      const finish = () => {
+        clearTimeout(quietTimer);
+        clearTimeout(capTimer);
+        onChunk = undefined;
+        const discarded = buffer;
+        buffer = "";
+        resolve(discarded);
+      };
+      const capTimer = setTimeout(finish, Math.max(quietMs, SETTLE_CAP_MS));
+      onChunk = () => {
+        clearTimeout(quietTimer);
+        quietTimer = setTimeout(finish, quietMs);
+      };
+      onChunk();
+    });
+  }
+
+  async function probe(payload: string, options: ProbeOptions): Promise<string> {
     buffer = "";
     await transport.send(payload);
     if (options.isComplete(buffer)) return buffer;
@@ -95,7 +123,9 @@ function createProbeSession(transport: ITransportAdapter) {
         resolve(buffer);
       };
     });
-  };
+  }
+
+  return { settle, probe };
 }
 
 /**
@@ -227,6 +257,17 @@ function classifyHelloReply(reply: string): DeviceIdentity | null {
 }
 
 /**
+ * Whether a hello has been answered, so its wait can end. Boot output can precede the answer in a
+ * separate USB read, so a line ending alone completes nothing. The answer arrives in several
+ * writes, an Ambit's version last, so a signature counts once its line has ended. A JSON object
+ * ends itself.
+ */
+function isRecognisedHello(buffer: string): boolean {
+  const wholeLines = buffer.slice(0, buffer.lastIndexOf("\n") + 1);
+  return classifyHelloReply(wholeLines) !== null || parseJsonHello(buffer) !== null;
+}
+
+/**
  * Whatever the Ambyte console prints, its prompt follows, so the prompt names the family. The
  * driver's `identity` handshake then reports the MAC, firmware and schedule.
  */
@@ -334,19 +375,27 @@ export async function identifyDevice(
 
   const timeoutMs = options?.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
   const helloRetries = options?.helloRetries ?? DEFAULT_HELLO_RETRIES;
+  const settleMs = options?.settleMs ?? DEFAULT_SETTLE_MS;
   const recogniseAmbyte = options?.recogniseAmbyte ?? false;
-  const probe = createProbeSession(transport);
+  const { settle, probe } = createProbeSession(transport);
 
   let probeIdentity: DeviceIdentity | undefined;
   let connector: IDeviceDriver | undefined;
   let helloReply = "";
 
+  // Boot output buffered in a USB bridge, or printed after a port-open reset, must
+  // not reach the classifier: a stray "ready" in it passes for the Ambit sentinel.
+  if (settleMs > 0) {
+    const discarded = await settle(settleMs);
+    if (discarded) log.debug("identify: discarded startup output", { chars: discarded.length });
+  }
+
   // Probe 1: every known console firmware answers "hello" with a signature.
   for (let attempt = 0; attempt <= helloRetries; attempt++) {
-    // Hello arrives in several writes, an Ambit's version last, so only a line ending completes it.
     const reply = await probe(HELLO_PROBE, {
       timeoutMs,
-      isComplete: (buffer) => buffer.includes("\n"),
+      isComplete: (buffer) =>
+        isRecognisedHello(buffer) || (recogniseAmbyte && classifyAmbyteConsole(buffer) !== null),
     });
     if (reply.trim() === "") continue;
     helloReply = reply.trim();
@@ -356,8 +405,10 @@ export async function identifyDevice(
       log.debug("identify: hello probe matched", { family: classified.family });
       probeIdentity = classified;
       connector = createConnectorForFamily(classified.family, options?.logger);
+      break;
     }
-    break;
+    // An unknown device has still identified itself; noise or a wake error has not.
+    if (parseJsonHello(reply)) break;
   }
 
   // Probe 2: the openJII generic JSON contract answers INFO with a status object.
@@ -387,7 +438,7 @@ export async function identifyDevice(
       connector = createConnectorForFamily(family, options?.logger);
     }
 
-    // The hello probe ends on the echo's line break; the prompt comes after.
+    // A console that only echoed the hellos shows its prompt after this one.
     const ambyte = !parsed && recogniseAmbyte ? classifyAmbyteConsole(reply) : null;
     if (ambyte) {
       log.debug("identify: Ambyte console prompt matched");
