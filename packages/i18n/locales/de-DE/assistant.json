@@ -6,7 +6,8 @@
   "lists": {
     "back": "Zurück zur Unterhaltung",
     "open": "Unterhaltungen: {{title}}",
-    "chats": "Unterhaltungen"
+    "chats": "Unterhaltungen",
+    "memory": "Gedächtnis"
   },
   "chats": {
     "loading": "Ihre Unterhaltungen werden geladen",
@@ -36,6 +37,38 @@
     "missing": "Was hat gefehlt?",
     "send": "Senden",
     "notSaved": "Ihre Antwort wurde nicht gespeichert"
+  },
+  "memory": {
+    "loading": "Das Gedächtnis wird geladen",
+    "failed": "Das Gedächtnis wurde nicht geladen",
+    "empty": {
+      "title": "Noch nichts gemerkt",
+      "body": "Sagen Sie Ask openJII in einer Unterhaltung, wie Sie gern arbeiten, zum Beispiel „Ich verwende metrische Einheiten“."
+    },
+    "about": "Was Sie Ask openJII über Ihre Arbeitsweise gesagt haben, in Ihren eigenen Worten. Es wird in jeder Unterhaltung verwendet. Nur Sie können es sehen. Wenn Sie einen Eintrag löschen, ändert das die Unterhaltung nicht, aus der er stammt. Spätere Fragen in dieser Unterhaltung können ihn weiterhin mitsenden.",
+    "kinds": {
+      "preference": "Vorliebe",
+      "correction": "Korrektur",
+      "habit": "Gewohnheit"
+    },
+    "from": "aus „{{title}}“",
+    "fromChat": "aus einer Unterhaltung",
+    "fromDeleted": "aus einer gelöschten Unterhaltung",
+    "delete": "Löschen",
+    "deleteItem": "Löschen: {{text}}",
+    "notDeleted": "Dies wurde nicht aus dem Gedächtnis gelöscht. Versuchen Sie es noch einmal.",
+    "notCertain": "Es ist nicht sicher, ob dies gelöscht wurde. Prüfen Sie die Liste.",
+    "deleteAll": "Alle löschen",
+    "deleteAllTitle": "Alles löschen, was gemerkt ist?",
+    "deleteAllBody": "Ask openJII vergisst sie endgültig. Die Unterhaltungen, aus denen sie stammen, ändern sich nicht.",
+    "notAllDeleted": "Die Einträge wurden nicht gelöscht. Versuchen Sie es noch einmal.",
+    "saved": "Gemerkt: „{{text}}“",
+    "previous": "Anstelle von: „{{text}}“",
+    "removed": "Aus dem Gedächtnis entfernt: „{{text}}“",
+    "gone": "Nicht mehr im Gedächtnis",
+    "used": "Aus dem Gedächtnis",
+    "show": "Alles anzeigen, was gemerkt ist",
+    "quoted": "„{{text}}“"
   },
   "asked": "Sie haben gefragt:",
   "toEnd": "Zum Ende",
@@ -179,6 +212,10 @@
     "platform": {
       "started": "In openJII wird etwas nachgeschlagen",
       "finished": "In openJII etwas nachgeschlagen"
+    },
+    "memory": {
+      "started": "Das Gedächtnis wird aktualisiert",
+      "finished": "Das Gedächtnis aktualisiert"
     },
     "guide": {
       "started": "Eine Methodenanleitung wird gelesen",

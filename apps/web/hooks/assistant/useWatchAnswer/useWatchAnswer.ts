@@ -1,3 +1,4 @@
+import { assistantMemoriesKey } from "@/hooks/assistant/useAssistantMemories/useAssistantMemories";
 import { assistantStatusKey } from "@/hooks/assistant/useAssistantStatus/useAssistantStatus";
 import {
   assistantThreadKey,
@@ -42,6 +43,11 @@ export function useWatchAnswer(
           if (next === answer) return;
           answer = next;
           updateRunningTurn(queryClient, key, turnId, { answer, after });
+          if (event.type === "memory") {
+            const list = { queryKey: assistantMemoriesKey(userId) };
+            // A first read on its way is not started again otherwise, and may lack the new item.
+            void queryClient.cancelQueries(list).then(() => queryClient.invalidateQueries(list));
+          }
         }
       },
       onDrop: (isRefused) => {

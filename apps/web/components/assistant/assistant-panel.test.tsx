@@ -843,7 +843,7 @@ describe("the page", () => {
 });
 
 describe("the lists", () => {
-  it("shows the chats in place of the chat, and goes back with the draft kept", async () => {
+  it("shows the chats and the memory in place of the chat, and goes back with the draft kept", async () => {
     reopenChat(answered("Line B does."));
     await screen.findByText("Line B does.");
     const user = userEvent.setup();
@@ -851,7 +851,8 @@ describe("the lists", () => {
     await user.type(box, "And line A?");
 
     await user.click(screen.getByRole("button", { name: "lists.open:PSII efficiency" }));
-    expect(screen.getByRole("region", { name: "lists.chats" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "lists.chats", selected: true })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "lists.memory" })).toBeVisible();
     expect(screen.queryByText("Line B does.")).not.toBeInTheDocument();
 
     const back = screen.getByRole("button", { name: "lists.back" });

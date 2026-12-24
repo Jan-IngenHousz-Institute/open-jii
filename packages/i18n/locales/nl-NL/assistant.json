@@ -6,7 +6,8 @@
   "lists": {
     "back": "Terug naar het gesprek",
     "open": "Gesprekken: {{title}}",
-    "chats": "Gesprekken"
+    "chats": "Gesprekken",
+    "memory": "Geheugen"
   },
   "chats": {
     "loading": "Je gesprekken worden geladen",
@@ -36,6 +37,38 @@
     "missing": "Wat ontbrak er?",
     "send": "Versturen",
     "notSaved": "Je antwoord is niet opgeslagen"
+  },
+  "memory": {
+    "loading": "Het geheugen wordt geladen",
+    "failed": "Het geheugen is niet geladen",
+    "empty": {
+      "title": "Nog niets onthouden",
+      "body": "Vertel Ask openJII in een gesprek hoe je graag werkt, bijvoorbeeld “Ik gebruik metrische eenheden”."
+    },
+    "about": "Wat je Ask openJII over je manier van werken hebt verteld, in je eigen woorden. Het wordt in elk gesprek gebruikt. Alleen jij kunt het zien. Als je iets verwijdert, verandert het gesprek waar het uit komt niet. Latere vragen in dat gesprek kunnen het nog steeds meesturen.",
+    "kinds": {
+      "preference": "Voorkeur",
+      "correction": "Correctie",
+      "habit": "Gewoonte"
+    },
+    "from": "uit “{{title}}”",
+    "fromChat": "uit een gesprek",
+    "fromDeleted": "uit een verwijderd gesprek",
+    "delete": "Verwijderen",
+    "deleteItem": "Verwijderen: {{text}}",
+    "notDeleted": "Dit is niet uit het geheugen verwijderd. Probeer het opnieuw.",
+    "notCertain": "Het is niet zeker of dit is verwijderd. Bekijk de lijst.",
+    "deleteAll": "Alles verwijderen",
+    "deleteAllTitle": "Alles verwijderen wat is onthouden?",
+    "deleteAllBody": "Ask openJII vergeet ze definitief. De gesprekken waar ze uit komen veranderen niet.",
+    "notAllDeleted": "De items zijn niet verwijderd. Probeer het opnieuw.",
+    "saved": "Onthouden: “{{text}}”",
+    "previous": "In plaats van: “{{text}}”",
+    "removed": "Uit het geheugen verwijderd: “{{text}}”",
+    "gone": "Niet meer in het geheugen",
+    "used": "Uit het geheugen",
+    "show": "Alles tonen wat is onthouden",
+    "quoted": "“{{text}}”"
   },
   "asked": "Je vroeg:",
   "toEnd": "Naar het einde",
@@ -179,6 +212,10 @@
     "platform": {
       "started": "Er wordt iets opgezocht in openJII",
       "finished": "Iets opgezocht in openJII"
+    },
+    "memory": {
+      "started": "Het geheugen wordt bijgewerkt",
+      "finished": "Het geheugen bijgewerkt"
     },
     "guide": {
       "started": "Een methodegids wordt gelezen",

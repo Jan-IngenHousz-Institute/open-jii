@@ -6,7 +6,7 @@ import { Button } from "@repo/ui/components/button";
 interface AssistantHeaderProps {
   /** The chat's title. */
   title: string;
-  /** Whether the chats are shown in place of the chat. */
+  /** Whether the chats and the memory are shown in place of the chat. */
   isListing: boolean;
   onListingChange: (isListing: boolean) => void;
   canStartChat: boolean;

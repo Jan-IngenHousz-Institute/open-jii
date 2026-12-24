@@ -6,6 +6,8 @@ import { interactive } from "../../shared/disclosure.ts";
 import { zPaginationQuery } from "../../shared/listing.ts";
 import {
   zAssistantFeedback,
+  zAssistantMemoryIdPathParam,
+  zAssistantMemoryList,
   zAssistantPreferences,
   zAssistantStatus,
   zAssistantThread,
@@ -86,4 +88,16 @@ export const assistantContract = {
     .meta(openapi({ method: "PATCH", path: "/api/v1/assistant/preferences", successStatus: 200 }))
     .input(zAssistantPreferences)
     .output(zAssistantPreferences),
+  listMemories: interactive
+    .meta(openapi({ method: "GET", path: "/api/v1/assistant/memory", successStatus: 200 }))
+    .input(z.object({}))
+    .output(zAssistantMemoryList),
+  // Both also succeed when there is nothing left to delete, so every open tab ends up the same.
+  deleteMemory: interactive
+    .meta(openapi({ method: "DELETE", path: "/api/v1/assistant/memory/{id}", successStatus: 204 }))
+    .input(zAssistantMemoryIdPathParam)
+    .output(z.void()),
+  deleteAllMemories: interactive
+    .meta(openapi({ method: "DELETE", path: "/api/v1/assistant/memory", successStatus: 204 }))
+    .output(z.void()),
 };

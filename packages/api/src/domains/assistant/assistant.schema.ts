@@ -35,6 +35,7 @@ const zAssistantStepPart = z.object({
     "library",
     "operations",
     "platform",
+    "memory",
     "guide",
     "chart",
   ]),
@@ -52,6 +53,9 @@ const zAssistantPassage = z.object({
   /** Plain text, as stored when the question was asked. */
   passage: z.string(),
 });
+
+/** A lasting wish for how to answer, a correction of one, or a way the researcher works. */
+export const zAssistantMemoryKind = z.enum(["preference", "correction", "habit"]);
 
 /** What a claim rests on. The backend fills it from what it read, never from the model's text. */
 export const zAssistantSource = z.discriminatedUnion("kind", [
@@ -98,6 +102,8 @@ export const zAssistantSource = z.discriminatedUnion("kind", [
     year: z.int(),
     licence: z.string(),
   }),
+  /** Something the researcher asked to remember, as it read when the question was asked. */
+  z.object({ kind: z.literal("memory"), id: z.guid(), text: z.string() }),
 ]);
 
 /** Sent before the first mark or chart with its number. Only sources that one of them names are sent. */
@@ -106,6 +112,21 @@ const zAssistantSourcePart = z.object({
   /** Counts from 1 within the answer, in the order they are first named. */
   number: z.int(),
   source: zAssistantSource,
+});
+
+/**
+ * A change to what the assistant remembers. It stays when the item is deleted later, so only the
+ * list of memories says whether `id` still exists.
+ */
+const zAssistantMemoryPart = z.object({
+  type: z.literal("memory"),
+  action: z.enum(["added", "replaced", "removed"]),
+  /** Of the new item, or of the removed one. */
+  id: z.guid(),
+  kind: zAssistantMemoryKind,
+  text: z.string(),
+  /** The item that a replacement took away. */
+  previousText: z.string().nullable(),
 });
 
 /** A chart as it would be saved. It holds no rows: a reader reads them again with today's access. */
@@ -127,6 +148,7 @@ export const zAssistantAnswer = z.array(
     zAssistantTextPart,
     zAssistantStepPart,
     zAssistantSourcePart,
+    zAssistantMemoryPart,
     zAssistantChartPart,
   ]),
 );
@@ -175,6 +197,7 @@ export const zAssistantLogEvent = z.discriminatedUnion("type", [
   zAssistantTextPart,
   zAssistantStepPart,
   zAssistantSourcePart,
+  zAssistantMemoryPart,
   zAssistantChartPart,
   zAssistantEndEvent,
 ]);
@@ -187,6 +210,7 @@ export const zAssistantTurnEvent = z.discriminatedUnion("type", [
   zAssistantTextPart.extend({ position: z.int() }),
   zAssistantStepPart.extend({ position: z.int() }),
   zAssistantSourcePart.extend({ position: z.int() }),
+  zAssistantMemoryPart.extend({ position: z.int() }),
   zAssistantChartPart.extend({ position: z.int() }),
   zAssistantEndEvent.extend({ position: z.int(), canRetry: z.boolean() }),
   z.object({ type: z.literal("answer"), answer: zAssistantAnswer }),
@@ -278,10 +302,29 @@ export const zAssistantPreferences = z.object({
   allowChanges: z.boolean(),
 });
 
+export const zAssistantMemory = z.object({
+  id: z.guid(),
+  kind: zAssistantMemoryKind,
+  /** The researcher's own words. */
+  text: z.string(),
+  /** Where it was said. Null once that thread is deleted. */
+  thread: z.object({ id: z.guid(), title: z.string() }).nullable(),
+  createdAt: z.iso.datetime(),
+});
+
+/** Everything the assistant remembers, newest first. */
+export const zAssistantMemoryList = z.object({ items: z.array(zAssistantMemory) });
+
+export const zAssistantMemoryIdPathParam = z.object({ id: zAssistantId });
+
 export type AssistantAnswer = z.infer<typeof zAssistantAnswer>;
 export type AssistantChartPart = z.infer<typeof zAssistantChartPart>;
 export type AssistantEnding = z.infer<typeof zAssistantEnding>;
 export type AssistantFailureReason = z.infer<typeof zAssistantFailureReason>;
+export type AssistantMemory = z.infer<typeof zAssistantMemory>;
+export type AssistantMemoryKind = z.infer<typeof zAssistantMemoryKind>;
+export type AssistantMemoryList = z.infer<typeof zAssistantMemoryList>;
+export type AssistantMemoryPart = z.infer<typeof zAssistantMemoryPart>;
 export type AssistantPage = z.infer<typeof zAssistantPage>;
 export type AssistantSource = z.infer<typeof zAssistantSource>;
 export type AssistantStepCode = z.infer<typeof zAssistantStepPart>["code"];
