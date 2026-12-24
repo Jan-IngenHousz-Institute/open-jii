@@ -1,34 +1,28 @@
+import { getProcedureContractOrThrow } from "@orpc/contract";
+import { getOpenAPIMeta } from "@orpc/openapi";
 import { z } from "zod";
 
+import { contract } from "@repo/api/contract";
 import type { AssistantSource } from "@repo/api/domains/assistant/assistant.schema";
 import { experimentPath } from "@repo/api/domains/experiment/experiment-path";
 import { searchResultPath } from "@repo/api/domains/search/search-result-path";
 import { zSearchResult, zSearchResultType } from "@repo/api/domains/search/search.schema";
 import type { SearchResultType } from "@repo/api/domains/search/search.schema";
 
-/** The operations that return items of one kind, one or a list. */
-const ITEM_OPERATIONS: Partial<Record<string, SearchResultType>> = {
-  "experiments.listHomeExperiments": "experiment",
-  "experiments.getExperiment": "experiment",
-  "experiments.listExperimentDashboards": "dashboard",
-  "experiments.getExperimentDashboard": "dashboard",
-  "experiments.listExperimentVisualizations": "visualization",
-  "experiments.getExperimentVisualization": "visualization",
-  "iot.listDeviceExperiments": "experiment",
-  "iot.listCalibrationDefinitions": "calibration_definition",
-  "macros.listMacros": "macro",
-  "macros.getMacro": "macro",
-  "organizations.getOrganization": "organization",
-  "protocols.listProtocols": "protocol",
-  "protocols.getProtocol": "protocol",
-  "sharing.searchGranteeOrganizations": "organization",
-  "workbooks.listWorkbooks": "workbook",
-  "workbooks.getWorkbook": "workbook",
-};
+/** The kind a plural word of the contract names: `macros`, or `grantee-organizations`. */
+export const itemTypeNamed = (plural: string) =>
+  zSearchResultType.options.find((type) => plural.replaceAll("-", "_").endsWith(`${type}s`));
 
-export const itemTypeOf = (operation: string) => ITEM_OPERATIONS[operation];
+/** The kind of item an operation is about, which is the last fixed word of its path. */
+export function itemTypeOf(operation: string) {
+  const { path } =
+    getOpenAPIMeta(getProcedureContractOrThrow(contract, operation.split("."))) ?? {};
+  const words = path?.split("/").filter((word) => !word.startsWith("{"));
+  return itemTypeNamed(words?.at(-1) ?? "");
+}
 
-const zItem = z.object({
+/** What tells an item apart and leads to its page. */
+export const zItem = z.object({
   id: z.string(),
   // An organization has a type of its own, such as `university`.
   type: z.unknown().optional(),

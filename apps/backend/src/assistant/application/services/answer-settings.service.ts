@@ -12,39 +12,36 @@ import type { AnswerSettings } from "../../core/repositories/assistant-turn.repo
 
 const DEFAULTS = { model: "gpt-6-1-terra", effort: "medium", dailyQuestions: 40 } as const;
 
-const zPayload = z.object({
-  model: z.enum(Object.keys(ASSISTANT_MODELS) as AssistantModel[]),
-  effort: z.enum(ASSISTANT_EFFORTS),
-  dailyQuestions: z.int().min(1).max(1000),
-});
-
 /** What an operator set in the payload of the `assistant-answers` flag. */
 @Injectable()
 export class AnswerSettingsService {
   private readonly logger = new Logger(AnswerSettingsService.name);
+  private readonly zPayload = z
+    .record(z.string(), z.unknown())
+    .catch({})
+    .pipe(
+      z.object({
+        model: z
+          .enum(Object.keys(ASSISTANT_MODELS) as AssistantModel[])
+          .catch(() => this.defaultOf("model")),
+        effort: z.enum(ASSISTANT_EFFORTS).catch(() => this.defaultOf("effort")),
+        dailyQuestions: z
+          .int()
+          .min(1)
+          .max(1000)
+          .catch(() => this.defaultOf("dailyQuestions")),
+      }),
+    );
 
   constructor(@Inject(ANALYTICS_PORT) private readonly analytics: AnalyticsPort) {}
 
   async read(): Promise<AnswerSettings> {
     const flag = await this.analytics.readEnvironmentFeatureFlag(FEATURE_FLAGS.ASSISTANT_ANSWERS);
     if (!flag.isEnabled) return { isPaused: true, ...DEFAULTS };
-
-    const payload = z.record(z.string(), z.unknown()).safeParse(flag.payload).data ?? {};
-    return {
-      isPaused: false,
-      model: this.valueOf("model", payload),
-      effort: this.valueOf("effort", payload),
-      dailyQuestions: this.valueOf("dailyQuestions", payload),
-    };
+    return { isPaused: false, ...this.zPayload.parse(flag.payload) };
   }
 
-  private valueOf<K extends keyof typeof DEFAULTS>(
-    setting: K,
-    payload: Record<string, unknown>,
-  ): z.infer<typeof zPayload>[K] {
-    const value = zPayload.shape[setting].safeParse(payload[setting]);
-    if (value.success) return value.data as z.infer<typeof zPayload>[K];
-
+  private defaultOf<K extends keyof typeof DEFAULTS>(setting: K) {
     this.logger.error({
       msg: "Assistant setting is missing or invalid, using the default",
       errorCode: ErrorCodes.ASSISTANT_SETTING_INVALID,
