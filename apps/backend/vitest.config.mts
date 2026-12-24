@@ -14,6 +14,7 @@ import { baseConfig } from "@repo/vitest-config/base";
 const LAYER_ORDER: [string, number][] = [
   ["/utils/", 0],
   ["/src/test/", 0],
+  ["/library/core/", 0],
   ["/guards/", 1],
   ["/authorization/", 2],
   ["/services/", 2],

@@ -26,6 +26,9 @@ pnpm db:migrate   # apply Postgres migrations
 pnpm db:studio    # browse Postgres with Drizzle Studio
 ```
 
+Set up an empty database with the migrations, not with `db:push`. Pushing the schema creates neither
+the `vector` extension its library table needs nor the triggers, so it fails on an empty database.
+
 ## ClickHouse migrations
 
 Each file in `clickhouse/migrations` runs once, into the `store` database, recorded in its

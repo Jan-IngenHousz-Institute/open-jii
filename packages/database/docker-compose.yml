@@ -1,6 +1,8 @@
 services:
   postgres:
-    image: postgres:15
+    # Postgres with pgvector, which the assistant's library needs. Same major version and Debian
+    # release as postgres:15, so existing local volumes keep working.
+    image: pgvector/pgvector:pg15
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     restart: always

@@ -71,7 +71,7 @@ export default async function setup(project: TestProject) {
       `POSTGRES_DB=${databaseName}`,
       "--publish",
       "127.0.0.1::5432",
-      "postgres:15",
+      "pgvector/pgvector:pg15",
     );
     const [address] = (await docker("port", container, "5432/tcp")).split("\n");
     const port = address.slice(address.lastIndexOf(":") + 1);
