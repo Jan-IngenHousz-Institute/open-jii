@@ -16,6 +16,9 @@ export const MULTISPEQ_CONSOLE = {
   CANCEL:  "-1+", // cancel a continuous-output command (e.g. hall, 1053)
 } as const;
 
+/** Opens the firmware's reply to a command it does not know; the command as it read it follows. */
+export const MULTISPEQ_BAD_COMMAND = "bad command:";
+
 // ─── Commands shared across all firmware versions ────────────────────────────
 
 // prettier-ignore

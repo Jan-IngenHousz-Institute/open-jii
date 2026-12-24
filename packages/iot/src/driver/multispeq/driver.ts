@@ -16,7 +16,7 @@ import {
 import type { Logger } from "../../utils/logger/logger.ts";
 import { DeviceDriver } from "../driver-base.ts";
 import type { CommandResult, ExecuteOptions } from "../driver-base.ts";
-import { MULTISPEQ_COMMANDS, MULTISPEQ_CONSOLE } from "./commands.ts";
+import { MULTISPEQ_BAD_COMMAND, MULTISPEQ_COMMANDS, MULTISPEQ_CONSOLE } from "./commands.ts";
 import type { MultispeqTransportConfig } from "./config.ts";
 import { MULTISPEQ_FRAMING } from "./config.ts";
 import type {
@@ -39,6 +39,26 @@ const BRACE_ENDED_COMMANDS: ReadonlySet<string> = new Set([
 
 function endsOnBrace(command: string | object): boolean {
   return typeof command === "string" && BRACE_ENDED_COMMANDS.has(command);
+}
+
+/** A quoted string, or what the firmware prints for a number it does not have: `nan`, `-nan`, `inf`. */
+const STRING_OR_NO_NUMBER = /"(?:[^"\\]|\\.)*"|-?\b(?:nan|inf)\b/gi;
+
+/** The reply as JSON, with null for a number the firmware printed no value for; else the reply itself. */
+function parseReply(reply: string): unknown {
+  const json = reply.replace(STRING_OR_NO_NUMBER, (token) =>
+    token.startsWith('"') ? token : "null",
+  );
+  const parsed = tryParseJson(json);
+  const isText = parsed === json;
+  return isText ? reply : parsed;
+}
+
+function throwIfRejected(reply: unknown): void {
+  if (typeof reply === "string" && reply.startsWith(MULTISPEQ_BAD_COMMAND)) {
+    const command = reply.slice(MULTISPEQ_BAD_COMMAND.length).trim();
+    throw new Error(`MultispeQ rejected the command: ${command}`);
+  }
 }
 
 /**
@@ -97,7 +117,7 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
 
     if (!data.endsWith("\n")) {
       if (!this.readingBraceEnded || !data.trimEnd().endsWith("}")) return;
-      const parsed = tryParseJson(this.dataBuffer.join(""));
+      const parsed = parseReply(this.dataBuffer.join(""));
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
       this.optionalLineEnding = true;
     }
@@ -115,10 +135,10 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
       cleanData,
       MULTISPEQ_FRAMING.CHECKSUM_LENGTH,
     );
-    const parsed = tryParseJson(possibleJson);
-    const hasChecksum = parsed !== possibleJson; // tryParseJson returns the original string if parsing fails
+    const parsed = parseReply(possibleJson);
+    const hasChecksum = parsed !== possibleJson; // parseReply returns the original string if parsing fails
 
-    const parsedData = hasChecksum ? parsed : tryParseJson(cleanData);
+    const parsedData = hasChecksum ? parsed : parseReply(cleanData);
     const checksum = hasChecksum ? possibleChecksum : undefined;
 
     this.log.debug("rx complete", { chars: cleanData.length, checksum: checksum ?? "none" });
@@ -167,12 +187,17 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
         this.dataBuffer = [];
         this.bufferLength = 0;
 
+        if (options?.expectReply === false) {
+          await this.writeUnanswered(commandWithEnding);
+          return { success: true };
+        }
+
         // Start listening before the write, not after it. send() resolves when the
         // writer takes the bytes, which can be later than the board's answer; a reply
         // emitted with nobody waiting is dropped for good, and the command then times
         // out and puts the cancel switch on the wire behind a write that worked.
-        const pending = options?.expectReply === false ? null : this.waitForResponse(timeoutMs);
-        void pending?.catch(() => undefined);
+        const pending = this.waitForResponse(timeoutMs);
+        void pending.catch(() => undefined);
 
         try {
           await this.transport.send(commandWithEnding);
@@ -181,19 +206,8 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
           throw error;
         }
 
-        // A console write the firmware never answers: waiting it out would time
-        // out on a healthy device and send the cancel switch behind the command.
-        if (pending === null) {
-          await settle(MULTISPEQ_FRAMING.SILENT_WRITE_SETTLE_MS);
-          // Nothing consumed a reply here, so anything the board did emit is dropped at a
-          // known point. A reply slower than the settle still lands in the next command's
-          // window, which no timeout can catch for a write nobody waits on.
-          this.dataBuffer = [];
-          this.bufferLength = 0;
-          return { success: true };
-        }
-
         const response = await pending;
+        throwIfRejected(response.data);
 
         this.log.debug("command completed", { elapsedMs: Date.now() - startedAt, timeoutMs });
         return {
@@ -212,6 +226,32 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
         };
       }
     });
+  }
+
+  /**
+   * A console write the firmware answers only to refuse it. Waiting for a reply would time out
+   * on a healthy device and send the cancel switch behind the command.
+   */
+  private async writeUnanswered(command: string): Promise<void> {
+    const replies: unknown[] = [];
+    const keepReply = (reply: MultispeqCommandResult) => {
+      replies.push(reply.data);
+    };
+    this.emitter.on("receivedReplyFromDevice", keepReply);
+
+    try {
+      await this.transport?.send(command);
+      await settle(MULTISPEQ_FRAMING.SILENT_WRITE_SETTLE_MS);
+    } finally {
+      this.emitter.off("receivedReplyFromDevice", keepReply);
+      // Anything else the board emitted is dropped at a known point. A reply slower than the
+      // settle still lands in the next command's window, which no timeout can catch for a
+      // write nobody waits on.
+      this.dataBuffer = [];
+      this.bufferLength = 0;
+    }
+
+    replies.forEach(throwIfRejected);
   }
 
   async getDeviceInfo(): Promise<MultispeqDeviceInfo> {
