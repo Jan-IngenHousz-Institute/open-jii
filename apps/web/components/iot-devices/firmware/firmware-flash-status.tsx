@@ -61,6 +61,15 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
     );
   }
 
+  function renderSilent(text: string) {
+    return (
+      <div className="space-y-2">
+        {renderStep(text)}
+        <p className="text-sm">{t("iot.devices.firmware.flash.stillSilent")}</p>
+      </div>
+    );
+  }
+
   function renderReading(reading: ReadingState) {
     const text = t("iot.devices.firmware.flash.stage.readingUnit");
     const isPortLost = reading.route === "choose-again";
@@ -74,9 +83,16 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
     }
 
     const text = t(`iot.devices.firmware.flash.stage.${running.stage}`);
-    const isPortLost = running.stage === "restarting" && running.route === "choose-again";
+    const route = running.stage === "restarting" ? running.route : undefined;
 
-    return isPortLost ? renderPortLost(text) : renderStep(text);
+    switch (route) {
+      case "choose-again":
+        return renderPortLost(text);
+      case "silent":
+        return renderSilent(text);
+      default:
+        return renderStep(text);
+    }
   }
 
   function doneText(done: DoneState) {

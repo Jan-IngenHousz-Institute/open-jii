@@ -3,6 +3,7 @@ import type { BenchFlashFamily } from "@/util/firmware-family";
 import type { AmbyteIdentity, ITransportAdapter } from "@repo/iot";
 import {
   AMBIT_SERIAL_DEFAULTS,
+  AMBYTE_FRAMING,
   AMBYTE_SERIAL_DEFAULTS,
   AmbyteDriver,
   identifyDevice,
@@ -16,6 +17,8 @@ export interface UnitReply {
   printed: string;
   /** An Ambyte's `identity`, which is how it names its firmware. */
   identity?: AmbyteIdentity;
+  /** The port was open for `SILENT_MS` and not a byte came: the unit never left its downloader. */
+  isSilent?: boolean;
 }
 
 export interface SerialAccess {
@@ -27,6 +30,8 @@ export interface SerialAccess {
 }
 
 const LISTEN_MS = 1500;
+/** An Ambyte that starts prints its log within seconds; one still in its downloader prints nothing. */
+const SILENT_MS = 10_000;
 
 const SERIAL_DEFAULTS = {
   ambit: AMBIT_SERIAL_DEFAULTS,
@@ -87,16 +92,28 @@ export class WebSerialAccess implements SerialAccess {
     return { version: family === "ambit" ? info.firmwareVersion : undefined, printed: reply };
   }
 
-  /** The driver waits out the console's start after a reset before it asks. */
-  private async identifyAmbyte(adapter: ITransportAdapter): Promise<UnitReply> {
+  /** A unit that prints is given its console's whole start; a silent one is not waited out. */
+  private async identifyAmbyte(adapter: WebSerialAdapter): Promise<UnitReply | undefined> {
     let printed = "";
+    let bytesPrinted = 0;
+    adapter.onBytesReceived((bytes) => {
+      bytesPrinted += bytes.length;
+    });
     adapter.onDataReceived((chunk) => {
       printed += chunk;
     });
     await this.pause(LISTEN_MS);
 
-    const driver = new AmbyteDriver();
+    const driver = new AmbyteDriver({ consoleReadyTimeoutMs: SILENT_MS - LISTEN_MS });
     await driver.initialize(adapter);
+    if (!adapter.isConnected()) {
+      return undefined;
+    }
+    if (bytesPrinted === 0) {
+      return { printed: "", isSilent: true };
+    }
+
+    await driver.waitForConsole(AMBYTE_FRAMING.CONSOLE_READY_TIMEOUT);
     const identity = await driver.identity();
 
     return { version: identity.firmware ?? undefined, printed: printed.trim(), identity };

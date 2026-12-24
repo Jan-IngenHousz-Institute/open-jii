@@ -9,7 +9,7 @@ import { unzipSync } from "fflate";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
-import type { FlashProgress } from "@repo/iot";
+import type { FlashFamilySpec, FlashProgress } from "@repo/iot";
 import {
   AMBIT_MANIFEST_ASSET,
   AMBYTE_FLASHER_ARGS,
@@ -20,6 +20,7 @@ import {
 import { EsptoolBootloader } from "@repo/iot/flash/web/esptool-bootloader";
 import type { SerialPort } from "@repo/iot/transport/web";
 
+import { BenchIdentification } from "../useBenchIdentification/bench-identification";
 import { AmbyteUnitCheck } from "./ambyte-unit-check";
 import type { AmbyteUnitReport } from "./ambyte-unit-check";
 import { AmbyteWifiCheck } from "./ambyte-wifi-check";
@@ -133,6 +134,11 @@ async function readAmbyteRelease(release: FirmwareRelease): Promise<BenchFlashRe
 /** A release's flash manifest, read through the pass-through, with a way to download each image. */
 export function readRelease(family: BenchFlashFamily, release: FirmwareRelease) {
   return family === "ambyte" ? readAmbyteRelease(release) : readAmbitRelease(release.version);
+}
+
+/** Resets a unit that stayed in its downloader out of it once more, writing nothing. */
+export async function resetOutAgain(port: SerialPort, spec: FlashFamilySpec): Promise<void> {
+  await new BenchIdentification(new EsptoolBootloader(port, spec), spec).run();
 }
 
 /** The device's flash row in the device action record, started and finished once. */
@@ -278,7 +284,9 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
       },
     ): Promise<BenchFlashResult | undefined> => {
       const spec = FLASH_FAMILY_SPECS[family];
-      const restart = await SerialUnitRestart.watch(port, setRoute, serialAccess);
+      const restart = await SerialUnitRestart.watch(port, setRoute, serialAccess, (silentPort) =>
+        resetOutAgain(silentPort, spec),
+      );
       restartRef.current = restart;
 
       const { settings } = session;

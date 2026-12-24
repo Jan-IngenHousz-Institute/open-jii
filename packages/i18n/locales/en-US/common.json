@@ -1182,7 +1182,7 @@
       "PARTITION_TABLE_MISMATCH": "The unit's partition table differs from the release's, and writing it could move the settings partition, so nothing was written.",
       "FLASH_WRITE_FAILED": "Writing to the unit stopped part way. Flash the release again before using the unit.",
       "FLASH_VERIFY_MISMATCH": "{{file}} reads back differently from what was written. Flash the release again before using the unit.",
-      "RESTART_TIMEOUT": "The unit did not report its firmware within {{seconds}} seconds of restarting.",
+      "RESTART_TIMEOUT": "The unit did not report its firmware within {{seconds}} seconds of restarting. Unplug it and plug it in again: that starts a unit that stayed in its bootloader.",
       "RESTART_VERSION_MISMATCH": "The restarted unit reports firmware {{reported}}, not {{expected}}.",
       "ALREADY_ON_RELEASE": "Already on {{version}}.",
       "RELEASE_OLDER_THAN_UNIT": "{{version}} is older than {{running}}, which this unit runs, and names no release it can safely fall back to, so this device was skipped.",
