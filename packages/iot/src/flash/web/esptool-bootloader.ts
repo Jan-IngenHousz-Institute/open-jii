@@ -14,8 +14,12 @@ import type { FlashPlan } from "../flash-plan.ts";
 const ESPRESSIF_VID = 0x303a;
 const USB_JTAG_SERIAL_PID = 0x1001;
 
-/** Python esptool's RTS hard reset; esptool-js 0.7.1's own one only releases RTS. */
-const RTS_PULSE = "R1|W100|R0";
+/**
+ * Python esptool's RTS hard reset; esptool-js 0.7.1's own one only releases RTS. DTR is released
+ * first because every RTS change sends DTR again as esptool-js last held it, which is asserted
+ * after a classic entry, and a bridge that sees both asserted does not reset the chip.
+ */
+const RTS_PULSE = "D0|R1|W100|R0";
 
 /** RTC watchdog and super watchdog registers, from Python esptool's `targets/esp32c3.py` and `esp32s3.py`. */
 const WATCHDOG_REGISTERS: Record<

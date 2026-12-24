@@ -542,6 +542,7 @@
           "reflashHint": "Dit exemplaar draait al {{version}}, dus nog eens flashen is opnieuw flashen.",
           "olderRefused": "{{version}} is ouder dan {{running}}, die dit exemplaar draait, en noemt geen release waarop het veilig kan terugvallen, dus deze kan niet worden geflasht.",
           "plugIn": "Sluit het exemplaar aan met zijn USB-kabel en kies daarna de poort, zodat het paneel kan vragen welke firmware het draait.",
+          "ambitAdapter": "Sluit de Ambit aan via zijn USB-naar-serieel-adapter. Op een andere poort kan hij niet melden welke firmware hij draait, en dan eindigt het flashen als mislukt.",
           "choosePort": "Poort kiezen",
           "chooseOtherPort": "Andere poort kiezen",
           "unitRuns": "Het exemplaar meldt dat het {{version}} draait.",
@@ -560,6 +561,7 @@
             "joining": "De schrijfactie is vastgelegd. Wachten tot het exemplaar verbinding maakt met zijn wifi-netwerk. Dit duurt maximaal ongeveer anderhalve minuut, omdat het exemplaar herstart wanneer zijn poort opengaat"
           },
           "chooseAgain": "De poort van het exemplaar kwam niet vanzelf terug. Kies hem opnieuw zodat het exemplaar zijn firmware kan melden.",
+          "stillSilent": "Het exemplaar heeft sinds het herstarten niets gemeld en is daarom nog eens gereset. Blijft het stil, koppel het dan los en sluit het opnieuw aan: de controle gaat vanzelf verder.",
           "done": "Het exemplaar draait {{version}}. De flash staat onder Flashes.",
           "releaseUnreadable": "De release kon niet worden gelezen, dus er is niets geschreven of vastgelegd.",
           "recordRefused": "De flash kon niet worden vastgelegd, dus er is niets geschreven.",

@@ -29,6 +29,7 @@ import type { SerialPort } from "@repo/iot/transport/web";
 import { Button } from "@repo/ui/components/button";
 import { EmptyState } from "@repo/ui/components/empty-state";
 
+import { FirmwareAmbitAdapterNote } from "./firmware-ambit-adapter-note";
 import { FirmwareAmbyteHeldImage } from "./firmware-ambyte-held-image";
 import { FirmwareAmbyteSettingsForm } from "./firmware-ambyte-settings-form";
 import type { AmbyteSettingsValues, AmbyteWriteMode } from "./firmware-ambyte-settings-form";
@@ -253,6 +254,7 @@ export function FirmwareFlashPanel({
             ? t("iot.devices.firmware.flash.plugIn")
             : t("iot.devices.firmware.flash.noSerial")}
         </p>
+        {hasSerial && <FirmwareAmbitAdapterNote family={family} />}
         <Button onClick={handleChoosePort} disabled={!canChoosePort}>
           <Usb className="mr-2 size-4" aria-hidden />
           {t("iot.devices.firmware.flash.choosePort")}

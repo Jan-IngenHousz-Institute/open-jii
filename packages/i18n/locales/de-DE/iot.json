@@ -542,6 +542,7 @@
           "reflashHint": "Auf diesem Gerät läuft bereits {{version}}, ein weiteres Flashen ist also ein erneutes Flashen.",
           "olderRefused": "{{version}} ist älter als {{running}}, das auf diesem Gerät läuft, und nennt kein Release, auf das es sicher zurückfallen kann, daher kann es nicht geflasht werden.",
           "plugIn": "Schließen Sie das Gerät über sein USB-Kabel an und wählen Sie dann seinen Port, damit das Panel abfragen kann, welche Firmware es ausführt.",
+          "ambitAdapter": "Schließen Sie den Ambit über seinen USB-Seriell-Adapter an. An einem anderen Port kann er nicht melden, welche Firmware er ausführt, und das Flashen würde als fehlgeschlagen enden.",
           "choosePort": "Port wählen",
           "chooseOtherPort": "Anderen Port wählen",
           "unitRuns": "Das Gerät meldet, dass es {{version}} ausführt.",
@@ -560,6 +561,7 @@
             "joining": "Der Schreibvorgang ist erfasst. Warten, bis sich das Gerät mit seinem WLAN-Netz verbindet. Das dauert bis zu etwa anderthalb Minuten, weil das Gerät neu startet, wenn sein Port geöffnet wird"
           },
           "chooseAgain": "Der Port des Geräts ist nicht von selbst zurückgekommen. Wählen Sie ihn erneut, damit das Gerät seine Firmware melden kann.",
+          "stillSilent": "Das Gerät hat seit dem Neustart nichts ausgegeben und wurde deshalb noch einmal zurückgesetzt. Bleibt es still, trennen Sie es und schließen Sie es wieder an: Die Prüfung läuft von selbst weiter.",
           "done": "Auf dem Gerät läuft {{version}}. Der Flash-Vorgang ist unter Flash-Vorgänge erfasst.",
           "releaseUnreadable": "Das Release konnte nicht gelesen werden, daher wurde nichts geschrieben oder erfasst.",
           "recordRefused": "Der Flash-Vorgang konnte nicht erfasst werden, daher wurde nichts geschrieben.",

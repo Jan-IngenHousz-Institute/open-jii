@@ -100,16 +100,20 @@ const image = (name: string, offset: number, length: number): FlashImage => ({
   data: new Uint8Array(length).fill(offset % 251),
 });
 
-const usbJtagPort = (): SerialPort => ({
+const portOf = (usbVendorId: number, usbProductId: number): SerialPort => ({
   readable: null,
   writable: null,
   open: () => Promise.resolve(),
   close: () => Promise.resolve(),
-  getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }),
+  getInfo: () => ({ usbVendorId, usbProductId }),
   setSignals: () => Promise.resolve(),
   addEventListener: () => undefined,
   removeEventListener: () => undefined,
 });
+
+/** The chip's own USB, and the CH9102 an Ambit's bench adapter carries. */
+const usbJtagPort = () => portOf(0x303a, 0x1001);
+const bridgePort = () => portOf(0x1a86, 0x55d4);
 
 const asciiHex = (text: string) =>
   Array.from(text, (char) => char.charCodeAt(0).toString(16).padStart(2, "0")).join("");
@@ -131,7 +135,7 @@ const ambytePlan = () =>
     image("ambyte-iot.bin", 0x20000, 40000),
   ]);
 
-const ambit = () => new EsptoolBootloader(usbJtagPort(), FLASH_FAMILY_SPECS.ambit);
+const ambit = () => new EsptoolBootloader(bridgePort(), FLASH_FAMILY_SPECS.ambit);
 
 beforeEach(() => {
   esptool.calls.length = 0;
@@ -140,7 +144,7 @@ beforeEach(() => {
 });
 
 describe("EsptoolBootloader", () => {
-  it("talks to an Ambit's ROM: USB reset in at 115200, SPI attach, no stub, RTS pulse out", async () => {
+  it("talks to an Ambit's ROM: classic reset in at 115200, SPI attach, no stub, RTS pulse out", async () => {
     const bootloader = ambit();
 
     const unit = await bootloader.connect();
@@ -151,10 +155,10 @@ describe("EsptoolBootloader", () => {
     expect(unit).toEqual({ chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" });
     expect(esptool.calls.filter((call) => !call.startsWith("reg "))).toEqual([
       "loader 115200",
-      "detect usb_reset",
+      "detect default_reset",
       "attach 0",
       "write 0,8000,e000,10000",
-      "custom-reset R1|W100|R0",
+      "custom-reset D0|R1|W100|R0",
       "disconnect",
     ]);
   });
@@ -169,8 +173,20 @@ describe("EsptoolBootloader", () => {
     expect(esptool.calls).toContain("md5 8000 3072");
   });
 
-  it("disables both watchdogs over USB Serial/JTAG before attaching the flash", async () => {
+  it("enters a MiniPAR, which is on its own USB, with the USB reset", async () => {
+    await new EsptoolBootloader(usbJtagPort(), FLASH_FAMILY_SPECS.minipar).identify();
+
+    expect(esptool.calls).toEqual(["loader 115200", "detect usb_reset"]);
+  });
+
+  it("leaves the watchdogs alone behind a bridge, as Python esptool does", async () => {
     await ambit().connect();
+
+    expect(esptool.calls).toEqual(["loader 115200", "detect default_reset", "attach 0"]);
+  });
+
+  it("disables both watchdogs over USB Serial/JTAG before attaching the flash", async () => {
+    await new EsptoolBootloader(usbJtagPort(), FLASH_FAMILY_SPECS.ambit).connect();
 
     expect(esptool.calls.filter((call) => call.startsWith("reg "))).toEqual([
       "reg 0x600080a8=0x50d83aa1",
@@ -191,7 +207,7 @@ describe("EsptoolBootloader", () => {
     const unit = await ambit().connect();
 
     expect(unit.chip).toBe("ESP32-S3");
-    expect(esptool.calls).toEqual(["loader 115200", "detect usb_reset"]);
+    expect(esptool.calls).toEqual(["loader 115200", "detect default_reset"]);
   });
 
   it("identifies a unit by its chip and MAC without touching its registers or its flash", async () => {
@@ -204,8 +220,8 @@ describe("EsptoolBootloader", () => {
     expect(unit).toEqual({ chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" });
     expect(esptool.calls).toEqual([
       "loader 115200",
-      "detect usb_reset",
-      "custom-reset R1|W100|R0",
+      "detect default_reset",
+      "custom-reset D0|R1|W100|R0",
       "disconnect",
     ]);
   });
@@ -232,7 +248,7 @@ describe("EsptoolBootloader", () => {
     await bootloader.connect();
     await bootloader.leave();
 
-    expect(esptool.calls.slice(2)).toEqual(["custom-reset R1|W100|R0"]);
+    expect(esptool.calls.slice(2)).toEqual(["custom-reset D0|R1|W100|R0"]);
   });
 
   it("runs an Ambyte's stub at its baud rate and leaves through the watchdog", async () => {

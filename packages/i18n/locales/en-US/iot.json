@@ -542,6 +542,7 @@
           "reflashHint": "This unit already runs {{version}}, so flashing it again is a reflash.",
           "olderRefused": "{{version}} is older than {{running}}, which this unit runs, and names no release it can safely fall back to, so it cannot be flashed.",
           "plugIn": "Plug the unit in by its USB cable, then choose its port so the panel can ask which firmware it runs.",
+          "ambitAdapter": "Connect the Ambit through its USB to serial adapter. On any other port it cannot say which firmware it runs, so the flash would end as failed.",
           "choosePort": "Choose the port",
           "chooseOtherPort": "Choose another port",
           "unitRuns": "The unit says it runs {{version}}.",
@@ -560,6 +561,7 @@
             "joining": "The write is recorded. Waiting for the unit to join its Wi-Fi network. This takes up to about a minute and a half, because the unit restarts when its port opens"
           },
           "chooseAgain": "The unit's port did not come back on its own. Choose it again so the unit can report its firmware.",
+          "stillSilent": "The unit has printed nothing since it restarted, so it was reset once more. If it stays silent, unplug it and plug it in again: the check goes on by itself.",
           "done": "The unit runs {{version}}. The flash is recorded under Flashes.",
           "releaseUnreadable": "The release could not be read, so nothing was written or recorded.",
           "recordRefused": "The flash could not be recorded, so nothing was written.",

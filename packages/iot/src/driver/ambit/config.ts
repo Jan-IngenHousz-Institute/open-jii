@@ -1,6 +1,6 @@
 import { OPENJII_FRAME_FOOTER } from "../../utils/framing/openjii-envelope.ts";
 
-/** Ambit serial defaults (ESP32 USB-CDC console). */
+/** Ambit serial defaults: the console is on UART0, reached through a USB to serial bridge. */
 export const AMBIT_SERIAL_DEFAULTS = {
   baudRate: 115200,
   dataBits: 8,
