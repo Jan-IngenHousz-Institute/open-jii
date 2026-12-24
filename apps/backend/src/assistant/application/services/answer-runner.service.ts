@@ -9,7 +9,6 @@ import type {
   AssistantFailureReason,
 } from "@repo/api/domains/assistant/assistant.schema";
 
-import { AssistantAccessEnded } from "../../../common/modules/mcp/services/auth/session-authority";
 import type { AssistantCaller } from "../../../common/modules/mcp/services/auth/session-authority";
 import { AssistantOperations } from "../../../common/modules/mcp/services/dispatch/assistant-operations";
 import { ErrorCodes } from "../../../common/utils/error-codes";
@@ -27,13 +26,14 @@ import type {
 } from "../../core/ports/answer-model.port";
 import { AssistantTurnRepository } from "../../core/repositories/assistant-turn.repository";
 import type { OwnTurn, TurnLease } from "../../core/repositories/assistant-turn.repository";
-import { AnswerGuidesService } from "./answer-guides.service";
 import { AnswerMemoryService } from "./answer-memory.service";
 import { AnswerToolsService } from "./answer-tools.service";
 import type { ResearchTool } from "./answer-tools.service";
 import type { OpenedPage } from "./page-reader.service";
 
 export const TIME_LIMIT_MS = 120_000;
+/** Over both attempts of one answer. */
+export const MAX_MODEL_CALLS = 12;
 const WRITE_MS = 150;
 // How soon a runner without new text notices that its turn was stopped.
 export const RENEW_MS = 2_000;
@@ -58,12 +58,7 @@ const failed = (failureReason: AssistantFailureReason): AssistantEnding => ({
 });
 
 /** Why a run ends before the model does. A lost run is no longer this runner's to end. */
-type Interruption =
-  | "lost"
-  | Extract<AssistantFailureReason, "interrupted" | "time_limit" | "session_ended">;
-
-const endedBy = (error: unknown): Interruption =>
-  error instanceof AssistantAccessEnded ? "session_ended" : "interrupted";
+type Interruption = "lost" | Extract<AssistantFailureReason, "interrupted" | "time_limit">;
 
 class Interrupt {
   private readonly controller = new AbortController();
@@ -99,7 +94,6 @@ export class AnswerRunnerService implements OnModuleDestroy {
     private readonly operations: AssistantOperations,
     private readonly tools: AnswerToolsService,
     private readonly memory: AnswerMemoryService,
-    private readonly guides: AnswerGuidesService,
     @Inject(ANSWER_MODEL) private readonly model: AnswerModel,
   ) {}
 
@@ -154,7 +148,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
       return failed("interrupted");
     }
     const messages: AnswerMessage[] = [
-      { role: "system", content: `${INSTRUCTIONS}\n\n${this.guides.instructions}` },
+      { role: "system", content: INSTRUCTIONS },
       { role: "system", content: `Today is ${new Date().toISOString().slice(0, 10)} in UTC.` },
       ...remembered.value,
       ...history.value,
@@ -163,17 +157,22 @@ export class AnswerRunnerService implements OnModuleDestroy {
     ];
     const renew = () => this.holds(run, draft, interrupt);
     const tools = [
-      ...this.tools.forAnswer(run.caller, sources, signal, renew),
+      ...this.tools.forAnswer(run, sources, signal, renew),
       this.memory.tool(run, sources, draft),
-      this.guides.tool(),
     ].map((tool) => this.withStep(tool, run, draft, interrupt));
 
+    let calls = 0;
+    const confirmSend = async (characters: number) => {
+      const isConfirmed = await this.confirmSend(run, draft, interrupt, characters);
+      if (isConfirmed) calls += 1;
+      return isConfirmed;
+    };
     for (let attempt = 1; ; attempt++) {
       try {
         const chunks = this.model.answer({
           ...{ turnId, userId, organizationId, model, effort },
-          ...{ messages, tools, signal },
-          confirmSend: (characters) => this.confirmSend(run, draft, interrupt, characters),
+          ...{ messages, tools, signal, confirmSend },
+          maxCalls: MAX_MODEL_CALLS - calls,
           onUsage: (usage) => draft.addUsage(usage),
         });
         for await (const text of untilAborted(chunks, signal)) {
@@ -208,8 +207,8 @@ export class AnswerRunnerService implements OnModuleDestroy {
   ): Promise<boolean> {
     try {
       await this.operations.requireAccess(run.caller);
-    } catch (error) {
-      interrupt.raise(endedBy(error));
+    } catch {
+      interrupt.raise("interrupted");
     }
     if (interrupt.ending()) return false;
 
@@ -221,7 +220,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
 
   /** The tool as the model gets it, with its step in the answer. */
   private withStep(
-    { step: stepOf, guide: guideOf, run: use, ...tool }: ResearchTool,
+    { step: stepOf, run: use, ...tool }: ResearchTool,
     run: AnswerRun,
     draft: AnswerDraft,
     interrupt: Interrupt,
@@ -232,14 +231,13 @@ export class AnswerRunnerService implements OnModuleDestroy {
         // Also stores what the call before used, in case the turn is stopped while the tool runs.
         if (!(await this.holds(run, draft, interrupt))) return "";
         const code = stepOf(input);
-        const guide = guideOf?.(input);
-        const step = draft.startStep(code, guide);
+        const step = draft.startStep(code);
         try {
           const result = await use(input);
-          if (!interrupt.ending()) draft.finishStep(step, code, guide);
+          if (!interrupt.ending()) draft.finishStep(step, code);
           return result;
-        } catch (error) {
-          interrupt.raise(endedBy(error));
+        } catch {
+          interrupt.raise("interrupted");
           return "";
         }
       },
@@ -248,7 +246,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
 
   /**
    * Whether the turn is still this runner's. Interrupts the run once it is not. Also stores what is
-   * pending, so a turn that is stopped next keeps every step the model has already used.
+   * pending, so a turn that is stopped next keeps all of it.
    */
   private async holds(run: AnswerRun, draft: AnswerDraft, interrupt: Interrupt): Promise<boolean> {
     const held = await draft.store((events, usage) => this.turns.record(run, events, usage));
