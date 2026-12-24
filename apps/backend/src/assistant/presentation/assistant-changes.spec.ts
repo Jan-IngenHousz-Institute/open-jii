@@ -39,7 +39,7 @@ import {
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { OperationCatalogue } from "../../common/modules/mcp/services/catalogue/operation-catalogue";
 import { InternalOperationDispatch } from "../../common/modules/mcp/services/dispatch/internal-operation-dispatch";
-import { AppError, assertSuccess, failure, success } from "../../common/utils/fp-utils";
+import { AppError, assertSuccess, failure } from "../../common/utils/fp-utils";
 import { ProtocolRepository } from "../../protocols/core/repositories/protocol.repository";
 import { AnswerClient } from "../../test/assistant/answer-client";
 import { useScriptedModel } from "../../test/assistant/scripted-model";
@@ -215,12 +215,11 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
         change(call, "protocols.setVisibility", { id, visibility: "public" });
         change(call, "sharing.createGrant", { resourceType: "protocol", id, ...share });
         change(call, "protocols.deleteProtocol", { id });
-        change(call, "users.deleteUser", { id: userId });
       });
       expect(JSON.stringify(results[0])).toContain("protocols.deleteProtocol");
-      expect(results.slice(2)).toMatchObject(Array(6).fill({ result: { change: "waiting" } }));
-      expect(answer.filter(({ type }) => type === "change")).toHaveLength(6);
-      expect((await storedChanges()).map(({ state }) => state)).toEqual(Array(6).fill("waiting"));
+      expect(results.slice(2)).toMatchObject(Array(5).fill({ result: { change: "waiting" } }));
+      expect(answer.filter(({ type }) => type === "change")).toHaveLength(5);
+      expect((await storedChanges()).map(({ state }) => state)).toEqual(Array(5).fill("waiting"));
       expect(await storedWrites()).toEqual([]);
       expect(await db().select().from(protocols)).toEqual([protocol]);
       expect(await db().select().from(workbooks)).toEqual([workbook]);
@@ -633,17 +632,22 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
         await db().select().from(resourceGrants).where(eq(resourceGrants.granteeId, userId)),
       ).toEqual([]);
     });
+  });
 
-    it("treats the account like anything else the MCP offers", async () => {
-      const remove = first.module.get(DeleteUserUseCase);
-      const execute = vi.spyOn(remove, "execute").mockResolvedValueOnce(success(undefined));
-      const { results } = await answered((call) =>
+  it.each([true, false])(
+    "neither deletes the researcher's account nor asks to, with auto mode %s",
+    async (isAuto) => {
+      await one.allowChanges(isAuto).expect(200);
+      const execute = vi.spyOn(first.module.get(DeleteUserUseCase), "execute");
+      const { results, answer } = await answered((call) =>
         change(call, "users.deleteUser", { id: userId }),
       );
-      expect(results).toMatchObject([{ result: { change: "saved" } }]);
-      expect(execute).toHaveBeenCalledTimes(1);
-    });
-  });
+      expect(results[0]).toHaveProperty("error");
+      expect(answer.filter(({ type }) => type === "change")).toEqual([]);
+      expect(await storedChanges()).toEqual([]);
+      expect(execute).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([true, false])(
     "tells the model what the contract refuses, and makes no card of it, with auto mode %s",

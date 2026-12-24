@@ -8,7 +8,7 @@ import { contract } from "@repo/api/contract";
 import { openAPIErrorStatuses } from "@repo/api/shared/openapi-status";
 
 import {
-  credentialOperations,
+  nonDelegableOperations,
   reviewedDelegatedOperations,
 } from "../../../../../test/mcp/delegated-inventory";
 import { buildReadCatalogue, findOperations } from "./operation-catalogue";
@@ -99,7 +99,7 @@ it("publishes exactly the reviewed delegated unary operations with unique portab
   expect(byName.size).toBe(manifest.length);
   expect(descriptors.size).toBe(published.length);
   const names = manifest
-    .filter(({ name, stream }) => !stream && !credentialOperations.includes(name))
+    .filter(({ name, stream }) => !stream && !nonDelegableOperations.includes(name))
     .map(({ name }) => name)
     .sort();
   expect([...descriptors.keys()].sort()).toEqual(names);
@@ -118,7 +118,7 @@ it("requires review of every delegated operation including the watch", () => {
     ...manifest.filter((row) => row.stream).map((row) => row.name),
   ].sort();
   checkDelegatedInventory(delegated);
-  expect([...reviewedDelegatedOperations, ...credentialOperations].sort()).toEqual(
+  expect([...reviewedDelegatedOperations, ...nonDelegableOperations].sort()).toEqual(
     [...byName.keys()].sort(),
   );
 });
@@ -132,7 +132,7 @@ it.each(manifest)(
     expect(source.path).toBe(row.path);
     expect(source.statuses).toEqual(row.statuses);
     const actual = descriptors.get(row.name);
-    if (row.stream || credentialOperations.includes(row.name)) {
+    if (row.stream || nonDelegableOperations.includes(row.name)) {
       expect(actual).toBeUndefined();
       return;
     }

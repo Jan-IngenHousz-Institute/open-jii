@@ -273,6 +273,26 @@ describe("reads", () => {
   });
 });
 
+it("cannot find or call the deletion of the researcher's own account", async () => {
+  const person = await researcher();
+  const dispatch = vi.spyOn(app.module.get(InternalOperationDispatch), "execute");
+  const name = "users.deleteUser";
+  expect((await person.find(name)).map((operation) => operation.name)).not.toContain(name);
+
+  const input = { id: person.userId };
+  const approval = { operation: name, inputDigest: digest(input) };
+  for (const request of [
+    { name, input },
+    { name, input, approval },
+  ]) {
+    const denied = await refusal(person.call(request));
+    expect(denied).not.toBeInstanceOf(ApprovalRequired);
+    expect(denied.getStatus()).toBe(404);
+  }
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(await person.writes()).toEqual([]);
+});
+
 describe("the limits on what a connected app may pass", () => {
   it.each(["", "two words", "k".repeat(129)])(
     "refuses the idempotency key %j without making a change",
