@@ -54,15 +54,19 @@ Separate the editable draft from the version runs rely on, as workbooks do.
 7. **The server picks the version a unit runs.** Nothing pins a version. A unit runs
    the latest released version, by number, whose range holds the firmware it
    reported, so where two ranges overlap the higher number wins. A unit that reported
-   no firmware runs the latest released version.
+   no firmware fits only a version open at both ends, so it runs the latest of those.
    `GET /api/v1/calibration-definitions/{definitionId}/version` with a `firmware`
-   query answers with that version. When no released version holds the firmware, the
-   refusal carries the reason code `FIRMWARE_OUT_OF_RANGE` with the reported firmware
-   and every released version's range, so the operator can see which firmware would
-   fit. A calibration with no released version answers `CALIBRATION_NOT_RELEASED`.
-   Creating a run takes an optional version number: the version it names must be
-   released and its range must hold the firmware. Without a number, a released
-   calibration runs the version the same rule picks, and a draft runs as a test run.
+   query answers with that version, and with `firmwareUnreported=true` for a unit that
+   answered without naming its firmware. With neither it answers the latest released
+   version, the rig to show before the unit has said anything. When no released version
+   fits, the refusal carries the reason code `FIRMWARE_OUT_OF_RANGE` with the reported
+   firmware, or `FIRMWARE_NOT_REPORTED`, and every released version's range, so the
+   operator can see which firmware would fit. A calibration with no released version
+   answers `CALIBRATION_NOT_RELEASED`. Creating a run takes an optional version number:
+   the version it names must be released and its range must hold the firmware, by the
+   same rule. A run without a number is a test run of the open draft, held to the
+   draft's own range. When no draft is open it is refused with `NO_OPEN_DRAFT`, because
+   the draft was released after its steps were measured and the release may differ.
 8. **A run records the version it relied on, and everything after it reads that
    version.** `calibration_runs.definition_version_id` points at the released version
    row, with a restricted delete. The capture check at creation, the script and
@@ -127,8 +131,8 @@ calibration became a draft, and its earlier runs test runs.
 
 ## Follow-up
 
-- The phone does not yet ask the version route, so it sends no version number and
-  the server picks the version when the run is created.
+- The phone does not calibrate yet. It has to ask the version route and send the
+  number it answers, because a run without one is a test run of the open draft.
 - A bench sitting started for a tray of units does not yet ask once which version to
   run.
 - A device does not yet show that it needs recalibration when its firmware leaves
