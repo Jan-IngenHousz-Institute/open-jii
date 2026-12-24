@@ -13,7 +13,12 @@ import {
   zCalibrationWriteResults,
   zSkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { calibrationDefinitions, calibrationRuns, deviceCalibrations } from "@repo/database";
+import {
+  calibrationDefinitions,
+  calibrationRuns,
+  deviceCalibrationWrites,
+  deviceCalibrations,
+} from "@repo/database";
 
 export const createCalibrationDefinitionSchema = createInsertSchema(calibrationDefinitions)
   .omit({
@@ -48,10 +53,16 @@ export const selectCalibrationRunSchema = createSelectSchema(calibrationRuns).ex
   postInfo: z.record(z.string(), z.unknown()).nullable(),
 });
 
+export const selectDeviceCalibrationWriteSchema = createSelectSchema(deviceCalibrationWrites)
+  .omit({ calibrationId: true, writeId: true })
+  .extend({ results: zCalibrationWriteResults });
+
 export const selectDeviceCalibrationSchema = createSelectSchema(deviceCalibrations).extend({
   blocks: zAppliedCalibrationBlocks,
   writeResults: zCalibrationWriteResults.nullable(),
   verification: zCalibrationRunPayload.nullable(),
+  writes: z.array(selectDeviceCalibrationWriteSchema),
+  blockWrittenAt: z.record(z.string(), z.date().nullable()),
 });
 
 export type CreateCalibrationDefinitionDto = z.infer<typeof createCalibrationDefinitionSchema>;
@@ -60,6 +71,7 @@ export type CalibrationDefinitionDto = z.infer<typeof selectCalibrationDefinitio
   organizationName?: string | null;
 };
 export type CalibrationRunDto = z.infer<typeof selectCalibrationRunSchema>;
+export type DeviceCalibrationWriteDto = z.infer<typeof selectDeviceCalibrationWriteSchema>;
 export type DeviceCalibrationDto = z.infer<typeof selectDeviceCalibrationSchema>;
 
 /** Run row plus the version of the definition that produced it (join-derived). */

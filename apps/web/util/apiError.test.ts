@@ -128,26 +128,44 @@ describe("describeApiError", () => {
   }
 
   it("reads a listed code with values that parse as the code's sentence", () => {
-    expect(describeApiError(refusal("UNIT_MISMATCH", serials), translate())).toEqual({
+    expect(describeApiError(refusal("UNIT_MISMATCH", serials), translate(), "en-US")).toEqual({
       kind: "reason",
+      code: "UNIT_MISMATCH",
       text: "errors.reason.UNIT_MISMATCH:A4:CF:12:AA:93:B0:a4cf12aa93b1",
+    });
+  });
+
+  it("prints a time among the values the way the page prints times", () => {
+    const supersededAt = "2026-09-02T08:00:00.000Z";
+    const error = refusal("CALIBRATION_SUPERSEDED", { supersededAt });
+
+    expect(describeApiError(error, translate(), "de-DE")).toEqual({
+      kind: "reason",
+      code: "CALIBRATION_SUPERSEDED",
+      text: `errors.reason.CALIBRATION_SUPERSEDED:${new Date(supersededAt).toLocaleString("de-DE")}`,
     });
   });
 
   it("reads a listed code whose values do not parse as the server's message", () => {
     const error = refusal("UNIT_MISMATCH", { deviceSerial: "A4:CF:12:AA:93:B0" });
 
-    expect(describeApiError(error, translate())).toEqual({ kind: "message", text: "Wrong unit" });
+    expect(describeApiError(error, translate(), "en-US")).toEqual({
+      kind: "message",
+      text: "Wrong unit",
+    });
   });
 
   it("reads an unlisted code as the server's message", () => {
     const error = refusal("EXPERIMENT_INVALID_STATE", serials);
 
-    expect(describeApiError(error, translate())).toEqual({ kind: "message", text: "Wrong unit" });
+    expect(describeApiError(error, translate(), "en-US")).toEqual({
+      kind: "message",
+      text: "Wrong unit",
+    });
   });
 
   it("reads an error that is not from the API as its own message", () => {
-    expect(describeApiError(new Error("Port closed"), translate())).toEqual({
+    expect(describeApiError(new Error("Port closed"), translate(), "en-US")).toEqual({
       kind: "message",
       text: "Port closed",
     });
@@ -194,7 +212,7 @@ describe("describeReason", () => {
   it("prints a number to six significant digits", () => {
     const values = { coefficient: "slope", value: 24.50000001, min: 0.1, max: 10 };
 
-    expect(describeReason("FIT_COEFFICIENT_OUT_OF_RANGE", values, translate())).toBe(
+    expect(describeReason("FIT_COEFFICIENT_OUT_OF_RANGE", values, translate(), "en-US")).toBe(
       "errors.reason.FIT_COEFFICIENT_OUT_OF_RANGE:slope:24.5:0.1:10",
     );
   });
@@ -202,7 +220,7 @@ describe("describeReason", () => {
   it("prints an unbounded side of a range as infinity", () => {
     const values = { coefficient: "intercept", value: 120, min: null, max: 5 };
 
-    expect(describeReason("FIT_COEFFICIENT_OUT_OF_RANGE", values, translate())).toBe(
+    expect(describeReason("FIT_COEFFICIENT_OUT_OF_RANGE", values, translate(), "en-US")).toBe(
       "errors.reason.FIT_COEFFICIENT_OUT_OF_RANGE:intercept:120:-∞:5",
     );
   });
@@ -211,10 +229,10 @@ describe("describeReason", () => {
     const r2 = { value: null, min: 0.99 };
     const slope = { coefficient: "slope", value: null, min: 0.1, max: 10 };
 
-    expect(describeReason("FIT_R2_BELOW_MIN", r2, translate())).toBe(
+    expect(describeReason("FIT_R2_BELOW_MIN", r2, translate(), "en-US")).toBe(
       "errors.reasonNotComputed.FIT_R2_BELOW_MIN:0.99",
     );
-    expect(describeReason("FIT_COEFFICIENT_OUT_OF_RANGE", slope, translate())).toBe(
+    expect(describeReason("FIT_COEFFICIENT_OUT_OF_RANGE", slope, translate(), "en-US")).toBe(
       "errors.reasonNotComputed.FIT_COEFFICIENT_OUT_OF_RANGE:slope:0.1:10",
     );
   });
@@ -222,14 +240,14 @@ describe("describeReason", () => {
   it("prints a whole number exactly beside a bound one apart", () => {
     const values = { coefficient: "baseline.channels[2]", value: 16_777_216, max: 16_777_215 };
 
-    expect(describeReason("COEFFICIENT_ABOVE_MAX", values, translate())).toBe(
+    expect(describeReason("COEFFICIENT_ABOVE_MAX", values, translate(), "en-US")).toBe(
       "errors.reason.COEFFICIENT_ABOVE_MAX:baseline.channels[2]:16777216:16777215",
     );
   });
 
   it("gives nothing for an unlisted code or values that do not parse", () => {
-    expect(describeReason("R_SQUARED_LOW", { value: 0.9 }, translate())).toBeNull();
-    expect(describeReason("FIT_R2_BELOW_MIN", { value: "low" }, translate())).toBeNull();
+    expect(describeReason("R_SQUARED_LOW", { value: 0.9 }, translate(), "en-US")).toBeNull();
+    expect(describeReason("FIT_R2_BELOW_MIN", { value: "low" }, translate(), "en-US")).toBeNull();
   });
 });
 
@@ -255,7 +273,7 @@ describe("describeOutputSchemaChecks", () => {
       },
     });
 
-    expect(describeOutputSchemaChecks(error, translate())).toEqual([
+    expect(describeOutputSchemaChecks(error, translate(), "en-US")).toEqual([
       "errors.reason.COEFFICIENT_ABOVE_MAX:par.slope:24.5:10",
       "errors.reason.SCHEMA_BLOCK_MISSING:spec",
     ]);
@@ -264,6 +282,6 @@ describe("describeOutputSchemaChecks", () => {
   it("gives nothing for any other refusal", () => {
     const error = new ORPCError("FORBIDDEN", { message: "No", data: { code: "FORBIDDEN" } });
 
-    expect(describeOutputSchemaChecks(error, translate())).toEqual([]);
+    expect(describeOutputSchemaChecks(error, translate(), "en-US")).toEqual([]);
   });
 });

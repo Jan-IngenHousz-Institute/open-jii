@@ -86,17 +86,18 @@ export function CalibrationRunDetail({
   const isUnwritten = applied?.writtenToDeviceAt === null;
   // A write is checked against the calibration's procedure, so it waits until the viewer can read it.
   const canReadDefinition = definition.data !== undefined;
+  const isSuperseded = applied !== undefined && applied.supersededAt !== null;
 
   async function approve() {
     try {
       await approveRun.mutateAsync({ runId });
     } catch (error) {
       // A refusal by the output schema names each check it failed; anything else stays generic.
-      const checks = describeOutputSchemaChecks(error, t);
+      const checks = describeOutputSchemaChecks(error, t, locale);
       const isSchemaRefusal = checks.length > 0;
       toast({
         title: isSchemaRefusal
-          ? describeApiError(error, t).text
+          ? describeApiError(error, t, locale).text
           : t("iot.calibration.review.approveFailed"),
         description: isSchemaRefusal ? checks.join(" ") : undefined,
         variant: "destructive",
@@ -204,7 +205,7 @@ export function CalibrationRunDetail({
     if (isUndecided) {
       return renderDecision();
     }
-    if (isUnwritten && canReadDefinition && onWriteToDevice !== undefined) {
+    if (isUnwritten && !isSuperseded && canReadDefinition && onWriteToDevice !== undefined) {
       return (
         <Button type="button" size="sm" onClick={writeToDevice}>
           {t("iot.calibration.run.writeToDevice")}

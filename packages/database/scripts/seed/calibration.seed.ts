@@ -6,6 +6,7 @@ import { db } from "../../src/postgres/database.ts";
 import {
   calibrationDefinitions,
   calibrationRuns,
+  deviceCalibrationWrites,
   deviceCalibrations,
 } from "../../src/postgres/schema.ts";
 import type { SeedDevice, SeedUser } from "./types.ts";
@@ -639,13 +640,24 @@ submit(blocks)
     })
     .returning();
 
-  await db.insert(deviceCalibrations).values({
-    deviceId: d[4].id,
-    runId: benchRun.id,
-    blocks: { par: { coefficients: benchCoefficients } },
-    approvedBy: user.id,
-    writtenToDeviceAt: benchTime,
-    writeResults: { par: { verified: true } },
+  const [benchCalibration] = await db
+    .insert(deviceCalibrations)
+    .values({
+      deviceId: d[4].id,
+      runId: benchRun.id,
+      blocks: { par: { coefficients: benchCoefficients } },
+      approvedBy: user.id,
+      writtenToDeviceAt: benchTime,
+      writeResults: { par: { verified: true } },
+    })
+    .returning();
+
+  await db.insert(deviceCalibrationWrites).values({
+    calibrationId: benchCalibration.id,
+    writeId: crypto.randomUUID(),
+    reportedBy: user.id,
+    reportedAt: benchTime,
+    results: { par: { verified: true } },
   });
   console.log("  Created 1 approved calibration run and the MiniPAR's active calibration");
 }

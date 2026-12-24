@@ -225,6 +225,33 @@ describe("IotCalibrationRunController", () => {
           },
         });
       });
+
+      it("returns 409 CALIBRATION_SUPERSEDED with its time for a replaced calibration", async () => {
+        const replaced = await approveRun((await createRun(definitionId)).body.id);
+        await approveRun((await createRun(definitionId)).body.id);
+
+        const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+          .post(
+            testApp.resolveOrpcPath(contract.iot.reportDeviceCalibrationWrite, {
+              calibrationId: replaced.body.id,
+            }),
+          )
+          .withAuth(userId)
+          .send({ writeId: crypto.randomUUID(), writeResults: { par: { verified: true } } })
+          .expect(StatusCodes.CONFLICT);
+
+        const history: SuperTestResponse<DeviceCalibration[]> = await testApp
+          .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrations, { deviceId }))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        const supersededAt = history.body.find((row) => row.id === replaced.body.id)?.supersededAt;
+
+        expect(supersededAt).toEqual(expect.any(String));
+        expect(response.body.data).toEqual({
+          code: "CALIBRATION_SUPERSEDED",
+          details: { supersededAt },
+        });
+      });
     });
 
     // An external bench brings its own blocks; the platform records them
@@ -409,6 +436,7 @@ describe("IotCalibrationRunController", () => {
         )
         .withAuth(userId)
         .send({
+          writeId: crypto.randomUUID(),
           writeResults: { par: { verified: true } },
           postInfo: { helloReply: "MiniPAR 1.03 cal_par_slope=1.19" },
           verification: { par_check: [{ par: 402.9 }] },
@@ -418,6 +446,14 @@ describe("IotCalibrationRunController", () => {
       expect(response.body.writtenToDeviceAt).not.toBeNull();
       expect(response.body.writeResults).toEqual({ par: { verified: true } });
       expect(response.body.verification).toEqual({ par_check: [{ par: 402.9 }] });
+      expect(response.body.writes).toHaveLength(1);
+      expect(response.body.writes[0]).toMatchObject({
+        reportedAt: response.body.writtenToDeviceAt,
+        reportedBy: userId,
+        reportedSerial: null,
+        results: { par: { verified: true } },
+      });
+      expect(response.body.blockWrittenAt).toEqual({ par: response.body.writtenToDeviceAt });
 
       const stored: SuperTestResponse<CalibrationRun> = await testApp
         .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: run.body.id }))
@@ -438,6 +474,7 @@ describe("IotCalibrationRunController", () => {
         )
         .withAuth(userId)
         .send({
+          writeId: crypto.randomUUID(),
           writeResults: { par: { verified: true } },
           verification: { par_sweep: [{ par_raw: 1 }] },
         })
@@ -455,7 +492,7 @@ describe("IotCalibrationRunController", () => {
           }),
         )
         .withAuth(userId)
-        .send({ writeResults: { led: { verified: true } } })
+        .send({ writeId: crypto.randomUUID(), writeResults: { led: { verified: true } } })
         .expect(StatusCodes.BAD_REQUEST);
     });
 
@@ -779,7 +816,7 @@ describe("IotCalibrationRunController", () => {
                 }),
               )
               .withAuth(userId)
-              .send({ writeResults: { par: { verified: true } } }),
+              .send({ writeId: crypto.randomUUID(), writeResults: { par: { verified: true } } }),
         },
       ];
 

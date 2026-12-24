@@ -1740,6 +1740,29 @@ export const deviceCalibrations = pgTable(
   ],
 );
 
+// Append-only: one row per write to the unit, never updated or deleted by the app.
+export const deviceCalibrationWrites = pgTable(
+  "device_calibration_writes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    calibrationId: uuid("calibration_id")
+      .references(() => deviceCalibrations.id, { onDelete: "cascade" })
+      .notNull(),
+    // Named by the client, so a retried report of the same write finds its entry.
+    writeId: uuid("write_id").notNull(),
+    // Null only on entries backfilled from writes recorded before reports named a person.
+    reportedBy: uuid("reported_by").references(() => users.id),
+    reportedAt: timestamp("reported_at")
+      .default(sql`(now() AT TIME ZONE 'UTC')`)
+      .notNull(),
+    reportedSerial: text("reported_serial"),
+    results: jsonb("results").notNull(),
+  },
+  (t) => [
+    uniqueIndex("device_calibration_writes_calibration_write_uniq").on(t.calibrationId, t.writeId),
+  ],
+);
+
 export const agentWrites = pgTable(
   "agent_writes",
   {

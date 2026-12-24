@@ -825,7 +825,16 @@
         "writeToDevice": "Write to device",
         "skippedTitle": "Steps the bench skipped",
         "writtenSerial": "The written unit reported serial <serial>{{serial}}</serial>.",
-        "writtenSerialNone": "The written unit reported no serial."
+        "writtenSerialNone": "The written unit reported no serial.",
+        "writeIncomplete": "Not every block is confirmed on the device yet, so these coefficients do not count as written.",
+        "blockWritten": "written {{date}}",
+        "blockUnwritten": "not written yet",
+        "reportsTitle": "Write reports",
+        "reportedAt": "Reported {{date}}",
+        "reportedBy": "Reported {{date}} by {{name}}",
+        "reportSerial": "Serial <serial>{{serial}}</serial>",
+        "reportSerialNone": "No serial reported",
+        "superseded": "A later approval on this device replaced these coefficients on {{date}}, so they can no longer be written."
       },
       "cta": {
         "calibrate": "Calibrate",

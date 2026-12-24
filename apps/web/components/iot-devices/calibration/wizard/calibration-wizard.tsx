@@ -160,6 +160,8 @@ export function CalibrationWizard({
     writeSession?.calibration ?? null,
   );
   const [writeResults, setWriteResults] = useState<CalibrationWriteResults | null>(null);
+  // Names the write to the unit, so every report of it, a retry included, is logged once.
+  const [writeId, setWriteId] = useState<string | null>(null);
   const [postInfo, setPostInfo] = useState<Record<string, unknown> | undefined>(undefined);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [isWriting, setIsWriting] = useState(false);
@@ -234,6 +236,9 @@ export function CalibrationWizard({
   const isRunComputed = run?.status === "computed";
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isWritten = writeResults !== null;
+  // A later approval replaced the calibration, so the same report is refused however often it is sent.
+  const isReportRefusedForGood =
+    reportError?.kind === "reason" && reportError.code === "CALIBRATION_SUPERSEDED";
   const canWrite =
     applied !== null &&
     isProcedureReadable &&
@@ -323,7 +328,7 @@ export function CalibrationWizard({
       }
       setStep(isSitting ? "recorded" : "review");
     } catch (error) {
-      setSubmitError(describeApiError(error, t));
+      setSubmitError(describeApiError(error, t, locale));
     } finally {
       setIsSubmitting(false);
     }
@@ -388,11 +393,11 @@ export function CalibrationWizard({
       setStep("write");
     } catch (error) {
       // A refusal by the output schema names each check it failed; anything else stays generic.
-      const checks = describeOutputSchemaChecks(error, t);
+      const checks = describeOutputSchemaChecks(error, t, locale);
       const isSchemaRefusal = checks.length > 0;
       toast({
         title: isSchemaRefusal
-          ? describeApiError(error, t).text
+          ? describeApiError(error, t, locale).text
           : t("iot.calibration.review.approveFailed"),
         description: isSchemaRefusal ? checks.join(" ") : undefined,
         variant: "destructive",
@@ -412,6 +417,7 @@ export function CalibrationWizard({
 
   /** The coefficients are on the hardware by the time this can fail, so it records without writing again. */
   async function recordWrite(
+    id: string,
     results: CalibrationWriteResults,
     state: Record<string, unknown> | undefined,
     serial: string | undefined,
@@ -424,6 +430,7 @@ export function CalibrationWizard({
       // Matched or not: the backend holds the serial against the device and refuses another unit's.
       await reportWrite.mutateAsync({
         calibrationId: applied.id,
+        writeId: id,
         writeResults: results,
         postInfo: state,
         verification: checked,
@@ -432,7 +439,7 @@ export function CalibrationWizard({
       setIsReported(true);
       return true;
     } catch (error) {
-      setReportError(describeApiError(error, t));
+      setReportError(describeApiError(error, t, locale));
       return false;
     }
   }
@@ -447,6 +454,7 @@ export function CalibrationWizard({
     }
 
     const serial = reportedSerialOf(writeUnit);
+    const id = crypto.randomUUID();
     setWrittenSerial(serial);
     setIsWriting(true);
     setWriteError(null);
@@ -457,15 +465,16 @@ export function CalibrationWizard({
         applied.blocks,
       );
       setWriteResults(results);
+      setWriteId(id);
 
       // Read before the check starts: a check is operator-paced and the tab may not outlive it.
       const state = await readPostWriteInfo(connection.driver);
       setPostInfo(state);
-      const recorded = await recordWrite(results, state, serial);
+      const recorded = await recordWrite(id, results, state, serial);
 
       const checked = await verifyOnDevice(results);
       if (checked && recorded) {
-        await recordWrite(results, state, serial, checked);
+        await recordWrite(id, results, state, serial, checked);
       }
     } catch (error) {
       setWriteError(messageOf(error));
@@ -495,8 +504,8 @@ export function CalibrationWizard({
   }
 
   function retryReport() {
-    if (!writeResults) return;
-    void recordWrite(writeResults, postInfo, writtenSerial, verification ?? undefined);
+    if (!writeResults || writeId === null) return;
+    void recordWrite(writeId, writeResults, postInfo, writtenSerial, verification ?? undefined);
   }
 
   // Awaited: the teardown behind it rests the bench through the device's own driver, and a
@@ -938,12 +947,14 @@ export function CalibrationWizard({
             </Button>
           }
           primary={
-            <Button type="button" onClick={retryReport} disabled={reportWrite.isPending}>
-              {reportWrite.isPending && (
-                <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
-              )}
-              {t("iot.calibration.write.retryReport")}
-            </Button>
+            !isReportRefusedForGood && (
+              <Button type="button" onClick={retryReport} disabled={reportWrite.isPending}>
+                {reportWrite.isPending && (
+                  <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
+                )}
+                {t("iot.calibration.write.retryReport")}
+              </Button>
+            )
           }
         />
       );
@@ -1108,6 +1119,7 @@ export function CalibrationWizard({
     setSubmitError(null);
     setApplied(null);
     setWriteResults(null);
+    setWriteId(null);
     setPostInfo(undefined);
     setWriteError(null);
     setWrittenSerial(undefined);

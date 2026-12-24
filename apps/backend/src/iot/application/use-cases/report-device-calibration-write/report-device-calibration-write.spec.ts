@@ -103,13 +103,14 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
 
   it("records a verified write against the applied row", async () => {
     const result = await useCase.execute(
-      { calibrationId, writeResults: { par: { verified: true } } },
+      { calibrationId, writeId: crypto.randomUUID(), writeResults: { par: { verified: true } } },
       userId,
     );
 
     assertSuccess(result);
     expect(result.value.writtenToDeviceAt).not.toBeNull();
     expect(result.value.writeResults).toEqual({ par: { verified: true } });
+    expect(result.value.writes.map((write) => write.reportedBy)).toEqual([userId]);
   });
 
   // Two units of one family on a bench: the write must land on the one this record names.
@@ -117,6 +118,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     const result = await useCase.execute(
       {
         calibrationId,
+        writeId: crypto.randomUUID(),
         writeResults: { par: { verified: true } },
         reportedSerial: "a4cf12aa93b1",
       },
@@ -136,12 +138,14 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     assertSuccess(stored);
     expect(stored.value?.writtenToDeviceAt).toBeNull();
     expect(stored.value?.writtenSerial).toBeNull();
+    expect(stored.value?.writes).toEqual([]);
   });
 
   it("accepts the unit's own identifier however its separators were written", async () => {
     const result = await useCase.execute(
       {
         calibrationId,
+        writeId: crypto.randomUUID(),
         writeResults: { par: { verified: true } },
         reportedSerial: "a4cf12aa93b0",
       },
@@ -155,6 +159,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     const result = await useCase.execute(
       {
         calibrationId,
+        writeId: crypto.randomUUID(),
         writeResults: { par: { verified: true } },
         reportedSerial: "a4cf12aa93b0",
       },
@@ -167,7 +172,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
 
   it("stores no serial for a unit that reported none", async () => {
     const result = await useCase.execute(
-      { calibrationId, writeResults: { par: { verified: true } } },
+      { calibrationId, writeId: crypto.randomUUID(), writeResults: { par: { verified: true } } },
       userId,
     );
 
@@ -181,6 +186,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     const result = await useCase.execute(
       {
         calibrationId,
+        writeId: crypto.randomUUID(),
         writeResults: { par: { verified: false, error: "readback was 1.0000, expected 1.1900" } },
       },
       userId,
@@ -189,6 +195,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     assertSuccess(result);
     expect(result.value.writeResults?.par.verified).toBe(false);
     expect(result.value.writeResults?.par.error).toContain("readback");
+    expect(result.value.writtenToDeviceAt).toBeNull();
   });
 
   // The device's state after the write belongs on the run beside the state it
@@ -197,6 +204,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     const result = await useCase.execute(
       {
         calibrationId,
+        writeId: crypto.randomUUID(),
         writeResults: { par: { verified: true } },
         postInfo: { helloReply: "MiniPAR 1.03 cal_par_slope=1.19" },
       },
@@ -215,6 +223,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     const result = await useCase.execute(
       {
         calibrationId,
+        writeId: crypto.randomUUID(),
         writeResults: { par: { verified: true } },
         verification: { par_check: [{ par: 402.9, par_ref: 402.2 }] },
       },
@@ -227,7 +236,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
 
   it("leaves the verification null when the report carries none", async () => {
     const result = await useCase.execute(
-      { calibrationId, writeResults: { par: { verified: true } } },
+      { calibrationId, writeId: crypto.randomUUID(), writeResults: { par: { verified: true } } },
       userId,
     );
 
@@ -238,8 +247,9 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
   // The write is reported as soon as it lands and again once the check is done, so
   // the latest report decides what is on record while the write time stays put.
   it("lets a later report replace the check without moving the write time", async () => {
+    const writeId = crypto.randomUUID();
     const first = await useCase.execute(
-      { calibrationId, writeResults: { par: { verified: true } } },
+      { calibrationId, writeId, writeResults: { par: { verified: true } } },
       userId,
     );
     assertSuccess(first);
@@ -247,6 +257,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     const checked = await useCase.execute(
       {
         calibrationId,
+        writeId,
         writeResults: { par: { verified: true } },
         verification: { par_check: [{ par: 402.9 }] },
       },
@@ -256,12 +267,14 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
 
     expect(checked.value.verification).toEqual({ par_check: [{ par: 402.9 }] });
     expect(checked.value.writtenToDeviceAt).toEqual(first.value.writtenToDeviceAt);
+    expect(checked.value.writes).toEqual(first.value.writes);
   });
 
   it("refuses a verification naming a series the verify phase does not produce", async () => {
     const result = await useCase.execute(
       {
         calibrationId,
+        writeId: crypto.randomUUID(),
         writeResults: { par: { verified: true } },
         verification: { par_sweep: [{ par_raw: 1 }] },
       },
@@ -279,6 +292,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     const result = await useCase.execute(
       {
         calibrationId,
+        writeId: crypto.randomUUID(),
         writeResults: { par: { verified: true } },
         verification: {
           par_check: [{ par: 200, par_ref: 200 }],
@@ -291,9 +305,52 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     assertSuccess(result);
   });
 
+  // The device runs on the approval that replaced this one, so nothing more is written from it.
+  it("refuses a report on a calibration a later approval superseded", async () => {
+    const runRepository = testApp.module.get(IotCalibrationRunRepository);
+    const next = await runRepository.create({
+      definitionId,
+      deviceId,
+      requestedBy: userId,
+      inputSource: "bench_wizard",
+      status: "running",
+    });
+    assertSuccess(next);
+    assertSuccess(
+      await runRepository.saveResult(next.value.id, {
+        status: "computed",
+        blocks: { par: { status: "computed", coefficients: { spec: 1.2 } } },
+      }),
+    );
+    assertSuccess(
+      await testApp.module.get(ApproveCalibrationRunUseCase).execute(next.value.id, userId),
+    );
+
+    const result = await useCase.execute(
+      {
+        calibrationId,
+        writeId: crypto.randomUUID(),
+        writeResults: { led: { verified: true } },
+        reportedSerial: "a4cf12aa93b1",
+      },
+      userId,
+    );
+
+    assertFailure(result);
+    const stored = await runRepository.findCalibrationById(calibrationId);
+    assertSuccess(stored);
+    expect(result.error.code).toBe("CALIBRATION_SUPERSEDED");
+    expect(result.error.statusCode).toBe(StatusCodes.CONFLICT);
+    expect(result.error.details).toEqual({
+      supersededAt: stored.value?.supersededAt?.toISOString(),
+    });
+    expect(stored.value?.writes).toEqual([]);
+    expect(stored.value?.writtenToDeviceAt).toBeNull();
+  });
+
   it("refuses results naming a block this calibration did not apply", async () => {
     const result = await useCase.execute(
-      { calibrationId, writeResults: { led: { verified: true } } },
+      { calibrationId, writeId: crypto.randomUUID(), writeResults: { led: { verified: true } } },
       userId,
     );
 
@@ -304,7 +361,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
   it("refuses a caller without manage rights on the device", async () => {
     const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
     const result = await useCase.execute(
-      { calibrationId, writeResults: { par: { verified: true } } },
+      { calibrationId, writeId: crypto.randomUUID(), writeResults: { par: { verified: true } } },
       outsider,
     );
 
@@ -374,7 +431,11 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
 
   it("reports a missing calibration rather than failing opaquely", async () => {
     const result = await useCase.execute(
-      { calibrationId: crypto.randomUUID(), writeResults: { par: { verified: true } } },
+      {
+        calibrationId: crypto.randomUUID(),
+        writeId: crypto.randomUUID(),
+        writeResults: { par: { verified: true } },
+      },
       userId,
     );
 

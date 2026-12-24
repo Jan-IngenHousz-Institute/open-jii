@@ -7,6 +7,7 @@ import {
   isReasonCode,
   zOutputSchemaFailedDetails,
 } from "@repo/api/shared/errors";
+import type { ReasonCode } from "@repo/api/shared/errors";
 import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
@@ -74,17 +75,25 @@ type ReasonSentenceKey = `errors.reason.${keyof (typeof enCommon)["errors"]["rea
 type NotComputedSentenceKey =
   `errors.reasonNotComputed.${keyof (typeof enCommon)["errors"]["reasonNotComputed"]}`;
 
-/** A sentence the app wrote for a reason code, or the server's own message. */
-export type ApiErrorText = { kind: "reason"; text: string } | { kind: "message"; text: string };
-
 type Translate = ReturnType<typeof useTranslation>["t"];
 
+/** A sentence the app wrote for a reason code, or the server's own message. */
+export type ApiErrorText =
+  | { kind: "reason"; code: ReasonCode; text: string }
+  | { kind: "message"; text: string };
+
+const zIsoDateTime = z.string().datetime();
+
 /**
- * A value as its sentence prints it: a whole number exactly, any other to six significant
- * digits, and an unbounded side of a range, which a sandbox sends as null, as infinity.
+ * A value as its sentence prints it: a time the way the page prints every other time, a whole
+ * number exactly, any other to six significant digits, and an unbounded side of a range, which a
+ * sandbox sends as null, as infinity.
  */
-function formatReasonValue(name: string, value: unknown): string | null {
-  if (typeof value === "string") return value;
+function formatReasonValue(name: string, value: unknown, locale: string): string | null {
+  if (typeof value === "string") {
+    const time = zIsoDateTime.safeParse(value);
+    return time.success ? new Date(time.data).toLocaleString(locale) : value;
+  }
   if (typeof value === "number") {
     return Number.isInteger(value) ? value.toString() : Number(value.toPrecision(6)).toString();
   }
@@ -98,7 +107,12 @@ function formatReasonValue(name: string, value: unknown): string | null {
  * accepts, or null for anything else; every namespace falls back to common, so any page's `t`
  * finds it.
  */
-export function describeReason(code: string, values: unknown, t: Translate): string | null {
+export function describeReason(
+  code: string,
+  values: unknown,
+  t: Translate,
+  locale: string,
+): string | null {
   if (!isReasonCode(code)) return null;
 
   const parsed = REASON_CODES[code].safeParse(values);
@@ -106,7 +120,7 @@ export function describeReason(code: string, values: unknown, t: Translate): str
 
   const formatted: Record<string, string> = {};
   for (const [name, value] of Object.entries(parsed.data)) {
-    const text = formatReasonValue(name, value);
+    const text = formatReasonValue(name, value, locale);
     if (text !== null) formatted[name] = text;
   }
 
@@ -121,12 +135,12 @@ export function describeReason(code: string, values: unknown, t: Translate): str
 }
 
 /** The sentence a code lists reads as, or the server's own message. */
-export function describeApiError(error: unknown, t: Translate): ApiErrorText {
+export function describeApiError(error: unknown, t: Translate, locale: string): ApiErrorText {
   const parsed = parseApiError(error);
 
-  if (parsed?.code !== undefined) {
-    const text = describeReason(parsed.code, parsed.details, t);
-    if (text !== null) return { kind: "reason", text };
+  if (parsed?.code !== undefined && isReasonCode(parsed.code)) {
+    const text = describeReason(parsed.code, parsed.details, t, locale);
+    if (text !== null) return { kind: "reason", code: parsed.code, text };
   }
 
   const fallback = error instanceof Error ? error.message : String(error);
@@ -134,12 +148,18 @@ export function describeApiError(error: unknown, t: Translate): ApiErrorText {
 }
 
 /** Each failed check's sentence when the output schema refused the blocks, empty otherwise. */
-export function describeOutputSchemaChecks(error: unknown, t: Translate): string[] {
+export function describeOutputSchemaChecks(
+  error: unknown,
+  t: Translate,
+  locale: string,
+): string[] {
   const parsed = parseApiError(error);
   if (parsed?.code !== "OUTPUT_SCHEMA_FAILED") return [];
 
   const details = zOutputSchemaFailedDetails.safeParse(parsed.details);
   if (!details.success) return [];
 
-  return details.data.checks.flatMap((check) => describeReason(check.code, check.values, t) ?? []);
+  return details.data.checks.flatMap(
+    (check) => describeReason(check.code, check.values, t, locale) ?? [],
+  );
 }

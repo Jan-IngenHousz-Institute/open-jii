@@ -424,10 +424,12 @@ describe("serialsMatch", () => {
 
 describe("zReportDeviceCalibrationWriteBody", () => {
   const calibrationId = "33333333-3333-4333-8333-333333333333";
+  const writeId = "77777777-7777-4777-8777-777777777777";
 
   it("records what each block's write came to", () => {
     const result = zReportDeviceCalibrationWriteBody.safeParse({
       calibrationId,
+      writeId,
       writeResults: { par: { verified: true } },
       reportedSerial: "a4cf12aa93b0",
     });
@@ -438,7 +440,17 @@ describe("zReportDeviceCalibrationWriteBody", () => {
   it("refuses a report that confirms no block at all", () => {
     const result = zReportDeviceCalibrationWriteBody.safeParse({
       calibrationId,
+      writeId,
       writeResults: {},
+    });
+    expect(result.success).toBe(false);
+  });
+
+  // Without it a retried report could not be told from a second write to the unit.
+  it("refuses a report that does not name its write", () => {
+    const result = zReportDeviceCalibrationWriteBody.safeParse({
+      calibrationId,
+      writeResults: { par: { verified: true } },
     });
     expect(result.success).toBe(false);
   });
@@ -455,6 +467,16 @@ describe("zDeviceCalibration", () => {
     supersededAt: null,
     writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
     writeResults: { par: { verified: true } },
+    writes: [
+      {
+        id: "66666666-6666-4666-8666-666666666666",
+        reportedAt: "2026-09-01T10:06:00.000Z",
+        reportedBy: "55555555-5555-4555-8555-555555555555",
+        reportedSerial: null,
+        results: { par: { verified: true } },
+      },
+    ],
+    blockWrittenAt: { par: "2026-09-01T10:06:00.000Z" },
     verification: null,
     createdAt: "2026-09-01T10:05:00.000Z",
     updatedAt: "2026-09-01T10:06:00.000Z",
@@ -472,5 +494,45 @@ describe("zDeviceCalibration", () => {
 
   it("refuses a calibration that leaves the field out", () => {
     expect(zDeviceCalibration.safeParse(calibration).success).toBe(false);
+  });
+
+  it("carries a backfilled write with no reporting person", () => {
+    const backfilled = { ...calibration.writes[0], reportedBy: null };
+    const result = zDeviceCalibration.safeParse({
+      ...calibration,
+      writtenSerial: null,
+      writes: [backfilled],
+    });
+
+    expect(result.data?.writes).toEqual([backfilled]);
+  });
+
+  it("carries a block no report has verified yet as null", () => {
+    const result = zDeviceCalibration.safeParse({
+      ...calibration,
+      writtenSerial: null,
+      writtenToDeviceAt: null,
+      blockWrittenAt: { par: null },
+    });
+
+    expect(result.data?.blockWrittenAt).toEqual({ par: null });
+  });
+
+  it("refuses a calibration without its write log", () => {
+    const { writes: _writes, ...withoutWrites } = calibration;
+
+    expect(zDeviceCalibration.safeParse({ ...withoutWrites, writtenSerial: null }).success).toBe(
+      false,
+    );
+  });
+
+  it("refuses a write entry whose reporter is not a user id", () => {
+    const result = zDeviceCalibration.safeParse({
+      ...calibration,
+      writtenSerial: null,
+      writes: [{ ...calibration.writes[0], reportedBy: "operator" }],
+    });
+
+    expect(result.success).toBe(false);
   });
 });

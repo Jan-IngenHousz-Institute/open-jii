@@ -383,6 +383,16 @@ export const zCalibrationWriteResult = z.object({
 
 export const zCalibrationWriteResults = z.record(zCoefficientName, zCalibrationWriteResult);
 
+/** One write to the unit as it was reported. The log is append-only, so a later write never rewrites an earlier one. */
+export const zCalibrationWrite = z.object({
+  id: z.string().guid(),
+  reportedAt: z.string().datetime(),
+  // Null for a write recorded before reports named who made them.
+  reportedBy: z.string().guid().nullable(),
+  reportedSerial: zReportedSerial.nullable(),
+  results: zCalibrationWriteResults,
+});
+
 export const zDeviceCalibration = z.object({
   id: z.string().guid(),
   deviceId: z.string().guid(),
@@ -392,10 +402,15 @@ export const zDeviceCalibration = z.object({
   approvedBy: z.string().guid(),
   validFrom: z.string().datetime(),
   supersededAt: z.string().datetime().nullable(),
+  // Set by the report in which the last applied block verified, and fixed from then on.
   writtenToDeviceAt: z.string().datetime().nullable(),
   // What the unit reported in the report that set writtenToDeviceAt; null when it reported none.
   writtenSerial: zReportedSerial.nullable(),
+  // The latest report's results; `writes` keeps every write.
   writeResults: zCalibrationWriteResults.nullable(),
+  writes: z.array(zCalibrationWrite),
+  // Each applied block's first verified report, or null while none has verified it.
+  blockWrittenAt: z.record(zCoefficientName, z.string().datetime().nullable()),
   // What the procedure's verify phase read after the write, in the run payload's shape.
   verification: zCalibrationRunPayload.nullable(),
   createdAt: z.string().datetime(),
@@ -435,6 +450,12 @@ export const zDeviceCalibrationPathParam = z.object({
 // Addresses the applied row rather than the device's active calibration, so a concurrent
 // approval cannot get this write recorded on it.
 export const zReportDeviceCalibrationWriteBody = zDeviceCalibrationPathParam.extend({
+  writeId: z
+    .string()
+    .guid()
+    .describe(
+      "Names one write to the unit. Every report of that write, including a retry and the report of its check, sends the same id.",
+    ),
   // A report confirming no block at all would still stamp the calibration as written.
   writeResults: zCalibrationWriteResults.refine((results) => Object.keys(results).length > 0, {
     message: "A write report names at least one block",
@@ -698,6 +719,7 @@ export type AppliedCalibrationBlocks = z.infer<typeof zAppliedCalibrationBlocks>
 export type CalibrationRunParams = z.infer<typeof zCalibrationRunParams>;
 export type SkippedSeriesList = z.infer<typeof zSkippedSeriesList>;
 export type CalibrationWriteResults = z.infer<typeof zCalibrationWriteResults>;
+export type CalibrationWrite = z.infer<typeof zCalibrationWrite>;
 export type CalibrationRunStatus = z.infer<typeof zCalibrationRunStatus>;
 export type CalibrationInputSource = z.infer<typeof zCalibrationInputSource>;
 export type CalibrationDefinition = z.infer<typeof zCalibrationDefinition>;

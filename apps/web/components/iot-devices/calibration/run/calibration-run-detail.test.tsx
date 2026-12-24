@@ -26,6 +26,14 @@ vi.mock("@/components/charts/bar-chart", () => ({
 const RUN_ID = "22222222-2222-4222-8222-222222222222";
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 
+const VERIFIED_REPORT = {
+  id: "66666666-6666-4666-8666-666666666666",
+  reportedAt: "2026-09-01T10:06:00.000Z",
+  reportedBy: null,
+  reportedSerial: null,
+  results: { par: { verified: true } },
+};
+
 function renderDetail(onBack = vi.fn()) {
   render(
     <CalibrationRunDetail
@@ -96,6 +104,8 @@ describe("CalibrationRunDetail", () => {
           runId: RUN_ID,
           writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
           writeResults: { par: { verified: true } },
+          writes: [VERIFIED_REPORT],
+          blockWrittenAt: { par: "2026-09-01T10:06:00.000Z" },
           verification: { par_check: [{ par: 200.4, par_ref: 200 }] },
         }),
       ],
@@ -419,6 +429,8 @@ describe("CalibrationRunDetail", () => {
             runId: RUN_ID,
             writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
             writeResults: { par: { verified: true } },
+            writes: [VERIFIED_REPORT],
+            blockWrittenAt: { par: "2026-09-01T10:06:00.000Z" },
           }),
         ],
       });
@@ -428,6 +440,50 @@ describe("CalibrationRunDetail", () => {
       expect(
         screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
       ).toBeNull();
+    });
+
+    // The device runs on the approval that replaced this one.
+    it("offers nothing to write once a later approval superseded the calibration", async () => {
+      server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
+      server.mount(contract.iot.listDeviceCalibrations, {
+        body: [
+          createDeviceCalibration({
+            runId: RUN_ID,
+            writtenToDeviceAt: null,
+            supersededAt: "2026-09-02T08:00:00.000Z",
+          }),
+        ],
+      });
+      renderManaged();
+
+      expect(await screen.findByText("iot.calibration.run.superseded")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      ).toBeNull();
+    });
+
+    // A calibration counts as written only once every block it applied is confirmed.
+    it("still offers the write after a report in which a block failed", async () => {
+      server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
+      server.mount(contract.iot.listDeviceCalibrations, {
+        body: [
+          createDeviceCalibration({
+            runId: RUN_ID,
+            writtenToDeviceAt: null,
+            writeResults: { par: { verified: false, error: "timeout" } },
+            writes: [
+              { ...VERIFIED_REPORT, results: { par: { verified: false, error: "timeout" } } },
+            ],
+            blockWrittenAt: { par: null },
+          }),
+        ],
+      });
+      renderManaged();
+
+      expect(await screen.findByText("iot.calibration.write.failed")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      ).toBeInTheDocument();
     });
   });
 });

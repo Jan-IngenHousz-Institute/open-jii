@@ -2,6 +2,7 @@
 
 import { StatusBadge } from "@/components/shared/status-badge";
 import type { StatusTone } from "@/components/shared/status-badge";
+import { useLocale } from "@/hooks/useLocale";
 import { describeReason } from "@/util/apiError";
 import { Check, ChevronDown, TriangleAlert, X } from "lucide-react";
 import { z } from "zod";
@@ -66,6 +67,7 @@ interface CalibrationBlockCardProps {
  */
 export function CalibrationBlockCard({ name, block, previous, spec }: CalibrationBlockCardProps) {
   const { t } = useTranslation("iot");
+  const locale = useLocale();
 
   const quality = block.quality;
   const isPassed = quality?.passed === true;
@@ -116,7 +118,7 @@ export function CalibrationBlockCard({ name, block, previous, spec }: Calibratio
   /** A coded reason reads as its sentence; a plain one, or one whose code is unknown, as written. */
   function reasonText(reason: string): string {
     const coded = codes.find((entry) => entry.reason === reason);
-    return (coded && describeReason(coded.code, coded.values, t)) ?? reason;
+    return (coded && describeReason(coded.code, coded.values, t, locale)) ?? reason;
   }
 
   function renderMove(move: CoefficientMove) {

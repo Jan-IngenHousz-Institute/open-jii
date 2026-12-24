@@ -13,6 +13,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { zReportDeviceCalibrationWriteBody } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { ITransportAdapter } from "@repo/iot";
 import {
   AmbitDriver,
@@ -268,6 +269,9 @@ function renderWizard(onClose = vi.fn()) {
   return onClose;
 }
 
+/** The id a write report names its write by. */
+const writeIdOf = zReportDeviceCalibrationWriteBody.pick({ writeId: true });
+
 /** Write to device opens a confirmation; its Write is what writes. */
 async function writeToDevice() {
   await userEvent.click(
@@ -417,7 +421,9 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       postInfo: { helloReply: "MiniPAR,1.03", deviceName: "Bench-7" },
     });
     expect(reportSpy.calls[0].body).not.toHaveProperty("verification");
+    const { writeId } = writeIdOf.parse(reportSpy.calls[0].body);
     expect(reportSpy.body).toMatchObject({
+      writeId,
       writeResults: { par: { verified: true } },
       verification: { par_check: [{ par: 398.1, par_ref: 398.5 }] },
       postInfo: { helloReply: "MiniPAR,1.03", deviceName: "Bench-7" },
@@ -1193,6 +1199,46 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(await screen.findByText(unitMismatchSentence)).toBeInTheDocument();
     });
 
+    it("says when reporting a write is refused because a later approval replaced it", async () => {
+      const supersededAt = "2026-09-02T08:00:00.000Z";
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 201,
+        body: createDeviceCalibration({ deviceId: DEVICE_ID }),
+      });
+      server.mount(contract.iot.reportDeviceCalibrationWrite, {
+        status: 409,
+        body: {
+          ...refusal("CALIBRATION_SUPERSEDED", "Superseded", { supersededAt }),
+          code: "CONFLICT",
+          status: 409,
+        },
+      });
+      renderWizard();
+
+      await captureThreePoints();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+      await writeToDevice();
+
+      expect(
+        await screen.findByText(
+          `errors.reason.CALIBRATION_SUPERSEDED:${new Date(supersededAt).toLocaleString("en-US")}`,
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "iot.calibration.write.retryReport" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "iot.calibration.write.finishUnrecorded" }),
+      ).toBeInTheDocument();
+    });
+
     it("shows another error's message as it is", async () => {
       attachMiniPar([420, 150, 8.33]);
       server.mount(contract.iot.createCalibrationRun, {
@@ -1332,6 +1378,55 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     expect(await screen.findByText("iot.calibration.write.reportFailed")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "iot.calibration.write.retryReport" })).toBeEnabled();
     expect(device.sent).toEqual(afterWrite);
+  });
+
+  // The check runs whether or not the write's own report landed, so the retry carries both.
+  it("retries a failed report of a checked write under the write's own id, with the check", async () => {
+    server.mount(contract.iot.getCalibrationDefinition, { body: DEFINITION_WITH_CHECK });
+    attachMiniPar([420, 150, 8.33]);
+    server.mount(contract.iot.createCalibrationRun, {
+      status: 201,
+      body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+    });
+    const applied = createDeviceCalibration({ deviceId: DEVICE_ID });
+    server.mount(contract.iot.approveCalibrationRun, { status: 201, body: applied });
+    const failedSpy = server.mount(contract.iot.reportDeviceCalibrationWrite, { status: 500 });
+    renderWizard();
+
+    await captureThreePoints();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+    );
+    await writeToDevice();
+    expect(await screen.findByText("iot.calibration.write.reportFailed")).toBeInTheDocument();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "iot.calibration.prompt.continue" }),
+    );
+    await userEvent.type(await screen.findByRole("textbox"), "398.5");
+    await userEvent.click(screen.getByRole("button", { name: "iot.calibration.prompt.submit" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "iot.calibration.prompt.keepReading" }),
+    );
+
+    const reportSpy = server.mount(contract.iot.reportDeviceCalibrationWrite, {
+      body: { ...applied, writtenToDeviceAt: "2026-09-01T10:06:00.000Z" },
+    });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "iot.calibration.write.retryReport" }),
+    );
+    await waitFor(() => {
+      expect(reportSpy.called).toBe(true);
+    });
+
+    expect(failedSpy.callCount).toBe(1);
+    const { writeId } = writeIdOf.parse(failedSpy.body);
+    expect(reportSpy.callCount).toBe(1);
+    expect(reportSpy.body).toMatchObject({
+      writeId,
+      writeResults: { par: { verified: true } },
+      verification: { par_check: [{ par: 398.1, par_ref: 398.5 }] },
+    });
   });
 
   // A run left approved when the tab closed had no later path to the hardware at all.

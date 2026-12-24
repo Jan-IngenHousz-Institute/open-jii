@@ -105,6 +105,11 @@ const FIT_CHECKS = {
   FIT_INTERCEPT_ABOVE_MAX: zFitAboveMaxDetails,
 } satisfies Record<string, z.ZodObject>;
 
+/** The values of a `CALIBRATION_SUPERSEDED` refusal: a later approval on the device replaced it. */
+export const zCalibrationSupersededDetails = z.object({
+  supersededAt: z.string().datetime(),
+});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -117,6 +122,7 @@ export const REASON_CODES = {
   OUTPUT_SCHEMA_FAILED: zOutputSchemaFailedDetails,
   ...OUTPUT_SCHEMA_CHECKS,
   ...FIT_CHECKS,
+  CALIBRATION_SUPERSEDED: zCalibrationSupersededDetails,
 } satisfies Record<string, z.ZodObject>;
 
 export type ReasonCode = keyof typeof REASON_CODES;
