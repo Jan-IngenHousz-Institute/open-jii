@@ -1,4 +1,5 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { calibrateGate } from "~/features/calibration/domain/calibrate-gate";
 import type { CalibrateGate } from "~/features/calibration/domain/calibrate-gate";
 import { calibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
@@ -17,11 +18,31 @@ import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 
 import type { DeviceIdentity } from "@repo/iot";
 
+interface CheckAnswer {
+  data: unknown;
+  error: Error | null;
+}
+
+function isForbidden({ error }: CheckAnswer): boolean {
+  return error !== null && calibrationRefusal(error).kind === "forbidden";
+}
+
+function isUnanswered(check: CheckAnswer): boolean {
+  return check.data === undefined && check.error !== null && !isForbidden(check);
+}
+
 /** On once a calibration route answered, off once it refused the account, unknown before either. */
-function calibrationSwitch(hasAnswered: boolean, error: Error | null): boolean | undefined {
+function calibrationSwitch(probe: CheckAnswer): boolean | undefined {
   // A refusal is newer than the answer it leaves cached.
-  if (error !== null && calibrationRefusal(error).kind === "forbidden") return false;
-  return hasAnswered ? true : undefined;
+  if (isForbidden(probe)) return false;
+  return probe.data === undefined ? undefined : true;
+}
+
+interface CalibrateGateState {
+  gate: CalibrateGate;
+  /** Whether the check that failed is being asked again, while the row still says it failed. */
+  isRetrying: boolean;
+  retryCheck: () => void;
 }
 
 /** Whether a connected sensor's row offers Calibrate, and what it says instead when it cannot. */
@@ -29,7 +50,7 @@ export function useCalibrateGate(
   device: Device,
   identity: DeviceIdentity | undefined,
   registration: SensorRegistration,
-): CalibrateGate {
+): CalibrateGateState {
   const { data: online } = useIsOnline();
   const isOnline = online === true;
   const registeredId = deviceOfSensor(registration)?.id;
@@ -46,7 +67,6 @@ export function useCalibrateGate(
       refetchOnMount: true,
     }),
   );
-  const isCalibrationOn = calibrationSwitch(probe.data !== undefined, probe.error);
 
   const detail = useQuery(
     orpc.iot.getIotDevice.queryOptions({
@@ -63,14 +83,26 @@ export function useCalibrateGate(
     (s) => registeredId !== undefined && s.writing.has(registeredId),
   );
 
-  return calibrateGate({
+  const [isRetrying, setIsRetrying] = useState(false);
+
+  function retryCheck() {
+    const failed = [probe, detail].filter(isUnanswered);
+    setIsRetrying(true);
+    void Promise.all(failed.map((check) => check.refetch())).finally(() => setIsRetrying(false));
+  }
+
+  const gate = calibrateGate({
     isSensor: family !== undefined,
     registration,
     isOnline,
     calibratesOverTransport: calibratesOver(device),
-    canManage: detail.data?.capabilities.canManage,
-    isCalibrationOn,
+    canManage: isForbidden(detail) ? false : detail.data?.capabilities.canManage,
+    isCalibrationOn: calibrationSwitch(probe),
+    // A request sent again forgets how the last one ended.
+    hasCheckFailed: isRetrying || isUnanswered(probe) || isUnanswered(detail),
     isBeingWritten,
     isRunOpen: isAnyRunOpen,
   });
+
+  return { gate, isRetrying, retryCheck };
 }

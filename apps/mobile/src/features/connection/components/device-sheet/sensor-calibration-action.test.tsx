@@ -14,7 +14,7 @@ import { SensorCalibrationAction } from "./sensor-calibration-action";
 const mocks = vi.hoisted(() => {
   const gate: { current: CalibrateGate } = { current: { kind: "hidden" } };
   const registration: { current: SensorRegistration | null } = { current: null };
-  return { gate, registration };
+  return { gate, registration, retryCheck: vi.fn() };
 });
 
 vi.mock("~/shared/i18n", () => ({
@@ -24,7 +24,11 @@ vi.mock("~/features/connection/hooks/use-sensor-registration", () => ({
   useSensorRegistration: () => mocks.registration.current,
 }));
 vi.mock("~/features/calibration/hooks/use-calibrate-gate", () => ({
-  useCalibrateGate: () => mocks.gate.current,
+  useCalibrateGate: () => ({
+    gate: mocks.gate.current,
+    isRetrying: false,
+    retryCheck: mocks.retryCheck,
+  }),
 }));
 vi.mock("./calibrate-sensor-sheet", () => ({
   CalibrateSensorSheet: ({ target }: { target: CalibrationTarget | null }) =>
@@ -123,6 +127,16 @@ describe("SensorCalibrationAction", () => {
       expect(screen.queryByText("action.calibrate")).toBeNull();
     },
   );
+
+  it("says the check failed, and tries it again when asked", () => {
+    renderAction({ kind: "checkFailed" });
+    expect(screen.getByText("calibration:action.checkFailed")).toBeTruthy();
+    expect(screen.queryByText("action.calibrate")).toBeNull();
+
+    fireEvent.press(screen.getByText("common:retry"));
+
+    expect(mocks.retryCheck).toHaveBeenCalledTimes(1);
+  });
 
   it.each(SILENT)("shows nothing while the gate is $kind", (gate) => {
     renderAction(gate);

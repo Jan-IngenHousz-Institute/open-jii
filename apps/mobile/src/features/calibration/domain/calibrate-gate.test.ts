@@ -46,6 +46,7 @@ function gate(patch: Partial<CalibrateGateInput> = {}) {
     calibratesOverTransport: true,
     canManage: true,
     isCalibrationOn: true,
+    hasCheckFailed: false,
     isBeingWritten: false,
     isRunOpen: false,
     ...patch,
@@ -97,6 +98,25 @@ describe("calibrateGate", () => {
     expect(gate({ isCalibrationOn: undefined, isOnline: false })).toEqual({
       kind: "checkingAccess",
     });
+  });
+
+  it("says a check failed on a registered sensor, once there is a connection to try again over", () => {
+    const failed = { hasCheckFailed: true, canManage: undefined };
+    expect(gate(failed)).toEqual({ kind: "checkFailed" });
+    expect(gate({ ...failed, isCalibrationOn: undefined })).toEqual({ kind: "checkFailed" });
+    expect(gate({ ...failed, isOnline: false })).toEqual({ kind: "offline" });
+    expect(gate({ ...failed, isCalibrationOn: undefined, isOnline: false })).toEqual({
+      kind: "checkingAccess",
+    });
+  });
+
+  it("says nothing of a failed check where Calibrate would not have been offered anyway", () => {
+    const failed = { hasCheckFailed: true, isCalibrationOn: undefined };
+    expect(gate({ ...failed, registration: mayBe(null) })).toEqual({ kind: "checkingAccess" });
+    expect(gate({ ...failed, calibratesOverTransport: false })).toEqual({
+      kind: "checkingAccess",
+    });
+    expect(gate({ hasCheckFailed: true, isCalibrationOn: false })).toEqual({ kind: "hidden" });
   });
 
   it("opens for the device the operator said a sensor is, once Can edit on it is known", () => {

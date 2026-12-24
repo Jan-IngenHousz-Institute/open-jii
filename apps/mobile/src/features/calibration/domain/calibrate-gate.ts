@@ -15,6 +15,8 @@ export type CalibrateGate =
   /** A MultispeQ over USB whose four bytes fit several registered ones. */
   | { kind: "ambiguous" }
   | { kind: "checkingAccess" }
+  /** What the operator may do was asked and got no answer, so it can be asked again. */
+  | { kind: "checkFailed" }
   | { kind: "noEditAccess" }
   /** An earlier write is still running on this sensor, whether or not its screen is still open. */
   | { kind: "beingWritten" }
@@ -35,6 +37,8 @@ export interface CalibrateGateInput {
    * is switched on for it; unknown until one has.
    */
   isCalibrationOn: boolean | undefined;
+  /** Whether a request behind either of the two above failed, short of a refusal. */
+  hasCheckFailed: boolean;
   /** Whether a write to this sensor has not settled yet. */
   isBeingWritten: boolean;
   /** Whether a run is on screen, under the Devices sheet it reconnects its sensor from. */
@@ -52,14 +56,19 @@ export function calibrateGate({
   calibratesOverTransport,
   canManage,
   isCalibrationOn,
+  hasCheckFailed,
   isBeingWritten,
   isRunOpen,
 }: CalibrateGateInput): CalibrateGate {
   if (!isSensor || isCalibrationOn === false) {
     return { kind: "hidden" };
   }
+
+  const sensor = deviceOfSensor(registration);
   if (isCalibrationOn === undefined) {
-    return { kind: "checkingAccess" };
+    const isOnlyCheckMissing =
+      hasCheckFailed && isOnline && calibratesOverTransport && sensor !== undefined;
+    return { kind: isOnlyCheckMissing ? "checkFailed" : "checkingAccess" };
   }
   if (!calibratesOverTransport) {
     return { kind: "simulated" };
@@ -70,13 +79,11 @@ export function calibrateGate({
   if (registration.kind === "registered" && registration.device === null) {
     return { kind: "ambiguous" };
   }
-
-  const sensor = deviceOfSensor(registration);
   if (sensor === undefined) {
     return { kind: "hidden" };
   }
   if (canManage === undefined) {
-    return { kind: "checkingAccess" };
+    return { kind: hasCheckFailed ? "checkFailed" : "checkingAccess" };
   }
   if (!canManage) {
     return { kind: "noEditAccess" };

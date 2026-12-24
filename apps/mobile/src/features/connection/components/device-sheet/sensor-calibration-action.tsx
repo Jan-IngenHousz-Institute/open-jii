@@ -10,6 +10,7 @@ import type { DeviceIdentity } from "@repo/iot";
 
 import { CalibrateSensorSheet } from "./calibrate-sensor-sheet";
 import type { CalibrationTarget } from "./calibrate-sensor-sheet";
+import { CalibrationCheckFailed } from "./calibration-check-failed";
 
 interface SensorCalibrationActionProps {
   device: Device;
@@ -21,7 +22,7 @@ interface SensorCalibrationActionProps {
 export function SensorCalibrationAction({ device, identity, title }: SensorCalibrationActionProps) {
   const { t } = useTranslation("calibration");
   const registration = useSensorRegistration(device, identity);
-  const gate = useCalibrateGate(device, identity, registration);
+  const { gate, isRetrying, retryCheck } = useCalibrateGate(device, identity, registration);
   // The sheet holds the sensor it opened for, so it stays up and says so when the phone goes offline.
   const [calibrating, setCalibrating] = useState<CalibrationTarget | null>(null);
   const isOpen = gate.kind === "open";
@@ -46,6 +47,8 @@ export function SensorCalibrationAction({ device, identity, title }: SensorCalib
         return (
           <Text className="text-muted-body mt-2.5 text-[12px]">{t(`action.${gate.kind}`)}</Text>
         );
+      case "checkFailed":
+        return <CalibrationCheckFailed isRetrying={isRetrying} onRetry={retryCheck} />;
       default:
         return null;
     }
