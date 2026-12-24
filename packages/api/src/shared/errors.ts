@@ -33,8 +33,21 @@ export const zFirmwareOutOfRangeDetails = z.object({
   ranges: z.array(zReleasedFirmwareRange),
 });
 
+/**
+ * The values of a `FIRMWARE_NOT_REPORTED` refusal: the unit reported no firmware, and the range
+ * each released version of the calibration applies to.
+ */
+export const zFirmwareNotReportedDetails = z.object({
+  ranges: z.array(zReleasedFirmwareRange),
+});
+
 /** The values of a `CALIBRATION_NOT_RELEASED` refusal: the calibration has no released version to run. */
 export const zCalibrationNotReleasedDetails = z.object({
+  definitionName: z.string(),
+});
+
+/** The values of a `NO_OPEN_DRAFT` refusal: a test run was sent for a calibration whose draft is released. */
+export const zNoOpenDraftDetails = z.object({
   definitionName: z.string(),
 });
 
@@ -49,7 +62,9 @@ export const REASON_CODES = {
   UNIT_MISMATCH: zUnitMismatchDetails,
   TEST_RUN_NOT_APPROVABLE: zTestRunNotApprovableDetails,
   FIRMWARE_OUT_OF_RANGE: zFirmwareOutOfRangeDetails,
+  FIRMWARE_NOT_REPORTED: zFirmwareNotReportedDetails,
   CALIBRATION_NOT_RELEASED: zCalibrationNotReleasedDetails,
+  NO_OPEN_DRAFT: zNoOpenDraftDetails,
 } satisfies Record<string, z.ZodObject>;
 
 export type ReasonCode = keyof typeof REASON_CODES;

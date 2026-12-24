@@ -4,7 +4,9 @@ import {
   REASON_CODES,
   isReasonCode,
   zCalibrationNotReleasedDetails,
+  zFirmwareNotReportedDetails,
   zFirmwareOutOfRangeDetails,
+  zNoOpenDraftDetails,
   zTestRunNotApprovableDetails,
   zUnitMismatchDetails,
 } from "./errors.ts";
@@ -24,6 +26,14 @@ describe("REASON_CODES", () => {
 
   it("lists CALIBRATION_NOT_RELEASED with its values schema", () => {
     expect(REASON_CODES.CALIBRATION_NOT_RELEASED).toBe(zCalibrationNotReleasedDetails);
+  });
+
+  it("lists FIRMWARE_NOT_REPORTED with its values schema", () => {
+    expect(REASON_CODES.FIRMWARE_NOT_REPORTED).toBe(zFirmwareNotReportedDetails);
+  });
+
+  it("lists NO_OPEN_DRAFT with its values schema", () => {
+    expect(REASON_CODES.NO_OPEN_DRAFT).toBe(zNoOpenDraftDetails);
   });
 });
 
@@ -45,6 +55,27 @@ describe("zFirmwareOutOfRangeDetails", () => {
 
   it("refuses values without the reported firmware", () => {
     expect(zFirmwareOutOfRangeDetails.safeParse({ ranges: [] }).success).toBe(false);
+  });
+});
+
+describe("zFirmwareNotReportedDetails", () => {
+  it("keeps each released range and drops any other field", () => {
+    const ranges = [{ version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: null }];
+
+    const result = zFirmwareNotReportedDetails.safeParse({ ranges, definitionId: "d-1" });
+
+    expect(result.success && result.data).toEqual({ ranges });
+  });
+});
+
+describe("zNoOpenDraftDetails", () => {
+  it("keeps the calibration's name and drops any other field", () => {
+    const result = zNoOpenDraftDetails.safeParse({
+      definitionName: "MiniPAR PAR calibration",
+      definitionId: "d-1",
+    });
+
+    expect(result.success && result.data).toEqual({ definitionName: "MiniPAR PAR calibration" });
   });
 });
 
@@ -86,6 +117,8 @@ describe("isReasonCode", () => {
     expect(isReasonCode("TEST_RUN_NOT_APPROVABLE")).toBe(true);
     expect(isReasonCode("FIRMWARE_OUT_OF_RANGE")).toBe(true);
     expect(isReasonCode("CALIBRATION_NOT_RELEASED")).toBe(true);
+    expect(isReasonCode("FIRMWARE_NOT_REPORTED")).toBe(true);
+    expect(isReasonCode("NO_OPEN_DRAFT")).toBe(true);
   });
 
   it("refuses an unlisted code and a name every object inherits", () => {

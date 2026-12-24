@@ -1150,7 +1150,9 @@
       "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}.",
       "TEST_RUN_NOT_APPROVABLE": "Dit is een testrun van {{definitionName}}, een kalibratie die nog een concept is, dus de run kan niet worden goedgekeurd. Geef de kalibratie vrij en voer haar opnieuw uit om dit apparaat te kalibreren.",
       "FIRMWARE_OUT_OF_RANGE": "Geen vrijgegeven versie van deze kalibratie geldt voor firmware {{firmwareVersion}}. De vrijgegeven versies gelden voor {{ranges, list(type: unit)}}.",
-      "CALIBRATION_NOT_RELEASED": "{{definitionName}} heeft nog geen vrijgegeven versie en kan dus geen apparaat kalibreren. Geef de kalibratie eerst vrij."
+      "FIRMWARE_NOT_REPORTED": "Deze unit meldt geen firmwareversie, en geen vrijgegeven versie van deze kalibratie geldt voor zo'n unit. De vrijgegeven versies gelden voor {{ranges, list(type: unit)}}.",
+      "CALIBRATION_NOT_RELEASED": "{{definitionName}} heeft nog geen vrijgegeven versie en kan dus geen apparaat kalibreren. Geef de kalibratie eerst vrij.",
+      "NO_OPEN_DRAFT": "{{definitionName}} is vrijgegeven terwijl u aan het meten was, dus deze metingen kunnen niet meer als testrun worden vastgelegd. Start een nieuwe run om dit apparaat opnieuw te meten."
     },
     "firmwareRange": {
       "between": "{{oldest}} tot en met {{newest}}",

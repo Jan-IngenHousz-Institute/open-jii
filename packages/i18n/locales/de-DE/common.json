@@ -1150,7 +1150,9 @@
       "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}.",
       "TEST_RUN_NOT_APPROVABLE": "Dies ist ein Testlauf von {{definitionName}}, einer Kalibrierung, die noch ein Entwurf ist, daher kann er nicht freigegeben werden. Schreiben Sie die Kalibrierung fest und führen Sie sie erneut aus, um dieses Gerät zu kalibrieren.",
       "FIRMWARE_OUT_OF_RANGE": "Keine festgeschriebene Version dieser Kalibrierung gilt für Firmware {{firmwareVersion}}. Die festgeschriebenen Versionen gelten für {{ranges, list(type: unit)}}.",
-      "CALIBRATION_NOT_RELEASED": "{{definitionName}} hat noch keine festgeschriebene Version und kann daher kein Gerät kalibrieren. Schreiben Sie die Kalibrierung zuerst fest."
+      "FIRMWARE_NOT_REPORTED": "Diese Einheit meldet keine Firmwareversion, und keine festgeschriebene Version dieser Kalibrierung gilt für eine solche Einheit. Die festgeschriebenen Versionen gelten für {{ranges, list(type: unit)}}.",
+      "CALIBRATION_NOT_RELEASED": "{{definitionName}} hat noch keine festgeschriebene Version und kann daher kein Gerät kalibrieren. Schreiben Sie die Kalibrierung zuerst fest.",
+      "NO_OPEN_DRAFT": "{{definitionName}} wurde festgeschrieben, während Sie gemessen haben, daher können diese Messwerte nicht mehr als Testlauf gespeichert werden. Starten Sie einen neuen Lauf, um dieses Gerät erneut zu messen."
     },
     "firmwareRange": {
       "between": "{{oldest}} bis {{newest}}",

@@ -372,6 +372,12 @@ describe("zCalibrationVersionForFirmwareQuery", () => {
     expect(zCalibrationVersionForFirmwareQuery.parse({ definitionId })).toEqual({ definitionId });
   });
 
+  it("reads from its query string text that the unit reported no firmware", () => {
+    expect(
+      zCalibrationVersionForFirmwareQuery.parse({ definitionId, firmwareUnreported: "true" }),
+    ).toEqual({ definitionId, firmwareUnreported: true });
+  });
+
   it("refuses a firmware that is not a version", () => {
     expect(
       zCalibrationVersionForFirmwareQuery.safeParse({ definitionId, firmware: "latest" }).success,
