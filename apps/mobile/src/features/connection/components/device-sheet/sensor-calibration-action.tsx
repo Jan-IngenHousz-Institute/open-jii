@@ -21,7 +21,7 @@ interface SensorCalibrationActionProps {
 
 export function SensorCalibrationAction({ device, identity, title }: SensorCalibrationActionProps) {
   const { t } = useTranslation("calibration");
-  const registration = useSensorRegistration(device, identity);
+  const { registration } = useSensorRegistration(device, identity);
   const { gate, isRetrying, retryCheck } = useCalibrateGate(device, identity, registration);
   // The sheet holds the sensor it opened for, so it stays up and says so when the phone goes offline.
   const [calibrating, setCalibrating] = useState<CalibrationTarget | null>(null);

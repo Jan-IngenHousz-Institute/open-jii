@@ -43,7 +43,7 @@ export function CalibrationRunSetup({
     runConnection(s.executors, device, identity),
   );
   const connectedDevice = connection?.device ?? device;
-  const registration = useSensorRegistration(connectedDevice, identity);
+  const { registration } = useSensorRegistration(connectedDevice, identity);
   const firmware = zReportedFirmwareVersion.safeParse(identity?.firmwareVersion);
 
   const sensor = useQuery(orpc.iot.getIotDevice.queryOptions({ input: { deviceId } }));

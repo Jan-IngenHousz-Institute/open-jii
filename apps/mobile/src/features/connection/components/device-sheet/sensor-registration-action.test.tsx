@@ -176,6 +176,19 @@ describe("SensorRegistrationAction", () => {
     });
   });
 
+  it("says a sensor could not be looked up, and asks again", async () => {
+    mocks.lookup.mockRejectedValueOnce(new Error("502"));
+    mocks.lookup.mockResolvedValueOnce({ device: null });
+    renderAction(USB_MINIPAR, identityOf("minipar", "A4:CF:12:6B:3E:01"));
+
+    expect(await screen.findByText("connection:registerSensor.lookupFailed")).toBeTruthy();
+    expect(screen.queryByText("registerSensor.notRegistered")).toBeNull();
+    fireEvent.press(screen.getByText("common:retry"));
+
+    expect(await screen.findByText("registerSensor.notRegistered")).toBeTruthy();
+    expect(screen.queryByText("connection:registerSensor.lookupFailed")).toBeNull();
+  });
+
   it("asks whether a MiniPAR is one registered under a typed serial, and still offers Register", async () => {
     mocks.lookup.mockResolvedValue({ device: null, uncomparable: [TYPED_MINIPAR] });
 

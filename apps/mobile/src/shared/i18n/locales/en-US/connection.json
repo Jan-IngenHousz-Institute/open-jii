@@ -56,6 +56,7 @@
   "registerSensor": {
     "notRegistered": "Not registered",
     "register": "Register",
+    "lookupFailed": "The phone could not check whether this sensor is registered.",
     "mayBeRegistered": "This sensor may be one registered under a serial that is not an address, which openJII cannot compare with the serial it reports. If it is, choose that device. Otherwise register it.",
     "choose": "Choose device",
     "chooseTitle": "Which device is {{name}}?",
