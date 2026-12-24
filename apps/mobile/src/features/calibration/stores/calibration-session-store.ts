@@ -67,8 +67,8 @@ interface CalibrationSessionActions {
 
 /**
  * One for each run: a run whose screen went away while it wrote still reports the write, and by
- * then another sensor's run may be open. Not persisted: a run the phone was killed in stays on the server as it
- * was left.
+ * then another sensor's run may be open. Not persisted: a run the phone was killed in stays on the
+ * server as it was left.
  */
 export function createCalibrationSessionStore() {
   return createStore<CalibrationSessionState & CalibrationSessionActions>((set) => ({

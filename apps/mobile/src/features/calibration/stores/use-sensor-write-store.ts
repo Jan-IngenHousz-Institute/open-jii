@@ -8,8 +8,9 @@ interface SensorWriteState {
 }
 
 /**
- * Closing a run waits for its write. One whose screen went away by itself, as when the operator is
- * signed out, still sends the rest of its write, so its sensor is held apart from the session.
+ * Closing a run waits for its write, unless the sensor went away. That write may not have settled,
+ * and neither may one whose screen went away by itself, as when the operator is signed out, so the
+ * sensor is held apart from the session.
  */
 export const useSensorWriteStore = create<SensorWriteState>((set) => ({
   writing: new Set(),
