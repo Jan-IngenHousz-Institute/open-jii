@@ -497,6 +497,31 @@ describe("FlashUnitContent", () => {
     expect(hasWrittenAnything()).toBe(false);
   });
 
+  it("names the devices the unit may be, and still offers Register", async () => {
+    const labelled = createIotDevice({
+      name: "Ambit 7",
+      serialNumber: "AMB-07",
+      deviceType: "ambit",
+    });
+    server.mount(contract.iot.lookupIotDevice, {
+      body: { device: null, uncomparable: [labelled] },
+    });
+    stubSerial();
+    render(<FlashUnitContent />);
+
+    await chooseThePort();
+
+    expect(
+      await screen.findByText(
+        `iot.devices.unitLookup.mayBeRegistered:1:${MAC}:Ambit 7 (AMB-07)`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "iot.devices.flashUnit.register" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(`iot.devices.flashUnit.unregistered:${MAC}`)).toBeNull();
+  });
+
   it("says the lookup failed and asks again, writing nothing", async () => {
     const lookup = server.mount(contract.iot.lookupIotDevice, { status: 500 });
     stubSerial();
