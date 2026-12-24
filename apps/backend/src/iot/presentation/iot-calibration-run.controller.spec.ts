@@ -2,6 +2,7 @@ import { StatusCodes } from "http-status-codes";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
+import type { BenchInstrumentDeclaration } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import { BLOCK_REPLIES_MAX_CHARS } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
@@ -46,6 +47,18 @@ const DEFINITION_BODY = {
   captureProcedure: PROCEDURE,
   script: "submit({})",
   outputSchema: { blocks: { par: { spec: { type: "number" } } } },
+};
+
+const LIGHT_METER = {
+  name: "Growth chamber light meter",
+  identityCommand: "*IDN?",
+  identityText: "ACME,LS-100,",
+  baudRate: 9600,
+  lineEnding: "lf",
+  setpoints: [],
+  readings: [{ name: "light_umol", unit: "umol/m2/s", command: "READ?", pattern: "^([0-9.]+)$" }],
+  isReference: true,
+  safeCommand: "ABORT",
 };
 
 const PAYLOAD = { par_sweep: [{ par_raw: 148.2 }] };
@@ -682,30 +695,97 @@ describe("IotCalibrationRunController", () => {
         .expect(StatusCodes.BAD_REQUEST);
     });
 
-    it("returns the declared instrument revision a run connected (200)", async () => {
-      const declarationId = "6f1f6c2e-0d5c-4f3e-9a51-3f3a2b1c0d9e";
-      const instruments = [
+    describe("with an instrument the lab declared", () => {
+      let declarationId: string;
+      let declaredDefinitionId: string;
+
+      const measuredWith = (revision: number) => [
         {
-          role: "lamp",
+          role: "par_ref",
           connected: true,
           model: `declared:${declarationId}`,
-          identityLine: "RIGOL TECHNOLOGIES,DP832,DP8B123",
+          identityLine: "ACME,LS-100,SN0007,1.04",
           acceptedByOperator: false,
-          declaration: { id: declarationId, revision: 2 },
+          declaration: { id: declarationId, revision },
         },
       ];
 
-      const created: SuperTestResponse<CalibrationRun> = await testApp
-        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
-        .withAuth(userId)
-        .send({ definitionId, definitionVersion: 1, payload: PAYLOAD, instruments })
-        .expect(StatusCodes.CREATED);
+      const postRun = (instruments: object[]) =>
+        testApp
+          .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+          .withAuth(userId)
+          .send({
+            definitionId: declaredDefinitionId,
+            definitionVersion: 1,
+            payload: PAYLOAD,
+            instruments,
+          });
 
-      const single: SuperTestResponse<CalibrationRunDetail> = await testApp
-        .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: created.body.id }))
-        .withAuth(userId)
-        .expect(StatusCodes.OK);
-      expect(single.body.instruments).toEqual(instruments);
+      beforeEach(async () => {
+        const declared: SuperTestResponse<BenchInstrumentDeclaration> = await testApp
+          .post(testApp.resolveOrpcPath(contract.iot.createBenchInstrumentDeclaration))
+          .withAuth(userId)
+          .send(LIGHT_METER)
+          .expect(StatusCodes.CREATED);
+        declarationId = declared.body.id;
+
+        const definition = await createDefinition({
+          ...DEFINITION_BODY,
+          name: "PAR against the lab's meter",
+          captureProcedure: {
+            ...PROCEDURE,
+            instruments: [
+              { role: "dut" },
+              {
+                role: "par_ref",
+                handshake: "ACME",
+                declaration: { id: declarationId, revision: 1 },
+              },
+            ],
+          },
+        });
+        declaredDefinitionId = definition.body.id;
+        await releaseDefinition(declaredDefinitionId);
+      });
+
+      it("returns its name with the run and in the calibration's runs (200)", async () => {
+        const created: SuperTestResponse<CalibrationRun> = await postRun(measuredWith(1)).expect(
+          StatusCodes.CREATED,
+        );
+        const named = {
+          id: declarationId,
+          revision: 1,
+          name: "Growth chamber light meter",
+          isReference: true,
+        };
+
+        const single: SuperTestResponse<CalibrationRunDetail> = await testApp
+          .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: created.body.id }))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        expect(single.body.instruments).toEqual([{ ...measuredWith(1)[0], declaration: named }]);
+
+        const list: SuperTestResponse<CalibrationDefinitionRun[]> = await testApp
+          .get(
+            testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitionRuns, {
+              definitionId: declaredDefinitionId,
+            }),
+          )
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        expect(list.body[0].instruments).toMatchObject([{ declaration: named }]);
+      });
+
+      it("returns 400 with the role when the run names another revision than its version", async () => {
+        const refused: SuperTestResponse<{ data?: unknown }> = await postRun(
+          measuredWith(2),
+        ).expect(StatusCodes.BAD_REQUEST);
+
+        expect(refused.body.data).toEqual({
+          code: "RIG_INSTRUMENT_MISMATCH",
+          details: { role: "par_ref" },
+        });
+      });
     });
 
     it("returns the unit's name around the write with the run and in the list (200)", async () => {

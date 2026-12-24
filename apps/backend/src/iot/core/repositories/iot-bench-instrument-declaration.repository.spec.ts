@@ -22,6 +22,7 @@ const LAMP_SUPPLY: BenchInstrumentDeclarationContent = {
     { name: "current_a", unit: "A", command: "CURR {value}", min: 0, max: 6.6, decimals: 3 },
   ],
   readings: [{ name: "current_out", unit: "A", command: "MEAS:CURR?", pattern: "^([-+0-9.eE]+)$" }],
+  isReference: false,
   safeCommand: "OUTP OFF",
 };
 
@@ -119,6 +120,22 @@ describe("IotBenchInstrumentDeclarationRepository", () => {
     const first = await repository.findRevision(declaration.id, 1);
     assertSuccess(first);
     expect(first.value?.safeCommand).toBe("OUTP OFF");
+  });
+
+  it("stores a changed answer to whether it is a reference as a revision of its own", async () => {
+    const declaration = await declare();
+
+    const revised = await repository.addRevision(
+      declaration.id,
+      { ...LAMP_SUPPLY, isReference: true },
+      userId,
+    );
+    assertSuccess(revised);
+
+    expect(revised.value.latestRevision).toMatchObject({ revision: 2, isReference: true });
+    const first = await repository.findRevision(declaration.id, 1);
+    assertSuccess(first);
+    expect(first.value?.isReference).toBe(false);
   });
 
   it("stores nothing for content equal to the latest revision", async () => {
@@ -258,5 +275,67 @@ describe("IotBenchInstrumentDeclarationRepository", () => {
     const missing = await repository.findRevision(declaration.id, 2);
     assertSuccess(missing);
     expect(missing.value).toBeNull();
+  });
+
+  describe("reading the revisions runs recorded", () => {
+    it("returns the revisions asked for and none of the others", async () => {
+      const lamp = await declare();
+      const meter = await declare({ ...LAMP_SUPPLY, name: "Light meter" });
+      assertSuccess(
+        await repository.addRevision(lamp.id, { ...LAMP_SUPPLY, name: "Lamp supply 2" }, userId),
+      );
+
+      const found = await repository.findRevisions([
+        { id: lamp.id, revision: 1 },
+        { id: meter.id, revision: 1 },
+        { id: meter.id, revision: 9 },
+        { id: crypto.randomUUID(), revision: 1 },
+      ]);
+
+      assertSuccess(found);
+      expect(found.value.map(({ name, revision }) => `${name} ${revision}`).sort()).toEqual([
+        "Light meter 1",
+        "Rigol lamp supply 1",
+      ]);
+    });
+
+    it("returns none for no revisions", async () => {
+      const found = await repository.findRevisions([]);
+
+      assertSuccess(found);
+      expect(found.value).toEqual([]);
+    });
+  });
+
+  describe("rolesOutsideMemberships", () => {
+    const outside = async (id: string, revision: number, asUser = userId) => {
+      const roles = await repository.rolesOutsideMemberships(
+        [{ role: "lamp", declaration: { id, revision } }],
+        asUser,
+      );
+      assertSuccess(roles);
+      return roles.value;
+    };
+
+    it("takes a stored revision of any organization the user is in", async () => {
+      const declaration = await declare();
+      await testApp.addOrganizationMember(await testApp.createOrganization(), userId);
+
+      expect(await outside(declaration.id, 1)).toEqual([]);
+    });
+
+    it("names the role of a revision never stored", async () => {
+      const declaration = await declare();
+
+      expect(await outside(declaration.id, 2)).toEqual(["lamp"]);
+    });
+
+    it("names the role for someone outside the declaration's organization", async () => {
+      const declaration = await declare();
+      const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
+      await testApp.addOrganizationMember(await testApp.createOrganization(), outsider);
+
+      expect(await outside(declaration.id, 1, outsider)).toEqual(["lamp"]);
+    });
   });
 });

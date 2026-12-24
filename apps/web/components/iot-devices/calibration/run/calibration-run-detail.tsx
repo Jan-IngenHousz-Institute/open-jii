@@ -14,7 +14,7 @@ import { ChevronLeft, Loader2, SkipForward } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type {
-  RecordedBenchInstrumentList,
+  RunBenchInstrumentList,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { zAmbitDeviceState } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -99,7 +99,7 @@ export function CalibrationRunDetail({
   const settings = run?.params ?? {};
   const hasSettings = Object.keys(settings).length > 0;
   const skipped: SkippedSeriesList = run?.skippedSeries ?? [];
-  const instruments: RecordedBenchInstrumentList = run?.instruments ?? [];
+  const instruments: RunBenchInstrumentList = run?.instruments ?? [];
   const hasInstruments = instruments.length > 0;
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isUndecided = run?.status === "computed";

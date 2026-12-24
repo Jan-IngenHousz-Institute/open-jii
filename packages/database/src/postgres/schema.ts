@@ -1955,6 +1955,7 @@ export const benchInstrumentDeclarationRevisions = pgTable(
     lineEnding: benchInstrumentLineEndingEnum("line_ending").notNull(),
     setpoints: jsonb("setpoints").notNull(),
     readings: jsonb("readings").notNull(),
+    isReference: boolean("is_reference").notNull(),
     safeCommand: varchar("safe_command", { length: 200 }).notNull(),
     createdBy: uuid("created_by")
       .references(() => users.id)

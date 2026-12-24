@@ -878,7 +878,7 @@
       "membershipHint": "Du kannst nur an eine Organisation übertragen, der du angehörst.",
       "personalNote": "Dein persönlicher Arbeitsbereich gehört dir allein. Alle, die über die aktuelle Organisation Zugriff haben, verlieren ihn — nur direkt geteilte Personen behalten ihn.",
       "personalCaption": "Nur du. Keine Organisationsmitglieder kommen mit.",
-      "deviceNote": "Das Gerät verlässt jedes Experiment und jede Gruppe der aktuellen Organisation, und wer es nur über diese Organisation erreicht hat, verliert den Zugriff. Seine Kalibrierläufe und sein Zertifikat ziehen mit um, aber die Läufe verweisen weiter auf die Kalibrierungen der aktuellen Organisation.",
+      "deviceNote": "Das Gerät verlässt jedes Experiment und jede Gruppe der aktuellen Organisation, und wer es nur über diese Organisation erreicht hat, verliert den Zugriff. Seine Kalibrierläufe und sein Zertifikat ziehen mit um, aber die Läufe verweisen weiter auf die Kalibrierungen der aktuellen Organisation. Exportiere zuerst die Läufe, die du behalten möchtest: Öffne jeden unter Messbank-Sitzungen auf dem Tab Kalibrierung des Geräts und wähle Exportieren.",
       "deviceExperimentsWarning_one": "Dieses Gerät ist mit {{count}} Experiment der aktuellen Organisation verknüpft. Eine installierte Ambyte sendet weiter daran, und das Experiment führt das Gerät weiter als sendet ohne Zuordnung, bis jemand die Einheit vor Ort aufsucht und das Experiment ändert, an das sie sendet.",
       "deviceExperimentsWarning_other": "Dieses Gerät ist mit {{count}} Experimenten der aktuellen Organisation verknüpft. Eine installierte Ambyte sendet weiter daran, und die Experimente führen das Gerät weiter als sendet ohne Zuordnung, bis jemand die Einheit vor Ort aufsucht und die Experimente ändert, an die sie sendet.",
       "devicePersonalNote": "Dein persönlicher Arbeitsbereich gehört dir allein. Alle, die dieses Gerät über die aktuelle Organisation erreichen, verlieren den Zugriff, auch Mitglieder, für die es direkt freigegeben ist. Nur Personen außerhalb dieser Organisation behalten eine direkte Freigabe."
@@ -1236,6 +1236,7 @@
       "CALIBRATION_NOT_RELEASED": "{{definitionName}} hat noch keine festgeschriebene Version und kann daher kein Gerät kalibrieren. Schreiben Sie die Kalibrierung zuerst fest.",
       "NO_OPEN_DRAFT": "{{definitionName}} wurde festgeschrieben, während Sie gemessen haben, daher können diese Messwerte nicht mehr als Testlauf gespeichert werden. Starten Sie einen neuen Lauf, um dieses Gerät erneut zu messen.",
       "DRAFT_OUT_OF_RANGE": "Der Firmwarebereich von {{definitionName}} wurde geändert, während Sie gemessen haben. Der Entwurf gilt jetzt für Firmware {{range}} und diese Einheit liegt außerhalb, daher können diese Messwerte nicht gespeichert werden.",
+      "RIG_INSTRUMENT_MISMATCH": "Womit Sie für die Rolle {{role}} gemessen haben, ist nicht das, was die Kalibrierung jetzt nennt, daher können diese Messwerte nicht gespeichert werden. Starten Sie einen neuen Lauf: Der Schritt Verbinden liest die Kalibrierung erneut.",
       "OUTPUT_SCHEMA_FAILED": "Die berechneten Koeffizienten erfüllen das Ausgabeschema der Kalibrierung nicht.",
       "SCHEMA_BLOCK_MISSING": "Block {{block}} ist laut Ausgabeschema erforderlich, fehlt aber.",
       "SCHEMA_BLOCK_UNDECLARED": "Block {{block}} ist im Ausgabeschema nicht deklariert.",

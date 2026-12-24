@@ -60,6 +60,7 @@ const LAMP_SUPPLY = {
     { name: "current_a", unit: "A", command: "CURR {value}", min: 0, max: 6.6, decimals: 3 },
   ],
   readings: [],
+  isReference: false,
   safeCommand: "OUTP OFF",
 };
 
@@ -890,6 +891,57 @@ describe("IotCalibrationController", () => {
         )
         .withAuth(otherLabMember)
         .expect(StatusCodes.NOT_FOUND);
+    });
+
+    describe("once a version is released with revision 1 and the draft names revision 2", () => {
+      let declarationId: string;
+      let definitionId: string;
+
+      beforeEach(async () => {
+        declarationId = await declare();
+        const created = await createDefinition({
+          ...DEFINITION_BODY,
+          visibility: "public",
+          organizationId,
+          captureProcedure: naming({ id: declarationId, revision: 1 }),
+        });
+        definitionId = created.body.id;
+        await testApp.releaseCalibrationDefinition(definitionId, userId);
+        await reviseLampSupply(declarationId);
+        await testApp
+          .post(testApp.resolveOrpcPath(contract.iot.createCalibrationDraft, { definitionId }))
+          .withAuth(userId)
+          .send({})
+          .expect(StatusCodes.OK);
+        await testApp
+          .patch(
+            testApp.resolveOrpcPath(contract.iot.updateCalibrationDefinition, { definitionId }),
+          )
+          .withAuth(userId)
+          .send({ captureProcedure: naming({ id: declarationId, revision: 2 }) })
+          .expect(StatusCodes.OK);
+      });
+
+      it("still reads the released revision to another organization's bench (200)", async () => {
+        const response: SuperTestResponse<CalibrationRigDeclaration> = await testApp
+          .get(rigDeclarationPath(definitionId, declarationId, 1))
+          .withAuth(otherLabMember)
+          .expect(StatusCodes.OK);
+
+        expect(response.body).toMatchObject({ ...LAMP_SUPPLY, revision: 1 });
+      });
+
+      it("refuses the released revision to someone who may not read the calibration (403)", async () => {
+        await testApp.database
+          .update(calibrationDefinitions)
+          .set({ visibility: "private" })
+          .where(eq(calibrationDefinitions.id, definitionId));
+
+        await testApp
+          .get(rigDeclarationPath(definitionId, declarationId, 1))
+          .withAuth(otherLabMember)
+          .expect(StatusCodes.FORBIDDEN);
+      });
     });
 
     it("refuses the revision to someone who may not read the calibration (403)", async () => {

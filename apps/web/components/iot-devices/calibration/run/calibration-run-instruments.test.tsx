@@ -1,11 +1,11 @@
 import { render, screen } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
-import type { RecordedBenchInstrument } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { RunBenchInstrument } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
 import { CalibrationRunInstruments } from "./calibration-run-instruments";
 
-const LAMP: RecordedBenchInstrument = {
+const LAMP: RunBenchInstrument = {
   role: "lamp",
   connected: true,
   model: "kiprim-dc",
@@ -51,7 +51,7 @@ describe("CalibrationRunInstruments", () => {
     expect(screen.getByText("iot.calibration.run.instrumentSerial")).toBeInTheDocument();
   });
 
-  it("names the declared instrument revision whose commands the run sent, in place of its internal model", () => {
+  it("names the declared instrument and the revision whose commands the run sent, in place of its internal model", () => {
     render(
       <CalibrationRunInstruments
         instruments={[
@@ -59,12 +59,18 @@ describe("CalibrationRunInstruments", () => {
             ...LAMP,
             model: "declared:6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
             identityLine: "RIGOL TECHNOLOGIES,DP832,DP8B123",
-            declaration: { id: "6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201", revision: 2 },
+            declaration: {
+              id: "6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
+              revision: 2,
+              name: "Rigol lamp supply",
+              isReference: false,
+            },
           },
         ]}
       />,
     );
 
+    expect(screen.getByText("Rigol lamp supply")).toBeInTheDocument();
     expect(screen.getByText("iot.calibration.run.instrumentRevision")).toBeInTheDocument();
     expect(screen.queryByText("declared:6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201")).toBeNull();
   });

@@ -277,32 +277,113 @@ describe("CalibrationConnectStep", () => {
     expect(within(dialog).getByText("iot.calibration.declare.description")).toBeInTheDocument();
   });
 
-  it("says a saved declaration did not answer as declared, with what it answered, and opens it to edit", async () => {
+  describe("a saved declaration that did not answer", () => {
     const saved = createBenchInstrumentDeclaration();
-    renderStep(
-      stubRig([
-        role({
-          handshake: "DP832",
-          status: { kind: "declarationUnanswered", declaration: saved, replies: ["ERR"] },
-        }),
-      ]),
-    );
 
-    const row = benchRows()[0];
-    expect(
-      within(row).getByText("iot.calibration.connect.roleDeclarationUnanswered"),
-    ).toBeInTheDocument();
-    expect(within(row).getByText("ERR")).toBeInTheDocument();
+    function renderUnanswered(declarations = [saved]) {
+      renderStep(
+        stubRig([
+          role({
+            handshake: "DP832",
+            status: { kind: "declarationsUnanswered", declarations, replies: ["ERR"] },
+          }),
+        ]),
+      );
+      return within(benchRows()[0]);
+    }
 
-    await userEvent.click(
-      within(row).getByRole("button", { name: "iot.calibration.connect.roleDeclare" }),
-    );
+    it("says so with what the port answered, and what each choice does to the saved instrument", () => {
+      const row = renderUnanswered();
 
-    const dialog = await screen.findByRole("dialog", { name: "iot.calibration.declare.title" });
-    expect(within(dialog).getByText("iot.calibration.declare.editing")).toBeInTheDocument();
-    expect(
-      within(dialog).getByRole("textbox", { name: "iot.calibration.declare.nameLabel" }),
-    ).toHaveValue(saved.latestRevision.name);
+      expect(
+        row.getByText("iot.calibration.connect.roleDeclarationUnanswered"),
+      ).toBeInTheDocument();
+      expect(row.getByText("ERR")).toBeInTheDocument();
+      expect(row.getByText("iot.calibration.connect.roleDeclarationSame")).toBeInTheDocument();
+      expect(row.getByText("iot.calibration.connect.roleDeclarationOther")).toBeInTheDocument();
+    });
+
+    it("opens the saved declaration to edit when it is the same instrument", async () => {
+      const row = renderUnanswered();
+
+      await userEvent.click(
+        row.getByRole("button", { name: "iot.calibration.connect.roleDeclarationEdit" }),
+      );
+
+      const dialog = await screen.findByRole("dialog", {
+        name: "iot.calibration.declare.titleEdit",
+      });
+      expect(within(dialog).getByText("iot.calibration.declare.editing")).toBeInTheDocument();
+      expect(
+        within(dialog).getByRole("textbox", { name: "iot.calibration.declare.nameLabel" }),
+      ).toHaveValue(saved.latestRevision.name);
+    });
+
+    it("opens an empty declaration when it is another instrument", async () => {
+      const row = renderUnanswered();
+
+      await userEvent.click(
+        row.getByRole("button", { name: "iot.calibration.connect.roleDeclareAnother" }),
+      );
+
+      const dialog = await screen.findByRole("dialog", { name: "iot.calibration.declare.title" });
+      expect(within(dialog).queryByText("iot.calibration.declare.editing")).toBeNull();
+      expect(
+        within(dialog).getByRole("textbox", { name: "iot.calibration.declare.nameLabel" }),
+      ).toHaveValue("");
+    });
+
+    describe("when several are saved for the role", () => {
+      const loadBase = createBenchInstrumentDeclaration();
+      const load = {
+        ...loadBase,
+        latestRevision: {
+          ...loadBase.latestRevision,
+          name: "Rigol load",
+          identityText: "RIGOL TECHNOLOGIES,DL3021,",
+        },
+      };
+
+      it("says the port answered as none of them, and tells them apart by their identity text", () => {
+        const row = renderUnanswered([saved, load]);
+
+        expect(
+          row.getByText("iot.calibration.connect.roleDeclarationsUnanswered"),
+        ).toBeInTheDocument();
+        expect(row.getByText("iot.calibration.connect.roleDeclarationsSame")).toBeInTheDocument();
+        expect(row.getByText("iot.calibration.connect.roleDeclarationsOther")).toBeInTheDocument();
+        expect(row.getByText(saved.latestRevision.identityText)).toBeInTheDocument();
+        expect(row.getByText(load.latestRevision.identityText)).toBeInTheDocument();
+      });
+
+      it("opens the one the operator picks to edit, and an empty declaration for another", async () => {
+        const row = renderUnanswered([saved, load]);
+        const edits = row.getAllByRole("button", {
+          name: "iot.calibration.connect.roleDeclarationEdit",
+        });
+        expect(edits).toHaveLength(2);
+
+        await userEvent.click(edits[1]);
+
+        const dialog = await screen.findByRole("dialog", {
+          name: "iot.calibration.declare.titleEdit",
+        });
+        expect(
+          within(dialog).getByRole("textbox", { name: "iot.calibration.declare.nameLabel" }),
+        ).toHaveValue("Rigol load");
+
+        await userEvent.click(within(dialog).getByRole("button", { name: "common.cancel" }));
+        await userEvent.click(
+          row.getByRole("button", { name: "iot.calibration.connect.roleDeclareAnother" }),
+        );
+
+        expect(
+          within(
+            await screen.findByRole("dialog", { name: "iot.calibration.declare.title" }),
+          ).getByRole("textbox", { name: "iot.calibration.declare.nameLabel" }),
+        ).toHaveValue("");
+      });
+    });
   });
 
   describe("a role that names a declared revision", () => {
@@ -377,8 +458,8 @@ describe("CalibrationConnectStep", () => {
         role({
           handshake: "DP832",
           status: {
-            kind: "declarationUnanswered",
-            declaration: createBenchInstrumentDeclaration(),
+            kind: "declarationsUnanswered",
+            declarations: [createBenchInstrumentDeclaration()],
             replies: [],
           },
         }),

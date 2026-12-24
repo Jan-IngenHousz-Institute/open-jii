@@ -18,6 +18,7 @@ import { useTranslation } from "@repo/i18n";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 
+import { CalibrationDeclarationChoice } from "./calibration-declaration-choice";
 import { CalibrationDeclareDialog } from "./calibration-declare-dialog";
 import { CalibrationDeclaredOwner } from "./calibration-declared-owner";
 import { CalibrationPortRow } from "./calibration-port-row";
@@ -39,6 +40,12 @@ interface CalibrationConnectStepProps {
   onDisconnect: () => void;
 }
 
+interface Declaring {
+  role: RigRole;
+  /** The saved declaration to revise; without one the instrument is declared anew. */
+  saved?: BenchInstrumentDeclaration;
+}
+
 const SECTION_HEADING = "text-muted-foreground text-xs font-medium uppercase tracking-wide";
 
 const ROLE_STATE: Record<RigRole["status"]["kind"], PortState> = {
@@ -48,7 +55,7 @@ const ROLE_STATE: Record<RigRole["status"]["kind"], PortState> = {
   mismatch: "failed",
   nameMismatch: "idle",
   unrecognised: "failed",
-  declarationUnanswered: "failed",
+  declarationsUnanswered: "failed",
   namedUnanswered: "failed",
   failed: "failed",
 };
@@ -68,7 +75,7 @@ export function CalibrationConnectStep({
   const { t } = useTranslation("iot");
   const support = useIotBrowserSupport(family);
   const benchHeadingId = useId();
-  const [declaringRole, setDeclaringRole] = useState<RigRole>();
+  const [declaring, setDeclaring] = useState<Declaring>();
 
   const isConnected = connection !== undefined;
   const wrongFamilyMessage =
@@ -82,11 +89,6 @@ export function CalibrationConnectStep({
     (role) => role.required && role.status.kind !== "connected",
   );
   const missingRoleNames = missingRoles.map((role) => role.role).join(", ");
-  // A declaration saved from this port that did not answer is edited, never declared twice.
-  const savedDeclaration =
-    declaringRole?.status.kind === "declarationUnanswered"
-      ? declaringRole.status.declaration
-      : undefined;
   const hasMissingRoles = missingRoles.length > 0;
   const unsupportedReason =
     support.serialReason === "browser"
@@ -257,7 +259,7 @@ export function CalibrationConnectStep({
         variant="outline"
         size="sm"
         disabled={isPortActionBlocked}
-        onClick={() => setDeclaringRole(role)}
+        onClick={() => setDeclaring({ role })}
       >
         {t("iot.calibration.connect.roleDeclare")}
       </Button>
@@ -370,21 +372,28 @@ export function CalibrationConnectStep({
             </AlertDescription>
           </Alert>
         );
-      case "declarationUnanswered":
+      case "declarationsUnanswered":
         return (
           <Alert variant="destructive">
             <AlertDescription className="space-y-2">
               <span className="block">
-                {t("iot.calibration.connect.roleDeclarationUnanswered", {
-                  name: status.declaration.latestRevision.name,
-                })}
+                {status.declarations.length > 1
+                  ? t("iot.calibration.connect.roleDeclarationsUnanswered")
+                  : t("iot.calibration.connect.roleDeclarationUnanswered", {
+                      name: status.declarations[0].latestRevision.name,
+                    })}
               </span>
               {status.replies.length > 0 ? (
                 status.replies.map(renderReply)
               ) : (
                 <span className="block">{t("iot.calibration.connect.roleDeclarationSilent")}</span>
               )}
-              {renderDeclareButton(role)}
+              <CalibrationDeclarationChoice
+                declarations={status.declarations}
+                disabled={isPortActionBlocked}
+                onEdit={(saved) => setDeclaring({ role, saved })}
+                onDeclareAnother={() => setDeclaring({ role })}
+              />
             </AlertDescription>
           </Alert>
         );
@@ -482,7 +491,7 @@ export function CalibrationConnectStep({
   }
 
   function closeDeclare() {
-    setDeclaringRole(undefined);
+    setDeclaring(undefined);
   }
 
   function askRole(role: string, question: IdentityQuestion) {
@@ -500,12 +509,12 @@ export function CalibrationConnectStep({
       <CalibrationDeclareDialog
         // Mounted afresh for a saved declaration, so the form opens filled with it.
         key={
-          savedDeclaration
-            ? `${savedDeclaration.id}:${savedDeclaration.latestRevision.revision}`
+          declaring?.saved
+            ? `${declaring.saved.id}:${declaring.saved.latestRevision.revision}`
             : "new"
         }
-        role={declaringRole}
-        saved={savedDeclaration}
+        role={declaring?.role}
+        saved={declaring?.saved}
         onOpenChange={closeDeclare}
         ask={askRole}
         onDeclared={connectDeclared}

@@ -13,6 +13,7 @@ const PAR_REFERENCE: BenchInstrumentDeclarationContent = {
   lineEnding: "lf",
   setpoints: [],
   readings: [{ name: "par", unit: "umol/m2/s", command: "par", pattern: "^PAR=([0-9.]+)$" }],
+  isReference: true,
   safeCommand: "idle",
 };
 

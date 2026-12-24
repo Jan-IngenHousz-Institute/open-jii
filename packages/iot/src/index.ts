@@ -157,6 +157,7 @@ export {
   benchInstrumentForHandshake,
   declarationsForHandshake,
   identifyDeclaredInstrument,
+  suggestedIdentityText,
   askPort,
 } from "./instrument/registry.ts";
 export type {

@@ -26,6 +26,7 @@ import {
   zNoDetails,
   zNoFirmwareForFamilyDetails,
   zNoOpenDraftDetails,
+  zRigInstrumentMismatchDetails,
   zNoReleasePickedDetails,
   zOutputSchemaFailedDetails,
   zReasonCode,
@@ -164,6 +165,10 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.RELEASE_VERSION_MISMATCH).toBe(zReleaseVersionMismatchDetails);
     expect(REASON_CODES.RELEASE_STORAGE_MISMATCH).toBe(zReleaseStorageMismatchDetails);
     expect(REASON_CODES.UNIT_WRITE_UNFINISHED).toBe(zUnitWriteUnfinishedDetails);
+  });
+
+  it("names the role in a refusal of another instrument than the rig names", () => {
+    expect(REASON_CODES.RIG_INSTRUMENT_MISMATCH).toBe(zRigInstrumentMismatchDetails);
   });
 });
 

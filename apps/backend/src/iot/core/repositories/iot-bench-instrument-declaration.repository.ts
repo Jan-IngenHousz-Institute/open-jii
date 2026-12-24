@@ -233,6 +233,32 @@ export class IotBenchInstrumentDeclarationRepository {
     });
   }
 
+  /** The revisions that are still there, in no order. */
+  async findRevisions(
+    refs: readonly RigDeclarationRef[],
+  ): Promise<Result<BenchInstrumentDeclarationRevisionDto[]>> {
+    return tryCatch(async () => {
+      if (refs.length === 0) {
+        return [];
+      }
+
+      const rows = await this.database
+        .select()
+        .from(benchInstrumentDeclarationRevisions)
+        .where(
+          inArray(benchInstrumentDeclarationRevisions.declarationId, [
+            ...new Set(refs.map(({ id }) => id)),
+          ]),
+        );
+
+      return rows
+        .filter((row) =>
+          refs.some(({ id, revision }) => id === row.declarationId && revision === row.revision),
+        )
+        .map((row) => this.parseRevision(row));
+    });
+  }
+
   async findRigRevision(
     declarationId: string,
     revision: number,
@@ -284,43 +310,61 @@ export class IotBenchInstrumentDeclarationRepository {
       const organizationId =
         targetOrganizationId ?? (await ensurePersonalOrganization(this.database, { id: userId }));
 
-      const held = await this.database
-        .select({
-          declarationId: benchInstrumentDeclarationRevisions.declarationId,
-          revision: benchInstrumentDeclarationRevisions.revision,
-        })
-        .from(benchInstrumentDeclarationRevisions)
-        .innerJoin(
-          benchInstrumentDeclarations,
-          eq(benchInstrumentDeclarations.id, benchInstrumentDeclarationRevisions.declarationId),
-        )
-        .innerJoin(
-          organizationMembers,
-          and(
-            eq(organizationMembers.organizationId, benchInstrumentDeclarations.organizationId),
-            eq(organizationMembers.userId, userId),
-          ),
-        )
-        .where(
-          and(
-            eq(benchInstrumentDeclarations.organizationId, organizationId),
-            inArray(
-              benchInstrumentDeclarationRevisions.declarationId,
-              refs.map(({ declaration }) => declaration.id),
-            ),
-          ),
-        );
-
-      return refs
-        .filter(
-          ({ declaration }) =>
-            !held.some(
-              (row) =>
-                row.declarationId === declaration.id && row.revision === declaration.revision,
-            ),
-        )
-        .map(({ role }) => role);
+      return this.rolesNotHeld(refs, userId, organizationId);
     });
+  }
+
+  /** The roles whose revision is stored for no organization the user belongs to. */
+  async rolesOutsideMemberships(
+    refs: readonly { role: string; declaration: RigDeclarationRef }[],
+    userId: string,
+  ): Promise<Result<string[]>> {
+    return tryCatch(async () => (refs.length === 0 ? [] : this.rolesNotHeld(refs, userId)));
+  }
+
+  /** Any of the user's organizations holds a revision, or only the one given. */
+  private async rolesNotHeld(
+    refs: readonly { role: string; declaration: RigDeclarationRef }[],
+    userId: string,
+    organizationId?: string,
+  ): Promise<string[]> {
+    const held = await this.database
+      .select({
+        declarationId: benchInstrumentDeclarationRevisions.declarationId,
+        revision: benchInstrumentDeclarationRevisions.revision,
+      })
+      .from(benchInstrumentDeclarationRevisions)
+      .innerJoin(
+        benchInstrumentDeclarations,
+        eq(benchInstrumentDeclarations.id, benchInstrumentDeclarationRevisions.declarationId),
+      )
+      .innerJoin(
+        organizationMembers,
+        and(
+          eq(organizationMembers.organizationId, benchInstrumentDeclarations.organizationId),
+          eq(organizationMembers.userId, userId),
+        ),
+      )
+      .where(
+        and(
+          organizationId === undefined
+            ? undefined
+            : eq(benchInstrumentDeclarations.organizationId, organizationId),
+          inArray(
+            benchInstrumentDeclarationRevisions.declarationId,
+            refs.map(({ declaration }) => declaration.id),
+          ),
+        ),
+      );
+
+    return refs
+      .filter(
+        ({ declaration }) =>
+          !held.some(
+            (row) => row.declarationId === declaration.id && row.revision === declaration.revision,
+          ),
+      )
+      .map(({ role }) => role);
   }
 
   private async latestRevision(

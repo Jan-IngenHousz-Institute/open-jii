@@ -4,7 +4,7 @@ import type { IdentityQuestion } from "@/hooks/iot/useCalibrationRig/useCalibrat
 import { Loader2, Send } from "lucide-react";
 import { useState } from "react";
 import type { KeyboardEvent } from "react";
-import { useFormContext } from "react-hook-form";
+import { useFormContext, useWatch } from "react-hook-form";
 
 import type {
   BenchInstrumentBaudRate,
@@ -15,6 +15,7 @@ import {
   zBenchInstrumentLineEnding,
 } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import { useTranslation } from "@repo/i18n";
+import { suggestedIdentityText } from "@repo/iot";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -34,6 +35,7 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 
+import { CalibrationIdentityMatch } from "./calibration-identity-match";
 import type { DeclareInstrumentFormValues, IdentityAsked } from "./declare-instrument-form";
 
 const IDENTITY_TEXT_MAX = 64;
@@ -57,6 +59,7 @@ export function CalibrationDeclareIdentity({
 }: CalibrationDeclareIdentityProps) {
   const { t } = useTranslation("iot");
   const form = useFormContext<DeclareInstrumentFormValues>();
+  const identityText = useWatch({ control: form.control, name: "identityText" });
   const [isAsking, setIsAsking] = useState(false);
 
   const canSend = !disabled && !isAsking;
@@ -98,7 +101,8 @@ export function CalibrationDeclareIdentity({
   }
 
   function pickLine(line: string) {
-    form.setValue("identityText", line.slice(0, IDENTITY_TEXT_MAX), {
+    const suggested = suggestedIdentityText(line, handshake);
+    form.setValue("identityText", suggested.slice(0, IDENTITY_TEXT_MAX), {
       shouldDirty: true,
       shouldValidate: true,
     });
@@ -281,6 +285,9 @@ export function CalibrationDeclareIdentity({
               <Input className="font-mono" {...field} />
             </FormControl>
             <FormDescription>{t("iot.calibration.declare.identityTextHint")}</FormDescription>
+            {asked.kind === "answered" && (
+              <CalibrationIdentityMatch lines={asked.lines} identityText={identityText} />
+            )}
             <FormMessage />
           </FormItem>
         )}

@@ -90,6 +90,8 @@ export const zIotDeviceWithConnectivity = zIotDevice.extend({
   connectivity: zDeviceConnectivity.nullable(),
   /** Experiments the device is bound to; with `status` it decides Provisioned versus Onboarded. */
   boundExperimentCount: z.number().int().nonnegative(),
+  /** Absent for a personal workspace, which is not a name anyone should be shown. */
+  organizationName: z.string().nullish(),
 });
 
 export const zIotDeviceList = z.array(zIotDeviceWithConnectivity);
@@ -132,8 +134,6 @@ export type IotDeviceListResponse = z.infer<typeof zIotDeviceListResponse>;
  * "manage" means issuing, rotating and revoking real AWS certificates.
  */
 export const zIotDeviceDetail = zIotDeviceWithConnectivity.extend({
-  /** Absent for a personal workspace, which is not a name anyone should be shown. */
-  organizationName: z.string().nullish(),
   capabilities: zResourceCapabilities,
   credentialsNotOnUnit: z
     .boolean()

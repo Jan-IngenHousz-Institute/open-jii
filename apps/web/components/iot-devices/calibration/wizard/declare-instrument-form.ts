@@ -1,4 +1,5 @@
 import type { IdentityQuestion } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
+import type { DefaultValues } from "react-hook-form";
 import type { z } from "zod";
 
 import type { BenchInstrumentDeclaration } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
@@ -27,8 +28,11 @@ export function declareInstrumentFormSchema(handshake: string, missingHandshake:
   });
 }
 
-/** An unknown port is first probed at 115200 baud, so that is where declaring starts. */
-export const DECLARE_INSTRUMENT_DEFAULTS: DeclareInstrumentFormValues = {
+/**
+ * An unknown port is first probed at 115200 baud, so that is where declaring starts. Whether the
+ * instrument is a reference has no default: the operator has to say.
+ */
+export const DECLARE_INSTRUMENT_DEFAULTS: DefaultValues<DeclareInstrumentFormValues> = {
   name: "",
   identityCommand: "",
   identityText: "",
@@ -67,6 +71,7 @@ export function declarationFormValues(
     lineEnding,
     setpoints,
     readings,
+    isReference,
     safeCommand,
   } = declaration.latestRevision;
 
@@ -78,6 +83,7 @@ export function declarationFormValues(
     lineEnding,
     setpoints,
     readings,
+    isReference,
     safeCommand,
     organizationId: declaration.organizationId,
   };

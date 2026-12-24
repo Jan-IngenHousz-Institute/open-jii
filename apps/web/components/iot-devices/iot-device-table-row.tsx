@@ -29,7 +29,13 @@ import { deviceNextAction } from "./device-next-action";
 import { IotDeviceStatusBadge } from "./iot-device-status-badge";
 import { IOT_DEVICE_TABLE_COLUMN_CLASS } from "./iot-device-table-columns";
 
-export function IotDeviceTableRow({ device }: { device: IotDeviceWithConnectivity }) {
+interface IotDeviceTableRowProps {
+  device: IotDeviceWithConnectivity;
+  /** What to call the organization that owns the device; left out, the row names none. */
+  organization?: string;
+}
+
+export function IotDeviceTableRow({ device, organization }: IotDeviceTableRowProps) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
   const router = useRouter();
@@ -46,6 +52,8 @@ export function IotDeviceTableRow({ device }: { device: IotDeviceWithConnectivit
   });
   const displayName = resolveDevicePrimaryLabel(present, t);
   const roleLabels = resolveDeviceRoleLabels(present, t);
+  const details = organization === undefined ? roleLabels : [...roleLabels, organization];
+  const detailLine = details.join(" · ");
 
   // The menu's first entry is the computed next step, from the helper the
   // overview chip reads: phones and retired devices are waiting on nothing.
@@ -101,12 +109,9 @@ export function IotDeviceTableRow({ device }: { device: IotDeviceWithConnectivit
             {/* Only when private: "public" is the unremarkable default. */}
             <VisibilityBadge visibility={device.visibility} privateOnly className="shrink-0" />
           </div>
-          {roleLabels.length > 0 && (
-            <span
-              title={roleLabels.join(" · ")}
-              className="text-muted-foreground block truncate text-[11px]"
-            >
-              {roleLabels.join(" · ")}
+          {details.length > 0 && (
+            <span title={detailLine} className="text-muted-foreground block truncate text-[11px]">
+              {detailLine}
             </span>
           )}
         </div>

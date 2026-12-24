@@ -102,7 +102,11 @@ export class IotDeviceRepository {
     );
     return {
       rows: this.database
-        .select({ device: deviceColumns, score: ranked.score })
+        .select({
+          device: deviceColumns,
+          organizationName: owningOrganizationNameSql("iot_devices").as("organization_name"),
+          score: ranked.score,
+        })
         .from(iotDevices)
         .where(where)
         .orderBy(...orderBy),
@@ -116,7 +120,12 @@ export class IotDeviceRepository {
   }
 
   async findAll(params: DeviceListingParams): Promise<Result<IotDeviceDto[]>> {
-    return tryCatch(async () => (await this.listing(params).rows).map(({ device }) => device));
+    return tryCatch(async () =>
+      (await this.listing(params).rows).map(({ device, organizationName }) => ({
+        ...device,
+        organizationName,
+      })),
+    );
   }
 
   async findPage(params: DeviceListingParams, page: number, pageSize: number) {
@@ -126,7 +135,7 @@ export class IotDeviceRepository {
         listing.rows.limit(pageSize).offset((page - 1) * pageSize),
         listing.counts(),
       ]);
-      const items = rows.map(({ device }) => device);
+      const items = rows.map(({ device, organizationName }) => ({ ...device, organizationName }));
       const statusCounts: Record<IotDeviceRung, number> = {
         registered: 0,
         provisioned: 0,
@@ -189,7 +198,7 @@ export class IotDeviceRepository {
       const visible = this.visibleCondition(userId);
       const organizationId = options?.organizationId;
       return this.database
-        .select(deviceColumns)
+        .select({ ...deviceColumns, organizationName: owningOrganizationNameSql("iot_devices") })
         .from(iotDevices)
         .where(
           organizationId ? and(eq(iotDevices.organizationId, organizationId), visible) : visible,

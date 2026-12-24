@@ -410,8 +410,8 @@ describe("describeOutputSchemaChecks", () => {
     return renderHook(() => useTranslation()).result.current.t;
   }
 
-  it("reads each check of an output schema refusal as its sentence", () => {
-    const error = new ORPCError("BAD_REQUEST", {
+  function schemaRefusal() {
+    return new ORPCError("BAD_REQUEST", {
       message: "Run blocks fail the output schema",
       data: {
         code: "OUTPUT_SCHEMA_FAILED",
@@ -426,12 +426,53 @@ describe("describeOutputSchemaChecks", () => {
         },
       },
     });
+  }
 
-    expect(describeOutputSchemaChecks(error, translate(), "en-US")).toEqual([
+  it("reads each check of an output schema refusal as its sentence", () => {
+    expect(describeOutputSchemaChecks(schemaRefusal(), translate(), "en-US")).toEqual([
       "errors.reason.COEFFICIENT_ABOVE_MAX:par.slope:24.5:10",
       "errors.reason.SCHEMA_BLOCK_MISSING:spec",
     ]);
   });
+
+  it.each([
+    [
+      "nl-NL",
+      nlCommon,
+      {
+        refusal: "De berekende coëfficiënten voldoen niet aan het uitvoerschema van de kalibratie.",
+        checks: [
+          "Coëfficiënt par.slope is 24.5 en ligt boven het toegestane maximum van 10.",
+          "Blok spec is verplicht volgens het uitvoerschema, maar ontbreekt.",
+        ],
+      },
+    ],
+    [
+      "de-DE",
+      deCommon,
+      {
+        refusal: "Die berechneten Koeffizienten erfüllen das Ausgabeschema der Kalibrierung nicht.",
+        checks: [
+          "Koeffizient par.slope ist 24.5 und liegt über dem zulässigen Maximum von 10.",
+          "Block spec ist laut Ausgabeschema erforderlich, fehlt aber.",
+        ],
+      },
+    ],
+  ])(
+    "reads a refused approval in %s, with the values the server sent",
+    async (locale, common, expected) => {
+      const i18n = createInstance();
+      await i18n.init({
+        lng: locale,
+        resources: { [locale]: { common } },
+        defaultNS: "common",
+        interpolation: { escapeValue: false },
+      });
+
+      expect(describeApiError(schemaRefusal(), i18n.t, locale).text).toBe(expected.refusal);
+      expect(describeOutputSchemaChecks(schemaRefusal(), i18n.t, locale)).toEqual(expected.checks);
+    },
+  );
 
   it("gives nothing for any other refusal", () => {
     const error = new ORPCError("FORBIDDEN", { message: "No", data: { code: "FORBIDDEN" } });

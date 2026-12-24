@@ -6,6 +6,8 @@ import type {
   ActiveCalibrationBlock,
   CalibrationDefinitionRun,
   FirmwareRange,
+  RecordedBenchInstrumentList,
+  RunBenchInstrumentList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
   zAppliedCalibrationBlocks,
@@ -133,8 +135,13 @@ export type DeviceCalibrationSummaryDto = Omit<DeviceCalibrationDto, "writes"> &
 /** Run row plus the number of the version it recorded (join-derived); null for a test run. */
 export type CalibrationRunWithVersionDto = CalibrationRunDto & { definitionVersion: number | null };
 
-/** A run as its own page reads it, naming who ran it and who reviewed it. */
-export type CalibrationRunDetailDto = CalibrationRunWithVersionDto & {
+/** A run as its own page reads it, naming who ran it, who reviewed it and each declared instrument. */
+export type CalibrationRunDetailDto = Omit<RecordedCalibrationRunDetailDto, "instruments"> & {
+  instruments: RunBenchInstrumentList | null;
+};
+
+/** The same run before its declared instruments are named: each is the revision the bench recorded. */
+export type RecordedCalibrationRunDetailDto = CalibrationRunWithVersionDto & {
   requestedByName: string | null;
   reviewedByName: string | null;
 };
@@ -151,6 +158,14 @@ export type CalibrationDefinitionRunDto = Omit<
   finishedAt: Date | null;
   createdAt: Date;
   writtenToDeviceAt: Date | null;
+};
+
+/** The same run before its declared instruments are named. */
+export type RecordedCalibrationDefinitionRunDto = Omit<
+  CalibrationDefinitionRunDto,
+  "instruments"
+> & {
+  instruments: RecordedBenchInstrumentList | null;
 };
 
 /** The range of the version a run relied on, and when that run was recorded. */

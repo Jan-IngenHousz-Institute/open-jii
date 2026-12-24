@@ -22,6 +22,7 @@ import { CalibrationRunNotifier } from "./application/services/calibration-run-n
 import { CalibrationVersionResolver } from "./application/services/calibration-version-resolver";
 import { DeviceDataSourceService } from "./application/services/device-data-source.service";
 import { ReadableDeviceExperimentsService } from "./application/services/readable-device-experiments.service";
+import { RunDeclaredInstruments } from "./application/services/run-declared-instruments";
 import { AddIotDeviceGroupMembersUseCase } from "./application/use-cases/add-iot-device-group-members/add-iot-device-group-members";
 import { ApproveCalibrationRunUseCase } from "./application/use-cases/approve-calibration-run/approve-calibration-run";
 import { BulkRegisterIotDevicesUseCase } from "./application/use-cases/bulk-register-iot-devices/bulk-register-iot-devices";
@@ -243,6 +244,7 @@ import { IotController } from "./presentation/iot.controller";
     CalibrationRunNotifier,
     AmbyteSettingsImage,
     CalibrationVersionResolver,
+    RunDeclaredInstruments,
     DeviceDataSourceService,
     ReadableDeviceExperimentsService,
     IotDeviceRepository,

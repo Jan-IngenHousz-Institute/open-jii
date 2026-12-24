@@ -1,7 +1,11 @@
 import { Logger } from "@nestjs/common";
 import { StatusCodes } from "http-status-codes";
 
-import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import type { BenchInstrumentDeclarationContent } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
+import type {
+  CaptureProcedure,
+  RigDeclarationRef,
+} from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type { CalibrationOutputSchema } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { calibrationDefinitions, calibrationRuns, eq, iotDevices } from "@repo/database";
 
@@ -24,6 +28,7 @@ import type { CalibrationAudience } from "../../../../test/calibration-audience"
 import { TestHarness } from "../../../../test/test-harness";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort } from "../../../core/ports/aws.port";
+import { IotBenchInstrumentDeclarationRepository } from "../../../core/repositories/iot-bench-instrument-declaration.repository";
 import { IotCalibrationDefinitionRepository } from "../../../core/repositories/iot-calibration-definition.repository";
 import { CreateCalibrationRunUseCase } from "./create-calibration-run";
 
@@ -81,6 +86,18 @@ const SPAD_OUTPUT_SCHEMA = {
 };
 
 const SPAD_PAYLOAD = { panel_2: [{ spad: '{"sample":[{"absorbance":[]}]}', spad_ref: 7.8 }] };
+
+const LIGHT_METER: BenchInstrumentDeclarationContent = {
+  name: "Growth chamber light meter",
+  identityCommand: "*IDN?",
+  identityText: "ACME,LS-100,",
+  baudRate: 9600,
+  lineEnding: "lf",
+  setpoints: [],
+  readings: [{ name: "light_umol", unit: "umol/m2/s", command: "READ?", pattern: "^([0-9.]+)$" }],
+  isReference: true,
+  safeCommand: "ABORT",
+};
 
 describe("CreateCalibrationRunUseCase", () => {
   const testApp = TestHarness.App;
@@ -428,22 +445,148 @@ describe("CreateCalibrationRunUseCase", () => {
     expect(result.value.instruments).toEqual(instruments);
   });
 
-  it("records the declared instrument revision a role connected", async () => {
-    const instruments = [
+  describe("the declared instrument of a role", () => {
+    let labId: string;
+    let meterId: string;
+
+    const declare = async (declaredBy: string, organizationId: string) => {
+      const declared = await testApp.module
+        .get(IotBenchInstrumentDeclarationRepository)
+        .create(LIGHT_METER, declaredBy, organizationId);
+      assertSuccess(declared);
+      return declared.value.id;
+    };
+
+    const rigOf = (
+      role: CaptureProcedure["instruments"][number],
+    ): { captureProcedure: CaptureProcedure } => ({
+      captureProcedure: { ...PROCEDURE, instruments: [{ role: "dut" }, role] },
+    });
+
+    const measuredWith = (declaration?: RigDeclarationRef) => [
       {
-        role: "lamp",
-        connected: true,
-        model: "declared:6f1f6c2e-0d5c-4f3e-9a51-3f3a2b1c0d9e",
-        identityLine: "RIGOL TECHNOLOGIES,DP832,DP8B123",
+        role: "par_ref",
+        connected: true as const,
+        model: declaration ? `declared:${declaration.id}` : "minipar-reference",
+        identityLine: "ACME,LS-100,SN0007,1.04",
         acceptedByOperator: false,
-        declaration: { id: "6f1f6c2e-0d5c-4f3e-9a51-3f3a2b1c0d9e", revision: 2 },
+        ...(declaration && { declaration }),
       },
     ];
 
-    const result = await run({ instruments });
+    const expectRefused = (result: Awaited<ReturnType<typeof run>>) => {
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
+      expect(result.error.code).toBe("RIG_INSTRUMENT_MISMATCH");
+      expect(result.error.details).toEqual({ role: "par_ref" });
+      expect(sentEvent).toBeNull();
+    };
 
-    assertSuccess(result);
-    expect(result.value.instruments).toEqual(instruments);
+    beforeEach(async () => {
+      labId = await testApp.createOrganization("Photosynthesis Lab");
+      await testApp.addOrganizationMember(labId, userId);
+      meterId = await declare(userId, labId);
+      assertSuccess(
+        await testApp.module
+          .get(IotBenchInstrumentDeclarationRepository)
+          .addRevision(meterId, { ...LIGHT_METER, safeCommand: "STOP" }, userId),
+      );
+      definitionId = await createDefinition(
+        rigOf({ role: "par_ref", handshake: "ACME", declaration: { id: meterId, revision: 1 } }),
+      );
+    });
+
+    it("records the revision the draft names, on a test run", async () => {
+      const instruments = measuredWith({ id: meterId, revision: 1 });
+
+      const result = await run({ instruments });
+
+      assertSuccess(result);
+      expect(result.value.instruments).toEqual(instruments);
+    });
+
+    it("refuses another revision of the instrument the role names", async () => {
+      expectRefused(await run({ instruments: measuredWith({ id: meterId, revision: 2 }) }));
+    });
+
+    it("refuses another instrument the same lab declared", async () => {
+      const otherId = await declare(userId, labId);
+
+      expectRefused(await run({ instruments: measuredWith({ id: otherId, revision: 1 }) }));
+    });
+
+    it("refuses a built-in instrument for a role that names a declared one", async () => {
+      expectRefused(await run({ instruments: measuredWith() }));
+    });
+
+    it("holds a run to the version it ran on, not to the draft opened since", async () => {
+      await testApp.releaseCalibrationDefinition(definitionId, userId);
+      await testApp.database
+        .update(calibrationDefinitions)
+        .set({
+          version: 2,
+          ...rigOf({
+            role: "par_ref",
+            handshake: "ACME",
+            declaration: { id: meterId, revision: 2 },
+          }),
+        })
+        .where(eq(calibrationDefinitions.id, definitionId));
+
+      expectRefused(
+        await run({
+          definitionVersion: 1,
+          instruments: measuredWith({ id: meterId, revision: 2 }),
+        }),
+      );
+      assertSuccess(
+        await run({
+          definitionVersion: 1,
+          instruments: measuredWith({ id: meterId, revision: 1 }),
+        }),
+      );
+    });
+
+    it("refuses a declared instrument for a role that names a built-in one", async () => {
+      definitionId = await createDefinition(
+        rigOf({ role: "par_ref", handshake: "MiniPAR", model: "minipar-reference" }),
+      );
+
+      expectRefused(await run({ instruments: measuredWith({ id: meterId, revision: 1 }) }));
+    });
+
+    it("refuses a declared instrument for a role the rig does not have", async () => {
+      definitionId = await createDefinition();
+
+      expectRefused(await run({ instruments: measuredWith({ id: meterId, revision: 1 }) }));
+    });
+
+    it("records an instrument of the operator's own organization for a role left open", async () => {
+      definitionId = await createDefinition(rigOf({ role: "par_ref", handshake: "ACME" }));
+      const instruments = measuredWith({ id: meterId, revision: 2 });
+
+      const result = await run({ instruments });
+
+      assertSuccess(result);
+      expect(result.value.instruments).toEqual(instruments);
+    });
+
+    it("refuses an instrument of an organization the operator is not in, for a role left open", async () => {
+      const strangerId = await testApp.createTestUser({ name: "Other Lab Operator" });
+      const otherLabId = await testApp.createOrganization("Other Lab");
+      await testApp.addOrganizationMember(otherLabId, strangerId);
+      const strangersMeterId = await declare(strangerId, otherLabId);
+      definitionId = await createDefinition(rigOf({ role: "par_ref", handshake: "ACME" }));
+
+      const result = await run({
+        instruments: measuredWith({ id: strangersMeterId, revision: 1 }),
+      });
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
+      expect(result.error.message).toContain("par_ref");
+      expect(sentEvent).toBeNull();
+    });
   });
 
   it("records no bench instruments for a run that sent none", async () => {

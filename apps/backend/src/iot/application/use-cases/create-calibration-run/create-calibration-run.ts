@@ -5,7 +5,10 @@ import {
   RETAKEN_SERIES_SUFFIX,
   payloadSeriesIssue,
 } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
-import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import type {
+  CaptureProcedure,
+  RigDeclarationRef,
+} from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import {
   firmwareRangeIssue,
   hasComputedBlock,
@@ -16,6 +19,7 @@ import type {
   CalibrationRunPayload,
   CreateCalibrationRunBody,
   FirmwareRange,
+  RecordedBenchInstrumentList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
 
@@ -31,6 +35,7 @@ import { zCalibrationSandboxResponse } from "../../../core/models/iot-calibratio
 import type { IotDeviceDto } from "../../../core/models/iot-device.model";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort } from "../../../core/ports/aws.port";
+import { IotBenchInstrumentDeclarationRepository } from "../../../core/repositories/iot-bench-instrument-declaration.repository";
 import { IotCalibrationDefinitionRepository } from "../../../core/repositories/iot-calibration-definition.repository";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
@@ -58,6 +63,7 @@ export class CreateCalibrationRunUseCase {
     private readonly awsPort: AwsPort,
     private readonly notifier: CalibrationRunNotifier,
     private readonly versionResolver: CalibrationVersionResolver,
+    private readonly declarationRepository: IotBenchInstrumentDeclarationRepository,
   ) {}
 
   async execute(
@@ -109,6 +115,15 @@ export class CreateCalibrationRunUseCase {
           { deviceSerial: device.serialNumber, reportedSerial: body.reportedSerial },
         ),
       );
+    }
+
+    const rig = await this.checkDeclaredInstruments(
+      runnable.value.captureProcedure,
+      body.instruments ?? [],
+      userId,
+    );
+    if (rig.isFailure()) {
+      return failure(rig.error);
     }
 
     const seriesIssue = payloadSeriesIssue(runnable.value.captureProcedure, body.payload);
@@ -237,6 +252,66 @@ export class CreateCalibrationRunUseCase {
 
   private runnableRelease(release: CalibrationDefinitionVersionDto): RunnableCalibration {
     return { ...release, versionId: release.id };
+  }
+
+  /**
+   * The record names the commands a run sent, so each role's declared revision is held against
+   * the version that ran. A role left open by its author takes any instrument, declared by one of
+   * the operator's own organizations, as the bench offers it.
+   */
+  private async checkDeclaredInstruments(
+    procedure: CaptureProcedure,
+    instruments: RecordedBenchInstrumentList,
+    userId: string,
+  ): Promise<Result<void>> {
+    const chosenAtTheBench: { role: string; declaration: RigDeclarationRef }[] = [];
+
+    for (const instrument of instruments) {
+      if (!instrument.connected) {
+        continue;
+      }
+
+      const { role, declaration } = instrument;
+      const named = procedure.instruments.find((candidate) => candidate.role === role);
+      const auxiliary = named && "handshake" in named ? named : undefined;
+      const isAsNamed =
+        declaration?.id === auxiliary?.declaration?.id &&
+        declaration?.revision === auxiliary?.declaration?.revision;
+      if (isAsNamed) {
+        continue;
+      }
+
+      const isOpenRole =
+        auxiliary !== undefined &&
+        auxiliary.declaration === undefined &&
+        auxiliary.model === undefined;
+      if (!isOpenRole || declaration === undefined) {
+        return failure(
+          AppError.reason(
+            `The calibration names another instrument for role "${role}" than the run recorded`,
+            "RIG_INSTRUMENT_MISMATCH",
+            { role },
+          ),
+        );
+      }
+      chosenAtTheBench.push({ role, declaration });
+    }
+
+    const refused = await this.declarationRepository.rolesOutsideMemberships(
+      chosenAtTheBench,
+      userId,
+    );
+    if (refused.isFailure()) {
+      return failure(refused.error);
+    }
+    if (refused.value.length > 0) {
+      return failure(
+        AppError.badRequest(
+          `No organization of yours declared the instrument recorded for: ${refused.value.join(", ")}`,
+        ),
+      );
+    }
+    return success(undefined);
   }
 
   private async invokeAndSave(

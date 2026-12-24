@@ -28771,6 +28771,10 @@
                         "additionalProperties": false
                       }
                     },
+                    "isReference": {
+                      "type": "boolean",
+                      "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                    },
                     "safeCommand": {
                       "type": "string",
                       "minLength": 1,
@@ -28817,6 +28821,7 @@
                     "lineEnding",
                     "setpoints",
                     "readings",
+                    "isReference",
                     "safeCommand",
                     "declarationId",
                     "revision",
@@ -35281,11 +35286,25 @@
                                           "type": "integer",
                                           "exclusiveMinimum": 0,
                                           "maximum": 9007199254740991
+                                        },
+                                        "name": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "isReference": {
+                                          "type": [
+                                            "boolean",
+                                            "null"
+                                          ]
                                         }
                                       },
                                       "required": [
                                         "id",
-                                        "revision"
+                                        "revision",
+                                        "name",
+                                        "isReference"
                                       ],
                                       "additionalProperties": false
                                     }
@@ -35598,11 +35617,25 @@
                                         "type": "integer",
                                         "exclusiveMinimum": 0,
                                         "maximum": 9007199254740991
+                                      },
+                                      "name": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "isReference": {
+                                        "type": [
+                                          "boolean",
+                                          "null"
+                                        ]
                                       }
                                     },
                                     "required": [
                                       "id",
-                                      "revision"
+                                      "revision",
+                                      "name",
+                                      "isReference"
                                     ],
                                     "additionalProperties": false
                                   }
@@ -38236,6 +38269,10 @@
                               "additionalProperties": false
                             }
                           },
+                          "isReference": {
+                            "type": "boolean",
+                            "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                          },
                           "safeCommand": {
                             "type": "string",
                             "minLength": 1,
@@ -38271,6 +38308,7 @@
                           "lineEnding",
                           "setpoints",
                           "readings",
+                          "isReference",
                           "safeCommand",
                           "declarationId",
                           "revision",
@@ -38426,6 +38464,10 @@
                       "additionalProperties": false
                     }
                   },
+                  "isReference": {
+                    "type": "boolean",
+                    "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                  },
                   "safeCommand": {
                     "type": "string",
                     "minLength": 1,
@@ -38446,6 +38488,7 @@
                   "lineEnding",
                   "setpoints",
                   "readings",
+                  "isReference",
                   "safeCommand"
                 ]
               }
@@ -38609,6 +38652,10 @@
                             "additionalProperties": false
                           }
                         },
+                        "isReference": {
+                          "type": "boolean",
+                          "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                        },
                         "safeCommand": {
                           "type": "string",
                           "minLength": 1,
@@ -38644,6 +38691,7 @@
                         "lineEnding",
                         "setpoints",
                         "readings",
+                        "isReference",
                         "safeCommand",
                         "declarationId",
                         "revision",
@@ -38831,6 +38879,10 @@
                               "additionalProperties": false
                             }
                           },
+                          "isReference": {
+                            "type": "boolean",
+                            "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                          },
                           "safeCommand": {
                             "type": "string",
                             "minLength": 1,
@@ -38866,6 +38918,7 @@
                           "lineEnding",
                           "setpoints",
                           "readings",
+                          "isReference",
                           "safeCommand",
                           "declarationId",
                           "revision",
@@ -39064,6 +39117,10 @@
                             "additionalProperties": false
                           }
                         },
+                        "isReference": {
+                          "type": "boolean",
+                          "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                        },
                         "safeCommand": {
                           "type": "string",
                           "minLength": 1,
@@ -39099,6 +39156,7 @@
                         "lineEnding",
                         "setpoints",
                         "readings",
+                        "isReference",
                         "safeCommand",
                         "declarationId",
                         "revision",
@@ -39295,6 +39353,10 @@
                       "additionalProperties": false
                     }
                   },
+                  "isReference": {
+                    "type": "boolean",
+                    "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                  },
                   "safeCommand": {
                     "type": "string",
                     "minLength": 1,
@@ -39310,6 +39372,7 @@
                   "lineEnding",
                   "setpoints",
                   "readings",
+                  "isReference",
                   "safeCommand"
                 ]
               }
@@ -39473,6 +39536,10 @@
                             "additionalProperties": false
                           }
                         },
+                        "isReference": {
+                          "type": "boolean",
+                          "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                        },
                         "safeCommand": {
                           "type": "string",
                           "minLength": 1,
@@ -39508,6 +39575,7 @@
                         "lineEnding",
                         "setpoints",
                         "readings",
+                        "isReference",
                         "safeCommand",
                         "declarationId",
                         "revision",
@@ -39687,6 +39755,10 @@
                         "additionalProperties": false
                       }
                     },
+                    "isReference": {
+                      "type": "boolean",
+                      "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                    },
                     "safeCommand": {
                       "type": "string",
                       "minLength": 1,
@@ -39722,6 +39794,7 @@
                     "lineEnding",
                     "setpoints",
                     "readings",
+                    "isReference",
                     "safeCommand",
                     "declarationId",
                     "revision",
@@ -39933,7 +40006,8 @@
                                 "BENCH_REFERENCE",
                                 "UNIT_NAME_MISMATCH",
                                 "NO_OPEN_DRAFT",
-                                "DRAFT_OUT_OF_RANGE"
+                                "DRAFT_OUT_OF_RANGE",
+                                "RIG_INSTRUMENT_MISMATCH"
                               ]
                             },
                             "values": {
@@ -40165,7 +40239,8 @@
                           "BENCH_REFERENCE",
                           "UNIT_NAME_MISMATCH",
                           "NO_OPEN_DRAFT",
-                          "DRAFT_OUT_OF_RANGE"
+                          "DRAFT_OUT_OF_RANGE",
+                          "RIG_INSTRUMENT_MISMATCH"
                         ]
                       },
                       "values": {
@@ -40348,7 +40423,8 @@
                                 "BENCH_REFERENCE",
                                 "UNIT_NAME_MISMATCH",
                                 "NO_OPEN_DRAFT",
-                                "DRAFT_OUT_OF_RANGE"
+                                "DRAFT_OUT_OF_RANGE",
+                                "RIG_INSTRUMENT_MISMATCH"
                               ]
                             },
                             "values": {
@@ -40629,7 +40705,8 @@
                                 "BENCH_REFERENCE",
                                 "UNIT_NAME_MISMATCH",
                                 "NO_OPEN_DRAFT",
-                                "DRAFT_OUT_OF_RANGE"
+                                "DRAFT_OUT_OF_RANGE",
+                                "RIG_INSTRUMENT_MISMATCH"
                               ]
                             },
                             "values": {
@@ -40866,7 +40943,8 @@
                           "BENCH_REFERENCE",
                           "UNIT_NAME_MISMATCH",
                           "NO_OPEN_DRAFT",
-                          "DRAFT_OUT_OF_RANGE"
+                          "DRAFT_OUT_OF_RANGE",
+                          "RIG_INSTRUMENT_MISMATCH"
                         ]
                       },
                       "values": {
@@ -41049,7 +41127,8 @@
                                 "BENCH_REFERENCE",
                                 "UNIT_NAME_MISMATCH",
                                 "NO_OPEN_DRAFT",
-                                "DRAFT_OUT_OF_RANGE"
+                                "DRAFT_OUT_OF_RANGE",
+                                "RIG_INSTRUMENT_MISMATCH"
                               ]
                             },
                             "values": {
@@ -41360,7 +41439,8 @@
                                           "BENCH_REFERENCE",
                                           "UNIT_NAME_MISMATCH",
                                           "NO_OPEN_DRAFT",
-                                          "DRAFT_OUT_OF_RANGE"
+                                          "DRAFT_OUT_OF_RANGE",
+                                          "RIG_INSTRUMENT_MISMATCH"
                                         ]
                                       },
                                       "values": {
@@ -41593,7 +41673,8 @@
                                           "BENCH_REFERENCE",
                                           "UNIT_NAME_MISMATCH",
                                           "NO_OPEN_DRAFT",
-                                          "DRAFT_OUT_OF_RANGE"
+                                          "DRAFT_OUT_OF_RANGE",
+                                          "RIG_INSTRUMENT_MISMATCH"
                                         ]
                                       },
                                       "values": {
@@ -59423,6 +59504,12 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "organizationName": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [

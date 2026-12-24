@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type {
   CalibrationDefinitionRun,
-  RecordedBenchInstrument,
+  RunBenchInstrument,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
 import { CalibrationRunComparison } from "./calibration-run-comparison";
@@ -12,21 +12,35 @@ import { CalibrationRunComparison } from "./calibration-run-comparison";
 const t = (key: string, options?: Record<string, unknown>) =>
   options === undefined ? key : `${key}:${Object.values(options).map(String).join(":")}`;
 
-const LAMP: RecordedBenchInstrument = {
+const LAMP: RunBenchInstrument = {
   role: "lamp",
   connected: true,
   model: "kiprim-dc",
   identityLine: "KIPRIM DC310S",
   acceptedByOperator: false,
 };
-const REFERENCE: RecordedBenchInstrument = {
+const REFERENCE: RunBenchInstrument = {
   role: "par_ref",
   connected: true,
   model: "minipar-reference",
   identityLine: "hello | Par_REF",
   acceptedByOperator: false,
 };
-const UNPLUGGED_REFERENCE: RecordedBenchInstrument = { role: "par_ref", connected: false };
+const UNPLUGGED_REFERENCE: RunBenchInstrument = { role: "par_ref", connected: false };
+const DECLARED_ID = "6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201";
+const DECLARED_METER = {
+  role: "par_ref",
+  connected: true,
+  model: `declared:${DECLARED_ID}`,
+  identityLine: "ACME,LS-100,SN0007,1.04",
+  acceptedByOperator: false,
+  declaration: {
+    id: DECLARED_ID,
+    revision: 2,
+    name: "Growth chamber light meter",
+    isReference: true,
+  },
+} satisfies RunBenchInstrument;
 
 function compare(
   runs: CalibrationDefinitionRun[],
@@ -116,8 +130,43 @@ describe("CalibrationRunComparison", () => {
       );
     });
 
+    it("names a declared meter as its lab did, in the table and the CSV", () => {
+      const run = createCalibrationDefinitionRun({ instruments: [LAMP, DECLARED_METER] });
+      const comparison = compare([run]);
+      const named =
+        "iot.calibration.runsTab.referenceInstrument:Growth chamber light meter:ACME,LS-100,SN0007,1.04";
+
+      expect(comparison.referenceText(run)).toBe(named);
+      expect(csvRows(comparison)[1]).toContain(named);
+    });
+
+    it("names the revision of a declared instrument whose name can no longer be read", () => {
+      const run = createCalibrationDefinitionRun({
+        instruments: [
+          {
+            ...DECLARED_METER,
+            declaration: { ...DECLARED_METER.declaration, name: null, isReference: null },
+          },
+        ],
+      });
+
+      expect(compare([run]).referenceText(run)).toBe(
+        "iot.calibration.runsTab.referenceInstrument:iot.calibration.run.instrumentRevision:2:ACME,LS-100,SN0007,1.04",
+      );
+    });
+
     it.each([
       ["no instruments recorded", null],
+      [
+        "only a declared lamp supply",
+        [
+          {
+            ...DECLARED_METER,
+            role: "lamp",
+            declaration: { ...DECLARED_METER.declaration, isReference: false },
+          },
+        ],
+      ],
       ["only a lamp supply", [LAMP]],
       ["a reference that was not connected", [UNPLUGGED_REFERENCE]],
     ])("reads entered by hand for a run with %s", (_case, instruments) => {

@@ -91,8 +91,11 @@ takes its runs along. Each row shows the device, the date, the version or a **Te
 run** badge, the outcome, who ran it, the reference, the coefficients, R² and
 whether the run was written, which reads **Verified** once every block was verified
 on the device. **Reference** names the reference instruments the bench recorded, by
-model and the line each one answered, and leaves out a lamp supply; a run without
-one reads "Reference meter, entered by hand". A block without an R² shows a dash.
+model and the line each one answered, and leaves out a lamp supply. An instrument
+your lab [declared](#declare-an-instrument) goes by the name it had when the run
+used it, and counts as a reference when its declaration says that devices are
+calibrated against its readings. A run without a reference instrument reads
+"Reference meter, entered by hand". A block without an R² shows a dash.
 
 Above the table, a chart plots the coefficient chosen under **Coefficient** over
 time, with one line per device. A procedure with several blocks adds **Block**
@@ -516,21 +519,57 @@ bench did not recognise.
    one stop bit and no parity, and every command ends with that line ending.
 2. Enter an **Identity command**, such as `*IDN?`, and select **Send**. It goes
    to that role's port and nowhere else.
-3. Pick the line of the **Reply** that names the instrument. It becomes the
-   **Identity text**, which has to keep the name the role connects by.
+3. Pick the line of the **Reply** that names the instrument. The bench takes its
+   **Identity text** from it. A line of three or more parts separated by commas is
+   shortened to the first two, or to as many as it takes to include the name the
+   role connects by. From `ACME,LS-100,SN0007,1.04` that is the make and model,
+   `ACME,LS-100,`, so the bench also connects to another LS-100, and to this one
+   after a firmware update. Any other line, such as `ACME LS-100 SN0007 1.04`, is
+   taken whole, serial number and firmware included. Shorten it yourself to
+   `ACME LS-100`, or the bench connects to this one unit only, and no longer after
+   a firmware update. Below the field, the part of the reply that will be matched
+   is marked. Keep the serial number only when the bench has to tell two units of
+   one model apart. The text has to keep the name the role connects by.
 4. Give the instrument a **Name**, then add the **Setpoints** the bench may set
    and the **Readings** it may take. A setpoint's command carries `{value}`
    where the number goes, with a minimum, a maximum and a number of decimals;
    the bench refuses a value outside those limits before sending anything. A
    reading's **Pattern** is a regular expression with one capture group around
    the number in the reply.
-5. Enter a **Safe command**, such as `OUTP OFF` for a supply. Every declared
+5. Under **What the bench uses it for**, choose **Devices are calibrated against
+   its readings** for a light meter or another reference, or **The bench only
+   drives it** for a lamp or a supply, even one that reads back what it was set
+   to. Neither is chosen for you, because the bench cannot tell from the
+   setpoints and readings. A reference needs at least one reading.
+6. Enter a **Safe command**, such as `OUTP OFF` for a supply. Every declared
    instrument needs one: the bench sends it when a run stops or ends, so the
    instrument is left in a safe state.
-6. Choose the organization it belongs to and select **Declare and connect**.
+7. Choose the organization it belongs to and select **Declare and connect**.
 
 The bench sends a declared instrument's commands only to the port its role was
 given.
+
+### When a declared instrument does not answer
+
+When your organizations have declared instruments that carry the name a role
+connects by, and the instrument on the port answers as none of them, the Connect
+step shows what the port answered and asks which it is:
+
+- **It is one of them, and it answers differently now.** Each declared instrument
+  has an **Edit** button with its name, which opens its declaration. When there are
+  several, each button stands beside the identity text it was declared with. Saving
+  stores a new revision, and a role that names no revision then recognises the
+  instrument only by the new answer. Only an Owner or Admin of the organization it
+  belongs to can save it.
+- **It is another instrument.** **Declare another instrument** opens an empty
+  declaration, for anyone who can declare an instrument. The ones already declared
+  stay as they are, and the bench keeps connecting to them.
+
+When several declared instruments could answer a role, the bench asks for the one
+with the longest identity text first. A unit declared by its serial number is
+therefore asked for before its model. If its identity text also holds the firmware,
+it no longer matches after a firmware update, and the unit then connects as its
+model when that is declared too.
 
 ### Revisions
 
@@ -556,8 +595,11 @@ to it can change its steps but not which revision a role names.
 
 A procedure can be run at a bench in another organization. That bench uses the
 revision the procedure names, and the Connect step says which organization
-declared it. Being able to read the procedure is enough to read that revision,
-and nothing else the organization has declared. A procedure moved to another
+declared it. Being able to read the procedure is enough to read the revisions its
+draft and its released versions name, and nothing else the organization has
+declared. A released version keeps the revision it was released with, whatever the
+draft names later, and a run that measured with another instrument or another
+revision than its version names is refused. A procedure moved to another
 organization keeps the declared instruments its roles name, and the new
 organization's members read those revisions through it.
 
@@ -586,8 +628,8 @@ It also records its **Bench instruments**: each role the procedure named, with
 the model and the line the instrument answered with when it was connected, which
 carries its firmware where the instrument reports one. A MiniPAR reference also
 shows its serial, read the same way as a MiniPAR's under calibration. A declared
-instrument shows the revision whose commands the session sent in place of the
-model. A role the session went without is listed as **Not connected**, and an
+instrument shows its name and the revision whose commands the session sent, in
+place of the model. A role the session went without is listed as **Not connected**, and an
 instrument you accepted under another name is marked as accepted by hand. A
 session that wrote the device's name onto the unit shows **Name on the unit**:
 what the unit was called **Before the write** and what it **Read back after the
@@ -641,15 +683,17 @@ named after the device, the procedure and the day the session started. Anyone
 who can open the session can export it. The file holds:
 
 - `format`: the file's shape and version, `openjii.calibration-run/1`.
-- `run`: the session's id and status, whether the bench wizard or an external
-  bench recorded it, when it started and finished, the firmware the unit
+- `run`: the session's id and status, whether it was a test run (`testRun`),
+  whether the bench wizard or an external bench recorded it, when it started and finished, the firmware the unit
   reported, and the error, if the session ended in one.
 - `device` and `calibration`: the device's id, name and serial, and the
-  procedure's id, name and the version the session ran.
+  procedure's id, name and the version the session ran. A test run has no
+  version, so its `version` is `null`.
 - `ranBy` and `review`: who ran the session and, once it is reviewed, whether it
   was `approved` or `rejected`, when, and by whom, with the names the record shows.
 - `settings`, `instruments`, `readings` and `skippedSeries`: the run settings,
-  the bench instruments, what the bench measured, and the steps it skipped.
+  the bench instruments, what the bench measured, and the steps it skipped. A
+  declared instrument carries its name and revision under `declaration`.
 - `blocks`: every block of coefficients, kept apart as `computed`, `rejected`
   and `skipped`, with its coefficients, fit and quality, or the reason it was
   rejected or skipped.
@@ -666,7 +710,8 @@ platform holds nothing for one of them, it is `null` and its path is listed in
 instruments were, `review` for a session nobody has reviewed yet, or
 `writes[0].blocks.par.exchanges` for a write recorded before the platform kept
 commands. A session that ended without an error lists `run.error` there, and a
-block verified without an error lists its `error`. An empty list is not
+block verified without an error lists its `error`. A test run's `version` is not
+listed, because `testRun` already says why there is none. An empty list is not
 missing: a block that sent no command has an empty list of commands, and its
 path is not listed. The rule covers the file's own fields only. The records
 they carry (the readings, settings, instruments, device state and the unit's
