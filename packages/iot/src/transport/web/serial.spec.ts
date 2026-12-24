@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-import { WebSerialAdapter } from "./serial.ts";
+import { SerialPortInUseError, WebSerialAdapter } from "./serial.ts";
 
 // --- Mock helpers ---
 
@@ -352,9 +352,9 @@ describe("WebSerialAdapter", () => {
       const port = createMockPort(reader, writer);
       port.open.mockRejectedValue(new Error("Port is already open"));
 
-      await expect(WebSerialAdapter.connect(port as unknown as SerialPort)).rejects.toThrow(
-        /already in use/,
-      );
+      const refusal = WebSerialAdapter.connect(port as unknown as SerialPort);
+      await expect(refusal).rejects.toThrow(/already in use/);
+      await expect(refusal).rejects.toBeInstanceOf(SerialPortInUseError);
     });
 
     it("should rethrow non-port-in-use errors", async () => {
@@ -376,9 +376,9 @@ describe("WebSerialAdapter", () => {
       // Simulate startReading calling statusCallback with an error almost immediately
       reader.read.mockRejectedValue(new Error("device has been lost"));
 
-      await expect(WebSerialAdapter.connect(port as unknown as SerialPort)).rejects.toThrow(
-        /already in use/,
-      );
+      await expect(WebSerialAdapter.connect(port as unknown as SerialPort)).rejects.toMatchObject({
+        code: "PORT_IN_USE",
+      });
     });
   });
 
@@ -419,6 +419,50 @@ describe("WebSerialAdapter", () => {
       const adapter = await WebSerialAdapter.requestAndConnect();
 
       expect(adapter.isConnected()).toBe(true);
+    });
+  });
+
+  describe("requestPort", () => {
+    it("returns the port picked in the list without opening it", async () => {
+      const port = createMockPort(createMockReader(), createMockWriter());
+      asMockSerial().requestPort.mockResolvedValue(port);
+
+      await expect(WebSerialAdapter.requestPort()).resolves.toBe(port);
+      expect(port.open).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("knownPorts", () => {
+    it("returns the ports allowed before, unopened, without the list", async () => {
+      const port = createMockPort(createMockReader(), createMockWriter());
+      const getPorts = vi.fn().mockResolvedValue([port]);
+      const requestPort = vi.fn();
+      Object.defineProperty(globalThis, "navigator", {
+        value: {
+          serial: {
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            requestPort,
+            getPorts,
+          },
+        },
+        writable: true,
+        configurable: true,
+      });
+
+      await expect(WebSerialAdapter.knownPorts()).resolves.toEqual([port]);
+      expect(requestPort).not.toHaveBeenCalled();
+      expect(port.open).not.toHaveBeenCalled();
+    });
+
+    it("returns none where Web Serial is missing", async () => {
+      Object.defineProperty(globalThis, "navigator", {
+        value: {},
+        writable: true,
+        configurable: true,
+      });
+
+      await expect(WebSerialAdapter.knownPorts()).resolves.toEqual([]);
     });
   });
 });

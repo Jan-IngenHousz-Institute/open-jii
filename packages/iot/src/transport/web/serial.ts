@@ -29,9 +29,12 @@ interface SerialPortFilter {
   usbProductId?: number;
 }
 
+/** What the browser says about a port before it is opened. */
 export interface SerialPortInfo {
   usbVendorId?: number;
   usbProductId?: number;
+  /** Set for a paired Bluetooth Classic device that offers the Serial Port Profile. */
+  bluetoothServiceClassId?: number | string;
 }
 
 export interface SerialOutputSignals {
@@ -51,13 +54,25 @@ export interface SerialPort {
   removeEventListener(type: string, listener: EventListener): void;
 }
 
-interface SerialOptions {
+export interface SerialOptions {
   baudRate: number;
   dataBits?: 7 | 8;
   stopBits?: 1 | 2;
   parity?: "none" | "even" | "odd";
   bufferSize?: number;
   flowControl?: "none" | "hardware";
+}
+
+/** Another program, such as a serial monitor, holds the port. */
+export class SerialPortInUseError extends Error {
+  readonly code = "PORT_IN_USE";
+
+  constructor() {
+    super(
+      "Serial port is already in use. Close any other serial monitors (e.g. pio device monitor) and try again.",
+    );
+    this.name = "SerialPortInUseError";
+  }
 }
 
 /**
@@ -203,6 +218,12 @@ export class WebSerialAdapter implements ITransportAdapter {
     options?: SerialOptions,
     logger?: Logger,
   ): Promise<WebSerialAdapter> {
+    const port = await WebSerialAdapter.requestPort();
+    return await WebSerialAdapter.connect(port, options, logger);
+  }
+
+  /** Opens the browser's list and returns the one port picked, unopened. */
+  static async requestPort(): Promise<SerialPort> {
     if (!WebSerialAdapter.isSupported()) {
       throw new Error("Web Serial not supported in this browser");
     }
@@ -213,7 +234,16 @@ export class WebSerialAdapter implements ITransportAdapter {
       throw new Error("No serial port selected");
     }
 
-    return await WebSerialAdapter.connect(port, options, logger);
+    return port;
+  }
+
+  /** The ports this site was allowed before and that are present now, unopened, with no list. */
+  static async knownPorts(): Promise<SerialPort[]> {
+    if (!WebSerialAdapter.isSupported()) {
+      return [];
+    }
+
+    return (await navigator.serial?.getPorts()) ?? [];
   }
 
   /**
@@ -234,9 +264,7 @@ export class WebSerialAdapter implements ITransportAdapter {
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       if (msg.includes("open") || msg.includes("locked") || msg.includes("use")) {
-        throw new Error(
-          "Serial port is already in use. Close any other serial monitors (e.g. pio device monitor) and try again.",
-        );
+        throw new SerialPortInUseError();
       }
       throw error;
     }
@@ -274,9 +302,7 @@ export class WebSerialAdapter implements ITransportAdapter {
       } catch {
         // ignore
       }
-      throw new Error(
-        "Serial port is already in use. Close any other serial monitors (e.g. pio device monitor) and try again.",
-      );
+      throw new SerialPortInUseError();
     }
 
     adapter.connected = true;

@@ -7,6 +7,7 @@ import {
   zCalibrationNotReleasedDetails,
   zCalibrationSupersededDetails,
   zDeviceHasCalibrationRunsDetails,
+  zDeviceNotManagedDetails,
   zFamilyNeverConnectsDetails,
   zFitCoefficientOutOfRangeDetails,
   zFlashAlreadyFinishedDetails,
@@ -62,6 +63,10 @@ describe("REASON_CODES", () => {
 
   it("lists SERIAL_ALREADY_REGISTERED with its values schema", () => {
     expect(REASON_CODES.SERIAL_ALREADY_REGISTERED).toBe(zSerialAlreadyRegisteredDetails);
+  });
+
+  it("lists DEVICE_NOT_MANAGED with its values schema", () => {
+    expect(REASON_CODES.DEVICE_NOT_MANAGED).toBe(zDeviceNotManagedDetails);
   });
 
   it("lists every transfer refusal with values its sentence does not need", () => {

@@ -1192,6 +1192,7 @@
       "DEVICE_HAS_CALIBRATION_RUNS": "Op dit apparaat zijn kalibraties vastgelegd ({{runCount}}). Verwijderen zou ze ook wissen, dus stel het apparaat buiten gebruik.",
       "SERIAL_IN_OTHER_ORGANIZATION": "Het exemplaar met serienummer {{serialNumber}} staat geregistreerd bij een andere organisatie. Vraag de eigenaar het te verplaatsen.",
       "SERIAL_ALREADY_REGISTERED": "Het exemplaar met serienummer {{serialNumber}} staat al geregistreerd in de organisatie die u koos. U vindt het onder Apparaten.",
+      "DEVICE_NOT_MANAGED": "Alleen iemand die een apparaat beheert, kan het aan een groep toevoegen.",
       "CALIBRATION_SUPERSEDED": "Een latere goedkeuring op dit apparaat heeft deze kalibratie op {{supersededAt}} vervangen, dus ze kan niet meer worden geschreven.",
       "TEST_RUN_NOT_APPROVABLE": "Dit is een testrun van {{definitionName}}, een kalibratie die nog een concept is, dus de run kan niet worden goedgekeurd. Geef de kalibratie vrij en voer haar opnieuw uit om dit apparaat te kalibreren.",
       "FIRMWARE_OUT_OF_RANGE": "Geen vrijgegeven versie van deze kalibratie geldt voor firmware {{firmwareVersion}}. De vrijgegeven versies gelden voor {{ranges, list(type: unit)}}.",

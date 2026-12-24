@@ -4,6 +4,7 @@
     "index",
     "borrowing-instruments",
     "devices",
+    "device-groups",
     "multispeq",
     "calibration",
     "firmware",

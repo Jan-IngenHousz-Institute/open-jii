@@ -156,6 +156,9 @@ export const zSerialAlreadyRegisteredDetails = z.object({
   serialNumber: z.string(),
 });
 
+/** The values of a `DEVICE_NOT_MANAGED` refusal: none, since its sentence names no device. */
+export const zDeviceNotManagedDetails = z.object({});
+
 /**
  * A transfer refusal's sentence needs no values: the caller already knows the resource and the
  * destination it asked about, and naming an organization could reach someone outside it.
@@ -215,6 +218,7 @@ export const REASON_CODES = {
   DEVICE_HAS_CALIBRATION_RUNS: zDeviceHasCalibrationRunsDetails,
   SERIAL_IN_OTHER_ORGANIZATION: zSerialInOtherOrganizationDetails,
   SERIAL_ALREADY_REGISTERED: zSerialAlreadyRegisteredDetails,
+  DEVICE_NOT_MANAGED: zDeviceNotManagedDetails,
   TRANSFER_DISABLED: zTransferRefusalDetails,
   TRANSFER_NOT_FOUND: zTransferRefusalDetails,
   TRANSFER_NOT_MANAGER: zTransferRefusalDetails,

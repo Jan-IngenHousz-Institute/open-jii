@@ -32,7 +32,7 @@ interface BluetoothLEScanFilter {
 type BluetoothServiceUUID = string | number;
 type BluetoothCharacteristicUUID = string | number;
 
-interface BluetoothDevice {
+export interface BluetoothDevice {
   id: string;
   name?: string;
   gatt?: BluetoothRemoteGATTServer;
@@ -201,6 +201,12 @@ export class WebBluetoothAdapter implements ITransportAdapter {
     config: WebBluetoothConfig,
     logger?: Logger,
   ): Promise<WebBluetoothAdapter> {
+    const device = await WebBluetoothAdapter.requestDevice(config);
+    return await WebBluetoothAdapter.connect(device, config, logger);
+  }
+
+  /** Opens the browser's list of devices offering the service and returns the one picked. */
+  static async requestDevice(config: WebBluetoothConfig): Promise<BluetoothDevice> {
     if (!WebBluetoothAdapter.isSupported()) {
       throw new Error("Web Bluetooth not supported in this browser");
     }
@@ -214,7 +220,7 @@ export class WebBluetoothAdapter implements ITransportAdapter {
       throw new Error("No Bluetooth device selected");
     }
 
-    return await WebBluetoothAdapter.connect(device, config, logger);
+    return device;
   }
 
   /**

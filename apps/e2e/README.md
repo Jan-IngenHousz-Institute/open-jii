@@ -70,6 +70,12 @@ each simulated instrument, written from the instrument's firmware. These specs s
 - `calibration-minipar-no-spectrometer.spec.ts` runs the manual MiniPAR PAR calibration on a unit
   whose firmware found a spectrometer it does not support, and checks that the wizard stops on the
   unit's own reason, `MiniPAR replied unsupported_device_at_0x39`.
+- `group-bench.spec.ts` is not a calibration, but runs on the same simulated ports and behind the
+  same switch. It registers a MiniPAR and a MultispeQ through the API under new serials, puts them
+  in a new group, and connects three units on the group's Bench tab: the MiniPAR, which matches by
+  its MAC; the MultispeQ, whose four bytes the operator confirms; and a second MiniPAR nobody
+  registered, which is registered to the group on the spot. Each run leaves its group and devices
+  in the database.
 
 They need the `iot-devices` flag on in the web server and the backend, which each ask PostHog for
 it, and the calibration sandbox that computes the fit. Prepare the database as above.
