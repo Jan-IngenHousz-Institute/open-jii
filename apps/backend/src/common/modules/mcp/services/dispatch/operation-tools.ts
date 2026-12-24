@@ -189,8 +189,7 @@ export class OperationTools {
     const { name } = operation;
     this.calls.nameOperation(name);
     const principal = await authority.resolve();
-    const verify = () => authority.permit(principal, signal, operation.mutation);
-    const grant = await verify();
+    const grant = await authority.permit(principal, signal, operation.mutation);
     const request = await operation.encode(input);
     const metadata: { status?: number; headers?: Record<string, unknown> } = {};
     const caller: OperationCall = {
@@ -244,7 +243,7 @@ export class OperationTools {
       }
     };
     try {
-      await verify();
+      await authority.recheck(principal, signal);
       const result = await this.dispatch.execute(
         request,
         principal,

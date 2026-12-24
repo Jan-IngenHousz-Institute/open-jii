@@ -12,12 +12,14 @@ export interface OperationAuthority {
   /** Names the caller in log lines and puts them under the agent logging policy. */
   readonly agent: AuthInfo | undefined;
   resolve(): Promise<OperationPrincipal>;
-  /** Permission for a published operation, asked before it starts and again before a write is sent. */
+  /** Permission for a published operation, asked right after `resolve`. */
   permit(
     principal: OperationPrincipal,
     signal: AbortSignal,
     mutation: boolean,
-  ): Promise<WriteGrant>;
+  ): WriteGrant | Promise<WriteGrant>;
+  /** Asked again before a reserved write is sent, because the reservation may have waited. */
+  recheck(principal: OperationPrincipal, signal: AbortSignal): Promise<void>;
 }
 
 export class ConnectedAppAuthority implements OperationAuthority {
@@ -40,5 +42,9 @@ export class ConnectedAppAuthority implements OperationAuthority {
     const grant = await this.grants.require(this.agent, signal);
     if (principal.id !== grant.userId || (mutation && !grant.write)) throw new ForbiddenException();
     return grant;
+  }
+
+  async recheck(principal: OperationPrincipal, signal: AbortSignal) {
+    await this.permit(principal, signal, true);
   }
 }

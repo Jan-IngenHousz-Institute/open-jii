@@ -1,6 +1,6 @@
-import type { LibraryCitation } from "@repo/database";
+import type { LibraryCitation, libraryDocuments } from "@repo/database";
 
-export type LibraryKind = "docs" | "paper";
+export type LibraryKind = (typeof libraryDocuments.$inferSelect)["kind"];
 
 export interface LibrarySection {
   heading: string | null;
