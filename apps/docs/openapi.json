@@ -35281,11 +35281,25 @@
                                           "type": "integer",
                                           "exclusiveMinimum": 0,
                                           "maximum": 9007199254740991
+                                        },
+                                        "name": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "isReference": {
+                                          "type": [
+                                            "boolean",
+                                            "null"
+                                          ]
                                         }
                                       },
                                       "required": [
                                         "id",
-                                        "revision"
+                                        "revision",
+                                        "name",
+                                        "isReference"
                                       ],
                                       "additionalProperties": false
                                     }
@@ -35598,11 +35612,25 @@
                                         "type": "integer",
                                         "exclusiveMinimum": 0,
                                         "maximum": 9007199254740991
+                                      },
+                                      "name": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "isReference": {
+                                        "type": [
+                                          "boolean",
+                                          "null"
+                                        ]
                                       }
                                     },
                                     "required": [
                                       "id",
-                                      "revision"
+                                      "revision",
+                                      "name",
+                                      "isReference"
                                     ],
                                     "additionalProperties": false
                                   }
@@ -39721,6 +39749,7 @@
                                 "CALIBRATION_SUPERSEDED",
                                 "TEST_RUN_NOT_APPROVABLE",
                                 "FIRMWARE_OUT_OF_RANGE",
+                                "FIRMWARE_NOT_REPORTED",
                                 "CALIBRATION_NOT_RELEASED",
                                 "FAMILY_NEVER_CONNECTS",
                                 "DEVICE_HAS_CALIBRATION_RUNS",
@@ -39770,7 +39799,10 @@
                                 "SETTINGS_IMAGE_NOT_ISSUED",
                                 "UNIT_NAMES_NO_FIRMWARE",
                                 "BENCH_REFERENCE",
-                                "UNIT_NAME_MISMATCH"
+                                "UNIT_NAME_MISMATCH",
+                                "NO_OPEN_DRAFT",
+                                "DRAFT_OUT_OF_RANGE",
+                                "RIG_INSTRUMENT_MISMATCH"
                               ]
                             },
                             "values": {
@@ -39940,6 +39972,7 @@
                           "CALIBRATION_SUPERSEDED",
                           "TEST_RUN_NOT_APPROVABLE",
                           "FIRMWARE_OUT_OF_RANGE",
+                          "FIRMWARE_NOT_REPORTED",
                           "CALIBRATION_NOT_RELEASED",
                           "FAMILY_NEVER_CONNECTS",
                           "DEVICE_HAS_CALIBRATION_RUNS",
@@ -39989,7 +40022,10 @@
                           "SETTINGS_IMAGE_NOT_ISSUED",
                           "UNIT_NAMES_NO_FIRMWARE",
                           "BENCH_REFERENCE",
-                          "UNIT_NAME_MISMATCH"
+                          "UNIT_NAME_MISMATCH",
+                          "NO_OPEN_DRAFT",
+                          "DRAFT_OUT_OF_RANGE",
+                          "RIG_INSTRUMENT_MISMATCH"
                         ]
                       },
                       "values": {
@@ -40110,6 +40146,7 @@
                                 "CALIBRATION_SUPERSEDED",
                                 "TEST_RUN_NOT_APPROVABLE",
                                 "FIRMWARE_OUT_OF_RANGE",
+                                "FIRMWARE_NOT_REPORTED",
                                 "CALIBRATION_NOT_RELEASED",
                                 "FAMILY_NEVER_CONNECTS",
                                 "DEVICE_HAS_CALIBRATION_RUNS",
@@ -40159,7 +40196,10 @@
                                 "SETTINGS_IMAGE_NOT_ISSUED",
                                 "UNIT_NAMES_NO_FIRMWARE",
                                 "BENCH_REFERENCE",
-                                "UNIT_NAME_MISMATCH"
+                                "UNIT_NAME_MISMATCH",
+                                "NO_OPEN_DRAFT",
+                                "DRAFT_OUT_OF_RANGE",
+                                "RIG_INSTRUMENT_MISMATCH"
                               ]
                             },
                             "values": {
@@ -40378,6 +40418,7 @@
                                 "CALIBRATION_SUPERSEDED",
                                 "TEST_RUN_NOT_APPROVABLE",
                                 "FIRMWARE_OUT_OF_RANGE",
+                                "FIRMWARE_NOT_REPORTED",
                                 "CALIBRATION_NOT_RELEASED",
                                 "FAMILY_NEVER_CONNECTS",
                                 "DEVICE_HAS_CALIBRATION_RUNS",
@@ -40427,7 +40468,10 @@
                                 "SETTINGS_IMAGE_NOT_ISSUED",
                                 "UNIT_NAMES_NO_FIRMWARE",
                                 "BENCH_REFERENCE",
-                                "UNIT_NAME_MISMATCH"
+                                "UNIT_NAME_MISMATCH",
+                                "NO_OPEN_DRAFT",
+                                "DRAFT_OUT_OF_RANGE",
+                                "RIG_INSTRUMENT_MISMATCH"
                               ]
                             },
                             "values": {
@@ -40602,6 +40646,7 @@
                           "CALIBRATION_SUPERSEDED",
                           "TEST_RUN_NOT_APPROVABLE",
                           "FIRMWARE_OUT_OF_RANGE",
+                          "FIRMWARE_NOT_REPORTED",
                           "CALIBRATION_NOT_RELEASED",
                           "FAMILY_NEVER_CONNECTS",
                           "DEVICE_HAS_CALIBRATION_RUNS",
@@ -40651,7 +40696,10 @@
                           "SETTINGS_IMAGE_NOT_ISSUED",
                           "UNIT_NAMES_NO_FIRMWARE",
                           "BENCH_REFERENCE",
-                          "UNIT_NAME_MISMATCH"
+                          "UNIT_NAME_MISMATCH",
+                          "NO_OPEN_DRAFT",
+                          "DRAFT_OUT_OF_RANGE",
+                          "RIG_INSTRUMENT_MISMATCH"
                         ]
                       },
                       "values": {
@@ -40772,6 +40820,7 @@
                                 "CALIBRATION_SUPERSEDED",
                                 "TEST_RUN_NOT_APPROVABLE",
                                 "FIRMWARE_OUT_OF_RANGE",
+                                "FIRMWARE_NOT_REPORTED",
                                 "CALIBRATION_NOT_RELEASED",
                                 "FAMILY_NEVER_CONNECTS",
                                 "DEVICE_HAS_CALIBRATION_RUNS",
@@ -40821,7 +40870,10 @@
                                 "SETTINGS_IMAGE_NOT_ISSUED",
                                 "UNIT_NAMES_NO_FIRMWARE",
                                 "BENCH_REFERENCE",
-                                "UNIT_NAME_MISMATCH"
+                                "UNIT_NAME_MISMATCH",
+                                "NO_OPEN_DRAFT",
+                                "DRAFT_OUT_OF_RANGE",
+                                "RIG_INSTRUMENT_MISMATCH"
                               ]
                             },
                             "values": {
@@ -41070,6 +41122,7 @@
                                           "CALIBRATION_SUPERSEDED",
                                           "TEST_RUN_NOT_APPROVABLE",
                                           "FIRMWARE_OUT_OF_RANGE",
+                                          "FIRMWARE_NOT_REPORTED",
                                           "CALIBRATION_NOT_RELEASED",
                                           "FAMILY_NEVER_CONNECTS",
                                           "DEVICE_HAS_CALIBRATION_RUNS",
@@ -41119,7 +41172,10 @@
                                           "SETTINGS_IMAGE_NOT_ISSUED",
                                           "UNIT_NAMES_NO_FIRMWARE",
                                           "BENCH_REFERENCE",
-                                          "UNIT_NAME_MISMATCH"
+                                          "UNIT_NAME_MISMATCH",
+                                          "NO_OPEN_DRAFT",
+                                          "DRAFT_OUT_OF_RANGE",
+                                          "RIG_INSTRUMENT_MISMATCH"
                                         ]
                                       },
                                       "values": {
@@ -41290,6 +41346,7 @@
                                           "CALIBRATION_SUPERSEDED",
                                           "TEST_RUN_NOT_APPROVABLE",
                                           "FIRMWARE_OUT_OF_RANGE",
+                                          "FIRMWARE_NOT_REPORTED",
                                           "CALIBRATION_NOT_RELEASED",
                                           "FAMILY_NEVER_CONNECTS",
                                           "DEVICE_HAS_CALIBRATION_RUNS",
@@ -41339,7 +41396,10 @@
                                           "SETTINGS_IMAGE_NOT_ISSUED",
                                           "UNIT_NAMES_NO_FIRMWARE",
                                           "BENCH_REFERENCE",
-                                          "UNIT_NAME_MISMATCH"
+                                          "UNIT_NAME_MISMATCH",
+                                          "NO_OPEN_DRAFT",
+                                          "DRAFT_OUT_OF_RANGE",
+                                          "RIG_INSTRUMENT_MISMATCH"
                                         ]
                                       },
                                       "values": {
@@ -59169,6 +59229,12 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "organizationName": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
