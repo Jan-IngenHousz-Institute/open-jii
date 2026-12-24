@@ -456,7 +456,20 @@
           "step1": "Eine Version wird im Firmware-Repository veröffentlicht.",
           "step2": "Eine Bedienperson startet ein Rollout, das gestaffelt ausgeliefert und bei zu vielen Fehlern automatisch gestoppt wird.",
           "step3": "Das Gerät erhält einen Update-Auftrag, lädt das Abbild über einen kurzlebigen Link und prüft die Prüfsumme.",
-          "step4": "Das Gerät wendet das Update an, startet neu und meldet das Ergebnis; ein fehlgeschlagenes Update wird zurückgerollt."
+          "step4": "Das Gerät wendet das Update an, startet neu und meldet das Ergebnis; ein fehlgeschlagenes Update wird zurückgerollt.",
+          "ambit": {
+            "intro": "Ein Ambit verbindet sich nicht selbst mit der Plattform und erhält deshalb nie einen Update-Auftrag.",
+            "step1": "Eine Version wird im Firmware-Repository veröffentlicht.",
+            "step2": "Im Feld aktualisiert JII den Ambit über den Ambyte, an den er angeschlossen ist: Der Ambyte lädt die Version herunter und schreibt sie auf den Ambit.",
+            "step3": "Am Messplatz wird die Version über ein USB-Kabel auf den Ambit geschrieben.",
+            "step4": "Der Ambit startet mit der neuen Version neu."
+          },
+          "minipar": {
+            "intro": "Ein MiniPAR verbindet sich nicht selbst mit der Plattform und erhält deshalb nie einen Update-Auftrag.",
+            "step1": "Eine Version wird im Firmware-Repository veröffentlicht.",
+            "step2": "Ein MiniPAR wird nur am Messplatz aktualisiert, wo die Version über ein USB-Kabel auf das Gerät geschrieben wird.",
+            "step3": "Der MiniPAR startet mit der neuen Version neu."
+          }
         },
         "showLessNotes": "Weniger Notizen anzeigen",
         "upToDateShort": "Aktuell",

@@ -32,7 +32,7 @@ function release(overrides: Record<string, unknown> = {}) {
 
 function mountAll(
   options: {
-    deviceType?: "ambyte" | "mobile" | "multispeq";
+    deviceType?: "ambyte" | "ambit" | "minipar" | "mobile" | "multispeq";
     reportedVersion?: string | null;
     releases?: ReturnType<typeof release>[];
   } = {},
@@ -103,6 +103,27 @@ describe("DeviceFirmwareContent", () => {
     expect(await screen.findByText("fixes a thing")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /firmware.bin/ })).toBeInTheDocument();
     expect(screen.getByText("iot.devices.firmware.guide.title")).toBeInTheDocument();
+  });
+
+  it("shows the job document on an Ambyte", async () => {
+    mountAll({ deviceType: "ambyte" });
+
+    render(<DeviceFirmwareContent />);
+
+    expect(await screen.findByText("iot.devices.firmware.guide.intro")).toBeInTheDocument();
+    expect(screen.getByText(/firmware-update/)).toBeInTheDocument();
+  });
+
+  it.each(["ambit", "minipar"] as const)("shows no job delivery on an %s", async (deviceType) => {
+    mountAll({ deviceType });
+
+    render(<DeviceFirmwareContent />);
+
+    expect(
+      await screen.findByText(`iot.devices.firmware.guide.${deviceType}.intro`),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.firmware.guide.intro")).not.toBeInTheDocument();
+    expect(screen.queryByText(/firmware-update/)).not.toBeInTheDocument();
   });
 
   it("shows an empty state when the family has no published releases", async () => {

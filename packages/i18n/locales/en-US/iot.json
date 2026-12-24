@@ -456,7 +456,20 @@
           "step1": "A release is published in the firmware repository.",
           "step2": "An operator starts a rollout, which stages it across devices and stops automatically if too many fail.",
           "step3": "The device receives an update job, downloads the image over a short-lived link, and verifies its checksum.",
-          "step4": "The device applies the update, reboots, and reports the outcome; a failed update rolls back."
+          "step4": "The device applies the update, reboots, and reports the outcome; a failed update rolls back.",
+          "ambit": {
+            "intro": "An Ambit does not connect to the platform itself, so no update job ever reaches it.",
+            "step1": "A release is published in the firmware repository.",
+            "step2": "In the field, JII updates it through the Ambyte it is attached to: the Ambyte downloads the release and writes it to the Ambit.",
+            "step3": "At a bench, the release is written to the Ambit over a USB cable.",
+            "step4": "The Ambit restarts on the new version."
+          },
+          "minipar": {
+            "intro": "A MiniPAR does not connect to the platform itself, so no update job ever reaches it.",
+            "step1": "A release is published in the firmware repository.",
+            "step2": "A MiniPAR is updated only at a bench, where the release is written to it over a USB cable.",
+            "step3": "The MiniPAR restarts on the new version."
+          }
         },
         "showLessNotes": "Show fewer notes",
         "upToDateShort": "Up to date",

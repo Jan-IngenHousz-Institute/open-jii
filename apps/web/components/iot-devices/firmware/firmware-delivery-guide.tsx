@@ -3,6 +3,7 @@
 import { DocsHelpLink } from "@/components/docs-help-link";
 import { BookOpen, ChevronDown } from "lucide-react";
 
+import type { FirmwareFamily } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import { useTranslation } from "@repo/i18n";
 import {
   Collapsible,
@@ -19,7 +20,29 @@ const JOB_DOCUMENT_EXAMPLE = `{
   "url": "<short-lived presigned download URL>"
 }`;
 
-const STEP_KEYS = ["step1", "step2", "step3", "step4"] as const;
+interface FamilyDelivery {
+  introKey: string;
+  stepKeys: string[];
+  takesJobs: boolean;
+}
+
+const FAMILY_DELIVERY: Record<FirmwareFamily, FamilyDelivery> = {
+  ambyte: {
+    introKey: "intro",
+    stepKeys: ["step1", "step2", "step3", "step4"],
+    takesJobs: true,
+  },
+  ambit: {
+    introKey: "ambit.intro",
+    stepKeys: ["ambit.step1", "ambit.step2", "ambit.step3", "ambit.step4"],
+    takesJobs: false,
+  },
+  minipar: {
+    introKey: "minipar.intro",
+    stepKeys: ["minipar.step1", "minipar.step2", "minipar.step3"],
+    takesJobs: false,
+  },
+};
 
 /**
  * How an update actually reaches a device. Rollouts are started by JII from a
@@ -27,13 +50,15 @@ const STEP_KEYS = ["step1", "step2", "step3", "step4"] as const;
  * offers controls.
  */
 interface FirmwareDeliveryGuideProps {
+  family: FirmwareFamily;
   /** Open from the start where the guide is the surface's whole right rail. */
   defaultOpen?: boolean;
 }
 
-export function FirmwareDeliveryGuide({ defaultOpen = false }: FirmwareDeliveryGuideProps) {
+export function FirmwareDeliveryGuide({ family, defaultOpen = false }: FirmwareDeliveryGuideProps) {
   const { t } = useTranslation("iot");
   const { t: tCommon } = useTranslation("common");
+  const { introKey, stepKeys, takesJobs } = FAMILY_DELIVERY[family];
 
   return (
     <Collapsible defaultOpen={defaultOpen} className="bg-card rounded-lg border">
@@ -44,26 +69,30 @@ export function FirmwareDeliveryGuide({ defaultOpen = false }: FirmwareDeliveryG
       </CollapsibleTrigger>
 
       <CollapsibleContent className="space-y-3 px-3 pb-3">
-        <p className="text-muted-foreground text-xs">{t("iot.devices.firmware.guide.intro")}</p>
+        <p className="text-muted-foreground text-xs">
+          {t(`iot.devices.firmware.guide.${introKey}`)}
+        </p>
 
         <ol className="text-muted-foreground list-decimal space-y-1 pl-4 text-xs">
-          {STEP_KEYS.map((step) => (
+          {stepKeys.map((step) => (
             <li key={step}>{t(`iot.devices.firmware.guide.${step}`)}</li>
           ))}
         </ol>
 
-        <div className="relative">
-          <pre className="bg-muted/30 whitespace-pre-wrap break-words rounded border p-3 pr-20 text-xs">
-            {JOB_DOCUMENT_EXAMPLE}
-          </pre>
-          <CopyButton
-            value={JOB_DOCUMENT_EXAMPLE}
-            label={tCommon("common.copy")}
-            copiedLabel={tCommon("common.copied")}
-            variant="outline"
-            className="bg-background hover:bg-accent shadow-xs absolute right-2 top-2 size-7 border"
-          />
-        </div>
+        {takesJobs && (
+          <div className="relative">
+            <pre className="bg-muted/30 whitespace-pre-wrap break-words rounded border p-3 pr-20 text-xs">
+              {JOB_DOCUMENT_EXAMPLE}
+            </pre>
+            <CopyButton
+              value={JOB_DOCUMENT_EXAMPLE}
+              label={tCommon("common.copy")}
+              copiedLabel={tCommon("common.copied")}
+              variant="outline"
+              className="bg-background hover:bg-accent shadow-xs absolute right-2 top-2 size-7 border"
+            />
+          </div>
+        )}
 
         <DocsHelpLink path="/developers/device-integration" />
       </CollapsibleContent>
