@@ -9,13 +9,24 @@ import { zFetchItemType, zFetchToolOutput } from "@repo/api/domains/search/fetch
 
 import { AssistantAccessEnded } from "../../../common/modules/mcp/services/auth/session-authority";
 import type { AssistantCaller } from "../../../common/modules/mcp/services/auth/session-authority";
+import { publishSchema } from "../../../common/modules/mcp/services/catalogue/contract-operations";
 import { AssistantOperations } from "../../../common/modules/mcp/services/dispatch/assistant-operations";
 import type { AssistantToolName } from "../../../common/modules/mcp/services/dispatch/assistant-operations";
 import { OperationGuidance } from "../../../common/modules/mcp/services/dispatch/operation-guidance";
 import { LibrarySearchService } from "../../../library/application/services/library-search.service";
 import type { LibrarySearchResult } from "../../../library/application/services/library-search.service";
 import type { FoundPassage, LibraryKind } from "../../../library/core/models/library.model";
+import type { AnswerDraft } from "../../core/answer-draft";
 import type { AnswerSources } from "../../core/answer-sources";
+import {
+  CHART_DESCRIPTION,
+  chartFrom,
+  chartProblem,
+  chartQuery,
+  holdsEveryRow,
+  zChartInput,
+  zFoundRows,
+} from "../../core/chart";
 import type { AnswerRequest, AnswerTool } from "../../core/ports/answer-model.port";
 import { shorten } from "../../core/shorten";
 import { ResultSources } from "./result-sources";
@@ -36,7 +47,12 @@ export interface ResearchTool extends AnswerTool {
   guide?: (input: unknown) => AssistantStepGuide | undefined;
 }
 
+const CHARTS_MAX = 2;
+
 const TOO_LARGE = "The answer is too large. Narrow the request or choose a smaller page.";
+
+const TOO_MANY_ROWS =
+  "The chart draws more rows than you can read here, so you get none of them. Read the averages or counts you want to name with experiments.queryExperimentData and the same filters.";
 
 const zLibraryInput = z.strictObject({
   query: z.string().trim().min(1).max(500).describe("The question, or words from it"),
@@ -82,6 +98,7 @@ export class AnswerToolsService {
   forAnswer(
     { caller, turnId, userId, organizationId }: AskedBy,
     sources: AnswerSources,
+    draft: AnswerDraft,
     signal: AbortSignal,
     renew: () => Promise<unknown>,
   ): ResearchTool[] {
@@ -114,8 +131,41 @@ export class AnswerToolsService {
         }),
     }));
 
+    let charts = 0;
     return [
       ...operations,
+      {
+        name: "draw_chart",
+        description: CHART_DESCRIPTION,
+        inputSchema: publishSchema(zChartInput, "input"),
+        step: () => "chart",
+        run: (input) =>
+          guarded(async () => {
+            if (charts === CHARTS_MAX) {
+              throw new OperationGuidance(400, `This answer has ${CHARTS_MAX} charts already.`);
+            }
+            const { experimentId, chart } = chartFrom(input);
+            const query = chartQuery(experimentId, chart);
+            const answer = await this.operations.use(caller, "call_operation", query, signal);
+            const table = zOperationResult.parse(answer).result;
+            const found = zFoundRows.parse(table);
+            const problem = chartProblem(chart, found);
+            if (problem) throw new OperationGuidance(400, problem);
+
+            const { value, note } = fitting("call_operation", table);
+            const { source, result } = await results.cite("call_operation", query, table, value);
+            signal.throwIfAborted();
+            if (!source) throw new OperationGuidance(404, "The experiment cannot be opened.");
+            draft.addChart({ experimentId, chart, source });
+            charts += 1;
+            return {
+              drawn: "The researcher sees this chart. It is not saved.",
+              source,
+              // From a part it would describe another chart than the one that is drawn.
+              ...(note || !holdsEveryRow(found) ? { shortened: TOO_MANY_ROWS } : { result }),
+            };
+          }),
+      },
       {
         name: "search_library",
         description:

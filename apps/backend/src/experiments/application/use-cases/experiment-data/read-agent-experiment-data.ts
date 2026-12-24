@@ -2,6 +2,7 @@ import { HttpException, Injectable } from "@nestjs/common";
 import type { z } from "zod";
 
 import type { FlagUser } from "@repo/analytics";
+import { aggregationOutputName } from "@repo/api/domains/experiment/data/aggregation-output";
 import {
   MAX_MEASUREMENT_ROWS,
   zMeasurementColumnsInput,
@@ -24,7 +25,6 @@ import {
 import type { zReadExperimentRowsToolInput } from "@repo/api/domains/experiment/data/experiment-data.tools.schema";
 
 import { CanAccessGuard } from "../../../../authorization/can-access.guard";
-import { aggregationOutputName } from "../../../../common/modules/databricks/services/query-builder/aggregation-output";
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { AppError, failure, success } from "../../../../common/utils/fp-utils";
 import type { Result } from "../../../../common/utils/fp-utils";

@@ -27,6 +27,14 @@ export interface RoleContractEntry {
   required: boolean;
   /** "single" means at most one source for this role; "many" allows N. */
   cardinality: "single" | "many";
+  /** The fewest different columns a "many" role draws with, when one is not enough. */
+  atLeast?: number;
+  /** Whether its columns can be summarized with `aggregate`. Without such a role, a chart draws raw rows. */
+  aggregates?: boolean;
+  /** Whether the chart reads its rows in the order of this column. */
+  ordersRows?: boolean;
+  /** The role whose column this one cannot share, because the two span a grid. */
+  differsFrom?: ExperimentRole;
   /**
    * Which column kinds this role accepts in the picker UI. Omit to allow
    * any plottable kind (numeric/temporal/categorical).
@@ -94,8 +102,8 @@ export const CHART_TYPE_ROLE_CONTRACTS: Partial<Record<ExperimentChartType, Role
     // X is optional: when omitted, the renderer synthesises a row-index
     // X axis (`0..n-1`). Useful for quick "plot Y over observation
     // order" sketches when no natural X column exists.
-    x: { required: false, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
-    y: { required: true, cardinality: "many", acceptedKinds: ANY_PLOTTABLE },
+    x: { required: false, cardinality: "single", ordersRows: true, acceptedKinds: ANY_PLOTTABLE },
+    y: { required: true, cardinality: "many", aggregates: true, acceptedKinds: ANY_PLOTTABLE },
     // Picking a color column splits the rendered series by its unique
     // values (one line per category, e.g. one line per device_id).
     color: { required: false, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
@@ -106,8 +114,8 @@ export const CHART_TYPE_ROLE_CONTRACTS: Partial<Record<ExperimentChartType, Role
   },
   scatter: {
     // X is optional: row index fallback when omitted (same as line).
-    x: { required: false, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
-    y: { required: true, cardinality: "many", acceptedKinds: ANY_PLOTTABLE },
+    x: { required: false, cardinality: "single", ordersRows: true, acceptedKinds: ANY_PLOTTABLE },
+    y: { required: true, cardinality: "many", aggregates: true, acceptedKinds: ANY_PLOTTABLE },
     color: { required: false, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
     facet: { required: false, cardinality: "single", acceptedKinds: ["categorical"] },
   },
@@ -115,8 +123,8 @@ export const CHART_TYPE_ROLE_CONTRACTS: Partial<Record<ExperimentChartType, Role
     // Y restricted to numeric: Plotly will happily render strings on a
     // category Y axis but the result (one bar of unit height per unique
     // string) is rarely useful. X optional with row-index fallback.
-    x: { required: false, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
-    y: { required: true, cardinality: "many", acceptedKinds: ["numeric"] },
+    x: { required: false, cardinality: "single", ordersRows: true, acceptedKinds: ANY_PLOTTABLE },
+    y: { required: true, cardinality: "many", aggregates: true, acceptedKinds: ["numeric"] },
     // Color splits each X category into one bar per unique value (the
     // seaborn `hue=` pattern). Pairs with `barmode` (group / stack).
     // Categorical only; numeric explodes into one bar per value.
@@ -125,16 +133,16 @@ export const CHART_TYPE_ROLE_CONTRACTS: Partial<Record<ExperimentChartType, Role
   },
   area: {
     // Same role shape as line; stackgroup handles stacking when configured.
-    x: { required: false, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
-    y: { required: true, cardinality: "many", acceptedKinds: ANY_PLOTTABLE },
+    x: { required: false, cardinality: "single", ordersRows: true, acceptedKinds: ANY_PLOTTABLE },
+    y: { required: true, cardinality: "many", aggregates: true, acceptedKinds: ANY_PLOTTABLE },
     // Categorical only, same hue-pattern reason as bar.
     color: { required: false, cardinality: "single", acceptedKinds: ["categorical"] },
     facet: { required: false, cardinality: "single", acceptedKinds: ["categorical"] },
   },
   "dot-plot": {
     // Discrete-magnitude variant of bar: one dot per category per Y series.
-    x: { required: true, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
-    y: { required: true, cardinality: "many", acceptedKinds: ["numeric"] },
+    x: { required: true, cardinality: "single", ordersRows: true, acceptedKinds: ANY_PLOTTABLE },
+    y: { required: true, cardinality: "many", aggregates: true, acceptedKinds: ["numeric"] },
     // Categorical only, same hue-style pattern as bar.
     color: { required: false, cardinality: "single", acceptedKinds: ["categorical"] },
   },
@@ -142,15 +150,15 @@ export const CHART_TYPE_ROLE_CONTRACTS: Partial<Record<ExperimentChartType, Role
     // Single-series variant of bar. The wrapper takes scalar
     // `categories[] / values[]` and synthesises N stem traces + one dot
     // trace, so multi-Y is not supported.
-    x: { required: true, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
-    y: { required: true, cardinality: "single", acceptedKinds: ["numeric"] },
+    x: { required: true, cardinality: "single", ordersRows: true, acceptedKinds: ANY_PLOTTABLE },
+    y: { required: true, cardinality: "single", aggregates: true, acceptedKinds: ["numeric"] },
   },
   bubble: {
     // Scatter with a third numeric encoding mapped to marker size. `size`
     // numeric only (Plotly maps it through `sizeref` to pixel radius).
-    x: { required: true, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
-    y: { required: true, cardinality: "many", acceptedKinds: ANY_PLOTTABLE },
-    size: { required: true, cardinality: "single", acceptedKinds: ["numeric"] },
+    x: { required: true, cardinality: "single", ordersRows: true, acceptedKinds: ANY_PLOTTABLE },
+    y: { required: true, cardinality: "many", aggregates: true, acceptedKinds: ANY_PLOTTABLE },
+    size: { required: true, cardinality: "single", aggregates: true, acceptedKinds: ["numeric"] },
     color: { required: false, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
     facet: { required: false, cardinality: "single", acceptedKinds: ["categorical"] },
   },
@@ -158,7 +166,12 @@ export const CHART_TYPE_ROLE_CONTRACTS: Partial<Record<ExperimentChartType, Role
     // No axes; every row contributes one slice. `values` is optional: when
     // the aggregate is `count`, slice value is the row count per label.
     labels: { required: true, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
-    values: { required: false, cardinality: "single", acceptedKinds: ["numeric"] },
+    values: {
+      required: false,
+      cardinality: "single",
+      aggregates: true,
+      acceptedKinds: ["numeric"],
+    },
   },
   histogram: {
     // Bins one or more columns into a frequency distribution. No X role:
@@ -221,14 +234,19 @@ export const CHART_TYPE_ROLE_CONTRACTS: Partial<Record<ExperimentChartType, Role
     // or temporal only (categorical has no natural angular position).
     x: { required: true, cardinality: "single", acceptedKinds: ["numeric", "temporal"] },
     // Y is the radial magnitude. "many" so users can overlay measurements.
-    y: { required: true, cardinality: "many", acceptedKinds: ["numeric"] },
+    y: { required: true, cardinality: "many", aggregates: true, acceptedKinds: ["numeric"] },
     color: { required: false, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
   },
   radar: {
     // Polar layout of N axes radiating from a centre point. Need >= 3 Y
-    // picks for a proper polygon; the contract encodes "many" and lets
-    // the renderer fall through to empty-state on too-few picks.
-    y: { required: true, cardinality: "many", acceptedKinds: ["numeric"] },
+    // picks for a proper polygon.
+    y: {
+      required: true,
+      cardinality: "many",
+      atLeast: 3,
+      aggregates: true,
+      acceptedKinds: ["numeric"],
+    },
     // Optional grouping: aggregates each Y by this column (one polygon
     // per unique value).
     color: { required: false, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
@@ -248,13 +266,13 @@ export const CHART_TYPE_ROLE_CONTRACTS: Partial<Record<ExperimentChartType, Role
     // heatmap. X and Y numeric only: the parametric grid only carries
     // meaning when both factor axes are continuous.
     x: { required: true, cardinality: "single", acceptedKinds: ["numeric"] },
-    y: { required: true, cardinality: "single", acceptedKinds: ["numeric"] },
-    z: { required: true, cardinality: "single", acceptedKinds: ["numeric"] },
+    y: { required: true, cardinality: "single", differsFrom: "x", acceptedKinds: ["numeric"] },
+    z: { required: true, cardinality: "single", aggregates: true, acceptedKinds: ["numeric"] },
   },
   alluvial: {
     // Multi-stage categorical flow (Plotly `sankey`). Stages bind to the
     // `groupBy` role with cardinality "many".
-    groupBy: { required: true, cardinality: "many", acceptedKinds: ["categorical"] },
+    groupBy: { required: true, cardinality: "many", atLeast: 2, acceptedKinds: ["categorical"] },
     // Optional numeric flow value: link width sums this column per
     // transition pair instead of counting rows.
     value: { required: false, cardinality: "single", acceptedKinds: ["numeric"] },
@@ -270,36 +288,51 @@ export const CHART_TYPE_ROLE_CONTRACTS: Partial<Record<ExperimentChartType, Role
   "parallel-coordinates": {
     // Each picked numeric column becomes a vertical axis. Numeric only:
     // polylines need a continuous position along each axis.
-    y: { required: true, cardinality: "many", acceptedKinds: ["numeric"] },
+    y: { required: true, cardinality: "many", atLeast: 2, acceptedKinds: ["numeric"] },
     color: { required: false, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
   },
   "correlation-matrix": {
     // Pairwise Pearson / Spearman correlation rendered as a symmetric
     // matrix. Chart computes M*(M-1)/2 pairwise `corr` aggregates and
     // unpacks them into the M*M matrix.
-    y: { required: true, cardinality: "many", acceptedKinds: ["numeric"] },
+    y: { required: true, cardinality: "many", atLeast: 2, acceptedKinds: ["numeric"] },
   },
   contour: {
     // Same (x, y, z) shape as heatmap, rendered as iso-lines. X / Y
     // restricted to numeric / temporal: iso-line interpolation between
     // categorical positions has no scientific meaning.
     x: { required: true, cardinality: "single", acceptedKinds: ["numeric", "temporal"] },
-    y: { required: true, cardinality: "single", acceptedKinds: ["numeric", "temporal"] },
-    z: { required: true, cardinality: "single", acceptedKinds: ["numeric"] },
+    y: {
+      required: true,
+      cardinality: "single",
+      differsFrom: "x",
+      acceptedKinds: ["numeric", "temporal"],
+    },
+    z: { required: true, cardinality: "single", aggregates: true, acceptedKinds: ["numeric"] },
   },
   heatmap: {
     // Color matrix keyed by (x, y) with numeric Z driving the colorscale.
     // Permissive x/y so the categorical "rows x columns" matrix works.
     x: { required: true, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
-    y: { required: true, cardinality: "single", acceptedKinds: ANY_PLOTTABLE },
-    z: { required: true, cardinality: "single", acceptedKinds: ["numeric", "temporal"] },
+    y: { required: true, cardinality: "single", differsFrom: "x", acceptedKinds: ANY_PLOTTABLE },
+    z: {
+      required: true,
+      cardinality: "single",
+      aggregates: true,
+      acceptedKinds: ["numeric", "temporal"],
+    },
   },
   "spc-control-chart": {
     // SPC chart: center line + control limits computed client-side from
     // raw rows. Pre-aggregating Y or bucketing X erases the per-observation
     // signal the control logic needs. Single-Y by design. X optional with
     // row-index fallback.
-    x: { required: false, cardinality: "single", acceptedKinds: ["numeric", "temporal"] },
+    x: {
+      required: false,
+      cardinality: "single",
+      ordersRows: true,
+      acceptedKinds: ["numeric", "temporal"],
+    },
     y: { required: true, cardinality: "single", acceptedKinds: ["numeric"] },
   },
 };
@@ -336,7 +369,10 @@ export type ValidationIssueCode =
   | "MISSING_ROLE"
   | "EMPTY_COLUMN"
   | "EXTRA_ROLE"
-  | "BAD_CARDINALITY";
+  | "BAD_CARDINALITY"
+  | "TOO_FEW_COLUMNS"
+  | "SAME_COLUMN"
+  | "NOT_AGGREGATED";
 
 export interface ValidationIssue {
   code: ValidationIssueCode;
@@ -348,6 +384,11 @@ export type ValidationResult = { ok: true } | { ok: false; issues: ValidationIss
 
 export function getRoleContract(chartType: ExperimentChartType): RoleContract | undefined {
   return CHART_TYPE_ROLE_CONTRACTS[chartType];
+}
+
+/** Whether the chart works from raw rows, so an aggregate or a group would leave it nothing to draw. */
+export function drawsRawRows(chartType: ExperimentChartType): boolean {
+  return !Object.values(getRoleContract(chartType) ?? {}).some((entry) => entry.aggregates);
 }
 
 export function listRequiredRoles(chartType: ExperimentChartType): ExperimentRole[] {
@@ -411,11 +452,37 @@ export function validateDataConfig(
       });
     }
 
+    const columns = new Set(configured.map((source) => source.columnName)).size;
+    if (entry.atLeast !== undefined && columns > 0 && columns < entry.atLeast) {
+      issues.push({
+        code: "TOO_FEW_COLUMNS",
+        role: roleKey,
+        message: `Chart type "${chartType}" needs at least ${entry.atLeast} different columns with role "${roleKey}"`,
+      });
+    }
+
     if (entry.cardinality === "single" && configured.length > 1) {
       issues.push({
         code: "BAD_CARDINALITY",
         role: roleKey,
         message: `ExperimentRole "${roleKey}" accepts a single source but ${configured.length} were configured`,
+      });
+    }
+
+    const other = entry.differsFrom && sourcesByRole.get(entry.differsFrom)?.find(isConfigured);
+    if (other && configured.some((source) => source.columnName === other.columnName)) {
+      issues.push({
+        code: "SAME_COLUMN",
+        role: roleKey,
+        message: `Chart type "${chartType}" needs different columns with the roles "${other.role}" and "${roleKey}"`,
+      });
+    }
+
+    if (!entry.aggregates && configured.some((source) => source.aggregate)) {
+      issues.push({
+        code: "NOT_AGGREGATED",
+        role: roleKey,
+        message: `Chart type "${chartType}" does not accept an aggregate with role "${roleKey}"`,
       });
     }
   }
@@ -428,6 +495,13 @@ export function validateDataConfig(
         message: `Chart type "${chartType}" does not accept role "${role}"`,
       });
     }
+  }
+
+  if (drawsRawRows(chartType) && dataConfig.aggregation?.groupBy?.length) {
+    issues.push({
+      code: "NOT_AGGREGATED",
+      message: `Chart type "${chartType}" draws raw rows, so it does not accept groups`,
+    });
   }
 
   if (issues.length > 0) return { ok: false, issues };

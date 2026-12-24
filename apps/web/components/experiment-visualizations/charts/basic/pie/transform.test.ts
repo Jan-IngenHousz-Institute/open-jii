@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { aggregationOutputName } from "@repo/api/domains/experiment/data/aggregation-output";
 import type { ExperimentDataSourceConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
 import type { ChartFormConfig } from "../../chart-config";
-import { rowKeyForFunction } from "../../data/aggregation";
 import { transformPieData } from "./transform";
 
 const baseConfig: ChartFormConfig = {};
@@ -45,12 +45,12 @@ describe("transformPieData", () => {
     expect(result[0].values).toEqual([10, 20, 5, 7]);
   });
 
-  it("reads pre-aggregated rows via rowKeyForFunction when aggregation is configured", () => {
+  it("reads pre-aggregated rows via aggregationOutputName when aggregation is configured", () => {
     const sources = [ds("labels", "lbl"), ds("values", "val")];
     const aggregation = {
       functions: [{ column: "val", function: "sum" as const }],
     };
-    const alias = rowKeyForFunction(aggregation.functions[0]);
+    const alias = aggregationOutputName(aggregation.functions[0]);
     const rows = [
       { lbl: "A", [alias]: 100 },
       { lbl: "B", [alias]: 50 },

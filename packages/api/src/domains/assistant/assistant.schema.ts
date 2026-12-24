@@ -9,6 +9,7 @@ import {
   zExperimentDataTable,
   zExperimentGroupByItem,
 } from "../experiment/data/experiment-data.schema.ts";
+import { zCreateExperimentVisualizationBody } from "../experiment/visualizations/experiment-visualizations.schema.ts";
 import { zSearchResultType } from "../search/search.schema.ts";
 
 /** Holds marks such as `【2】`, each after the claim that rests on the source with that number. */
@@ -35,6 +36,7 @@ const zAssistantStepPart = z.object({
     "operations",
     "platform",
     "guide",
+    "chart",
   ]),
   /** The guide read in a `guide` step. `version` starts the SHA-256 of the exact text. */
   guide: z.object({ name: z.string(), version: z.string() }).optional(),
@@ -98,17 +100,35 @@ export const zAssistantSource = z.discriminatedUnion("kind", [
   }),
 ]);
 
-/** Sent before the first mark with its number. Only sources that the text marks are sent. */
+/** Sent before the first mark or chart with its number. Only sources that one of them names are sent. */
 const zAssistantSourcePart = z.object({
   type: z.literal("source"),
-  /** Counts from 1 within the answer, in the order of the first marks. */
+  /** Counts from 1 within the answer, in the order they are first named. */
   number: z.int(),
   source: zAssistantSource,
 });
 
+/** A chart as it would be saved. It holds no rows: a reader reads them again with today's access. */
+export const zAssistantChartPart = z.object({
+  type: z.literal("chart"),
+  experimentId: z.guid(),
+  chart: zCreateExperimentVisualizationBody.safeExtend({
+    config: z
+      .object({ xAxisTitle: z.string().optional(), yAxisTitle: z.string().optional() })
+      .optional(),
+  }),
+  /** The number of the source it draws. */
+  source: z.int(),
+});
+
 /** An answer is its parts in the order they were produced, each source before the text it is in. */
 export const zAssistantAnswer = z.array(
-  z.discriminatedUnion("type", [zAssistantTextPart, zAssistantStepPart, zAssistantSourcePart]),
+  z.discriminatedUnion("type", [
+    zAssistantTextPart,
+    zAssistantStepPart,
+    zAssistantSourcePart,
+    zAssistantChartPart,
+  ]),
 );
 
 const zAssistantFailureReason = z.enum([
@@ -155,6 +175,7 @@ export const zAssistantLogEvent = z.discriminatedUnion("type", [
   zAssistantTextPart,
   zAssistantStepPart,
   zAssistantSourcePart,
+  zAssistantChartPart,
   zAssistantEndEvent,
 ]);
 
@@ -166,6 +187,7 @@ export const zAssistantTurnEvent = z.discriminatedUnion("type", [
   zAssistantTextPart.extend({ position: z.int() }),
   zAssistantStepPart.extend({ position: z.int() }),
   zAssistantSourcePart.extend({ position: z.int() }),
+  zAssistantChartPart.extend({ position: z.int() }),
   zAssistantEndEvent.extend({ position: z.int(), canRetry: z.boolean() }),
   z.object({ type: z.literal("answer"), answer: zAssistantAnswer }),
   z.object({ type: z.literal("heartbeat") }),
@@ -255,6 +277,7 @@ export const zAssistantPreferences = z.object({
 });
 
 export type AssistantAnswer = z.infer<typeof zAssistantAnswer>;
+export type AssistantChartPart = z.infer<typeof zAssistantChartPart>;
 export type AssistantEnding = z.infer<typeof zAssistantEnding>;
 export type AssistantFailureReason = z.infer<typeof zAssistantFailureReason>;
 export type AssistantPage = z.infer<typeof zAssistantPage>;

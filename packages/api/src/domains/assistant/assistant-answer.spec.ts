@@ -51,6 +51,37 @@ describe("withAssistantEvent", () => {
     ]);
   });
 
+  it("puts a chart after the text before it, with its source first", () => {
+    const source = {
+      ...{ kind: "docs" as const, title: "Charts", section: null },
+      ...{ path: "/guide/charts", text: "Any source" },
+    };
+    const chart = {
+      ...{ type: "chart" as const, experimentId: crypto.randomUUID(), source: 1 },
+      chart: {
+        ...{ name: "Phi2", chartFamily: "basic" as const, chartType: "line" as const },
+        dataConfig: {
+          tableName: "readings",
+          dataSources: [{ tableName: "readings", role: "y" as const, columnName: "phi2" }],
+        },
+      },
+    };
+
+    expect(
+      draw([
+        { type: "text", position: 1, text: "Here it is." },
+        { type: "source", position: 2, number: 1, source },
+        zAssistantTurnEvent.parse({ ...chart, position: 3 }),
+        { type: "text", position: 4, text: "It rises 【1】." },
+      ]),
+    ).toEqual([
+      { type: "source", number: 1, source },
+      { type: "text", text: "Here it is." },
+      chart,
+      { type: "text", text: "It rises 【1】." },
+    ]);
+  });
+
   it("keeps which guide a step read, and draws a step without one", () => {
     const events = [
       { type: "step", position: 1, step: 1, code: "guide", state: "started" },

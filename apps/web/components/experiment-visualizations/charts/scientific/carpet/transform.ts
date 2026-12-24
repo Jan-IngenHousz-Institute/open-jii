@@ -1,9 +1,9 @@
+import { rowKeyForSource } from "@repo/api/domains/experiment/visualizations/chart-data-request";
 import type { ExperimentDataSourceConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { CarpetContourSeriesData, CarpetSeriesData } from "@repo/ui/components/charts/carpet";
 
 import type { ChartFormConfig } from "../../chart-config";
 import { resolveColorscale } from "../../colors/colorscales";
-import { rowKeyForSource } from "../../data/aggregation";
 import { dataSourcesByRole } from "../../data/data-sources";
 import { pivotToMatrix } from "../../data/pivot-to-matrix";
 
