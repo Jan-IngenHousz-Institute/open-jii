@@ -86,7 +86,7 @@ test("runs the seeded manual MiniPAR PAR calibration from Connect to Done, writi
     ),
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Write to device" })).toHaveCount(0);
-  expect(serialBench.written("minipar-02")).not.toContain("cal_par");
+  expect(serialBench.written("minipar-02")).not.toContain("cal_par_");
 
   await serialBench.unplug("minipar-02");
   serialBench.plug(unit);

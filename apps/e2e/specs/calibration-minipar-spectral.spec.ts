@@ -26,7 +26,7 @@ const TRUTH: MiniParTruth = {
 /** The seeded sweep: the bare lamp, its ten filters and the dark cap. */
 const SWEEP = new SpectralSweep(BENCH_FILTERS);
 
-const COLLINEAR = "channel readings are too close to collinear to determine the coefficients";
+const ILL_CONDITIONED = "The channel readings move too closely together: condition number";
 
 test("rejects the seeded manual MiniPAR spectral calibration at Review for conditioning", async ({
   page,
@@ -45,5 +45,5 @@ test("rejects the seeded manual MiniPAR spectral calibration at Review for condi
     await SWEEP.coverAndRecord(wizard, model, cover);
   }
 
-  await wizard.expectRejected(2, COLLINEAR);
+  await wizard.expectRejected(2, ILL_CONDITIONED);
 });

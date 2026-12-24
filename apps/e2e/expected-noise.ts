@@ -26,6 +26,11 @@ const expectedHttpFailures = [
     url: /\/api\/v1\/newsletter\/status(?:[?#]|$)/,
     statuses: new Set([500]),
   },
+  {
+    // The example environment names no firmware repository, so no family has releases to list.
+    url: /\/api\/v1\/iot\/firmware\/[^/]+\/releases(?:[?#]|$)/,
+    statuses: new Set([404]),
+  },
 ];
 
 function isExpectedHttpFailure(url: string, status: number): boolean {
