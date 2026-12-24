@@ -3,7 +3,10 @@ import { act, render, screen } from "@testing-library/react-native";
 import React, { useEffect } from "react";
 import { Text, View } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CalibrationRunTarget } from "~/features/calibration/hooks/use-calibration-run";
 import type { Device } from "~/shared/types/device";
+
+import type { DeviceIdentity } from "@repo/iot";
 
 import { CalibrationRunSetup } from "./calibration-run-setup";
 
@@ -12,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   definition: vi.fn<() => Promise<unknown>>(),
   version: vi.fn<() => Promise<unknown>>(),
   mounts: { current: 0 },
+  executors: { current: new Map<string, unknown>() },
 }));
 
 function query(name: string, call: () => Promise<unknown>) {
@@ -50,34 +54,42 @@ vi.mock("~/features/connection/services/device-connection-manager/device-connect
   connectedAddress: () => undefined,
 }));
 vi.mock("~/features/connection/stores/use-scanner-command-executor-store", () => {
-  const state = { executors: new Map() };
   return {
-    useScannerCommandExecutorStore: (select: (s: typeof state) => unknown) => select(state),
+    useScannerCommandExecutorStore: (select: (s: { executors: unknown }) => unknown) =>
+      select({ executors: mocks.executors.current }),
   };
 });
 // Stands in for the review, the confirmation and the end with its retry, which all live inside the
 // body: a remount resets its session, so counting mounts is what shows they survive.
 vi.mock("./calibration-run-body", () => ({
-  CalibrationRunBody: () => {
+  CalibrationRunBody: ({ target }: { target: CalibrationRunTarget }) => {
     useEffect(() => {
       mocks.mounts.current += 1;
     }, []);
     return (
       <View>
         <Text>run body</Text>
+        <Text>{target.executor === undefined ? "no sensor" : `sensor on ${target.device.id}`}</Text>
       </View>
     );
   },
 }));
 
 const USB_MINIPAR: Device = { type: "usb", id: "usb-minipar", name: "MiniPAR" };
+const IDENTITY: DeviceIdentity = { family: "minipar", deviceId: "A4:CF:12:6B:3E:01", raw: {} };
+
+function connect(id: string, deviceId: string) {
+  mocks.executors.current = new Map([
+    [id, { device: { ...USB_MINIPAR, id }, identity: { ...IDENTITY, deviceId }, executor: {} }],
+  ]);
+}
 
 function renderSetup(client: QueryClient) {
   render(
     <QueryClientProvider client={client}>
       <CalibrationRunSetup
         device={USB_MINIPAR}
-        identity={{ family: "minipar", deviceId: "A4:CF:12:6B:3E:01", raw: {} }}
+        identity={IDENTITY}
         deviceId="device-1"
         definitionId="definition-1"
       />
@@ -88,6 +100,7 @@ function renderSetup(client: QueryClient) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.mounts.current = 0;
+  mocks.executors.current = new Map();
   mocks.sensor.mockResolvedValue({ id: "device-1", name: "Bench MiniPAR" });
   mocks.definition.mockResolvedValue({ id: "definition-1", name: "MiniPAR PAR" });
   mocks.version.mockResolvedValue({ version: 1, captureProcedure: { instruments: [], steps: [] } });
@@ -111,6 +124,19 @@ describe("CalibrationRunSetup", () => {
     expect(screen.getByText("run body")).toBeTruthy();
     expect(screen.queryByText("run.loadFailed")).toBeNull();
     expect(mocks.mounts.current).toBe(1);
+  });
+
+  it("goes on over the port the same sensor came back on, and never over another sensor's", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    connect("usb-replugged", "A4:CF:12:6B:3E:01");
+    renderSetup(client);
+    expect(await screen.findByText("sensor on usb-replugged")).toBeTruthy();
+    screen.unmount();
+
+    connect("usb-minipar", "A4:CF:12:6B:3E:99");
+    renderSetup(client);
+    expect(await screen.findByText("no sensor")).toBeTruthy();
   });
 
   it("says the calibration could not be loaded when it never answered", async () => {

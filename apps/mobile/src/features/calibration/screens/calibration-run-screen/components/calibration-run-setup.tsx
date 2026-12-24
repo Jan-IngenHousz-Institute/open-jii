@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import React from "react";
 import { ActivityIndicator, Text } from "react-native";
+import { runConnection } from "~/features/calibration/domain/run-connection";
 import {
   isRegisterableSensor,
   reportedSerialOf,
@@ -21,6 +22,7 @@ import { CalibrationRunBody } from "./calibration-run-body";
 import { CalibrationRunNotice } from "./calibration-run-notice";
 
 interface CalibrationRunSetupProps {
+  /** The connection the run started on, and what its sensor reported then. */
   device: Device;
   identity: DeviceIdentity | undefined;
   deviceId: string;
@@ -36,8 +38,11 @@ export function CalibrationRunSetup({
 }: CalibrationRunSetupProps) {
   const { t } = useTranslation("calibration");
   const themeColors = useThemeColors();
-  const executor = useScannerCommandExecutorStore((s) => s.executors.get(device.id)?.executor);
-  const registration = useSensorRegistration(device, identity);
+  const connection = useScannerCommandExecutorStore((s) =>
+    runConnection(s.executors, device, identity),
+  );
+  const connectedDevice = connection?.device ?? device;
+  const registration = useSensorRegistration(connectedDevice, identity);
   const firmware = zReportedFirmwareVersion.safeParse(identity?.firmwareVersion);
 
   const sensor = useQuery(orpc.iot.getIotDevice.queryOptions({ input: { deviceId } }));
@@ -59,7 +64,7 @@ export function CalibrationRunSetup({
       ? registration.key
       : family === undefined
         ? undefined
-        : sensorKey(family, identity?.deviceId?.trim(), connectedAddress(device));
+        : sensorKey(family, identity?.deviceId?.trim(), connectedAddress(connectedDevice));
   // Only a query that never answered fails the screen: a refetch that fails keeps its data, and
   // a run in progress must not lose its screen to it.
   const isFailed =
@@ -87,8 +92,8 @@ export function CalibrationRunSetup({
   return (
     <CalibrationRunBody
       target={{
-        device,
-        executor,
+        device: connectedDevice,
+        executor: connection?.executor,
         identity,
         sensor: sensor.data,
         family,

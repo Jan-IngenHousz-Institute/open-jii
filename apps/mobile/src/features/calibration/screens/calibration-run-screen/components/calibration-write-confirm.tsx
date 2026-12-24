@@ -3,6 +3,7 @@ import { Text, View } from "react-native";
 import { checkUnit, mayWriteTo } from "~/features/calibration/domain/unit-check";
 import type { UnitCheck } from "~/features/calibration/domain/unit-check";
 import type { RegisterableSensor } from "~/features/connection/domain/sensor-registration";
+import { useDeviceSheetStore } from "~/features/connection/stores/use-device-sheet-store";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
 import { Card } from "~/shared/ui/Card";
@@ -35,6 +36,7 @@ export function CalibrationWriteConfirm({
   onNotNow,
 }: CalibrationWriteConfirmProps) {
   const { t } = useTranslation("calibration");
+  const openDeviceSheet = useDeviceSheetStore((s) => s.open);
   const unit = checkUnit(reportedSerial, sensor.serialNumber, sensor.deviceType);
   const isUnitMatched = unit.kind === "match";
   const canWrite = isConnected && mayWriteTo(unit);
@@ -78,12 +80,18 @@ export function CalibrationWriteConfirm({
       <Text className="text-on-surface font-mono text-[13px]">
         {t("confirm.registeredAs", { serial: sensor.serialNumber })}
       </Text>
-      <Text className={cn("text-[13px]", isUnitMatched ? "text-on-surface" : "text-error")}>
-        {unitSentence(unit)}
-      </Text>
-      {isConnected ? null : <Text className="text-error text-[13px]">{t("run.sensorGone")}</Text>}
+      {isConnected ? (
+        <Text className={cn("text-[13px]", isUnitMatched ? "text-on-surface" : "text-error")}>
+          {unitSentence(unit)}
+        </Text>
+      ) : (
+        <Text className="text-error text-[13px]">{t("run.sensorGone")}</Text>
+      )}
       <Text className="text-muted-body text-[12px]">{t("confirm.body")}</Text>
       <View className="gap-2">
+        {isConnected ? null : (
+          <Button title={t("confirm.openDevices")} variant="outline" onPress={openDeviceSheet} />
+        )}
         <Button
           title={t("confirm.write")}
           variant="primary"

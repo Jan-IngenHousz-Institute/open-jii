@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, skipToken } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { Text } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,10 +14,12 @@ import { SensorRegistrationAction } from "./sensor-registration-action";
 
 const mocks = vi.hoisted(() => {
   const online: { current: boolean | undefined } = { current: true };
+  const ambitConnected = { current: true };
   return {
     lookup: vi.fn<(input: LookupIotDeviceQuery) => Promise<unknown>>(),
     readSerialOverInfo: vi.fn<() => Promise<string | undefined>>(),
     online,
+    ambitConnected,
   };
 });
 
@@ -45,13 +47,10 @@ vi.mock("~/features/connection/services/device-connection-manager/device-connect
     device.type === "bluetooth-classic" ? device.id : undefined,
 }));
 vi.mock("~/features/connection/stores/use-scanner-command-executor-store", () => {
-  const state = {
-    executors: new Map([
-      ["usb-ambit", { executor: { readSerialOverInfo: () => mocks.readSerialOverInfo() } }],
-    ]),
-  };
+  const ambit = { executor: { readSerialOverInfo: () => mocks.readSerialOverInfo() } };
   return {
-    useScannerCommandExecutorStore: (select: (s: typeof state) => unknown) => select(state),
+    useScannerCommandExecutorStore: (select: (s: { executors: unknown }) => unknown) =>
+      select({ executors: new Map(mocks.ambitConnected.current ? [["usb-ambit", ambit]] : []) }),
   };
 });
 vi.mock("~/shared/i18n", () => ({
@@ -114,6 +113,10 @@ function renderAction(
       mocks.online.current = false;
       view.rerender(tree());
     },
+    rerenderAmbit: (isConnected: boolean) => {
+      mocks.ambitConnected.current = isConnected;
+      view.rerender(tree());
+    },
   };
 }
 
@@ -121,6 +124,7 @@ beforeEach(() => {
   mocks.lookup.mockReset();
   mocks.readSerialOverInfo.mockReset();
   mocks.online.current = true;
+  mocks.ambitConnected.current = true;
 });
 
 describe("SensorRegistrationAction", () => {
@@ -164,6 +168,26 @@ describe("SensorRegistrationAction", () => {
       deviceType: "ambit",
       serialNumber: "34:85:18:AB:CD:EF",
     });
+  });
+
+  it("asks the Ambit that comes back on the same port for a serial of its own", async () => {
+    mocks.readSerialOverInfo.mockResolvedValueOnce("34:85:18:AB:CD:EF");
+    mocks.lookup.mockResolvedValue({ device: null });
+    const { rerenderAmbit } = renderAction(USB_AMBIT, identityOf("ambit"));
+    await waitFor(() => expect(mocks.lookup).toHaveBeenCalled());
+
+    rerenderAmbit(false);
+    // Lets the query cache drop the first Ambit's answer before the port is taken again.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    mocks.readSerialOverInfo.mockResolvedValueOnce("34:85:18:00:00:01");
+    rerenderAmbit(true);
+
+    await waitFor(() =>
+      expect(mocks.lookup).toHaveBeenLastCalledWith({
+        deviceType: "ambit",
+        serialNumber: "34:85:18:00:00:01",
+      }),
+    );
   });
 
   it("says nothing about an Ambit that did not answer INFO", async () => {

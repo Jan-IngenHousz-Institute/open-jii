@@ -42,7 +42,8 @@ export function useSensorRegistration(
   const asksOverInfo = family !== undefined && !hasReportedSerial && canReadSerialOverInfo(family);
   const infoExecutor = asksOverInfo ? executor : undefined;
   const serialOverInfo = useQuery({
-    queryKey: ["sensor-serial-over-info", device.id],
+    // No key while nothing is connected: another Ambit may come back on the same port.
+    queryKey: ["sensor-serial-over-info", infoExecutor === undefined ? null : device.id],
     queryFn:
       infoExecutor === undefined
         ? skipToken

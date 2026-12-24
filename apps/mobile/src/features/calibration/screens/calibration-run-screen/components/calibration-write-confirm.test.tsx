@@ -16,6 +16,13 @@ vi.mock("~/shared/i18n", () => ({
   }),
 }));
 
+const openDeviceSheet = vi.hoisted(() => vi.fn());
+
+vi.mock("~/features/connection/stores/use-device-sheet-store", () => ({
+  useDeviceSheetStore: (select: (s: { open: () => void }) => unknown) =>
+    select({ open: openDeviceSheet }),
+}));
+
 const SENSOR: IotDevice = {
   id: "11111111-1111-4111-8111-111111111111",
   thingName: "minipar_a4cf126b3e01",
@@ -106,12 +113,16 @@ describe("CalibrationWriteConfirm", () => {
     expect(isWriteDisabled()).toBe(true);
   });
 
-  it("writes nothing once the sensor is disconnected", () => {
+  it("writes nothing once the sensor is disconnected, and opens Devices to reconnect it", () => {
     renderConfirm("a4:cf:12:6b:3e:01", false);
 
     expect(screen.getByText("run.sensorGone")).toBeTruthy();
-
+    expect(screen.queryByText('confirm.reports {"serial":"a4:cf:12:6b:3e:01"}')).toBeNull();
     expect(isWriteDisabled()).toBe(true);
+
+    fireEvent.press(screen.getByText("confirm.openDevices"));
+
+    expect(openDeviceSheet).toHaveBeenCalled();
   });
 
   it("says it cannot check a sensor that named no serial, and leaves the write to the operator", () => {
