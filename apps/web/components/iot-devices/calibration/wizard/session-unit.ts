@@ -3,19 +3,22 @@ import type { GroupFlashReason } from "@/hooks/iot/useGroupBenchFlash/group-benc
 import type { SittingFlashEnd } from "@/hooks/iot/useSittingFlash/useSittingFlash";
 import type { ApiErrorText } from "@/util/apiError";
 
+import type { UnitRefusal } from "./unit-admission";
+
 /** What a sitting does for each unit, in the order it does it. */
 export const SESSION_STEPS = ["registered", "flashed", "recorded", "written"] as const;
 export type SessionStep = (typeof SESSION_STEPS)[number];
 
 /**
- * Why a step failed: the platform's refusal, what the bench ran into, already in words, or how a
- * flash ended, as a reason code the page translates and what the unit printed.
+ * Why a step failed: the platform's refusal, what the bench ran into, already in words, how a
+ * flash ended, as a reason code the page translates and what the unit printed, or why the unit was
+ * not measured at all.
  */
 export type StepReason =
   | { source: "platform"; error: ApiErrorText }
   | { source: "bench"; headline: string; detail?: ApiErrorText }
   | { source: "flash"; reason: GroupFlashReason; step?: BenchFlashStep; deviceMessage?: string }
-  | { source: "mayNotFlash"; name: string };
+  | { source: "refused"; refusal: UnitRefusal };
 
 /** One step's outcome, in the per-row shape bulk registration reports: done, or failed and why. */
 export type StepOutcome =
@@ -78,6 +81,15 @@ export function isRecorded(unit: SessionUnit): boolean {
 /** By device, not by serial: a unit the operator names by hand has no serial of its own to match. */
 export function unitAlreadyDone(units: SessionUnit[], deviceId: string): SessionUnit | undefined {
   return units.find((unit) => unit.deviceId === deviceId && isRecorded(unit));
+}
+
+/** Whether another turn of the sitting already holds a device's refusal. */
+export function wasRefused(units: SessionUnit[], deviceId: string, turn: number): boolean {
+  return units.some((unit) => {
+    const { recorded } = unit.steps;
+    const isRefused = recorded?.status === "failed" && recorded.reason.source === "refused";
+    return unit.deviceId === deviceId && unit.turn !== turn && isRefused;
+  });
 }
 
 /**

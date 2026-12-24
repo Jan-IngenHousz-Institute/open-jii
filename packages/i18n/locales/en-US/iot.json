@@ -1251,6 +1251,7 @@
         "roleMissing": "Connect the instruments the run needs before continuing.",
         "unitConfirmed": "Serial {{serial}} matches this device's record.",
         "wrongUnit": "This unit reports serial {{reported}}, but this device is registered as {{expected}}. Coefficients would go to the wrong unit, so the run cannot start.",
+        "deviceUnread": "This device's record could not be read, so the platform cannot say whether the unit may be calibrated.",
         "unnamedUnit": "The unit on this port did not report a serial number, so it cannot be checked against this device's record. Make sure the right one is connected.",
         "uncomparableUnit": "This unit reports serial {{reported}}, but this device was registered as {{expected}} before the platform could read the unit's serial, so the two cannot be compared. Make sure the right one is connected.",
         "restartReading": "This Ambit restarts so its stored configuration goes on record. It can take up to 20 seconds to come back.",
@@ -1418,7 +1419,8 @@
         "writing": "Writing…",
         "verified": "written and verified",
         "failed": "not verified",
-        "partial": "A block that was not verified may have reached the device in part. Run this calibration again before trusting the device.",
+        "partial": "A block that was not verified may have reached the device in part, so the device may hold only part of this calibration. Do not measure with it until a write has been verified.",
+        "again": "Write again",
         "unsupported": "The platform cannot write these coefficients to the device. The calibration is approved on record only.",
         "skip": "Finish without writing",
         "reportFailed": "The device was written but the result could not be recorded.",
@@ -1444,7 +1446,6 @@
           "unanswered": "The unit on the port did not report its serial, so the platform cannot check it.",
           "uncomparable": "This device was registered before the platform could read its unit's serial, so the platform cannot check the unit on the port."
         },
-        "askingSerial": "Asking the unit on the port for its serial…",
         "serialUnanswered": "The unit on the port did not report its serial.",
         "ambitSerialFirmware": "Ambit firmware 1.3.0 or later reports it.",
         "uncomparable": "This device was registered before the platform could read its unit's serial, so the unit on the port cannot be checked against it."
@@ -1810,7 +1811,6 @@
           }
         },
         "notVerified": "Not every block read back as it was written.",
-        "writeFailed": "The write to the unit broke off.",
         "prepare": {
           "title": "Prepare each unit",
           "description": "A unit nobody registered is registered in the organization and under the name below. One that reports its serial is registered as soon as it is plugged in; for one that does not, select Register this unit.",

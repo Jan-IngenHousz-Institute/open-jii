@@ -88,7 +88,7 @@ export function useCalibrationCapture(
   const [isRunning, setIsRunning] = useState(false);
 
   // The drivers outlive this hook's own teardown, which rests the bench through them first.
-  const connections = useIotConnections(family, { destroyOnUnmount: false });
+  const connections = useIotConnections(family, { destroyOnUnmount: false, asksSerial: true });
   const operator = useCalibrationOperator();
   const connection = connections.connections.at(0);
 
@@ -274,12 +274,8 @@ export function useCalibrationCapture(
     disconnect: () => void connections.disconnectAll(),
     rig,
     operator,
-    /** Procedure loaded, unit identified, every required role bound. */
-    canStart:
-      procedure !== undefined &&
-      connection?.family === family &&
-      unit?.kind !== "mismatch" &&
-      rig.hasEveryRequiredRole,
+    /** Procedure loaded, a unit connected, every required role bound. */
+    canStart: procedure !== undefined && connection !== undefined && rig.hasEveryRequiredRole,
     events,
     isRunning,
     failure,

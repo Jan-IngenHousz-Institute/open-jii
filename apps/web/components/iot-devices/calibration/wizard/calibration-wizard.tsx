@@ -26,6 +26,7 @@ import type {
   GoesBack,
   GroupFlashMember,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
+import { useIotDevice } from "@/hooks/iot/useIotDevice/useIotDevice";
 import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
 import { useRegisterIotDevice } from "@/hooks/iot/useRegisterIotDevice/useRegisterIotDevice";
 import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
@@ -71,14 +72,12 @@ import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import type { CalibrationWriteResults, CaptureProcedure } from "@repo/iot";
 import {
-  AmbitDriver,
   canReadSerialOverInfo,
   DEVICE_NAME_MAX_LENGTH,
   canWriteCalibration,
   deviceNameIssue,
   FLASH_FAMILY_SPECS,
   isSensorFamily,
-  readSerialOverInfo,
   readsSerialOnIdentify,
   writeCalibrationBlocks,
   writesDeviceName,
@@ -114,7 +113,6 @@ import { CalibrationStoredConfiguration } from "./calibration-stored-configurati
 import { CalibrationWizardActions } from "./calibration-wizard-actions";
 import type { UncheckedReason } from "./calibration-write-confirm-dialog";
 import { CalibrationWriteConfirmDialog } from "./calibration-write-confirm-dialog";
-import type { SerialAsk } from "./calibration-write-step";
 import { CalibrationWriteStep } from "./calibration-write-step";
 import type { SessionUnit, StepOutcome, StepReason, UnitFacts } from "./session-unit";
 import {
@@ -122,10 +120,13 @@ import {
   isRecorded,
   unitAlreadyDone,
   unitsNotJoined,
+  wasRefused,
   withRecorded,
   withSteps,
   withWritten,
 } from "./session-unit";
+import { admitUnit, refuseWrite } from "./unit-admission";
+import type { AnsweredUnit, DeviceRead, UnitRefusal } from "./unit-admission";
 import { mayBeUncomparableDevice } from "./unit-on-port";
 
 type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "write" | "done";
@@ -212,10 +213,6 @@ function readingsOf(result: PhaseResult): CalibrationRunPayload {
   return "partial" in result ? result.partial : {};
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** Bench to coefficient in one sitting; the interpreter asks the operator for what it cannot do itself. */
 export function CalibrationWizard({
   deviceId,
@@ -257,11 +254,6 @@ export function CalibrationWizard({
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   // The unit that took the write, so a retried report names it and not the unit on the port now.
   const [writtenSerial, setWrittenSerial] = useState<string | undefined>(undefined);
-  // What a unit whose handshake named no serial answered when asked, per connection.
-  const [askedSerial, setAskedSerial] = useState<{
-    connectionId: string;
-    serial: string | undefined;
-  } | null>(null);
   const [reportError, setReportError] = useState<ApiErrorText | null>(null);
   const [isReported, setIsReported] = useState(false);
   const [verification, setVerification] = useState<CalibrationRunPayload | null>(null);
@@ -271,9 +263,10 @@ export function CalibrationWizard({
   // The unit in hand's place in the tray, which its row is kept under.
   const [turn, setTurn] = useState(1);
   const [registration, setRegistration] = useState<SpotRegistration | null>(null);
-  // An Ambit's MAC is only in its boot dump, which costs a reboot, so that family is named
-  // by the operator rather than by the port.
-  const [chosenDeviceId, setChosenDeviceId] = useState<string | null>(null);
+  // The device a unit whose port does not name it was said to be, picked or registered by hand.
+  const [chosenDevice, setChosenDevice] = useState<IotDevice | null>(null);
+  // The device the sitting's run was taken on, which its calibration belongs to.
+  const [recordedDevice, setRecordedDevice] = useState<IotDevice | null>(null);
   // What the version was last asked for. A unit taken off the port leaves it, so a sitting
   // keeps its rig from one unit to the next on the same firmware.
   const [askedFirmware, setAskedFirmware] = useState<UnitFirmware>(undefined);
@@ -307,8 +300,6 @@ export function CalibrationWizard({
   const procedure = runnable?.captureProcedure;
   const outputSchema = runnable?.outputSchema;
   const capture = useCalibrationCapture(procedure, family, serialNumber ?? null, definitionId);
-  // A write-only session creates no run, so there is no state before it to record.
-  const storedConfiguration = useAmbitStoredConfiguration(capture.connection?.driver, !isWriteOnly);
 
   // Nobody named a device, so this is a bench working through whatever is put on it.
   const isSitting = deviceId === undefined;
@@ -317,9 +308,6 @@ export function CalibrationWizard({
   // A sitting that measures prepares its units; a write's device is already on record.
   const isPreparing = isSitting && !isWriteOnly;
   const sittingGroup = useSittingGroup({ enabled: isPreparing });
-  // Told which device, or left to find out. A bench looks the unit up by the family and serial
-  // it reported; the fleet is what the operator names a unit from when it reports none.
-  const fleet = useIotDevices({ enabled: isSitting });
   const [bootRead, setBootRead] = useState<BootRead | null>(null);
   // A flash can outlive the wizard, and its hand-back must then open nothing.
   const isUnmountedRef = useRef(false);
@@ -339,21 +327,37 @@ export function CalibrationWizard({
   const { unit: onPort, retry: retryUnitLookup } = useUnitOnPort(portSerial, family, {
     enabled: isSitting,
   });
-  const resolved = onPort.kind === "registered" ? onPort.device.id : null;
   // One device whose address holds a MultispeQ's four bytes is offered ready to confirm with
   // Next; the bytes alone never decide.
-  const soleFit = onPort.kind === "partial" && onPort.fits.length === 1 ? onPort.fits[0].id : null;
-  const pickedDeviceId = chosenDeviceId ?? soleFit;
-  const runDeviceId = deviceId ?? resolved ?? pickedDeviceId;
-  const sittingFlash = useSittingFlash(family, {
-    enabled: isPreparing,
-    deviceId: isSitting ? runDeviceId : null,
-  });
-  /** The port said nothing that names it, so the operator names it from the fleet. */
+  const soleFit = onPort.kind === "partial" && onPort.fits.length === 1 ? onPort.fits[0] : null;
+  const pickedDevice = chosenDevice ?? soleFit;
+  const namedDevice = onPort.kind === "registered" ? onPort.device : pickedDevice;
+  // The device this unit is recorded against, however it was named: by its port or by hand.
+  const unitDevice = isSitting ? (namedDevice ?? undefined) : undefined;
+  const runDeviceId = deviceId ?? unitDevice?.id ?? null;
+  // Fresh each time the page is back in view, since a mark or a right is changed in another tab.
+  const deviceDetail = useIotDevice(isWriteOnly ? null : runDeviceId, { staleTime: 0 });
+  const admission = admitUnit(family, unitAsAnswered(), deviceOnRecord());
+  // A unit of another family is none of the tray's, so it ends no turn.
+  const turnRefusal =
+    isPreparing && admission.kind === "refused" && admission.refusal.kind !== "wrongFamily"
+      ? admission.refusal
+      : null;
+  // A write-only session creates no run, so there is no state before it to record, and a unit
+  // that is not measured is not restarted to be read.
+  const storedConfiguration = useAmbitStoredConfiguration(
+    capture.connection?.driver,
+    !isWriteOnly && admission.kind !== "refused",
+  );
+  const sittingFlash = useSittingFlash(family, { enabled: isPreparing });
+  /** The port said nothing that names it, so the operator does. */
   const isUnitUnnamed =
     isSitting &&
     capture.connection !== undefined &&
     (onPort.kind === "unnamed" || onPort.kind === "partial");
+  // Only a unit that says nothing at all is named from every device the operator can see.
+  const isNamedFromFleet = isUnitUnnamed && onPort.kind === "unnamed";
+  const fleet = useIotDevices({ enabled: isNamedFromFleet });
   // A unit the lookup missed may be a device registered under a serial it cannot be held
   // against, which the operator names by hand.
   const isUncomparableOffered = isSitting && mayBeUncomparableDevice(onPort);
@@ -404,13 +408,7 @@ export function CalibrationWizard({
   const turnFlashed = turnRow?.steps.flashed;
   // A unit whose flash failed is not calibrated; the sitting goes on to the next one.
   const isFlashFailed = turnFlashed?.status === "failed";
-  const unitFlash = sittingFlash.unitEligibility;
-  // A unit its operator may not flash is measured on its own firmware, and its row says why.
-  const isUnitUnflashable = unitFlash?.kind === "ineligible" && unitFlash.reason === "mayNotFlash";
-  const isUnitAccessUnread =
-    unitFlash?.kind === "ineligible" && unitFlash.reason === "readingAccess";
-  const isFlashDue =
-    sittingFlash.release !== null && turnFlashed === undefined && !isUnitUnflashable;
+  const isFlashDue = sittingFlash.release !== null && turnFlashed === undefined;
   // Flash and Next wait for the family's releases, so no unit is measured before its flash is known.
   const isReleasesLoading = sittingFlash.isReleasesLoading;
   // A unit that answered nothing as any family may have no firmware, so its chip is read in its
@@ -424,13 +422,10 @@ export function CalibrationWizard({
   const isBootReadInView = isUnitSilent || bootRead !== null;
   const isBootRefused = bootRead?.status === "refused";
   const registerUnit = useRegisterIotDevice();
-  // The device this unit is recorded against, however it was named: by its port or by hand.
-  const unitDevice = isSitting
-    ? fleet.data?.find((device) => device.id === runDeviceId)
-    : undefined;
   const repeated = unitDevice === undefined ? undefined : unitAlreadyDone(units, unitDevice.id);
   // From the record the run is kept against, never from what the unit calls itself.
-  const recordName = (isSitting ? unitDevice?.name : deviceName) ?? null;
+  const unitDeviceName = (deviceDetail.data ?? unitDevice)?.name;
+  const recordName = (isSitting ? unitDeviceName : deviceName) ?? null;
   const active = useActiveDeviceCalibration(runDeviceId);
   const { operator, rig } = capture;
   const createRun = useCreateCalibrationRun();
@@ -453,7 +448,7 @@ export function CalibrationWizard({
     !isFlashDue && !isFlashFailed && !sittingFlash.isFlashing && !isReleasesLoading;
   // Asked again when a draft's answer comes back, since the bench can change while it is waited for.
   const isBenchReady =
-    capture.canStart && runDeviceId !== null && !isConfigurationUnread && isFlashSettled;
+    capture.canStart && admission.kind === "admitted" && !isConfigurationUnread && isFlashSettled;
   // A version the contract would refuse is left out rather than failing the submission.
   const parsedFirmware =
     connection?.identity.firmwareVersion === undefined
@@ -518,6 +513,7 @@ export function CalibrationWizard({
   const isTestRun = run?.definitionVersionId === null;
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isWritten = writeResults !== null;
+  const isWriteConfirmed = Object.values(writeResults ?? {}).every((result) => result.verified);
   // A later approval replaced the calibration, so the same report is refused however often it is sent.
   const isReportRefusedForGood =
     reportError?.kind === "reason" && reportError.code === "CALIBRATION_SUPERSEDED";
@@ -532,54 +528,46 @@ export function CalibrationWizard({
   const reportedSerial = reportedSerialOf(capture.unit);
   // The approved calibration belongs to one device, however it was named: by the page, by
   // the port or by hand at a bench. Only that device's unit may take it.
-  const appliedDevice = isSitting
-    ? fleet.data?.find((device) => device.id === applied?.deviceId)
-    : undefined;
-  const targetSerial = isSitting ? appliedDevice?.serialNumber : serialNumber;
-  const targetName = (isSitting ? appliedDevice?.name : deviceName) ?? targetSerial;
-  // A family that names no serial when its port opens but answers INFO is asked once a write
-  // is in view, and nothing is written until it has answered.
-  const askConnection =
-    applied !== null &&
-    connection !== undefined &&
-    connection.identity.deviceId === undefined &&
+  const targetSerial = isSitting ? recordedDevice?.serialNumber : serialNumber;
+  const targetName = (isSitting ? recordedDevice?.name : deviceName) ?? targetSerial;
+  // Every family that can be asked for its serial was asked while its port opened.
+  const isSerialAsked =
     writableFamily !== null &&
-    canReadSerialOverInfo(writableFamily)
-      ? connection
-      : undefined;
-  const isAnswered = askedSerial !== null && askedSerial.connectionId === connection?.id;
-  const isAskingSerial = askConnection !== undefined && !isAnswered;
-  // A family asked for its serial while its port opened has already had its answer.
-  const isUnansweredOnConnect =
-    connection !== undefined &&
-    connection.identity.deviceId === undefined &&
-    writableFamily !== null &&
-    readsSerialOnIdentify(writableFamily);
+    (readsSerialOnIdentify(writableFamily) || canReadSerialOverInfo(writableFamily));
+  const isUnanswered =
+    connection !== undefined && connection.identity.deviceId === undefined && isSerialAsked;
   // Firmware answers INFO from a release on, which the operator is told when a unit did not.
-  const isUnansweredOverInfo =
-    askConnection !== undefined && isAnswered && askedSerial.serial === undefined;
-  const isUnanswered = isUnansweredOnConnect || isUnansweredOverInfo;
-  const unitSerial = connection?.identity.deviceId ?? (isAnswered ? askedSerial.serial : undefined);
+  const isUnansweredOverInfo = isUnanswered && canReadSerialOverInfo(writableFamily);
   const writeUnit =
-    connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null, family);
-  const isWrongUnit = writeUnit?.kind === "mismatch";
+    connection === undefined
+      ? undefined
+      : identifyUnit(connection.identity.deviceId, targetSerial ?? null, family);
+  const writeRefusal = refuseWrite(
+    family,
+    connection === undefined ? undefined : { family: connection.family, identity: writeUnit },
+  );
   const isUnitUnchecked = writeUnit?.kind === "unnamed";
   const isUnitUncomparable = writeUnit?.kind === "uncomparable";
-  const serialAsk: SerialAsk | undefined = isAskingSerial
-    ? "asking"
-    : isUnanswered
-      ? "unanswered"
-      : undefined;
-  // Nothing is said about the unit in a session opened to write until it has been asked.
-  const connectUnit = isWriteOnly ? (isAskingSerial ? undefined : writeUnit) : capture.unit;
+  const connectRefusal = connectRefusalOf();
 
-  useEffect(() => {
-    if (askConnection === undefined || isAnswered || writableFamily === null) return;
-    const { id, driver } = askConnection;
-    void readSerialOverInfo(driver, writableFamily)
-      .catch(() => undefined)
-      .then((serial) => setAskedSerial({ connectionId: id, serial }));
-  }, [askConnection, isAnswered, writableFamily]);
+  /** The unit as its port answered; one read in its bootloader said nothing but its MAC. */
+  function unitAsAnswered(): AnsweredUnit | undefined {
+    if (capture.connection !== undefined) {
+      return { family: capture.connection.family, identity: capture.unit };
+    }
+    return bootMac === undefined ? undefined : { family: undefined, identity: undefined };
+  }
+
+  function deviceOnRecord(): DeviceRead {
+    if (runDeviceId === null) return { kind: "unmatched" };
+    if (deviceDetail.data !== undefined) return { kind: "read", device: deviceDetail.data };
+    return { kind: deviceDetail.isError ? "failed" : "reading" };
+  }
+
+  function connectRefusalOf(): UnitRefusal | null {
+    if (isWriteOnly) return writeRefusal;
+    return admission.kind === "refused" ? admission.refusal : null;
+  }
 
   /**
    * The calibration's organization when the operator belongs to it. Otherwise a tray never lands
@@ -658,7 +646,7 @@ export function CalibrationWizard({
   const meetUnit = useEffectEvent((serial: string) => {
     if (registration?.serial === serial) return;
 
-    setChosenDeviceId(null);
+    setChosenDevice(null);
     const isTurnTaken = turnRow !== undefined || registration?.status === "registering";
     const unitTurn = isTurnTaken ? turn + 1 : turn;
     if (isTurnTaken) {
@@ -738,6 +726,7 @@ export function CalibrationWizard({
       });
       setRun(created);
       if (isSitting) {
+        setRecordedDevice(unitDevice ?? null);
         setUnits((done) => withRecorded(done, turn, { ...unitFacts(), runId: created.id }));
       }
       setStep(isSitting ? "recorded" : "review");
@@ -945,6 +934,20 @@ export function CalibrationWizard({
     }
   }
 
+  /** What a write left behind, which neither the next one nor the next unit takes over. */
+  function forgetWrite() {
+    setWriteResults(null);
+    setWriteId(null);
+    setPostInfo(undefined);
+    setWriteError(null);
+    setWrittenSerial(undefined);
+    setReportError(null);
+    setIsReported(false);
+    setVerification(null);
+    setVerifyOutcome(null);
+    setHasChecked(false);
+  }
+
   async function write() {
     if (!applied || writableFamily === null) return;
     // The port can be pulled between approving and writing. Returning quietly here left an
@@ -956,9 +959,9 @@ export function CalibrationWizard({
 
     const serial = reportedSerialOf(writeUnit);
     const id = crypto.randomUUID();
+    forgetWrite();
     setWrittenSerial(serial);
     setIsWriting(true);
-    setWriteError(null);
     try {
       const { results, postInfo: state } = await writeCalibrationBlocks(
         connection.driver,
@@ -975,17 +978,6 @@ export function CalibrationWizard({
       if (checked && recorded) {
         await recordWrite(id, results, state, serial, checked);
       }
-    } catch (error) {
-      const message = messageOf(error);
-      setWriteError(message);
-      noteWritten({
-        status: "failed",
-        reason: {
-          source: "bench",
-          headline: t("iot.calibration.sitting.writeFailed"),
-          detail: { kind: "message", text: message },
-        },
-      });
     } finally {
       setIsWriting(false);
     }
@@ -1226,6 +1218,10 @@ export function CalibrationWizard({
     }
   }
 
+  function chooseDevice(id: string) {
+    setChosenDevice(choiceCandidates()?.find((device) => device.id === id) ?? null);
+  }
+
   function renderDeviceChoice() {
     const candidates = choiceCandidates();
     const hint = choiceHint();
@@ -1238,10 +1234,10 @@ export function CalibrationWizard({
         </div>
         <CalibrationDevicePicker
           devices={candidates}
-          isLoading={fleet.isLoading}
-          isError={fleet.isError}
-          selectedId={pickedDeviceId}
-          onSelect={setChosenDeviceId}
+          isLoading={isNamedFromFleet && fleet.isLoading}
+          isError={isNamedFromFleet && fleet.isError}
+          selectedId={pickedDevice?.id ?? null}
+          onSelect={chooseDevice}
         />
       </div>
     );
@@ -1311,29 +1307,61 @@ export function CalibrationWizard({
 
   /**
    * A device met on the Connect step in a turn whose row holds another one is a unit swapped in,
-   * so it takes the next turn with its own row and flash. A unit the port names joins the group
-   * when it is recognised; one named by hand, when it moves on.
+   * so it takes the next turn with its own row and flash.
    */
   const meetDevice = useEffectEvent((device: string) => {
     const isSwappedIn =
       isPreparing &&
+      step === "connect" &&
       turnRow !== undefined &&
       turnRow.deviceId !== null &&
       turnRow.deviceId !== device;
-    if (isSwappedIn && step !== "connect") return;
+    if (!isSwappedIn) return;
 
-    const unitTurn = isSwappedIn ? turn + 1 : turn;
-    if (isSwappedIn) {
-      setTurn(unitTurn);
-      prepare.resetField("name");
-      sittingFlash.forget();
-    }
-    if (onPort.kind === "registered") void joinGroup(onPort.device, unitTurn);
+    setTurn(turn + 1);
+    prepare.resetField("name");
+    sittingFlash.forget();
   });
 
   useEffect(() => {
     if (runDeviceId !== null) meetDevice(runDeviceId);
   }, [runDeviceId]);
+
+  /** The unit is not measured in this sitting, and its row in the tray keeps why. */
+  function noteRefusal(refusal: UnitRefusal) {
+    setUnits((done) =>
+      withSteps(done, turn, unitFacts(), {
+        registered: turnRow?.steps.registered ?? { status: "already" },
+        recorded: { status: "failed", reason: { source: "refused", refusal } },
+      }),
+    );
+  }
+
+  /**
+   * What the port alone settles on the Connect step: a refused device's turn is over, and an
+   * admitted one joins the group. A device named by hand can still be changed, so it is settled
+   * when the unit moves on.
+   */
+  const settleUnit = useEffectEvent(() => {
+    const isNamedByPort = isPreparing && step === "connect" && onPort.kind === "registered";
+    if (!isNamedByPort) return;
+
+    const { device } = onPort;
+    const rowDeviceId = turnRow?.deviceId ?? null;
+    const isSwappedIn = rowDeviceId !== null && rowDeviceId !== device.id;
+    // Still on its port while the next turn starts, a refused unit has its row already.
+    const isTurnTheirs = !isSwappedIn && !wasRefused(units, device.id, turn);
+    if (turnRefusal !== null && isTurnTheirs) {
+      noteRefusal(turnRefusal);
+    }
+    if (admission.kind === "admitted" && !isSwappedIn) {
+      void joinGroup(device, turn);
+    }
+  });
+
+  useEffect(() => {
+    settleUnit();
+  }, [step, runDeviceId, turn, admission.kind, turnRefusal?.kind]);
 
   /**
    * The unit's port goes to the flasher and comes back for capture, on whichever port the unit
@@ -1452,12 +1480,12 @@ export function CalibrationWizard({
   function continueToCapture() {
     if (unitDevice === undefined) return;
     void joinGroup(unitDevice, turn);
-    noteFlashSkipped(unitDevice);
+    noteFlashSkipped();
   }
 
   /** A unit measured with no flash where one was due says why on its row. */
-  function noteFlashSkipped(device: IotDevice) {
-    const reason = flashSkipReasonOf(device);
+  function noteFlashSkipped() {
+    const reason = flashSkipReason();
     if (reason === null) return;
 
     setUnits((done) =>
@@ -1465,24 +1493,18 @@ export function CalibrationWizard({
     );
   }
 
-  function flashSkipReasonOf(device: IotDevice): StepReason | null {
+  function flashSkipReason(): StepReason | null {
     const isFlashDecided = turnFlashed !== undefined || sittingFlash.flashFamily === undefined;
-    if (isFlashDecided) return null;
+    if (isFlashDecided || !sittingFlash.isReleasesError) return null;
 
-    if (isUnitUnflashable) {
-      return { source: "mayNotFlash", name: device.name ?? device.serialNumber };
-    }
-    if (sittingFlash.isReleasesError) {
-      const productName = getSensorFamilyLabel(family);
-      return { source: "flash", reason: { code: "RELEASES_NOT_READ", values: { productName } } };
-    }
-    return null;
+    const productName = getSensorFamilyLabel(family);
+    return { source: "flash", reason: { code: "RELEASES_NOT_READ", values: { productName } } };
   }
 
   /** A unit the operator connects is new until it says otherwise, so no read or pick carries over. */
   function connectNewUnit() {
     setBootRead(null);
-    setChosenDeviceId(null);
+    setChosenDevice(null);
     capture.connect();
   }
 
@@ -1562,8 +1584,12 @@ export function CalibrationWizard({
 
   /** The port cannot name a unit registered by its typed serial, so it is named by hand. */
   function carryOnWith(device: IotDevice) {
-    setChosenDeviceId(device.id);
+    setChosenDevice(device);
     noteRegistered(device, turn);
+  }
+
+  function retryDeviceRead() {
+    void deviceDetail.refetch();
   }
 
   function renderConnect() {
@@ -1595,7 +1621,8 @@ export function CalibrationWizard({
         <CalibrationConnectStep
           family={family}
           connection={connection}
-          unit={connectUnit}
+          unit={capture.unit}
+          refusal={connectRefusal}
           isWriteOnly={isWriteOnly}
           isConnecting={capture.isConnecting}
           error={capture.connectError}
@@ -1608,6 +1635,12 @@ export function CalibrationWizard({
           onRetry={storedConfiguration.retry}
         />
         {isUnitLookupFailed && <UnitLookupFailed onRetry={retryUnitLookup} />}
+        {admission.kind === "unread" && (
+          <UnitLookupFailed
+            message={t("iot.calibration.connect.deviceUnread")}
+            onRetry={retryDeviceRead}
+          />
+        )}
         {isBootReadInView && <CalibrationSittingBootRead read={bootRead} onRead={handleBootRead} />}
         {(isUnitUnnamed || isUncomparableOffered) && renderDeviceChoice()}
         {isUnitHeld && (
@@ -1680,17 +1713,16 @@ export function CalibrationWizard({
     const isRegistrationRefused = spotRegistration?.status === "refused";
     const isUnitReady = isBenchReady && isVersionPicked && !isNameRefused;
     // A flash needs only the unit, so the bench's other roles can be bound while it runs.
-    const isUnitOnPortFlashable =
-      connection?.family === family && capture.unit?.kind !== "mismatch" && !isConfigurationUnread;
-    const isUnitFlashable =
-      (isUnitOnPortFlashable || bootMac !== undefined) && unitDevice !== undefined;
+    const isUnitFlashable = admission.kind === "admitted" && !isConfigurationUnread;
+    const isTurnOver =
+      isRegistrationRefused || isFlashFailed || isBootRefused || turnRefusal !== null;
 
     return (
       <CalibrationWizardActions
         secondary={
           <>
             {back}
-            {(isRegistrationRefused || isFlashFailed || isBootRefused) && renderMoveOn()}
+            {isTurnOver && renderMoveOn()}
           </>
         }
         primary={renderConnectPrimary(isUnitReady, isUnitFlashable)}
@@ -1704,7 +1736,7 @@ export function CalibrationWizard({
         <Button
           type="button"
           onClick={() => setStep("write")}
-          disabled={!isVersionPicked || isAskingSerial || isWrongUnit || isNameRefused}
+          disabled={!isVersionPicked || writeRefusal !== null || isNameRefused}
         >
           {t("iot.calibration.cta.next")}
         </Button>
@@ -1717,13 +1749,7 @@ export function CalibrationWizard({
         <Button
           type="button"
           onClick={startFlash}
-          disabled={
-            !isUnitFlashable ||
-            !isPortHeld ||
-            sittingFlash.isFlashing ||
-            isReleasesLoading ||
-            isUnitAccessUnread
-          }
+          disabled={!isUnitFlashable || !isPortHeld || sittingFlash.isFlashing || isReleasesLoading}
         >
           {t("iot.calibration.sitting.flash.start", { version: sittingFlash.release.version })}
         </Button>
@@ -1921,7 +1947,8 @@ export function CalibrationWizard({
           isDisconnected={connection === undefined}
           registeredSerial={targetSerial}
           unit={writeUnit}
-          serialAsk={serialAsk}
+          refusal={writeRefusal}
+          isSerialUnanswered={isUnanswered}
           namesSerialFirmware={isUnansweredOverInfo}
           verifyEvents={hasChecked ? capture.events : []}
           isVerifying={hasChecked && capture.isRunning}
@@ -1960,11 +1987,7 @@ export function CalibrationWizard({
 
   function renderWriteAction() {
     return (
-      <Button
-        type="button"
-        onClick={() => setIsConfirmOpen(true)}
-        disabled={isWriting || isAskingSerial}
-      >
+      <Button type="button" onClick={() => setIsConfirmOpen(true)} disabled={isWriting}>
         {isWriting && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
         {isWriting ? t("iot.calibration.write.writing") : t("iot.calibration.write.action")}
       </Button>
@@ -1976,6 +1999,26 @@ export function CalibrationWizard({
     return (
       <Button type="button" variant="outline" onClick={capture.disconnect}>
         {t("iot.calibration.connect.disconnect")}
+      </Button>
+    );
+  }
+
+  function renderReconnect() {
+    return (
+      <Button type="button" onClick={capture.connect} disabled={capture.isConnecting}>
+        {capture.isConnecting && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
+        {t("iot.calibration.write.reconnect")}
+      </Button>
+    );
+  }
+
+  /** The unit may hold part of the calibration, so the same coefficients can be sent again. */
+  function renderWriteAgain() {
+    if (connection === undefined) return renderReconnect();
+    if (writeRefusal !== null) return renderSwapUnit();
+    return (
+      <Button type="button" variant="outline" onClick={() => setIsConfirmOpen(true)}>
+        {t("iot.calibration.write.again")}
       </Button>
     );
   }
@@ -2030,25 +2073,12 @@ export function CalibrationWizard({
       // A pulled cable between approving and writing is recoverable here rather than by
       // starting the session again.
       if (connection === undefined) {
-        return (
-          <CalibrationWizardActions
-            secondary={renderCancel()}
-            primary={
-              <Button type="button" onClick={capture.connect} disabled={capture.isConnecting}>
-                {capture.isConnecting && (
-                  <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
-                )}
-                {t("iot.calibration.write.reconnect")}
-              </Button>
-            }
-          />
-        );
+        return <CalibrationWizardActions secondary={renderCancel()} primary={renderReconnect()} />;
       }
       // Approving already put the coefficients in force on record; writing them is a separate
-      // choice, and an operator may leave the hardware for later. Not in a session opened only
-      // to write, and not once a write broke off, which may have reached the device in part:
-      // there the way out is to cancel, which claims nothing about the device.
-      const canSkipWrite = !isWriteOnly && writeError === null;
+      // choice, and an operator may leave the hardware for later. A session opened only to write
+      // is cancelled instead, which claims nothing about the device.
+      const canSkipWrite = !isWriteOnly;
       return (
         <CalibrationWizardActions
           secondary={
@@ -2065,7 +2095,7 @@ export function CalibrationWizard({
               renderCancel()
             )
           }
-          primary={isWrongUnit ? renderSwapUnit() : renderWriteAction()}
+          primary={writeRefusal !== null ? renderSwapUnit() : renderWriteAction()}
         />
       );
     }
@@ -2073,6 +2103,7 @@ export function CalibrationWizard({
     const isRecording = isWriting || reportWrite.isPending;
     return (
       <CalibrationWizardActions
+        secondary={!isWriteConfirmed && !isRecording && renderWriteAgain()}
         primary={
           <Button type="button" onClick={() => setStep("done")} disabled={isRecording}>
             {t("iot.calibration.done.close")}
@@ -2087,8 +2118,7 @@ export function CalibrationWizard({
     if (applied === null) return "rejected";
     if (!isWritten) return canWrite ? "notWritten" : "recordOnly";
     if (!isReported) return "unrecorded";
-    const isConfirmed = Object.values(writeResults).every((result) => result.verified);
-    return isConfirmed ? "confirmed" : "unconfirmed";
+    return isWriteConfirmed ? "confirmed" : "unconfirmed";
   }
 
   // At a bench the run belongs to a device the operator never opened; on the device's own
@@ -2186,17 +2216,9 @@ export function CalibrationWizard({
     setWrittenName(undefined);
     setSubmitFailure(null);
     setApplied(null);
-    setWriteResults(null);
-    setWriteId(null);
-    setPostInfo(undefined);
-    setWriteError(null);
-    setWrittenSerial(undefined);
-    setReportError(null);
-    setIsReported(false);
-    setVerification(null);
-    setVerifyOutcome(null);
-    setHasChecked(false);
-    setChosenDeviceId(null);
+    setRecordedDevice(null);
+    forgetWrite();
+    setChosenDevice(null);
     setStarted(null);
     setStartHold(null);
     setRegistration(null);
@@ -2221,6 +2243,9 @@ export function CalibrationWizard({
     const failure = captureStartedRef.current === turn ? describeFailure() : null;
     if (failure !== null) {
       noteFailure("recorded", { source: "bench", ...failure });
+    }
+    if (turnRefusal !== null) {
+      noteRefusal(turnRefusal);
     }
     void nextUnit();
   }
@@ -2323,6 +2348,7 @@ export function CalibrationWizard({
             procedure={procedure}
             connection={connection}
             unit={capture.unit}
+            isUnitRefused={connectRefusal !== null}
             roles={rig.roles}
             activeStep={activeStep}
             isComplete={payload !== null && !capture.isRunning}

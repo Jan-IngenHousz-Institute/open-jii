@@ -23,6 +23,7 @@ interface CalibrationSessionRailProps {
   procedure: CaptureProcedure | undefined;
   connection: IotDeviceConnection | undefined;
   unit: UnitIdentity | undefined;
+  isUnitRefused: boolean;
   roles: RigRole[];
   /** The step the interpreter is on, or null when nothing is running. */
   activeStep: number | null;
@@ -42,6 +43,7 @@ export function CalibrationSessionRail({
   procedure,
   connection,
   unit,
+  isUnitRefused,
   roles,
   activeStep,
   isComplete,
@@ -83,8 +85,7 @@ export function CalibrationSessionRail({
   }
 
   function renderDevice() {
-    const isWrongUnit = unit?.kind === "mismatch" || connection?.family !== family;
-    const state = connection === undefined ? "waiting" : isWrongUnit ? "warn" : "done";
+    const state = connection === undefined ? "waiting" : isUnitRefused ? "warn" : "done";
 
     return (
       <section className="space-y-1.5">

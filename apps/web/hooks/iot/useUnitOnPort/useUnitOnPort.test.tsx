@@ -65,7 +65,10 @@ describe("useUnitOnPort", () => {
     await waitFor(() => {
       expect(result.current.unit).toMatchObject({ kind: "partial", fits: [{ id: device.id }] });
     });
-    expect(lookup.calls[0]?.query).toEqual({ deviceType: "multispeq", serialNumber: "a0:b1:c2:d3" });
+    expect(lookup.calls[0]?.query).toEqual({
+      deviceType: "multispeq",
+      serialNumber: "a0:b1:c2:d3",
+    });
     expect(list.called).toBe(false);
   });
 

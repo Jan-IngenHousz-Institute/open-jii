@@ -1251,6 +1251,7 @@
         "roleMissing": "Verbind de instrumenten die de meting nodig heeft voordat u verdergaat.",
         "unitConfirmed": "Serienummer {{serial}} komt overeen met het record van dit apparaat.",
         "wrongUnit": "Dit exemplaar meldt serienummer {{reported}}, maar dit apparaat staat geregistreerd als {{expected}}. De coëfficiënten zouden naar het verkeerde exemplaar gaan, dus de run kan niet starten.",
+        "deviceUnread": "Het record van dit apparaat kon niet worden gelezen, dus het platform kan niet zeggen of het exemplaar gekalibreerd mag worden.",
         "unnamedUnit": "Het exemplaar op deze poort meldde geen serienummer, dus het kan niet tegen het record van dit apparaat worden gecontroleerd. Zorg dat het juiste is aangesloten.",
         "uncomparableUnit": "Dit exemplaar meldt serienummer {{reported}}, maar dit apparaat is als {{expected}} geregistreerd voordat het platform het serienummer van het exemplaar kon lezen, dus de twee zijn niet te vergelijken. Zorg dat het juiste is aangesloten.",
         "restartReading": "Deze Ambit start opnieuw op zodat zijn opgeslagen configuratie wordt vastgelegd. Het kan tot 20 seconden duren voordat hij terug is.",
@@ -1418,7 +1419,8 @@
         "writing": "Schrijven…",
         "verified": "geschreven en geverifieerd",
         "failed": "niet geverifieerd",
-        "partial": "Een niet geverifieerd blok kan het apparaat gedeeltelijk hebben bereikt. Voer deze kalibratie opnieuw uit voordat u op het apparaat vertrouwt.",
+        "partial": "Een niet geverifieerd blok kan het apparaat gedeeltelijk hebben bereikt, dus het apparaat bevat mogelijk maar een deel van deze kalibratie. Meet er niet mee totdat een schrijfactie is geverifieerd.",
+        "again": "Opnieuw schrijven",
         "unsupported": "Het platform kan deze coëfficiënten niet naar het apparaat schrijven. De kalibratie is alleen in het record goedgekeurd.",
         "skip": "Afronden zonder te schrijven",
         "reportFailed": "Het apparaat is beschreven, maar het resultaat kon niet worden vastgelegd.",
@@ -1444,7 +1446,6 @@
           "unanswered": "Het exemplaar op de poort meldde zijn serienummer niet, dus het platform kan het niet controleren.",
           "uncomparable": "Dit apparaat is geregistreerd voordat het platform het serienummer van zijn exemplaar kon lezen, dus het platform kan het exemplaar op de poort niet controleren."
         },
-        "askingSerial": "Het exemplaar op de poort wordt om zijn serienummer gevraagd…",
         "serialUnanswered": "Het exemplaar op de poort meldde zijn serienummer niet.",
         "ambitSerialFirmware": "Ambit-firmware 1.3.0 of nieuwer meldt het wel.",
         "uncomparable": "Dit apparaat is geregistreerd voordat het platform het serienummer van zijn exemplaar kon lezen, dus het exemplaar op de poort kan er niet tegen worden gecontroleerd."
@@ -1810,7 +1811,6 @@
           }
         },
         "notVerified": "Niet elk blok las terug zoals het geschreven werd.",
-        "writeFailed": "Het schrijven naar de unit brak af.",
         "prepare": {
           "title": "Elke unit voorbereiden",
           "description": "Een unit die nog niemand registreerde, wordt geregistreerd in de organisatie en onder de naam hieronder. Een unit die zijn serienummer meldt, wordt geregistreerd zodra hij is aangesloten; kies voor een andere unit Deze unit registreren.",

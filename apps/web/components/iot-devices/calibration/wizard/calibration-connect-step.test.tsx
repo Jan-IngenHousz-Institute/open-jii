@@ -9,6 +9,7 @@ import { MiniParDriver } from "@repo/iot";
 
 import type { CalibrationRig } from "./calibration-connect-step";
 import { CalibrationConnectStep } from "./calibration-connect-step";
+import type { UnitRefusal } from "./unit-admission";
 
 const OWNER_ID = "7d0c0a52-6f0e-4d0a-9d55-0d6f1f0a5299";
 
@@ -55,6 +56,7 @@ function renderStep(rig: CalibrationRig) {
       family="minipar"
       connection={undefined}
       unit={undefined}
+      refusal={null}
       isConnecting={false}
       error={null}
       rig={rig}
@@ -73,12 +75,17 @@ const CONNECTION = {
   driver: new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 }),
 } as const;
 
-function renderConnected(unit: UnitIdentity, isWriteOnly = false) {
+function renderConnected(
+  unit: UnitIdentity,
+  refusal: UnitRefusal | null = null,
+  isWriteOnly = false,
+) {
   render(
     <CalibrationConnectStep
       family="minipar"
       connection={{ ...CONNECTION }}
       unit={unit}
+      refusal={refusal}
       isWriteOnly={isWriteOnly}
       isConnecting={false}
       error={null}
@@ -550,11 +557,8 @@ describe("CalibrationConnectStep", () => {
     });
 
     it("refuses a unit registered as another device, naming both serials", () => {
-      renderConnected({
-        kind: "mismatch",
-        reported: "A4:CF:12:AA:93:B0",
-        expected: "A4:CF:12:AA:93:B1",
-      });
+      const serials = { reported: "A4:CF:12:AA:93:B0", expected: "A4:CF:12:AA:93:B1" };
+      renderConnected({ kind: "mismatch", ...serials }, { kind: "wrongUnit", ...serials });
 
       expect(screen.getByText("iot.calibration.connect.wrongUnit")).toBeInTheDocument();
       expect(screen.queryByText("iot.calibration.connect.unitConfirmed")).toBeNull();
@@ -562,13 +566,41 @@ describe("CalibrationConnectStep", () => {
 
     // No run starts in a session opened only to write, so the run's wording would mislead.
     it("refuses another unit in a write's words in a session opened to write", () => {
-      renderConnected(
-        { kind: "mismatch", reported: "A4:CF:12:AA:93:B0", expected: "A4:CF:12:AA:93:B1" },
-        true,
-      );
+      const serials = { reported: "A4:CF:12:AA:93:B0", expected: "A4:CF:12:AA:93:B1" };
+      renderConnected({ kind: "mismatch", ...serials }, { kind: "wrongUnit", ...serials }, true);
 
       expect(screen.getByText("iot.calibration.write.wrongUnit")).toBeInTheDocument();
       expect(screen.queryByText("iot.calibration.connect.wrongUnit")).toBeNull();
+    });
+
+    it("refuses a bench reference by name, with the way to its mark for who may remove it", () => {
+      const marked = {
+        kind: "benchReference",
+        deviceId: "11111111-1111-4111-8111-111111111111",
+        deviceSerial: "A4:CF:12:AA:93:B0",
+      } as const;
+      renderConnected({ kind: "reported", serial: "a4cf12aa93b0" }, { ...marked, mayUnmark: true });
+
+      expect(
+        screen.getByText("errors.reason.BENCH_REFERENCE:A4:CF:12:AA:93:B0"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "iot.devices.flashUnit.openDevice" }),
+      ).toHaveAttribute("href", `/en-US/platform/devices/${marked.deviceId}`);
+    });
+
+    it("offers someone who may not edit a bench reference no way to its mark", () => {
+      renderConnected(
+        { kind: "reported", serial: "a4cf12aa93b0" },
+        {
+          kind: "benchReference",
+          deviceId: "11111111-1111-4111-8111-111111111111",
+          deviceSerial: "A4:CF:12:AA:93:B0",
+          mayUnmark: false,
+        },
+      );
+
+      expect(screen.queryByRole("link")).toBeNull();
     });
 
     // Registered before the platform read a MiniPAR's MAC: the unit named itself, and nothing
@@ -581,9 +613,8 @@ describe("CalibrationConnectStep", () => {
       expect(screen.queryByText("iot.calibration.connect.wrongUnit")).toBeNull();
     });
 
-    // A MiniPAR that did not answer the serial read, and an Ambit, whose MAC is not in its
-    // connect handshake, leave nothing to compare, and the row says so rather than letting
-    // silence read as a match.
+    // A MiniPAR or an Ambit that did not answer the serial read leaves nothing to compare, and
+    // the row says so rather than letting silence read as a match.
     it("says when the unit on the port announced no serial", () => {
       renderConnected({ kind: "unnamed" });
 

@@ -22,6 +22,8 @@ import { CalibrationDeclareDialog } from "./calibration-declare-dialog";
 import { CalibrationDeclaredOwner } from "./calibration-declared-owner";
 import { CalibrationPortRow } from "./calibration-port-row";
 import type { PortState } from "./calibration-port-row";
+import { CalibrationUnitRefusal } from "./calibration-unit-refusal";
+import type { UnitRefusal } from "./unit-admission";
 
 export type CalibrationRig = ReturnType<typeof useCalibrationRig>;
 
@@ -30,7 +32,8 @@ interface CalibrationConnectStepProps {
   connection: IotDeviceConnection | undefined;
   /** Whether the unit that answered is the device this session is for. */
   unit: UnitIdentity | undefined;
-  /** A session opened only to write starts no run, so a wrong unit is refused in a write's words. */
+  /** Why the unit, or the device it was matched to, may not go on. */
+  refusal: UnitRefusal | null;
   isWriteOnly?: boolean;
   isConnecting: boolean;
   error: string | null;
@@ -58,6 +61,7 @@ export function CalibrationConnectStep({
   family,
   connection,
   unit,
+  refusal,
   isWriteOnly = false,
   isConnecting,
   error,
@@ -71,10 +75,6 @@ export function CalibrationConnectStep({
   const [declaringRole, setDeclaringRole] = useState<RigRole>();
 
   const isConnected = connection !== undefined;
-  const wrongFamilyMessage =
-    connection !== undefined && connection.family !== family
-      ? t("iot.calibration.connect.wrongFamily", { expected: family, actual: connection.family })
-      : null;
   // Each port needs a gesture of its own, so nothing else opens while one request is in flight.
   const isOpeningPort = isConnecting || rig.isConnecting;
   const isPortActionBlocked = isOpeningPort || !support.serial;
@@ -139,36 +139,17 @@ export function CalibrationConnectStep({
     );
   }
 
-  // Coefficients are written to whatever is on the port, so what answered has to be the
-  // device the session is for. A unit whose handshake announced no identifier cannot be
-  // checked, and the row says that rather than implying it passed.
+  // Coefficients are written to whatever is on the port. A unit whose handshake announced no
+  // identifier cannot be checked, and the row says that rather than implying it passed.
   function renderIdentity() {
-    if (unit === undefined) {
-      return null;
-    }
-    if (unit.kind === "mismatch") {
-      const wrongUnitKey = isWriteOnly
-        ? "iot.calibration.write.wrongUnit"
-        : "iot.calibration.connect.wrongUnit";
-      return (
-        <Alert variant="destructive">
-          <AlertDescription>
-            {t(wrongUnitKey, {
-              reported: unit.reported,
-              expected: unit.expected,
-            })}
-          </AlertDescription>
-        </Alert>
-      );
-    }
-    if (unit.kind === "unnamed") {
+    if (unit?.kind === "unnamed") {
       return (
         <Alert>
           <AlertDescription>{t("iot.calibration.connect.unnamedUnit")}</AlertDescription>
         </Alert>
       );
     }
-    if (unit.kind === "uncomparable") {
+    if (unit?.kind === "uncomparable") {
       return (
         <Alert>
           <AlertDescription>
@@ -219,12 +200,11 @@ export function CalibrationConnectStep({
                 )
           }
         >
-          {wrongFamilyMessage !== null && (
-            <Alert variant="destructive">
-              <AlertDescription>{wrongFamilyMessage}</AlertDescription>
-            </Alert>
+          {refusal === null ? (
+            renderIdentity()
+          ) : (
+            <CalibrationUnitRefusal refusal={refusal} isWrite={isWriteOnly} />
           )}
-          {isConnected && wrongFamilyMessage === null && renderIdentity()}
           {!isConnected && unsupportedReason !== null && (
             <Alert>
               <AlertDescription>{unsupportedReason}</AlertDescription>
