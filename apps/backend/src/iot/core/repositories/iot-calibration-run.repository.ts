@@ -334,6 +334,8 @@ export class IotCalibrationRunRepository {
   ): Promise<Result<DeviceCalibrationDto>> {
     return tryCatch(async () => {
       return this.database.transaction(async (tx) => {
+        await this.lockDevice(tx, deviceId);
+
         // The status was checked before this transaction opened. Re-asserting it here is
         // what stops a concurrent reject from leaving the run rejected with an active
         // calibration still standing behind it.
@@ -345,15 +347,6 @@ export class IotCalibrationRunRepository {
         if (claimed.length === 0) {
           throw AppError.conflict("This run was already reviewed");
         }
-
-        // Held until commit, so a write report sees this approval whole or not at all, and two
-        // approvals on the device each read the other's row below.
-        await tx
-          .select({ id: deviceCalibrations.id })
-          .from(deviceCalibrations)
-          .where(eq(deviceCalibrations.deviceId, deviceId))
-          .orderBy(desc(deviceCalibrations.validFrom))
-          .for("update");
 
         const [inserted] = await tx
           .insert(deviceCalibrations)
@@ -456,15 +449,20 @@ export class IotCalibrationRunRepository {
       report;
     return tryCatch(async () => {
       return this.database.transaction(async (tx) => {
-        // Locked so two reports arriving together cannot both complete the write, and an
-        // approval that replaced its blocks since the caller read it is seen below.
-        const [locked] = await tx
+        const [{ deviceId }] = await tx
+          .select({ deviceId: deviceCalibrations.deviceId })
+          .from(deviceCalibrations)
+          .where(eq(deviceCalibrations.id, calibrationId));
+        await this.lockDevice(tx, deviceId);
+
+        // Read behind the lock, so an approval that replaced its blocks since the caller read
+        // it is seen, and two reports arriving together cannot both complete the write.
+        const [stored] = await tx
           .select()
           .from(deviceCalibrations)
-          .where(eq(deviceCalibrations.id, calibrationId))
-          .for("update");
-        const approvals = this.approvalsOf(await this.calibrationRowsByDevice(tx, locked.deviceId));
-        const current = this.parseCalibration(locked, [], approvals);
+          .where(eq(deviceCalibrations.id, calibrationId));
+        const approvals = this.approvalsOf(await this.calibrationRowsByDevice(tx, deviceId));
+        const current = this.parseCalibration(stored, [], approvals);
         if (current.supersededAt !== null) {
           throw AppError.reason(
             "A later approval on this device superseded this calibration",
@@ -499,7 +497,7 @@ export class IotCalibrationRunRepository {
           .set({
             writeResults: { ...current.writeResults, ...Object.fromEntries(resultsInForce) },
             verification: verification ?? null,
-            ...this.completedWrite(this.parseCalibration(locked, writes, approvals)),
+            ...this.completedWrite(this.parseCalibration(stored, writes, approvals)),
           })
           .where(eq(deviceCalibrations.id, calibrationId))
           .returning();
@@ -559,6 +557,19 @@ export class IotCalibrationRunRepository {
       preInfo: this.asRecordOrNull(run.preInfo),
       postInfo: this.asRecordOrNull(run.postInfo),
     };
+  }
+
+  /**
+   * One lock for one device's record, held until commit: of two approvals the second reads what
+   * the first left, and a write report sees an approval whole or not at all. It is not the lock
+   * a foreign key waits for, so a run of the device can still be recorded meanwhile.
+   */
+  private async lockDevice(tx: DbOrTx, deviceId: string): Promise<void> {
+    await tx
+      .select({ id: iotDevices.id })
+      .from(iotDevices)
+      .where(eq(iotDevices.id, deviceId))
+      .for("no key update");
   }
 
   /** One query for the logs of every row, so a device's history costs two reads, not one per row. */

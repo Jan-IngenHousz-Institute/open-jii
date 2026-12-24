@@ -4,7 +4,14 @@ import { StatusCodes } from "http-status-codes";
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import { blocksInForce } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { CalibrationWriteResults } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { deviceCalibrationWrites, deviceCalibrations, eq, sql } from "@repo/database";
+import {
+  createSecondaryDatabase,
+  deviceCalibrationWrites,
+  deviceCalibrations,
+  eq,
+  sql,
+} from "@repo/database";
+import type { DatabaseInstance } from "@repo/database";
 
 import { assertFailure, assertSuccess } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
@@ -28,6 +35,21 @@ const BLOCKS = {
 
 /** What approval actually stores: computed blocks without their status. */
 const APPLIED = { par: { coefficients: { spec: 1.19 }, quality: { passed: true } } };
+
+/** The backend that waits for a lock `holderPid` holds, once one does. */
+async function waitUntilBlockedBehind(observer: DatabaseInstance, holderPid: number) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    const blocked = await observer.execute<{ pid: number }>(
+      sql`SELECT pid FROM pg_stat_activity WHERE ${holderPid} = ANY(pg_blocking_pids(pid))`,
+    );
+    if (blocked.length > 0) {
+      return blocked[0].pid;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`Nothing ever waited on backend ${holderPid}'s locks`);
+}
 
 describe("IotCalibrationRunRepository", () => {
   const testApp = TestHarness.App;
@@ -530,6 +552,91 @@ describe("IotCalibrationRunRepository", () => {
       await approveBlocks(EARLIER);
 
       expect((await readBack(earlier.id)).supersededAt).toBeNull();
+    });
+  });
+
+  /**
+   * A lock on the table stops an approval at its insert, so it stays in flight for as long as a
+   * spec needs, holding whatever it took before that.
+   */
+  describe("two decisions on one device at once", () => {
+    let blocker: ReturnType<typeof createSecondaryDatabase>;
+    let observer: ReturnType<typeof createSecondaryDatabase>;
+    let holding: Promise<void>;
+    let letInsert: () => void;
+
+    beforeEach(() => {
+      blocker = createSecondaryDatabase();
+      observer = createSecondaryDatabase();
+    });
+
+    afterEach(async () => {
+      letInsert();
+      await holding;
+      await blocker.close();
+      await observer.close();
+    });
+
+    /** Takes the table lock until `letInsert`, and answers with the backend that holds it. */
+    const holdInserts = () =>
+      new Promise<number>((resolve) => {
+        const released = new Promise<void>((release) => {
+          letInsert = () => release();
+        });
+        holding = blocker.database.transaction(async (tx) => {
+          await tx.execute(sql`LOCK TABLE ${deviceCalibrations} IN SHARE MODE`);
+          const [{ pid }] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
+          resolve(pid);
+          await released;
+        });
+      });
+
+    it("makes one of a device's first two approvals wait for the other", async () => {
+      const run = await createComputedRun();
+      const otherRun = await createComputedRun();
+      const holderPid = await holdInserts();
+
+      const approving = repository.approve(run.id, deviceId, APPLIED, userId);
+      const approvingPid = await waitUntilBlockedBehind(observer.database, holderPid);
+      const waiting = repository.approve(otherRun.id, deviceId, APPLIED, userId);
+      await waitUntilBlockedBehind(observer.database, approvingPid);
+      letInsert();
+
+      const [first, second] = await Promise.all([approving, waiting]);
+      assertSuccess(first);
+      assertSuccess(second);
+      const history = await repository.listCalibrationsByDevice(deviceId);
+      assertSuccess(history);
+      expect(history.value.map(({ id, supersededAt }) => ({ id, supersededAt }))).toEqual([
+        { id: second.value.id, supersededAt: null },
+        { id: first.value.id, supersededAt: second.value.validFrom },
+      ]);
+    });
+
+    it("makes a write report wait for an approval, and refuses it for what that replaced", async () => {
+      const applied = await repository.approve(
+        (await createComputedRun()).id,
+        deviceId,
+        APPLIED,
+        userId,
+      );
+      assertSuccess(applied);
+      const laterRun = await createComputedRun();
+      const holderPid = await holdInserts();
+
+      const approving = repository.approve(laterRun.id, deviceId, APPLIED, userId);
+      const approvingPid = await waitUntilBlockedBehind(observer.database, holderPid);
+      const reporting = repository.markWritten(
+        applied.value.id,
+        report({ par: { verified: true } }),
+      );
+      await waitUntilBlockedBehind(observer.database, approvingPid);
+      letInsert();
+
+      const [later, reported] = await Promise.all([approving, reporting]);
+      assertSuccess(later);
+      assertFailure(reported);
+      expect(reported.error.code).toBe("CALIBRATION_SUPERSEDED");
     });
   });
 
