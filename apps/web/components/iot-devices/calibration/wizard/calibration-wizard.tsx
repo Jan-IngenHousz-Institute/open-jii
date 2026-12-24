@@ -1189,10 +1189,7 @@ export function CalibrationWizard({
   /** Nothing more can be done for this unit: the session ends, or a sitting takes the next one. */
   function renderUnitOver() {
     return (
-      <CalibrationWizardActions
-        secondary={isSitting && renderMoveOn()}
-        primary={renderClose()}
-      />
+      <CalibrationWizardActions secondary={isSitting && renderMoveOn()} primary={renderClose()} />
     );
   }
 
@@ -2328,7 +2325,7 @@ export function CalibrationWizard({
       {/* The rail is the session, and by Done the session is over: its ports are released,
           so it would show a bench of idle circles beside a summary saying all went well.
           The column stays so the card does not jump width at the last step. */}
-      <div className="lg:sticky lg:top-20 lg:self-start">
+      <div className="min-w-0 lg:sticky lg:top-20 lg:self-start">
         {step !== "done" && (
           <CalibrationSessionRail
             units={units}

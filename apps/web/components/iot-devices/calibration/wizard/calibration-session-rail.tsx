@@ -110,7 +110,9 @@ export function CalibrationSessionRail({
           : status.kind === "idle"
             ? "waiting"
             : "warn";
-    const detail = status.kind === "connected" ? status.model : role.handshake;
+    const declaredName = status.kind === "connected" ? status.declaration?.name : undefined;
+    const identifier = status.kind === "connected" ? status.model : role.handshake;
+    const isIdentifierShown = declaredName === undefined;
 
     return (
       <li key={role.role} className="flex items-start gap-2">
@@ -124,7 +126,14 @@ export function CalibrationSessionRail({
               </span>
             )}
           </p>
-          <p className="text-muted-foreground truncate font-mono text-xs">{detail}</p>
+          <p
+            className={cn(
+              "text-muted-foreground truncate text-xs",
+              isIdentifierShown && "font-mono",
+            )}
+          >
+            {declaredName ?? identifier}
+          </p>
         </div>
       </li>
     );

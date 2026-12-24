@@ -1626,6 +1626,23 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         });
       }
 
+      it("goes by its declared name in the session rail, never by the model the bench gives it", async () => {
+        mountProcedure(DECLARED_DEFINITION);
+        mountDeclarations();
+        attachMiniPar([420, 150, 8.33]);
+        mockOpenSerialPort
+          .mockResolvedValueOnce(declaredPort(LAMP).transport)
+          .mockResolvedValueOnce(referencePort([402.12, 142.92, 6.92]).transport);
+        renderWizard();
+
+        await connectDeclaredBench();
+
+        const rail = screen.getByRole("complementary", { name: "iot.calibration.rail.title" });
+        expect(within(rail).getByText(LAMP.name)).toBeInTheDocument();
+        expect(within(rail).getByText(new MicroPythonParReference().model)).toBeInTheDocument();
+        expect(screen.queryByText(/declared:/)).toBeNull();
+      });
+
       it("sends the lamp's setpoints and safe command to its own port only", async () => {
         mountProcedure(DECLARED_DEFINITION);
         mountDeclarations();
