@@ -8,6 +8,7 @@ import { useCalibrationSessionStore } from "~/features/calibration/stores/use-ca
 import { useSensorWriteStore } from "~/features/calibration/stores/use-sensor-write-store";
 import type { SensorRegistration } from "~/features/connection/domain/sensor-registration";
 import type { Device } from "~/shared/types/device";
+import { queryDefaultOptions } from "~/shared/ui/query-defaults";
 
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type { DeviceIdentity } from "@repo/iot";
@@ -78,8 +79,10 @@ const REGISTERED: SensorRegistration = {
   device: SENSOR,
 };
 
-function renderGate(registration: SensorRegistration = REGISTERED) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderGate(
+  registration: SensorRegistration = REGISTERED,
+  client = new QueryClient({ defaultOptions: queryDefaultOptions }),
+) {
   const wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client }, children);
   return renderHook(() => useCalibrateGate(USB_MINIPAR, IDENTITY, registration), { wrapper });
@@ -205,6 +208,32 @@ describe("useCalibrateGate", () => {
     const { result } = renderGate();
 
     await waitFor(() => expect(result.current).toEqual({ kind: "noEditAccess" }));
+  });
+
+  it("offers Calibrate the next time the sheet opens once Can edit was given meanwhile", async () => {
+    const client = new QueryClient({ defaultOptions: queryDefaultOptions });
+    mocks.detail.mockResolvedValue(detailWith(false));
+    const first = renderGate(REGISTERED, client);
+    await waitFor(() => expect(first.result.current).toEqual({ kind: "noEditAccess" }));
+    first.unmount();
+
+    mocks.detail.mockResolvedValue(detailWith(true));
+    const { result } = renderGate(REGISTERED, client);
+
+    await waitFor(() => expect(result.current).toEqual({ kind: "open", device: SENSOR }));
+  });
+
+  it("stops offering Calibrate once the account was switched off meanwhile", async () => {
+    const client = new QueryClient({ defaultOptions: queryDefaultOptions });
+    mocks.detail.mockResolvedValue(detailWith(true));
+    const first = renderGate(REGISTERED, client);
+    await waitFor(() => expect(first.result.current).toEqual({ kind: "open", device: SENSOR }));
+    first.unmount();
+
+    mocks.probe.mockRejectedValue(switchedOff());
+    const { result } = renderGate(REGISTERED, client);
+
+    await waitFor(() => expect(result.current).toEqual({ kind: "hidden" }));
   });
 
   it("asks nothing offline, and says nothing before calibration has answered once", () => {

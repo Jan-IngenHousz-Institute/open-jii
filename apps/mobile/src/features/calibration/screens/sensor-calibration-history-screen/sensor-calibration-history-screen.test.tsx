@@ -1,7 +1,8 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { queryDefaultOptions } from "~/shared/ui/query-defaults";
 
 import type {
   ActiveDeviceCalibration,
@@ -100,8 +101,8 @@ function inForce(writtenToDeviceAt: string | null): ActiveDeviceCalibration {
   };
 }
 
-function renderScreen() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderScreen(queries: Record<string, unknown> = { retry: false }) {
+  const client = new QueryClient({ defaultOptions: { queries } });
   render(
     <QueryClientProvider client={client}>
       <SensorCalibrationHistoryScreen />
@@ -114,6 +115,10 @@ function renderHistory(runs: CalibrationRun[], active = NEVER_CALIBRATED) {
   mocks.active.mockResolvedValue(active);
   renderScreen();
 }
+
+afterEach(() => {
+  onlineManager.setOnline(true);
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -166,6 +171,18 @@ describe("SensorCalibrationHistoryScreen", () => {
 
     expect(await screen.findByText("history.status.rejected")).toBeTruthy();
     expect(screen.getByText("history.neverCalibrated")).toBeTruthy();
+  });
+
+  it("says there is no connection, never that the sensor was never calibrated", async () => {
+    onlineManager.setOnline(false);
+    for (const read of [mocks.sensor, mocks.active, mocks.runs]) {
+      read.mockRejectedValue(new Error("down"));
+    }
+    renderScreen({ ...queryDefaultOptions.queries, retryDelay: 0 });
+
+    expect(await screen.findByText("history.offline")).toBeTruthy();
+    expect(screen.queryByText("history.noRuns")).toBeNull();
+    expect(screen.queryByText("history.neverCalibrated")).toBeNull();
   });
 
   it("says the history could not be loaded, never that there are no runs", async () => {

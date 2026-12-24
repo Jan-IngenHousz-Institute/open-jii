@@ -127,6 +127,7 @@
     "neverCalibrated": "Deze sensor is nog nooit gekalibreerd.",
     "runs": "Runs",
     "noRuns": "Nog geen runs.",
+    "offline": "Je bent offline. Maak verbinding om de geschiedenis van deze sensor te laden.",
     "loadFailed": "De geschiedenis kon niet worden geladen.",
     "onSensor": "Op de sensor sinds {{date}}",
     "notOnSensor": "Niet naar de sensor geschreven",
@@ -153,6 +154,7 @@
     "writes": "Schrijfacties naar de sensor",
     "noWrites": "Niet naar de sensor geschreven.",
     "writtenAt": "{{date}}, gemeld serienummer {{serial}}",
+    "offline": "Je bent offline. Maak verbinding om deze run te laden.",
     "loadFailed": "Deze run kon niet worden geladen."
   }
 }

@@ -1,7 +1,8 @@
-import { QueryClient, QueryClientProvider, skipToken } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, onlineManager, skipToken } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react-native";
 import React from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { queryDefaultOptions } from "~/shared/ui/query-defaults";
 
 import type {
   CalibrationRunDetail,
@@ -109,8 +110,8 @@ const WRITTEN: DeviceCalibration = {
   updatedAt: "2026-12-02T12:00:00.000Z",
 };
 
-function renderScreen() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderScreen(queries: Record<string, unknown> = { retry: false }) {
+  const client = new QueryClient({ defaultOptions: { queries } });
   render(
     <QueryClientProvider client={client}>
       <CalibrationReportScreen />
@@ -123,6 +124,10 @@ function renderReport(run: CalibrationRunDetail, calibrations: DeviceCalibration
   mocks.calibrations.mockResolvedValue(calibrations);
   renderScreen();
 }
+
+afterEach(() => {
+  onlineManager.setOnline(true);
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -188,6 +193,14 @@ describe("CalibrationReportScreen", () => {
     renderReport({ ...COMPUTED, status: "compute_failed", blocks: null });
 
     expect(await screen.findByText("history.status.compute_failed")).toBeTruthy();
+  });
+
+  it("says there is no connection rather than wait for one behind a spinner", async () => {
+    onlineManager.setOnline(false);
+    mocks.run.mockRejectedValue(new Error("down"));
+    renderScreen({ ...queryDefaultOptions.queries, retryDelay: 0 });
+
+    expect(await screen.findByText("report.offline")).toBeTruthy();
   });
 
   it("says the run could not be loaded", async () => {

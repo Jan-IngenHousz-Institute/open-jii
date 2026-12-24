@@ -1,7 +1,8 @@
-import { QueryClient, QueryClientProvider, skipToken } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, onlineManager, skipToken } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import React from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { queryDefaultOptions } from "~/shared/ui/query-defaults";
 
 import { useCalibrationReport } from "./use-calibration-report";
 
@@ -35,12 +36,21 @@ const RUN = { id: "run-2", deviceId: "sensor-1", definitionId: "definition-1" };
 const EARLIER = { id: "calibration-1", runId: "run-1" };
 const OWN = { id: "calibration-2", runId: RUN.id };
 
-function renderReport() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function clientOf(overrides: Record<string, unknown> = { retry: false }) {
+  return new QueryClient({
+    defaultOptions: { queries: { ...queryDefaultOptions.queries, ...overrides } },
+  });
+}
+
+function renderReport(client = clientOf()) {
   const wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client }, children);
   return renderHook(() => useCalibrationReport(RUN.id), { wrapper });
 }
+
+afterEach(() => {
+  onlineManager.setOnline(true);
+});
 
 beforeEach(() => {
   mocks.run.mockReset().mockResolvedValue(RUN);
@@ -58,6 +68,36 @@ describe("useCalibrationReport", () => {
     expect(result.current).toMatchObject({ run: RUN, calibration: OWN, isError: false });
     expect(mocks.calibrations).toHaveBeenCalledWith({ deviceId: RUN.deviceId });
     expect(mocks.definition).toHaveBeenCalledWith({ definitionId: RUN.definitionId });
+  });
+
+  it("asks again each time the report opens, and keeps what it held when that fails", async () => {
+    const client = clientOf();
+    const first = renderReport(client);
+    await waitFor(() => expect(first.result.current.isLoading).toBe(false));
+    first.unmount();
+
+    const written = { ...OWN, writes: [{ id: "write-1" }] };
+    mocks.calibrations.mockResolvedValue([EARLIER, written]);
+    const second = renderReport(client);
+    await waitFor(() => expect(second.result.current.calibration).toEqual(written));
+    second.unmount();
+
+    mocks.run.mockRejectedValue(new Error("down"));
+    mocks.calibrations.mockRejectedValue(new Error("down"));
+    const { result } = renderReport(client);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    expect(result.current).toMatchObject({ run: RUN, calibration: written, isError: false });
+  });
+
+  it("is offline when the run was never read and there is no connection", async () => {
+    onlineManager.setOnline(false);
+    mocks.run.mockRejectedValue(new Error("down"));
+    const { result } = renderReport(clientOf({ retryDelay: 0 }));
+
+    await waitFor(() => expect(result.current.isOffline).toBe(true));
+
+    expect(result.current).toMatchObject({ isLoading: true, isError: false });
   });
 
   it("has no calibration for a run nobody approved", async () => {

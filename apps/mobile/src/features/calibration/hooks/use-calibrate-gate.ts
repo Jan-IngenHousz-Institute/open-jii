@@ -19,9 +19,9 @@ import type { DeviceIdentity } from "@repo/iot";
 
 /** On once a calibration route answered, off once it refused the account, unknown before either. */
 function calibrationSwitch(hasAnswered: boolean, error: Error | null): boolean | undefined {
-  if (hasAnswered) return true;
+  // A refusal is newer than the answer it leaves cached.
   if (error !== null && calibrationRefusal(error).kind === "forbidden") return false;
-  return undefined;
+  return hasAnswered ? true : undefined;
 }
 
 /** Whether a connected sensor's row offers Calibrate, and what it says instead when it cannot. */
@@ -43,6 +43,7 @@ export function useCalibrateGate(
       enabled: isOnline,
       retry: false,
       meta: { suppressToast: true },
+      refetchOnMount: true,
     }),
   );
   const isCalibrationOn = calibrationSwitch(probe.data !== undefined, probe.error);
@@ -53,6 +54,7 @@ export function useCalibrateGate(
       enabled: isOnline,
       retry: false,
       meta: { suppressToast: true },
+      refetchOnMount: true,
     }),
   );
 

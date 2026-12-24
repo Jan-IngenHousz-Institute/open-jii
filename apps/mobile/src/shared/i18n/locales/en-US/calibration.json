@@ -127,6 +127,7 @@
     "neverCalibrated": "This sensor has never been calibrated.",
     "runs": "Runs",
     "noRuns": "No runs yet.",
+    "offline": "You're offline. Connect to load this sensor's history.",
     "loadFailed": "The history could not be loaded.",
     "onSensor": "On the sensor since {{date}}",
     "notOnSensor": "Not written to the sensor",
@@ -153,6 +154,7 @@
     "writes": "Writes to the sensor",
     "noWrites": "Not written to the sensor.",
     "writtenAt": "{{date}}, reported serial {{serial}}",
+    "offline": "You're offline. Connect to load this run.",
     "loadFailed": "This run could not be loaded."
   }
 }

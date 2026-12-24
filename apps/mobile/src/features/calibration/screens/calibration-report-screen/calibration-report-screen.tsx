@@ -22,16 +22,19 @@ export function CalibrationReportScreen() {
   const navigation = useNavigation();
   const themeColors = useThemeColors();
   const { t } = useTranslation("calibration");
-  const { run, calibration, definitionName, isLoading, isError } = useCalibrationReport(runId);
+  const { run, calibration, definitionName, isLoading, isError, isOffline } =
+    useCalibrationReport(runId);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: t("report.title") });
   }, [navigation, t]);
 
-  if (isError) {
+  if (isError || isOffline) {
     return (
       <View className="flex-1 items-center px-6 py-16">
-        <Text className="text-error text-center">{t("report.loadFailed")}</Text>
+        <Text className="text-error text-center">
+          {t(isOffline ? "report.offline" : "report.loadFailed")}
+        </Text>
       </View>
     );
   }
