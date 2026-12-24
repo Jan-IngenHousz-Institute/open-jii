@@ -378,11 +378,12 @@ export function CalibrationWizard({
     isPreparing && admission.kind === "refused" && admission.refusal.kind !== "wrongFamily"
       ? admission.refusal
       : null;
-  // A write-only session creates no run, so there is no state before it to record. The read
-  // restarts the unit, so it waits until the unit is known to be one that may be measured.
+  const isRunComputed = run?.status === "computed";
+  // Only a run still to come records the state before it, which a write-only session has none of.
+  // The read restarts the unit, so it waits until the unit is known to be one that may be measured.
   const storedConfiguration = useAmbitStoredConfiguration(
     capture.connection?.driver,
-    !isWriteOnly && admission.kind === "admitted",
+    !isWriteOnly && !isRunComputed && admission.kind === "admitted",
   );
   const sittingFlash = useSittingFlash(family, { enabled: isPreparing });
   /** The port said nothing that names it, so the operator does. */
@@ -557,7 +558,6 @@ export function CalibrationWizard({
   // The step the interpreter is on, which is also where the rail marks its place.
   const runningStep = capture.events.findLast((event) => event.kind === "step");
   const activeStep = capture.isRunning && runningStep?.kind === "step" ? runningStep.index : null;
-  const isRunComputed = run?.status === "computed";
   // Nothing was sent, so the whole procedure is what another pass repeats.
   const canRetryCapture =
     capture.failure !== null &&

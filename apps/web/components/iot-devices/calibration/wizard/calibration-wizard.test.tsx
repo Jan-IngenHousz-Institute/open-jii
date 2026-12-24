@@ -3357,6 +3357,34 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       ]);
     });
 
+    it("does not restart a unit plugged in again for its write, whose run is on record", async () => {
+      await attachAmbit();
+      const { reportSpy } = mountAmbitSession();
+      const onClose = vi.fn();
+      const wizard = () => (
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="ambit"
+          serialNumber="f5e4d3c2b1a0"
+          presetDefinitionId={DEFINITION_ID}
+          onClose={onClose}
+        />
+      );
+      const view = render(wizard());
+      await captureAndApprove();
+      mountConnections();
+      view.rerender(wizard());
+      await screen.findByRole("button", { name: "iot.calibration.write.reconnect" });
+
+      const again = await attachAmbit();
+      view.rerender(wizard());
+      await writeToDevice();
+      await waitFor(() => expect(reportSpy.called).toBe(true), { timeout: 5_000 });
+
+      // The write's own readback is the one restart.
+      expect(consoleTraffic(again.sent)).toEqual(["set_spec, 1.1893", "reboot", "get_spec_cal"]);
+    });
+
     // A second restart would keep the write step spinning for another 20 seconds, for a unit
     // that has already failed to come back once.
     it("leaves the state after the write out when the readback restart never comes back", async () => {
