@@ -11,7 +11,7 @@ import {
 import { RequestBody } from "./request-body.ts";
 import type { Throttle } from "./throttle.ts";
 
-/** The six job calls of the AWS IoT control plane, in the SDK's own wire format. */
+/** The job calls of the AWS IoT control plane that a rollout makes, in the SDK's own wire format. */
 export class JobsApi {
   constructor(
     private readonly jobs: JobRegistry,
@@ -56,6 +56,9 @@ export class JobsApi {
     }
     if (collection === "jobs" && child === "things") {
       return this.listExecutions(name, query);
+    }
+    if (collection === "jobs" && child === "job-document") {
+      return { document: this.jobs.get(name).request.document };
     }
     if (collection === "things" && child === "jobs" && action === "cancel") {
       return this.cancelExecution(jobId, name, input());

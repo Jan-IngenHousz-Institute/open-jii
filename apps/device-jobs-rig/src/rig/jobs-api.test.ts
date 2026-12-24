@@ -1,6 +1,8 @@
 import {
+  DescribeJobCommand,
   InvalidRequestException,
   InvalidStateTransitionException,
+  IoTClient,
   LimitExceededException,
   ResourceAlreadyExistsException,
   ResourceNotFoundException,
@@ -60,6 +62,29 @@ describe("the job calls of the AWS SDK against the rig", () => {
     );
     expect(execution).toMatchObject({ status: "QUEUED", executionNumber: 1 });
     expect(execution?.queuedAt).toBeInstanceOf(Date);
+  });
+
+  it("gives the document back as it was stored, with its placeholder", async () => {
+    const document = await bench.publish(Buffer.from("image"), "v1.3.0");
+    await bench.createJob("stored-document", ["unit-1"], document);
+
+    expect(await bench.getDocument("stored-document")).toBe(JSON.stringify(document));
+    expect(document.url).toContain("${aws:iot:s3-presigned-url:");
+
+    await expect(bench.getDocument("unknown")).rejects.toBeInstanceOf(ResourceNotFoundException);
+  });
+
+  it("takes localhost as its address", async () => {
+    await bench.createJob("localhost", ["unit-1"]);
+    const iot = new IoTClient({
+      endpoint: bench.rig.httpUrl.replace("127.0.0.1", "localhost"),
+      region: "eu-central-1",
+      credentials: { accessKeyId: "test", secretAccessKey: "test" },
+    });
+
+    const { job } = await iot.send(new DescribeJobCommand({ jobId: "localhost" }));
+    iot.destroy();
+    expect(job?.jobId).toBe("localhost");
   });
 
   it("answers a job id used twice with a 409 that names the job", async () => {
@@ -189,6 +214,10 @@ describe("the job calls of the AWS SDK against the rig", () => {
       status: "CANCELED",
       forceCanceled: true,
     });
+
+    await expect(bench.cancelExecution("started", "unit-1")).rejects.toBeInstanceOf(
+      InvalidStateTransitionException,
+    );
   });
 
   it("throttles every job call until the SDK gives up, and answers again afterwards", async () => {

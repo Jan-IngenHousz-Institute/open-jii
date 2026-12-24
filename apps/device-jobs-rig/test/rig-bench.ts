@@ -4,6 +4,7 @@ import {
   CreateJobCommand,
   DescribeJobCommand,
   DescribeJobExecutionCommand,
+  GetJobDocumentCommand,
   IoTClient,
   ListJobExecutionsForJobCommand,
 } from "@aws-sdk/client-iot";
@@ -115,6 +116,11 @@ export class RigBench {
   async describeJob(jobId: string) {
     const { job } = await this.iot.send(new DescribeJobCommand({ jobId }));
     return job;
+  }
+
+  async getDocument(jobId: string) {
+    const { document } = await this.iot.send(new GetJobDocumentCommand({ jobId }));
+    return document;
   }
 
   async describeExecution(jobId: string, thingName: string) {

@@ -5,13 +5,15 @@ import type { StoredObject } from "./object-store.ts";
 import { RequestBody } from "./request-body.ts";
 
 const CHECKSUM_HEADER = "x-amz-checksum-";
+const BUCKET_HOST = /^(.+)\.localhost(?::\d+)?$/;
 
-/** S3's PutObject and HeadObject, with the bucket in the path. */
+/** S3's PutObject and HeadObject. The client names the bucket in the path or in the host. */
 export class ObjectsApi {
   constructor(private readonly objects: ObjectStore) {}
 
   async handle(request: IncomingMessage, url: URL, response: ServerResponse): Promise<void> {
-    const path = decodeURIComponent(url.pathname.slice(1));
+    const [, bucket] = BUCKET_HOST.exec(request.headers.host ?? "") ?? [];
+    const path = decodeURIComponent(bucket ? bucket + url.pathname : url.pathname.slice(1));
 
     if (request.method === "PUT") {
       return this.put(request, path, response);

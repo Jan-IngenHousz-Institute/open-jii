@@ -1,4 +1,4 @@
-import { HeadObjectCommand, NotFound, PutObjectCommand } from "@aws-sdk/client-s3";
+import { HeadObjectCommand, NotFound, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -35,6 +35,24 @@ describe("the object calls of the AWS SDK against the rig", () => {
     );
     expect(head).toMatchObject({ ContentLength: image.length, ChecksumSHA256: sha256 });
   });
+
+  it.each([true, false])(
+    "takes localhost as its address, path style %s",
+    async (forcePathStyle) => {
+      const key = `localhost/${forcePathStyle}.bin`;
+      const s3 = new S3Client({
+        endpoint: bench.rig.httpUrl.replace("127.0.0.1", "localhost"),
+        region: "eu-central-1",
+        credentials: { accessKeyId: "test", secretAccessKey: "test" },
+        forcePathStyle,
+      });
+      await s3.send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: image }));
+      s3.destroy();
+
+      const head = await bench.s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: key }));
+      expect(head.ContentLength).toBe(image.length);
+    },
+  );
 
   it("keeps an image the SDK uploads from a stream", async () => {
     await put("stream", {
