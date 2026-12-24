@@ -5,12 +5,12 @@ import type { UnitNetworkCheck } from "./bench-flash";
 import type { SerialAccess } from "./web-serial-access";
 
 /**
- * Whether the restarted unit joined one of the networks its settings hold. A unit that did not
+ * Whether the restarted unit joined the network its settings hold. A unit that did not
  * say, or whose link was lost, was not checked.
  */
 export type AmbyteWifiOutcome =
-  | { outcome: "joined"; networks: readonly string[] }
-  | { outcome: "notJoined"; networks: readonly string[]; seconds: number }
+  | { outcome: "joined"; network: string }
+  | { outcome: "notJoined"; network: string; seconds: number }
   | { outcome: "notChecked"; unitMessage?: string };
 
 export type AskAmbyteWifi = () => Promise<AmbyteWifiReading | null>;
@@ -32,7 +32,7 @@ const ASK_AGAIN_MS = 2000;
 /** Asks a restarted Ambyte whether it joined its Wi-Fi, until it did or the wait is over. */
 export class AmbyteWifiCheck implements UnitNetworkCheck {
   constructor(
-    private readonly networks: readonly string[],
+    private readonly network: string,
     private readonly wifi: AmbyteWifi,
     private readonly clock: Pick<SerialAccess, "now" | "pause">,
   ) {}
@@ -45,8 +45,8 @@ export class AmbyteWifiCheck implements UnitNetworkCheck {
       }
 
       return last.connected
-        ? { outcome: "joined", networks: this.networks }
-        : { outcome: "notJoined", networks: this.networks, seconds: JOIN_WAIT_SECONDS };
+        ? { outcome: "joined", network: this.network }
+        : { outcome: "notJoined", network: this.network, seconds: JOIN_WAIT_SECONDS };
     } catch (error) {
       // The write is recorded by now, so whatever ends the questions leaves only them open.
       const unitMessage = error instanceof AmbyteRefusal ? error.unitMessage?.trim() : undefined;

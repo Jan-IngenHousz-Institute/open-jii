@@ -249,7 +249,6 @@ function mountBench({
     body: (call: SpyCall) => ({
       thingName: `ambyte_${String(call.params.deviceId).slice(0, 8)}`,
       endpoint: "example-ats.iot.eu-central-1.amazonaws.com",
-      networkCount: 1,
       offset: 0x9000,
       image: btoa("NVS"),
       credentialsWriteId: crypto.randomUUID(),
@@ -489,7 +488,7 @@ describe("GroupBenchCredentials", () => {
     expect(issuedFor(issue)).toEqual([holds.deviceId, fresh.deviceId]);
     expect(issue.body).toEqual({
       experimentId: EXPERIMENT.id,
-      networks: [{ ssid: "JII-Field", password: WIFI_PASSWORD }],
+      network: { ssid: "JII-Field", password: WIFI_PASSWORD },
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       firmwareVersion: "1.4.0",
     });
@@ -553,7 +552,7 @@ describe("GroupBenchCredentials", () => {
               scriptVersion: null,
             },
             clock: { outcome: "refused", unitMessage },
-            wifi: { outcome: "notJoined", networks: ["JII-Field"], seconds: 60 },
+            wifi: { outcome: "notJoined", network: "JII-Field", seconds: 60 },
           },
         },
         unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: fakePort() }),

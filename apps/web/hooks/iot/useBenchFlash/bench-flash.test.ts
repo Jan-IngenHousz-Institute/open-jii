@@ -512,7 +512,7 @@ describe("BenchFlash for an Ambyte", () => {
   });
 
   it("asks about the network once every row succeeded, and a network not joined fails nothing", async () => {
-    const wifi: AmbyteWifiOutcome = { outcome: "notJoined", networks: ["JII-Field"], seconds: 60 };
+    const wifi: AmbyteWifiOutcome = { outcome: "notJoined", network: "JII-Field", seconds: 60 };
 
     const { result, rows, stages } = await flashAmbyte({ check: passingCheck, wifi });
 
@@ -530,7 +530,7 @@ describe("BenchFlash for an Ambyte", () => {
   it("asks nothing about the network of a unit whose check failed", async () => {
     const { result, rows, stages } = await flashAmbyte({
       check: failingCheck,
-      wifi: { outcome: "joined", networks: ["JII-Field"] },
+      wifi: { outcome: "joined", network: "JII-Field" },
     });
 
     expect(result).toEqual({ outcome: "failed", failure: OTHER_THING });

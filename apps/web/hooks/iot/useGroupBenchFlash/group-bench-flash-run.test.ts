@@ -546,8 +546,7 @@ function settingsFor(deviceId: string): SettingsWrite {
     held: {
       thingName: `ambyte_${deviceId}`,
       issuedWriteId: `write-${deviceId}`,
-      networkCount: 1,
-      networkNames: ["JII-Field"],
+      networkName: "JII-Field",
       image: { name: "settings", offset: 0x9000, data: new Uint8Array([1, 2, 3]) },
     },
     record: { start: () => Promise.resolve(), finish: () => Promise.resolve() },

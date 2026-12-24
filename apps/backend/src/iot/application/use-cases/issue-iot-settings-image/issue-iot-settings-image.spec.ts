@@ -27,7 +27,6 @@ const CERT = {
   privateKey: "-----BEGIN RSA PRIVATE KEY-----\nS0VZ\n-----END RSA PRIVATE KEY-----\n",
 };
 const BENCH = { ssid: "JII-Bench", password: "bench-passphrase" };
-const GREENHOUSE = { ssid: "Greenhouse", password: "greenhouse-passphrase" };
 const FLASH_TIME = 1766400000;
 
 describe("IssueIotSettingsImageUseCase", () => {
@@ -102,7 +101,7 @@ describe("IssueIotSettingsImageUseCase", () => {
 
   const body = (experimentId: string, timezone = "Europe/Amsterdam") => ({
     experimentId,
-    networks: [BENCH, GREENHOUSE],
+    network: BENCH,
     timezone,
     firmwareVersion: "1.10.1",
   });
@@ -135,7 +134,6 @@ describe("IssueIotSettingsImageUseCase", () => {
     expect(result.value).toMatchObject({
       thingName: device.thingName,
       endpoint: ENDPOINT,
-      networkCount: 1,
       offset: 0x9000,
     });
     const expected = new AmbyteSettingsImage().build({
@@ -152,7 +150,6 @@ describe("IssueIotSettingsImageUseCase", () => {
     });
     const image = Buffer.from(result.value.image, "base64");
     expect(Buffer.compare(image, expected)).toBe(0);
-    expect(image.includes(GREENHOUSE.ssid)).toBe(false);
 
     expect(await certificateOf(device.id)).toBe(CERT.certificateId);
     const bound = await bindings.listExperimentsByDevice(device.id);
@@ -160,7 +157,7 @@ describe("IssueIotSettingsImageUseCase", () => {
     expect(bound.value?.map((binding) => binding.id)).toEqual([experiment.id]);
   });
 
-  it("starts a pending credentials write that keeps neither the key nor the networks", async () => {
+  it("starts a pending credentials write that keeps neither the key nor the network", async () => {
     const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
     const device = await createCertifiedAmbyte();
 

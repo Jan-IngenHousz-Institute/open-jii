@@ -83,8 +83,7 @@ async function run(release: CheckedRelease | KeptRelease) {
       held: {
         thingName: "ambyte_94A9901C2B3D",
         issuedWriteId: "write-1",
-        networkCount: 1,
-        networkNames: ["JII-Field"],
+        networkName: "JII-Field",
         image: { name: "settings", offset: 0x9000, data: new Uint8Array([1, 2, 3]) },
       },
       record: { start, finish },

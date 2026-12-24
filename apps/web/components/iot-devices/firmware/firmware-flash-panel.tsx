@@ -181,7 +181,7 @@ export function FirmwareFlashPanel({
     const firmwareVersion = target.mode === "release" ? target.release.version : target.running;
     const held = await settingsImage.issue({
       experimentId: values.experimentId,
-      networks: values.networks,
+      network: values.network,
       timezone: values.timezone,
       firmwareVersion: bareFirmwareVersion(firmwareVersion),
     });

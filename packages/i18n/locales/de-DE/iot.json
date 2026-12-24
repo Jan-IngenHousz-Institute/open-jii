@@ -635,9 +635,9 @@
               "clockUnknown": "Das Gerät hat nicht gemeldet, ob es seine Uhr gestellt hat.",
               "clockUnreachable": "Das Gerät war zum Stellen der Uhr nicht erreichbar, daher ist unbekannt, ob sie gestellt ist.",
               "wifi": "WLAN",
-              "wifiJoined": "Mit {{networks}} verbunden.",
-              "wifiNotJoined": "Nicht verbunden. Das Gerät hat sich innerhalb von {{seconds}} Sekunden nicht mit {{networks}} verbunden.",
-              "wifiNotJoinedNext": "Die Einstellungen sind auf dem Gerät, und es versucht weiter, sich zu verbinden. Ist {{networks}} in Reichweite dieser Werkbank, prüfen Sie, ob das Passwort stimmt und ob das Netz auf 2,4 GHz läuft, dem einzigen Band, das das Gerät nutzt. Ist das Netz hier nicht in Reichweite, prüfen Sie das Gerät, sobald es im Einsatz ist.",
+              "wifiJoined": "Mit {{network}} verbunden.",
+              "wifiNotJoined": "Nicht verbunden. Das Gerät hat sich innerhalb von {{seconds}} Sekunden nicht mit {{network}} verbunden.",
+              "wifiNotJoinedNext": "Die Einstellungen sind auf dem Gerät, und es versucht weiter, sich zu verbinden. Ist {{network}} in Reichweite dieser Werkbank, prüfen Sie, ob das Passwort stimmt und ob das Netz auf 2,4 GHz läuft, dem einzigen Band, das das Gerät nutzt. Ist das Netz hier nicht in Reichweite, prüfen Sie das Gerät, sobald es im Einsatz ist.",
               "wifiNotChecked": "Nicht geprüft. Das Gerät hat nicht gemeldet, ob es mit seinem Netz verbunden ist.",
               "broker": "Broker",
               "brokerNotChecked": "Nicht geprüft. Das Gerät meldet nicht, ob es den Broker erreicht hat. Prüfen Sie, ob sich das Gerät verbindet, sobald es im Einsatz ist."

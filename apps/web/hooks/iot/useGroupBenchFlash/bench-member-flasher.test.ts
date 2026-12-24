@@ -456,8 +456,7 @@ function issuedSettings(): SettingsWrite & { calls: string[] } {
     held: {
       thingName: "ambyte_bench_1",
       issuedWriteId: "55555555-5555-4555-8555-555555555555",
-      networkCount: 1,
-      networkNames: ["JII-Field"],
+      networkName: "JII-Field",
       image: { name: "settings", offset: 0x9000, data: SETTINGS_IMAGE },
     },
     record: {
@@ -560,7 +559,7 @@ describe("BenchMemberFlasher for an Ambyte", () => {
         firmware: "1.4.0",
         schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
         clock: { outcome: "set", utc: "2026-12-22 20:00:00" },
-        wifi: { outcome: "joined", networks: ["JII-Field"] },
+        wifi: { outcome: "joined", network: "JII-Field" },
       },
     });
     expect(unit.plans).toEqual(["0,8000,9000,f000,20000"]);
@@ -614,7 +613,7 @@ describe("BenchMemberFlasher for an Ambyte", () => {
     expect(wifi.asked.length).toBeGreaterThan(1);
     expect(flashed.end).toMatchObject({
       kind: "succeeded",
-      unit: { wifi: { outcome: "notJoined", networks: ["JII-Field"], seconds: 60 } },
+      unit: { wifi: { outcome: "notJoined", network: "JII-Field", seconds: 60 } },
     });
   });
 

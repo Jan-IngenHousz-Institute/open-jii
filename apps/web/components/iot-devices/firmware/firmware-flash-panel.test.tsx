@@ -542,7 +542,6 @@ function serveSettingsImage() {
     body: {
       thingName: THING_NAME,
       endpoint: "example-ats.iot.eu-central-1.amazonaws.com",
-      networkCount: 1,
       offset: 0x9000,
       image: btoa(IMAGE_TEXT),
       credentialsWriteId: WRITE_ID,
@@ -659,7 +658,7 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     await waitFor(() => expect(finish.called).toBe(true));
     expect(issue.body).toEqual({
       experimentId: EXPERIMENT.id,
-      networks: [{ ssid: "JII-Field", password: PASSWORD }],
+      network: { ssid: "JII-Field", password: PASSWORD },
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       firmwareVersion: "2.3.0",
     });
@@ -998,9 +997,9 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
         wifi,
       },
     });
-    const networks = ["JII-Field"];
+    const network = "JII-Field";
 
-    withState(report({ outcome: "joined", networks }));
+    withState(report({ outcome: "joined", network }));
     const { container, unmount } = renderAmbyte();
 
     expect(
@@ -1013,7 +1012,7 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     expect(textReplayKeeps(container)).not.toContain("JII-Field");
     unmount();
 
-    withState(report({ outcome: "notJoined", networks, seconds: 60 }));
+    withState(report({ outcome: "notJoined", network, seconds: 60 }));
     const notJoined = renderAmbyte();
 
     expect(screen.getByText("iot.devices.firmware.flash.ambyte.done:2.3.0")).toBeInTheDocument();

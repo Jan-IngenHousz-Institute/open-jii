@@ -137,10 +137,10 @@ export function GroupBenchCredentials({
   const rotateCount = runMembers.filter(willRotate).length;
 
   async function run() {
-    const { experimentId: picked, networks, timezone } = form.getValues();
+    const { experimentId: picked, network, timezone } = form.getValues();
     const issuer = new BenchSettingsIssuer({
       experimentId: picked,
-      networks,
+      network,
       timezone: timezone.trim(),
     });
 

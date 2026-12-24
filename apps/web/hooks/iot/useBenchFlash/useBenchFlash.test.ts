@@ -33,8 +33,7 @@ const SERIAL = "94A9901C2B3D";
 const HELD = {
   thingName: "ambyte_bench_1",
   issuedWriteId: "55555555-5555-4555-8555-555555555555",
-  networkCount: 1,
-  networkNames: ["JII-Field"],
+  networkName: "JII-Field",
   image: { name: "settings", offset: 0x9000, data: new Uint8Array([0x4e, 0x56, 0x53]) },
 };
 
@@ -520,7 +519,7 @@ describe("useBenchFlash", () => {
         firmware: "2.2.0",
         schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
         clock: { outcome: "set", utc: "2026-12-22 20:00:00" },
-        wifi: { outcome: "joined", networks: ["JII-Field"] },
+        wifi: { outcome: "joined", network: "JII-Field" },
       },
     });
     expect(Array.from(unit.memory.get(0x9000) ?? [])).toEqual([0x4e, 0x56, 0x53]);

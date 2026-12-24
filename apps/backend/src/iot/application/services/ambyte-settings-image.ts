@@ -77,9 +77,6 @@ const WRITABLE_NAME = /^[\x20\x21\x23-\x5b\x5d-\x7e]+$/;
 export class AmbyteSettingsImage {
   readonly offset = SETTINGS_PARTITION_OFFSET;
 
-  /** The firmware reads one network, so the image holds the first one it is given. */
-  readonly networkCapacity = 1;
-
   readonly maxNameLength = MAX_NAME_LENGTH;
 
   holdsTimezone(timezone: string): boolean {

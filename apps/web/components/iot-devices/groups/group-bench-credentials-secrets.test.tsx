@@ -250,7 +250,6 @@ function mountBench(ambytes: ReturnType<typeof benchAmbyte>[]) {
       return {
         thingName,
         endpoint: "example-ats.iot.eu-central-1.amazonaws.com",
-        networkCount: 1,
         offset: 0x9000,
         image: base64(settingsImage(thingName)),
         credentialsWriteId: crypto.randomUUID(),

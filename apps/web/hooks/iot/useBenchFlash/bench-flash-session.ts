@@ -179,11 +179,11 @@ export class BenchFlashSession {
       return {};
     }
 
-    const { thingName, networkNames } = settings.held;
+    const { thingName, networkName } = settings.held;
     const portOf = () => this.restart.answeredOn;
     return {
       check: new AmbyteUnitCheck(thingName, clockOn(portOf)),
-      network: new AmbyteWifiCheck(networkNames, wifiOn(portOf), access),
+      network: new AmbyteWifiCheck(networkName, wifiOn(portOf), access),
     };
   }
 }

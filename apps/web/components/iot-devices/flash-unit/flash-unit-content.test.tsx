@@ -761,7 +761,6 @@ function serveAmbyte(device: IotDevice, app: Uint8Array<ArrayBuffer>) {
     body: {
       thingName: AMBYTE_THING,
       endpoint: "example-ats.iot.eu-central-1.amazonaws.com",
-      networkCount: 1,
       offset: 0x9000,
       image: btoa(String.fromCharCode(...SETTINGS_IMAGE)),
       credentialsWriteId: AMBYTE_WRITE_ID,

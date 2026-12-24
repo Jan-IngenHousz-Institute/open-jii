@@ -635,9 +635,9 @@
               "clockUnknown": "The unit did not say whether it set its clock.",
               "clockUnreachable": "The unit could not be reached to set its clock, so whether it is set is unknown.",
               "wifi": "Wi-Fi",
-              "wifiJoined": "Joined {{networks}}.",
-              "wifiNotJoined": "Not joined. The unit did not join {{networks}} within {{seconds}} seconds.",
-              "wifiNotJoinedNext": "The settings are on the unit, and it keeps trying to join. If {{networks}} is in range of this bench, check that the password is right and that the network is on 2.4 GHz, the only band the unit uses. If it is not in range here, check the unit once it is deployed.",
+              "wifiJoined": "Joined {{network}}.",
+              "wifiNotJoined": "Not joined. The unit did not join {{network}} within {{seconds}} seconds.",
+              "wifiNotJoinedNext": "The settings are on the unit, and it keeps trying to join. If {{network}} is in range of this bench, check that the password is right and that the network is on 2.4 GHz, the only band the unit uses. If it is not in range here, check the unit once it is deployed.",
               "wifiNotChecked": "Not checked. The unit did not say whether it joined its network.",
               "broker": "Broker",
               "brokerNotChecked": "Not checked. The unit does not say whether it reached the broker, so check that the device connects once it is deployed."

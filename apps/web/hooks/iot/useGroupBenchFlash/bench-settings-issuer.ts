@@ -17,7 +17,7 @@ import type {
 /** What a Credentials run asks once and writes to every member. Never stored. */
 export interface GroupCredentialsSettings {
   experimentId: string;
-  networks: WifiNetwork[];
+  network: WifiNetwork;
   timezone: string;
 }
 
@@ -46,10 +46,7 @@ export class BenchSettingsIssuer implements MemberSettingsIssuer {
         held: {
           thingName: answer.thingName,
           issuedWriteId: answer.credentialsWriteId,
-          networkCount: answer.networkCount,
-          networkNames: this.settings.networks
-            .slice(0, answer.networkCount)
-            .map(({ ssid }) => ssid),
+          networkName: this.settings.network.ssid,
           image: {
             name: SETTINGS_IMAGE_NAME,
             offset: answer.offset,
