@@ -17573,6 +17573,30 @@
                                 "public"
                               ]
                             },
+                            "benchReferenceAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "benchReferenceBy": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "createdAt": {
                               "type": "string",
                               "format": "date-time",
@@ -17597,6 +17621,8 @@
                             "createdBy",
                             "organizationId",
                             "visibility",
+                            "benchReferenceAt",
+                            "benchReferenceBy",
                             "createdAt",
                             "updatedAt"
                           ],
@@ -17691,6 +17717,30 @@
                               "public"
                             ]
                           },
+                          "benchReferenceAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "benchReferenceBy": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -17715,6 +17765,8 @@
                           "createdBy",
                           "organizationId",
                           "visibility",
+                          "benchReferenceAt",
+                          "benchReferenceBy",
                           "createdAt",
                           "updatedAt"
                         ],
@@ -17806,6 +17858,30 @@
                               "public"
                             ]
                           },
+                          "benchReferenceAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "benchReferenceBy": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -17830,6 +17906,8 @@
                           "createdBy",
                           "organizationId",
                           "visibility",
+                          "benchReferenceAt",
+                          "benchReferenceBy",
                           "createdAt",
                           "updatedAt"
                         ],
@@ -18385,6 +18463,10 @@
                       ],
                       "additionalProperties": false
                     },
+                    "credentialsNotOnUnit": {
+                      "type": "boolean",
+                      "description": "The device's latest credentials write at a bench has not succeeded"
+                    },
                     "benchReferenceByName": {
                       "type": "string"
                     }
@@ -18408,7 +18490,190 @@
                     "updatedAt",
                     "connectivity",
                     "boundExperimentCount",
-                    "capabilities"
+                    "capabilities",
+                    "credentialsNotOnUnit"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "iot.updateIotDevice",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "deviceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "description": "ID of the device"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "thingName": {
+                      "type": "string"
+                    },
+                    "thingArn": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "serialNumber": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "deviceType": {
+                      "type": "string",
+                      "enum": [
+                        "multispeq",
+                        "ambyte",
+                        "minipar",
+                        "generic",
+                        "ambit",
+                        "mobile"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "registered",
+                        "active",
+                        "revoked",
+                        "retired"
+                      ]
+                    },
+                    "certificateId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "certificateArn": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "organizationId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "private",
+                        "public"
+                      ]
+                    },
+                    "benchReferenceAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "benchReferenceBy": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "thingName",
+                    "thingArn",
+                    "serialNumber",
+                    "name",
+                    "deviceType",
+                    "status",
+                    "certificateId",
+                    "certificateArn",
+                    "createdBy",
+                    "organizationId",
+                    "visibility",
+                    "benchReferenceAt",
+                    "benchReferenceBy",
+                    "createdAt",
+                    "updatedAt"
                   ],
                   "additionalProperties": false
                 }
@@ -19737,7 +20002,10 @@
                       "type": "string"
                     },
                     "thingArn": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "serialNumber": {
                       "type": "string"
@@ -19896,7 +20164,10 @@
                       "type": "string"
                     },
                     "thingArn": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "serialNumber": {
                       "type": "string"
@@ -20389,6 +20660,12 @@
                     "image": {
                       "type": "string",
                       "description": "The settings partition, base64"
+                    },
+                    "credentialsWriteId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                      "description": "The credentials write this image starts, finished once it is on the unit"
                     }
                   },
                   "required": [
@@ -20396,7 +20673,8 @@
                     "endpoint",
                     "networkCount",
                     "offset",
-                    "image"
+                    "image",
+                    "credentialsWriteId"
                   ],
                   "additionalProperties": false
                 }
@@ -22366,6 +22644,10 @@
                         "minimum": 0,
                         "maximum": 9007199254740991
                       },
+                      "credentialsNotOnUnit": {
+                        "type": "boolean",
+                        "description": "The device's latest credentials write at a bench has not succeeded"
+                      },
                       "connected": {
                         "type": [
                           "boolean",
@@ -22397,6 +22679,7 @@
                       "deviceType",
                       "status",
                       "boundExperimentCount",
+                      "credentialsNotOnUnit",
                       "connected",
                       "lastSeenAt",
                       "addedAt"
@@ -22497,6 +22780,10 @@
                         "minimum": 0,
                         "maximum": 9007199254740991
                       },
+                      "credentialsNotOnUnit": {
+                        "type": "boolean",
+                        "description": "The device's latest credentials write at a bench has not succeeded"
+                      },
                       "connected": {
                         "type": [
                           "boolean",
@@ -22528,6 +22815,7 @@
                       "deviceType",
                       "status",
                       "boundExperimentCount",
+                      "credentialsNotOnUnit",
                       "connected",
                       "lastSeenAt",
                       "addedAt"
@@ -22986,6 +23274,26 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64
+                                },
+                                "declaration": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                    },
+                                    "revision": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "revision"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -23990,6 +24298,26 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "declaration": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "revision": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "revision"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -25062,6 +25390,26 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "declaration": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "revision": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "revision"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -26218,6 +26566,26 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64
+                                },
+                                "declaration": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                    },
+                                    "revision": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "revision"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -27216,6 +27584,26 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "declaration": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "revision": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "revision"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -28219,6 +28607,231 @@
         }
       }
     },
+    "/api/v1/calibration-definitions/{definitionId}/rig-declarations/{declarationId}/revisions/{revision}": {
+      "get": {
+        "operationId": "iot.getCalibrationRigDeclaration",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "definitionId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "in": "path",
+            "required": true,
+            "name": "declarationId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "in": "path",
+            "required": true,
+            "name": "revision",
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "identityCommand": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "pattern": "^[^\\r\\n]*$"
+                    },
+                    "identityText": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[^\\r\\n]*$"
+                    },
+                    "baudRate": {
+                      "type": "number",
+                      "enum": [
+                        1200,
+                        2400,
+                        4800,
+                        9600,
+                        19200,
+                        38400,
+                        57600,
+                        115200,
+                        230400,
+                        460800,
+                        921600
+                      ]
+                    },
+                    "lineEnding": {
+                      "type": "string",
+                      "enum": [
+                        "lf",
+                        "crlf",
+                        "cr"
+                      ]
+                    },
+                    "setpoints": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                          },
+                          "unit": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "command": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "min": {
+                            "type": "number"
+                          },
+                          "max": {
+                            "type": "number"
+                          },
+                          "decimals": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "unit",
+                          "command",
+                          "min",
+                          "max",
+                          "decimals"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "readings": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                          },
+                          "unit": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "command": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "pattern": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "unit",
+                          "command",
+                          "pattern"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "safeCommand": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "pattern": "^[^\\r\\n]*$"
+                    },
+                    "declarationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "organizationName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "identityCommand",
+                    "identityText",
+                    "baudRate",
+                    "lineEnding",
+                    "setpoints",
+                    "readings",
+                    "safeCommand",
+                    "declarationId",
+                    "revision",
+                    "createdBy",
+                    "createdAt",
+                    "organizationId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/calibration-definitions/{definitionId}/versions": {
       "post": {
         "operationId": "iot.releaseCalibrationDefinition",
@@ -28295,6 +28908,26 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "declaration": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "revision": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "revision"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -29426,6 +30059,26 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "declaration": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "revision": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "revision"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -30494,6 +31147,26 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "declaration": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "revision": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "revision"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -31528,6 +32201,26 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "declaration": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "revision": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "revision"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -32735,6 +33428,26 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64
+                            },
+                            "declaration": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                },
+                                "revision": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "revision"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -32770,6 +33483,30 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                     "description": "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit. Make a new id for every visit: a run that names an id an earlier visit used tells nobody who already heard of that visit."
+                  },
+                  "unitName": {
+                    "type": "object",
+                    "properties": {
+                      "before": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "after": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "before",
+                      "after"
+                    ]
                   }
                 },
                 "required": [
@@ -32984,6 +33721,26 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "declaration": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "revision": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "revision"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -33015,6 +33772,38 @@
                               }
                             ]
                           }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "unitName": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "before": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 64
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "after": {
+                              "type": "string",
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "before",
+                            "after"
+                          ],
+                          "additionalProperties": false
                         },
                         {
                           "type": "null"
@@ -33133,6 +33922,7 @@
                     "blocks",
                     "skippedSeries",
                     "instruments",
+                    "unitName",
                     "preInfo",
                     "postInfo",
                     "firmwareVersion",
@@ -33372,6 +34162,26 @@
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 64
+                                    },
+                                    "declaration": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                        },
+                                        "revision": {
+                                          "type": "integer",
+                                          "exclusiveMinimum": 0,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "revision"
+                                      ],
+                                      "additionalProperties": false
                                     }
                                   },
                                   "required": [
@@ -33403,6 +34213,38 @@
                                 }
                               ]
                             }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "unitName": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "before": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "after": {
+                                "type": "string",
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "before",
+                              "after"
+                            ],
+                            "additionalProperties": false
                           },
                           {
                             "type": "null"
@@ -33521,6 +34363,7 @@
                       "blocks",
                       "skippedSeries",
                       "instruments",
+                      "unitName",
                       "preInfo",
                       "postInfo",
                       "firmwareVersion",
@@ -33958,6 +34801,26 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "declaration": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "revision": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "revision"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -33989,6 +34852,38 @@
                               }
                             ]
                           }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "unitName": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "before": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 64
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "after": {
+                              "type": "string",
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "before",
+                            "after"
+                          ],
+                          "additionalProperties": false
                         },
                         {
                           "type": "null"
@@ -34107,6 +35002,7 @@
                     "blocks",
                     "skippedSeries",
                     "instruments",
+                    "unitName",
                     "preInfo",
                     "postInfo",
                     "firmwareVersion",
@@ -34363,6 +35259,26 @@
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 64
+                                    },
+                                    "declaration": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                        },
+                                        "revision": {
+                                          "type": "integer",
+                                          "exclusiveMinimum": 0,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "revision"
+                                      ],
+                                      "additionalProperties": false
                                     }
                                   },
                                   "required": [
@@ -34660,6 +35576,26 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "declaration": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "revision": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "revision"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -34691,6 +35627,38 @@
                               }
                             ]
                           }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "unitName": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "before": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 64
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "after": {
+                              "type": "string",
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "before",
+                            "after"
+                          ],
+                          "additionalProperties": false
                         },
                         {
                           "type": "null"
@@ -34916,6 +35884,7 @@
                     "blocks",
                     "skippedSeries",
                     "instruments",
+                    "unitName",
                     "preInfo",
                     "postInfo",
                     "firmwareVersion",
@@ -35571,6 +36540,26 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "declaration": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "revision": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "revision"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -35602,6 +36591,38 @@
                               }
                             ]
                           }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "unitName": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "before": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 64
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "after": {
+                              "type": "string",
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "before",
+                            "after"
+                          ],
+                          "additionalProperties": false
                         },
                         {
                           "type": "null"
@@ -35720,6 +36741,7 @@
                     "blocks",
                     "skippedSeries",
                     "instruments",
+                    "unitName",
                     "preInfo",
                     "postInfo",
                     "firmwareVersion",
@@ -36879,6 +37901,1682 @@
         }
       }
     },
+    "/api/v1/bench-instrument-declarations": {
+      "get": {
+        "operationId": "iot.listBenchInstrumentDeclarations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "organizationId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true,
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                      },
+                      "organizationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                      },
+                      "createdBy": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "latestRevision": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "identityCommand": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "identityText": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "baudRate": {
+                            "type": "number",
+                            "enum": [
+                              1200,
+                              2400,
+                              4800,
+                              9600,
+                              19200,
+                              38400,
+                              57600,
+                              115200,
+                              230400,
+                              460800,
+                              921600
+                            ]
+                          },
+                          "lineEnding": {
+                            "type": "string",
+                            "enum": [
+                              "lf",
+                              "crlf",
+                              "cr"
+                            ]
+                          },
+                          "setpoints": {
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                },
+                                "unit": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32
+                                },
+                                "command": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200,
+                                  "pattern": "^[^\\r\\n]*$"
+                                },
+                                "min": {
+                                  "type": "number"
+                                },
+                                "max": {
+                                  "type": "number"
+                                },
+                                "decimals": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "unit",
+                                "command",
+                                "min",
+                                "max",
+                                "decimals"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "readings": {
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                },
+                                "unit": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32
+                                },
+                                "command": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200,
+                                  "pattern": "^[^\\r\\n]*$"
+                                },
+                                "pattern": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "unit",
+                                "command",
+                                "pattern"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "safeCommand": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "declarationId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "createdBy": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "identityCommand",
+                          "identityText",
+                          "baudRate",
+                          "lineEnding",
+                          "setpoints",
+                          "readings",
+                          "safeCommand",
+                          "declarationId",
+                          "revision",
+                          "createdBy",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "organizationId",
+                      "createdBy",
+                      "createdAt",
+                      "updatedAt",
+                      "latestRevision"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "iot.createBenchInstrumentDeclaration",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "identityCommand": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
+                  },
+                  "identityText": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[^\\r\\n]*$"
+                  },
+                  "baudRate": {
+                    "type": "number",
+                    "enum": [
+                      1200,
+                      2400,
+                      4800,
+                      9600,
+                      19200,
+                      38400,
+                      57600,
+                      115200,
+                      230400,
+                      460800,
+                      921600
+                    ]
+                  },
+                  "lineEnding": {
+                    "type": "string",
+                    "enum": [
+                      "lf",
+                      "crlf",
+                      "cr"
+                    ]
+                  },
+                  "setpoints": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
+                        },
+                        "command": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
+                        },
+                        "min": {
+                          "type": "number"
+                        },
+                        "max": {
+                          "type": "number"
+                        },
+                        "decimals": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "unit",
+                        "command",
+                        "min",
+                        "max",
+                        "decimals"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "readings": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
+                        },
+                        "command": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
+                        },
+                        "pattern": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "unit",
+                        "command",
+                        "pattern"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "safeCommand": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
+                  },
+                  "organizationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                  }
+                },
+                "required": [
+                  "name",
+                  "identityCommand",
+                  "identityText",
+                  "baudRate",
+                  "lineEnding",
+                  "setpoints",
+                  "readings",
+                  "safeCommand"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "latestRevision": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "identityCommand": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
+                        },
+                        "identityText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "pattern": "^[^\\r\\n]*$"
+                        },
+                        "baudRate": {
+                          "type": "number",
+                          "enum": [
+                            1200,
+                            2400,
+                            4800,
+                            9600,
+                            19200,
+                            38400,
+                            57600,
+                            115200,
+                            230400,
+                            460800,
+                            921600
+                          ]
+                        },
+                        "lineEnding": {
+                          "type": "string",
+                          "enum": [
+                            "lf",
+                            "crlf",
+                            "cr"
+                          ]
+                        },
+                        "setpoints": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                              },
+                              "unit": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              "command": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200,
+                                "pattern": "^[^\\r\\n]*$"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              },
+                              "decimals": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "unit",
+                              "command",
+                              "min",
+                              "max",
+                              "decimals"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "readings": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                              },
+                              "unit": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              "command": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200,
+                                "pattern": "^[^\\r\\n]*$"
+                              },
+                              "pattern": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "unit",
+                              "command",
+                              "pattern"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "safeCommand": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
+                        },
+                        "declarationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "createdBy": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "identityCommand",
+                        "identityText",
+                        "baudRate",
+                        "lineEnding",
+                        "setpoints",
+                        "readings",
+                        "safeCommand",
+                        "declarationId",
+                        "revision",
+                        "createdBy",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "organizationId",
+                    "createdBy",
+                    "createdAt",
+                    "updatedAt",
+                    "latestRevision"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/bench-instrument-declarations": {
+      "get": {
+        "operationId": "iot.listMyBenchInstrumentDeclarations",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                      },
+                      "organizationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                      },
+                      "createdBy": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "latestRevision": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "identityCommand": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "identityText": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "baudRate": {
+                            "type": "number",
+                            "enum": [
+                              1200,
+                              2400,
+                              4800,
+                              9600,
+                              19200,
+                              38400,
+                              57600,
+                              115200,
+                              230400,
+                              460800,
+                              921600
+                            ]
+                          },
+                          "lineEnding": {
+                            "type": "string",
+                            "enum": [
+                              "lf",
+                              "crlf",
+                              "cr"
+                            ]
+                          },
+                          "setpoints": {
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                },
+                                "unit": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32
+                                },
+                                "command": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200,
+                                  "pattern": "^[^\\r\\n]*$"
+                                },
+                                "min": {
+                                  "type": "number"
+                                },
+                                "max": {
+                                  "type": "number"
+                                },
+                                "decimals": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "unit",
+                                "command",
+                                "min",
+                                "max",
+                                "decimals"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "readings": {
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                },
+                                "unit": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32
+                                },
+                                "command": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200,
+                                  "pattern": "^[^\\r\\n]*$"
+                                },
+                                "pattern": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "unit",
+                                "command",
+                                "pattern"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "safeCommand": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "declarationId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "createdBy": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "identityCommand",
+                          "identityText",
+                          "baudRate",
+                          "lineEnding",
+                          "setpoints",
+                          "readings",
+                          "safeCommand",
+                          "declarationId",
+                          "revision",
+                          "createdBy",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "organizationId",
+                      "createdBy",
+                      "createdAt",
+                      "updatedAt",
+                      "latestRevision"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bench-instrument-declarations/{declarationId}": {
+      "get": {
+        "operationId": "iot.getBenchInstrumentDeclaration",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "declarationId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "latestRevision": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "identityCommand": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
+                        },
+                        "identityText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "pattern": "^[^\\r\\n]*$"
+                        },
+                        "baudRate": {
+                          "type": "number",
+                          "enum": [
+                            1200,
+                            2400,
+                            4800,
+                            9600,
+                            19200,
+                            38400,
+                            57600,
+                            115200,
+                            230400,
+                            460800,
+                            921600
+                          ]
+                        },
+                        "lineEnding": {
+                          "type": "string",
+                          "enum": [
+                            "lf",
+                            "crlf",
+                            "cr"
+                          ]
+                        },
+                        "setpoints": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                              },
+                              "unit": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              "command": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200,
+                                "pattern": "^[^\\r\\n]*$"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              },
+                              "decimals": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "unit",
+                              "command",
+                              "min",
+                              "max",
+                              "decimals"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "readings": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                              },
+                              "unit": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              "command": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200,
+                                "pattern": "^[^\\r\\n]*$"
+                              },
+                              "pattern": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "unit",
+                              "command",
+                              "pattern"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "safeCommand": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
+                        },
+                        "declarationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "createdBy": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "identityCommand",
+                        "identityText",
+                        "baudRate",
+                        "lineEnding",
+                        "setpoints",
+                        "readings",
+                        "safeCommand",
+                        "declarationId",
+                        "revision",
+                        "createdBy",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "revisions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "revision": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "createdBy": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "revision",
+                          "createdBy",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "organizationId",
+                    "createdBy",
+                    "createdAt",
+                    "updatedAt",
+                    "latestRevision",
+                    "revisions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "iot.updateBenchInstrumentDeclaration",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "declarationId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "identityCommand": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
+                  },
+                  "identityText": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[^\\r\\n]*$"
+                  },
+                  "baudRate": {
+                    "type": "number",
+                    "enum": [
+                      1200,
+                      2400,
+                      4800,
+                      9600,
+                      19200,
+                      38400,
+                      57600,
+                      115200,
+                      230400,
+                      460800,
+                      921600
+                    ]
+                  },
+                  "lineEnding": {
+                    "type": "string",
+                    "enum": [
+                      "lf",
+                      "crlf",
+                      "cr"
+                    ]
+                  },
+                  "setpoints": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
+                        },
+                        "command": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
+                        },
+                        "min": {
+                          "type": "number"
+                        },
+                        "max": {
+                          "type": "number"
+                        },
+                        "decimals": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "unit",
+                        "command",
+                        "min",
+                        "max",
+                        "decimals"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "readings": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
+                        },
+                        "command": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
+                        },
+                        "pattern": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "unit",
+                        "command",
+                        "pattern"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "safeCommand": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
+                  }
+                },
+                "required": [
+                  "name",
+                  "identityCommand",
+                  "identityText",
+                  "baudRate",
+                  "lineEnding",
+                  "setpoints",
+                  "readings",
+                  "safeCommand"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "organizationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "latestRevision": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "identityCommand": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
+                        },
+                        "identityText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "pattern": "^[^\\r\\n]*$"
+                        },
+                        "baudRate": {
+                          "type": "number",
+                          "enum": [
+                            1200,
+                            2400,
+                            4800,
+                            9600,
+                            19200,
+                            38400,
+                            57600,
+                            115200,
+                            230400,
+                            460800,
+                            921600
+                          ]
+                        },
+                        "lineEnding": {
+                          "type": "string",
+                          "enum": [
+                            "lf",
+                            "crlf",
+                            "cr"
+                          ]
+                        },
+                        "setpoints": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                              },
+                              "unit": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              "command": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200,
+                                "pattern": "^[^\\r\\n]*$"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              },
+                              "decimals": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "unit",
+                              "command",
+                              "min",
+                              "max",
+                              "decimals"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "readings": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                              },
+                              "unit": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              "command": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200,
+                                "pattern": "^[^\\r\\n]*$"
+                              },
+                              "pattern": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "unit",
+                              "command",
+                              "pattern"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "safeCommand": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "pattern": "^[^\\r\\n]*$"
+                        },
+                        "declarationId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "createdBy": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "identityCommand",
+                        "identityText",
+                        "baudRate",
+                        "lineEnding",
+                        "setpoints",
+                        "readings",
+                        "safeCommand",
+                        "declarationId",
+                        "revision",
+                        "createdBy",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "organizationId",
+                    "createdBy",
+                    "createdAt",
+                    "updatedAt",
+                    "latestRevision"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bench-instrument-declarations/{declarationId}/revisions/{revision}": {
+      "get": {
+        "operationId": "iot.getBenchInstrumentDeclarationRevision",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "declarationId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "in": "path",
+            "required": true,
+            "name": "revision",
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "identityCommand": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "pattern": "^[^\\r\\n]*$"
+                    },
+                    "identityText": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[^\\r\\n]*$"
+                    },
+                    "baudRate": {
+                      "type": "number",
+                      "enum": [
+                        1200,
+                        2400,
+                        4800,
+                        9600,
+                        19200,
+                        38400,
+                        57600,
+                        115200,
+                        230400,
+                        460800,
+                        921600
+                      ]
+                    },
+                    "lineEnding": {
+                      "type": "string",
+                      "enum": [
+                        "lf",
+                        "crlf",
+                        "cr"
+                      ]
+                    },
+                    "setpoints": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                          },
+                          "unit": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "command": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "min": {
+                            "type": "number"
+                          },
+                          "max": {
+                            "type": "number"
+                          },
+                          "decimals": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "unit",
+                          "command",
+                          "min",
+                          "max",
+                          "decimals"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "readings": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                          },
+                          "unit": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "command": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "^[^\\r\\n]*$"
+                          },
+                          "pattern": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "unit",
+                          "command",
+                          "pattern"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "safeCommand": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "pattern": "^[^\\r\\n]*$"
+                    },
+                    "declarationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "createdBy": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "identityCommand",
+                    "identityText",
+                    "baudRate",
+                    "lineEnding",
+                    "setpoints",
+                    "readings",
+                    "safeCommand",
+                    "declarationId",
+                    "revision",
+                    "createdBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/devices/{deviceId}/flashes": {
       "post": {
         "operationId": "iot.startDeviceFlash",
@@ -36987,6 +39685,30 @@
                               "type": "string",
                               "enum": [
                                 "UNIT_MISMATCH",
+                                "OUTPUT_SCHEMA_FAILED",
+                                "SCHEMA_BLOCK_MISSING",
+                                "SCHEMA_BLOCK_UNDECLARED",
+                                "COEFFICIENT_MISSING",
+                                "COEFFICIENT_UNDECLARED",
+                                "COEFFICIENT_NOT_FINITE",
+                                "COEFFICIENT_NOT_LIST",
+                                "COEFFICIENT_WRONG_LENGTH",
+                                "COEFFICIENT_NOT_INTEGER",
+                                "COEFFICIENT_BELOW_MIN",
+                                "COEFFICIENT_ABOVE_MAX",
+                                "FIT_TOO_FEW_POINTS",
+                                "FIT_NOT_FINITE",
+                                "FIT_NEGATIVE",
+                                "FIT_NO_SPAN",
+                                "FIT_DEVICE_NOT_MONOTONIC",
+                                "FIT_REFERENCE_NOT_MONOTONIC",
+                                "FIT_COLLINEAR",
+                                "FIT_ILL_CONDITIONED",
+                                "FIT_COEFFICIENT_OUT_OF_RANGE",
+                                "FIT_R2_BELOW_MIN",
+                                "FIT_NRMSE_ABOVE_MAX",
+                                "FIT_RESIDUAL_ABOVE_MAX",
+                                "FIT_INTERCEPT_ABOVE_MAX",
                                 "CALIBRATION_SUPERSEDED",
                                 "TEST_RUN_NOT_APPROVABLE",
                                 "FIRMWARE_OUT_OF_RANGE",
@@ -36996,6 +39718,13 @@
                                 "SERIAL_IN_OTHER_ORGANIZATION",
                                 "SERIAL_ALREADY_REGISTERED",
                                 "DEVICE_NOT_MANAGED",
+                                "TRANSFER_DISABLED",
+                                "TRANSFER_NOT_FOUND",
+                                "TRANSFER_NOT_MANAGER",
+                                "TRANSFER_PHONE_DEVICE",
+                                "TRANSFER_SAME_ORGANIZATION",
+                                "TRANSFER_NOT_SOURCE_ADMIN",
+                                "TRANSFER_NOT_TARGET_MEMBER",
                                 "NO_FIRMWARE_FOR_FAMILY",
                                 "FLASH_ALREADY_FINISHED",
                                 "RELEASE_DOWNLOAD_FAILED",
@@ -37014,7 +39743,25 @@
                                 "RELEASES_NOT_READ",
                                 "UNIT_NOT_CONNECTED",
                                 "FLASH_NOT_RECORDED",
-                                "FLASH_RESULT_NOT_RECORDED"
+                                "FLASH_RESULT_NOT_RECORDED",
+                                "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                "TIMEZONE_NOT_IN_FIRMWARE",
+                                "DEVICE_NAME_MISSING",
+                                "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                "EXPERIMENT_ARCHIVED",
+                                "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                "DEVICE_RETIRED",
+                                "THING_NAME_MISMATCH",
+                                "THING_NAME_UNREADABLE",
+                                "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                "SETTINGS_IMAGE_NOT_BUILT",
+                                "RELEASE_UNREADABLE",
+                                "RECORD_REFUSED",
+                                "SETTINGS_IMAGE_NOT_ISSUED",
+                                "UNIT_NAMES_NO_FIRMWARE",
+                                "BENCH_REFERENCE",
+                                "UNIT_NAME_MISMATCH"
                               ]
                             },
                             "values": {
@@ -37157,6 +39904,30 @@
                         "type": "string",
                         "enum": [
                           "UNIT_MISMATCH",
+                          "OUTPUT_SCHEMA_FAILED",
+                          "SCHEMA_BLOCK_MISSING",
+                          "SCHEMA_BLOCK_UNDECLARED",
+                          "COEFFICIENT_MISSING",
+                          "COEFFICIENT_UNDECLARED",
+                          "COEFFICIENT_NOT_FINITE",
+                          "COEFFICIENT_NOT_LIST",
+                          "COEFFICIENT_WRONG_LENGTH",
+                          "COEFFICIENT_NOT_INTEGER",
+                          "COEFFICIENT_BELOW_MIN",
+                          "COEFFICIENT_ABOVE_MAX",
+                          "FIT_TOO_FEW_POINTS",
+                          "FIT_NOT_FINITE",
+                          "FIT_NEGATIVE",
+                          "FIT_NO_SPAN",
+                          "FIT_DEVICE_NOT_MONOTONIC",
+                          "FIT_REFERENCE_NOT_MONOTONIC",
+                          "FIT_COLLINEAR",
+                          "FIT_ILL_CONDITIONED",
+                          "FIT_COEFFICIENT_OUT_OF_RANGE",
+                          "FIT_R2_BELOW_MIN",
+                          "FIT_NRMSE_ABOVE_MAX",
+                          "FIT_RESIDUAL_ABOVE_MAX",
+                          "FIT_INTERCEPT_ABOVE_MAX",
                           "CALIBRATION_SUPERSEDED",
                           "TEST_RUN_NOT_APPROVABLE",
                           "FIRMWARE_OUT_OF_RANGE",
@@ -37166,6 +39937,13 @@
                           "SERIAL_IN_OTHER_ORGANIZATION",
                           "SERIAL_ALREADY_REGISTERED",
                           "DEVICE_NOT_MANAGED",
+                          "TRANSFER_DISABLED",
+                          "TRANSFER_NOT_FOUND",
+                          "TRANSFER_NOT_MANAGER",
+                          "TRANSFER_PHONE_DEVICE",
+                          "TRANSFER_SAME_ORGANIZATION",
+                          "TRANSFER_NOT_SOURCE_ADMIN",
+                          "TRANSFER_NOT_TARGET_MEMBER",
                           "NO_FIRMWARE_FOR_FAMILY",
                           "FLASH_ALREADY_FINISHED",
                           "RELEASE_DOWNLOAD_FAILED",
@@ -37184,7 +39962,25 @@
                           "RELEASES_NOT_READ",
                           "UNIT_NOT_CONNECTED",
                           "FLASH_NOT_RECORDED",
-                          "FLASH_RESULT_NOT_RECORDED"
+                          "FLASH_RESULT_NOT_RECORDED",
+                          "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                          "TIMEZONE_NOT_IN_FIRMWARE",
+                          "DEVICE_NAME_MISSING",
+                          "DEVICE_NAME_UNFIT_FOR_UNIT",
+                          "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                          "EXPERIMENT_ARCHIVED",
+                          "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                          "DEVICE_RETIRED",
+                          "THING_NAME_MISMATCH",
+                          "THING_NAME_UNREADABLE",
+                          "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                          "SETTINGS_IMAGE_NOT_BUILT",
+                          "RELEASE_UNREADABLE",
+                          "RECORD_REFUSED",
+                          "SETTINGS_IMAGE_NOT_ISSUED",
+                          "UNIT_NAMES_NO_FIRMWARE",
+                          "BENCH_REFERENCE",
+                          "UNIT_NAME_MISMATCH"
                         ]
                       },
                       "values": {
@@ -37278,6 +40074,30 @@
                               "type": "string",
                               "enum": [
                                 "UNIT_MISMATCH",
+                                "OUTPUT_SCHEMA_FAILED",
+                                "SCHEMA_BLOCK_MISSING",
+                                "SCHEMA_BLOCK_UNDECLARED",
+                                "COEFFICIENT_MISSING",
+                                "COEFFICIENT_UNDECLARED",
+                                "COEFFICIENT_NOT_FINITE",
+                                "COEFFICIENT_NOT_LIST",
+                                "COEFFICIENT_WRONG_LENGTH",
+                                "COEFFICIENT_NOT_INTEGER",
+                                "COEFFICIENT_BELOW_MIN",
+                                "COEFFICIENT_ABOVE_MAX",
+                                "FIT_TOO_FEW_POINTS",
+                                "FIT_NOT_FINITE",
+                                "FIT_NEGATIVE",
+                                "FIT_NO_SPAN",
+                                "FIT_DEVICE_NOT_MONOTONIC",
+                                "FIT_REFERENCE_NOT_MONOTONIC",
+                                "FIT_COLLINEAR",
+                                "FIT_ILL_CONDITIONED",
+                                "FIT_COEFFICIENT_OUT_OF_RANGE",
+                                "FIT_R2_BELOW_MIN",
+                                "FIT_NRMSE_ABOVE_MAX",
+                                "FIT_RESIDUAL_ABOVE_MAX",
+                                "FIT_INTERCEPT_ABOVE_MAX",
                                 "CALIBRATION_SUPERSEDED",
                                 "TEST_RUN_NOT_APPROVABLE",
                                 "FIRMWARE_OUT_OF_RANGE",
@@ -37287,6 +40107,13 @@
                                 "SERIAL_IN_OTHER_ORGANIZATION",
                                 "SERIAL_ALREADY_REGISTERED",
                                 "DEVICE_NOT_MANAGED",
+                                "TRANSFER_DISABLED",
+                                "TRANSFER_NOT_FOUND",
+                                "TRANSFER_NOT_MANAGER",
+                                "TRANSFER_PHONE_DEVICE",
+                                "TRANSFER_SAME_ORGANIZATION",
+                                "TRANSFER_NOT_SOURCE_ADMIN",
+                                "TRANSFER_NOT_TARGET_MEMBER",
                                 "NO_FIRMWARE_FOR_FAMILY",
                                 "FLASH_ALREADY_FINISHED",
                                 "RELEASE_DOWNLOAD_FAILED",
@@ -37305,7 +40132,25 @@
                                 "RELEASES_NOT_READ",
                                 "UNIT_NOT_CONNECTED",
                                 "FLASH_NOT_RECORDED",
-                                "FLASH_RESULT_NOT_RECORDED"
+                                "FLASH_RESULT_NOT_RECORDED",
+                                "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                "TIMEZONE_NOT_IN_FIRMWARE",
+                                "DEVICE_NAME_MISSING",
+                                "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                "EXPERIMENT_ARCHIVED",
+                                "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                "DEVICE_RETIRED",
+                                "THING_NAME_MISMATCH",
+                                "THING_NAME_UNREADABLE",
+                                "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                "SETTINGS_IMAGE_NOT_BUILT",
+                                "RELEASE_UNREADABLE",
+                                "RECORD_REFUSED",
+                                "SETTINGS_IMAGE_NOT_ISSUED",
+                                "UNIT_NAMES_NO_FIRMWARE",
+                                "BENCH_REFERENCE",
+                                "UNIT_NAME_MISMATCH"
                               ]
                             },
                             "values": {
@@ -37372,6 +40217,673 @@
                       "required": [
                         "tag",
                         "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "deviceId",
+                    "channel",
+                    "performedBy",
+                    "outcome",
+                    "failure",
+                    "startedAt",
+                    "finishedAt",
+                    "kind",
+                    "written"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{deviceId}/credential-writes": {
+      "post": {
+        "operationId": "iot.startDeviceCredentialsWrite",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "deviceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "description": "ID of the device"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "retriedWriteId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                    "description": "An earlier write of the same image, whose thing name, experiment and certificate the row copies"
+                  }
+                },
+                "required": [
+                  "retriedWriteId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "deviceId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "channel": {
+                      "type": "string",
+                      "enum": [
+                        "bench",
+                        "air"
+                      ]
+                    },
+                    "performedBy": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "started",
+                        "succeeded",
+                        "failed"
+                      ]
+                    },
+                    "failure": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "step": {
+                              "type": "string",
+                              "description": "The step the action stopped at"
+                            },
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "UNIT_MISMATCH",
+                                "OUTPUT_SCHEMA_FAILED",
+                                "SCHEMA_BLOCK_MISSING",
+                                "SCHEMA_BLOCK_UNDECLARED",
+                                "COEFFICIENT_MISSING",
+                                "COEFFICIENT_UNDECLARED",
+                                "COEFFICIENT_NOT_FINITE",
+                                "COEFFICIENT_NOT_LIST",
+                                "COEFFICIENT_WRONG_LENGTH",
+                                "COEFFICIENT_NOT_INTEGER",
+                                "COEFFICIENT_BELOW_MIN",
+                                "COEFFICIENT_ABOVE_MAX",
+                                "FIT_TOO_FEW_POINTS",
+                                "FIT_NOT_FINITE",
+                                "FIT_NEGATIVE",
+                                "FIT_NO_SPAN",
+                                "FIT_DEVICE_NOT_MONOTONIC",
+                                "FIT_REFERENCE_NOT_MONOTONIC",
+                                "FIT_COLLINEAR",
+                                "FIT_ILL_CONDITIONED",
+                                "FIT_COEFFICIENT_OUT_OF_RANGE",
+                                "FIT_R2_BELOW_MIN",
+                                "FIT_NRMSE_ABOVE_MAX",
+                                "FIT_RESIDUAL_ABOVE_MAX",
+                                "FIT_INTERCEPT_ABOVE_MAX",
+                                "CALIBRATION_SUPERSEDED",
+                                "TEST_RUN_NOT_APPROVABLE",
+                                "FIRMWARE_OUT_OF_RANGE",
+                                "CALIBRATION_NOT_RELEASED",
+                                "FAMILY_NEVER_CONNECTS",
+                                "DEVICE_HAS_CALIBRATION_RUNS",
+                                "SERIAL_IN_OTHER_ORGANIZATION",
+                                "SERIAL_ALREADY_REGISTERED",
+                                "DEVICE_NOT_MANAGED",
+                                "TRANSFER_DISABLED",
+                                "TRANSFER_NOT_FOUND",
+                                "TRANSFER_NOT_MANAGER",
+                                "TRANSFER_PHONE_DEVICE",
+                                "TRANSFER_SAME_ORGANIZATION",
+                                "TRANSFER_NOT_SOURCE_ADMIN",
+                                "TRANSFER_NOT_TARGET_MEMBER",
+                                "NO_FIRMWARE_FOR_FAMILY",
+                                "FLASH_ALREADY_FINISHED",
+                                "RELEASE_DOWNLOAD_FAILED",
+                                "IMAGE_DIGEST_MISMATCH",
+                                "RELEASE_LAYOUT_REFUSED",
+                                "BOOTLOADER_NO_ANSWER",
+                                "WRONG_CHIP",
+                                "PARTITION_TABLE_MISMATCH",
+                                "FLASH_WRITE_FAILED",
+                                "FLASH_VERIFY_MISMATCH",
+                                "RESTART_TIMEOUT",
+                                "RESTART_VERSION_MISMATCH",
+                                "ALREADY_ON_RELEASE",
+                                "RELEASE_OLDER_THAN_UNIT",
+                                "NO_RELEASE_PICKED",
+                                "RELEASES_NOT_READ",
+                                "UNIT_NOT_CONNECTED",
+                                "FLASH_NOT_RECORDED",
+                                "FLASH_RESULT_NOT_RECORDED",
+                                "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                "TIMEZONE_NOT_IN_FIRMWARE",
+                                "DEVICE_NAME_MISSING",
+                                "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                "EXPERIMENT_ARCHIVED",
+                                "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                "DEVICE_RETIRED",
+                                "THING_NAME_MISMATCH",
+                                "THING_NAME_UNREADABLE",
+                                "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                "SETTINGS_IMAGE_NOT_BUILT",
+                                "RELEASE_UNREADABLE",
+                                "RECORD_REFUSED",
+                                "SETTINGS_IMAGE_NOT_ISSUED",
+                                "UNIT_NAMES_NO_FIRMWARE",
+                                "BENCH_REFERENCE",
+                                "UNIT_NAME_MISMATCH"
+                              ]
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "deviceMessage": {
+                              "type": "string",
+                              "description": "What the unit printed, as it printed it"
+                            }
+                          },
+                          "required": [
+                            "step",
+                            "code",
+                            "values"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "credentials"
+                    },
+                    "written": {
+                      "type": "object",
+                      "properties": {
+                        "thingName": {
+                          "type": "string"
+                        },
+                        "experimentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                          "description": "The experiment the image points the unit at"
+                        },
+                        "certificateId": {
+                          "description": "The device's certificate when the write started; null when it held none",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "thingName",
+                        "experimentId",
+                        "certificateId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "deviceId",
+                    "channel",
+                    "performedBy",
+                    "outcome",
+                    "failure",
+                    "startedAt",
+                    "finishedAt",
+                    "kind",
+                    "written"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{deviceId}/credential-writes/{writeId}": {
+      "patch": {
+        "operationId": "iot.finishDeviceCredentialsWrite",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "deviceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "description": "ID of the device"
+            }
+          },
+          {
+            "in": "path",
+            "required": true,
+            "name": "writeId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "succeeded",
+                      "failed"
+                    ]
+                  },
+                  "failure": {
+                    "type": "object",
+                    "properties": {
+                      "step": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                        "description": "The step the action stopped at"
+                      },
+                      "code": {
+                        "type": "string",
+                        "enum": [
+                          "UNIT_MISMATCH",
+                          "OUTPUT_SCHEMA_FAILED",
+                          "SCHEMA_BLOCK_MISSING",
+                          "SCHEMA_BLOCK_UNDECLARED",
+                          "COEFFICIENT_MISSING",
+                          "COEFFICIENT_UNDECLARED",
+                          "COEFFICIENT_NOT_FINITE",
+                          "COEFFICIENT_NOT_LIST",
+                          "COEFFICIENT_WRONG_LENGTH",
+                          "COEFFICIENT_NOT_INTEGER",
+                          "COEFFICIENT_BELOW_MIN",
+                          "COEFFICIENT_ABOVE_MAX",
+                          "FIT_TOO_FEW_POINTS",
+                          "FIT_NOT_FINITE",
+                          "FIT_NEGATIVE",
+                          "FIT_NO_SPAN",
+                          "FIT_DEVICE_NOT_MONOTONIC",
+                          "FIT_REFERENCE_NOT_MONOTONIC",
+                          "FIT_COLLINEAR",
+                          "FIT_ILL_CONDITIONED",
+                          "FIT_COEFFICIENT_OUT_OF_RANGE",
+                          "FIT_R2_BELOW_MIN",
+                          "FIT_NRMSE_ABOVE_MAX",
+                          "FIT_RESIDUAL_ABOVE_MAX",
+                          "FIT_INTERCEPT_ABOVE_MAX",
+                          "CALIBRATION_SUPERSEDED",
+                          "TEST_RUN_NOT_APPROVABLE",
+                          "FIRMWARE_OUT_OF_RANGE",
+                          "CALIBRATION_NOT_RELEASED",
+                          "FAMILY_NEVER_CONNECTS",
+                          "DEVICE_HAS_CALIBRATION_RUNS",
+                          "SERIAL_IN_OTHER_ORGANIZATION",
+                          "SERIAL_ALREADY_REGISTERED",
+                          "DEVICE_NOT_MANAGED",
+                          "TRANSFER_DISABLED",
+                          "TRANSFER_NOT_FOUND",
+                          "TRANSFER_NOT_MANAGER",
+                          "TRANSFER_PHONE_DEVICE",
+                          "TRANSFER_SAME_ORGANIZATION",
+                          "TRANSFER_NOT_SOURCE_ADMIN",
+                          "TRANSFER_NOT_TARGET_MEMBER",
+                          "NO_FIRMWARE_FOR_FAMILY",
+                          "FLASH_ALREADY_FINISHED",
+                          "RELEASE_DOWNLOAD_FAILED",
+                          "IMAGE_DIGEST_MISMATCH",
+                          "RELEASE_LAYOUT_REFUSED",
+                          "BOOTLOADER_NO_ANSWER",
+                          "WRONG_CHIP",
+                          "PARTITION_TABLE_MISMATCH",
+                          "FLASH_WRITE_FAILED",
+                          "FLASH_VERIFY_MISMATCH",
+                          "RESTART_TIMEOUT",
+                          "RESTART_VERSION_MISMATCH",
+                          "ALREADY_ON_RELEASE",
+                          "RELEASE_OLDER_THAN_UNIT",
+                          "NO_RELEASE_PICKED",
+                          "RELEASES_NOT_READ",
+                          "UNIT_NOT_CONNECTED",
+                          "FLASH_NOT_RECORDED",
+                          "FLASH_RESULT_NOT_RECORDED",
+                          "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                          "TIMEZONE_NOT_IN_FIRMWARE",
+                          "DEVICE_NAME_MISSING",
+                          "DEVICE_NAME_UNFIT_FOR_UNIT",
+                          "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                          "EXPERIMENT_ARCHIVED",
+                          "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                          "DEVICE_RETIRED",
+                          "THING_NAME_MISMATCH",
+                          "THING_NAME_UNREADABLE",
+                          "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                          "SETTINGS_IMAGE_NOT_BUILT",
+                          "RELEASE_UNREADABLE",
+                          "RECORD_REFUSED",
+                          "SETTINGS_IMAGE_NOT_ISSUED",
+                          "UNIT_NAMES_NO_FIRMWARE",
+                          "BENCH_REFERENCE",
+                          "UNIT_NAME_MISMATCH"
+                        ]
+                      },
+                      "values": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      },
+                      "deviceMessage": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "description": "What the unit printed, as it printed it"
+                      }
+                    },
+                    "required": [
+                      "step",
+                      "code",
+                      "values"
+                    ]
+                  }
+                },
+                "required": [
+                  "outcome"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "deviceId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                    },
+                    "channel": {
+                      "type": "string",
+                      "enum": [
+                        "bench",
+                        "air"
+                      ]
+                    },
+                    "performedBy": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "started",
+                        "succeeded",
+                        "failed"
+                      ]
+                    },
+                    "failure": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "step": {
+                              "type": "string",
+                              "description": "The step the action stopped at"
+                            },
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "UNIT_MISMATCH",
+                                "OUTPUT_SCHEMA_FAILED",
+                                "SCHEMA_BLOCK_MISSING",
+                                "SCHEMA_BLOCK_UNDECLARED",
+                                "COEFFICIENT_MISSING",
+                                "COEFFICIENT_UNDECLARED",
+                                "COEFFICIENT_NOT_FINITE",
+                                "COEFFICIENT_NOT_LIST",
+                                "COEFFICIENT_WRONG_LENGTH",
+                                "COEFFICIENT_NOT_INTEGER",
+                                "COEFFICIENT_BELOW_MIN",
+                                "COEFFICIENT_ABOVE_MAX",
+                                "FIT_TOO_FEW_POINTS",
+                                "FIT_NOT_FINITE",
+                                "FIT_NEGATIVE",
+                                "FIT_NO_SPAN",
+                                "FIT_DEVICE_NOT_MONOTONIC",
+                                "FIT_REFERENCE_NOT_MONOTONIC",
+                                "FIT_COLLINEAR",
+                                "FIT_ILL_CONDITIONED",
+                                "FIT_COEFFICIENT_OUT_OF_RANGE",
+                                "FIT_R2_BELOW_MIN",
+                                "FIT_NRMSE_ABOVE_MAX",
+                                "FIT_RESIDUAL_ABOVE_MAX",
+                                "FIT_INTERCEPT_ABOVE_MAX",
+                                "CALIBRATION_SUPERSEDED",
+                                "TEST_RUN_NOT_APPROVABLE",
+                                "FIRMWARE_OUT_OF_RANGE",
+                                "CALIBRATION_NOT_RELEASED",
+                                "FAMILY_NEVER_CONNECTS",
+                                "DEVICE_HAS_CALIBRATION_RUNS",
+                                "SERIAL_IN_OTHER_ORGANIZATION",
+                                "SERIAL_ALREADY_REGISTERED",
+                                "DEVICE_NOT_MANAGED",
+                                "TRANSFER_DISABLED",
+                                "TRANSFER_NOT_FOUND",
+                                "TRANSFER_NOT_MANAGER",
+                                "TRANSFER_PHONE_DEVICE",
+                                "TRANSFER_SAME_ORGANIZATION",
+                                "TRANSFER_NOT_SOURCE_ADMIN",
+                                "TRANSFER_NOT_TARGET_MEMBER",
+                                "NO_FIRMWARE_FOR_FAMILY",
+                                "FLASH_ALREADY_FINISHED",
+                                "RELEASE_DOWNLOAD_FAILED",
+                                "IMAGE_DIGEST_MISMATCH",
+                                "RELEASE_LAYOUT_REFUSED",
+                                "BOOTLOADER_NO_ANSWER",
+                                "WRONG_CHIP",
+                                "PARTITION_TABLE_MISMATCH",
+                                "FLASH_WRITE_FAILED",
+                                "FLASH_VERIFY_MISMATCH",
+                                "RESTART_TIMEOUT",
+                                "RESTART_VERSION_MISMATCH",
+                                "ALREADY_ON_RELEASE",
+                                "RELEASE_OLDER_THAN_UNIT",
+                                "NO_RELEASE_PICKED",
+                                "RELEASES_NOT_READ",
+                                "UNIT_NOT_CONNECTED",
+                                "FLASH_NOT_RECORDED",
+                                "FLASH_RESULT_NOT_RECORDED",
+                                "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                "TIMEZONE_NOT_IN_FIRMWARE",
+                                "DEVICE_NAME_MISSING",
+                                "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                "EXPERIMENT_ARCHIVED",
+                                "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                "DEVICE_RETIRED",
+                                "THING_NAME_MISMATCH",
+                                "THING_NAME_UNREADABLE",
+                                "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                "SETTINGS_IMAGE_NOT_BUILT",
+                                "RELEASE_UNREADABLE",
+                                "RECORD_REFUSED",
+                                "SETTINGS_IMAGE_NOT_ISSUED",
+                                "UNIT_NAMES_NO_FIRMWARE",
+                                "BENCH_REFERENCE",
+                                "UNIT_NAME_MISMATCH"
+                              ]
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "deviceMessage": {
+                              "type": "string",
+                              "description": "What the unit printed, as it printed it"
+                            }
+                          },
+                          "required": [
+                            "step",
+                            "code",
+                            "values"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "credentials"
+                    },
+                    "written": {
+                      "type": "object",
+                      "properties": {
+                        "thingName": {
+                          "type": "string"
+                        },
+                        "experimentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                          "description": "The experiment the image points the unit at"
+                        },
+                        "certificateId": {
+                          "description": "The device's certificate when the write started; null when it held none",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "thingName",
+                        "experimentId",
+                        "certificateId"
                       ],
                       "additionalProperties": false
                     }
@@ -37522,6 +41034,30 @@
                                         "type": "string",
                                         "enum": [
                                           "UNIT_MISMATCH",
+                                          "OUTPUT_SCHEMA_FAILED",
+                                          "SCHEMA_BLOCK_MISSING",
+                                          "SCHEMA_BLOCK_UNDECLARED",
+                                          "COEFFICIENT_MISSING",
+                                          "COEFFICIENT_UNDECLARED",
+                                          "COEFFICIENT_NOT_FINITE",
+                                          "COEFFICIENT_NOT_LIST",
+                                          "COEFFICIENT_WRONG_LENGTH",
+                                          "COEFFICIENT_NOT_INTEGER",
+                                          "COEFFICIENT_BELOW_MIN",
+                                          "COEFFICIENT_ABOVE_MAX",
+                                          "FIT_TOO_FEW_POINTS",
+                                          "FIT_NOT_FINITE",
+                                          "FIT_NEGATIVE",
+                                          "FIT_NO_SPAN",
+                                          "FIT_DEVICE_NOT_MONOTONIC",
+                                          "FIT_REFERENCE_NOT_MONOTONIC",
+                                          "FIT_COLLINEAR",
+                                          "FIT_ILL_CONDITIONED",
+                                          "FIT_COEFFICIENT_OUT_OF_RANGE",
+                                          "FIT_R2_BELOW_MIN",
+                                          "FIT_NRMSE_ABOVE_MAX",
+                                          "FIT_RESIDUAL_ABOVE_MAX",
+                                          "FIT_INTERCEPT_ABOVE_MAX",
                                           "CALIBRATION_SUPERSEDED",
                                           "TEST_RUN_NOT_APPROVABLE",
                                           "FIRMWARE_OUT_OF_RANGE",
@@ -37531,6 +41067,13 @@
                                           "SERIAL_IN_OTHER_ORGANIZATION",
                                           "SERIAL_ALREADY_REGISTERED",
                                           "DEVICE_NOT_MANAGED",
+                                          "TRANSFER_DISABLED",
+                                          "TRANSFER_NOT_FOUND",
+                                          "TRANSFER_NOT_MANAGER",
+                                          "TRANSFER_PHONE_DEVICE",
+                                          "TRANSFER_SAME_ORGANIZATION",
+                                          "TRANSFER_NOT_SOURCE_ADMIN",
+                                          "TRANSFER_NOT_TARGET_MEMBER",
                                           "NO_FIRMWARE_FOR_FAMILY",
                                           "FLASH_ALREADY_FINISHED",
                                           "RELEASE_DOWNLOAD_FAILED",
@@ -37549,7 +41092,25 @@
                                           "RELEASES_NOT_READ",
                                           "UNIT_NOT_CONNECTED",
                                           "FLASH_NOT_RECORDED",
-                                          "FLASH_RESULT_NOT_RECORDED"
+                                          "FLASH_RESULT_NOT_RECORDED",
+                                          "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                          "TIMEZONE_NOT_IN_FIRMWARE",
+                                          "DEVICE_NAME_MISSING",
+                                          "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                          "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                          "EXPERIMENT_ARCHIVED",
+                                          "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                          "DEVICE_RETIRED",
+                                          "THING_NAME_MISMATCH",
+                                          "THING_NAME_UNREADABLE",
+                                          "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                          "SETTINGS_IMAGE_NOT_BUILT",
+                                          "RELEASE_UNREADABLE",
+                                          "RECORD_REFUSED",
+                                          "SETTINGS_IMAGE_NOT_ISSUED",
+                                          "UNIT_NAMES_NO_FIRMWARE",
+                                          "BENCH_REFERENCE",
+                                          "UNIT_NAME_MISMATCH"
                                         ]
                                       },
                                       "values": {
@@ -37616,6 +41177,231 @@
                                 "required": [
                                   "tag",
                                   "version"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "deviceId",
+                              "channel",
+                              "performedBy",
+                              "outcome",
+                              "failure",
+                              "startedAt",
+                              "finishedAt",
+                              "kind",
+                              "written"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                              },
+                              "deviceId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                              },
+                              "channel": {
+                                "type": "string",
+                                "enum": [
+                                  "bench",
+                                  "air"
+                                ]
+                              },
+                              "performedBy": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "outcome": {
+                                "type": "string",
+                                "enum": [
+                                  "started",
+                                  "succeeded",
+                                  "failed"
+                                ]
+                              },
+                              "failure": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "step": {
+                                        "type": "string",
+                                        "description": "The step the action stopped at"
+                                      },
+                                      "code": {
+                                        "type": "string",
+                                        "enum": [
+                                          "UNIT_MISMATCH",
+                                          "OUTPUT_SCHEMA_FAILED",
+                                          "SCHEMA_BLOCK_MISSING",
+                                          "SCHEMA_BLOCK_UNDECLARED",
+                                          "COEFFICIENT_MISSING",
+                                          "COEFFICIENT_UNDECLARED",
+                                          "COEFFICIENT_NOT_FINITE",
+                                          "COEFFICIENT_NOT_LIST",
+                                          "COEFFICIENT_WRONG_LENGTH",
+                                          "COEFFICIENT_NOT_INTEGER",
+                                          "COEFFICIENT_BELOW_MIN",
+                                          "COEFFICIENT_ABOVE_MAX",
+                                          "FIT_TOO_FEW_POINTS",
+                                          "FIT_NOT_FINITE",
+                                          "FIT_NEGATIVE",
+                                          "FIT_NO_SPAN",
+                                          "FIT_DEVICE_NOT_MONOTONIC",
+                                          "FIT_REFERENCE_NOT_MONOTONIC",
+                                          "FIT_COLLINEAR",
+                                          "FIT_ILL_CONDITIONED",
+                                          "FIT_COEFFICIENT_OUT_OF_RANGE",
+                                          "FIT_R2_BELOW_MIN",
+                                          "FIT_NRMSE_ABOVE_MAX",
+                                          "FIT_RESIDUAL_ABOVE_MAX",
+                                          "FIT_INTERCEPT_ABOVE_MAX",
+                                          "CALIBRATION_SUPERSEDED",
+                                          "TEST_RUN_NOT_APPROVABLE",
+                                          "FIRMWARE_OUT_OF_RANGE",
+                                          "CALIBRATION_NOT_RELEASED",
+                                          "FAMILY_NEVER_CONNECTS",
+                                          "DEVICE_HAS_CALIBRATION_RUNS",
+                                          "SERIAL_IN_OTHER_ORGANIZATION",
+                                          "SERIAL_ALREADY_REGISTERED",
+                                          "DEVICE_NOT_MANAGED",
+                                          "TRANSFER_DISABLED",
+                                          "TRANSFER_NOT_FOUND",
+                                          "TRANSFER_NOT_MANAGER",
+                                          "TRANSFER_PHONE_DEVICE",
+                                          "TRANSFER_SAME_ORGANIZATION",
+                                          "TRANSFER_NOT_SOURCE_ADMIN",
+                                          "TRANSFER_NOT_TARGET_MEMBER",
+                                          "NO_FIRMWARE_FOR_FAMILY",
+                                          "FLASH_ALREADY_FINISHED",
+                                          "RELEASE_DOWNLOAD_FAILED",
+                                          "IMAGE_DIGEST_MISMATCH",
+                                          "RELEASE_LAYOUT_REFUSED",
+                                          "BOOTLOADER_NO_ANSWER",
+                                          "WRONG_CHIP",
+                                          "PARTITION_TABLE_MISMATCH",
+                                          "FLASH_WRITE_FAILED",
+                                          "FLASH_VERIFY_MISMATCH",
+                                          "RESTART_TIMEOUT",
+                                          "RESTART_VERSION_MISMATCH",
+                                          "ALREADY_ON_RELEASE",
+                                          "RELEASE_OLDER_THAN_UNIT",
+                                          "NO_RELEASE_PICKED",
+                                          "RELEASES_NOT_READ",
+                                          "UNIT_NOT_CONNECTED",
+                                          "FLASH_NOT_RECORDED",
+                                          "FLASH_RESULT_NOT_RECORDED",
+                                          "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                          "TIMEZONE_NOT_IN_FIRMWARE",
+                                          "DEVICE_NAME_MISSING",
+                                          "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                          "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                          "EXPERIMENT_ARCHIVED",
+                                          "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                          "DEVICE_RETIRED",
+                                          "THING_NAME_MISMATCH",
+                                          "THING_NAME_UNREADABLE",
+                                          "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                          "SETTINGS_IMAGE_NOT_BUILT",
+                                          "RELEASE_UNREADABLE",
+                                          "RECORD_REFUSED",
+                                          "SETTINGS_IMAGE_NOT_ISSUED",
+                                          "UNIT_NAMES_NO_FIRMWARE",
+                                          "BENCH_REFERENCE",
+                                          "UNIT_NAME_MISMATCH"
+                                        ]
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {}
+                                      },
+                                      "deviceMessage": {
+                                        "type": "string",
+                                        "description": "What the unit printed, as it printed it"
+                                      }
+                                    },
+                                    "required": [
+                                      "step",
+                                      "code",
+                                      "values"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "startedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "finishedAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "const": "credentials"
+                              },
+                              "written": {
+                                "type": "object",
+                                "properties": {
+                                  "thingName": {
+                                    "type": "string"
+                                  },
+                                  "experimentId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                                    "description": "The experiment the image points the unit at"
+                                  },
+                                  "certificateId": {
+                                    "description": "The device's certificate when the write started; null when it held none",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "thingName",
+                                  "experimentId",
+                                  "certificateId"
                                 ],
                                 "additionalProperties": false
                               }
