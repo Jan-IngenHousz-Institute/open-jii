@@ -2,6 +2,8 @@
 
 import type { BenchFlashFailure } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type { BenchFlashState, ReadyUnit } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import { useLocale } from "@/hooks/useLocale";
+import { describeReason } from "@/util/apiError";
 import { CheckCircle2, Loader2 } from "lucide-react";
 
 import { useTranslation } from "@repo/i18n";
@@ -19,10 +21,12 @@ interface FirmwareFlashStatusProps {
 
 type RunningState = Extract<BenchFlashState, { kind: "running" }>;
 type DoneState = Extract<BenchFlashState, { kind: "done" }>;
+type OtherUnitState = Extract<BenchFlashState, { kind: "otherUnit" }>;
 type ReadingState = Extract<BenchFlashState, { kind: "readingUnit" }>;
 
 export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatusProps) {
   const { t } = useTranslation("iot");
+  const locale = useLocale();
 
   function renderStep(text: string) {
     return (
@@ -105,6 +109,15 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
       : renderFailure(check.failure);
   }
 
+  function renderOtherUnit({ values }: OtherUnitState) {
+    return (
+      <div role="alert" className="space-y-1 text-sm">
+        <p className="text-destructive">{describeReason("UNIT_MISMATCH", values, t, locale)}</p>
+        <p>{t("iot.devices.firmware.flash.otherUnitNext")}</p>
+      </div>
+    );
+  }
+
   function renderDone(done: DoneState) {
     return (
       <div className="space-y-3">
@@ -122,6 +135,8 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
       return null;
     case "ready":
       return renderCheck(state);
+    case "otherUnit":
+      return renderOtherUnit(state);
     case "choosingPort":
       return renderStep(t("iot.devices.firmware.flash.stage.choosingPort"));
     case "readingUnit":

@@ -620,6 +620,31 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     );
   });
 
+  it("offers only another port while another unit is on this one, and issues nothing", async () => {
+    const { issue } = serveSettingsImage();
+    withState({
+      kind: "otherUnit",
+      values: { deviceSerial: SERIAL, reportedSerial: "94:A9:90:1C:2B:3E" },
+    });
+    renderAmbyte();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      `errors.reason.UNIT_MISMATCH:${SERIAL}:94:A9:90:1C:2B:3E`,
+    );
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "iot.devices.firmware.flash.chooseOtherPort",
+    ]);
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("iot.devices.firmware.flash.ambyte.ssid"),
+    ).not.toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole("button"));
+
+    expect(connect).toHaveBeenCalled();
+    expect(issue.called).toBe(false);
+  });
+
   it("issues nothing until the time zone is confirmed", async () => {
     withUnitReporting("2.2.0");
     const { issue } = serveSettingsImage();

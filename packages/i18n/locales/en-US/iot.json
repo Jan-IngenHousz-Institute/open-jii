@@ -548,6 +548,7 @@
           "choosePort": "Choose the port",
           "chooseOtherPort": "Choose another port",
           "unitRuns": "The unit says it runs {{version}}.",
+          "otherUnitNext": "Nothing is written to it. Plug this device's unit in, or choose the port it is on.",
           "unitSilent": "The unit did not say which firmware it runs, so releases are judged against {{version}}, the newest version the platform knows for it.",
           "unitBlank": "The unit did not say which firmware it runs and the platform knows none, so it is treated as blank and any release can be flashed.",
           "noSerial": "Flashing needs a desktop browser that can reach a serial port, such as Chrome or Edge.",

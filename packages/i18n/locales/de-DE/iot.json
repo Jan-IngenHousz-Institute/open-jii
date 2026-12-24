@@ -548,6 +548,7 @@
           "choosePort": "Port wählen",
           "chooseOtherPort": "Anderen Port wählen",
           "unitRuns": "Das Gerät meldet, dass es {{version}} ausführt.",
+          "otherUnitNext": "Darauf wird nichts geschrieben. Schließen Sie das Gerät mit der registrierten Seriennummer an oder wählen Sie seinen Port.",
           "unitSilent": "Das Gerät hat nicht gemeldet, welche Firmware es ausführt, daher werden Releases mit {{version}} verglichen, der neuesten Version, die die Plattform dafür kennt.",
           "unitBlank": "Das Gerät hat nicht gemeldet, welche Firmware es ausführt, und die Plattform kennt keine, daher gilt es als leer und jedes Release kann geflasht werden.",
           "noSerial": "Zum Flashen braucht es einen Desktop-Browser, der einen seriellen Port erreicht, etwa Chrome oder Edge.",

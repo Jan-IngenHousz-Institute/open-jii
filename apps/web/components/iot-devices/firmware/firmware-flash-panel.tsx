@@ -113,7 +113,9 @@ export function FirmwareFlashPanel({
   const canChoosePort = hasSerial && !isBusy;
   const canFlash = picked !== undefined && !isRefused;
   const isReadingHandedPort = port !== undefined && state.kind === "readingUnit";
-  const showsPortStep = state.kind !== "ready" && state.kind !== "running" && !isReadingHandedPort;
+  const isOtherUnit = state.kind === "otherUnit";
+  const showsPortStep =
+    state.kind !== "ready" && state.kind !== "running" && !isOtherUnit && !isReadingHandedPort;
   // A device with a certificate loses it the moment a settings image is issued.
   const rotatesCertificate = device.status === "active";
   // The unit has the image by then, and the page only waits for its Wi-Fi.
@@ -408,6 +410,7 @@ export function FirmwareFlashPanel({
         {showsPortStep && renderPortStep()}
         {renderIssueError()}
         <FirmwareFlashStatus state={state} onChooseAgain={handleChooseAgain} />
+        {isOtherUnit && renderChooseOtherPort()}
       </div>
     );
   }

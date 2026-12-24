@@ -69,10 +69,14 @@ async function readAmbyte() {
   }
 }
 
-async function versionRead(family: BenchFlashFamily) {
+async function replyOf(family: BenchFlashFamily) {
   const access = new WebSerialAccess(family);
   vi.spyOn(access, "pause").mockResolvedValue(undefined);
-  return (await access.read(PORT))?.version;
+  return access.read(PORT);
+}
+
+async function versionRead(family: BenchFlashFamily) {
+  return (await replyOf(family))?.version;
 }
 
 beforeEach(() => {
@@ -98,6 +102,16 @@ describe("WebSerialAccess", () => {
 
     expect(await versionRead("ambit")).toBeUndefined();
   });
+
+  it("asks an Ambit for its MAC, which older firmware does not say", async () => {
+    const info = JSON.stringify({ status: "success", data: { device_id: "34:85:18:AB:CD:EF" } });
+    unit.replies.set("hello", "NEW AmbitV003 Ready FW:1.4.0\r\n");
+    unit.replies.set('{"command":"INFO"}', `${info}\n`);
+    expect(await replyOf("ambit")).toMatchObject({ serial: "34:85:18:AB:CD:EF" });
+
+    unit.replies.delete('{"command":"INFO"}');
+    expect((await replyOf("ambit"))?.serial).toBeUndefined();
+  });
 });
 
 describe("WebSerialAccess for an Ambyte", () => {
@@ -111,6 +125,7 @@ describe("WebSerialAccess for an Ambyte", () => {
     unit.replies.set("identity", identityReply({ storage: formats }));
     expect(await readAmbyte()).toMatchObject({
       version: "2.25.1",
+      serial: "94:A9:90:1C:2B:3D",
       storage: { kind: "declared", formats },
     });
 

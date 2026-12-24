@@ -135,7 +135,8 @@ vi.mock("@/hooks/iot/useBenchFlash/web-serial-access", () => ({
       const version = bench.others.get(port) ?? bench.app.version;
       const identity = bench.identity && { ...bench.identity, firmware: version ?? null };
       const storage = identity && { kind: "declared", formats: identity.storage };
-      return Promise.resolve({ version, printed: "", identity, storage });
+      const serial = version === undefined ? undefined : bench.unit.mac;
+      return Promise.resolve({ version, serial, printed: "", identity, storage });
     }
     static grantedPorts() {
       return Promise.resolve([...bench.granted]);
@@ -888,6 +889,33 @@ describe("FlashUnitContent for an Ambyte", () => {
     ).toBeInTheDocument();
     expect(releases.params).toEqual({ family: "ambyte" });
     expect(screen.getByText("iot.devices.firmware.flash.ambyteDescription")).toBeInTheDocument();
+    expect(hasWrittenAnything()).toBe(false);
+  });
+
+  it("asks for no settings image while another unit is on the port, and offers another port", async () => {
+    const { start, issue } = serveAmbyte(benchAmbyte(), await signedApp());
+    server.mount(contract.iot.lookupIotDevice, { body: { device: benchAmbyte() } });
+    bench.afterReset = () => {
+      bench.unit = { chip: "ESP32-S3", mac: "94:a9:90:1c:2b:ff" };
+    };
+    stubSerial();
+    render(<FlashUnitContent />);
+
+    await chooseAmbyte();
+    await chooseThePort();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      `errors.reason.UNIT_MISMATCH:${MAC}:94:a9:90:1c:2b:ff`,
+    );
+    expect(
+      screen.getByRole("button", { name: "iot.devices.firmware.flash.chooseOtherPort" }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole("combobox", { name: "iot.devices.firmware.flash.ambyte.experiment" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /flash\.ambyte\./ })).not.toBeInTheDocument();
+    expect(issue.called).toBe(false);
+    expect(start.called).toBe(false);
     expect(hasWrittenAnything()).toBe(false);
   });
 

@@ -548,6 +548,7 @@
           "choosePort": "Poort kiezen",
           "chooseOtherPort": "Andere poort kiezen",
           "unitRuns": "Het exemplaar meldt dat het {{version}} draait.",
+          "otherUnitNext": "Er wordt niets naar geschreven. Sluit het exemplaar van dit apparaat aan, of kies de poort waarop het zit.",
           "unitSilent": "Het exemplaar meldde niet welke firmware het draait, dus releases worden vergeleken met {{version}}, de nieuwste versie die het platform ervan kent.",
           "unitBlank": "Het exemplaar meldde niet welke firmware het draait en het platform kent er geen, dus het geldt als leeg en elke release kan worden geflasht.",
           "noSerial": "Flashen vraagt een desktopbrowser die een seriële poort kan bereiken, zoals Chrome of Edge.",

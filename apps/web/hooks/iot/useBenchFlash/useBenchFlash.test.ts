@@ -42,6 +42,8 @@ const unit = vi.hoisted(() => {
     chip: string;
     mac: string;
     version?: string;
+    /** The MAC the unit's app names, absent when it names none. */
+    serial?: string;
     /** The thing name an Ambyte's `identity` names, absent for an Ambit. */
     thingName?: string;
     /** What an Ambyte said of its storage, absent when it did not answer. */
@@ -100,8 +102,8 @@ vi.mock("./web-serial-access", () => ({
         capabilities: ["identity", "rtc"],
         storage: null,
       };
-      const { version, storage } = unit;
-      return Promise.resolve({ version, printed: "", identity, storage });
+      const { version, serial, storage } = unit;
+      return Promise.resolve({ version, serial, printed: "", identity, storage });
     }
     grantedPorts() {
       return Promise.resolve([]);
@@ -230,6 +232,7 @@ afterAll(() => {
 
 beforeEach(() => {
   unit.chip = "ESP32-C3";
+  unit.serial = undefined;
   unit.thingName = undefined;
   unit.storage = undefined;
   unit.mac = "94:a9:90:1c:2b:3d";
@@ -322,6 +325,33 @@ describe("useBenchFlash", () => {
     expect(result.current.state).toEqual({ kind: "done", version: "1.4.0", written: "release" });
     expect(record.finish.params).toMatchObject({ deviceId: DEVICE_ID });
     expect(requestPort).not.toHaveBeenCalled();
+  });
+
+  it("takes the unit that names the device's MAC, however it writes it", async () => {
+    unit.serial = "94:A9:90:1C:2B:3D";
+    stubSerial(() => Promise.resolve(port));
+    const { result } = renderHook(() => useCheckedFlash(AMBIT));
+
+    await act(() => result.current.connect());
+
+    expect(result.current.state).toEqual(readyUnit());
+  });
+
+  it("names a unit with another MAC on a chosen port, and on one it was handed", async () => {
+    unit.serial = "94:A9:90:1C:2B:3E";
+    const otherUnit = {
+      kind: "otherUnit",
+      values: { deviceSerial: SERIAL, reportedSerial: "94:A9:90:1C:2B:3E" },
+    };
+    stubSerial(() => Promise.resolve(port));
+    const chosen = renderHook(() => useCheckedFlash(AMBIT));
+    const handed = { port, grantedBefore: [port] };
+
+    await act(() => chosen.result.current.connect());
+    expect(chosen.result.current.state).toEqual(otherUnit);
+
+    const { result } = renderHook(() => useCheckedFlash(AMBIT, handed));
+    await waitFor(() => expect(result.current.state).toEqual(otherUnit));
   });
 
   it("finishes the row as failed when the unit on the port is another one", async () => {

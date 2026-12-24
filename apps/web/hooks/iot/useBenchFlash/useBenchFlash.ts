@@ -7,8 +7,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { unzipSync } from "fflate";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { FlashWritten } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
+import type { ReasonCodeDetails } from "@repo/api/shared/errors";
 import type { FlashProgress } from "@repo/iot";
 import {
   AMBYTE_FLASHER_ARGS,
@@ -52,6 +54,8 @@ export type BenchFlashState =
   /** `route` says how the port came back, for a unit reset before it was asked. */
   | { kind: "readingUnit"; route?: PortReturnRoute }
   | ReadyUnit
+  /** The unit on the port named another MAC than the device's, so nothing is offered for it. */
+  | { kind: "otherUnit"; values: ReasonCodeDetails<"UNIT_MISMATCH"> }
   | {
       kind: "running";
       stage: BenchFlashStage;
@@ -72,12 +76,28 @@ export type BenchFlashState =
   /** The flash ran, but its result could not be recorded. */
   | { kind: "unrecorded" };
 
-const readyUnit = (port: SerialPort, reply: UnitReply | undefined): ReadyUnit => ({
-  kind: "ready",
-  port,
-  reported: reply?.version ?? null,
-  storage: reply?.storage ?? { kind: "unknown" },
-});
+/** A unit is judged by the MAC it names; one that names none is told apart by its bootloader. */
+function unitState(
+  { serialNumber, family }: FlashTarget,
+  port: SerialPort,
+  reply: UnitReply | undefined,
+): BenchFlashState {
+  const serial = reply?.serial?.trim() ?? "";
+  const isOtherUnit = serial !== "" && !serialsMatch(serial, serialNumber, family);
+  if (isOtherUnit) {
+    return {
+      kind: "otherUnit",
+      values: { deviceSerial: serialNumber, reportedSerial: serial },
+    };
+  }
+
+  return {
+    kind: "ready",
+    port,
+    reported: reply?.version ?? null,
+    storage: reply?.storage ?? { kind: "unknown" },
+  };
+}
 
 /** Long enough for a reset unit to boot and answer; a blank unit answers, but never names a version. */
 const HANDED_READ_SECONDS = 30;
@@ -258,9 +278,9 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
       setState({ kind: "readingUnit" });
       const reply = await serialAccess.read(port);
 
-      setState(readyUnit(port, reply));
+      setState(unitState(target, port, reply));
     },
-    [serialAccess],
+    [serialAccess, target],
   );
 
   const connect = useCallback(async () => {
@@ -290,9 +310,11 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     const deadline = serialAccess.now() + HANDED_READ_SECONDS * 1000;
     void restart.awaitUnit(deadline).then((answer) => {
       waitingRef.current = null;
-      setState(answer === undefined ? { kind: "idle" } : readyUnit(answer.port, answer.reply));
+      setState(
+        answer === undefined ? { kind: "idle" } : unitState(target, answer.port, answer.reply),
+      );
     });
-  }, [handed, serialAccess, setReadingRoute]);
+  }, [handed, serialAccess, setReadingRoute, target]);
 
   const runSession = useCallback(
     async (
