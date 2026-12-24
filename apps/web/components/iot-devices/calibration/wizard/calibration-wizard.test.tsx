@@ -4825,7 +4825,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       expect(await screen.findByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "iot.calibration.review.approve" })).toBeNull();
-      // A sitting shows no Review, so it never asks the unit what it held.
+      // A sitting's Review compares with the platform's record alone, so it never asks the unit.
       expect(device.sent).not.toContain("get_cal_par");
     });
 

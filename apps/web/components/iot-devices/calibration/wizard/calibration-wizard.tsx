@@ -519,7 +519,8 @@ export function CalibrationWizard({
     setAskedFirmware(unitFirmware);
   }, [unitFirmware]);
 
-  // A write-only session and a sitting never reach a Review, so they do not ask the unit.
+  // A write-only session has no Review, and a sitting's compares with the platform's record alone,
+  // so neither asks the unit.
   const isReviewed = !isWriteOnly && !isSitting;
   // Asked as the family it identified as, which can differ from the one the wizard opened for.
   const unitCoefficients = useUnitCoefficients(isReviewed ? connection : undefined);
