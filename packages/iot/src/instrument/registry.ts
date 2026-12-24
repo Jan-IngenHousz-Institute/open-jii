@@ -134,6 +134,10 @@ class ProbeRecorder implements ITransportAdapter {
     this.transport.onDataLost?.(callback);
   }
 
+  onLost(callback: (reason: Error) => void): void {
+    this.transport.onLost?.(callback);
+  }
+
   onStatusChanged(callback: (connected: boolean, error?: Error) => void): void {
     this.transport.onStatusChanged(callback);
   }

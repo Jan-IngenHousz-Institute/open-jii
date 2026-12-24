@@ -58,8 +58,29 @@ describe("ReplyGuard", () => {
 
   it("works on a transport that cannot tell a loss", async () => {
     const guard = new ReplyGuard();
-    guard.watch({ ...createMockTransport(), onDataLost: undefined });
+    guard.watch({ ...createMockTransport(), onDataLost: undefined, onLost: undefined });
 
     await expect(guard.run(() => Promise.resolve("12.5"))).resolves.toBe("12.5");
+  });
+
+  it("ends every wait at once when the transport itself is lost, and remembers why", async () => {
+    const { line, guard } = watching();
+    const silent = () => new Promise<string>(() => undefined);
+    const waiting = [guard.run(silent), guard.run(silent)];
+
+    line.simulateLoss(new Error("The device has been lost."));
+
+    await expect(waiting[0]).rejects.toThrow("The device has been lost.");
+    await expect(waiting[1]).rejects.toThrow("The device has been lost.");
+    expect(guard.loss).toEqual(new Error("The device has been lost."));
+  });
+
+  it("forgets the loss with the transport it watched", () => {
+    const { line, guard } = watching();
+    line.simulateLoss(new Error("The device has been lost."));
+
+    guard.watch(createMockTransport());
+
+    expect(guard.loss).toBeUndefined();
   });
 });

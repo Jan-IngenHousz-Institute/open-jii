@@ -2,6 +2,9 @@
  * Transport adapter interface - abstracts the underlying communication channel
  */
 
+/** The browser's own words for a device that went while its channel was open. */
+export const DEVICE_LOST = "The device has been lost.";
+
 /** Abstract transport adapter interface */
 export interface ITransportAdapter {
   /** Check if transport is connected */
@@ -27,6 +30,12 @@ export interface ITransportAdapter {
    * that was arriving is incomplete. Absent where the channel cannot tell.
    */
   onDataLost?(callback: () => void): void;
+
+  /**
+   * Register callback for the channel going without this side closing it, called with the reason
+   * ahead of the status change. Nothing arrives after it. Absent where the channel cannot tell.
+   */
+  onLost?(callback: (reason: Error) => void): void;
 
   /** Register callback for status changes */
   onStatusChanged(callback: (connected: boolean, error?: Error) => void): void;

@@ -7,7 +7,7 @@ import { CommandQueue } from "../utils/command-queue/command-queue.ts";
 import { Emitter } from "../utils/emitter/emitter.ts";
 import type { Logger } from "../utils/logger/logger.ts";
 import { defaultLogger } from "../utils/logger/logger.ts";
-import { REPLY_DATA_LOST, ReplyGuard } from "../utils/reply-guard/reply-guard.ts";
+import { ReplyGuard } from "../utils/reply-guard/reply-guard.ts";
 
 /** Command execution result */
 export interface CommandResult<T = unknown> {
@@ -87,7 +87,7 @@ export const DEFAULT_MAX_BUFFER_SIZE = 1024 * 1024;
  * - transport lifecycle (initialize / destroy / ensureInitialized)
  * - typed event emitter
  * - command queue (serializes execute() calls so responses are never mismatched)
- * - refusal of a reply the transport lost part of
+ * - refusal of a reply the transport lost part of, and an end to waiting once it is lost itself
  * - receive-buffer overflow protection
  *
  * Subclasses supply the `EventMap` type parameter for their own events.
@@ -114,7 +114,7 @@ export abstract class DeviceDriver<
   /** Serializes execute() calls so only one command is in-flight at a time */
   protected readonly commandQueue = new CommandQueue();
 
-  protected readonly replyGuard = new ReplyGuard(() => this.dataLostError());
+  protected readonly replyGuard = new ReplyGuard((reason) => this.lineError(reason));
 
   constructor(logger?: Logger) {
     this.log = logger ?? defaultLogger;
@@ -140,8 +140,8 @@ export abstract class DeviceDriver<
     }));
   }
 
-  protected dataLostError(): Error {
-    return new Error(REPLY_DATA_LOST);
+  protected lineError(reason: string): Error {
+    return new Error(reason);
   }
 
   abstract execute<T = unknown>(
@@ -157,9 +157,10 @@ export abstract class DeviceDriver<
     this.initialized = false;
   }
 
+  /** A driver closed because its device was lost names the loss, as a caller can still hold it. */
   protected ensureInitialized(): void {
     if (!this.initialized || !this.transport) {
-      throw new Error("Driver not initialized. Call initialize() first.");
+      throw this.replyGuard.loss ?? new Error("Driver not initialized. Call initialize() first.");
     }
   }
 
