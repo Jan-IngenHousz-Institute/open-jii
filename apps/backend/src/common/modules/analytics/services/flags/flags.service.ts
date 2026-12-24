@@ -126,28 +126,16 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
     distinctId = "anonymous",
     personProperties?: Record<string, string>,
   ): Promise<boolean> {
-    const cacheKey = this.cacheKeyFor(flagKey, distinctId, personProperties);
-    const { isEnabled } = await this.answerFor(cacheKey, flagKey, distinctId, personProperties);
-    return isEnabled;
+    return (await this.readFeatureFlag(flagKey, distinctId, personProperties)).isEnabled;
   }
 
   /** As `isFeatureFlagEnabled`, with the payload an operator gave the flag. */
-  readFeatureFlag(
+  async readFeatureFlag(
     flagKey: FeatureFlagKey,
     distinctId: string,
     personProperties?: Record<string, string>,
   ): Promise<FlagAnswer> {
-    const cacheKey = `payload:${this.cacheKeyFor(flagKey, distinctId, personProperties)}`;
-    return this.answerFor(cacheKey, flagKey, distinctId, personProperties, true);
-  }
-
-  private async answerFor(
-    cacheKey: string,
-    flagKey: FeatureFlagKey,
-    distinctId: string,
-    personProperties: Record<string, string> | undefined,
-    withPayload = false,
-  ): Promise<FlagAnswer> {
+    const cacheKey = this.cacheKeyFor(flagKey, distinctId, personProperties);
     const cached = this.flagCache.get(cacheKey);
     if (cached !== undefined && cached.expiresAt > Date.now()) {
       return cached.value;
@@ -163,13 +151,9 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
       return pending;
     }
 
-    const evaluation = this.evaluate(
-      flagKey,
-      distinctId,
-      cacheKey,
-      personProperties,
-      withPayload,
-    ).finally(() => this.pendingEvaluations.delete(cacheKey));
+    const evaluation = this.evaluate(flagKey, distinctId, cacheKey, personProperties).finally(() =>
+      this.pendingEvaluations.delete(cacheKey),
+    );
     this.pendingEvaluations.set(cacheKey, evaluation);
     return evaluation;
   }
@@ -211,7 +195,6 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
     distinctId: string,
     cacheKey: string,
     personProperties: Record<string, string> | undefined,
-    withPayload: boolean,
   ): Promise<FlagAnswer> {
     try {
       const client = this.getPostHogClient();
@@ -230,13 +213,12 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
       const stopListening = client.on("error", (error) => failures.push(error));
       // Unless told otherwise, posthog-node records a $feature_flag_called event under the
       // distinct id, which creates the person before the user has consented.
-      const options = { personProperties, sendFeatureFlagEvents: false };
-      const evaluation = withPayload
-        ? client.getFeatureFlagResult(flagKey, distinctId, options)
-        : client
-            .isFeatureEnabled(flagKey, distinctId, options)
-            .then((enabled) => ({ enabled, payload: undefined }));
-      const answer = await evaluation.finally(stopListening);
+      const answer = await client
+        .getFeatureFlagResult(flagKey, distinctId, {
+          personProperties,
+          sendFeatureFlagEvents: false,
+        })
+        .finally(stopListening);
       const isEnabled = answer?.enabled;
       const result = {
         isEnabled: isEnabled ?? FEATURE_FLAG_DEFAULTS[flagKey],
