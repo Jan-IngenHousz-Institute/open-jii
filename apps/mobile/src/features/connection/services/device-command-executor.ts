@@ -1,4 +1,4 @@
-import type { DeviceIdentity } from "@repo/iot";
+import type { DeviceIdentity, IDeviceDriver } from "@repo/iot";
 
 /** Options shared by callers of any connected-device command executor. */
 export interface DeviceCommandExecuteOptions {
@@ -34,5 +34,10 @@ export interface DeviceCommandExecutor {
   /** The serial a unit names only when asked over INFO; undefined for a family that cannot answer. */
   readSerialOverInfo(): Promise<string | undefined>;
   onProgress(listener: DeviceCommandProgressListener): () => void;
+  /**
+   * The driver the handshake bound, for the shared calibration engine, which speaks the
+   * driver's own results and options. Rejects for a unit that is not a real device.
+   */
+  calibrationDriver(): Promise<IDeviceDriver>;
   destroy(): Promise<void>;
 }

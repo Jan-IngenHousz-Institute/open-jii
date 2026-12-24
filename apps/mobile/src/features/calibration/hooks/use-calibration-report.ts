@@ -1,0 +1,29 @@
+import { skipToken, useQuery } from "@tanstack/react-query";
+import { orpc } from "~/shared/api/orpc";
+
+/** One run with its readings, and the calibration its approval put in force with every write of it. */
+export function useCalibrationReport(runId: string) {
+  const run = useQuery(orpc.iot.getCalibrationRun.queryOptions({ input: { runId } }));
+  const deviceId = run.data?.deviceId;
+  const definitionId = run.data?.definitionId;
+
+  const calibrations = useQuery(
+    orpc.iot.listDeviceCalibrations.queryOptions({
+      input: deviceId === undefined ? skipToken : { deviceId },
+    }),
+  );
+  const definition = useQuery(
+    orpc.iot.getCalibrationDefinition.queryOptions({
+      input: definitionId === undefined ? skipToken : { definitionId },
+      meta: { suppressToast: true },
+    }),
+  );
+
+  return {
+    run: run.data,
+    calibration: calibrations.data?.find((candidate) => candidate.runId === runId),
+    definitionName: definition.data?.name,
+    isLoading: run.isLoading,
+    isError: run.isError,
+  };
+}

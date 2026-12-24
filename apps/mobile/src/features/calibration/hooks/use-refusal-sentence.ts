@@ -1,0 +1,58 @@
+import { DateTime } from "luxon";
+import { useCallback } from "react";
+import type { z } from "zod";
+import type { CalibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
+import { useTranslation } from "~/shared/i18n";
+import { luxonLocale } from "~/shared/i18n/luxon-locale";
+
+import type { zReleasedFirmwareRange } from "@repo/api/shared/errors";
+
+type FirmwareRange = z.infer<typeof zReleasedFirmwareRange>;
+
+/** A refusal in the phone's own words, its code's values filled in. */
+export function useRefusalSentence() {
+  const { t, i18n } = useTranslation("calibration");
+
+  const rangeInWords = useCallback(
+    ({ minFirmwareVersion: oldest, maxFirmwareVersion: newest }: FirmwareRange): string => {
+      if (oldest !== null && newest !== null) {
+        return t("firmwareRange.between", { oldest, newest });
+      }
+      if (oldest !== null) {
+        return t("firmwareRange.from", { oldest });
+      }
+      if (newest !== null) {
+        return t("firmwareRange.upTo", { newest });
+      }
+      return t("firmwareRange.any");
+    },
+    [t],
+  );
+
+  return useCallback(
+    (refusal: CalibrationRefusal): string => {
+      if (refusal.kind !== "reason") {
+        return t(`refusal.${refusal.kind}`);
+      }
+
+      const { reason } = refusal;
+      if (reason.code === "CALIBRATION_SUPERSEDED") {
+        const at = DateTime.fromISO(reason.details.supersededAt)
+          .setLocale(luxonLocale(i18n.language))
+          .toLocaleString(DateTime.DATETIME_MED);
+        return t("refusal.CALIBRATION_SUPERSEDED", { supersededAt: at });
+      }
+      if (reason.code === "FIRMWARE_OUT_OF_RANGE") {
+        const ranges = [...reason.details.ranges]
+          .sort((a, b) => a.version - b.version)
+          .map(rangeInWords);
+        return t("refusal.FIRMWARE_OUT_OF_RANGE", {
+          firmwareVersion: reason.details.firmwareVersion,
+          ranges: [...new Set(ranges)].join(", "),
+        });
+      }
+      return t(`refusal.${reason.code}`, reason.details);
+    },
+    [i18n.language, rangeInWords, t],
+  );
+}

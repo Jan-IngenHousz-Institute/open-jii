@@ -1,0 +1,50 @@
+import { render, screen } from "@testing-library/react-native";
+import React from "react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { CalibrationBlock } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+
+import { CalibrationBlockCard } from "./calibration-block-card";
+
+vi.mock("~/shared/i18n", () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: Record<string, unknown>) =>
+      values ? `${key} ${JSON.stringify(values)}` : key,
+  }),
+}));
+
+function renderBlock(block: CalibrationBlock) {
+  render(<CalibrationBlockCard name="par" block={block} inForce={undefined} />);
+}
+
+describe("CalibrationBlockCard", () => {
+  it("claims no quality verdict for a block whose script judged nothing", () => {
+    renderBlock({ status: "computed", coefficients: { slope: 0.96 } });
+
+    expect(screen.getByText("review.block.computed")).toBeTruthy();
+    expect(screen.queryByText("review.passed")).toBeNull();
+    expect(screen.queryByText("review.failed")).toBeNull();
+  });
+
+  it("shows the verdict the script gave", () => {
+    renderBlock({ status: "computed", coefficients: { slope: 0.96 }, quality: { passed: true } });
+    expect(screen.getByText("review.passed")).toBeTruthy();
+  });
+
+  it("shows a failed verdict with its reasons", () => {
+    renderBlock({
+      status: "computed",
+      coefficients: { slope: 0.96 },
+      quality: { passed: false, reasons: ["r² below 0.97"] },
+    });
+
+    expect(screen.getByText("review.failed")).toBeTruthy();
+    expect(screen.getByText("r² below 0.97")).toBeTruthy();
+  });
+
+  it("shows a skipped block's status", () => {
+    renderBlock({ status: "skipped", reason: "No dark reading" });
+
+    expect(screen.getByText("review.block.skipped")).toBeTruthy();
+  });
+});

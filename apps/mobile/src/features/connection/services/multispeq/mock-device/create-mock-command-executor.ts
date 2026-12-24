@@ -50,6 +50,9 @@ export function createMockCommandExecutor(deviceId: string): DeviceCommandExecut
     onProgress() {
       return () => undefined;
     },
+    calibrationDriver() {
+      return Promise.reject(new Error("A mock device cannot be calibrated"));
+    },
     destroy() {
       return Promise.resolve();
     },

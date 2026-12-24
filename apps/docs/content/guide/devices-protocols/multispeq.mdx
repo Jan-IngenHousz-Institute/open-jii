@@ -125,6 +125,17 @@ USB cable.
 The write sets the three coefficients and the time of the SPAD calibration, then
 reads the MultispeQ's memory back to verify them.
 
+The SPAD calibration needs nothing but the MultispeQ and the cards, so it also runs
+from the openJII app, as
+[Calibrate from the phone](/guide/devices-protocols/calibration#calibrate-from-the-phone)
+describes. Connect the MultispeQ over Bluetooth, select **Calibrate** on its row in
+**Devices**, pick the SPAD calibration and select **Start**. The steps are the ones
+above; the phone asks for each panel's printed value with **Record**, and then
+**Approve and write** and **Write** write the coefficients and read them back. Over a
+USB cable the phone knows only the four address bytes, so it calibrates the
+MultispeQ only when they fit one registered MultispeQ, and otherwise asks for
+Bluetooth.
+
 A MultispeQ reports four bytes of its Bluetooth address as its serial. From the
 device's **Calibration** tab, the wizard accepts the unit on the port when those
 bytes are the first four or the last four of the address the device is

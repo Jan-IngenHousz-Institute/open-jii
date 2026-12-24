@@ -87,6 +87,12 @@ function RootLayoutNav({ onReadyChange }: { onReadyChange?: (ready: boolean) => 
           name="measurement-flow"
           options={{ headerShown: false, gestureEnabled: false }}
         />
+        <Stack.Screen
+          name="calibration/run"
+          options={{ headerShown: false, gestureEnabled: false }}
+        />
+        <Stack.Screen name="calibration/history/[deviceId]" options={{ headerShown: true }} />
+        <Stack.Screen name="calibration/report/[runId]" options={{ headerShown: true }} />
         <Stack.Screen name="organizations/[id]" options={{ headerShown: true }} />
         <Stack.Screen name="discover/index" options={{ headerShown: true }} />
         <Stack.Screen name="discover/[id]" options={{ headerShown: true }} />

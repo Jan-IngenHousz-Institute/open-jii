@@ -1,0 +1,325 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { v4 as uuidv4 } from "uuid";
+import { calibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
+import type { CalibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
+import type {
+  CapturedReadings,
+  WriteOutcome,
+} from "~/features/calibration/domain/calibration-session";
+import { writeReportOf } from "~/features/calibration/domain/write-report";
+import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
+import type { RegisterableSensor } from "~/features/connection/domain/sensor-registration";
+import type { DeviceCommandExecutor } from "~/features/connection/services/device-command-executor";
+import { getConnectedDevices } from "~/features/connection/services/device-connection-manager/device-queries";
+import { orpc } from "~/shared/api/orpc";
+import type { Device } from "~/shared/types/device";
+
+import type {
+  CalibrationDefinitionVersion,
+  CalibrationRunPayload,
+  DeviceCalibration,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+import type {
+  CalibrationWriteResults,
+  CommandResult,
+  DeviceIdentity,
+  IDeviceDriver,
+} from "@repo/iot";
+import { AMBIT_COMMANDS, AmbitDriver, writeCalibrationBlocks } from "@repo/iot";
+
+import { useCalibrationCapture } from "./use-calibration-capture";
+import type { CaptureOutcome } from "./use-calibration-capture";
+
+export interface CalibrationRunTarget {
+  /** The phone's connection to the sensor. */
+  device: Device;
+  executor: DeviceCommandExecutor | undefined;
+  identity: DeviceIdentity | undefined;
+  /** The device the sensor is registered as, which the run is recorded against. */
+  sensor: IotDevice;
+  family: RegisterableSensor;
+  definitionId: string;
+  version: CalibrationDefinitionVersion;
+  /** What the sensor reported itself as, which the server holds against the device's serial. */
+  reportedSerial: string | undefined;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Whatever a check read, whether it finished or was cut short. */
+function readingsOf(outcome: CaptureOutcome): CalibrationRunPayload {
+  return outcome.kind === "captured" ? outcome.payload : outcome.partial;
+}
+
+async function isStillConnected(device: Device): Promise<boolean> {
+  const connected = await getConnectedDevices().catch(() => []);
+  return connected.some((candidate) => candidate.id === device.id);
+}
+
+/**
+ * A unit that does not answer leaves the state after the write out, rather than failing it. An
+ * Ambit's state comes from the restart the write's readback already spent; one that failed is not
+ * tried again, and only a write that reached no readback restarts the unit for it.
+ */
+async function readPostWriteInfo(
+  driver: IDeviceDriver,
+  readbackRestart: CommandResult<unknown> | undefined,
+): Promise<Record<string, unknown> | undefined> {
+  try {
+    if (driver instanceof AmbitDriver) {
+      if (readbackRestart === undefined) {
+        return { ...(await driver.readDeviceState()) };
+      }
+      if (!readbackRestart.success || typeof readbackRestart.data !== "string") {
+        return undefined;
+      }
+      return { ...(await driver.readDeviceState(readbackRestart.data)) };
+    }
+    const identity = await driver.getDeviceIdentity?.();
+    return identity === undefined ? undefined : { ...identity.raw };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * One calibration run on the phone, from the sensor's readings to the write and its record. The
+ * server records the run and computes its fit, so nothing here runs without a connection.
+ */
+export function useCalibrationRun(target: CalibrationRunTarget) {
+  const { device, executor, identity, sensor, family, definitionId, version, reportedSerial } =
+    target;
+  const queryClient = useQueryClient();
+  const session = useCalibrationSessionStore();
+  const capture = useCalibrationCapture(version.captureProcedure, device, executor);
+
+  const invalidateHistory = () =>
+    queryClient.invalidateQueries({ queryKey: orpc.iot.key() }).catch(() => undefined);
+
+  const createRun = useMutation(
+    orpc.iot.createCalibrationRun.mutationOptions({ networkMode: "always" }),
+  );
+  const approveRun = useMutation(
+    orpc.iot.approveCalibrationRun.mutationOptions({ networkMode: "always" }),
+  );
+  const rejectRun = useMutation(
+    orpc.iot.rejectCalibrationRun.mutationOptions({ networkMode: "always" }),
+  );
+  const reportWrite = useMutation(
+    orpc.iot.reportDeviceCalibrationWrite.mutationOptions({ networkMode: "always" }),
+  );
+
+  // A version the contract would refuse is left out rather than failing the run.
+  const parsedFirmware = zReportedFirmwareVersion.safeParse(identity?.firmwareVersion);
+  const firmwareVersion = parsedFirmware.success ? parsedFirmware.data : undefined;
+
+  /** An Ambit's stored configuration, as the web bench records it; any other unit's hello. */
+  async function readPreRunInfo(): Promise<Record<string, unknown>> {
+    try {
+      const driver = await executor?.calibrationDriver();
+      if (driver instanceof AmbitDriver) {
+        return { ...(await driver.readDeviceState()) };
+      }
+    } catch {
+      // A unit that does not answer is recorded with what it said when it connected.
+    }
+    return { ...identity?.raw };
+  }
+
+  async function start() {
+    session.start();
+    const preInfo = await readPreRunInfo();
+    const outcome = await capture.capture();
+    if (outcome.kind !== "captured") {
+      session.captureEnded(outcome);
+      return;
+    }
+
+    await submit({ payload: outcome.payload, skipped: outcome.skipped, preInfo });
+  }
+
+  /** The readings are kept whichever way this goes, so a failed upload never costs a rerun. */
+  async function submit(readings: CapturedReadings) {
+    session.captured(readings);
+    try {
+      const run = await createRun.mutateAsync({
+        deviceId: sensor.id,
+        definitionId,
+        definitionVersion: version.version,
+        payload: readings.payload,
+        skippedSeries: readings.skipped.length > 0 ? readings.skipped : undefined,
+        firmwareVersion,
+        reportedSerial,
+        preInfo: readings.preInfo,
+      });
+      session.recorded(run);
+    } catch (error) {
+      session.submitFailed(calibrationRefusal(error));
+    } finally {
+      void invalidateHistory();
+    }
+  }
+
+  async function retrySubmit() {
+    const { readings } = useCalibrationSessionStore.getState();
+    if (readings === null) return;
+    await submit(readings);
+  }
+
+  async function approve(runId: string) {
+    try {
+      session.approved(await approveRun.mutateAsync({ runId }));
+    } catch (error) {
+      session.refused(calibrationRefusal(error));
+    } finally {
+      void invalidateHistory();
+    }
+  }
+
+  async function reject(runId: string) {
+    try {
+      await rejectRun.mutateAsync({ runId });
+      session.rejected();
+    } catch (error) {
+      session.refused(calibrationRefusal(error));
+    } finally {
+      void invalidateHistory();
+    }
+  }
+
+  /**
+   * The coefficients are on the unit by the time this can fail, so it records without writing
+   * again; a refusal is what it answers with.
+   */
+  async function report(
+    calibration: DeviceCalibration,
+    writeId: string,
+    { results, postInfo, verification }: WriteOutcome,
+  ): Promise<CalibrationRefusal | null> {
+    try {
+      await reportWrite.mutateAsync({
+        calibrationId: calibration.id,
+        writeId,
+        ...writeReportOf(results),
+        postInfo,
+        verification,
+        reportedSerial,
+      });
+      return null;
+    } catch (error) {
+      return calibrationRefusal(error);
+    } finally {
+      void invalidateHistory();
+    }
+  }
+
+  /** The procedure's check once something reached the unit; a stop keeps what it read. */
+  async function check(
+    results: CalibrationWriteResults,
+  ): Promise<CalibrationRunPayload | undefined> {
+    const hasCheck = (version.captureProcedure.verify?.length ?? 0) > 0;
+    const wroteSomething = Object.values(results).some((result) => result.verified);
+    if (!hasCheck || !wroteSomething) return undefined;
+
+    session.checking(results);
+    const readings = readingsOf(await capture.verify());
+    return Object.keys(readings).length > 0 ? readings : undefined;
+  }
+
+  async function write(calibration: DeviceCalibration) {
+    if (executor === undefined) {
+      session.disconnected();
+      return;
+    }
+
+    const writeId = uuidv4();
+    session.writeStarted(writeId);
+
+    let driver: IDeviceDriver;
+    let results: CalibrationWriteResults;
+    let readbackRestart: CommandResult<unknown> | undefined;
+    try {
+      driver = await executor.calibrationDriver();
+      results = await writeCalibrationBlocks(driver, family, calibration.blocks, {
+        onSharedReadback: (command, result) => {
+          if (command === AMBIT_COMMANDS.REBOOT) readbackRestart = result;
+        },
+      });
+    } catch (error) {
+      if (await isStillConnected(device)) {
+        session.captureEnded({ kind: "failed", message: messageOf(error) });
+      } else {
+        session.disconnected();
+      }
+      return;
+    }
+
+    // Read before the check starts: a check is operator-paced and the phone may not outlive it.
+    const postInfo = await readPostWriteInfo(driver, readbackRestart);
+    const refusal = await report(calibration, writeId, {
+      results,
+      postInfo,
+      verification: undefined,
+    });
+
+    // Closed while writing: the write is on record, and nobody is left to answer a check.
+    const hasLeft = useCalibrationSessionStore.getState().phase === "ended";
+    if (hasLeft) return;
+
+    const verification = await check(results);
+    const outcome: WriteOutcome = { results, postInfo, verification };
+    // A check the server did not take stays open to record again, as a failed first report does.
+    const standingRefusal =
+      refusal ?? (verification === undefined ? null : await report(calibration, writeId, outcome));
+    if (standingRefusal !== null) {
+      session.writeUnrecorded(outcome, standingRefusal);
+      return;
+    }
+
+    session.writeRecorded(outcome);
+  }
+
+  /** Records the same write again, with what the unit reported after it and what its check read. */
+  async function retryReport() {
+    const { calibration, writeId, writeResults, postInfo, verification } =
+      useCalibrationSessionStore.getState();
+    if (calibration === null || writeId === null || writeResults === null) return;
+
+    const outcome: WriteOutcome = {
+      results: writeResults,
+      postInfo: postInfo ?? undefined,
+      verification: verification ?? undefined,
+    };
+    const refusal = await report(calibration, writeId, outcome);
+    if (refusal === null) {
+      session.writeRecorded(outcome);
+    } else {
+      session.writeUnrecorded(outcome, refusal);
+    }
+  }
+
+  /** Stop whatever runs on the sensor, and end a session that had not ended as cancelled. */
+  async function leave() {
+    await capture.leave();
+    if (useCalibrationSessionStore.getState().phase !== "ended") {
+      session.cancelled();
+    }
+  }
+
+  return {
+    session,
+    capture,
+    start,
+    retrySubmit,
+    approve,
+    reject,
+    write,
+    retryReport,
+    leave,
+    isDeciding: approveRun.isPending || rejectRun.isPending,
+  };
+}

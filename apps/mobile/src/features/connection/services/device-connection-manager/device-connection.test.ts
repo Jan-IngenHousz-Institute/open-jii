@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { connectedAddress } from "./device-connection";
+import { calibratesOver, connectedAddress } from "./device-connection";
 
 vi.mock("react-native-bluetooth-classic", () => ({ default: {} }));
 vi.mock("./serial-port-connection", () => ({}));
@@ -20,5 +20,18 @@ describe("connectedAddress", () => {
     expect(connectedAddress({ type: "mock-device", id: "2", name: "MultispeQ Dummy 2" })).toBe(
       "02:00:00:00:00:02",
     );
+  });
+});
+
+describe("calibratesOver", () => {
+  it("calibrates a real unit over Bluetooth or USB", () => {
+    expect(calibratesOver({ type: "bluetooth-classic", id: "A0:B1:C2:D3:E4:F5", name: "M" })).toBe(
+      true,
+    );
+    expect(calibratesOver({ type: "usb", id: "1002", name: "MiniPAR" })).toBe(true);
+  });
+
+  it("never calibrates a mock device, whose readings are simulated", () => {
+    expect(calibratesOver({ type: "mock-device", id: "2", name: "MultispeQ Dummy 2" })).toBe(false);
   });
 });

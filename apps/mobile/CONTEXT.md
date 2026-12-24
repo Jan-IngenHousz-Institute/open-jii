@@ -61,6 +61,25 @@ The serial the row asks with (`connection/domain/sensor-registration.ts`):
 
 Register calls `POST /api/v1/devices` and never waits for a connection: offline it says so and registers nothing. A refusal arrives with a reason code and its values, and the phone words it itself. Registering creates no AWS thing and issues no credentials. The phone's own registration (`shared/composition/ensure-device-registered.ts`) is a separate act.
 
+### Calibrating a sensor
+
+A field operator calibrates a registered sensor from its row on the Devices sheet (`connection/components/device-sheet/sensor-calibration-action.tsx`). The row offers **Calibrate** only when the **Calibrate gate** (`calibration/domain/calibrate-gate.ts`) is open: the phone is online, the transport is real (the Device ops `calibrates` column, false for a mock device), the sensor is registered as exactly one device, and the operator holds Can edit on it (`capabilities.canManage` on the device's detail). Otherwise the row says why before any run starts: offline, simulated, a MultispeQ over USB whose four bytes fit several registered ones, or no Can edit and who can give it.
+
+**Calibrate** opens a sheet of the family's released calibrations the operator can open, each at the released version whose firmware range holds what the sensor reported (`calibration/hooks/use-calibration-offer.ts`). It offers only those whose procedure's one instrument is the sensor under test (`needsNoBench`); the rest run on the web bench. A calibration the version route refuses is listed with the refusal's sentence. The list comes from the server, so a newly released calibration appears with no app release.
+
+A **Calibration session** (`calibration/domain/calibration-session.ts`, the run screen at `/calibration/run`) passes through capturing, recording, reviewing, confirming, writing and checking:
+
+- Capturing: the shared procedure interpreter reads the sensor through the driver its connection bound (`DeviceCommandExecutor.calibrationDriver()`). The phone drives no bench instrument.
+- Recording: the run goes to the server at the version it ran, with the firmware and serial the sensor reported, and the server computes its fit.
+- Reviewing: each block's fit and verdict, then **Approve and write** or **Reject**.
+- Confirming: the **Write confirmation** names the device and its registered serial, and refuses to write to a sensor that reports another serial.
+- Writing: the shared `writeCalibrationBlocks` writes each block and reads it back, and the write is reported before any check.
+- Checking: the procedure's verify steps read the sensor with what it now holds.
+
+A session ends as written, partly written, not written, unrecorded, rejected, cancelled, disconnected, refused or failed. Only written is complete (`isSessionComplete`). The session is not persisted: a run the phone was killed in stays on the server as it was left. The phone captures no run offline, since the server computes the fit. A refusal arrives with a reason code and its values, and the phone words it itself (`calibration/hooks/use-refusal-sentence.ts`).
+
+A sensor's **Calibration history** (`/calibration/history/[deviceId]`) shows the calibration in force and every run, each opening its **Run report** (`/calibration/report/[runId]`).
+
 ---
 
 ## Upload pipeline
@@ -169,7 +188,7 @@ Feature folders (`features/<f>/`) expose their `hooks/`, `stores/`, `services/`,
 
 ### Domain modules
 
-Pure rules live in `features/<f>/domain/` as per-transition functions returning `Partial<State>` plus derivation predicates; zustand stores are thin wrappers whose actions delegate (`nextStep: () => set(nextStepState)`). Reference implementations: `measurement-flow/domain/flow-transitions.ts` + `domain/iteration.ts`, `calibration/domain/calibration-transitions.ts`. Imperative multi-store orchestration goes in a feature service (`measurement-flow/services/flow-actions.ts`: `advanceWithAnswer`, `teardownFlow`) — components never run logic over `getState()`.
+Pure rules live in `features/<f>/domain/` as per-transition functions returning `Partial<State>` plus derivation predicates; zustand stores are thin wrappers whose actions delegate (`nextStep: () => set(nextStepState)`). Reference implementations: `measurement-flow/domain/flow-transitions.ts` + `domain/iteration.ts`, `calibration/domain/calibration-session.ts`. Imperative multi-store orchestration goes in a feature service (`measurement-flow/services/flow-actions.ts`: `advanceWithAnswer`, `teardownFlow`). Components never run logic over `getState()`.
 
 ### Flow session persistence
 
@@ -177,7 +196,7 @@ The two flow stores are persisted at `measurement-flow-storage` (persist `versio
 
 ### Device ops
 
-`connection/services/device-connection-manager/device-connection.ts` holds the single `Record<DeviceType, ops>` decision table over transports (connect/disconnect/unpair/createExecutor/address). Nothing else switches on `device.type`. Frame parsing is one shared `parseMultispeqFrame` for every transport. Disconnect detection (native event + query-cache subscriber) is `mountConnectionLifecycle`, mounted once at boot like the Outbox bridge. Battery is the react-query cache via `useBatteryLevel`, with no store mirror.
+`connection/services/device-connection-manager/device-connection.ts` holds the single `Record<DeviceType, ops>` decision table over transports (connect/disconnect/unpair/createExecutor/address/calibrates). Nothing else switches on `device.type`. Frame parsing is one shared `parseMultispeqFrame` for every transport. Disconnect detection (native event + query-cache subscriber) is `mountConnectionLifecycle`, mounted once at boot like the Outbox bridge. Battery is the react-query cache via `useBatteryLevel`, with no store mirror.
 
 ### Composition root
 
@@ -221,3 +240,6 @@ Provides the AsyncQueuer (concurrency + reactive state) and AsyncRetryer (per-it
 - Don't say "settle bridge useEffect on the Recent screen" — the **Outbox bridge** is mounted once at the app root.
 - Say "Request to join", not "apply" or "subscribe". The pending tag reads "Requested".
 - An unregistered sensor's tag reads **Not registered** and its action **Register**. Never say "registry" for a sensor's record: the **Device registry** is the map of open USB ports.
+- A registered sensor's action reads **Calibrate**; a computed run's decisions read **Approve and write** and **Reject**.
+- Say **in force** for the calibration the platform holds as current, and **written** only for coefficients verified on the sensor. A calibration in force may be on record only.
+- Never call a calibration session done, finished or complete unless it ended written.

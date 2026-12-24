@@ -25,6 +25,8 @@ interface DeviceTypeOps {
   createExecutor(device: Device): Promise<DeviceCommandExecutor | undefined>;
   /** The sensor's full hardware address, when the transport connected to one. */
   address(device: Device): string | undefined;
+  /** Whether a calibration may run over it: coefficients only ever go to a real unit. */
+  calibrates: boolean;
 }
 
 const bluetoothClassicOps: DeviceTypeOps = {
@@ -61,6 +63,7 @@ const bluetoothClassicOps: DeviceTypeOps = {
   address(device) {
     return device.id;
   },
+  calibrates: true,
 };
 
 // Serial state (Device registry with prune-based unplug detection and
@@ -83,6 +86,7 @@ const usbOps: DeviceTypeOps = {
   address() {
     return undefined;
   },
+  calibrates: true,
 };
 
 // Dev-only devices backed by an in-memory registry; connectable only when
@@ -106,6 +110,7 @@ const mockDeviceOps: DeviceTypeOps = {
   address(device) {
     return `02:00:00:00:00:${device.id.padStart(2, "0")}`;
   },
+  calibrates: false,
 };
 
 const deviceOps: Record<DeviceType, DeviceTypeOps> = {
@@ -120,6 +125,10 @@ export async function connectToDevice(device: Device): Promise<void> {
 
 export function connectedAddress(device: Device): string | undefined {
   return deviceOps[device.type].address(device);
+}
+
+export function calibratesOver(device: Device): boolean {
+  return deviceOps[device.type].calibrates;
 }
 
 export async function disconnectFromDevice(device: Device): Promise<void> {
