@@ -1,4 +1,4 @@
-import { createDeviceCalibration } from "@/test/factories";
+import { createCalibrationDefinitionRunPage, createDeviceCalibration } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor } from "@/test/test-utils";
 import { renderHook as renderHookWithoutProviders } from "@testing-library/react";
@@ -9,6 +9,7 @@ import { contract } from "@repo/api/contract";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { useCalibrationDefinitionRuns } from "../useCalibrationDefinitionRuns/useCalibrationDefinitionRuns";
+import { useRunDeviceCalibration } from "../useRunDeviceCalibration/useRunDeviceCalibration";
 import { useApproveCalibrationRun } from "./useApproveCalibrationRun";
 
 const RUN_ID = "33333333-3333-4333-8333-333333333333";
@@ -49,10 +50,12 @@ describe("useApproveCalibrationRun", () => {
       status: 201,
       body: createDeviceCalibration(),
     });
-    const runs = server.mount(contract.iot.listCalibrationDefinitionRuns, { body: [] });
+    const runs = server.mount(contract.iot.listCalibrationDefinitionRuns, {
+      body: createCalibrationDefinitionRunPage(),
+    });
 
     const { result } = renderHook(() => ({
-      runs: useCalibrationDefinitionRuns(DEFINITION_ID),
+      runs: useCalibrationDefinitionRuns(DEFINITION_ID, { page: 1, showTestRuns: false }),
       change: useApproveCalibrationRun(),
     }));
     await waitFor(() => {
@@ -61,5 +64,24 @@ describe("useApproveCalibrationRun", () => {
     await result.current.change.mutateAsync({ runId: RUN_ID });
 
     expect(runs.callCount).toBe(2);
+  });
+
+  it("refreshes the calibration the run applied", async () => {
+    server.mount(contract.iot.approveCalibrationRun, {
+      status: 201,
+      body: createDeviceCalibration(),
+    });
+    const applied = server.mount(contract.iot.getRunDeviceCalibration, { body: null });
+
+    const { result } = renderHook(() => ({
+      applied: useRunDeviceCalibration(RUN_ID),
+      change: useApproveCalibrationRun(),
+    }));
+    await waitFor(() => {
+      expect(result.current.applied.isSuccess).toBe(true);
+    });
+    await result.current.change.mutateAsync({ runId: RUN_ID });
+
+    expect(applied.callCount).toBe(2);
   });
 });

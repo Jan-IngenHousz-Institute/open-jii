@@ -43,7 +43,6 @@ function renderDetail(onBack = vi.fn()) {
   render(
     <CalibrationRunDetail
       runId={RUN_ID}
-      deviceId={DEVICE_ID}
       {...DEVICE}
       mayApprove={false}
       mayReject={false}
@@ -57,7 +56,6 @@ function renderManaged(onWriteToDevice = vi.fn()) {
   render(
     <CalibrationRunDetail
       runId={RUN_ID}
-      deviceId={DEVICE_ID}
       {...DEVICE}
       mayApprove
       mayReject
@@ -76,7 +74,7 @@ describe("CalibrationRunDetail", () => {
     server.mount(contract.iot.getCalibrationDefinition, {
       body: createCalibrationDefinition({ name: "MiniPAR bench" }),
     });
-    server.mount(contract.iot.listDeviceCalibrations, { body: [] });
+    server.mount(contract.iot.getRunDeviceCalibration, { body: null });
   });
 
   it("shows the procedure, the coefficients and the readings the fit came from", async () => {
@@ -193,8 +191,8 @@ describe("CalibrationRunDetail", () => {
   // Approval and the write are separate events; a run can be approved on record with
   // nothing on the hardware.
   it("says so when approved coefficients never reached the device", async () => {
-    server.mount(contract.iot.listDeviceCalibrations, {
-      body: [createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null })],
+    server.mount(contract.iot.getRunDeviceCalibration, {
+      body: createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null }),
     });
 
     renderDetail();
@@ -203,17 +201,15 @@ describe("CalibrationRunDetail", () => {
   });
 
   it("shows the write outcome and the check that followed it", async () => {
-    server.mount(contract.iot.listDeviceCalibrations, {
-      body: [
-        createDeviceCalibration({
-          runId: RUN_ID,
-          writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
-          writeResults: { par: { verified: true } },
-          writes: [VERIFIED_REPORT],
-          blockWrittenAt: { par: "2026-09-01T10:06:00.000Z" },
-          verification: { par_check: [{ par: 200.4, par_ref: 200 }] },
-        }),
-      ],
+    server.mount(contract.iot.getRunDeviceCalibration, {
+      body: createDeviceCalibration({
+        runId: RUN_ID,
+        writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
+        writeResults: { par: { verified: true } },
+        writes: [VERIFIED_REPORT],
+        blockWrittenAt: { par: "2026-09-01T10:06:00.000Z" },
+        verification: { par_check: [{ par: 200.4, par_ref: 200 }] },
+      }),
     });
 
     renderDetail();
@@ -223,23 +219,16 @@ describe("CalibrationRunDetail", () => {
     expect(screen.queryByText("iot.calibration.run.writeNever")).toBeNull();
   });
 
-  // The device carries every calibration it has ever had; only this run's own write
-  // says anything about this run.
-  it("ignores a write that belongs to another session", async () => {
-    server.mount(contract.iot.listDeviceCalibrations, {
-      body: [
-        createDeviceCalibration({
-          runId: "33333333-3333-4333-8333-333333333333",
-          writtenToDeviceAt: "2026-09-02T10:06:00.000Z",
-          writeResults: { par: { verified: true } },
-        }),
-      ],
-    });
+  it("reads this run's own calibration, and shows no write for a run that applied none", async () => {
+    const calibration = server.mount(contract.iot.getRunDeviceCalibration, { body: null });
 
     renderDetail();
 
     expect(await screen.findByText("MiniPAR bench v1")).toBeInTheDocument();
-    expect(screen.queryByText("iot.calibration.write.verified")).toBeNull();
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "iot.calibration.run.export" })).toBeEnabled();
+    });
+    expect(calibration.params.runId).toBe(RUN_ID);
     expect(screen.queryByText("iot.calibration.run.writeTitle")).toBeNull();
   });
 
@@ -652,7 +641,6 @@ describe("CalibrationRunDetail", () => {
         render(
           <CalibrationRunDetail
             runId={RUN_ID}
-            deviceId={DEVICE_ID}
             {...DEVICE}
             mayApprove={mayApprove}
             mayReject={mayReject}
@@ -701,7 +689,7 @@ describe("CalibrationRunDetail", () => {
     it("carries the approved calibration and the version that took it to the write", async () => {
       const applied = createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null });
       server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
-      server.mount(contract.iot.listDeviceCalibrations, { body: [applied] });
+      server.mount(contract.iot.getRunDeviceCalibration, { body: applied });
       const onWriteToDevice = renderManaged();
 
       await userEvent.click(
@@ -717,8 +705,8 @@ describe("CalibrationRunDetail", () => {
 
     it("offers no write without device manage rights", async () => {
       server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
-      server.mount(contract.iot.listDeviceCalibrations, {
-        body: [createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null })],
+      server.mount(contract.iot.getRunDeviceCalibration, {
+        body: createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null }),
       });
       renderDetail();
 
@@ -732,8 +720,8 @@ describe("CalibrationRunDetail", () => {
     // sent into a write that would leave the check out.
     it("offers nothing to write while the procedure cannot be read", async () => {
       server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
-      server.mount(contract.iot.listDeviceCalibrations, {
-        body: [createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null })],
+      server.mount(contract.iot.getRunDeviceCalibration, {
+        body: createDeviceCalibration({ runId: RUN_ID, writtenToDeviceAt: null }),
       });
       const definitionRead = server.mount(contract.iot.getCalibrationDefinition, {
         status: 403,
@@ -752,16 +740,14 @@ describe("CalibrationRunDetail", () => {
 
     it("offers nothing to write once the coefficients are on the device", async () => {
       server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
-      server.mount(contract.iot.listDeviceCalibrations, {
-        body: [
-          createDeviceCalibration({
-            runId: RUN_ID,
-            writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
-            writeResults: { par: { verified: true } },
-            writes: [VERIFIED_REPORT],
-            blockWrittenAt: { par: "2026-09-01T10:06:00.000Z" },
-          }),
-        ],
+      server.mount(contract.iot.getRunDeviceCalibration, {
+        body: createDeviceCalibration({
+          runId: RUN_ID,
+          writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
+          writeResults: { par: { verified: true } },
+          writes: [VERIFIED_REPORT],
+          blockWrittenAt: { par: "2026-09-01T10:06:00.000Z" },
+        }),
       });
       renderManaged();
 
@@ -774,14 +760,12 @@ describe("CalibrationRunDetail", () => {
     // The device runs on the approval that replaced this one.
     it("offers nothing to write once a later approval superseded the calibration", async () => {
       server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
-      server.mount(contract.iot.listDeviceCalibrations, {
-        body: [
-          createDeviceCalibration({
-            runId: RUN_ID,
-            writtenToDeviceAt: null,
-            supersededAt: "2026-09-02T08:00:00.000Z",
-          }),
-        ],
+      server.mount(contract.iot.getRunDeviceCalibration, {
+        body: createDeviceCalibration({
+          runId: RUN_ID,
+          writtenToDeviceAt: null,
+          supersededAt: "2026-09-02T08:00:00.000Z",
+        }),
       });
       renderManaged();
 
@@ -793,15 +777,13 @@ describe("CalibrationRunDetail", () => {
 
     it("offers the write while a block no later approval replaced is unwritten", async () => {
       server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
-      server.mount(contract.iot.listDeviceCalibrations, {
-        body: [
-          createDeviceCalibration({
-            runId: RUN_ID,
-            blocks: { par: { coefficients: { slope: 0.96 } }, led: { coefficients: { act: 1 } } },
-            blockSupersededAt: { par: "2026-09-02T08:00:00.000Z", led: null },
-            blockWrittenAt: { par: null, led: null },
-          }),
-        ],
+      server.mount(contract.iot.getRunDeviceCalibration, {
+        body: createDeviceCalibration({
+          runId: RUN_ID,
+          blocks: { par: { coefficients: { slope: 0.96 } }, led: { coefficients: { act: 1 } } },
+          blockSupersededAt: { par: "2026-09-02T08:00:00.000Z", led: null },
+          blockWrittenAt: { par: null, led: null },
+        }),
       });
       renderManaged();
 
@@ -815,18 +797,14 @@ describe("CalibrationRunDetail", () => {
     // A calibration counts as written only once every block it applied is confirmed.
     it("still offers the write after a report in which a block failed", async () => {
       server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
-      server.mount(contract.iot.listDeviceCalibrations, {
-        body: [
-          createDeviceCalibration({
-            runId: RUN_ID,
-            writtenToDeviceAt: null,
-            writeResults: { par: { verified: false, error: "timeout" } },
-            writes: [
-              { ...VERIFIED_REPORT, results: { par: { verified: false, error: "timeout" } } },
-            ],
-            blockWrittenAt: { par: null },
-          }),
-        ],
+      server.mount(contract.iot.getRunDeviceCalibration, {
+        body: createDeviceCalibration({
+          runId: RUN_ID,
+          writtenToDeviceAt: null,
+          writeResults: { par: { verified: false, error: "timeout" } },
+          writes: [{ ...VERIFIED_REPORT, results: { par: { verified: false, error: "timeout" } } }],
+          blockWrittenAt: { par: null },
+        }),
       });
       renderManaged();
 
@@ -877,7 +855,6 @@ describe("CalibrationRunDetail", () => {
       render(
         <CalibrationRunDetail
           runId={RUN_ID}
-          deviceId={DEVICE_ID}
           {...DEVICE}
           mayApprove={false}
           mayReject={false}
@@ -892,7 +869,7 @@ describe("CalibrationRunDetail", () => {
       await vi.waitFor(() => {
         expect(
           queryClient.getQueryState(
-            orpc.iot.listDeviceCalibrations.queryKey({ input: { deviceId: DEVICE_ID } }),
+            orpc.iot.getRunDeviceCalibration.queryKey({ input: { runId: RUN_ID } }),
           )?.status,
         ).toBe("success");
         expect(
@@ -947,7 +924,7 @@ describe("CalibrationRunDetail", () => {
 
     // Without the device's write log the file would say nothing was ever written.
     it("waits for the device's writes before it exports", async () => {
-      const calibrations = server.mount(contract.iot.listDeviceCalibrations, { status: 500 });
+      const calibrations = server.mount(contract.iot.getRunDeviceCalibration, { status: 500 });
 
       renderDetail();
 
@@ -974,7 +951,7 @@ describe("CalibrationRunDetail", () => {
       await vi.waitFor(() => {
         expect(
           queryClient.getQueryState(
-            orpc.iot.listDeviceCalibrations.queryKey({ input: { deviceId: DEVICE_ID } }),
+            orpc.iot.getRunDeviceCalibration.queryKey({ input: { runId: RUN_ID } }),
           )?.status,
         ).toBe("success");
       });

@@ -1,5 +1,11 @@
 import { LineChart } from "@/components/charts/line-chart";
-import { createCalibrationDefinitionRun } from "@/test/factories";
+import {
+  createCalibrationDefinitionRun,
+  createCalibrationDefinitionRunChart,
+  createCalibrationDefinitionRunPage,
+  createCalibrationDefinitionRunPoint,
+} from "@/test/factories";
+import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { useRouter } from "next/navigation";
@@ -7,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { CalibrationDefinitionRun } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationRunsTab } from "./calibration-runs-tab";
 
@@ -15,12 +22,49 @@ vi.mock("@/components/charts/line-chart", () => ({
 }));
 
 const DEFINITION_ID = "22222222-2222-4222-8222-222222222222";
+const NEXT_PAGE = { name: "pagination.next" };
 
-function renderTab(runs: CalibrationDefinitionRun[]) {
-  server.mount(contract.iot.listCalibrationDefinitionRuns, { body: runs });
+function renderPage() {
   render(
     <CalibrationRunsTab definitionId={DEFINITION_ID} calibrationName="MiniPAR PAR calibration" />,
   );
+}
+
+/** Answers both reads as the server does: test runs only when asked for, `perPage` runs a page. */
+function mountRuns(runs: CalibrationDefinitionRun[], perPage = 20) {
+  const testRunCount = runs.filter((run) => run.definitionVersionId === null).length;
+  const listed = ({ query }: SpyCall) =>
+    runs.filter((run) => query.testRuns === "true" || run.definitionVersionId !== null);
+
+  const list = server.mount(contract.iot.listCalibrationDefinitionRuns, {
+    body: (call: SpyCall) => {
+      const page = Number(call.query.page);
+      const matching = listed(call);
+      return createCalibrationDefinitionRunPage(
+        matching.slice((page - 1) * perPage, page * perPage),
+        {
+          page,
+          totalPages: Math.ceil(matching.length / perPage),
+          totalCount: matching.length,
+          testRunCount,
+        },
+      );
+    },
+  });
+  const chart = server.mount(contract.iot.getCalibrationDefinitionRunChart, {
+    body: (call: SpyCall) =>
+      createCalibrationDefinitionRunChart(
+        listed(call).map((run) => createCalibrationDefinitionRunPoint(run)),
+      ),
+  });
+
+  return { list, chart };
+}
+
+function renderTab(runs: CalibrationDefinitionRun[], perPage?: number) {
+  const spies = mountRuns(runs, perPage);
+  renderPage();
+  return spies;
 }
 
 // jsdom's Blob has no text().
@@ -76,10 +120,6 @@ describe("CalibrationRunsTab", () => {
     vi.mocked(LineChart).mockClear();
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it("lists each run with its columns and the reference instruments", async () => {
     renderTab([RELEASED]);
 
@@ -121,10 +161,12 @@ describe("CalibrationRunsTab", () => {
 
     await userEvent.click(screen.getByRole("switch"));
 
-    const row = screen.getByRole("row", { name: /MiniPAR 02/ });
+    const row = await screen.findByRole("row", { name: /MiniPAR 02/ });
     expect(within(row).getByText("iot.calibration.runs.testRun")).toBeInTheDocument();
     expect(within(row).getAllByText("–")).toHaveLength(2);
-    expect(plottedSeries().map((line) => line.name)).toEqual(["MiniPAR 01", "MiniPAR 02"]);
+    await waitFor(() => {
+      expect(plottedSeries().map((line) => line.name)).toEqual(["MiniPAR 01", "MiniPAR 02"]);
+    });
   });
 
   it("says so when every run is a test run", async () => {
@@ -172,44 +214,210 @@ describe("CalibrationRunsTab", () => {
     ).toBeInTheDocument();
   });
 
-  it("exports the rows on screen as a CSV file named after the calibration and the day", async () => {
-    const downloads: string[] = [];
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
-      this: HTMLAnchorElement,
-    ) {
-      downloads.push(this.download);
+  describe("a calibration with more runs than one page", () => {
+    const RUNS = [1, 2, 3].map((day) =>
+      createCalibrationDefinitionRun({
+        deviceId: `d${day}`,
+        deviceName: `MiniPAR 0${day}`,
+        createdAt: `2026-09-0${4 - day}T10:00:00.000Z`,
+      }),
+    );
+
+    it("turns the pages of the table and leaves the chart as it is", async () => {
+      const { chart } = renderTab(RUNS, 2);
+
+      expect(await screen.findByRole("link", { name: "MiniPAR 01" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "MiniPAR 02" })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "MiniPAR 03" })).toBeNull();
+      expect(plottedSeries()).toHaveLength(3);
+      const drawn = vi.mocked(LineChart).mock.calls.length;
+
+      await userEvent.click(screen.getByRole("button", NEXT_PAGE));
+
+      expect(await screen.findByRole("link", { name: "MiniPAR 03" })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "MiniPAR 01" })).toBeNull();
+      expect(screen.getByRole("button", NEXT_PAGE)).toBeDisabled();
+      expect(chart.callCount).toBe(1);
+      expect(vi.mocked(LineChart).mock.calls).toHaveLength(drawn);
     });
-    const blobs: Blob[] = [];
-    vi.stubGlobal(
-      "URL",
-      class extends URL {
-        static createObjectURL = vi.fn((blob: Blob) => {
-          blobs.push(blob);
-          return "blob:runs";
-        });
-        static revokeObjectURL = vi.fn();
+
+    it("goes back to the first page when test runs are shown", async () => {
+      const { list } = renderTab([...RUNS, TEST_RUN], 2);
+      await userEvent.click(await screen.findByRole("button", NEXT_PAGE));
+      await screen.findByRole("link", { name: "MiniPAR 03" });
+
+      await userEvent.click(screen.getByRole("switch"));
+
+      expect(await screen.findByRole("link", { name: "MiniPAR 01" })).toBeInTheDocument();
+      expect(list.calls.at(-1)?.query).toEqual({ page: "1", testRuns: "true" });
+    });
+
+    it("offers a page that could not be loaded again", async () => {
+      renderTab(RUNS, 2);
+      await screen.findByRole("table");
+      server.mount(contract.iot.listCalibrationDefinitionRuns, { status: 500 });
+      await userEvent.click(screen.getByRole("button", NEXT_PAGE));
+      expect(await screen.findByText("iot.calibration.loadError")).toBeInTheDocument();
+
+      mountRuns(RUNS, 2);
+      await userEvent.click(screen.getByRole("button", { name: "errors.tryAgain" }));
+
+      expect(await screen.findByRole("link", { name: "MiniPAR 03" })).toBeInTheDocument();
+    });
+  });
+
+  describe("the chart", () => {
+    const devices = (count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        createCalibrationDefinitionRun({ deviceName: `MiniPAR ${index}` }),
+      );
+
+    it.each([
+      { count: 10, hasLegend: true },
+      { count: 11, hasLegend: false },
+    ])(
+      "draws $count devices with a legend: $hasLegend, each point naming its device",
+      async ({ count, hasLegend }) => {
+        renderTab(devices(count));
+        await screen.findByRole("table");
+
+        const props = vi.mocked(LineChart).mock.lastCall?.[0];
+
+        expect(props?.data).toHaveLength(count);
+        expect(props?.config?.showLegend).toBe(hasLegend);
+        expect(props?.data[0].hovertemplate).toContain("%{fullData.name}");
       },
     );
 
-    try {
+    it("says how many runs it draws when there are more", async () => {
+      mountRuns([RELEASED]);
+      server.mount(contract.iot.getCalibrationDefinitionRunChart, {
+        body: createCalibrationDefinitionRunChart([createCalibrationDefinitionRunPoint(RELEASED)], {
+          totalCount: 4020,
+        }),
+      });
+      renderPage();
+
+      expect(
+        await screen.findByText("iot.calibration.runsTab.chartNewest:1:4,020"),
+      ).toBeInTheDocument();
+    });
+
+    it("says nothing of older runs when it draws them all", async () => {
+      renderTab([RELEASED]);
+
+      await screen.findByRole("table");
+      expect(screen.queryByText(/chartNewest/)).toBeNull();
+    });
+
+    it("keeps the table when its points could not be loaded, and offers them again", async () => {
+      mountRuns([RELEASED]);
+      server.mount(contract.iot.getCalibrationDefinitionRunChart, { status: 500 });
+      renderPage();
+
+      expect(await screen.findByText("iot.calibration.runsTab.chartError")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "MiniPAR 01" })).toBeInTheDocument();
+      expect(screen.getByRole("columnheader", { name: "slope" })).toBeInTheDocument();
+
+      mountRuns([RELEASED]);
+      await userEvent.click(screen.getByRole("button", { name: "errors.tryAgain" }));
+
+      expect(await screen.findByTestId("line-chart")).toBeInTheDocument();
+    });
+  });
+
+  describe("the export", () => {
+    const EXPORT = { name: "iot.calibration.runsTab.export" };
+    const downloads: string[] = [];
+    const blobs: Blob[] = [];
+
+    beforeEach(() => {
+      downloads.length = 0;
+      blobs.length = 0;
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        downloads.push(this.download);
+      });
+      vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+        if (blob instanceof Blob) {
+          blobs.push(blob);
+        }
+        return "blob:runs";
+      });
+      vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    async function exportedLines(): Promise<string[]> {
+      await waitFor(() => {
+        expect(blobs).toHaveLength(1);
+      });
+      return (await readText(blobs[0])).trim().split(/\r?\n/);
+    }
+
+    it("writes the runs listed to a CSV file named after the calibration and the day", async () => {
       renderTab([RELEASED, TEST_RUN]);
 
-      await userEvent.click(
-        await screen.findByRole("button", { name: "iot.calibration.runsTab.export" }),
-      );
+      await userEvent.click(await screen.findByRole("button", EXPORT));
 
+      const lines = await exportedLines();
       expect(downloads).toEqual([
         expect.stringMatching(/^minipar-par-calibration-\d{4}-\d{2}-\d{2}\.csv$/),
       ]);
-      const lines = (await readText(blobs[0])).trim().split(/\r?\n/);
       expect(lines).toHaveLength(2);
       expect(lines[0]).toContain("iot.calibration.runsTab.columns.reference");
       expect(lines[1]).toContain("MiniPAR 01");
       expect(lines[1]).toContain("2026-10-02T10:00:00.000Z");
       expect(lines[1]).toContain("0.9998");
-    } finally {
-      click.mockRestore();
-    }
+    });
+
+    it("writes the runs of every page, and one that moved between two pages once", async () => {
+      const [first, moved, last] = [1, 2, 3].map((day) =>
+        createCalibrationDefinitionRun({ deviceName: `MiniPAR 0${day}` }),
+      );
+      mountRuns([first, moved, last]);
+      renderPage();
+      const button = await screen.findByRole("button", EXPORT);
+      const list = server.mount(contract.iot.listCalibrationDefinitionRuns, {
+        body: ({ query }: SpyCall) =>
+          createCalibrationDefinitionRunPage(query.page === "1" ? [first, moved] : [moved, last], {
+            totalPages: 2,
+          }),
+      });
+
+      await userEvent.click(button);
+
+      const lines = await exportedLines();
+      expect(list.calls.map(({ query }) => query)).toEqual([
+        { page: "1", pageSize: "100" },
+        { page: "2", pageSize: "100" },
+      ]);
+      expect(lines.slice(1).map((line) => line.split(",")[0])).toEqual([
+        "MiniPAR 01",
+        "MiniPAR 02",
+        "MiniPAR 03",
+      ]);
+    });
+
+    it("writes no file and says so when a page could not be read", async () => {
+      renderTab([RELEASED]);
+      const button = await screen.findByRole("button", EXPORT);
+      server.mount(contract.iot.listCalibrationDefinitionRuns, { status: 500 });
+
+      await userEvent.click(button);
+
+      await waitFor(() => {
+        expect(vi.mocked(toast)).toHaveBeenCalledWith(
+          expect.objectContaining({ description: "iot.calibration.runsTab.exportFailed" }),
+        );
+      });
+      expect(blobs).toHaveLength(0);
+      expect(button).toBeEnabled();
+    });
   });
 
   it("opens a run's Session record on its device's Calibration tab", async () => {

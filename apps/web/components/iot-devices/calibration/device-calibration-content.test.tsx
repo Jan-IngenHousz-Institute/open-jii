@@ -176,7 +176,7 @@ describe("DeviceCalibrationContent", () => {
     mountDevice({ capabilities: createCapabilities({ canManage: true }) });
     server.mount(contract.iot.getActiveDeviceCalibration, { body: null });
     server.mount(contract.iot.listDeviceCalibrationRuns, { body: [run] });
-    server.mount(contract.iot.listDeviceCalibrations, { body: [] });
+    server.mount(contract.iot.getRunDeviceCalibration, { body: null });
     server.mount(contract.iot.getCalibrationRun, {
       body: createCalibrationRunDetail({ id: run.id, deviceId: DEVICE_ID }),
     });

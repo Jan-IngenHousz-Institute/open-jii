@@ -7,6 +7,7 @@ import Papa from "papaparse";
 
 import type {
   CalibrationDefinitionRun,
+  CalibrationDefinitionRunPoint,
   CalibrationRunBlockSummary,
   RunBenchInstrument,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -24,27 +25,17 @@ export interface RunSeries {
   y: number[];
 }
 
-interface ComparisonChoices {
-  block: string | undefined;
-  showTestRuns: boolean;
-}
-
 /**
- * The runs on screen, in the chosen block, with the text of each table cell and the values of
- * each CSV cell, so the table and the export are built from the same rows and columns.
+ * Runs in the chosen block, with the text of each table cell and the values of each CSV cell, so
+ * the table and the export share their columns. The plotted points name blocks and coefficients
+ * too, so neither changes with the page of runs in hand.
  */
 export class CalibrationRunComparison {
-  /** Every block any run produced, so hiding test runs never takes a block away. */
   readonly blocks: string[];
 
   readonly block: string | undefined;
 
-  /** Newest first, as the server lists them. */
-  readonly runs: CalibrationDefinitionRun[];
-
-  readonly testRunCount: number;
-
-  /** The chosen block's coefficients among the runs on screen. */
+  /** The chosen block's coefficients. */
   readonly coefficients: string[];
 
   /** The coefficients a line can plot: an array coefficient has no single value per run. */
@@ -62,28 +53,27 @@ export class CalibrationRunComparison {
   );
 
   constructor(
-    allRuns: CalibrationDefinitionRun[],
-    choices: ComparisonChoices,
+    /** Newest first, as the server lists them. */
+    readonly runs: CalibrationDefinitionRun[],
+    private readonly points: CalibrationDefinitionRunPoint[],
+    chosenBlock: string | undefined,
     private readonly t: Translate,
     private readonly tCommon: Translate,
     private readonly locale: string,
   ) {
-    this.testRunCount = allRuns.filter((run) => CalibrationRunComparison.isTestRun(run)).length;
-    this.runs = choices.showTestRuns
-      ? allRuns
-      : allRuns.filter((run) => !CalibrationRunComparison.isTestRun(run));
+    const blockNames = [
+      ...points.flatMap((point) => Object.keys(point.blocks)),
+      ...runs.flatMap((run) => Object.keys(run.blocks ?? {})),
+    ];
+    this.blocks = [...new Set(blockNames)].sort();
+    const isChosenBlockListed = chosenBlock !== undefined && this.blocks.includes(chosenBlock);
+    this.block = isChosenBlockListed ? chosenBlock : this.firstBlockWithCoefficients();
 
-    this.blocks = [...new Set(allRuns.flatMap((run) => Object.keys(run.blocks ?? {})))].sort();
-    const isChosenBlockListed = choices.block !== undefined && this.blocks.includes(choices.block);
-    this.block = isChosenBlockListed ? choices.block : this.firstBlockWithCoefficients();
-
-    const coefficientValues = this.runs.flatMap((run) =>
-      Object.entries(this.blockOf(run)?.coefficients ?? {}),
+    this.plottableCoefficients = CalibrationRunComparison.plottedNames(points, this.block);
+    const listedCoefficients = runs.flatMap((run) =>
+      Object.keys(this.blockOf(run)?.coefficients ?? {}),
     );
-    this.coefficients = [...new Set(coefficientValues.map(([name]) => name))];
-    this.plottableCoefficients = this.coefficients.filter((name) =>
-      coefficientValues.some(([valueName, value]) => valueName === name && !Array.isArray(value)),
-    );
+    this.coefficients = [...new Set([...this.plottableCoefficients, ...listedCoefficients])];
   }
 
   static isTestRun(run: CalibrationDefinitionRun): boolean {
@@ -187,28 +177,32 @@ export class CalibrationRunComparison {
     return this.writtenWord(run) ?? NO_VALUE;
   }
 
-  /** One line per device, oldest point first, over the runs on screen that hold a value. */
-  series(coefficient: string): RunSeries[] {
+  /** One line per device, oldest point first, over the points that hold a value. */
+  static series(
+    points: CalibrationDefinitionRunPoint[],
+    block: string | undefined,
+    coefficient: string,
+  ): RunSeries[] {
     const byDevice = new Map<string, RunSeries>();
-    const oldestFirst = [...this.runs].sort((left, right) =>
+    const oldestFirst = [...points].sort((left, right) =>
       left.createdAt.localeCompare(right.createdAt),
     );
 
-    for (const run of oldestFirst) {
-      const value = this.blockOf(run)?.coefficients?.[coefficient];
-      if (typeof value !== "number") {
+    for (const point of oldestFirst) {
+      const value = CalibrationRunComparison.pointValues(point, block)?.[coefficient];
+      if (value === undefined) {
         continue;
       }
 
-      const line = byDevice.get(run.deviceId) ?? {
-        deviceId: run.deviceId,
-        name: run.deviceName,
+      const line = byDevice.get(point.deviceId) ?? {
+        deviceId: point.deviceId,
+        name: point.deviceName,
         x: [],
         y: [],
       };
-      line.x.push(new Date(run.createdAt));
+      line.x.push(new Date(point.createdAt));
       line.y.push(value);
-      byDevice.set(run.deviceId, line);
+      byDevice.set(point.deviceId, line);
     }
 
     return [...byDevice.values()].sort((left, right) => left.name.localeCompare(right.name));
@@ -269,12 +263,31 @@ export class CalibrationRunComparison {
     return r2 === null ? "" : String(r2);
   }
 
-  /** A block every run on screen skipped has nothing to plot or list, so it is not where the tab opens. */
+  private static pointValues(
+    point: CalibrationDefinitionRunPoint,
+    block: string | undefined,
+  ): Record<string, number | undefined> | undefined {
+    return block === undefined ? undefined : point.blocks[block];
+  }
+
+  private static plottedNames(
+    points: CalibrationDefinitionRunPoint[],
+    block: string | undefined,
+  ): string[] {
+    const names = points.flatMap((point) =>
+      Object.keys(CalibrationRunComparison.pointValues(point, block) ?? {}),
+    );
+    return [...new Set(names)];
+  }
+
+  /** A block every run skipped has nothing to plot or list, so it is not where the tab opens. */
   private firstBlockWithCoefficients(): string | undefined {
-    const hasCoefficients = (block: string) =>
+    const isPlotted = (block: string) =>
+      CalibrationRunComparison.plottedNames(this.points, block).length > 0;
+    const isListed = (block: string) =>
       this.runs.some((run) => run.blocks?.[block]?.coefficients != null);
 
-    return this.blocks.find(hasCoefficients) ?? this.blocks.at(0);
+    return this.blocks.find(isPlotted) ?? this.blocks.find(isListed) ?? this.blocks.at(0);
   }
 
   private blockOf(run: CalibrationDefinitionRun): CalibrationRunBlockSummary | undefined {

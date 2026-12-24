@@ -1,75 +1,99 @@
 "use client";
 
+import { ListPagination } from "@/components/list-pagination";
+import { useCalibrationDefinitionRunChart } from "@/hooks/iot/useCalibrationDefinitionRunChart/useCalibrationDefinitionRunChart";
 import { useCalibrationDefinitionRuns } from "@/hooks/iot/useCalibrationDefinitionRuns/useCalibrationDefinitionRuns";
 import { useLocale } from "@/hooks/useLocale";
-import { Download } from "lucide-react";
 import { useState } from "react";
 
+import type {
+  CalibrationDefinitionRun,
+  CalibrationDefinitionRunPoint,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { EmptyState } from "@repo/ui/components/empty-state";
 import { Label } from "@repo/ui/components/label";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { Switch } from "@repo/ui/components/switch";
+import { cn } from "@repo/ui/lib/utils";
 
 import { CalibrationRunComparison } from "./calibration-run-comparison";
 import { CalibrationRunsChart } from "./calibration-runs-chart";
+import { CalibrationRunsExportButton } from "./calibration-runs-export-button";
 import { CalibrationRunsSelect } from "./calibration-runs-select";
 import { CalibrationRunsTable } from "./calibration-runs-table";
 
-function downloadCsv(filename: string, content: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: "text/csv" }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
+const NO_POINTS: CalibrationDefinitionRunPoint[] = [];
 
 interface CalibrationRunsTabProps {
   definitionId: string;
   calibrationName: string;
 }
 
-/** Every run of one calibration on the reader's devices: a coefficient over time above the runs. */
+/** The runs of one calibration on the reader's devices: a coefficient over time above the runs. */
 export function CalibrationRunsTab({ definitionId, calibrationName }: CalibrationRunsTabProps) {
   const { t } = useTranslation("iot");
   const { t: tCommon } = useTranslation("common");
   const locale = useLocale();
-  const runs = useCalibrationDefinitionRuns(definitionId);
 
+  const [page, setPage] = useState(1);
   const [block, setBlock] = useState<string>();
   const [coefficient, setCoefficient] = useState<string>();
   const [showTestRuns, setShowTestRuns] = useState(false);
 
-  if (runs.isLoading) {
-    return <Skeleton className="h-64 w-full" />;
-  }
-  if (runs.isError) {
+  const runs = useCalibrationDefinitionRuns(definitionId, { page, showTestRuns });
+  const chart = useCalibrationDefinitionRunChart(definitionId, { showTestRuns });
+
+  function renderFailedRead(description: string, retry: () => Promise<unknown>) {
     return (
-      <EmptyState size="inline" variant="error" description={t("iot.calibration.loadError")} />
+      <EmptyState
+        size="inline"
+        variant="error"
+        description={description}
+        action={
+          <Button type="button" variant="outline" size="sm" onClick={() => void retry()}>
+            {tCommon("errors.tryAgain")}
+          </Button>
+        }
+      />
     );
   }
-  if (!runs.data || runs.data.length === 0) {
+
+  // The chart's points settle which block the tab opens on, so the first draw waits for both.
+  if (runs.isLoading || chart.isLoading) {
+    return <Skeleton className="h-64 w-full" />;
+  }
+  if (!runs.data) {
+    return renderFailedRead(t("iot.calibration.loadError"), runs.refetch);
+  }
+
+  const { items, totalCount, totalPages, testRunCount } = runs.data;
+  const hasTestRuns = testRunCount > 0;
+  const hasRuns = totalCount > 0;
+  if (!hasRuns && !hasTestRuns) {
     return <EmptyState description={t("iot.calibration.runsTab.empty")} />;
   }
 
-  const comparison = new CalibrationRunComparison(
-    runs.data,
-    { block, showTestRuns },
-    t,
-    tCommon,
-    locale,
-  );
+  const points = chart.data?.runs ?? NO_POINTS;
+  const comparison = compare(items);
   const hasSeveralBlocks = comparison.blocks.length > 1;
-  const hasTestRuns = comparison.testRunCount > 0;
   const plotted =
     coefficient !== undefined && comparison.plottableCoefficients.includes(coefficient)
       ? coefficient
       : comparison.plottableCoefficients.at(0);
 
-  function exportRows() {
-    downloadCsv(CalibrationRunComparison.fileName(calibrationName, new Date()), comparison.csv());
+  function compare(listed: CalibrationDefinitionRun[]) {
+    return new CalibrationRunComparison(listed, points, block, t, tCommon, locale);
+  }
+
+  function csvOf(listed: CalibrationDefinitionRun[]) {
+    return compare(listed).csv();
+  }
+
+  function changeShowTestRuns(isShown: boolean) {
+    setShowTestRuns(isShown);
+    setPage(1);
   }
 
   return (
@@ -100,30 +124,48 @@ export function CalibrationRunsTab({ definitionId, calibrationName }: Calibratio
             <Switch
               id="calibration-runs-test-runs"
               checked={showTestRuns}
-              onCheckedChange={setShowTestRuns}
+              onCheckedChange={changeShowTestRuns}
             />
             <Label htmlFor="calibration-runs-test-runs" className="text-xs">
-              {t("iot.calibration.runsTab.showTestRuns", { count: comparison.testRunCount })}
+              {t("iot.calibration.runsTab.showTestRuns", { count: testRunCount })}
             </Label>
           </div>
         )}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="ml-auto"
-          onClick={exportRows}
-          disabled={comparison.runs.length === 0}
-        >
-          <Download className="mr-2 size-4" aria-hidden />
-          {t("iot.calibration.runsTab.export")}
-        </Button>
+        <CalibrationRunsExportButton
+          definitionId={definitionId}
+          calibrationName={calibrationName}
+          showTestRuns={showTestRuns}
+          disabled={!hasRuns}
+          toCsv={csvOf}
+        />
       </div>
 
-      {plotted !== undefined && (
-        <CalibrationRunsChart series={comparison.series(plotted)} coefficient={plotted} />
+      {chart.data === undefined &&
+        renderFailedRead(t("iot.calibration.runsTab.chartError"), chart.refetch)}
+      {chart.data !== undefined && plotted !== undefined && (
+        <CalibrationRunsChart
+          points={points}
+          totalCount={chart.data.totalCount}
+          block={comparison.block}
+          coefficient={plotted}
+        />
       )}
-      <CalibrationRunsTable comparison={comparison} />
+
+      {hasRuns ? (
+        <div
+          aria-busy={runs.isPlaceholderData}
+          inert={runs.isPlaceholderData}
+          className={cn(
+            "space-y-4 transition-opacity",
+            runs.isPlaceholderData && "pointer-events-none opacity-50",
+          )}
+        >
+          <CalibrationRunsTable comparison={comparison} />
+          <ListPagination page={page} totalPages={totalPages} onPageChange={setPage} />
+        </div>
+      ) : (
+        <EmptyState size="inline" description={t("iot.calibration.runsTab.onlyTestRuns")} />
+      )}
     </div>
   );
 }
