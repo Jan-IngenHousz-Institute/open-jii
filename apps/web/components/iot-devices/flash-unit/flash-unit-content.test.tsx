@@ -1295,6 +1295,25 @@ describe("FlashUnitContent for an Ambyte", () => {
     expect(reported).not.toContain(btoa(String.fromCharCode(...SETTINGS_IMAGE)));
   });
 
+  it("goes on with the flash when the device cannot be read again after its image is issued", async () => {
+    serveAmbyte(benchAmbyte(), await signedApp());
+    server.mount(contract.iot.lookupIotDevice, { body: { device: benchAmbyte() } });
+    stubSerial();
+    render(<FlashUnitContent />);
+    await chooseAmbyte();
+    await chooseThePort();
+    await screen.findByLabelText("iot.devices.firmware.flash.ambyte.ssid");
+    const laterReads = server.mount(contract.iot.getIotDevice, { status: 500 });
+
+    await fillAmbyteSettings();
+
+    expect(
+      await screen.findByText("iot.devices.firmware.flash.ambyte.done:1.4.0"),
+    ).toBeInTheDocument();
+    expect(laterReads.called).toBe(true);
+    expect(screen.queryByText("iot.devices.firmware.loadError")).not.toBeInTheDocument();
+  });
+
   describe("with a settings image held", () => {
     const RETRY = { name: "iot.devices.firmware.flash.ambyte.retryRelease:v1.4.0" };
     const GO_ON = { name: "iot.devices.flashUnit.loseImageAction" };

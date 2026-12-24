@@ -65,7 +65,7 @@ export default function DeviceFirmwarePage() {
   const {
     data: releases,
     isLoading,
-    isError,
+    isLoadingError,
     error,
     refetch: refetchReleases,
   } = useIotFirmwareReleases(releasesFamily, { enabled: isManaged });
@@ -94,17 +94,17 @@ export default function DeviceFirmwarePage() {
   const latest = (releases?.releases ?? []).find((release) => release.latest) ?? null;
 
   const benchFamily = isBenchFlashFamily(family) ? family : null;
+  // A later read that fails leaves the panel, which may be writing or hold a settings image.
   const mayFlash =
     benchFamily !== null &&
     allowsDeviceAction(device.capabilities, "flashAtBench") &&
-    !isLoading &&
-    !isError;
+    releases !== undefined;
 
   function renderReleases() {
     if (hasNoFirmwareLine) {
       return <EmptyState size="inline" description={t("iot.devices.firmware.noFirmwareLine")} />;
     }
-    if (isError) {
+    if (isLoadingError) {
       return (
         <EmptyState
           size="inline"
@@ -204,7 +204,7 @@ export default function DeviceFirmwarePage() {
             <FirmwareFlashPanel
               family={benchFamily}
               device={device}
-              releases={releases?.releases ?? []}
+              releases={releases.releases}
               reportedVersion={installed}
             />
           )}

@@ -53,13 +53,14 @@ export function FlashUnitDevice({
   const detail = deviceRead.data;
   const name = device.name ?? device.serialNumber;
   const mayFlash = detail !== undefined && allowsDeviceAction(detail.capabilities, "flashAtBench");
-  const isLoadFailed = deviceRead.isError || releases.isError;
+  // A later read that fails leaves the panel, which may be writing or hold a settings image.
+  const isLoadFailed = deviceRead.isLoadingError || releases.isLoadingError;
 
   function handleRetry() {
-    if (deviceRead.isError) {
+    if (deviceRead.isLoadingError) {
       void deviceRead.refetch();
     }
-    if (releases.isError) {
+    if (releases.isLoadingError) {
       void releases.refetch();
     }
   }
