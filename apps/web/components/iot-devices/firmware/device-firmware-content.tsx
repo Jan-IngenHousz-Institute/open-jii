@@ -196,7 +196,7 @@ export default function DeviceFirmwarePage() {
         description={t("iot.devices.firmware.description")}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="space-y-6">
           <PanelCard title={t("iot.devices.firmware.currentTitle")}>{renderStatus()}</PanelCard>
 
