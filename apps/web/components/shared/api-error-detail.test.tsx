@@ -18,6 +18,14 @@ describe("ApiErrorDetail", () => {
     expect(screen.getByText("The unit reports another serial.")).not.toHaveClass("font-mono");
   });
 
+  it("shows the sentence for a call that got no answer as text", () => {
+    render(
+      <ApiErrorDetail error={{ kind: "unreachable", text: "openJII could not be reached." }} />,
+    );
+
+    expect(screen.getByText("openJII could not be reached.")).not.toHaveClass("font-mono");
+  });
+
   it("shows a raw server message in monospace", () => {
     render(<ApiErrorDetail error={{ kind: "message", text: "Request failed with status 500" }} />);
 

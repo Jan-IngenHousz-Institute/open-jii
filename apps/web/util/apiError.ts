@@ -92,9 +92,10 @@ type NotComputedSentenceKey =
 
 type Translate = ReturnType<typeof useTranslation>["t"];
 
-/** A sentence the app wrote for a reason code, or the server's own message. */
+/** A sentence the app wrote, for a reason code or for no answer at all, or the server's own message. */
 export type ApiErrorText =
   | { kind: "reason"; code: ReasonCode; text: string }
+  | { kind: "unreachable"; text: string }
   | { kind: "message"; text: string };
 
 const zIsoDateTime = z.string().datetime();
@@ -163,12 +164,19 @@ function reasonSentence(
   return text === null ? null : { code, text };
 }
 
-/** The sentence a code lists reads as, or the server's own message. */
+/**
+ * The sentence of a failed API call: the one its code lists, the one for a call that got no
+ * answer, or the server's own message. The client hands on whatever `fetch` rejects with, a lost
+ * network and a timeout alike, so a call that got no answer is known by its missing status.
+ */
 export function describeApiError(error: unknown, t: Translate, locale: string): ApiErrorText {
   const parsed = parseApiError(error);
 
   const reason = reasonSentence(parsed?.code, parsed?.details, t, locale);
   if (reason !== null) return { kind: "reason", ...reason };
+
+  const isUnanswered = parsed === undefined && getOpenAPIError(error) === undefined;
+  if (isUnanswered) return { kind: "unreachable", text: t("errors.unreachable") };
 
   const fallback = error instanceof Error ? error.message : String(error);
   return { kind: "message", text: parsed?.message ?? fallback };

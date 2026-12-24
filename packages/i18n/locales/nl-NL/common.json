@@ -1273,6 +1273,7 @@
       "upTo": "tot en met {{newest}}",
       "any": "elke firmware"
     },
+    "unreachable": "openJII was niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
     "pageNotFound": "Pagina niet gevonden",
     "pageNotFoundDescription": "Deze pagina lijkt niet te bestaan. <0>Klik hier</0> om naar de startpagina te gaan.",
     "somethingWentWrong": "Er is iets misgegaan",

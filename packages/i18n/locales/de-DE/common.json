@@ -1273,6 +1273,7 @@
       "upTo": "bis {{newest}}",
       "any": "jede Firmware"
     },
+    "unreachable": "openJII war nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "pageNotFound": "Seite nicht gefunden",
     "pageNotFoundDescription": "Diese Seite scheint nicht zu existieren. <0>Klicken Sie hier</0>, um zur Startseite zurückzukehren.",
     "somethingWentWrong": "Etwas ist schief gelaufen",

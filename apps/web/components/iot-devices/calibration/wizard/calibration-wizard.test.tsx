@@ -2859,6 +2859,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       await captureThreePoints();
       await screen.findByText("iot.calibration.capture.submitFailed");
+      expect(screen.getByText("errors.unreachable")).not.toHaveClass("font-mono");
 
       const createSpy = server.mount(contract.iot.createCalibrationRun, {
         status: 201,

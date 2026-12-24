@@ -1346,7 +1346,7 @@
         "outsideDraft": "Dieser Entwurf gilt für Firmware {{range}}. Dieses Exemplar meldet Firmware {{firmware}}, daher kann der Entwurf nicht damit ausprobiert werden.",
         "outsideDraftUnreported": "Dieser Entwurf gilt für Firmware {{range}}. Dieses Exemplar meldet keine Firmwareversion, daher kann der Entwurf nicht damit ausprobiert werden.",
         "draftReleased": "Diese Kalibrierung wurde festgeschrieben, nachdem Sie diese Seite geöffnet haben, daher gibt es keinen Entwurf mehr zum Ausprobieren. Starten Sie einen neuen Lauf auf der Seite der Kalibrierung.",
-        "draftUnchecked": "Der Entwurf konnte nicht auf Änderungen geprüft werden, daher wurde nichts gestartet. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+        "draftUnchecked": "Der Entwurf konnte nicht auf Änderungen geprüft werden, daher wurde nichts gestartet.",
         "rigChanged": "Die Instrumente, die diese Kalibrierung benötigt, haben sich geändert. Verbinden Sie, was hier aufgeführt ist, und starten Sie dann erneut."
       },
       "declare": {

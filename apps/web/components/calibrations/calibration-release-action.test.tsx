@@ -151,7 +151,7 @@ describe("CalibrationReleaseAction", () => {
     await waitFor(() => {
       expect(toast).toHaveBeenLastCalledWith({
         title: "iot.calibration.detail.releaseError",
-        description: "Failed to fetch",
+        description: "errors.unreachable",
         variant: "destructive",
       });
     });

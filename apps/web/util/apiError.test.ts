@@ -1,5 +1,8 @@
+import { orpcClient } from "@/lib/orpc";
+import { server } from "@/test/msw/server";
 import { renderHook } from "@/test/test-utils";
 import { ORPCError } from "@orpc/client";
+import { HttpResponse, delay, http } from "msw";
 import { beforeAll, describe, it, expect, vi } from "vitest";
 
 import { FIT_VALUE_CHECKS, REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
@@ -177,10 +180,52 @@ describe("describeApiError", () => {
     });
   });
 
-  it("reads an error that is not from the API as its own message", () => {
-    expect(describeApiError(new Error("Port closed"), translate(), "en-US")).toEqual({
-      kind: "message",
-      text: "Port closed",
+  describe("for a call that got no answer", () => {
+    const DEVICE_ID = "3f0c1a9e-5a53-4a86-9f5e-0d7c2b1e4a10";
+    const unreachable = { kind: "unreachable", text: "errors.unreachable" };
+
+    async function failureOf(call: Promise<unknown>): Promise<unknown> {
+      return call.then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    }
+
+    it("says openJII could not be reached when the network is lost", async () => {
+      server.use(http.get("*/devices/:deviceId", () => HttpResponse.error()));
+
+      const error = await failureOf(orpcClient.iot.getIotDevice({ deviceId: DEVICE_ID }));
+
+      expect(error).toBeInstanceOf(Error);
+      expect(describeApiError(error, translate(), "en-US")).toEqual(unreachable);
+      expect(isRefusal(error)).toBe(false);
+    });
+
+    it("says the same when the call ran out of time", async () => {
+      server.use(
+        http.get("*/devices/:deviceId", async () => {
+          await delay("infinite");
+        }),
+      );
+
+      const signal = AbortSignal.timeout(10);
+      const error = await failureOf(
+        orpcClient.iot.getIotDevice({ deviceId: DEVICE_ID }, { signal }),
+      );
+
+      expect(error).toHaveProperty("name", "TimeoutError");
+      expect(describeApiError(error, translate(), "en-US")).toEqual(unreachable);
+      expect(isRefusal(error)).toBe(false);
+    });
+
+    it("does not say it of a gateway's answer, which carries no message to read", async () => {
+      server.use(
+        http.get("*/devices/:deviceId", () => HttpResponse.text("Bad gateway", { status: 502 })),
+      );
+
+      const error = await failureOf(orpcClient.iot.getIotDevice({ deviceId: DEVICE_ID }));
+
+      expect(describeApiError(error, translate(), "en-US").kind).toBe("message");
     });
   });
 
