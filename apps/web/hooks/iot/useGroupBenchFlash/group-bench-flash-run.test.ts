@@ -1,4 +1,5 @@
 import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
+import type { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
 import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { checkedRelease, manifestImages } from "@/test/bench-release";
 import { createFirmwareRelease } from "@/test/factories";
@@ -114,10 +115,12 @@ const losesPort: Script = (report) => {
 function fakeFlasher(scripts: Record<string, Script>, events: string[], refused: Set<string>) {
   let flashing = 0;
   let mostAtOnce = 0;
+  const files: FirmwareFiles[] = [];
 
   const flasher: MemberFlasher = {
-    check(target) {
+    check(target, _release, runFiles) {
       events.push(`check ${target.deviceId}`);
+      files.push(runFiles);
       return Promise.resolve(
         refused.has(target.deviceId) ? NOT_SIGNED : { outcome: "passed", release: checkedV140 },
       );
@@ -140,7 +143,7 @@ function fakeFlasher(scripts: Record<string, Script>, events: string[], refused:
     offer: () => undefined,
   };
 
-  return { flasher, mostAtOnce: () => mostAtOnce };
+  return { flasher, files, mostAtOnce: () => mostAtOnce };
 }
 
 /** The group's connections, with the units that are no longer connected. */
@@ -171,7 +174,7 @@ function runOver(
   const gone = new Set<string>();
   const rows = new Map<string, GroupFlashRow[]>();
   const unsigned = new Set<string>();
-  const { flasher, mostAtOnce } = fakeFlasher(scripts, events, unsigned);
+  const { flasher, files, mostAtOnce } = fakeFlasher(scripts, events, unsigned);
 
   const run = new GroupBenchFlashRun({
     action,
@@ -186,6 +189,7 @@ function runOver(
   return {
     run,
     events,
+    files,
     gone,
     unsigned,
     rows,
@@ -195,6 +199,18 @@ function runOver(
 }
 
 describe("GroupBenchFlashRun", () => {
+  it("reads its releases from one set of files, so a run over many units asks for each file once", async () => {
+    const run = runOver([member("a1"), member("a2")], {
+      a1: succeeds(fakePort()),
+      a2: succeeds(fakePort()),
+    });
+
+    await run.run.run();
+
+    expect(run.files).toHaveLength(2);
+    expect(run.files[1]).toBe(run.files[0]);
+  });
+
   it("flashes members in turn on one port each, going on past a failure and a lost unit, which it drops", async () => {
     const back = fakePort();
     const run = runOver([member("a1"), member("a2"), member("a3"), member("m1", "ambyte")], {
