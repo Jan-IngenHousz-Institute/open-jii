@@ -16,7 +16,6 @@ import {
   decimal,
   customType,
   vector,
-  date,
 } from "drizzle-orm/pg-core";
 
 // Child table updated_at triggers are migration-only; drizzle-kit db:push does not install them.
@@ -1789,33 +1788,36 @@ export const agentCreateRequests = pgTable(
   ],
 );
 
-const assistantUsage = {
-  // Includes the cached ones.
-  inputTokens: integer("input_tokens").default(0).notNull(),
-  cachedInputTokens: integer("cached_input_tokens").default(0).notNull(),
-  outputTokens: integer("output_tokens").default(0).notNull(),
-  // Millionths of a US dollar.
-  costMicroUsd: integer("cost_micro_usd").default(0).notNull(),
-};
+const isOneOf = (column: AnyPgColumn, values: readonly string[]) =>
+  sql`${column} IN (${sql.raw(values.map((value) => `'${value}'`).join(", "))})`;
+
+const assistantFeedbackAnswers = ["yes", "no", "dismissed"] as const;
+const assistantTurnStates = ["running", "succeeded", "stopped", "failed"] as const;
+const assistantFailureReasons = [
+  "provider_error",
+  "time_limit",
+  "interrupted",
+  "answer_too_long",
+] as const;
 
 // Closing an account keeps the user row, so the closure deletes these rows itself.
 export const assistantThreads = pgTable(
   "assistant_threads",
   {
-    id: uuid("id").primaryKey(),
+    id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     title: varchar("title", { length: 120 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }).defaultNow().notNull(),
-    feedback: text("feedback", { enum: ["yes", "no", "dismissed"] }),
+    feedback: text("feedback", { enum: assistantFeedbackAnswers }),
     feedbackImprovement: varchar("feedback_improvement", { length: 1000 }),
     feedbackAt: timestamp("feedback_at", { withTimezone: true }),
   },
   (t) => [
     index("assistant_threads_by_last_use").on(t.userId, t.lastUsedAt, t.id),
-    check("assistant_threads_feedback", sql`${t.feedback} IN ('yes', 'no', 'dismissed')`),
+    check("assistant_threads_feedback", isOneOf(t.feedback, assistantFeedbackAnswers)),
     check(
       "assistant_threads_feedback_at",
       sql`(${t.feedback} IS NULL) = (${t.feedbackAt} IS NULL)`,
@@ -1830,97 +1832,30 @@ export const assistantThreads = pgTable(
 export const assistantTurns = pgTable(
   "assistant_turns",
   {
-    id: uuid("id").primaryKey(),
+    id: uuid("id").primaryKey().defaultRandom(),
     threadId: uuid("thread_id")
       .notNull()
       .references(() => assistantThreads.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
     question: text("question").notNull(),
-    state: text("state", { enum: ["running", "succeeded", "stopped", "failed"] })
-      .default("running")
-      .notNull(),
-    failureReason: text("failure_reason", {
-      enum: [
-        "provider_error",
-        "provider_refused",
-        "time_limit",
-        "session_ended",
-        "interrupted",
-        "answer_too_long",
-      ],
-    }),
+    state: text("state", { enum: assistantTurnStates }).default("running").notNull(),
+    failureReason: text("failure_reason", { enum: assistantFailureReasons }),
     // The ordered parts that zAssistantAnswer in @repo/api describes.
     answer: jsonb("answer").default([]).notNull(),
     model: text("model").notNull(),
-    effort: text("effort").notNull(),
-    // Only the holder of the lease may write to a running turn. Past its end anyone may close it.
-    leaseId: uuid("lease_id"),
-    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
-    ...assistantUsage,
-    isUsageEstimated: boolean("is_usage_estimated").default(true).notNull(),
-    // The question counts, and its use is charged, on the UTC day of this moment.
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [
     unique("assistant_turns_position").on(t.threadId, t.position),
-    uniqueIndex("assistant_turns_one_running")
-      .on(t.threadId)
-      .where(sql`state = 'running'`),
-    index("assistant_turns_by_finish").on(t.finishedAt),
-    check(
-      "assistant_turns_state",
-      sql`${t.state} IN ('running', 'succeeded', 'stopped', 'failed')`,
-    ),
-    check(
-      "assistant_turns_failure_reason",
-      sql`${t.failureReason} IN ('provider_error', 'provider_refused', 'time_limit', 'session_ended', 'interrupted', 'answer_too_long')`,
-    ),
+    check("assistant_turns_state", isOneOf(t.state, assistantTurnStates)),
+    check("assistant_turns_failure_reason", isOneOf(t.failureReason, assistantFailureReasons)),
     check(
       "assistant_turns_failed_with_reason",
       sql`(${t.state} = 'failed') = (${t.failureReason} IS NOT NULL)`,
     ),
     check("assistant_turns_finished_at", sql`(${t.state} = 'running') = (${t.finishedAt} IS NULL)`),
-    check(
-      "assistant_turns_lease",
-      sql`num_nonnulls(${t.leaseId}, ${t.leaseExpiresAt}) = CASE WHEN ${t.state} = 'running' THEN 2 ELSE 0 END`,
-    ),
   ],
-);
-
-// What a turn produced, in order, for anyone following it. Removed a day after the turn ends.
-export const assistantTurnEvents = pgTable(
-  "assistant_turn_events",
-  {
-    turnId: uuid("turn_id")
-      .notNull()
-      .references(() => assistantTurns.id, { onDelete: "cascade" }),
-    position: integer("position").notNull(),
-    // One zAssistantLogEvent of @repo/api.
-    event: jsonb("event").notNull(),
-  },
-  (t) => [primaryKey({ name: "assistant_turn_events_key", columns: [t.turnId, t.position] })],
-);
-
-// Without these a late repeat of a send would start a deleted thread again. Removed after a day.
-export const assistantDeletedThreads = pgTable("assistant_deleted_threads", {
-  threadId: uuid("thread_id").primaryKey(),
-  deletedAt: timestamp("deleted_at", { withTimezone: true }).defaultNow().notNull(),
-});
-
-// Kept apart from the turns, so deleting a thread gives no questions back.
-export const assistantUsageDays = pgTable(
-  "assistant_usage_days",
-  {
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    // In UTC.
-    day: date("day").notNull(),
-    questions: integer("questions").notNull(),
-    ...assistantUsage,
-  },
-  (t) => [primaryKey({ name: "assistant_usage_days_key", columns: [t.userId, t.day] })],
 );
 
 // No row means every setting is at its default.
@@ -1939,12 +1874,14 @@ export interface LibraryCitation {
   licenceUrl: string;
 }
 
+const libraryKinds = ["docs", "paper"] as const;
+
 /** Docs pages and approved papers the assistant may quote. No researcher content belongs here. */
 export const libraryDocuments = pgTable(
   "library_documents",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    kind: text("kind", { enum: ["docs", "paper"] }).notNull(),
+    kind: text("kind", { enum: libraryKinds }).notNull(),
     // The path of a docs page, or the PMC id of a paper.
     key: text("key").notNull(),
     title: text("title").notNull(),
@@ -1958,7 +1895,7 @@ export const libraryDocuments = pgTable(
   },
   (t) => [
     unique("library_documents_key").on(t.kind, t.key),
-    check("library_documents_kind", sql`${t.kind} IN ('docs', 'paper')`),
+    check("library_documents_kind", isOneOf(t.kind, libraryKinds)),
     check("library_documents_citation", sql`(${t.kind} = 'paper') = (${t.citation} IS NOT NULL)`),
   ],
 );
