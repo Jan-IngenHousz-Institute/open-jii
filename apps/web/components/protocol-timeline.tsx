@@ -5,13 +5,17 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useTranslation } from "@repo/i18n";
 import type { Schedule, Span } from "@repo/multispeq-protocol/schedule";
+import { cn } from "@repo/ui/lib/utils";
 
 const tone = {
-  pulse: "var(--primary)",
+  pulse: "var(--tone-pulse)",
   wait: "var(--chart-3)",
-  illumination: "var(--chart-2)",
+  illumination: "var(--tone-illumination)",
   unknown: "var(--muted)",
 };
+// Pulses stay blue-green and light stays green, although `--primary` turns green in dark mode.
+const toneVariables =
+  "[--tone-illumination:var(--chart-2)] [--tone-pulse:var(--primary)] dark:[--tone-illumination:var(--primary)] dark:[--tone-pulse:var(--chart-2)]";
 const pageSize = 100;
 function pageStart(index: number) {
   return Math.floor(index / pageSize) * pageSize;
@@ -214,7 +218,12 @@ export function Timeline({
       .join(" · ");
   }
   return (
-    <section className="bg-card text-foreground mb-4 min-w-0 space-y-2 rounded-lg border p-3 text-xs tabular-nums">
+    <section
+      className={cn(
+        "bg-card text-foreground mb-4 min-w-0 space-y-2 rounded-lg border p-3 text-xs tabular-nums",
+        toneVariables,
+      )}
+    >
       <div className="flex flex-wrap items-center justify-between gap-1">
         <strong className="text-sm">{tr("title")}</strong>
         <span className="text-muted-foreground">{tr("offline")}</span>
