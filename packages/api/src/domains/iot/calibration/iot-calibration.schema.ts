@@ -197,10 +197,15 @@ export const zCalibrationDefinitionDetail = zCalibrationDefinition
   .extend(zCalibrationReleaseState.shape)
   .extend({
     capabilities: zResourceCapabilities,
-    /** Above zero the definition cannot be deleted, since a run records which one it ran. */
-    runCount: z.number().int().nonnegative(),
+    /**
+     * Above zero the definition cannot be deleted, since a run records which one it ran. Both
+     * counts are null for a caller who may not manage it: they say how much a lab uses it.
+     */
+    runCount: z.number().int().nonnegative().nullable(),
     /** Runs of the draft, which releasing leaves as they are. */
-    testRunCount: z.number().int().nonnegative(),
+    testRunCount: z.number().int().nonnegative().nullable(),
+    /** The yes or no behind `testRunCount`, for every reader. */
+    hasTestRuns: z.boolean(),
   });
 
 export const zCalibrationDefinitionSummary = zCalibrationDefinition

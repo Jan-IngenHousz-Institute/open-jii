@@ -1525,6 +1525,7 @@
         "releaseHint_zero": "It has no test runs. Runs from now on rely on it, so this version can no longer be edited. This cannot be undone.",
         "releaseHint_one": "It has 1 test run. Runs from now on rely on it, so this version can no longer be edited. This cannot be undone.",
         "releaseHint_other": "It has {{count}} test runs. Runs from now on rely on it, so this version can no longer be edited. This cannot be undone.",
+        "releaseHintUncounted": "It has test runs. Runs from now on rely on it, so this version can no longer be edited. This cannot be undone.",
         "releaseSuccess": "Calibration released",
         "notSaving_one": "Not saving: 1 problem. The values marked in red say why.",
         "notSaving_other": "Not saving: {{count}} problems. The values marked in red say why.",

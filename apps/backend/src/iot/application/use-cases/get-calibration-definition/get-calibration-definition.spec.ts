@@ -102,6 +102,31 @@ describe("GetCalibrationDefinitionUseCase", () => {
     expect(afterRun.value).toMatchObject({ isDraft: true, runCount: 1, testRunCount: 1 });
   });
 
+  // The counts say how much a lab uses the calibration, which is not a reader's to know.
+  it("answers the run counts to a manager alone, and to a reader only whether there are any", async () => {
+    const reader = await testApp.createTestUser({ name: "Reader" });
+    const fresh = await useCase.execute(definitionId, reader);
+    const run = await runRepository.create({
+      definitionId,
+      definitionVersionId: null,
+      deviceId,
+      requestedBy: userId,
+      inputSource: "bench_wizard",
+      status: "computed",
+    });
+    assertSuccess(run);
+
+    const read = await useCase.execute(definitionId, reader);
+    const managed = await useCase.execute(definitionId, userId);
+
+    assertSuccess(fresh);
+    expect(fresh.value.hasTestRuns).toBe(false);
+    assertSuccess(read);
+    expect(read.value).toMatchObject({ runCount: null, testRunCount: null, hasTestRuns: true });
+    assertSuccess(managed);
+    expect(managed.value).toMatchObject({ runCount: 1, testRunCount: 1, hasTestRuns: true });
+  });
+
   // A release confirmation is about the open draft, so the runs of an earlier draft drop out.
   it("counts only the open draft's test runs once a new version is open", async () => {
     const testRun = () =>

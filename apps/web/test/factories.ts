@@ -1492,6 +1492,7 @@ export function createCalibrationDefinitionDetail(
     capabilities: createCapabilities(),
     runCount: 0,
     testRunCount: 0,
+    hasTestRuns: false,
     ...overrides,
   };
 }

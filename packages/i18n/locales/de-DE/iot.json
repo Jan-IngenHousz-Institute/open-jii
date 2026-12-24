@@ -1525,6 +1525,7 @@
         "releaseHint_zero": "Sie hat keine Testläufe. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
         "releaseHint_one": "Sie hat 1 Testlauf. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
         "releaseHint_other": "Sie hat {{count}} Testläufe. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
+        "releaseHintUncounted": "Sie hat Testläufe. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
         "releaseSuccess": "Kalibrierung festgeschrieben",
         "notSaving_one": "Wird nicht gespeichert: 1 Problem. Die rot markierten Werte sagen, warum.",
         "notSaving_other": "Wird nicht gespeichert: {{count}} Probleme. Die rot markierten Werte sagen, warum.",

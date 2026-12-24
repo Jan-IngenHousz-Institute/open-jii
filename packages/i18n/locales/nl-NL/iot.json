@@ -1525,6 +1525,7 @@
         "releaseHint_zero": "Er zijn geen testruns. Runs vanaf nu steunen erop, dus deze versie kan niet meer worden gewijzigd. Dit kan niet ongedaan worden gemaakt.",
         "releaseHint_one": "Er is 1 testrun. Runs vanaf nu steunen erop, dus deze versie kan niet meer worden gewijzigd. Dit kan niet ongedaan worden gemaakt.",
         "releaseHint_other": "Er zijn {{count}} testruns. Runs vanaf nu steunen erop, dus deze versie kan niet meer worden gewijzigd. Dit kan niet ongedaan worden gemaakt.",
+        "releaseHintUncounted": "Er zijn testruns. Runs vanaf nu steunen erop, dus deze versie kan niet meer worden gewijzigd. Dit kan niet ongedaan worden gemaakt.",
         "releaseSuccess": "Kalibratie vrijgegeven",
         "notSaving_one": "Wordt niet opgeslagen: 1 probleem. De rood gemarkeerde waarden zeggen waarom.",
         "notSaving_other": "Wordt niet opgeslagen: {{count}} problemen. De rood gemarkeerde waarden zeggen waarom.",

@@ -51,6 +51,7 @@ export function CalibrationReleaseAction({ definition }: CalibrationReleaseActio
         open={isConfirming}
         onOpenChange={setIsConfirming}
         testRunCount={definition.testRunCount}
+        hasTestRuns={definition.hasTestRuns}
         isPending={isPending}
         onConfirm={handleConfirm}
       />

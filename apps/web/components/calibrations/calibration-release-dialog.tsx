@@ -17,7 +17,9 @@ import {
 interface CalibrationReleaseDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  testRunCount: number;
+  /** Null for an editor who may not manage the calibration, who is told only whether there are any. */
+  testRunCount: number | null;
+  hasTestRuns: boolean;
   isPending: boolean;
   onConfirm: () => void;
 }
@@ -26,11 +28,13 @@ export function CalibrationReleaseDialog({
   open,
   onOpenChange,
   testRunCount,
+  hasTestRuns,
   isPending,
   onConfirm,
 }: CalibrationReleaseDialogProps) {
   const { t } = useTranslation("iot");
   const { t: tCommon } = useTranslation("common");
+  const isUncounted = testRunCount === null && hasTestRuns;
 
   function handleOpenChange(next: boolean) {
     if (!isPending) {
@@ -51,7 +55,9 @@ export function CalibrationReleaseDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{t("iot.calibration.detail.releaseTitle")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("iot.calibration.detail.releaseHint", { count: testRunCount })}
+            {isUncounted
+              ? t("iot.calibration.detail.releaseHintUncounted")
+              : t("iot.calibration.detail.releaseHint", { count: testRunCount ?? 0 })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
