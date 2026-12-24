@@ -5,7 +5,7 @@ import type {
   DeviceCalibration,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { mayHoldPartOfWrite, writeReach } from "@repo/iot";
+import { isWorthWritingAgain, mayBeOnDevice, standingWrites, writeReach } from "@repo/iot";
 import type { CalibrationWriteResults, WriteReach } from "@repo/iot";
 
 import { canSendAgain, isSuperseded, supersededRefusal } from "./calibration-refusal";
@@ -62,6 +62,11 @@ export type SessionEnd =
   | { kind: "unsubmitted"; refusal: CalibrationRefusal }
   | { kind: "rejected" }
   | { kind: WriteReach }
+  /**
+   * On record, with a block on the sensor that a later approval replaced since. `reach` is how far
+   * the blocks still in force got, or null when none is.
+   */
+  | { kind: "replaced"; reach: WriteReach | null }
   /** Something was sent to the unit and the platform did not record it. */
   | { kind: "unrecorded"; refusal: CalibrationRefusal; reach: WriteReach };
 
@@ -74,7 +79,10 @@ export interface CalibrationSessionState {
   /** Why the last decision on the run went unanswered, while it can be made again. */
   decisionFailure: CalibrationRefusal | null;
   calibration: DeviceCalibration | null;
+  /** The last write's results, which its report carries. */
   writeResults: CalibrationWriteResults | null;
+  /** What every write of this session together left of each block on the sensor. */
+  standing: CalibrationWriteResults | null;
   postInfo: Record<string, unknown> | null;
   verification: CalibrationRunPayload | null;
   /** Names the write to the unit, so every report of it, a retry included, is logged once. */
@@ -85,6 +93,8 @@ export interface CalibrationSessionState {
   writeObstacle: WriteObstacle | null;
   /** How the last write ended while the next one waits on the operator. */
   lastWriteEnd: SessionEnd | null;
+  /** The operator closed the run, which waits until its sensor is let go. */
+  isClosing: boolean;
   end: SessionEnd | null;
 }
 
@@ -96,12 +106,14 @@ export const INITIAL_SESSION: CalibrationSessionState = {
   decisionFailure: null,
   calibration: null,
   writeResults: null,
+  standing: null,
   postInfo: null,
   verification: null,
   writeId: null,
   writtenSerial: undefined,
   writeObstacle: null,
   lastWriteEnd: null,
+  isClosing: false,
   end: null,
 };
 
@@ -165,9 +177,83 @@ export function cancelled(): Partial<CalibrationSessionState> {
   return { phase: "ended", end: { kind: "cancelled" } };
 }
 
+export function closing(): Partial<CalibrationSessionState> {
+  return { isClosing: true };
+}
+
+/** The run ended with something the operator has to read, so its screen stays. */
+export function keptOpen(): Partial<CalibrationSessionState> {
+  return { isClosing: false };
+}
+
 /** Left unwritten. What an earlier write may have left on the unit stands. */
 export function leftUnwritten(state: CalibrationSessionState): Partial<CalibrationSessionState> {
   return { phase: "ended", end: state.lastWriteEnd ?? { kind: "notWritten" } };
+}
+
+/** The calibration as the server answered it last, with what later approvals replaced of it. */
+export function calibrationRead(calibration: DeviceCalibration): Partial<CalibrationSessionState> {
+  return { calibration };
+}
+
+function isReplaced(calibration: DeviceCalibration | null, block: string): boolean {
+  return (calibration?.blockSupersededAt[block] ?? null) !== null;
+}
+
+function standingInForce({
+  standing,
+  calibration,
+}: CalibrationSessionState): CalibrationWriteResults {
+  return Object.fromEntries(
+    Object.entries(standing ?? {}).filter(([block]) => !isReplaced(calibration, block)),
+  );
+}
+
+/** The blocks this session put on the sensor, in part or in full, that a later approval replaced. */
+export function replacedOnSensor({
+  standing,
+  calibration,
+  end,
+}: CalibrationSessionState): string[] {
+  // That refusal is only given once every block is replaced.
+  const isEveryBlockReplaced = end?.kind === "unrecorded" && isSuperseded(end.refusal);
+  return Object.entries(standing ?? {})
+    .filter(([, result]) => mayBeOnDevice(result))
+    .map(([block]) => block)
+    .filter((block) => isEveryBlockReplaced || isReplaced(calibration, block));
+}
+
+/** The blocks a write left out because a later approval had replaced them by then. */
+export function replacedBeforeWriting(state: CalibrationSessionState): string[] {
+  const { calibration, writeResults } = state;
+  if (calibration === null || writeResults === null) {
+    return [];
+  }
+  const onSensor = replacedOnSensor(state);
+  return Object.keys(calibration.blocks).filter(
+    (block) => isReplaced(calibration, block) && !onSensor.includes(block),
+  );
+}
+
+/** How a session whose writes are on record ends, held against what is still in force. */
+function endOnRecord(state: CalibrationSessionState): SessionEnd {
+  const { calibration } = state;
+  const inForce = standingInForce(state);
+
+  if (replacedOnSensor(state).length > 0) {
+    const isAnyInForce = Object.keys(inForce).length > 0;
+    return { kind: "replaced", reach: isAnyInForce ? writeReach(inForce) : null };
+  }
+
+  const supersededAt = calibration?.supersededAt ?? null;
+  return supersededAt === null
+    ? { kind: writeReach(inForce) }
+    : { kind: "refused", refusal: supersededRefusal(supersededAt) };
+}
+
+/** Every block was replaced before the first byte of a write, so nothing of it is sent. */
+export function nothingInForce(state: CalibrationSessionState): Partial<CalibrationSessionState> {
+  return { phase: "ended", end: endOnRecord(state) };
 }
 
 /** The operator asked for the write. What the last one left stands until this one starts. */
@@ -188,7 +274,7 @@ export function lastWriteReported(
     return {};
   }
   if (refusal === null) {
-    return { lastWriteEnd: { kind: lastWriteEnd.reach } };
+    return { lastWriteEnd: endOnRecord(state) };
   }
 
   const stillUnrecorded: SessionEnd = { ...lastWriteEnd, refusal };
@@ -229,39 +315,42 @@ function written({ results, postInfo, verification }: WriteOutcome) {
   return { writeResults: results, postInfo: postInfo ?? null, verification: verification ?? null };
 }
 
-/** The write is on record; how far it reached the unit is the session's end. */
-export function writeRecorded(outcome: WriteOutcome): Partial<CalibrationSessionState> {
-  return { phase: "ended", ...written(outcome), end: { kind: writeReach(outcome.results) } };
-}
-
-export function writeUnrecorded(
+/** The write is on record; what it and those before it left on the unit is the session's end. */
+export function writeRecorded(
+  state: CalibrationSessionState,
   outcome: WriteOutcome,
-  refusal: CalibrationRefusal,
 ): Partial<CalibrationSessionState> {
+  const standing = standingWrites(state.standing, outcome.results);
   return {
     phase: "ended",
     ...written(outcome),
-    end: { kind: "unrecorded", refusal, reach: writeReach(outcome.results) },
+    standing,
+    end: endOnRecord({ ...state, standing, end: null }),
+  };
+}
+
+export function writeUnrecorded(
+  state: CalibrationSessionState,
+  outcome: WriteOutcome,
+  refusal: CalibrationRefusal,
+): Partial<CalibrationSessionState> {
+  const standing = standingWrites(state.standing, outcome.results);
+  return {
+    phase: "ended",
+    ...written(outcome),
+    standing,
+    end: { kind: "unrecorded", refusal, reach: writeReach(standing) },
   };
 }
 
 /**
- * Only a write that may be on the sensor in part is worth sending again, on record or not. One a
- * later approval replaced is not: its coefficients are no longer in force.
+ * Whether another write may get further, on record or not: a block without a way onto the sensor
+ * would have none again, and one a later approval replaced is no longer in force.
  */
-export function canWriteAgain(end: SessionEnd | null): boolean {
-  switch (end?.kind) {
-    case "unrecorded":
-      return !isSuperseded(end.refusal) && mayHoldPartOfWrite(end.reach);
-    case "written":
-    case "partlyWritten":
-    case "unverified":
-    case "partlySent":
-    case "notWritten":
-      return mayHoldPartOfWrite(end.kind);
-    default:
-      return false;
-  }
+export function canWriteAgain(state: CalibrationSessionState): boolean {
+  const { end } = state;
+  const isReplacedForGood = end?.kind === "unrecorded" && isSuperseded(end.refusal);
+  return end !== null && !isReplacedForGood && isWorthWritingAgain(standingInForce(state));
 }
 
 /** Only a run written in full and on record is complete; nothing short of that reads as done. */

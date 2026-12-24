@@ -130,6 +130,22 @@ describe("useCalibrationCapture", () => {
     });
   });
 
+  it("ends as stopped when the stop comes while the last reading is taken", async () => {
+    const view = renderCapture(executorOf(driver));
+    execute.mockImplementation(() => {
+      view.result.current.stop();
+      return Promise.resolve({ success: true, data: 148.2 });
+    });
+    const outcome = startCapture(view);
+    const prompt = await promptFor(view);
+    act(() => prompt.resolve(true));
+
+    await expect(outcome).resolves.toEqual({
+      kind: "stopped",
+      partial: { dark: [{ par_raw: 148.2 }] },
+    });
+  });
+
   it("ends as disconnected when the sensor's connection goes away under the run", async () => {
     const view = renderCapture(executorOf(driver));
     const outcome = startCapture(view);
@@ -200,6 +216,19 @@ describe("useCalibrationCapture", () => {
 
       await expect(act(() => outcome)).resolves.toMatchObject({ kind: "captured" });
       expect(view.result.current.mayStillBeOn).toBe(true);
+    });
+
+    it("ends the run as stopped when the stop comes while it is switched off", async () => {
+      const view = renderCapture(executorOf(driver), WITH_LIGHT);
+      const outcome = startCapture(view);
+      const prompt = await promptFor(view);
+      execute.mockImplementation(() => {
+        view.result.current.stop();
+        return Promise.resolve({ success: true });
+      });
+      act(() => prompt.resolve(true));
+
+      await expect(act(() => outcome)).resolves.toEqual({ kind: "stopped", partial: {} });
     });
 
     it("may still be on after the sensor's connection went away", async () => {

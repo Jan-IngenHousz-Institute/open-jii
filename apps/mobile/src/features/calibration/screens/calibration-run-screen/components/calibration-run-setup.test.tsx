@@ -48,7 +48,7 @@ vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
   useThemeColors: () => ({ brand: "#0a0", onSurface: "#000" }),
 }));
 vi.mock("~/features/connection/hooks/use-sensor-registration", () => ({
-  useSensorRegistration: () => ({ kind: "unknown" }),
+  useSensorRegistration: () => ({ registration: { kind: "unknown" } }),
 }));
 vi.mock("~/features/connection/services/device-connection-manager/device-connection", () => ({
   connectedAddress: () => undefined,

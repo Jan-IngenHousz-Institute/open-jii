@@ -1411,6 +1411,35 @@ describe("runCaptureProcedure", () => {
       ]);
     });
 
+    it("ends as stopped when the stop comes during the last read, and keeps what it read", async () => {
+      const { rig } = fullRig();
+      const controller = new AbortController();
+      const dut: RigBinding = {
+        read: {
+          execute: () => {
+            controller.abort();
+            return Promise.resolve({ success: true, data: 148.2 });
+          },
+        },
+      };
+      const lastRead: CaptureProcedure = {
+        ...AMBIT_PROCEDURE,
+        steps: [
+          {
+            kind: "read",
+            series: "dark",
+            read: [{ instrument: "dut", command: "get_par", as: "par_raw" }],
+          },
+        ],
+      };
+      const stoppable = context({ rig: { ...rig, dut }, signal: controller.signal });
+
+      const aborted = await abortOf(runCaptureProcedure(lastRead, stoppable));
+
+      expect(aborted.reason).toBeInstanceOf(ProcedureStopped);
+      expect(aborted.partial.payload).toEqual({ dark: [{ par_raw: 148.2 }] });
+    });
+
     it("cuts a settle short rather than driving the rig through it", async () => {
       const { rig } = fullRig();
       const controller = new AbortController();

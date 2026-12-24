@@ -24,7 +24,7 @@ vi.mock("~/shared/i18n", () => ({
   }),
 }));
 vi.mock("~/features/connection/hooks/use-sensor-registration", () => ({
-  useSensorRegistration: () => mocks.registration.current,
+  useSensorRegistration: () => ({ registration: mocks.registration.current }),
 }));
 vi.mock("~/features/calibration/hooks/use-calibrate-gate", () => ({
   useCalibrateGate: () => ({

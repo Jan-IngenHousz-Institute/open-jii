@@ -457,9 +457,7 @@ admin of its organization, can give you **Can edit**. A MiniPAR or an Ambit that
 may be one registered under a typed serial shows **Calibrate** once you have
 [said which device it is](/guide/devices-protocols/continuous-sensors#register-an-ambit-or-minipar-from-the-phone).
 The phone runs one calibration at a time: while one is open, a device's row says so
-in place of **Calibrate**, and you can still reconnect the device there. If you close a
-calibration while the phone is writing, the write goes on, and that device's row
-says so until it ends. When the phone could not check whether you may calibrate a
+in place of **Calibrate**, and you can still reconnect the device there. When the phone could not check whether you may calibrate a
 device, its row says that too, with **Try again**.
 
 1. Open **Devices**, connect the device and wait for its row to show
@@ -476,12 +474,14 @@ device, its row says that too, with **Try again**.
    region use, a comma or a full stop: the phone refuses the other one rather than
    guess what it means. **I can't do this step** skips a step the procedure marks as
    optional, and ends the run at any other step. The screen stays on during the run.
-   **Stop**, or closing the screen, ends the run, and a stopped run is not a
-   calibration.
+   **Stop**, or closing the screen, ends the run, also during its last reading, and a
+   stopped run is not a calibration.
    When a run stops or ends, the phone switches off the light it drove on the
    device. If that fails, for example because the connection dropped, the screen
    says the light may still be on: switch it off by hand. A run you close stays on
-   its last screen then, so you can read this before you close it again.
+   its last screen then, so you can read this before you close it again. When the
+   screen goes away by itself, for example because you were signed out, a message
+   says it instead.
 4. Wait while openJII records the run and computes its fit, which can take up to a
    minute. Then review it. Each block shows its coefficients next to the ones in
    force now, once the phone has read those, and the quality verdict where the
@@ -496,7 +496,11 @@ device, its row says that too, with **Try again**.
    this confirmation with the reason, and the calibration keeps waiting. A calibration
    the phone cannot write to that device says it is approved on record only, and
    **Done** ends the run.
-6. The phone writes each block and reads it back. Where the procedure has a check
+6. The phone asks openJII which blocks are still in force, writes those and reads each
+   one back. If you close the screen meanwhile, it closes once the write has ended and
+   openJII has it on record, and stays open when the write did not end as written, so
+   you can read why. If the device disconnects during that wait, the screen closes with
+   a message that the device may hold part of the calibration. Where the procedure has a check
    after the write, the phone runs it next and records what it read, even when you
    stop the check early.
 
@@ -508,9 +512,11 @@ again** takes you back to the confirmation, where you can reconnect the device a
 write once more. If you select **Not now** there, the warning stays. The write that
 was cut off is on record too, with the command it stopped at.
 
-If you select **Not now** before any write, the phone says that nothing was sent to
-the sensor. The device holds what it held before, and the calibration is in force on
-record only.
+If you select **Not now** before any write, the phone says that the sensor holds
+nothing of this calibration. The device holds what it held before, and the calibration
+is in force on record only. The phone says the same when a write ended before any
+value was sent, or when the device was given its earlier values back and they were
+read back. **Write again** is there too when the phone had reached the device.
 
 A device that disconnects while the phone is still reading it ends the run, and
 nothing is recorded for a capture that did not finish.
@@ -528,7 +534,11 @@ decision, it answers with it and records nothing twice.
 
 If somebody approved another calibration for the device after yours, the phone names
 the blocks that one replaced and writes only the others. When it replaced every
-block of yours, the phone does not offer to write it.
+block of yours, the phone writes nothing and says so. The phone checks this again when
+you select **Write**, so a confirmation you left open does not write a block that was
+replaced meanwhile. If a block is replaced while the phone writes it, the run does not
+read as done: the phone names the block and tells you to write the calibration that
+replaced it from the web bench. Do not measure with the device until then.
 
 When openJII refuses a run or a write, sending it again would be refused again, so
 the phone gives the reason and offers no resend. It explains the common refusals,
@@ -540,7 +550,8 @@ does not know yet is shown in openJII's own English words.
 device, with when each block reached it, and every run, newest first. A run of a
 draft is marked **Test run**. The phone asks openJII again each time you open the
 history or a report. Offline it shows what it last read, or says that you are
-offline when it has nothing to show. Select a run
+offline when it has nothing to show. When openJII could not be read, **Try again** asks
+once more. Select a run
 to read its report: whether it was approved, rejected, failed or still waits for
 review, the calibration and version it ran, the firmware, who ran and reviewed it,
 how many readings it took and its fit, and every write with the serial the device

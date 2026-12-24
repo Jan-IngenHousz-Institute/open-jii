@@ -148,6 +148,23 @@ class ProcedureRunner {
     this.assertRigDeclaresDut();
     this.assertDeviceNameWritable();
 
+    try {
+      await this.runSteps();
+    } catch (error) {
+      throw new ProcedureAborted(error instanceof Error ? error : new Error(String(error)), {
+        payload: this.payload,
+        skipped: this.skipped,
+      });
+    }
+
+    return {
+      payload: this.payload,
+      skipped: this.skipped,
+      ...(this.unitName !== undefined ? { unitName: this.unitName } : {}),
+    };
+  }
+
+  private async runSteps(): Promise<void> {
     const steps = this.steps;
     for (const [index, step] of steps.entries()) {
       this.report({
@@ -156,22 +173,12 @@ class ProcedureRunner {
         total: steps.length,
         description: describeStep(step),
       });
-      try {
-        this.stopIfRequested();
-        await this.runStep(step, steps.slice(index + 1));
-      } catch (error) {
-        throw new ProcedureAborted(error instanceof Error ? error : new Error(String(error)), {
-          payload: this.payload,
-          skipped: this.skipped,
-        });
-      }
+      this.stopIfRequested();
+      await this.runStep(step, steps.slice(index + 1));
     }
 
-    return {
-      payload: this.payload,
-      skipped: this.skipped,
-      ...(this.unitName !== undefined ? { unitName: this.unitName } : {}),
-    };
+    // No step follows the last one to see a stop that came while it ran.
+    this.stopIfRequested();
   }
 
   private stopIfRequested(): void {

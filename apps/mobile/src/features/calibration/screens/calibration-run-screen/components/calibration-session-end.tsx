@@ -8,6 +8,8 @@ import type {
 import {
   canWriteAgain,
   isSessionComplete,
+  replacedBeforeWriting,
+  replacedOnSensor,
 } from "~/features/calibration/domain/calibration-session";
 import { useRefusalSentence } from "~/features/calibration/hooks/use-refusal-sentence";
 import { useTranslation } from "~/shared/i18n";
@@ -39,6 +41,8 @@ export function CalibrationSessionEnd({
   const { end, writeResults } = state;
   const isComplete = isSessionComplete(state);
   const canRetryReport = end?.kind === "unrecorded" && canSendAgain(end.refusal);
+  const replaced = replacedOnSensor(state);
+  const leftOut = replacedBeforeWriting(state);
   const canRetrySubmit = end?.kind === "unsubmitted" && state.readings !== null;
 
   function endSentences(ending: SessionEnd): string[] {
@@ -53,6 +57,10 @@ export function CalibrationSessionEnd({
         return ending.reach === "written"
           ? [t("end.unrecorded"), refusalSentence(ending.refusal)]
           : [t(`end.${ending.reach}`), t("end.notRecorded"), refusalSentence(ending.refusal)];
+      case "replaced": {
+        const isRestToTell = ending.reach !== null && ending.reach !== "written";
+        return isRestToTell ? [t(`end.${ending.reach}`)] : [];
+      }
       default:
         return [t(`end.${ending.kind}`)];
     }
@@ -81,13 +89,23 @@ export function CalibrationSessionEnd({
   return (
     <Card className="gap-3">
       {end === null ? null : endSentences(end).map(renderSentence)}
+      {replaced.length === 0
+        ? null
+        : renderSentence(
+            t("end.replaced", { count: replaced.length, blocks: replaced.join(", ") }),
+          )}
+      {leftOut.length === 0
+        ? null
+        : renderSentence(
+            t("confirm.replaced", { count: leftOut.length, blocks: leftOut.join(", ") }),
+          )}
       {writeResults === null ? null : (
         <View className="gap-1">{Object.entries(writeResults).map(renderBlock)}</View>
       )}
       {canRetryReport ? (
         <Button title={t("end.retryReport")} variant="primary" onPress={onRetryReport} />
       ) : null}
-      {canWriteAgain(end) ? (
+      {canWriteAgain(state) ? (
         <Button
           title={t("end.writeAgain")}
           variant={canRetryReport ? "outline" : "primary"}

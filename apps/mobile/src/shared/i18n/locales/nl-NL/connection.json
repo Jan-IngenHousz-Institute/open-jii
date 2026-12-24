@@ -56,6 +56,7 @@
   "registerSensor": {
     "notRegistered": "Niet geregistreerd",
     "register": "Registreren",
+    "lookupFailed": "De telefoon kon niet controleren of deze sensor geregistreerd is.",
     "mayBeRegistered": "Deze sensor is misschien geregistreerd onder een serienummer dat geen adres is, dat openJII niet kan vergelijken met het serienummer dat hij meldt. Kies in dat geval dat apparaat. Zo niet, registreer hem dan.",
     "choose": "Apparaat kiezen",
     "chooseTitle": "Welk apparaat is {{name}}?",
