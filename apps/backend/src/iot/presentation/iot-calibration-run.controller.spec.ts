@@ -13,7 +13,7 @@ import type {
   ActiveDeviceCalibration,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { calibrationDefinitions, eq, experimentDevices } from "@repo/database";
+import { calibrationDefinitions, eq, experimentDevices, organizations } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
@@ -774,6 +774,42 @@ describe("IotCalibrationRunController", () => {
           .withAuth(userId)
           .expect(StatusCodes.OK);
         expect(list.body[0].instruments).toMatchObject([{ declaration: named }]);
+      });
+
+      it("returns its name after the organization that declared it was deleted (200)", async () => {
+        const organizationId = await testApp.createOrganization("Photosynthesis Lab");
+        await testApp.addOrganizationMember(organizationId, userId, "owner");
+        const declared: SuperTestResponse<BenchInstrumentDeclaration> = await testApp
+          .post(testApp.resolveOrpcPath(contract.iot.createBenchInstrumentDeclaration))
+          .withAuth(userId)
+          .send({ ...LIGHT_METER, organizationId })
+          .expect(StatusCodes.CREATED);
+        const declaration = { id: declared.body.id, revision: 1 };
+        const openRole = await createDefinition({
+          ...DEFINITION_BODY,
+          name: "PAR against any meter",
+          captureProcedure: {
+            ...PROCEDURE,
+            instruments: [{ role: "dut" }, { role: "par_ref", handshake: "ACME" }],
+          },
+        });
+        declaredDefinitionId = openRole.body.id;
+        await releaseDefinition(declaredDefinitionId);
+        const created: SuperTestResponse<CalibrationRun> = await postRun([
+          { ...measuredWith(1)[0], model: `declared:${declaration.id}`, declaration },
+        ]).expect(StatusCodes.CREATED);
+
+        await testApp.database.delete(organizations).where(eq(organizations.id, organizationId));
+
+        const single: SuperTestResponse<CalibrationRunDetail> = await testApp
+          .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: created.body.id }))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        expect(single.body.instruments).toMatchObject([
+          {
+            declaration: { ...declaration, name: "Growth chamber light meter", isReference: true },
+          },
+        ]);
       });
 
       it("returns 400 with the role when the run names another revision than its version", async () => {

@@ -3,6 +3,7 @@ import type {
   RecordedBenchInstrument,
   RecordedBenchInstrumentList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { eq, organizations } from "@repo/database";
 
 import { assertSuccess } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
@@ -149,7 +150,21 @@ describe("RunDeclaredInstruments", () => {
     });
   });
 
-  it("leaves the name out of a revision that is no longer stored", async () => {
+  it("names an instrument whose organization was deleted since", async () => {
+    const organizationId = await testApp.createOrganization("Photosynthesis Lab");
+    const declared = await repository.create(LIGHT_METER, userId, organizationId);
+    assertSuccess(declared);
+    const { id } = declared.value;
+    await testApp.database.delete(organizations).where(eq(organizations.id, organizationId));
+
+    const run = await describeRun([connected("par_ref", { id, revision: 1 })]);
+
+    expect(run.instruments?.[0]).toMatchObject({
+      declaration: { id, revision: 1, name: "Growth chamber light meter", isReference: true },
+    });
+  });
+
+  it("leaves the name out of a revision that is not stored", async () => {
     const ref = { id: crypto.randomUUID(), revision: 1 };
 
     const run = await describeRun([connected("par_ref", ref)]);

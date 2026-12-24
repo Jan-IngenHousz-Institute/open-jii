@@ -4,6 +4,7 @@ import {
   benchInstrumentDeclarations,
   createSecondaryDatabase,
   eq,
+  organizations,
   sql,
 } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
@@ -336,6 +337,14 @@ describe("IotBenchInstrumentDeclarationRepository", () => {
       await testApp.addOrganizationMember(await testApp.createOrganization(), outsider);
 
       expect(await outside(declaration.id, 1, outsider)).toEqual(["lamp"]);
+    });
+
+    it("names the role once the declaration's organization was deleted", async () => {
+      const declaration = await declare();
+
+      await testApp.database.delete(organizations).where(eq(organizations.id, organizationId));
+
+      expect(await outside(declaration.id, 1)).toEqual(["lamp"]);
     });
   });
 });
