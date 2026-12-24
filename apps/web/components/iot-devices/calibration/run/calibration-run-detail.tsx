@@ -2,14 +2,11 @@
 
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { personName } from "@/components/people/person-name";
-import { ApiErrorDetail } from "@/components/shared/api-error-detail";
-import { useApproveCalibrationRun } from "@/hooks/iot/useApproveCalibrationRun/useApproveCalibrationRun";
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
 import { useCalibrationRun } from "@/hooks/iot/useCalibrationRun/useCalibrationRun";
+import { useCalibrationRunDecision } from "@/hooks/iot/useCalibrationRunDecision/useCalibrationRunDecision";
 import { useDeviceCalibrations } from "@/hooks/iot/useDeviceCalibrations/useDeviceCalibrations";
-import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
 import { useLocale } from "@/hooks/useLocale";
-import { describeApiError, describeOutputSchemaChecks } from "@/util/apiError";
 import { ChevronLeft, Loader2, SkipForward } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -24,7 +21,6 @@ import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 import { EmptyState } from "@repo/ui/components/empty-state";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationBlockCard } from "../result/calibration-block-card";
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
@@ -87,8 +83,7 @@ export function CalibrationRunDetail({
   const { data: run, isLoading, isError } = useCalibrationRun(runId);
   const definition = useCalibrationDefinition(run?.definitionId ?? null);
   const calibrations = useDeviceCalibrations(deviceId);
-  const approveRun = useApproveCalibrationRun();
-  const rejectRun = useRejectCalibrationRun();
+  const { approve, reject, isApproving, isRejecting, isDeciding } = useCalibrationRunDecision();
 
   const applied = calibrations.data?.find((calibration) => calibration.runId === runId);
   const blocks = Object.entries(run?.blocks ?? {});
@@ -101,7 +96,6 @@ export function CalibrationRunDetail({
   const skipped: SkippedSeriesList = run?.skippedSeries ?? [];
   const instruments: RecordedBenchInstrumentList = run?.instruments ?? [];
   const hasInstruments = instruments.length > 0;
-  const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isUndecided = run?.status === "computed";
   // A test run tried a draft; it can be rejected, but only a released calibration's run is approved.
   const isTestRun = run?.definitionVersionId === null;
@@ -113,30 +107,6 @@ export function CalibrationRunDetail({
   const isCalibrationWithheld = definitionStatus === 403 || definitionStatus === 404;
   // Any other gap in these reads would put a false claim in the file: nothing written, no name.
   const isExportReady = calibrations.isSuccess && (definition.isSuccess || isCalibrationWithheld);
-
-  async function approve() {
-    try {
-      await approveRun.mutateAsync({ runId });
-    } catch (error) {
-      // A refusal by the output schema names each check it failed; anything else says its reason.
-      const checks = describeOutputSchemaChecks(error, t, locale);
-      const isSchemaRefusal = checks.length > 0;
-      const refusal = describeApiError(error, t, locale);
-      toast({
-        title: isSchemaRefusal ? refusal.text : t("iot.calibration.review.approveFailed"),
-        description: isSchemaRefusal ? checks.join(" ") : <ApiErrorDetail error={refusal} />,
-        variant: "destructive",
-      });
-    }
-  }
-
-  async function reject() {
-    try {
-      await rejectRun.mutateAsync({ runId });
-    } catch {
-      toast({ title: t("iot.calibration.review.rejectFailed"), variant: "destructive" });
-    }
-  }
 
   function writeToDevice() {
     if (applied === undefined || run === undefined) return;
@@ -217,10 +187,10 @@ export function CalibrationRunDetail({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => void reject()}
+            onClick={() => void reject(runId)}
             disabled={isDeciding}
           >
-            {rejectRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
+            {isRejecting && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
             {t("iot.calibration.review.reject")}
           </Button>
         )}
@@ -266,8 +236,8 @@ export function CalibrationRunDetail({
       return <p className="text-muted-foreground text-sm">{t("iot.calibration.review.testRun")}</p>;
     }
     return (
-      <Button type="button" size="sm" onClick={() => void approve()} disabled={isDeciding}>
-        {approveRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
+      <Button type="button" size="sm" onClick={() => void approve(runId)} disabled={isDeciding}>
+        {isApproving && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
         {t("iot.calibration.review.approve")}
       </Button>
     );
