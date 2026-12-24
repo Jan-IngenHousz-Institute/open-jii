@@ -15,6 +15,7 @@
     "data-ingestion-adr",
     "first-party-session-contract-adr",
     "serving-store-parity-adr",
+    "device-transfer-adr",
     "proposal-template",
     "adr-template"
   ]

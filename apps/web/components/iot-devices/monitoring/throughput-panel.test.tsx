@@ -15,7 +15,7 @@ const FROM = "2026-08-13T00:00:00.000Z";
 const TO = "2026-08-13T02:00:00.000Z";
 
 function experiment(id: string, name: string): DeviceExperiment {
-  return { id, name, status: "active", addedAt: "2026-08-01T00:00:00.000Z" };
+  return { id, name, status: "active", organizationId: null, addedAt: "2026-08-01T00:00:00.000Z" };
 }
 
 function monitoringWith(throughput: DeviceMonitoring["throughput"]): DeviceMonitoring {

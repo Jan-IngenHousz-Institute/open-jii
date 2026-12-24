@@ -836,15 +836,14 @@ describe("SharingController", () => {
       });
     });
 
-    it("refuses a device before any handler sees it", async () => {
-      const device = await testApp.createIotDevice({ createdBy: owner });
+    it("refuses a device group before any handler sees it", async () => {
       const personal = await testApp.personalOrganizationId(owner);
 
-      // A device's AWS Thing and certificate are provisioned against its
-      // organization, so it has no transfer — the contract's resource-type enum
-      // leaves it out and validation refuses the call.
+      // A group gathers devices that each keep their own organization, so it has no
+      // transfer: the contract's resource-type enum leaves it out and validation
+      // refuses the call.
       await testApp
-        .post(`/api/v1/device/${device.id}/transfer`)
+        .post(`/api/v1/device_group/${crypto.randomUUID()}/transfer`)
         .withAuth(owner)
         .send({ targetOrganizationId: personal })
         .expect(StatusCodes.BAD_REQUEST);

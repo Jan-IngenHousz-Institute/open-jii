@@ -1,4 +1,5 @@
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
+import { zTransferableResourceType } from "@repo/api/domains/sharing/transfer-org/sharing-transfer-org.schema";
 import type { ResourceType } from "@repo/database";
 
 import type { AuthorizationService } from "./authorization.service";
@@ -21,6 +22,8 @@ export async function resolveResourceCapabilities(
   resourceType: ResourceType,
   resourceId: string,
 ): Promise<ResourceCapabilities> {
+  const isTransferable = zTransferableResourceType.safeParse(resourceType).success;
+
   const [contribute, update, manage, share, hasOwnGrant] = await Promise.all([
     authz.can(userId, { resourceType, resourceId, action: "contribute" }),
     authz.can(userId, { resourceType, resourceId, action: "update" }),
@@ -39,10 +42,8 @@ export async function resolveResourceCapabilities(
     canLeave: hasOwnGrant,
     // `manage` plus authority over the owning organization, mirroring the server
     // gate. Asked only when it can be true, since it costs another two queries —
-    // and devices have no transfer route to enable.
+    // and device groups have no transfer route to enable.
     canTransfer:
-      resourceType !== "device" &&
-      manage.allow &&
-      (await authz.canTransferOut(userId, manage.organizationId)),
+      isTransferable && manage.allow && (await authz.canTransferOut(userId, manage.organizationId)),
   };
 }

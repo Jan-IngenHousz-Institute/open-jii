@@ -157,6 +157,12 @@ export const zSerialAlreadyRegisteredDetails = z.object({
 });
 
 /**
+ * A transfer refusal's sentence needs no values: the caller already knows the resource and the
+ * destination it asked about, and naming an organization could reach someone outside it.
+ */
+export const zTransferRefusalDetails = z.object({});
+
+/**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
  * the domain schemas.
@@ -176,6 +182,13 @@ export const REASON_CODES = {
   DEVICE_HAS_CALIBRATION_RUNS: zDeviceHasCalibrationRunsDetails,
   SERIAL_IN_OTHER_ORGANIZATION: zSerialInOtherOrganizationDetails,
   SERIAL_ALREADY_REGISTERED: zSerialAlreadyRegisteredDetails,
+  TRANSFER_DISABLED: zTransferRefusalDetails,
+  TRANSFER_NOT_FOUND: zTransferRefusalDetails,
+  TRANSFER_NOT_MANAGER: zTransferRefusalDetails,
+  TRANSFER_PHONE_DEVICE: zTransferRefusalDetails,
+  TRANSFER_SAME_ORGANIZATION: zTransferRefusalDetails,
+  TRANSFER_NOT_SOURCE_ADMIN: zTransferRefusalDetails,
+  TRANSFER_NOT_TARGET_MEMBER: zTransferRefusalDetails,
 } satisfies Record<string, z.ZodObject>;
 
 /**

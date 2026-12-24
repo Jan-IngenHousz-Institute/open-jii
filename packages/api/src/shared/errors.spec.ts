@@ -15,6 +15,7 @@ import {
   zSerialInOtherOrganizationDetails,
   zSerialAlreadyRegisteredDetails,
   zTestRunNotApprovableDetails,
+  zTransferRefusalDetails,
   zUnitMismatchDetails,
 } from "./errors.ts";
 
@@ -53,6 +54,16 @@ describe("REASON_CODES", () => {
 
   it("lists SERIAL_ALREADY_REGISTERED with its values schema", () => {
     expect(REASON_CODES.SERIAL_ALREADY_REGISTERED).toBe(zSerialAlreadyRegisteredDetails);
+  });
+
+  it("lists every transfer refusal with values its sentence does not need", () => {
+    expect(REASON_CODES.TRANSFER_DISABLED).toBe(zTransferRefusalDetails);
+    expect(REASON_CODES.TRANSFER_NOT_FOUND).toBe(zTransferRefusalDetails);
+    expect(REASON_CODES.TRANSFER_NOT_MANAGER).toBe(zTransferRefusalDetails);
+    expect(REASON_CODES.TRANSFER_PHONE_DEVICE).toBe(zTransferRefusalDetails);
+    expect(REASON_CODES.TRANSFER_SAME_ORGANIZATION).toBe(zTransferRefusalDetails);
+    expect(REASON_CODES.TRANSFER_NOT_SOURCE_ADMIN).toBe(zTransferRefusalDetails);
+    expect(REASON_CODES.TRANSFER_NOT_TARGET_MEMBER).toBe(zTransferRefusalDetails);
   });
 });
 
@@ -138,6 +149,14 @@ describe("zReasonRefusal", () => {
   });
 });
 
+describe("zTransferRefusalDetails", () => {
+  it("sends nothing on, even when the error carries more", () => {
+    const result = zTransferRefusalDetails.safeParse({ organizationId: "o-1", userId: "u-1" });
+
+    expect(result.success && result.data).toEqual({});
+  });
+});
+
 describe("zUnitMismatchDetails", () => {
   it("keeps both serials and drops any other field", () => {
     const result = zUnitMismatchDetails.safeParse({
@@ -208,6 +227,7 @@ describe("isReasonCode", () => {
     expect(isReasonCode("TEST_RUN_NOT_APPROVABLE")).toBe(true);
     expect(isReasonCode("FIRMWARE_OUT_OF_RANGE")).toBe(true);
     expect(isReasonCode("CALIBRATION_NOT_RELEASED")).toBe(true);
+    expect(isReasonCode("TRANSFER_PHONE_DEVICE")).toBe(true);
   });
 
   it("refuses an unlisted code and a name every object inherits", () => {

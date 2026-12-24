@@ -17988,6 +17988,12 @@
                       "minimum": 0,
                       "maximum": 9007199254740991
                     },
+                    "organizationName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "capabilities": {
                       "type": "object",
                       "properties": {
@@ -19560,6 +19566,18 @@
                           "published"
                         ]
                       },
+                      "organizationId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "addedAt": {
                         "type": "string",
                         "format": "date-time",
@@ -19570,6 +19588,7 @@
                       "id",
                       "name",
                       "status",
+                      "organizationId",
                       "addedAt"
                     ],
                     "additionalProperties": false
@@ -44517,7 +44536,8 @@
                 "macro",
                 "protocol",
                 "workbook",
-                "calibration_definition"
+                "calibration_definition",
+                "device"
               ]
             }
           },
@@ -44569,7 +44589,8 @@
                         "macro",
                         "protocol",
                         "workbook",
-                        "calibration_definition"
+                        "calibration_definition",
+                        "device"
                       ]
                     },
                     "resourceId": {

@@ -876,7 +876,11 @@
       "failed": "Could not transfer this resource.",
       "membershipHint": "You can only transfer to an organization you belong to.",
       "personalNote": "Your personal workspace is yours alone. Everyone who reaches this through the current organization loses access — only people it is shared with directly keep it.",
-      "personalCaption": "Only you. No organization members come with it."
+      "personalCaption": "Only you. No organization members come with it.",
+      "deviceNote": "The device leaves every experiment and group of the current organization, and people who reached it only through that organization lose access to it. Its calibration runs and its certificate move with it, but the runs keep pointing at the current organization's calibrations.",
+      "deviceExperimentsWarning_one": "This device is linked to {{count}} experiment of the current organization. A deployed Ambyte keeps sending to it, and the experiment keeps listing the device as sending without onboarding, until someone visits the unit and changes the experiment it sends to.",
+      "deviceExperimentsWarning_other": "This device is linked to {{count}} experiments of the current organization. A deployed Ambyte keeps sending to them, and the experiments keep listing the device as sending without onboarding, until someone visits the unit and changes the experiments it sends to.",
+      "devicePersonalNote": "Your personal workspace is yours alone. Everyone who reaches this device through the current organization loses access, including its members the device was shared with directly. Only people outside that organization keep a direct share."
     },
     "acceptInvitation": {
       "roleLabel": "You would join as",
@@ -1165,6 +1169,13 @@
     },
     "reason": {
       "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}.",
+      "TRANSFER_DISABLED": "Moving devices is not available to you yet.",
+      "TRANSFER_NOT_FOUND": "This item no longer exists, or you cannot see it.",
+      "TRANSFER_NOT_MANAGER": "You need Can edit on this item to move it.",
+      "TRANSFER_PHONE_DEVICE": "A phone's own device stays with the person whose app registered it, so it cannot move.",
+      "TRANSFER_SAME_ORGANIZATION": "This item already belongs to that organization.",
+      "TRANSFER_NOT_SOURCE_ADMIN": "Only an owner or admin of the organization that owns this item can move it.",
+      "TRANSFER_NOT_TARGET_MEMBER": "You can only move this item to an organization you belong to.",
       "FAMILY_NEVER_CONNECTS": "A {{productName}} never connects to the broker itself, so it has no credentials to issue.",
       "DEVICE_HAS_CALIBRATION_RUNS": "This device has recorded calibration runs ({{runCount}}), and deleting it would delete them too. Retire the device instead.",
       "SERIAL_IN_OTHER_ORGANIZATION": "The unit with serial {{serialNumber}} is registered to another organization. Ask its owner to move it.",

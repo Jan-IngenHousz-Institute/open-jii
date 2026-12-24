@@ -621,8 +621,15 @@ may carry the resource out, or it is stranded. That is the _operability_ test.
 
 The transaction re-asks both halves on its own handle once its locks are held,
 using the same `can()` evaluator rather than a second reading of the grant
-tables. A resource that moved since the decision was made is refused. Devices
-are excluded by the type rather than by a runtime refusal.
+tables. A resource that moved since the decision was made is refused. Device
+groups are excluded by the type rather than by a runtime refusal.
+
+A device moves only for callers the `device-transfer` flag admits, and a phone's
+own device is refused. In the same transaction, a device leaves the old
+organization's experiments and groups, and the user grants its members held on it
+go; bindings and grants from outside that organization stay. The route's refusals
+carry reason codes. [Devices move between organizations](/developers/design-decisions/device-transfer-adr)
+records why.
 
 ### Two account-deletion blockers, each enforced twice
 
@@ -658,7 +665,8 @@ device group holds no work at all, but its grants are polymorphic and cleaned on
 by the group's own delete path, so cascading one away would leave access behind
 naming a group that no longer exists. What the six share is that dropping a row by
 SQL leaves something behind.
-The way out is to transfer or delete each resource.
+The way out is to transfer or delete each resource. A device group cannot move, so
+it is deleted, and its devices keep their own organizations.
 
 ## Implementation map
 

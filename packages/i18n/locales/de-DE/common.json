@@ -876,7 +876,11 @@
       "failed": "Diese Ressource konnte nicht übertragen werden.",
       "membershipHint": "Du kannst nur an eine Organisation übertragen, der du angehörst.",
       "personalNote": "Dein persönlicher Arbeitsbereich gehört dir allein. Alle, die über die aktuelle Organisation Zugriff haben, verlieren ihn — nur direkt geteilte Personen behalten ihn.",
-      "personalCaption": "Nur du. Keine Organisationsmitglieder kommen mit."
+      "personalCaption": "Nur du. Keine Organisationsmitglieder kommen mit.",
+      "deviceNote": "Das Gerät verlässt jedes Experiment und jede Gruppe der aktuellen Organisation, und wer es nur über diese Organisation erreicht hat, verliert den Zugriff. Seine Kalibrierläufe und sein Zertifikat ziehen mit um, aber die Läufe verweisen weiter auf die Kalibrierungen der aktuellen Organisation.",
+      "deviceExperimentsWarning_one": "Dieses Gerät ist mit {{count}} Experiment der aktuellen Organisation verknüpft. Eine installierte Ambyte sendet weiter daran, und das Experiment führt das Gerät weiter als sendet ohne Zuordnung, bis jemand die Einheit vor Ort aufsucht und das Experiment ändert, an das sie sendet.",
+      "deviceExperimentsWarning_other": "Dieses Gerät ist mit {{count}} Experimenten der aktuellen Organisation verknüpft. Eine installierte Ambyte sendet weiter daran, und die Experimente führen das Gerät weiter als sendet ohne Zuordnung, bis jemand die Einheit vor Ort aufsucht und die Experimente ändert, an die sie sendet.",
+      "devicePersonalNote": "Dein persönlicher Arbeitsbereich gehört dir allein. Alle, die dieses Gerät über die aktuelle Organisation erreichen, verlieren den Zugriff, auch Mitglieder, für die es direkt freigegeben ist. Nur Personen außerhalb dieser Organisation behalten eine direkte Freigabe."
     },
     "acceptInvitation": {
       "roleLabel": "Sie treten bei als",
@@ -1165,6 +1169,13 @@
     },
     "reason": {
       "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}.",
+      "TRANSFER_DISABLED": "Das Verschieben von Geräten steht Ihnen noch nicht zur Verfügung.",
+      "TRANSFER_NOT_FOUND": "Dieses Element existiert nicht mehr, oder Sie können es nicht sehen.",
+      "TRANSFER_NOT_MANAGER": "Sie benötigen „Kann bearbeiten“ für dieses Element, um es zu verschieben.",
+      "TRANSFER_PHONE_DEVICE": "Das eigene Gerät eines Telefons bleibt bei der Person, deren App es registriert hat, und kann daher nicht verschoben werden.",
+      "TRANSFER_SAME_ORGANIZATION": "Dieses Element gehört bereits zu dieser Organisation.",
+      "TRANSFER_NOT_SOURCE_ADMIN": "Nur ein Eigentümer oder Administrator der Organisation, der dieses Element gehört, kann es verschieben.",
+      "TRANSFER_NOT_TARGET_MEMBER": "Sie können dieses Element nur in eine Organisation verschieben, der Sie angehören.",
       "FAMILY_NEVER_CONNECTS": "Ein {{productName}} verbindet sich nie selbst mit dem Broker und erhält deshalb keine Zugangsdaten.",
       "DEVICE_HAS_CALIBRATION_RUNS": "Für dieses Gerät sind Kalibrierläufe aufgezeichnet ({{runCount}}). Beim Löschen gingen sie verloren, nehmen Sie das Gerät stattdessen außer Betrieb.",
       "SERIAL_IN_OTHER_ORGANIZATION": "Das Gerät mit der Seriennummer {{serialNumber}} ist bei einer anderen Organisation registriert. Bitten Sie den Eigentümer, es zu verschieben.",

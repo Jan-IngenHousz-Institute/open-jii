@@ -164,7 +164,12 @@ export class IotDeviceController {
           "device",
           input.deviceId,
         );
-        return { ...formatDates(result.value), capabilities };
+        // The transfer route refuses a phone's own device, so nobody is offered it.
+        const isPhone = result.value.deviceType === "mobile";
+        return {
+          ...formatDates(result.value),
+          capabilities: { ...capabilities, canTransfer: capabilities.canTransfer && !isPhone },
+        };
       }
 
       return throwOrpcFailure(result, this.logger, "getIotDevice");

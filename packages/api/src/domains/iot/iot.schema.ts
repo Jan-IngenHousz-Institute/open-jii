@@ -124,6 +124,8 @@ export type IotDeviceListResponse = z.infer<typeof zIotDeviceListResponse>;
  * "manage" means issuing, rotating and revoking real AWS certificates.
  */
 export const zIotDeviceDetail = zIotDeviceWithConnectivity.extend({
+  /** Absent for a personal workspace, which is not a name anyone should be shown. */
+  organizationName: z.string().nullish(),
   capabilities: zResourceCapabilities,
 });
 
@@ -365,7 +367,7 @@ export const zDeviceOnboardingConfig = z.object({
 
 // The experiments a device serves, for the device-detail view.
 export const zDeviceExperiment = zExperiment
-  .pick({ id: true, name: true, status: true })
+  .pick({ id: true, name: true, status: true, organizationId: true })
   .extend({ addedAt: z.string().datetime() });
 
 export const zDeviceExperimentList = z.array(zDeviceExperiment);

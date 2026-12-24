@@ -1,15 +1,16 @@
-import { Controller, Logger } from "@nestjs/common";
+import { Controller, Inject, Logger } from "@nestjs/common";
 import { Implement } from "@orpc/nest";
 import { implement } from "@orpc/server";
 import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
 
+import { FEATURE_FLAGS } from "@repo/analytics";
 import { sharingContract } from "@repo/api/domains/sharing/sharing.contract";
 import { sharingTransferAdminContract } from "@repo/api/domains/sharing/transfer-admin/sharing-transfer-admin.contract";
 import { sharingTransferOrgContract } from "@repo/api/domains/sharing/transfer-org/sharing-transfer-org.contract";
 
 import { formatDatesList } from "../../common/utils/date-formatter";
-import { throwOrpcFailure } from "../../common/utils/orpc-fp";
+import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { CreateGrantUseCase } from "../application/use-cases/create-grant/create-grant";
 import { LeaveResourceUseCase } from "../application/use-cases/leave-resource/leave-resource";
 import { ListGrantsUseCase } from "../application/use-cases/list-grants/list-grants";
@@ -19,6 +20,9 @@ import { SearchGranteeUsersUseCase } from "../application/use-cases/search-grant
 import { TransferResourceAdminUseCase } from "../application/use-cases/transfer-resource-admin/transfer-resource-admin";
 import { TransferResourceOrgUseCase } from "../application/use-cases/transfer-resource-org/transfer-resource-org";
 import { UpdateGrantUseCase } from "../application/use-cases/update-grant/update-grant";
+import { ANALYTICS_PORT } from "../core/ports/analytics.port";
+import type { AnalyticsPort } from "../core/ports/analytics.port";
+import { TransferRefusal } from "../core/transfer-refusal";
 
 /**
  * Generic per-resource sharing (collaborators). Every operation authorizes with
@@ -30,6 +34,8 @@ export class SharingController {
   private readonly logger = new Logger(SharingController.name);
 
   constructor(
+    @Inject(ANALYTICS_PORT)
+    private readonly analyticsPort: AnalyticsPort,
     private readonly listGrantsUseCase: ListGrantsUseCase,
     private readonly createGrantUseCase: CreateGrantUseCase,
     private readonly updateGrantUseCase: UpdateGrantUseCase,
@@ -145,14 +151,30 @@ export class SharingController {
   }
 
   /**
-   * Move a resource to another organization. No `@CanAccess` guard for the same
-   * reason as the rest of this controller — the resource type is a runtime path
-   * value — and the gate is more than access anyway: see the use-case.
+   * Move a resource to another organization. No `@CanAccess` guard, for the same
+   * reason as the rest of this controller: the resource type is a runtime path
+   * value. The gate is more than access anyway, see the use-case. A device moves
+   * only for callers the `device-transfer` flag admits.
    */
   @Implement(sharingTransferOrgContract.transferResourceOrganization)
   transferResourceOrganization(@Session() session: UserSession) {
     return implement(sharingTransferOrgContract.transferResourceOrganization).handler(
       async ({ input }) => {
+        const isClosedDeviceTransfer =
+          input.resourceType === "device" &&
+          !(await this.analyticsPort.isFeatureFlagEnabled(
+            FEATURE_FLAGS.DEVICE_TRANSFER,
+            session.user,
+          ));
+
+        if (isClosedDeviceTransfer) {
+          return throwOrpcError(
+            TransferRefusal.disabled(),
+            this.logger,
+            "transferResourceOrganization",
+          );
+        }
+
         const result = await this.transferResourceOrgUseCase.execute(
           session.user.id,
           input.resourceType,
