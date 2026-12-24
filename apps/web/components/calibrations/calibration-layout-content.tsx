@@ -6,11 +6,13 @@ import { InlineEditableTitle } from "@/components/shared/inline-editable-title";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { VisibilityBadge } from "@/components/visibility/visibility-badge";
 import { useUpdateCalibrationDefinition } from "@/hooks/iot/useUpdateCalibrationDefinition/useUpdateCalibrationDefinition";
+import { useLocale } from "@/hooks/useLocale";
 import { getSensorFamilyBadgeTone, getSensorFamilyLabel } from "@/util/sensor-family";
 import { SlidersHorizontal } from "lucide-react";
-import { parseApiError } from "~/util/apiError";
+import { describeApiError } from "~/util/apiError";
 
 import type { CalibrationDefinitionDetail } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { useTranslation } from "@repo/i18n";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationDetailTabs } from "./calibration-detail-tabs";
@@ -33,6 +35,8 @@ export function CalibrationLayoutContent({
   actions,
   showTabs = true,
 }: CalibrationLayoutContentProps) {
+  const { t } = useTranslation("iot");
+  const locale = useLocale();
   const { mutateAsync: update, isPending: isUpdating } =
     useUpdateCalibrationDefinition(definitionId);
   const autosave = useAutosaveStatus();
@@ -52,7 +56,11 @@ export function CalibrationLayoutContent({
       { definitionId, name },
       {
         onError: (error) => {
-          toast({ description: parseApiError(error)?.message, variant: "destructive" });
+          toast({
+            title: t("iot.calibration.detail.renameError"),
+            description: describeApiError(error, t, locale).text,
+            variant: "destructive",
+          });
         },
       },
     );

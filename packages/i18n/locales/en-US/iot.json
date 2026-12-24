@@ -423,7 +423,8 @@
         "equipmentLink": "Open in openJII Lab",
         "about": {
           "title": "About"
-        }
+        },
+        "renameError": "Could not rename the device"
       },
       "credentials": {
         "registeredDescription": {
@@ -1603,7 +1604,10 @@
         "problemStep": "step {{position}}",
         "draftNext": "Version {{version}} is a draft. Run at the bench on this page tries version {{version}} as a test run. Calibrate on a device keeps using version {{released}} until you release it.",
         "newVersion": "New version",
-        "newVersionSuccess": "Version {{version}} is open as a draft"
+        "newVersionSuccess": "Version {{version}} is open as a draft",
+        "releaseError": "Could not release the calibration",
+        "renameError": "Could not rename the calibration",
+        "duplicateError": "Could not duplicate the calibration"
       },
       "rig": {
         "hint": "Each instrument takes a serial port of its own at the bench. Renaming a role renames it in every step that uses it.",
@@ -1819,7 +1823,9 @@
         "waitingValue": "{{duration}}",
         "waitingValueOperator": "{{duration}}, plus the operator's steps",
         "newestFirmware": "Newest firmware",
-        "newestFirmwareHint": "A run is refused above this. Newer firmware may store its coefficients on a different scale."
+        "newestFirmwareHint": "A run is refused above this. Newer firmware may store its coefficients on a different scale.",
+        "saveError": "Could not save the change",
+        "newestBelowMinimum": "The newest firmware cannot be below the minimum firmware, {{minimum}}."
       },
       "seam": {
         "produces": "The capture records",

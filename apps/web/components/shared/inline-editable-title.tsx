@@ -70,7 +70,12 @@ export function InlineEditableTitle({
       return;
     }
 
-    await onSave(editedTitle);
+    try {
+      await onSave(editedTitle);
+    } catch {
+      // The page's own toast says why; the editor stays open with what was typed.
+      return;
+    }
     setIsEditing(false);
   };
 

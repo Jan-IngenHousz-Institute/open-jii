@@ -423,7 +423,8 @@
         "equipmentLink": "Openen in openJII Lab",
         "about": {
           "title": "Over"
-        }
+        },
+        "renameError": "De naam van het apparaat kon niet worden gewijzigd"
       },
       "credentials": {
         "registeredDescription": {
@@ -1603,7 +1604,10 @@
         "problemStep": "stap {{position}}",
         "draftNext": "Versie {{version}} is een concept. Uitvoeren aan de meetbank op deze pagina probeert versie {{version}} als testrun. Kalibreren op een apparaat blijft versie {{released}} gebruiken tot je de nieuwe versie vrijgeeft.",
         "newVersion": "Nieuwe versie",
-        "newVersionSuccess": "Versie {{version}} staat open als concept"
+        "newVersionSuccess": "Versie {{version}} staat open als concept",
+        "releaseError": "De kalibratie kon niet worden vrijgegeven",
+        "renameError": "De naam van de kalibratie kon niet worden gewijzigd",
+        "duplicateError": "De kalibratie kon niet worden gedupliceerd"
       },
       "rig": {
         "hint": "Elk instrument krijgt aan de meetbank een eigen seriële poort. Een rol hernoemen hernoemt die in elke stap die hem gebruikt.",
@@ -1819,7 +1823,9 @@
         "waitingValue": "{{duration}}",
         "waitingValueOperator": "{{duration}}, plus de stappen van de operator",
         "newestFirmware": "Nieuwste firmware",
-        "newestFirmwareHint": "Daarboven wordt een run geweigerd. Nieuwere firmware kan haar coëfficiënten op een andere schaal opslaan."
+        "newestFirmwareHint": "Daarboven wordt een run geweigerd. Nieuwere firmware kan haar coëfficiënten op een andere schaal opslaan.",
+        "saveError": "De wijziging kon niet worden opgeslagen",
+        "newestBelowMinimum": "De nieuwste firmware mag niet lager zijn dan de minimale firmware, {{minimum}}."
       },
       "seam": {
         "produces": "De opname legt vast",

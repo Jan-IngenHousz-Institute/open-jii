@@ -1,8 +1,12 @@
 import type { AutosaveStatus } from "@/hooks/useAutosave";
 import { createCalibrationDefinitionDetail } from "@/test/factories";
-import { render, screen } from "@/test/test-utils";
+import { server } from "@/test/msw/server";
+import { render, screen, waitFor } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+
+import { contract } from "@repo/api/contract";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import {
   AutosaveStatusProvider,
@@ -50,6 +54,25 @@ describe("CalibrationLayoutContent", () => {
 
     expect(screen.getByDisplayValue("PAR bench")).toBeInTheDocument();
     expect(screen.getByText("autosave.saved")).toBeInTheDocument();
+  });
+
+  it("says what failed when the new name is refused", async () => {
+    server.mount(contract.iot.updateCalibrationDefinition, {
+      status: 403,
+      body: { code: "FORBIDDEN", message: "You may not edit this calibration" },
+    });
+    renderLayout(true);
+
+    await userEvent.click(screen.getByText("PAR bench"));
+    await userEvent.type(screen.getByDisplayValue("PAR bench"), " two{Enter}");
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith({
+        title: "iot.calibration.detail.renameError",
+        description: "You may not edit this calibration",
+        variant: "destructive",
+      });
+    });
   });
 
   // The server refuses every edit once the definition is released, and the name is an edit

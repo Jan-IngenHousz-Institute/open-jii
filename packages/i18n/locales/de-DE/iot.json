@@ -423,7 +423,8 @@
         "equipmentLink": "In openJII Lab öffnen",
         "about": {
           "title": "Details"
-        }
+        },
+        "renameError": "Das Gerät konnte nicht umbenannt werden"
       },
       "credentials": {
         "registeredDescription": {
@@ -1603,7 +1604,10 @@
         "problemStep": "Schritt {{position}}",
         "draftNext": "Version {{version}} ist ein Entwurf. Am Messplatz ausführen auf dieser Seite probiert Version {{version}} als Testlauf aus. Kalibrieren auf einem Gerät verwendet weiter Version {{released}}, bis Sie die neue Version festschreiben.",
         "newVersion": "Neue Version",
-        "newVersionSuccess": "Version {{version}} ist als Entwurf geöffnet"
+        "newVersionSuccess": "Version {{version}} ist als Entwurf geöffnet",
+        "releaseError": "Die Kalibrierung konnte nicht festgeschrieben werden",
+        "renameError": "Die Kalibrierung konnte nicht umbenannt werden",
+        "duplicateError": "Die Kalibrierung konnte nicht dupliziert werden"
       },
       "rig": {
         "hint": "Jedes Instrument belegt am Messplatz einen eigenen seriellen Anschluss. Eine Rolle umzubenennen benennt sie in jedem Schritt um, der sie verwendet.",
@@ -1819,7 +1823,9 @@
         "waitingValue": "{{duration}}",
         "waitingValueOperator": "{{duration}}, zuzüglich der Schritte des Bedieners",
         "newestFirmware": "Neueste Firmware",
-        "newestFirmwareHint": "Darüber wird ein Lauf abgelehnt. Neuere Firmware kann ihre Koeffizienten in einer anderen Skalierung speichern."
+        "newestFirmwareHint": "Darüber wird ein Lauf abgelehnt. Neuere Firmware kann ihre Koeffizienten in einer anderen Skalierung speichern.",
+        "saveError": "Die Änderung konnte nicht gespeichert werden",
+        "newestBelowMinimum": "Die neueste Firmware darf nicht unter der Mindest-Firmware {{minimum}} liegen."
       },
       "seam": {
         "produces": "Die Aufnahme erfasst",

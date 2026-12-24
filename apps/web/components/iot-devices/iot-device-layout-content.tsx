@@ -7,7 +7,7 @@ import { presentDevice, resolveDevicePrimaryLabel } from "@/util/device-presenta
 import { hasManagedFirmware } from "@/util/firmware-family";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { parseApiError } from "~/util/apiError";
+import { describeApiError } from "~/util/apiError";
 
 import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
 import type { IotDeviceDetail } from "@repo/api/domains/iot/iot.schema";
@@ -48,7 +48,11 @@ export function IotDeviceLayoutContent({
       { deviceId, name },
       {
         onError: (error) => {
-          toast({ description: parseApiError(error)?.message, variant: "destructive" });
+          toast({
+            title: t("iot.devices.detail.renameError"),
+            description: describeApiError(error, t, locale).text,
+            variant: "destructive",
+          });
         },
       },
     );

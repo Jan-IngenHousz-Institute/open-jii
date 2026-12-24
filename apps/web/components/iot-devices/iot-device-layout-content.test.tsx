@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { IotDeviceLayoutContent } from "./iot-device-layout-content";
 
@@ -104,6 +105,31 @@ describe("IotDeviceLayoutContent", () => {
     });
     expect(update.params.deviceId).toBe("device-1");
     expect(update.body).toEqual({ name: "Ambit 01" });
+  });
+
+  it("says what failed when the new name is refused", async () => {
+    const user = userEvent.setup();
+    server.mount(contract.iot.updateIotDevice, {
+      status: 403,
+      body: { code: "FORBIDDEN", message: "You may not rename this device" },
+    });
+    render(
+      <IotDeviceLayoutContent deviceId="device-1" device={createIotDeviceDetail({ name: "Ambit" })}>
+        <p>tab body</p>
+      </IotDeviceLayoutContent>,
+    );
+
+    await user.click(screen.getByRole("heading", { name: "Ambit", level: 1 }));
+    await user.type(screen.getByDisplayValue("Ambit"), " 02");
+    await user.click(screen.getByLabelText("Save"));
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith({
+        title: "iot.devices.detail.renameError",
+        description: "You may not rename this device",
+        variant: "destructive",
+      });
+    });
   });
 
   it("keeps the name read-only for someone who may not manage the device", async () => {

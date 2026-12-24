@@ -289,41 +289,57 @@ describe("CalibrationDetailsSidebar", () => {
     expect(updateSpy.body).toEqual({ maxFirmwareVersion: "1.05" });
   });
 
-  it("shows the server's refusal of a newest firmware below the oldest", async () => {
-    const definition = createCalibrationDefinitionDetail({ minFirmwareVersion: "1.06" });
-    server.mount(contract.iot.updateCalibrationDefinition, {
-      status: 400,
-      body: {
-        code: "BAD_REQUEST",
-        status: 400,
-        message: "The newest firmware 1.05 must not be below the oldest 1.06",
-      },
-    });
-    renderSidebar(definition);
-
-    await userEvent.type(screen.getByLabelText("iot.calibration.sidebar.newestFirmware"), "1.05");
-    await userEvent.tab();
-
-    await waitFor(() => {
-      expect(toast).toHaveBeenCalledWith({
-        description: "The newest firmware 1.05 must not be below the oldest 1.06",
-        variant: "destructive",
-      });
-    });
-  });
-
-  it("puts a refused newest firmware back to the saved one, so leaving the field again sends nothing", async () => {
+  it("says in the field that the newest firmware is below the minimum, and sends nothing", async () => {
     const definition = createCalibrationDefinitionDetail({
       minFirmwareVersion: "1.06",
       maxFirmwareVersion: null,
     });
+    const updateSpy = server.mount(contract.iot.updateCalibrationDefinition, { body: definition });
+    renderSidebar(definition);
+    const newest = screen.getByLabelText("iot.calibration.sidebar.newestFirmware");
+
+    await userEvent.type(newest, "1.05");
+    await userEvent.tab();
+
+    expect(newest).toHaveValue("1.05");
+    expect(newest).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("iot.calibration.sidebar.newestBelowMinimum")).toBeInTheDocument();
+    expect(updateSpy.called).toBe(false);
+  });
+
+  it("saves both ends once the newest is raised above a minimum that had passed it", async () => {
+    const definition = createCalibrationDefinitionDetail({
+      minFirmwareVersion: "1.03",
+      maxFirmwareVersion: "1.05",
+    });
+    const updateSpy = server.mount(contract.iot.updateCalibrationDefinition, { body: definition });
+    renderSidebar(definition);
+    const minimum = screen.getByLabelText("iot.calibration.sidebar.firmware");
+    const newest = screen.getByLabelText("iot.calibration.sidebar.newestFirmware");
+
+    await userEvent.clear(minimum);
+    await userEvent.type(minimum, "1.06");
+    await userEvent.tab();
+    expect(updateSpy.called).toBe(false);
+
+    await userEvent.clear(newest);
+    await userEvent.type(newest, "1.07");
+    await userEvent.tab();
+
+    await waitFor(() => {
+      expect(updateSpy.called).toBe(true);
+    });
+    expect(updateSpy.body).toEqual({ minFirmwareVersion: "1.06", maxFirmwareVersion: "1.07" });
+  });
+
+  it("puts a refused newest firmware back to the saved one, so leaving the field again sends nothing", async () => {
+    const definition = createCalibrationDefinitionDetail({
+      minFirmwareVersion: null,
+      maxFirmwareVersion: null,
+    });
     const updateSpy = server.mount(contract.iot.updateCalibrationDefinition, {
-      status: 400,
-      body: {
-        code: "BAD_REQUEST",
-        status: 400,
-        message: "The newest firmware 1.05 must not be below the oldest 1.06",
-      },
+      status: 403,
+      body: { code: "FORBIDDEN", status: 403, message: "You may not edit this calibration" },
     });
     renderSidebar(definition);
     const newest = screen.getByLabelText("iot.calibration.sidebar.newestFirmware");
@@ -333,6 +349,11 @@ describe("CalibrationDetailsSidebar", () => {
 
     await waitFor(() => {
       expect(newest).toHaveValue("");
+    });
+    expect(toast).toHaveBeenCalledWith({
+      title: "iot.calibration.sidebar.saveError",
+      description: "You may not edit this calibration",
+      variant: "destructive",
     });
     await userEvent.click(newest);
     await userEvent.tab();

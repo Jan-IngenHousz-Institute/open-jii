@@ -165,6 +165,25 @@ describe("CalibrationDuplicateAction", () => {
   });
 
   // The copy is made from what is saved, so an edit still waiting on autosave would be lost.
+  it("says what failed when the copy is refused", async () => {
+    server.mount(contract.iot.listCalibrationDefinitions, { body: [] });
+    server.mount(contract.iot.createCalibrationDefinition, {
+      status: 403,
+      body: { code: "FORBIDDEN", message: "You may not create calibrations" },
+    });
+    render(<CalibrationDuplicateAction definition={createCalibrationDefinitionDetail()} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "iot.calibration.detail.duplicate" }));
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith({
+        title: "iot.calibration.detail.duplicateError",
+        description: "You may not create calibrations",
+        variant: "destructive",
+      });
+    });
+  });
+
   it("waits for an unsaved edit before it can copy", () => {
     render(
       <AutosaveStatusProvider>

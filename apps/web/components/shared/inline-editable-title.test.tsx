@@ -62,6 +62,18 @@ describe("InlineEditableTitle", () => {
     expect(defaultProps.onSave).toHaveBeenCalledWith("New Title");
   });
 
+  it("stays open with what was typed when the save is refused", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockRejectedValue(new Error("refused"));
+    render(<InlineEditableTitle {...defaultProps} onSave={onSave} />);
+
+    await user.click(screen.getByText("My Title"));
+    await user.type(screen.getByRole("textbox"), " two{Enter}");
+
+    expect(onSave).toHaveBeenCalledWith("My Title two");
+    expect(screen.getByRole("textbox")).toHaveValue("My Title two");
+  });
+
   it("does not call onSave when value is unchanged", async () => {
     const user = userEvent.setup();
     render(<InlineEditableTitle {...defaultProps} />);

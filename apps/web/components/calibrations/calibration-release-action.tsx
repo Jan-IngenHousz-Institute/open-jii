@@ -2,9 +2,10 @@
 
 import { useAutosaveStatus } from "@/components/shared/autosave/autosave-status-context";
 import { useReleaseCalibrationDefinition } from "@/hooks/iot/useReleaseCalibrationDefinition/useReleaseCalibrationDefinition";
+import { useLocale } from "@/hooks/useLocale";
 import { Lock } from "lucide-react";
 import { useState } from "react";
-import { parseApiError } from "~/util/apiError";
+import { describeApiError } from "~/util/apiError";
 
 import type { CalibrationDefinitionDetail } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
@@ -20,6 +21,7 @@ interface CalibrationReleaseActionProps {
 /** Freezes the draft for runs. Not Publish, which only changes who can see it. */
 export function CalibrationReleaseAction({ definition }: CalibrationReleaseActionProps) {
   const { t } = useTranslation("iot");
+  const locale = useLocale();
   const [isConfirming, setIsConfirming] = useState(false);
   const autosave = useAutosaveStatus();
   // An edit still waiting to save would land after the copy was taken and be refused.
@@ -34,7 +36,11 @@ export function CalibrationReleaseAction({ definition }: CalibrationReleaseActio
 
   function handleError(error: unknown) {
     setIsConfirming(false);
-    toast({ description: parseApiError(error)?.message, variant: "destructive" });
+    toast({
+      title: t("iot.calibration.detail.releaseError"),
+      description: describeApiError(error, t, locale).text,
+      variant: "destructive",
+    });
   }
 
   function handleConfirm() {

@@ -5,9 +5,10 @@ import { OwningOrganizationField } from "@/components/organizations/owning-organ
 import { DetailsSidebarCard } from "@/components/shared/details-sidebar-card";
 import { ResourcePublishControl } from "@/components/visibility/resource-publish-control";
 import { useUpdateCalibrationDefinition } from "@/hooks/iot/useUpdateCalibrationDefinition/useUpdateCalibrationDefinition";
+import { useLocale } from "@/hooks/useLocale";
 import { formatDate } from "@/util/date";
 import { useId, useState } from "react";
-import { parseApiError } from "~/util/apiError";
+import { describeApiError } from "~/util/apiError";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
 import type {
@@ -15,7 +16,10 @@ import type {
   CalibrationFamily,
   UpdateCalibrationDefinitionBody,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { zCalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import {
+  isFirmwareRangeOrdered,
+  zCalibrationFamily,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
@@ -46,6 +50,7 @@ export function CalibrationDetailsSidebar({
 }: CalibrationDetailsSidebarProps) {
   const { t } = useTranslation("iot");
   const { t: tCommon } = useTranslation("common");
+  const locale = useLocale();
   const { mutateAsync: update, isPending: isUpdating } =
     useUpdateCalibrationDefinition(definitionId);
 
@@ -62,6 +67,17 @@ export function CalibrationDetailsSidebar({
   const isFamilyFixed = definition.latestReleasedVersion !== null;
   const isFirmwareMalformed = firmware !== "" && !FIRMWARE_PATTERN.test(firmware);
   const isNewestMalformed = newest !== "" && !FIRMWARE_PATTERN.test(newest);
+  const range = {
+    minFirmwareVersion: firmware === "" ? null : firmware,
+    maxFirmwareVersion: newest === "" ? null : newest,
+  };
+  const isRangeInverted =
+    !isFirmwareMalformed && !isNewestMalformed && !isFirmwareRangeOrdered(range);
+  const isNewestRefused = isNewestMalformed || isRangeInverted;
+  const isFirmwareEdited =
+    !isFirmwareMalformed && range.minFirmwareVersion !== definition.minFirmwareVersion;
+  const isNewestEdited =
+    !isNewestMalformed && range.maxFirmwareVersion !== definition.maxFirmwareVersion;
 
   const capture = phaseSummary(definition.captureProcedure, "steps");
   const verify = phaseSummary(definition.captureProcedure, "verify");
@@ -74,7 +90,11 @@ export function CalibrationDetailsSidebar({
       toast({ description: t("iot.calibration.sidebar.saved") });
       return true;
     } catch (error) {
-      toast({ description: parseApiError(error)?.message, variant: "destructive" });
+      toast({
+        title: t("iot.calibration.sidebar.saveError"),
+        description: describeApiError(error, t, locale).text,
+        variant: "destructive",
+      });
       return false;
     }
   }
@@ -84,26 +104,31 @@ export function CalibrationDetailsSidebar({
     void save({ family: zCalibrationFamily.parse(value) });
   }
 
-  // A refused value goes back to the saved one, or every later blur would send it again.
-  async function handleFirmwareBlur() {
-    const next = firmware === "" ? null : firmware;
-    if (isFirmwareMalformed || next === definition.minFirmwareVersion) {
+  // An end that crosses the other waits for it, so one save may carry both.
+  async function handleRangeBlur() {
+    if (isRangeInverted || (!isFirmwareEdited && !isNewestEdited)) {
       return;
     }
 
-    const isSaved = await save({ minFirmwareVersion: next });
-    if (!isSaved) setFirmware(definition.minFirmwareVersion ?? "");
+    const isSaved = await save({
+      ...(isFirmwareEdited && { minFirmwareVersion: range.minFirmwareVersion }),
+      ...(isNewestEdited && { maxFirmwareVersion: range.maxFirmwareVersion }),
+    });
+    if (isSaved) {
+      return;
+    }
+
+    // A refused value goes back to the saved one, or every later blur would send it again.
+    if (isFirmwareEdited) setFirmware(definition.minFirmwareVersion ?? "");
+    if (isNewestEdited) setNewest(definition.maxFirmwareVersion ?? "");
   }
 
-  // The server holds both ends against each other, so an inverted range comes back as its refusal.
-  async function handleNewestBlur() {
-    const next = newest === "" ? null : newest;
-    if (isNewestMalformed || next === definition.maxFirmwareVersion) {
-      return;
+  function newestHint(): string {
+    if (isNewestMalformed) return t("iot.calibration.sidebar.firmwareInvalid");
+    if (isRangeInverted) {
+      return t("iot.calibration.sidebar.newestBelowMinimum", { minimum: firmware });
     }
-
-    const isSaved = await save({ maxFirmwareVersion: next });
-    if (!isSaved) setNewest(definition.maxFirmwareVersion ?? "");
+    return t("iot.calibration.sidebar.newestFirmwareHint");
   }
 
   function renderFamilyOption(family: CalibrationFamily) {
@@ -156,7 +181,7 @@ export function CalibrationDetailsSidebar({
             id={firmwareId}
             value={firmware}
             onChange={(event) => setFirmware(event.target.value)}
-            onBlur={() => void handleFirmwareBlur()}
+            onBlur={() => void handleRangeBlur()}
             disabled={isUpdating}
             placeholder={t("iot.calibration.sidebar.firmwarePlaceholder")}
             aria-invalid={isFirmwareMalformed}
@@ -185,10 +210,10 @@ export function CalibrationDetailsSidebar({
             id={newestId}
             value={newest}
             onChange={(event) => setNewest(event.target.value)}
-            onBlur={() => void handleNewestBlur()}
+            onBlur={() => void handleRangeBlur()}
             disabled={isUpdating}
             placeholder={t("iot.calibration.sidebar.firmwarePlaceholder")}
-            aria-invalid={isNewestMalformed}
+            aria-invalid={isNewestRefused}
             className="font-mono"
           />
         ) : (
@@ -197,13 +222,9 @@ export function CalibrationDetailsSidebar({
           </p>
         )}
         <p
-          className={
-            isNewestMalformed ? "text-destructive text-xs" : "text-muted-foreground text-xs"
-          }
+          className={isNewestRefused ? "text-destructive text-xs" : "text-muted-foreground text-xs"}
         >
-          {isNewestMalformed
-            ? t("iot.calibration.sidebar.firmwareInvalid")
-            : t("iot.calibration.sidebar.newestFirmwareHint")}
+          {newestHint()}
         </p>
       </div>
 

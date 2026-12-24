@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { parseApiError } from "~/util/apiError";
+import { describeApiError } from "~/util/apiError";
 
 import { rigDeclarationRefs } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type { CalibrationDefinitionDetail } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -61,6 +61,14 @@ export function CalibrationDuplicateAction({ definition }: CalibrationDuplicateA
   // Spans the names fetch as well as the create, which a mutation's isPending does not.
   const [isDuplicating, setIsDuplicating] = useState(false);
 
+  function showError(error: unknown) {
+    toast({
+      title: t("iot.calibration.detail.duplicateError"),
+      description: describeApiError(error, t, locale).text,
+      variant: "destructive",
+    });
+  }
+
   async function handleDuplicate() {
     setIsDuplicating(true);
 
@@ -70,7 +78,7 @@ export function CalibrationDuplicateAction({ definition }: CalibrationDuplicateA
       const definitions = await queryClient.fetchQuery(calibrationDefinitionsQuery(orpc));
       taken = definitions.map((candidate) => candidate.name);
     } catch (error) {
-      toast({ description: parseApiError(error)?.message, variant: "destructive" });
+      showError(error);
       setIsDuplicating(false);
       return;
     }
@@ -104,9 +112,7 @@ export function CalibrationDuplicateAction({ definition }: CalibrationDuplicateA
             });
           }
         },
-        onError: (error) => {
-          toast({ description: parseApiError(error)?.message, variant: "destructive" });
-        },
+        onError: showError,
         onSettled: () => {
           setIsDuplicating(false);
         },

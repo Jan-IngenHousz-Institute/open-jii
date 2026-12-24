@@ -5,9 +5,11 @@ import {
 import { createCalibrationDefinitionDetail } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationReleaseAction } from "./calibration-release-action";
 
@@ -108,8 +110,11 @@ describe("CalibrationReleaseAction", () => {
   });
 
   // Another tab may have released it first; the server refuses and the dialog closes on that.
-  it("closes the dialog when the server refuses", async () => {
-    const release = server.mount(contract.iot.releaseCalibrationDefinition, { status: 409 });
+  it("closes the dialog when the server refuses, and says what failed", async () => {
+    const release = server.mount(contract.iot.releaseCalibrationDefinition, {
+      status: 409,
+      body: { code: "CONFLICT", message: "This draft is already released" },
+    });
     const user = userEvent.setup();
 
     render(<CalibrationReleaseAction definition={createCalibrationDefinitionDetail()} />);
@@ -123,6 +128,32 @@ describe("CalibrationReleaseAction", () => {
     });
     await waitFor(() => {
       expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    expect(toast).toHaveBeenCalledWith({
+      title: "iot.calibration.detail.releaseError",
+      description: "This draft is already released",
+      variant: "destructive",
+    });
+  });
+
+  it("titles the failure when the request never reached the server", async () => {
+    server.use(
+      http.post("*/calibration-definitions/:definitionId/versions", () => HttpResponse.error()),
+    );
+    const user = userEvent.setup();
+
+    render(<CalibrationReleaseAction definition={createCalibrationDefinitionDetail()} />);
+
+    await user.click(screen.getByRole("button", { name: "iot.calibration.detail.release" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByText("iot.calibration.detail.release"));
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenLastCalledWith({
+        title: "iot.calibration.detail.releaseError",
+        description: "Failed to fetch",
+        variant: "destructive",
+      });
     });
   });
 });
