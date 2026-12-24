@@ -331,6 +331,11 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
       throw new AmbitCommandRejected(token);
     }
 
+    const failure = override.findFailure?.(reply);
+    if (failure !== undefined) {
+      throw new Error(`Ambit could not run ${token}: ${failure}`);
+    }
+
     return AMBIT_REPLY_PARSERS[token]?.(text) ?? text;
   }
 
