@@ -295,6 +295,14 @@ export const zDraftOutOfRangeDetails = z.object({
 });
 
 /**
+ * The values of a `RIG_INSTRUMENT_MISMATCH` refusal: the run recorded another instrument, or
+ * another revision of a declared one, than its calibration names for the role.
+ */
+export const zRigInstrumentMismatchDetails = z.object({
+  role: z.string(),
+});
+
+/**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
  * the domain schemas.
@@ -362,6 +370,7 @@ export const REASON_CODES = {
   UNIT_NAME_MISMATCH: zUnitNameMismatchDetails,
   NO_OPEN_DRAFT: zNoOpenDraftDetails,
   DRAFT_OUT_OF_RANGE: zDraftOutOfRangeDetails,
+  RIG_INSTRUMENT_MISMATCH: zRigInstrumentMismatchDetails,
 } satisfies Record<string, z.ZodObject>;
 
 /**

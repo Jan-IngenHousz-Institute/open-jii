@@ -1,9 +1,10 @@
 import { Injectable } from "@nestjs/common";
 
-import { Result, success } from "../../../../common/utils/fp-utils";
+import { Result, failure, success } from "../../../../common/utils/fp-utils";
 import type { CalibrationDefinitionRunDto } from "../../../core/models/iot-calibration.model";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
+import { RunDeclaredInstruments } from "../../services/run-declared-instruments";
 
 /**
  * A calibration's runs on the devices the caller's Devices page lists. That list has no
@@ -15,6 +16,7 @@ export class ListCalibrationDefinitionRunsUseCase {
   constructor(
     private readonly deviceRepository: IotDeviceRepository,
     private readonly runRepository: IotCalibrationRunRepository,
+    private readonly declaredInstruments: RunDeclaredInstruments,
   ) {}
 
   async execute(
@@ -31,6 +33,10 @@ export class ListCalibrationDefinitionRunsUseCase {
       return success([]);
     }
 
-    return this.runRepository.listByDefinition(definitionId, deviceIds);
+    const runs = await this.runRepository.listByDefinition(definitionId, deviceIds);
+    if (runs.isFailure()) {
+      return failure(runs.error);
+    }
+    return this.declaredInstruments.describe(runs.value);
   }
 }

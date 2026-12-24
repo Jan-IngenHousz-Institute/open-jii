@@ -51,14 +51,14 @@ import {
   getAnonymizedLastName,
 } from "../../../common/utils/profile-anonymization";
 import type {
-  CalibrationDefinitionRunDto,
-  CalibrationRunDetailDto,
   CalibrationRunSummaryDto,
   CalibrationRunWithVersionDto,
   DeviceCalibrationDto,
   DeviceCalibrationSummaryDto,
   DeviceCalibrationWriteDto,
   DeviceCalibrationWriteSummaryDto,
+  RecordedCalibrationDefinitionRunDto,
+  RecordedCalibrationRunDetailDto,
 } from "../models/iot-calibration.model";
 
 interface InsertRunDto {
@@ -144,7 +144,7 @@ export class IotCalibrationRunRepository {
   }
 
   /** Left-joined to both people's profiles, so a person without one never hides the run. */
-  async findDetailById(runId: string): Promise<Result<CalibrationRunDetailDto | null>> {
+  async findDetailById(runId: string): Promise<Result<RecordedCalibrationRunDetailDto | null>> {
     return tryCatch(async () => {
       const requester = alias(profiles, "requester_profiles");
       const reviewer = alias(profiles, "reviewer_profiles");
@@ -250,7 +250,7 @@ export class IotCalibrationRunRepository {
   async listByDefinition(
     definitionId: string,
     deviceIds: string[],
-  ): Promise<Result<CalibrationDefinitionRunDto[]>> {
+  ): Promise<Result<RecordedCalibrationDefinitionRunDto[]>> {
     return tryCatch(async () => {
       const requester = alias(profiles, "requester_profiles");
       const reviewer = alias(profiles, "reviewer_profiles");

@@ -401,25 +401,44 @@ const IDENTITY_LINE_MAX_LENGTH = 1024;
  * role's name and was accepted for it by hand. A declared instrument records the revision
  * whose commands the run sent.
  */
+const zConnectedBenchInstrument = z.object({
+  role: zCoefficientName,
+  connected: z.literal(true),
+  model: z.string().min(1).max(64),
+  identityLine: z.string().min(1).max(IDENTITY_LINE_MAX_LENGTH),
+  acceptedByOperator: z.boolean(),
+  serial: zReportedSerial.optional(),
+  declaration: zRigDeclarationRef.optional(),
+});
+// An optional role the run went without, so a missing reference is an explicit outcome.
+const zMissingBenchInstrument = z.object({
+  role: zCoefficientName,
+  connected: z.literal(false),
+});
 export const zRecordedBenchInstrument = z.discriminatedUnion("connected", [
-  z.object({
-    role: zCoefficientName,
-    connected: z.literal(true),
-    model: z.string().min(1).max(64),
-    identityLine: z.string().min(1).max(IDENTITY_LINE_MAX_LENGTH),
-    acceptedByOperator: z.boolean(),
-    serial: zReportedSerial.optional(),
-    declaration: zRigDeclarationRef.optional(),
-  }),
-  // An optional role the run went without, so a missing reference is an explicit outcome.
-  z.object({
-    role: zCoefficientName,
-    connected: z.literal(false),
-  }),
+  zConnectedBenchInstrument,
+  zMissingBenchInstrument,
 ]);
 export const zRecordedBenchInstrumentList = z
   .array(zRecordedBenchInstrument)
   .max(MAX_RIG_INSTRUMENTS);
+
+/**
+ * A declared revision as a run is read back: what the revision calls its instrument, and whether
+ * it is a reference, which reads something it does not set itself. Both are null once the
+ * declaration is gone, as it is when its organization was deleted.
+ */
+export const zRunDeclaredInstrument = zRigDeclarationRef.extend({
+  name: z.string().nullable(),
+  isReference: z.boolean().nullable(),
+});
+
+/** The bench of a run as its own page and the comparison across devices read it. */
+export const zRunBenchInstrument = z.discriminatedUnion("connected", [
+  zConnectedBenchInstrument.extend({ declaration: zRunDeclaredInstrument.optional() }),
+  zMissingBenchInstrument,
+]);
+export const zRunBenchInstrumentList = z.array(zRunBenchInstrument).max(MAX_RIG_INSTRUMENTS);
 
 export const zSittingId = z
   .string()
@@ -482,6 +501,7 @@ export const zCalibrationRunParams = z.record(z.string(), zCalibrationRunParamVa
  * rather than with the list, which is read on every device page.
  */
 export const zCalibrationRunDetail = zCalibrationRun.extend({
+  instruments: zRunBenchInstrumentList.nullable(),
   payload: zCalibrationRunPayload.nullable(),
   params: zCalibrationRunParams.nullable(),
   // Built by the server, so a reader who may not read the people's profiles still sees who.
@@ -518,7 +538,7 @@ export const zCalibrationDefinitionRun = z.object({
   finishedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
   blocks: z.record(zCoefficientName, zCalibrationRunBlockSummary).nullable(),
-  instruments: zRecordedBenchInstrumentList.nullable(),
+  instruments: zRunBenchInstrumentList.nullable(),
   // Set once every block its approval applied has verified on the device; null until then.
   writtenToDeviceAt: z.string().datetime().nullable(),
 });
@@ -1048,6 +1068,9 @@ export type CalibrationRunParams = z.infer<typeof zCalibrationRunParams>;
 export type SkippedSeriesList = z.infer<typeof zSkippedSeriesList>;
 export type RecordedBenchInstrument = z.infer<typeof zRecordedBenchInstrument>;
 export type RecordedBenchInstrumentList = z.infer<typeof zRecordedBenchInstrumentList>;
+export type RunDeclaredInstrument = z.infer<typeof zRunDeclaredInstrument>;
+export type RunBenchInstrument = z.infer<typeof zRunBenchInstrument>;
+export type RunBenchInstrumentList = z.infer<typeof zRunBenchInstrumentList>;
 export type AmbitDeviceState = z.infer<typeof zAmbitDeviceState>;
 export type CalibrationWriteResults = z.infer<typeof zCalibrationWriteResults>;
 export type DeviceExchange = z.infer<typeof zDeviceExchange>;
