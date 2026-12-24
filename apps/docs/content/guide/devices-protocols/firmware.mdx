@@ -41,9 +41,9 @@ asks for its settings.
 1. Open the device and select the **Firmware** tab. Under **Flash at the
    bench**, select **Choose the port** and choose the unit's port in the
    browser's dialog. The panel asks the unit which firmware it runs, then
-   closes the port again. If the unit names a serial that is not this device's,
-   the panel shows both serials and offers only **Choose another port**: nothing
-   is written, and an Ambyte gets no credentials issued. If a flash you started
+   closes the port again. If the unit names a serial that is not this device's, or
+   another family than the device's, the panel shows both and offers only **Choose
+   another port**: nothing is written, and an Ambyte gets no credentials issued. If a flash you started
    before still runs on that port, the panel says so and leaves the unit alone.
 2. The panel picks the newest stable release that is newer than the version
    the unit named, from releases whose tag is a version number and that carry
@@ -148,8 +148,9 @@ network it joins.
    the unit's measurements readable. If it refuses the release, no credentials
    are issued and the device keeps the certificate it has. Writing the settings
    alone writes no release, so there is none to check. The page then asks the
-   unit once more which it is. If another unit is on the port, or the unit no
-   longer answers, nothing is issued and nothing is written.
+   unit once more which it is, and reads the chip's MAC in the bootloader when the
+   unit names none. If another unit is on the port, or the unit no longer answers,
+   nothing is issued and nothing is written.
 7. The platform issues the device's credentials and builds the settings image,
    once. The page holds the image in memory only: it is never stored and never
    logged. The page checks the unit, then writes the bundle's four images at 0x0,
@@ -177,9 +178,14 @@ If a write fails after the settings image was issued, or never starts because
 the write cannot be recorded, the unit does not hold the new credentials. The
 panel keeps the image and offers **Retry**, which checks the release again,
 writes the same settings image and issues nothing. Choose the port again first.
+If the device's certificate was replaced or revoked since, the image is of no use:
+the retry is refused before anything is written, and the panel drops the image and
+asks for the settings again.
 **Discard the image and start over** issues a new image, which gives the device
 new credentials again. If the page closes before the unit took the image, the
-image is gone, and the next flash issues new credentials.
+image is gone, and the next flash issues new credentials. If the platform fails
+before the image reaches the page, the panel says whether the device's certificate
+was replaced all the same.
 
 Each write of a settings image is recorded on the device: pending once the
 image is issued, succeeded once the unit took it and named the thing name, or
@@ -293,9 +299,13 @@ the unit on the way if nobody has. You need the same browser and cable as above.
 1. Select **Flash a unit**. Under **Family**, choose **MiniPAR**, **Ambit** or
    **Ambyte**. Units of different families can share a chip, so you name the
    family rather than the page guessing it.
-2. Select **Choose the port** and choose the unit's port. The page reads the
-   chip and its MAC in the unit's bootloader, writes nothing, and resets the
-   unit so it boots the firmware it had. A blank unit is found this way too.
+2. Select **Choose the port** and choose the unit's port. The page first asks the
+   unit which family it is, which takes about five seconds when the unit does not
+   answer. A unit that names another family than the one you chose is left alone,
+   and the page offers to go on with that family if it can be flashed here. The
+   page then reads the chip and its MAC in the unit's bootloader, writes nothing,
+   and resets the unit so it boots the firmware it had. A blank unit is found this
+   way too.
    A unit whose chip is not the family's, or that does not answer in its
    bootloader, is refused with the reason, and no flash is recorded. A port on
    which a flash still runs is left alone, and the page says so.
