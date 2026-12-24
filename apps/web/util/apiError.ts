@@ -67,8 +67,8 @@ export function parseApiError(
 }
 
 const SERVER_FAILURE_STATUS = 500;
-/** Request timeout and too many requests: the server asks for the same request later. */
-const LATER_STATUSES = [408, 429];
+/** Signed out, timed out or asked too often: the same request may pass later. */
+const LATER_STATUSES = [401, 408, 429];
 
 /**
  * The server answered and said no, so the same request sent again gets the same answer. A

@@ -220,11 +220,11 @@ describe("isRefusal", () => {
     return Object.assign(new ORPCError("BAD_REQUEST"), { status });
   }
 
-  it.each([400, 401, 403, 404, 409, 422])("holds a %s for the server's answer", (status) => {
+  it.each([400, 403, 404, 409, 422])("holds a %s for the server's answer", (status) => {
     expect(isRefusal(answered(status))).toBe(true);
   });
 
-  it.each([408, 429, 500, 502, 503])("holds a %s for one that may pass next time", (status) => {
+  it.each([401, 408, 429, 500, 502, 503])("holds a %s for one that may pass next time", (status) => {
     expect(isRefusal(answered(status))).toBe(false);
   });
 
