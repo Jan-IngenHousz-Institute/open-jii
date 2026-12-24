@@ -21,6 +21,15 @@ describe("useIotDevice", () => {
     expect(spy.params.deviceId).toBe("dev-1");
   });
 
+  it("asks for nothing while no device is known", () => {
+    const spy = server.mount(contract.iot.getIotDevice, { body: createIotDevice() });
+
+    const { result } = renderHook(() => useIotDevice(null));
+
+    expect(result.current.fetchStatus).toBe("idle");
+    expect(spy.called).toBe(false);
+  });
+
   it("surfaces a not-found error", async () => {
     server.mount(contract.iot.getIotDevice, { status: 404 });
 
