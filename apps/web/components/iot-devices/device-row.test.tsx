@@ -53,6 +53,23 @@ describe("DeviceIdentity", () => {
 });
 
 describe("DeviceRow", () => {
+  it("shows a long name and a whole MAC in full beside its badges", () => {
+    const name = "Flash bench Ambyte for the north greenhouse, row 14, second shelf";
+    const serialNumber = "02:E0:7C:11:9A:4F";
+    render(
+      <DeviceRow
+        device={{ ...device, name, serialNumber }}
+        status={<span>USB</span>}
+        trailing={<span>On this computer</span>}
+      />,
+    );
+
+    const serial = screen.getByText(serialNumber);
+    expect(serial).not.toHaveClass("truncate");
+    expect(screen.getByText(name)).not.toHaveClass("truncate");
+    expect(screen.getByText(name)).toHaveClass("sm:truncate");
+  });
+
   it("renders identity, family, status and trailing in that order", () => {
     render(
       <DeviceRow
