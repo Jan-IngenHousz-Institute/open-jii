@@ -83,7 +83,11 @@ export function CalibrationWriteStep({
   const { t } = useTranslation("iot");
   const locale = useLocale();
 
-  const blocks = Object.entries(blocksInForce(applied));
+  const inForce = blocksInForce(applied);
+  // A block replaced since its write keeps the result that write had.
+  const blocks = Object.entries(applied.blocks).filter(
+    ([name]) => name in inForce || name in (results ?? {}),
+  );
   // A unit that can be written again is still named, so the operator sees where the next one goes.
   const isWriteInView = results === null || canWriteAgain;
   const hasVerification = verification !== null && Object.keys(verification).length > 0;

@@ -211,22 +211,16 @@ function readingsOf(result: PhaseResult): CalibrationRunPayload {
   return "partial" in result ? result.partial : {};
 }
 
-/** The blocks the unit may hold in part or in full, whether or not they were verified. */
-function blocksOnUnit(standing: CalibrationWriteResults): string[] {
-  return Object.keys(standing).filter((name) => mayBeOnDevice(standing[name]));
-}
-
-function replacedOnUnit(
-  standing: CalibrationWriteResults,
-  calibration: DeviceCalibration,
-): string[] {
-  const inForce = blocksInForce(calibration);
-  return blocksOnUnit(standing).filter((name) => !(name in inForce));
-}
-
 function supersededBlocksOf(calibration: DeviceCalibration): string[] {
   const inForce = blocksInForce(calibration);
   return Object.keys(calibration.blocks).filter((name) => !(name in inForce));
+}
+
+/** Of the replaced blocks, those the unit may hold in part or in full, verified or not. */
+function replacedOnUnit(standing: CalibrationWriteResults, superseded: string[]): string[] {
+  return Object.keys(standing).filter(
+    (name) => superseded.includes(name) && mayBeOnDevice(standing[name]),
+  );
 }
 
 function withoutBlocks(
@@ -284,7 +278,6 @@ export function CalibrationWizard({
     isConfirmOpen,
     isWriting,
     standing,
-    replacedBlocks,
     writeResults,
     writeId,
     postInfo,
@@ -557,18 +550,22 @@ export function CalibrationWizard({
   // A test run tried a draft; its fit is shown, but only a released calibration's run is approved.
   const isTestRun = run?.definitionVersionId === null;
   const isWritten = writeResults !== null;
-  // A block a later approval replaced is told apart, and no write puts it back in force.
-  const standingInForce = withoutBlocks(standing ?? {}, replacedBlocks);
+  // A later approval replaced the calibration, so the same report is refused however often it is sent.
+  const isReportRefusedForGood = reportError !== null && isSupersededRefusal(reportError);
+  // No write puts a replaced block back in force, so what became of it is told apart.
+  const supersededBlocks = supersededBlocksNow();
+  const replacedBlocks = replacedOnUnit(standing ?? {}, supersededBlocks);
+  const standingInForce = withoutBlocks(standing ?? {}, supersededBlocks);
   const isWriteConfirmed = Object.values(standingInForce).every((result) => result.verified);
   const mayHoldPart = mayHoldPartOfWrite(writeReach(standingInForce));
   const canWriteAgain = isWorthWritingAgain(standingInForce);
-  // A later approval replaced the calibration, so the same report is refused however often it is sent.
-  const isReportRefusedForGood = reportError !== null && isSupersededRefusal(reportError);
   const writableBlocks = applied === null ? {} : blocksInForce(applied);
+  // What a write left stays in view, whether or not anything in force could be written now.
   const canWrite =
-    isProcedureReadable &&
-    writableFamily !== null &&
-    canWriteCalibration(writableFamily, writableBlocks);
+    isWritten ||
+    (isProcedureReadable &&
+      writableFamily !== null &&
+      canWriteCalibration(writableFamily, writableBlocks));
   // Whatever the unit said it is goes with the run, however its device was found, so the server
   // holds it to that device and the run records which unit was on the port. A family that
   // reports none leaves the field out rather than claiming the platform's serial as the device's.
@@ -950,11 +947,10 @@ export function CalibrationWizard({
     return current ?? held;
   }
 
-  function noteReplaced(blocks: string[]) {
-    setUnitRun((current) => ({
-      ...current,
-      replacedBlocks: [...new Set([...current.replacedBlocks, ...blocks])],
-    }));
+  function supersededBlocksNow(): string[] {
+    if (applied === null) return [];
+    // That refusal is only given once every block is replaced.
+    return isReportRefusedForGood ? Object.keys(applied.blocks) : supersededBlocksOf(applied);
   }
 
   /** Written, yet the unit holds coefficients its device's record no longer has in force. */
@@ -965,14 +961,16 @@ export function CalibrationWizard({
     });
   }
 
-  function writtenOutcome(left: CalibrationWriteResults, replaced: string[]): StepOutcome {
+  function writtenOutcome(left: CalibrationWriteResults, superseded: string[]): StepOutcome {
+    const replaced = replacedOnUnit(left, superseded);
     if (replaced.length > 0) {
       return {
         status: "failed",
         reason: { source: "bench", headline: replacedInWords(replaced) },
       };
     }
-    const isConfirmed = Object.values(left).every((result) => result.verified);
+    const inForce = withoutBlocks(left, superseded);
+    const isConfirmed = Object.values(inForce).every((result) => result.verified);
     return isConfirmed
       ? { status: "done" }
       : {
@@ -1003,15 +1001,12 @@ export function CalibrationWizard({
         verification: checked,
         reportedSerial: serial,
       });
-      updateUnitRun({ isReported: true });
-      const replaced = replacedOnUnit(left, answer);
-      noteReplaced(replaced);
-      noteWritten(writtenOutcome(left, replaced));
+      updateUnitRun({ isReported: true, applied: answer });
+      noteWritten(writtenOutcome(left, supersededBlocksOf(answer)));
       return true;
     } catch (error) {
       const refusal = describeApiError(error, t, locale);
       updateUnitRun({ reportError: refusal });
-      if (isSupersededRefusal(refusal)) noteReplaced(blocksOnUnit(left));
       noteWritten({ status: "failed", reason: { source: "platform", error: refusal } });
       return false;
     }
@@ -1037,7 +1032,6 @@ export function CalibrationWizard({
       if (hasLeft) return;
 
       updateUnitRun({ applied: current });
-      noteReplaced(replacedOnUnit(standing ?? {}, current));
       if (current.supersededAt !== null) {
         setStep("done");
         return;
@@ -2033,7 +2027,7 @@ export function CalibrationWizard({
 
   function renderWrite() {
     if (!applied) return null;
-    const leftOut = supersededBlocksOf(applied).filter((name) => !replacedBlocks.includes(name));
+    const leftOut = supersededBlocks.filter((name) => !replacedBlocks.includes(name));
     const isCheckFailure = verifyOutcome !== null && verifyOutcome.kind !== "captured";
     return (
       <div className="space-y-6">

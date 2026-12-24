@@ -4130,12 +4130,14 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       it("writes only the blocks still in force", async () => {
         attachMiniPar([420, 150, 8.33]);
-        const { applied, reportSpy } = mountWrite(PAR_AND_LED);
+        const { applied } = mountWrite(PAR_AND_LED);
         renderWizard();
         await approveCapture();
 
-        server.mount(contract.iot.listDeviceCalibrations, {
-          body: [{ ...applied, blockSupersededAt: { par: null, led: REPLACED_AT } }],
+        const ledReplaced = { ...applied, blockSupersededAt: { par: null, led: REPLACED_AT } };
+        server.mount(contract.iot.listDeviceCalibrations, { body: [ledReplaced] });
+        const reportSpy = server.mount(contract.iot.reportDeviceCalibrationWrite, {
+          body: ledReplaced,
         });
         await writeToDevice();
 
@@ -4220,6 +4222,58 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(screen.queryByText("iot.calibration.done.supersededHint")).toBeNull();
         expect(console.sent).toHaveLength(sentBefore);
         expect(reportSpy.callCount).toBe(1);
+      });
+
+      it("ends as confirmed when the one block not verified never reached the unit and was replaced since", async () => {
+        const console = attachMiniPar([420, 150, 8.33]);
+        const { applied, reportSpy } = mountWrite(PAR_AND_SPEC);
+        renderWizard();
+        await approveCapture();
+        const refused = refuseCommands(console);
+        refused.push("get_cal_par");
+        await writeToDevice();
+        await screen.findByRole("button", { name: "iot.calibration.write.again" });
+        expect(reportSpy.body).toMatchObject({
+          writeResults: { par: { verified: false }, spec: { verified: true } },
+        });
+
+        const parReplaced = { ...applied, blockSupersededAt: { par: REPLACED_AT, spec: null } };
+        server.mount(contract.iot.listDeviceCalibrations, { body: [parReplaced] });
+        const secondReport = server.mount(contract.iot.reportDeviceCalibrationWrite, {
+          body: parReplaced,
+        });
+        await pressWriteAgain();
+
+        expect(await screen.findByText("iot.calibration.write.replaced")).toBeInTheDocument();
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.done.close" })).toBeEnabled();
+        });
+        expect(secondReport.body).toMatchObject({ writeResults: { spec: { verified: true } } });
+        expect(screen.queryByRole("button", { name: "iot.calibration.write.again" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.done.close" }));
+
+        expect(await screen.findByText("iot.calibration.done.writtenHint")).toBeInTheDocument();
+      });
+
+      it("offers no other write once the answer to its report calls the one unverified block replaced", async () => {
+        const console = attachMiniPar([420, 150, 8.33]);
+        const { applied } = mountWrite(PAR_AND_SPEC);
+        server.mount(contract.iot.reportDeviceCalibrationWrite, {
+          body: { ...applied, blockSupersededAt: { par: REPLACED_AT, spec: null } },
+        });
+        renderWizard();
+        await approveCapture();
+        const refused = refuseCommands(console);
+        refused.push("get_cal_par");
+        await writeToDevice();
+
+        expect(await screen.findByText("iot.calibration.write.replaced")).toBeInTheDocument();
+        expect(screen.getByText("iot.calibration.write.failed")).toBeInTheDocument();
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.done.close" })).toBeEnabled();
+        });
+        expect(screen.queryByRole("button", { name: "iot.calibration.write.again" })).toBeNull();
+        expect(screen.queryByText("iot.calibration.write.replacedSince:1:par")).toBeNull();
       });
 
       it("does not say of a block it wrote that a later approval kept it from being written", async () => {
