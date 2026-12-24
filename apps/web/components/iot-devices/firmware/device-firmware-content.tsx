@@ -11,6 +11,7 @@ import { TabBodyHeader } from "@/components/iot-devices/tab-body-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { useDeviceFirmwareHistory } from "@/hooks/iot/useDeviceFirmwareHistory/useDeviceFirmwareHistory";
 import { useIotDevice } from "@/hooks/iot/useIotDevice/useIotDevice";
+import { hasNoReleaseRepository } from "@/hooks/iot/useIotFirmwareReleases/iot-firmware-releases-query";
 import { useIotFirmwareReleases } from "@/hooks/iot/useIotFirmwareReleases/useIotFirmwareReleases";
 import { useLocale } from "@/hooks/useLocale";
 import {
@@ -24,7 +25,6 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 
 import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
-import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { EmptyState } from "@repo/ui/components/empty-state";
@@ -71,10 +71,9 @@ export default function DeviceFirmwarePage() {
     refetch: refetchReleases,
   } = useIotFirmwareReleases(releasesFamily, { enabled: isManaged });
 
-  // A family with no repository configured yet is a gap, not a fault: the
-  // backend answers 404 for it, and "we publish nothing here yet" is the
-  // honest thing to show rather than a generic failure.
-  const hasNoFirmwareLine = getOpenAPIError(error)?.status === 404;
+  // A family with no repository configured yet is a gap, not a fault. A read of
+  // GitHub that failed is a 404 too, and keeps its error and its retry.
+  const hasNoFirmwareLine = hasNoReleaseRepository(error);
 
   // Families without a JII firmware line have no tab; a direct visit leaves.
   const detailPath = `/${locale}/platform/devices/${deviceId}`;

@@ -1,5 +1,6 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import { orpc } from "@/lib/orpc";
+import { releasesNotFound } from "@/test/bench-release";
 import {
   createActiveCalibrationBlock,
   createActiveDeviceCalibration,
@@ -10,7 +11,7 @@ import {
   createProvenFirmwareRange,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { act, render, screen, waitFor } from "@/test/test-utils";
+import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { QueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -170,12 +171,28 @@ describe("DeviceFirmwareContent", () => {
 
   it("says the family has no firmware line when the backend has no repository for it", async () => {
     mountAll({ reportedVersion: "v1.3.0" });
-    server.mount(contract.iot.listIotFirmwareReleases, { status: 404 });
+    server.mount(contract.iot.listIotFirmwareReleases, releasesNotFound("NOT_FOUND"));
 
     render(<DeviceFirmwareContent />);
 
     expect(await screen.findByText("iot.devices.firmware.noFirmwareLine")).toBeInTheDocument();
     // A configuration gap is not a failure, so the generic error stays away.
+    expect(screen.queryByText("iot.devices.firmware.loadError")).not.toBeInTheDocument();
+  });
+
+  it("shows a read of GitHub that failed as a failure, and reads again on Retry", async () => {
+    mountAll({ deviceType: "ambit" });
+    server.mount(contract.iot.listIotFirmwareReleases, releasesNotFound("GITHUB_RELEASES_FAILED"));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+    render(<DeviceFirmwareContent />, { queryClient });
+
+    expect(await screen.findByText("iot.devices.firmware.loadError")).toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.firmware.noFirmwareLine")).not.toBeInTheDocument();
+
+    mountAll({ deviceType: "ambit", releases: [createFirmwareRelease({ version: "v1.4.0" })] });
+    await userEvent.click(screen.getByRole("button", { name: "iot.onboarding.retry" }));
+
+    expect(await screen.findByText("iot.devices.firmware.flash.title")).toBeInTheDocument();
     expect(screen.queryByText("iot.devices.firmware.loadError")).not.toBeInTheDocument();
   });
 
