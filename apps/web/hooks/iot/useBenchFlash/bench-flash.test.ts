@@ -567,6 +567,37 @@ describe("BenchFlash for an Ambyte", () => {
     expect(unit.calls).toEqual([]);
   });
 
+  it("gives every other row its result when one of them does not take it", async () => {
+    const finished: BenchFlashResult[] = [];
+    const refusing: BenchFlashRecord = {
+      start: () => Promise.resolve(),
+      finish: () => Promise.reject(new Error("The credentials row was finished before")),
+    };
+    const flash: BenchFlashRecord = {
+      start: () => Promise.resolve(),
+      finish: (result) => {
+        finished.push(result);
+        return Promise.resolve();
+      },
+    };
+
+    const run = new BenchFlash({
+      spec: FLASH_FAMILY_SPECS.ambyte,
+      deviceSerial: AMBYTE_MAC,
+      release: ambyteRelease,
+      settings: SETTINGS,
+      bootloader: new FakeAmbitBootloader(PARTITION_TABLE),
+      records: [refusing, flash],
+      restart: { awaitReport: () => Promise.resolve({ version: "2.3.0", printed: "" }) },
+      onStage: () => undefined,
+      onProgress: () => undefined,
+      now: () => 1_000,
+    }).run();
+
+    await expect(run).rejects.toBeInstanceOf(Error);
+    expect(finished).toHaveLength(1);
+  });
+
   it("fails every row with the unit check's failure, and succeeds them with what it reported", async () => {
     const failed = await flashAmbyte({ check: failingCheck });
     const passed = await flashAmbyte({ check: passingCheck });

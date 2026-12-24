@@ -193,10 +193,23 @@ export class BenchFlash {
 
     const result = await this.attempt();
 
-    for (const record of this.parts.records) {
-      await record.finish(result);
-    }
+    await BenchFlash.finish(this.parts.records, result);
     return this.withNetwork(result);
+  }
+
+  /** Every row is tried whatever became of the others, so one refusal leaves only its own started. */
+  private static async finish(
+    records: readonly BenchFlashRecord[],
+    result: BenchFlashResult,
+  ): Promise<void> {
+    const refusals: unknown[] = [];
+    for (const record of records) {
+      await record.finish(result).catch((error: unknown) => refusals.push(error));
+    }
+
+    if (refusals.length > 0) {
+      throw new AggregateError(refusals, "A row did not take the flash's result");
+    }
   }
 
   // The release and settings are on the unit whatever its network does, and a page closed during
@@ -222,9 +235,7 @@ export class BenchFlash {
         started.push(record);
       }
     } catch (error) {
-      for (const record of started) {
-        await record.finish(RECORD_REFUSED);
-      }
+      await BenchFlash.finish(started, RECORD_REFUSED).catch(() => undefined);
       throw error;
     }
   }
