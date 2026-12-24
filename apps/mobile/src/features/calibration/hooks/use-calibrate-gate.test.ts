@@ -75,11 +75,11 @@ const REGISTERED: SensorRegistration = {
   device: SENSOR,
 };
 
-function renderGate() {
+function renderGate(registration: SensorRegistration = REGISTERED) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client }, children);
-  return renderHook(() => useCalibrateGate(USB_MINIPAR, IDENTITY, REGISTERED), { wrapper });
+  return renderHook(() => useCalibrateGate(USB_MINIPAR, IDENTITY, registration), { wrapper });
 }
 
 // As the OpenAPI link decodes the calibration flag's refusal: a 403 with no reason code.
@@ -120,6 +120,24 @@ describe("useCalibrateGate", () => {
     await waitFor(() => expect(result.current).toEqual({ kind: "open", device: SENSOR }));
     expect(mocks.detail).toHaveBeenCalledWith({ deviceId: SENSOR.id });
     expect(mocks.probe).toHaveBeenCalledWith({ family: "minipar", released: "true" });
+  });
+
+  it("asks what the operator may do on the device they said the sensor is", async () => {
+    const older: IotDevice = {
+      ...SENSOR,
+      id: "44444444-4444-4444-8444-444444444444",
+      serialNumber: "MP-0042",
+    };
+    mocks.detail.mockResolvedValue(detailWith(true));
+    const { result } = renderGate({
+      kind: "mayBeRegistered",
+      key: { kind: "serial", family: "minipar", serial: SENSOR.serialNumber },
+      candidates: [older],
+      chosen: older,
+    });
+
+    await waitFor(() => expect(result.current).toEqual({ kind: "open", device: older }));
+    expect(mocks.detail).toHaveBeenCalledWith({ deviceId: older.id });
   });
 
   it("waits for a calibration route to answer before it opens Calibrate", async () => {

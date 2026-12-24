@@ -60,7 +60,7 @@ export function CalibrationRunSetup({
     identity !== undefined && isRegisterableSensor(identity.family) ? identity.family : undefined;
   // The lookup's key once it has answered, which holds an Ambit's serial asked over INFO.
   const key =
-    registration.kind === "registered"
+    registration.kind !== "unknown"
       ? registration.key
       : family === undefined
         ? undefined

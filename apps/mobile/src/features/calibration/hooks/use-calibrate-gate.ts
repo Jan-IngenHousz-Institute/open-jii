@@ -2,7 +2,10 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { calibrateGate } from "~/features/calibration/domain/calibrate-gate";
 import type { CalibrateGate } from "~/features/calibration/domain/calibrate-gate";
 import { calibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
-import { isRegisterableSensor } from "~/features/connection/domain/sensor-registration";
+import {
+  deviceOfSensor,
+  isRegisterableSensor,
+} from "~/features/connection/domain/sensor-registration";
 import type { SensorRegistration } from "~/features/connection/domain/sensor-registration";
 import { calibratesOver } from "~/features/connection/services/device-connection-manager/device-connection";
 import { orpc } from "~/shared/api/orpc";
@@ -26,7 +29,7 @@ export function useCalibrateGate(
 ): CalibrateGate {
   const { data: online } = useIsOnline();
   const isOnline = online === true;
-  const registeredId = registration.kind === "registered" ? registration.device?.id : undefined;
+  const registeredId = deviceOfSensor(registration)?.id;
   const family =
     identity !== undefined && isRegisterableSensor(identity.family) ? identity.family : undefined;
 

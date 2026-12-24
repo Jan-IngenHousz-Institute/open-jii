@@ -1,3 +1,4 @@
+import { deviceOfSensor } from "~/features/connection/domain/sensor-registration";
 import type { SensorRegistration } from "~/features/connection/domain/sensor-registration";
 
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
@@ -56,14 +57,16 @@ export function calibrateGate({
   if (!isOnline) {
     return { kind: "offline" };
   }
-  if (registration.kind !== "registered") {
-    return { kind: "hidden" };
-  }
-  if (registration.device === null) {
+  if (registration.kind === "registered" && registration.device === null) {
     return { kind: "ambiguous" };
+  }
+
+  const sensor = deviceOfSensor(registration);
+  if (sensor === undefined) {
+    return { kind: "hidden" };
   }
   if (canManage === undefined) {
     return { kind: "checkingAccess" };
   }
-  return canManage ? { kind: "open", device: registration.device } : { kind: "noEditAccess" };
+  return canManage ? { kind: "open", device: sensor } : { kind: "noEditAccess" };
 }

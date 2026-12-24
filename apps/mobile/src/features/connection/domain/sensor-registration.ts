@@ -14,12 +14,18 @@ export function isRegisterableSensor(family: SensorFamily): family is Registerab
   return REGISTERABLE_SENSORS.some((sensor) => sensor === family);
 }
 
+interface SerialKey {
+  kind: "serial";
+  family: RegisterableSensor;
+  serial: string;
+}
+
 /**
  * What the phone asks the lookup with: a whole serial, or the four bytes a MultispeQ reports over
  * USB, which only say which registered MultispeQs they fit.
  */
 export type SensorKey =
-  | { kind: "serial"; family: RegisterableSensor; serial: string }
+  | SerialKey
   | { kind: "addressPart"; family: "multispeq"; addressPart: string };
 
 /**
@@ -56,39 +62,59 @@ export function reportedSerialOf(key: SensorKey): string {
 
 /**
  * A registered sensor names its device, except a MultispeQ over USB whose four bytes fit more
- * than one: then only the full address it connects with over Bluetooth can tell which it is.
+ * than one: then only the full address it connects with over Bluetooth can tell which it is. One
+ * that may be a device registered under a serial it cannot be held against is whichever of
+ * `candidates` the operator chose, or none of them.
  */
 export type SensorRegistration =
   | { kind: "unknown" }
   | { kind: "registered"; key: SensorKey; device: IotDevice | null }
-  | { kind: "mayBeRegistered" }
+  | { kind: "mayBeRegistered"; key: SerialKey; candidates: IotDevice[]; chosen: IotDevice | null }
   | { kind: "unregistered"; key: SensorKey };
 
 /**
- * Nothing is said about a sensor until the phone is online and the lookup has answered. A sensor
- * that may be one registered under a serial it cannot be held against is not offered Register,
- * since only the operator can tell which it is.
+ * Nothing is said about a sensor until the phone is online and the lookup has answered. A choice
+ * stands only while the lookup still answers its device as a candidate.
  */
 export function sensorRegistration(
   key: SensorKey | undefined,
   answer: LookupIotDeviceResponse | undefined,
   isOnline: boolean,
+  chosenDeviceId?: string,
 ): SensorRegistration {
   if (key === undefined || answer === undefined || !isOnline) {
     return { kind: "unknown" };
   }
 
-  if (key.kind === "serial" && answer.device !== null) {
+  if (key.kind === "addressPart") {
+    const fits = answer.fits ?? [];
+    return fits.length === 0
+      ? { kind: "unregistered", key }
+      : { kind: "registered", key, device: fits.length === 1 ? fits[0] : null };
+  }
+
+  if (answer.device !== null) {
     return { kind: "registered", key, device: answer.device };
   }
 
-  const fits = key.kind === "addressPart" ? (answer.fits ?? []) : [];
-  if (fits.length > 0) {
-    return { kind: "registered", key, device: fits.length === 1 ? fits[0] : null };
+  const candidates = answer.uncomparable ?? [];
+  if (candidates.length === 0) {
+    return { kind: "unregistered", key };
   }
+  const chosen = candidates.find((candidate) => candidate.id === chosenDeviceId) ?? null;
+  return { kind: "mayBeRegistered", key, candidates, chosen };
+}
 
-  const mayBeUncomparable = (answer.uncomparable ?? []).length > 0;
-  return mayBeUncomparable ? { kind: "mayBeRegistered" } : { kind: "unregistered", key };
+/** The device a sensor's calibrations belong to, once the lookup or the operator has named it. */
+export function deviceOfSensor(registration: SensorRegistration): IotDevice | undefined {
+  switch (registration.kind) {
+    case "registered":
+      return registration.device ?? undefined;
+    case "mayBeRegistered":
+      return registration.chosen ?? undefined;
+    default:
+      return undefined;
+  }
 }
 
 export type TypedAddress = "incomplete" | "otherUnit" | "holds";

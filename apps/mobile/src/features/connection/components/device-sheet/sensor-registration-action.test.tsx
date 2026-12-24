@@ -4,6 +4,7 @@ import React from "react";
 import { Text } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SensorKey } from "~/features/connection/domain/sensor-registration";
+import { useSensorChoiceStore } from "~/features/connection/stores/use-sensor-choice-store";
 import type { Device } from "~/shared/types/device";
 import { queryDefaultOptions } from "~/shared/ui/query-defaults";
 
@@ -54,7 +55,30 @@ vi.mock("~/features/connection/stores/use-scanner-command-executor-store", () =>
   };
 });
 vi.mock("~/shared/i18n", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string, values?: { name?: string; serial?: string }) =>
+      values === undefined
+        ? key
+        : [key, values.name, values.serial].filter((part) => part !== undefined).join(" "),
+  }),
+}));
+vi.mock("./choose-sensor-sheet", () => ({
+  ChooseSensorSheet: ({
+    isOpen,
+    candidates,
+    onChoose,
+  }: {
+    isOpen: boolean;
+    candidates: IotDevice[];
+    onChoose: (device: IotDevice) => void;
+  }) =>
+    isOpen
+      ? candidates.map((candidate) => (
+          <Text key={candidate.id} onPress={() => onChoose(candidate)}>
+            {`candidate ${candidate.serialNumber}`}
+          </Text>
+        ))
+      : null,
 }));
 vi.mock("./register-sensor-sheet", () => ({
   RegisterSensorSheet: ({ sensorKey }: { sensorKey: SensorKey | null }) =>
@@ -76,6 +100,14 @@ const REGISTERED: IotDevice = {
   visibility: "private",
   createdAt: "2026-12-01T00:00:00.000Z",
   updatedAt: "2026-12-01T00:00:00.000Z",
+};
+
+const TYPED_MINIPAR: IotDevice = {
+  ...REGISTERED,
+  id: "44444444-4444-4444-8444-444444444444",
+  deviceType: "minipar",
+  serialNumber: "MP-0042",
+  name: "Old MiniPAR",
 };
 
 const USB_MINIPAR: Device = { type: "usb", id: "usb-minipar", name: "303a:1001 #1002" };
@@ -125,6 +157,7 @@ beforeEach(() => {
   mocks.readSerialOverInfo.mockReset();
   mocks.online.current = true;
   mocks.ambitConnected.current = true;
+  useSensorChoiceStore.setState({ chosen: {} });
 });
 
 describe("SensorRegistrationAction", () => {
@@ -141,19 +174,44 @@ describe("SensorRegistrationAction", () => {
     });
   });
 
-  it("offers nothing for a MiniPAR that may be one registered under a typed serial, and says why", async () => {
-    const typedMinipar: IotDevice = {
-      ...REGISTERED,
-      deviceType: "minipar",
-      serialNumber: "MP-0042",
-    };
-    mocks.lookup.mockResolvedValue({ device: null, uncomparable: [typedMinipar] });
+  it("asks whether a MiniPAR is one registered under a typed serial, and still offers Register", async () => {
+    mocks.lookup.mockResolvedValue({ device: null, uncomparable: [TYPED_MINIPAR] });
 
     renderAction(USB_MINIPAR, identityOf("minipar", "A4:CF:12:6B:3E:01"));
 
     expect(await screen.findByText("registerSensor.mayBeRegistered")).toBeTruthy();
+    expect(screen.getByText("registerSensor.choose")).toBeTruthy();
     expect(screen.queryByText("registerSensor.notRegistered")).toBeNull();
+
+    fireEvent.press(screen.getByText("registerSensor.register"));
+
+    expect(screen.getByText(/registering .*"serial":"A4:CF:12:6B:3E:01"/)).toBeTruthy();
+  });
+
+  it("takes the operator's word for which device a MiniPAR is, until they undo it", async () => {
+    mocks.lookup.mockResolvedValue({ device: null, uncomparable: [TYPED_MINIPAR] });
+    renderAction(USB_MINIPAR, identityOf("minipar", "A4:CF:12:6B:3E:01"));
+
+    fireEvent.press(await screen.findByText("registerSensor.choose"));
+    fireEvent.press(screen.getByText("candidate MP-0042"));
+
+    expect(screen.getByText("registerSensor.chosen Old MiniPAR MP-0042")).toBeTruthy();
+    expect(screen.queryByText("candidate MP-0042")).toBeNull();
     expect(screen.queryByText("registerSensor.register")).toBeNull();
+
+    fireEvent.press(screen.getByText("registerSensor.undoChoice"));
+
+    expect(screen.getByText("registerSensor.mayBeRegistered")).toBeTruthy();
+    expect(screen.getByText("registerSensor.register")).toBeTruthy();
+  });
+
+  it("asks again for another MiniPAR on the port the chosen one had", async () => {
+    mocks.lookup.mockResolvedValue({ device: null, uncomparable: [TYPED_MINIPAR] });
+    useSensorChoiceStore.getState().choose("A4:CF:12:6B:3E:01", TYPED_MINIPAR.id);
+
+    renderAction(USB_MINIPAR, identityOf("minipar", "A4:CF:12:00:00:07"));
+
+    expect(await screen.findByText("registerSensor.mayBeRegistered")).toBeTruthy();
   });
 
   it("asks an Ambit that named no serial over INFO, then looks that serial up", async () => {

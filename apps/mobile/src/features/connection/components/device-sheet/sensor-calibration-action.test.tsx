@@ -88,6 +88,23 @@ describe("SensorCalibrationAction", () => {
     expect(screen.getByText("calibrating Bench MiniPAR as minipar")).toBeTruthy();
   });
 
+  it("opens the sheet for the older device the operator said the sensor is", () => {
+    const older: IotDevice = { ...SENSOR, name: "Old MiniPAR", serialNumber: "MP-0042" };
+    renderAction(
+      { kind: "open", device: older },
+      {
+        kind: "mayBeRegistered",
+        key: { kind: "serial", family: "minipar", serial: SENSOR.serialNumber },
+        candidates: [older],
+        chosen: older,
+      },
+    );
+
+    fireEvent.press(screen.getByText("action.calibrate"));
+
+    expect(screen.getByText("calibrating Old MiniPAR as minipar")).toBeTruthy();
+  });
+
   it("says who can give Can edit, instead of offering Calibrate, to an operator without it", () => {
     renderAction({ kind: "noEditAccess" });
 

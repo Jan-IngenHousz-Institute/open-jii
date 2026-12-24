@@ -29,6 +29,15 @@ const REGISTERED: SensorRegistration = {
   device: DEVICE,
 };
 
+function mayBe(chosen: IotDevice | null): SensorRegistration {
+  return {
+    kind: "mayBeRegistered",
+    key: { kind: "serial", family: "minipar", serial: "A4:CF:12:00:00:07" },
+    candidates: [DEVICE],
+    chosen,
+  };
+}
+
 function gate(patch: Partial<CalibrateGateInput> = {}) {
   return calibrateGate({
     isSensor: true,
@@ -88,8 +97,22 @@ describe("calibrateGate", () => {
     });
   });
 
+  it("opens for the device the operator said a sensor is, once Can edit on it is known", () => {
+    const registration = mayBe(DEVICE);
+    expect(gate({ registration })).toEqual({ kind: "open", device: DEVICE });
+    expect(gate({ registration, canManage: false })).toEqual({ kind: "noEditAccess" });
+  });
+
+  it("offers nothing until the operator has said which device a sensor is", () => {
+    expect(gate({ registration: mayBe(null) })).toEqual({ kind: "hidden" });
+  });
+
   it("offers nothing for a sensor that is not registered, or a device that is not a sensor", () => {
-    expect(gate({ registration: { kind: "mayBeRegistered" } })).toEqual({ kind: "hidden" });
+    const unregistered: SensorRegistration = {
+      kind: "unregistered",
+      key: { kind: "serial", family: "minipar", serial: DEVICE.serialNumber },
+    };
+    expect(gate({ registration: unregistered })).toEqual({ kind: "hidden" });
     expect(gate({ isSensor: false })).toEqual({ kind: "hidden" });
   });
 });

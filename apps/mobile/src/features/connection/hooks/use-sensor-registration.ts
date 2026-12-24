@@ -10,6 +10,7 @@ import type {
 } from "~/features/connection/domain/sensor-registration";
 import { connectedAddress } from "~/features/connection/services/device-connection-manager/device-connection";
 import { useScannerCommandExecutorStore } from "~/features/connection/stores/use-scanner-command-executor-store";
+import { useSensorChoiceStore } from "~/features/connection/stores/use-sensor-choice-store";
 import { orpc } from "~/shared/api/orpc";
 import type { Device } from "~/shared/types/device";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
@@ -26,8 +27,9 @@ function lookupInput(key: SensorKey) {
 
 /**
  * Whether a connected sensor is registered, asked of the lookup by family and serial; the phone
- * never reads the device list. An Ambit that named no serial is asked over INFO, as Write to
- * device asks it.
+ * never reads the device list. Where the lookup cannot tell which device a sensor is, the
+ * operator's choice does. An Ambit that named no serial is asked over INFO, as Write to device
+ * asks it.
  */
 export function useSensorRegistration(
   device: Device,
@@ -57,6 +59,9 @@ export function useSensorRegistration(
   const serial = hasReportedSerial ? reportedSerial : (serialOverInfo.data ?? undefined);
   const key =
     family === undefined ? undefined : sensorKey(family, serial, connectedAddress(device));
+  const chosenDeviceId = useSensorChoiceStore((s) =>
+    key?.kind === "serial" ? s.chosen[key.serial] : undefined,
+  );
   const { data: online } = useIsOnline();
   const isOnline = online === true;
   const lookup = useQuery(
@@ -70,5 +75,5 @@ export function useSensorRegistration(
     }),
   );
 
-  return sensorRegistration(key, lookup.data, isOnline);
+  return sensorRegistration(key, lookup.data, isOnline, chosenDeviceId);
 }

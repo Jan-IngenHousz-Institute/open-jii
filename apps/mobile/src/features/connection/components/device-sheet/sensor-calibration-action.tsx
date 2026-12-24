@@ -27,7 +27,7 @@ export function SensorCalibrationAction({ device, identity, title }: SensorCalib
   const isOpen = gate.kind === "open";
 
   function openCalibrate() {
-    if (gate.kind !== "open" || registration.kind !== "registered") return;
+    if (gate.kind !== "open" || registration.kind === "unknown") return;
     setCalibrating({ device, sensor: gate.device, family: registration.key.family, identity });
   }
 
