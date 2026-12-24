@@ -264,6 +264,7 @@ describe("LookupIotDeviceUseCase", () => {
   describe.each([
     { family: "minipar", other: "ambit" },
     { family: "ambit", other: "minipar" },
+    { family: "ambyte", other: "ambit" },
   ] as const)("a $family whose MAC matches no device", ({ family, other }) => {
     it("answers the visible ones registered under a typed serial, and no device", async () => {
       const labId = await testApp.createOrganization();
@@ -342,17 +343,15 @@ describe("LookupIotDeviceUseCase", () => {
     });
   });
 
-  // A group's bench offers no Register while a unit may be such a device, so for an Ambyte one
-  // typed serial would keep every new one from being registered there.
-  it("answers an Ambyte that matches no device with nothing more", async () => {
+  it("answers a generic unit that matches no device with nothing more", async () => {
     await testApp.createIotDevice({
       createdBy: userId,
-      deviceType: "ambyte",
+      deviceType: "generic",
       serialNumber: "LAB-0042",
     });
 
     const result = await useCase.execute(
-      { deviceType: "ambyte", serialNumber: "34:85:18:AB:CD:EF" },
+      { deviceType: "generic", serialNumber: "34:85:18:AB:CD:EF" },
       userId,
     );
 

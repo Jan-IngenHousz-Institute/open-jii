@@ -536,7 +536,7 @@ describe("CreateCalibrationRunUseCase", () => {
     });
 
     // The unit reports its MAC, which nothing typed at registration can be held against.
-    it.each(["minipar", "ambit"] as const)(
+    it.each(["minipar", "ambit", "ambyte"] as const)(
       "accepts any MAC from a unit of the %s family registered under a serial that is not one",
       async (family) => {
         const typed = await testApp.createIotDevice({

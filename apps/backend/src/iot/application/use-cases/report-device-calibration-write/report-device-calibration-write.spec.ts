@@ -233,7 +233,7 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
   });
 
   // The unit reports its MAC, which nothing typed at registration can be held against.
-  it.each(["minipar", "ambit"] as const)(
+  it.each(["minipar", "ambit", "ambyte"] as const)(
     "records the MAC of a unit of the %s family registered under a serial that is not one",
     async (deviceType) => {
       await testApp.database

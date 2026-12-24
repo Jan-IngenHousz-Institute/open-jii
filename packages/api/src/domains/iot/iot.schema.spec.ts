@@ -217,7 +217,7 @@ describe("Iot Schema", () => {
     });
 
     // The unit reports its MAC, so nothing it says can match a name or a label typed for it.
-    it.each(["minipar", "ambit"] as const)(
+    it.each(["minipar", "ambit", "ambyte"] as const)(
       "holds one of the %s family registered under any other serial against nothing",
       (family) => {
         expect(mayHoldUncomparableSerial(family)).toBe(true);
@@ -228,7 +228,7 @@ describe("Iot Schema", () => {
       },
     );
 
-    it.each(["multispeq", "ambyte", "generic"] as const)(
+    it.each(["multispeq", "generic"] as const)(
       "holds one of the %s family against whatever it is registered under",
       (family) => {
         expect(mayHoldUncomparableSerial(family)).toBe(false);
