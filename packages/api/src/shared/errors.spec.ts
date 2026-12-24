@@ -148,6 +148,8 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.THING_NAME_MISMATCH).toBe(zThingNameMismatchDetails);
     expect(REASON_CODES.THING_NAME_UNREADABLE).toBe(zNoDetails);
     expect(REASON_CODES.CREDENTIALS_WRITE_ALREADY_FINISHED).toBe(zNoDetails);
+    expect(REASON_CODES.CREDENTIALS_REPLACED).toBe(zNoDetails);
+    expect(REASON_CODES.SETTINGS_IMAGE_NOT_RECEIVED).toBe(zNoDetails);
     expect(REASON_CODES.SETTINGS_IMAGE_NOT_BUILT).toBe(zNoDetails);
     expect(REASON_CODES.RELEASE_UNREADABLE).toBe(zNoDetails);
     expect(REASON_CODES.RECORD_REFUSED).toBe(zNoDetails);

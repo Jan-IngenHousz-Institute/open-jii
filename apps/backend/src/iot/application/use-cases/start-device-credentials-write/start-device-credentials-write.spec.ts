@@ -36,13 +36,13 @@ describe("StartDeviceCredentialsWriteUseCase", () => {
     await testApp.teardown();
   });
 
-  const benchAmbyte = () =>
+  const benchAmbyte = (certificateId?: string) =>
     testApp.createIotDevice({
       createdBy: userId,
       deviceType: "ambyte",
       thingName: THING_NAME,
       status: "active",
-      certificateId: "cert-since",
+      certificateId,
     });
 
   const issuedWrite = async (deviceId: string) => {
@@ -56,7 +56,7 @@ describe("StartDeviceCredentialsWriteUseCase", () => {
   };
 
   it("starts a retry with what the write it retries carried", async () => {
-    const device = await benchAmbyte();
+    const device = await benchAmbyte(CERTIFICATE_ID);
     const issued = await issuedWrite(device.id);
 
     const result = await useCase.execute(
@@ -92,6 +92,29 @@ describe("StartDeviceCredentialsWriteUseCase", () => {
     expect(result.error.code).toBe("IOT_DEVICE_CREDENTIALS_WRITE_NOT_FOUND");
     expect(result.error.statusCode).toBe(StatusCodes.NOT_FOUND);
   });
+
+  it.each([
+    ["replaced", "cert-since"],
+    ["revoked", undefined],
+  ])(
+    "refuses a retry whose certificate was %s after the image was issued, and starts no row",
+    async (_case, certificateId) => {
+      const device = await benchAmbyte(certificateId);
+      const issued = await issuedWrite(device.id);
+
+      const result = await useCase.execute(
+        { deviceId: device.id, retriedWriteId: issued.id },
+        userId,
+      );
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
+      expect(result.error.code).toBe("CREDENTIALS_REPLACED");
+      const listed = await actions.findPage(device.id, { page: 1, pageSize: 20 });
+      assertSuccess(listed);
+      expect(listed.value.items.map(({ id }) => id)).toEqual([issued.id]);
+    },
+  );
 
   it("refuses a retry that names no earlier write", async () => {
     const device = await benchAmbyte();
