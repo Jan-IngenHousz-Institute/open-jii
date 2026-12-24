@@ -78,6 +78,15 @@ export function withSteps(
   );
 }
 
+/** By device once the row has one, and until then by the serial its unit reported. */
+export function isRowOfAnother(
+  row: SessionUnit | undefined,
+  unit: { serial: string | null; deviceId: string | null },
+): boolean {
+  if (row === undefined) return false;
+  return row.deviceId === null ? row.serial !== unit.serial : row.deviceId !== unit.deviceId;
+}
+
 export function isRecorded(unit: SessionUnit): boolean {
   return unit.steps.recorded?.status === "done";
 }

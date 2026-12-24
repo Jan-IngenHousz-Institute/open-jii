@@ -127,6 +127,7 @@ import type { SessionUnit, StepOutcome, StepReason, UnitFacts } from "./session-
 import {
   flashOutcome,
   isRecorded,
+  isRowOfAnother,
   recordedOutcome,
   unitAlreadyDone,
   unitsNotJoined,
@@ -416,13 +417,18 @@ export function CalibrationWizard({
     isUnitLookedUp &&
     onPort.serial === registration.serial;
   const spotRegistration = isRegistrationOnPort ? registration : null;
+  const turnRow = units.find((unit) => unit.turn === turn);
+  // A unit still to be named may be the one that holds the turn, back on its port, so the next
+  // turn is only offered to it, and starts once the unit is named.
+  const isUnitToName = unitDevice === undefined && (isUnitUnnamed || isUncomparableOffered);
+  const portTurn = isUnitToName && isTurnOfAnother(null) ? turn + 1 : turn;
   // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
   const writableFamily = isSensorFamily(family) ? family : null;
   // Checked as the tray is prepared, against the limit the unit's own name is held to later.
   const writtenNameMaxLength = writtenNameLimitOf(procedure);
   const prepareSchema = useMemo(
-    () => sittingPrepareFormSchema(t, turn, writtenNameMaxLength),
-    [t, turn, writtenNameMaxLength],
+    () => sittingPrepareFormSchema(t, portTurn, writtenNameMaxLength),
+    [t, portTurn, writtenNameMaxLength],
   );
   const prepare = useForm<SittingPrepareValues>({
     resolver: zodResolver(prepareSchema),
@@ -435,7 +441,7 @@ export function CalibrationWizard({
   });
   useEffect(() => {
     if (writtenNameMaxLength !== undefined) checkNames();
-  }, [turn, writtenNameMaxLength]);
+  }, [portTurn, writtenNameMaxLength]);
   const myOrganizations = useMyOrganizations({ enabled: isSitting });
   // A pick is wrapped so that picking the personal workspace counts as one.
   const [pickedOrganization, setPickedOrganization] = useState<{ id: string | undefined } | null>(
@@ -447,12 +453,11 @@ export function CalibrationWizard({
   const isUnitHeld = spotSerial !== null && isOrganizationsLoading;
   const isNamed = prepareSchema.safeParse(prepared).success;
   const isPrepared = isNamed && sittingOrganization.status === "chosen";
-  const turnName = turnNameOf(prepared.prefix, turn);
+  const turnName = turnNameOf(prepared.prefix, portTurn);
   const unitName = prepared.name.trim() === "" ? turnName : prepared.name.trim();
-  const turnRow = units.find((unit) => unit.turn === turn);
   const recordedCount = units.filter(isRecorded).length;
-  const registeredName =
-    turnRow?.steps.registered?.status === "done" ? (turnRow.deviceName ?? turnRow.serial) : null;
+  const isRegisteredHere = portTurn === turn && turnRow?.steps.registered?.status === "done";
+  const registeredName = isRegisteredHere ? (turnRow.deviceName ?? turnRow.serial) : null;
   const turnFlashed = turnRow?.steps.flashed;
   // A unit whose flash failed is not calibrated; the sitting goes on to the next one.
   const isFlashFailed = turnFlashed?.status === "failed";
@@ -708,23 +713,42 @@ export function CalibrationWizard({
     void registerOnTheSpot({ serial, turn, name: unitName }, sittingOrganization.id);
   }
 
+  /**
+   * Whether another unit holds the turn: its row names another device or, before it has one,
+   * another serial, or that unit is still being registered.
+   */
+  function isTurnOfAnother(unitDeviceId: string | null): boolean {
+    const serial = "serial" in onPort ? onPort.serial : null;
+    const isOtherRegistering =
+      registration?.status === "registering" && registration.serial !== serial;
+    return isOtherRegistering || isRowOfAnother(turnRow, { serial, deviceId: unitDeviceId });
+  }
+
+  /**
+   * The turn of the unit on the port. One swapped in after another took the turn starts the next,
+   * so each keeps its own row, name and flash.
+   */
+  function takeTurn(unitDeviceId: string | null): number {
+    if (!isTurnOfAnother(unitDeviceId)) return turn;
+
+    const nextTurn = turn + 1;
+    setTurn(nextTurn);
+    updateUnitRun({ registration: null });
+    prepare.resetField("name");
+    sittingFlash.forget();
+    return nextTurn;
+  }
+
   // A unit is met once. A sitting prepared by then registers it at once; otherwise the operator
-  // registers it, so a prefix half typed never names a device. A unit swapped in after another
-  // took this turn starts the next one, so each keeps its own row and name.
+  // registers it, so a prefix half typed never names a device.
   const meetUnit = useEffectEvent((serial: string) => {
     if (step !== "connect" || registration?.serial === serial) return;
 
     updateUnitRun({ chosenDevice: null });
-    const isTurnTaken = turnRow !== undefined || registration?.status === "registering";
-    const unitTurn = isTurnTaken ? turn + 1 : turn;
-    if (isTurnTaken) {
-      setTurn(unitTurn);
-      prepare.resetField("name");
-      sittingFlash.forget();
-    }
+    const unitTurn = takeTurn(null);
 
     if (isPrepared) {
-      const name = isTurnTaken ? turnNameOf(prepared.prefix, unitTurn) : unitName;
+      const name = unitTurn === turn ? unitName : turnNameOf(prepared.prefix, unitTurn);
       void registerOnTheSpot({ serial, turn: unitTurn, name }, sittingOrganization.id);
     } else {
       updateUnitRun({ registration: { status: "waiting", serial } });
@@ -1422,22 +1446,8 @@ export function CalibrationWizard({
     );
   }
 
-  /**
-   * A device met on the Connect step in a turn whose row holds another one is a unit swapped in,
-   * so it takes the next turn with its own row and flash.
-   */
   const meetDevice = useEffectEvent((device: string) => {
-    const isSwappedIn =
-      isPreparing &&
-      step === "connect" &&
-      turnRow !== undefined &&
-      turnRow.deviceId !== null &&
-      turnRow.deviceId !== device;
-    if (!isSwappedIn) return;
-
-    setTurn(turn + 1);
-    prepare.resetField("name");
-    sittingFlash.forget();
+    if (isPreparing && step === "connect") takeTurn(device);
   });
 
   useEffect(() => {
@@ -1464,8 +1474,7 @@ export function CalibrationWizard({
     if (!isNamedByPort) return;
 
     const { device } = onPort;
-    const rowDeviceId = turnRow?.deviceId ?? null;
-    const isSwappedIn = rowDeviceId !== null && rowDeviceId !== device.id;
+    const isSwappedIn = isTurnOfAnother(device.id);
     // Still on its port while the next turn starts, a refused unit has its row already.
     const isTurnTheirs = !isSwappedIn && !wasRefused(units, device.id, turn);
     if (turnRefusal !== null && isTurnTheirs) {
@@ -1605,6 +1614,8 @@ export function CalibrationWizard({
   /** A unit the operator connects is new until it says otherwise, so no read or pick carries over. */
   function connectNewUnit() {
     updateUnitRun({ bootRead: null, chosenDevice: null, isFlashedAsChosen: false });
+    const isNameTaken = registeredName !== null || registration?.status === "registering";
+    if (isNameTaken) prepare.resetField("name");
     capture.connect();
   }
 
@@ -1672,8 +1683,9 @@ export function CalibrationWizard({
 
   /** The port cannot name a unit registered by its typed serial, so it is named by hand. */
   function carryOnWith(device: IotDevice) {
+    const unitTurn = takeTurn(device.id);
     updateUnitRun({ chosenDevice: device });
-    noteRegistered(device, turn);
+    noteRegistered(device, unitTurn);
   }
 
   function retryDeviceRead() {

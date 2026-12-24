@@ -5302,6 +5302,40 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
     }
 
+    /** Each new unit becomes a device of its own; until then it may be one of `uncomparable`. */
+    function mountRegistrations(uncomparable: IotDevice[]) {
+      const devices: IotDevice[] = [];
+      server.mount(contract.iot.lookupIotDevice, {
+        body: (call: SpyCall) => ({
+          device:
+            devices.find((device) =>
+              serialsMatch(call.query.serialNumber, device.serialNumber, "minipar"),
+            ) ?? null,
+          uncomparable,
+        }),
+      });
+      return server.mount(contract.iot.registerIotDevice, {
+        status: 201,
+        body: (call: SpyCall) => {
+          const { name, serialNumber } = z
+            .object({ name: z.string(), serialNumber: z.string() })
+            .parse(call.body);
+          const device = createIotDevice({ deviceType: "minipar", serialNumber, name });
+          devices.push(device);
+          return device;
+        },
+      });
+    }
+
+    /** Sends the Register dialog as it opens, which is under the name given here. */
+    async function registerByHand(name: string) {
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.sitting.register" }),
+      );
+      expect(screen.getByLabelText("iot.devices.dialog.nameLabel")).toHaveValue(name);
+      await userEvent.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+    }
+
     /** A MiniPAR names no unit, so the operator names it from the fleet before its run. */
     async function recordNamedUnit() {
       await userEvent.click(await screen.findByRole("radio", { name: /Bench MiniPAR/ }));
@@ -6662,6 +6696,87 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
       });
 
+      // Its serial can be held against no device registered under a typed one, so the operator settles it.
+      const LABELLED = createIotDevice({
+        deviceType: "minipar",
+        serialNumber: "MP-07",
+        name: "MiniPAR 7",
+      });
+
+      it("gives a unit registered by hand after one whose capture broke off a row of its own", async () => {
+        attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
+        const register = mountRegistrations([LABELLED]);
+        const plug = renderSwappableSitting();
+        await openConnect();
+        await registerByHand("MiniPAR 01");
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+        });
+        await pressNext();
+        await screen.findByRole("button", { name: "iot.calibration.capture.stop" });
+        plug(null);
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.capture.stop" }));
+        await screen.findByRole("button", { name: "iot.calibration.write.reconnect" });
+
+        plug("112233445566");
+        expect(await screen.findByPlaceholderText("MiniPAR 02")).toBeEnabled();
+        expect(screen.queryByText("iot.calibration.sitting.prepare.nameRegistered")).toBeNull();
+        await registerByHand("MiniPAR 02");
+
+        await waitFor(() => {
+          expect(register.callCount).toBe(2);
+        });
+        expect(
+          await screen.findAllByText("iot.calibration.sitting.step.registered.done"),
+        ).toHaveLength(2);
+        const failed = screen.getByText("iot.calibration.sitting.step.recorded.failed");
+        expect(failed.closest("ul")?.closest("li")).toHaveTextContent("MiniPAR 01");
+      });
+
+      it("gives a known unit plugged in while another still registers the next turn", async () => {
+        const KNOWN = createIotDevice({
+          deviceType: "minipar",
+          serialNumber: "11:22:33:44:55:66",
+          name: "Bench MiniPAR 2",
+        });
+        server.mount(contract.iot.listIotDevices, { body: [KNOWN] });
+        server.mount(contract.iot.lookupIotDevice, {
+          body: (call: SpyCall) => ({
+            device: serialsMatch(call.query.serialNumber, KNOWN.serialNumber, "minipar")
+              ? KNOWN
+              : null,
+          }),
+        });
+        const answered = Promise.withResolvers<void>();
+        const register = server.mount(contract.iot.registerIotDevice, {
+          status: 201,
+          body: { ...NEW_DEVICE, name: "MiniPAR 01" },
+          unblock: answered.promise,
+        });
+        attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
+        const plug = renderSwappableSitting();
+        await openConnect();
+        await waitFor(() => {
+          expect(register.called).toBe(true);
+        });
+
+        plug("112233445566");
+        expect(await screen.findByPlaceholderText("MiniPAR 02")).toBeEnabled();
+        answered.resolve();
+
+        expect(
+          await screen.findByText("iot.calibration.sitting.step.registered.done"),
+        ).toBeInTheDocument();
+        await pressNext();
+        await answerThreePoints();
+
+        const recorded = await screen.findByText("iot.calibration.sitting.step.recorded.done");
+        const row = recorded.closest("ul")?.closest("li");
+        expect(row).toHaveTextContent("Bench MiniPAR 2");
+        expect(row).not.toHaveTextContent("MiniPAR 01");
+        expect(screen.getByText("MiniPAR 01")).toBeInTheDocument();
+      });
+
       it("takes a new unit plugged in for one pulled during its capture as the next turn's", async () => {
         attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
         const { register } = mountRegistration();
@@ -7831,6 +7946,60 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           expect(
             await screen.findAllByText("iot.calibration.sitting.step.flashed.done"),
           ).toHaveLength(2);
+        });
+
+        describe("a unit registered by hand", () => {
+          withSerialPorts();
+
+          it("gets a turn and a flash of its own after another one's flash", async () => {
+            mountRegistrations([REGISTERED]);
+            // The flash hands the first unit's port back before the second one is connected.
+            releasesTo(plugMiniPar("ffeeddccbbaa", "1.3.0"), () =>
+              releasesTo(plugMiniPar("ffeeddccbbaa", "1.4.0"), () =>
+                plugMiniPar("112233445566", "1.3.0"),
+              ),
+            );
+            flashes.script = () =>
+              Promise.resolve({
+                end: { kind: "succeeded", version: "1.4.0" },
+                unitReturn: Promise.resolve<UnitReturn>({ kind: "source" }),
+              });
+            const onClose = vi.fn();
+            const { rerender } = render(<CalibrationWizard family="minipar" onClose={onClose} />);
+            await openConnect();
+            await userEvent.type(
+              await screen.findByLabelText("iot.calibration.sitting.prepare.nameLabel"),
+              "Bay 3",
+            );
+            await registerByHand("Bay 3");
+            await flashUnit();
+            await screen.findByText("iot.calibration.sitting.step.flashed.done");
+
+            await userEvent.click(
+              screen.getByRole("button", { name: "iot.calibration.connect.disconnect" }),
+            );
+            rerender(<CalibrationWizard family="minipar" onClose={onClose} />);
+            await userEvent.click(
+              await screen.findByRole("button", { name: "iot.calibration.connect.action" }),
+            );
+            expect(await screen.findByPlaceholderText("MiniPAR 02")).toHaveValue("");
+            await registerByHand("MiniPAR 02");
+            await flashUnit();
+
+            expect(
+              await screen.findAllByText("iot.calibration.sitting.step.flashed.done"),
+            ).toHaveLength(2);
+            expect(new Set(flashes.calls.map((call) => call.deviceId)).size).toBe(2);
+            expect(screen.getByText("Bay 3")).toBeInTheDocument();
+          });
+
+          async function flashUnit() {
+            await userEvent.click(
+              await screen.findByRole("button", {
+                name: "iot.calibration.sitting.flash.start:v1.4.0",
+              }),
+            );
+          }
         });
 
         // Its old firmware reports no serial, so the operator names it; the new one does report it.
