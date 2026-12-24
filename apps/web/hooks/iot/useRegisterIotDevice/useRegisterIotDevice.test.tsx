@@ -1,3 +1,4 @@
+import { useIotDeviceLookup } from "@/hooks/iot/useIotDeviceLookup/useIotDeviceLookup";
 import { createIotDevice } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act } from "@/test/test-utils";
@@ -45,6 +46,30 @@ describe("useRegisterIotDevice", () => {
     await waitFor(() => {
       expect(onSuccess).toHaveBeenCalledWith(expect.objectContaining({ id: "new-1" }));
     });
+  });
+
+  it("looks units up again once the device is registered", async () => {
+    server.mount(contract.iot.registerIotDevice, { body: createIotDevice({ id: "new-1" }) });
+    let found: unknown = null;
+    const lookup = server.mount(contract.iot.lookupIotDevice, { body: () => ({ device: found }) });
+
+    const { result } = renderHook(() => ({
+      lookup: useIotDeviceLookup("ambyte", "E8:F6:0A:B1:1D:D4"),
+      register: useRegisterIotDevice(),
+    }));
+    await waitFor(() => {
+      expect(result.current.lookup.data).toEqual({ device: null });
+    });
+
+    found = createIotDevice({ id: "new-1" });
+    act(() => {
+      result.current.register.mutate(body);
+    });
+
+    await waitFor(() => {
+      expect(result.current.lookup.data?.device?.id).toBe("new-1");
+    });
+    expect(lookup.calls).toHaveLength(2);
   });
 
   it("surfaces a conflict error", async () => {

@@ -44,7 +44,11 @@ export type UnitIdentity =
   | { kind: "match"; serial: string }
   | { kind: "mismatch"; reported: string; expected: string };
 
-export function identifyUnit(reported: string | undefined, expected: string | null): UnitIdentity {
+export function identifyUnit(
+  reported: string | undefined,
+  expected: string | null,
+  family: CalibrationFamily,
+): UnitIdentity {
   if (reported === undefined || reported.trim() === "") {
     return { kind: "unnamed" };
   }
@@ -53,7 +57,7 @@ export function identifyUnit(reported: string | undefined, expected: string | nu
   if (expected === null) {
     return { kind: "reported", serial: reported };
   }
-  return serialsMatch(reported, expected)
+  return serialsMatch(reported, expected, family)
     ? { kind: "match", serial: reported }
     : { kind: "mismatch", reported, expected };
 }
@@ -118,7 +122,9 @@ export function useCalibrationCapture(
   const rig = useCalibrationRig(procedure, connection?.driver, { shutdownOnUnmount: false });
 
   const unit =
-    connection === undefined ? undefined : identifyUnit(connection.identity.deviceId, serialNumber);
+    connection === undefined
+      ? undefined
+      : identifyUnit(connection.identity.deviceId, serialNumber, family);
 
   // The rig object is new on every render; the callbacks below hold the ref instead.
   const rigRef = useRef(rig);

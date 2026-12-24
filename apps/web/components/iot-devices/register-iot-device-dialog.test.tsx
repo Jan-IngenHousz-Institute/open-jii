@@ -1,6 +1,7 @@
-import { createIotDevice } from "@/test/factories";
+import { createIotDevice, createMyOrganization } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { useRouter } from "next/navigation";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -199,5 +200,241 @@ describe("RegisterIotDeviceDialog", () => {
 
     await waitFor(() => expect(spy.called).toBe(true));
     expect(spy.body).not.toHaveProperty("name");
+  });
+
+  describe("the variant that stays on the page", () => {
+    const ORGANIZATION_ID = "0b6c4c0e-4d0a-4f3c-9a3e-2f5d7c1b8a90";
+
+    async function submit(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+    }
+
+    it("hands the new device back and opens no other page", async () => {
+      const created = createIotDevice({ id: "new-1", deviceType: "minipar" });
+      server.mount(contract.iot.registerIotDevice, { body: created });
+      const onRegistered = vi.fn();
+      const onOpenChange = vi.fn();
+      const user = userEvent.setup();
+
+      render(
+        <RegisterIotDeviceDialog
+          open
+          onOpenChange={onOpenChange}
+          defaultSerialNumber="A4:CF:12:AA:93:B0"
+          defaultDeviceType="minipar"
+          onRegistered={onRegistered}
+        />,
+      );
+      await submit(user);
+
+      await waitFor(() => expect(onRegistered).toHaveBeenCalledWith(created));
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+      expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
+    });
+
+    it("puts the device in the organization its caller fixed, and offers no other", async () => {
+      server.mount(contract.organizations.listMyOrganizations, {
+        body: [
+          createMyOrganization({ id: "org-personal", isPersonal: true, role: "owner" }),
+          createMyOrganization({ id: ORGANIZATION_ID, isPersonal: false, role: "member" }),
+        ],
+      });
+      const spy = server.mount(contract.iot.registerIotDevice, { body: createIotDevice() });
+      const user = userEvent.setup();
+
+      render(
+        <RegisterIotDeviceDialog
+          open
+          onOpenChange={vi.fn()}
+          defaultSerialNumber="A4:CF:12:AA:93:B0"
+          defaultDeviceType="minipar"
+          organizationId={ORGANIZATION_ID}
+          onRegistered={vi.fn()}
+        />,
+      );
+      await submit(user);
+
+      await waitFor(() => expect(spy.called).toBe(true));
+      expect(spy.body).toMatchObject({ organizationId: ORGANIZATION_ID });
+      expect(screen.queryByLabelText("organizations.picker.label")).toBeNull();
+    });
+
+    // Another organization's unit is refused in words that name nobody.
+    it("says a unit registered to another organization belongs to someone to ask", async () => {
+      server.mount(contract.iot.registerIotDevice, {
+        status: 409,
+        body: {
+          defined: false,
+          code: "CONFLICT",
+          status: 409,
+          message: "Registered elsewhere",
+          data: {
+            code: "SERIAL_IN_OTHER_ORGANIZATION",
+            details: { serialNumber: "A4:CF:12:AA:93:B0" },
+          },
+        },
+      });
+      const onRegistered = vi.fn();
+      const onOpenChange = vi.fn();
+      const user = userEvent.setup();
+
+      render(
+        <RegisterIotDeviceDialog
+          open
+          onOpenChange={onOpenChange}
+          defaultSerialNumber="A4:CF:12:AA:93:B0"
+          defaultDeviceType="minipar"
+          onRegistered={onRegistered}
+        />,
+      );
+      await user.type(screen.getByLabelText("iot.devices.dialog.nameLabel"), "Bench unit");
+      await submit(user);
+
+      expect(
+        await screen.findByText("errors.reason.SERIAL_IN_OTHER_ORGANIZATION:A4:CF:12:AA:93:B0"),
+      ).not.toHaveClass("font-mono");
+      expect(screen.getByText("iot.devices.dialog.createError")).toBeInTheDocument();
+      expect(onRegistered).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
+      expect(onOpenChange).not.toHaveBeenCalledWith(false);
+      expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue(
+        "A4:CF:12:AA:93:B0",
+      );
+      expect(screen.getByLabelText("iot.devices.dialog.nameLabel")).toHaveValue("Bench unit");
+    });
+
+    it("says a unit the organization already holds is there to find", async () => {
+      server.mount(contract.iot.registerIotDevice, {
+        status: 409,
+        body: {
+          defined: false,
+          code: "CONFLICT",
+          status: 409,
+          message: "Already registered",
+          data: {
+            code: "SERIAL_ALREADY_REGISTERED",
+            details: { serialNumber: "a4cf12aa93b0" },
+          },
+        },
+      });
+      const user = userEvent.setup();
+
+      render(
+        <RegisterIotDeviceDialog
+          open
+          onOpenChange={vi.fn()}
+          defaultSerialNumber="a4cf12aa93b0"
+          defaultDeviceType="minipar"
+          onRegistered={vi.fn()}
+        />,
+      );
+      await submit(user);
+
+      expect(
+        await screen.findByText("errors.reason.SERIAL_ALREADY_REGISTERED:a4cf12aa93b0"),
+      ).toBeInTheDocument();
+    });
+
+    it("words a refusal without a reason code itself, not in the server's message", async () => {
+      server.mount(contract.iot.registerIotDevice, {
+        status: 403,
+        body: {
+          defined: false,
+          code: "FORBIDDEN",
+          status: 403,
+          message: "You are not a member of this organization",
+        },
+      });
+      const user = userEvent.setup();
+
+      render(
+        <RegisterIotDeviceDialog
+          open
+          onOpenChange={vi.fn()}
+          defaultSerialNumber="A4:CF:12:AA:93:B0"
+          defaultDeviceType="minipar"
+          onRegistered={vi.fn()}
+        />,
+      );
+      await submit(user);
+
+      expect(await screen.findByText("iot.devices.dialog.createError")).toBeInTheDocument();
+      expect(screen.queryByText(/not a member/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("a MultispeQ, which reports four bytes of its address", () => {
+    function renderMultispeq(reportedAddressPart?: string) {
+      render(
+        <RegisterIotDeviceDialog
+          open
+          onOpenChange={vi.fn()}
+          defaultDeviceType="multispeq"
+          reportedAddressPart={reportedAddressPart}
+          onRegistered={vi.fn()}
+        />,
+      );
+    }
+
+    async function register(user: ReturnType<typeof userEvent.setup>, serial: string) {
+      await user.type(screen.getByLabelText("iot.devices.dialog.serialLabel"), serial);
+      await user.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+    }
+
+    it("names the bytes the unit reported and asks for the full address", async () => {
+      renderMultispeq("aa:bb:cc:dd");
+
+      expect(await screen.findByText("iot.devices.dialog.multispeqReported")).toBeInTheDocument();
+      expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue("");
+    });
+
+    it("refuses the four bytes as a serial", async () => {
+      const spy = server.mount(contract.iot.registerIotDevice, { body: createIotDevice() });
+      const user = userEvent.setup();
+      renderMultispeq("aa:bb:cc:dd");
+
+      await register(user, "aa:bb:cc:dd");
+
+      expect(await screen.findByText("iot.devices.dialog.multispeqAddress")).toBeInTheDocument();
+      expect(spy.called).toBe(false);
+    });
+
+    it("refuses an address that neither starts nor ends with the reported bytes", async () => {
+      const spy = server.mount(contract.iot.registerIotDevice, { body: createIotDevice() });
+      const user = userEvent.setup();
+      renderMultispeq("aa:bb:cc:dd");
+
+      await register(user, "11:aa:bb:cc:dd:22");
+
+      expect(
+        await screen.findByText("iot.devices.dialog.multispeqAddressPart"),
+      ).toBeInTheDocument();
+      expect(spy.called).toBe(false);
+    });
+
+    it.each(["AA:BB:CC:DD:E4:F5", "a0:b1:aa:bb:cc:dd"])(
+      "registers %s, which holds the reported bytes at one end",
+      async (address) => {
+        const spy = server.mount(contract.iot.registerIotDevice, { body: createIotDevice() });
+        const user = userEvent.setup();
+        renderMultispeq("aa:bb:cc:dd");
+
+        await register(user, address);
+
+        await waitFor(() => expect(spy.called).toBe(true));
+        expect(spy.body).toMatchObject({ serialNumber: address, deviceType: "multispeq" });
+      },
+    );
+
+    it("asks for six bytes from the Devices page too, where no unit reported any", async () => {
+      const spy = server.mount(contract.iot.registerIotDevice, { body: createIotDevice() });
+      const user = userEvent.setup();
+      renderMultispeq();
+
+      await register(user, "MSQ-0001");
+
+      expect(await screen.findByText("iot.devices.dialog.multispeqAddress")).toBeInTheDocument();
+      expect(spy.called).toBe(false);
+    });
   });
 });

@@ -2,6 +2,7 @@
 
 import { CalibrationDevicePicker } from "@/components/calibrations/calibration-device-picker";
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
+import { UnitLookupFailed } from "@/components/iot-devices/unit-lookup-failed";
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
 import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
@@ -22,6 +23,7 @@ import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
 import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
 import { useReportDeviceCalibrationWrite } from "@/hooks/iot/useReportDeviceCalibrationWrite/useReportDeviceCalibrationWrite";
 import { useUnitCoefficients } from "@/hooks/iot/useUnitCoefficients/useUnitCoefficients";
+import { useUnitOnPort } from "@/hooks/iot/useUnitOnPort/useUnitOnPort";
 import { useLocale } from "@/hooks/useLocale";
 import type { ApiErrorText } from "@/util/apiError";
 import {
@@ -44,6 +46,7 @@ import {
   firmwareRangeIssue,
   zReportedFirmwareVersion,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import type { CalibrationWriteResults, CommandResult, IDeviceDriver } from "@repo/iot";
 import {
@@ -68,6 +71,7 @@ import { CalibrationDefinitionPicker } from "./calibration-definition-picker";
 import { CalibrationDoneSummary } from "./calibration-done-summary";
 import { CalibrationLiveSeries } from "./calibration-live-series";
 import { CalibrationOperatorPrompt } from "./calibration-operator-prompt";
+import { CalibrationRegisterUnit } from "./calibration-register-unit";
 import { CalibrationReview } from "./calibration-review";
 import { CalibrationSessionRail } from "./calibration-session-rail";
 import { CalibrationStoredConfiguration } from "./calibration-stored-configuration";
@@ -78,7 +82,6 @@ import type { SerialAsk } from "./calibration-write-step";
 import { CalibrationWriteStep } from "./calibration-write-step";
 import type { SessionUnit } from "./session-unit";
 import { unitAlreadyDone } from "./session-unit";
-import { unitOnPort } from "./unit-on-port";
 import { writeReportOf } from "./write-report";
 
 type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "write" | "done";
@@ -124,6 +127,8 @@ interface CalibrationWizardProps {
   runsDraft?: boolean;
   /** Entered to finish a write, rather than to measure anything. */
   writeSession?: CalibrationWriteSession;
+  /** The calibration's organization, which a unit registered at the bench lands in. */
+  organizationId?: string | null;
   onClose: () => void;
 }
 
@@ -173,6 +178,7 @@ export function CalibrationWizard({
   presetDefinitionId,
   runsDraft = false,
   writeSession,
+  organizationId = null,
   onClose,
 }: CalibrationWizardProps) {
   const { t } = useTranslation("iot");
@@ -247,17 +253,31 @@ export function CalibrationWizard({
   // A write-only session creates no run, so there is no state before it to record.
   const storedConfiguration = useAmbitStoredConfiguration(capture.connection?.driver, !isWriteOnly);
 
-  // Told which device, or left to find out. A bench asks the port and holds the answer
-  // against the fleet; the query is already in cache from the page that opened this.
-  const fleet = useIotDevices({ enabled: deviceId === undefined });
-  const onPort = unitOnPort(capture.connection?.identity.deviceId, family, fleet.data);
   // Nobody named a device, so this is a bench working through whatever is put on it.
   const isSitting = deviceId === undefined;
+  // Told which device, or left to find out. A bench looks the unit up by the family and serial
+  // it reported; the fleet is what the operator names a unit from when it reports none.
+  const fleet = useIotDevices({ enabled: isSitting });
+  // A connected unit whose identity carries no serial reported an empty one.
+  const portSerial =
+    capture.connection === undefined ? undefined : (capture.connection.identity.deviceId ?? "");
+  const { unit: onPort, retry: retryUnitLookup } = useUnitOnPort(portSerial, family, {
+    enabled: isSitting,
+  });
   const resolved = onPort.kind === "registered" ? onPort.device.id : null;
-  const runDeviceId = deviceId ?? resolved ?? chosenDeviceId;
-  /** The port said nothing that names it, so the fleet cannot be searched on its behalf. */
+  // One device whose address holds a MultispeQ's four bytes is offered ready to confirm with
+  // Next; the bytes alone never decide.
+  const soleFit = onPort.kind === "partial" && onPort.fits.length === 1 ? onPort.fits[0].id : null;
+  const pickedDeviceId = chosenDeviceId ?? soleFit;
+  const runDeviceId = deviceId ?? resolved ?? pickedDeviceId;
+  /** The port said nothing that names it, so the operator names it from the fleet. */
   const isUnitUnnamed =
-    isSitting && capture.connection !== undefined && onPort.kind !== "registered";
+    isSitting &&
+    capture.connection !== undefined &&
+    (onPort.kind === "unnamed" || onPort.kind === "partial");
+  // Only a bench that measures registers a unit; a write's device is already on record.
+  const isRegisterInView = isSitting && !isWriteOnly && capture.connection?.family === family;
+  const isUnitLookupFailed = isSitting && onPort.kind === "failed";
   // The device this unit is recorded against, however it was named: by its port or by hand.
   const unitDevice = isSitting
     ? fleet.data?.find((device) => device.id === runDeviceId)
@@ -337,9 +357,10 @@ export function CalibrationWizard({
     isProcedureReadable &&
     writableFamily !== null &&
     canWriteCalibration(writableFamily, applied.blocks);
-  // Only the unit that answered its own name is named in the record; a family that reports
-  // none leaves the field out rather than claiming the platform's serial as the device's.
-  const reportedSerial = capture.unit?.kind === "match" ? capture.unit.serial : undefined;
+  // Whatever the unit said it is goes with the run, however its device was found, so the server
+  // holds it to that device and the run records which unit was on the port. A family that
+  // reports none leaves the field out rather than claiming the platform's serial as the device's.
+  const reportedSerial = reportedSerialOf(capture.unit);
   // The approved calibration belongs to one device, however it was named: by the page, by
   // the port or by hand at a bench. Only that device's unit may take it.
   const appliedDevice = isSitting
@@ -363,7 +384,7 @@ export function CalibrationWizard({
     askConnection !== undefined && isAnswered && askedSerial.serial === undefined;
   const unitSerial = connection?.identity.deviceId ?? (isAnswered ? askedSerial.serial : undefined);
   const writeUnit =
-    connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null);
+    connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null, family);
   const isWrongUnit = writeUnit?.kind === "mismatch";
   const isUnitUnchecked = writeUnit?.kind === "unnamed";
   const serialAsk: SerialAsk | undefined = isAskingSerial
@@ -738,25 +759,35 @@ export function CalibrationWizard({
   }
 
   function renderDeviceChoice() {
-    const candidates = fleet.data?.filter((device) => device.deviceType === family);
+    const candidates =
+      onPort.kind === "partial"
+        ? onPort.fits
+        : fleet.data?.filter((device) => device.deviceType === family);
+    const hint =
+      onPort.kind === "partial"
+        ? t("iot.calibration.sitting.whichDevicePartHint", { reported: onPort.reported })
+        : t("iot.calibration.sitting.whichDeviceHint");
 
     return (
       <div className="space-y-3 rounded-lg border p-4">
         <div className="space-y-1">
           <p className="text-sm font-medium">{t("iot.calibration.sitting.whichDevice")}</p>
-          <p className="text-muted-foreground text-sm">
-            {t("iot.calibration.sitting.whichDeviceHint")}
-          </p>
+          <p className="text-muted-foreground text-sm">{hint}</p>
         </div>
         <CalibrationDevicePicker
           devices={candidates}
           isLoading={fleet.isLoading}
           isError={fleet.isError}
-          selectedId={chosenDeviceId}
+          selectedId={pickedDeviceId}
           onSelect={setChosenDeviceId}
         />
       </div>
     );
+  }
+
+  // The new device is the run's at once; the unit's lookup catches up with it by itself.
+  function carryOnWith(device: IotDevice) {
+    setChosenDeviceId(device.id);
   }
 
   function renderConnect() {
@@ -788,7 +819,16 @@ export function CalibrationWizard({
           read={configurationRead}
           onRetry={storedConfiguration.retry}
         />
+        {isUnitLookupFailed && <UnitLookupFailed onRetry={retryUnitLookup} />}
         {isUnitUnnamed && renderDeviceChoice()}
+        {isRegisterInView && (
+          <CalibrationRegisterUnit
+            family={family}
+            unit={onPort}
+            organizationId={organizationId}
+            onRegistered={carryOnWith}
+          />
+        )}
         {renderVersionRefusal()}
         {renderOutsideRunVersion()}
         {!runsDraft && isVersionPicked && version !== undefined && (

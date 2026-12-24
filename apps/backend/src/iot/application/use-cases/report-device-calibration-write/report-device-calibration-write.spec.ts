@@ -1,7 +1,7 @@
 import { StatusCodes } from "http-status-codes";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
-import { calibrationDefinitions, eq } from "@repo/database";
+import { calibrationDefinitions, eq, iotDevices } from "@repo/database";
 
 import { assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
@@ -195,6 +195,41 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     );
 
     assertSuccess(result);
+  });
+
+  describe("a MultispeQ registered under its full Bluetooth address", () => {
+    const write = (reportedSerial: string) =>
+      useCase.execute(
+        {
+          calibrationId,
+          writeId: crypto.randomUUID(),
+          exchanges: {},
+          writeResults: { par: { verified: true } },
+          reportedSerial,
+        },
+        userId,
+      );
+
+    beforeEach(async () => {
+      await testApp.database
+        .update(iotDevices)
+        .set({ deviceType: "multispeq", serialNumber: "A0:B1:C2:D3:E4:F5" })
+        .where(eq(iotDevices.id, deviceId));
+    });
+
+    it.each(["a0:b1:c2:d3", "c2:d3:e4:f5"])(
+      "accepts the four bytes %s it reports, at either end of its address",
+      async (reportedSerial) => {
+        assertSuccess(await write(reportedSerial));
+      },
+    );
+
+    it("refuses four bytes that fit neither end with UNIT_MISMATCH", async () => {
+      const result = await write("b1:c2:d3:e4");
+
+      assertFailure(result);
+      expect(result.error.code).toBe("UNIT_MISMATCH");
+    });
   });
 
   it("stores the serial the written unit reported", async () => {

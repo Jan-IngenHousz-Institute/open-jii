@@ -2,9 +2,10 @@ import { z } from "zod";
 
 import type { OutputSchemaCheck } from "../../../shared/errors.ts";
 import { zResourceCapabilities } from "../../authorization/capabilities.schema.ts";
+import type { SensorFamily } from "../../protocol/protocol.schema.ts";
 import { zSensorFamily } from "../../protocol/protocol.schema.ts";
 import { zVisibility } from "../../visibility/visibility.schema.ts";
-import { zIotDevicePathParam } from "../iot.schema.ts";
+import { multispeqAddressHolds, normalizedSerial, zIotDevicePathParam } from "../iot.schema.ts";
 import {
   MAX_PROCEDURE_STEPS,
   MAX_RIG_INSTRUMENTS,
@@ -499,12 +500,14 @@ export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
 /**
  * Whether the identifier a unit announced is the platform device's serial number. A MAC is
  * printed with or without separators and in either case, so both sides are reduced to
- * their alphanumerics before comparing.
+ * their alphanumerics before comparing. A MultispeQ over USB reports only four bytes of the
+ * Bluetooth address it is registered under, which match at its first or last four bytes.
  */
-export function serialsMatch(reported: string, registered: string): boolean {
-  const normalise = (serial: string) => serial.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const left = normalise(reported);
-  return left.length > 0 && left === normalise(registered);
+export function serialsMatch(reported: string, registered: string, family: SensorFamily): boolean {
+  const left = normalizedSerial(reported);
+  const isSameSerial = left.length > 0 && left === normalizedSerial(registered);
+  const isAddressPart = family === "multispeq" && multispeqAddressHolds(registered, reported);
+  return isSameSerial || isAddressPart;
 }
 
 // Blocks a bench tool computed itself: recorded without running the script; QC still applies at approval.
