@@ -1870,9 +1870,11 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           const refetch = serverHolds({ ...DRAFT, captureProcedure: OTHER_RIG });
           await act(() => queryClient.invalidateQueries());
           expect(refetch.called).toBe(true);
-          expect(supply.transport.isConnected()).toBe(true);
 
           await userEvent.type(reading, "402.12");
+          expect(supply.sent).toEqual([KIPRIM_COMMANDS.IDENTIFY, KIPRIM_COMMANDS.setCurrent(0.8)]);
+          expect(supply.transport.isConnected()).toBe(true);
+
           await userEvent.click(
             screen.getByRole("button", { name: "iot.calibration.prompt.submit" }),
           );
