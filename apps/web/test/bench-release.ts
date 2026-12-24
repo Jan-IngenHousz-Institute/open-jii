@@ -9,6 +9,14 @@ import { AMBYTE_FLASHER_ARGS, AmbyteFlashBundle, FlashManifest } from "@repo/iot
 
 type Bytes = Uint8Array<ArrayBuffer>;
 
+/** The two 404s the releases route answers: no repository is set, or GitHub could not be read. */
+export function releasesNotFound(code: "NOT_FOUND" | "GITHUB_RELEASES_FAILED") {
+  return {
+    status: 404,
+    body: { defined: false, code: "NOT_FOUND", status: 404, message: code, data: { code } },
+  };
+}
+
 /** A release's images by file name, tiny but at their family's real offsets. */
 export type ReleaseImages = Record<string, { offset: string; data: Bytes }>;
 

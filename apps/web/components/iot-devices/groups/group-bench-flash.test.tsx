@@ -4,7 +4,7 @@ import type {
   UnitReturn,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type { BenchUnit } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
-import { manifestImages } from "@/test/bench-release";
+import { manifestImages, releasesNotFound } from "@/test/bench-release";
 import {
   createCapabilities,
   createDeviceGroupDetail,
@@ -66,10 +66,12 @@ vi.mock("@/hooks/iot/useIotGroupConnections/useIotGroupConnections", () => ({
 
 /** A fake flasher: each member's script decides how its flash ends. */
 const flasher = vi.hoisted(() => {
-  const state: { scripts: Map<string, Script>; offered: unknown[]; onOffer?: () => void } = {
-    scripts: new Map(),
-    offered: [],
-  };
+  const state: {
+    scripts: Map<string, Script>;
+    offered: unknown[];
+    unitSerials: unknown[];
+    onOffer?: () => void;
+  } = { scripts: new Map(), offered: [], unitSerials: [] };
   return state;
 });
 
@@ -80,11 +82,12 @@ vi.mock("@/hooks/iot/useGroupBenchFlash/bench-member-flasher", () => ({
       return Promise.resolve({ outcome: "passed", release: { tag: version, version } });
     }
     flash(
-      member: { deviceId: string },
+      member: { deviceId: string; unitSerial?: string },
       { release }: { release: { version: string } },
       report: MemberFlashReport,
     ) {
       events.push(`flash ${member.deviceId} ${release.version}`);
+      flasher.unitSerials.push(member.unitSerial);
       const script = flasher.scripts.get(member.deviceId);
       if (script === undefined) throw new Error(`no script for ${member.deviceId}`);
       return script(report);
@@ -273,6 +276,7 @@ describe("GroupBenchFlash", () => {
     events.length = 0;
     flasher.scripts.clear();
     flasher.offered.length = 0;
+    flasher.unitSerials.length = 0;
     flasher.onOffer = undefined;
     switchedOn.families = ["minipar", "ambit", "ambyte"];
     bench.close.mockClear();
@@ -397,6 +401,25 @@ describe("GroupBenchFlash", () => {
     await waitFor(() => {
       expect(within(deviceRow("Leaf 1")).getByText("iot.groups.bench.flash.reaches")).toBeVisible();
     });
+  });
+
+  it("hands the flash the address each unit named, whichever way it was read", async () => {
+    const leaf = ambit("Leaf 1", 1);
+    const unit = unitFor(leaf);
+    if (unit.state.kind === "connected") {
+      unit.state.identity = { family: "ambit", raw: {} };
+      unit.state.serial = "94:a9:90:1c:2b:01";
+    }
+    mountBench({ members: [leaf], units: [unit] });
+    flasher.scripts.set(leaf.deviceId, succeeds);
+
+    render(<GroupBenchContent />);
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "iot.groups.bench.flash.start:1" }));
+
+    await resultsRow("Leaf 1");
+    expect(flasher.unitSerials).toEqual(["94:a9:90:1c:2b:01"]);
   });
 
   it("flashes the members of two families in turn, going on past a failure and an unplug", async () => {
@@ -715,7 +738,10 @@ describe("GroupBenchFlash", () => {
   it("offers Retry when a family's releases cannot be read, and skips its devices saying so", async () => {
     const leaf = ambit("Leaf 1", 1);
     mountBench({ members: [leaf], units: [unitFor(leaf)] });
-    const reads = server.mount(contract.iot.listIotFirmwareReleases, { status: 500 });
+    const reads = server.mount(
+      contract.iot.listIotFirmwareReleases,
+      releasesNotFound("GITHUB_RELEASES_FAILED"),
+    );
     const user = userEvent.setup();
 
     render(<GroupBenchContent />);
@@ -724,7 +750,7 @@ describe("GroupBenchFlash", () => {
     const before = reads.callCount;
     await user.click(screen.getByRole("button", { name: "iot.onboarding.retry" }));
     await waitFor(() => {
-      expect(reads.callCount).toBe(before + 1);
+      expect(reads.callCount).toBeGreaterThan(before);
     });
 
     await user.click(await screen.findByRole("button", { name: "iot.groups.bench.flash.start:1" }));
@@ -733,6 +759,22 @@ describe("GroupBenchFlash", () => {
     expect(within(skipped).getByText("iot.groups.bench.flash.row.skipped")).toBeVisible();
     expect(skipped).toHaveTextContent("errors.reason.RELEASES_NOT_READ:Ambit");
     expect(events).toEqual([]);
+  });
+
+  it("leaves out a family the server has no releases for, asking once and saying why", async () => {
+    const leaf = ambit("Leaf 1", 1);
+    mountBench({ members: [leaf], units: [unitFor(leaf)] });
+    const reads = server.mount(contract.iot.listIotFirmwareReleases, releasesNotFound("NOT_FOUND"));
+
+    render(<GroupBenchContent />);
+
+    expect(
+      await screen.findByText(/iot\.groups\.bench\.flash\.ineligible\.noFirmware/),
+    ).toBeVisible();
+    expect(screen.getByText("iot.groups.bench.flash.releasesEmpty")).toBeVisible();
+    expect(screen.queryByText(/releasesLoadError/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "iot.groups.bench.flash.start:0" })).toBeDisabled();
+    expect(reads.callCount).toBe(1);
   });
 
   it("asks a person to choose the port only when the restart check cannot find it", async () => {

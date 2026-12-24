@@ -105,6 +105,8 @@ export function FlashUnitIdentify({
   }
 
   function renderUnit(unit: IdentifiedUnit) {
+    const { mac } = unit.port;
+
     function handleKeep(open: boolean) {
       if (!open) {
         goOn(unit);
@@ -113,14 +115,14 @@ export function FlashUnitIdentify({
 
     return (
       <div className="space-y-4">
-        <p className="text-sm">{t("iot.devices.flashUnit.identified", { mac: unit.mac })}</p>
+        <p className="text-sm">{t("iot.devices.flashUnit.identified", { mac })}</p>
         <fieldset disabled={!canChoosePort} className="min-w-0">
           {/* Another unit starts over: nothing of this one's flash is one of another's. */}
           <FlashUnitMatch
-            key={unit.mac}
+            key={mac}
             family={family}
             port={unit.port}
-            mac={unit.mac}
+            mac={mac}
             onChoosePort={handleChoosePort}
             onHeldChange={onHeldChange}
             onFlashingChange={onFlashingChange}
@@ -133,8 +135,8 @@ export function FlashUnitIdentify({
           onOpenChange={handleKeep}
           title={t("iot.devices.flashUnit.loseImageTitle")}
           description={t("iot.devices.flashUnit.loseImage", {
-            mac: unit.mac,
-            next: next?.kind === "other" ? next.unit.mac : "",
+            mac,
+            next: next?.kind === "other" ? next.unit.port.mac : "",
           })}
           actionLabel={t("iot.devices.flashUnit.loseImageAction")}
           pending={false}

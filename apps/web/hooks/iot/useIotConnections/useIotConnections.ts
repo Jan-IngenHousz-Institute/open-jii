@@ -1,10 +1,12 @@
 "use client";
 
+import { PortFlashingError } from "@/hooks/iot/useBenchFlash/running-flashes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MockTransportAdapter, parseMockFamilies } from "~/lib/iot/mock-devices";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
+import { useTranslation } from "@repo/i18n";
 import type { DeviceIdentity, IDeviceDriver, ITransportAdapter } from "@repo/iot";
 import { canReadSerialOverInfo, identifyDevice, readSerialOverInfo } from "@repo/iot";
 import { WebSerialAdapter } from "@repo/iot/transport/web";
@@ -57,6 +59,7 @@ export interface IotConnectionsOptions {
  * the primary device. Mirrors the mobile scanner registry semantics.
  */
 export function useIotConnections(sensorFamily: SensorFamily, options?: IotConnectionsOptions) {
+  const { t } = useTranslation("iot");
   const [connections, setConnections] = useState<IotDeviceConnection[]>([]);
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -138,8 +141,11 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
 
         if (family !== sensorFamily) {
           toast({
-            title: "Different device identified",
-            description: `Connected as ${getSensorFamilyLabel(sensorFamily)}, but the device identifies as ${getSensorFamilyLabel(family)}. Using ${getSensorFamilyLabel(family)}.`,
+            title: t("iot.deviceIdentity.otherFamily.title"),
+            description: t("iot.deviceIdentity.otherFamily.description", {
+              chosen: getSensorFamilyLabel(sensorFamily),
+              identified: getSensorFamilyLabel(family),
+            }),
           });
         }
 
@@ -173,13 +179,17 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
       } catch (err) {
         // eslint-disable-next-line @typescript-eslint/no-empty-function
         await adapter?.disconnect().catch(() => {});
+        if (err instanceof PortFlashingError) {
+          setError(t("iot.devices.firmware.flash.portFlashing"));
+          return;
+        }
         setError(err instanceof Error ? err.message : "Failed to connect to device");
         console.error("Connection error:", err);
       } finally {
         setIsConnecting(false);
       }
     },
-    [sensorFamily, asksSerial, release],
+    [sensorFamily, asksSerial, release, t],
   );
 
   const disconnectAll = useCallback(async () => {

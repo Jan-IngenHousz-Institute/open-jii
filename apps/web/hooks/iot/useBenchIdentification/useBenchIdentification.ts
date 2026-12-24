@@ -16,7 +16,6 @@ import type { IdentificationRefusal } from "./bench-identification";
 
 export interface IdentifiedUnit {
   port: ResetPort;
-  mac: string;
 }
 
 /** Why a chosen port gave no unit; a port a flash still runs on is left alone. */
@@ -59,7 +58,7 @@ export function useBenchIdentification(family: FlashFamily) {
       const identity = await new BenchIdentification(new EsptoolBootloader(port, spec), spec).run();
 
       return identity.outcome === "identified"
-        ? { kind: "identified", port: { port, grantedBefore }, mac: identity.mac }
+        ? { kind: "identified", port: { port, mac: identity.mac, grantedBefore } }
         : { kind: "refused", refusal: identity.refusal };
     },
     [family],
@@ -82,8 +81,7 @@ export function useBenchIdentification(family: FlashFamily) {
         return;
       }
 
-      const showNext = (next: NextUnit) =>
-        setState({ kind: "identified", port: kept.port, mac: kept.mac, next });
+      const showNext = (next: NextUnit) => setState({ kind: "identified", port: kept.port, next });
 
       showNext({ kind: "identifying" });
       const read = await readUnit(port);
@@ -92,7 +90,7 @@ export function useBenchIdentification(family: FlashFamily) {
         return;
       }
 
-      const isSameUnit = serialsMatch(read.mac, kept.mac, family);
+      const isSameUnit = serialsMatch(read.port.mac, kept.port.mac, family);
       if (isSameUnit) {
         setState(read);
       } else {
@@ -102,8 +100,8 @@ export function useBenchIdentification(family: FlashFamily) {
     [choosePort, family, readUnit],
   );
 
-  const goOn = useCallback(({ port, mac }: IdentifiedUnit) => {
-    setState({ kind: "identified", port, mac });
+  const goOn = useCallback(({ port }: IdentifiedUnit) => {
+    setState({ kind: "identified", port });
   }, []);
 
   return { state, isChoosingPort, identify, identifyKeeping, goOn };

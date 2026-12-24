@@ -9,7 +9,6 @@ import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
 import { useAmbitStoredConfiguration } from "@/hooks/iot/useAmbitStoredConfiguration/useAmbitStoredConfiguration";
 import { useAskCalibrationDefinition } from "@/hooks/iot/useAskCalibrationDefinition/useAskCalibrationDefinition";
-import { BenchIdentification } from "@/hooks/iot/useBenchIdentification/bench-identification";
 import type { PhaseResult } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import { useCalibrationCapture } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
@@ -23,13 +22,13 @@ import { useCreateCalibrationRun } from "@/hooks/iot/useCreateCalibrationRun/use
 import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type {
   BenchHandOver,
-  GoesBack,
   GroupFlashMember,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { useIotDevice } from "@/hooks/iot/useIotDevice/useIotDevice";
 import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
 import { useRegisterIotDevice } from "@/hooks/iot/useRegisterIotDevice/useRegisterIotDevice";
 import { useReportDeviceCalibrationWrite } from "@/hooks/iot/useReportDeviceCalibrationWrite/useReportDeviceCalibrationWrite";
+import { SittingUnitRead } from "@/hooks/iot/useSittingFlash/sitting-unit-read";
 import { useSittingFlash } from "@/hooks/iot/useSittingFlash/useSittingFlash";
 import { useSittingGroup } from "@/hooks/iot/useSittingGroup/useSittingGroup";
 import { useUnitCoefficients } from "@/hooks/iot/useUnitCoefficients/useUnitCoefficients";
@@ -75,7 +74,6 @@ import {
   DEVICE_NAME_MAX_LENGTH,
   canWriteCalibration,
   deviceNameIssue,
-  FLASH_FAMILY_SPECS,
   isSensorFamily,
   mayHoldPartOfWrite,
   readsSerialOnIdentify,
@@ -83,7 +81,6 @@ import {
   writeReach,
   writesDeviceName,
 } from "@repo/iot";
-import { EsptoolBootloader } from "@repo/iot/flash/web/esptool-bootloader";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
@@ -109,6 +106,7 @@ import { CalibrationSittingNotJoined } from "./calibration-sitting-not-joined";
 import { CalibrationSittingPrepare, sittingPrepareFormSchema } from "./calibration-sitting-prepare";
 import type { SittingOrganization, SittingPrepareValues } from "./calibration-sitting-prepare";
 import { CalibrationSittingRelease } from "./calibration-sitting-release";
+import { CalibrationSittingUnchecked } from "./calibration-sitting-unchecked";
 import type { SpotRegistration } from "./calibration-spot-registration";
 import { CalibrationSpotRegistration } from "./calibration-spot-registration";
 import { CalibrationStoredConfiguration } from "./calibration-stored-configuration";
@@ -1407,20 +1405,12 @@ export function CalibrationWizard({
       serialNumber: device.serialNumber,
       family: flashFamily,
       unitId,
+      unitSerial: portSerial,
       source: { kind: "serial", port },
       release: { kind: "picked", release, isDefault: isDefaultPick },
       reported,
       storage,
     };
-  }
-
-  /** Set when the picked release takes the unit back to an older one. */
-  function goesBackOf(): GoesBack | undefined {
-    const source = flashSourceOf();
-    const member =
-      source === null || unitDevice === undefined ? null : flashMemberOf(source, unitDevice);
-    const flashTurn = member === null ? undefined : GroupBenchFlashRun.flashTurnOf(member);
-    return flashTurn?.kind === "write" ? flashTurn.goesBack : undefined;
   }
 
   /** The unit's port as a flash takes it: its connection's, or the one read in its bootloader. */
@@ -1452,16 +1442,13 @@ export function CalibrationWizard({
       capture.connection?.port ?? (bootRead?.status === "refused" ? bootRead.port : undefined);
     if (flashFamily === undefined || port === undefined) return;
 
-    setBootRead({ status: "reading" });
+    const reading: BootRead = { status: "reading" };
+    setBootRead(reading);
     await capture.releaseUnit();
 
-    const spec = FLASH_FAMILY_SPECS[flashFamily];
-    const identity = await new BenchIdentification(new EsptoolBootloader(port, spec), spec).run();
-    setBootRead(
-      identity.outcome === "identified"
-        ? { status: "read", port, mac: identity.mac }
-        : { status: "refused", port, refusal: identity.refusal },
-    );
+    const read = await new SittingUnitRead(flashFamily, port).run();
+    // A unit connected meanwhile is another one, which this read says nothing about.
+    setBootRead((current) => (current === reading ? read : current));
   }
 
   function handleBootRead() {
@@ -1534,17 +1521,6 @@ export function CalibrationWizard({
         onPick={sittingFlash.pickRelease}
         onRetry={sittingFlash.retryReleases}
       />
-    );
-  }
-
-  function renderGoesBack() {
-    const goesBack = isFlashDue ? goesBackOf() : undefined;
-    if (goesBack === undefined) return null;
-
-    return (
-      <p className="text-muted-foreground text-sm">
-        {t("iot.groups.bench.flash.goesBack", { ...goesBack })}
-      </p>
     );
   }
 
@@ -1659,7 +1635,9 @@ export function CalibrationWizard({
             onRegistered={carryOnWith}
           />
         )}
-        {renderGoesBack()}
+        {sittingFlash.release !== null && unitDevice !== undefined && (
+          <CalibrationSittingUnchecked family={family} device={unitDevice} />
+        )}
         {renderFlash()}
         {renderVersionRefusal()}
         {renderStartNotice()}

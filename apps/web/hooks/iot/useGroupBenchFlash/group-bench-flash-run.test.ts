@@ -58,6 +58,9 @@ const NOT_SIGNED: ReleaseCheck = {
   failure: { step: "check_release", code: "RELEASE_NOT_SIGNED", values: { version: "1.4.0" } },
 };
 
+/** An address of its own for each test unit, from the number its id ends in. */
+const macOf = (id: string) => `94A9901C2B${(/\d+$/.exec(id)?.[0] ?? "0").padStart(2, "0")}`;
+
 function member(
   deviceId: string,
   family: BenchFlashFamily = "ambit",
@@ -65,9 +68,10 @@ function member(
 ): GroupFlashMember {
   return {
     deviceId,
-    serialNumber: `serial-${deviceId}`,
+    serialNumber: macOf(deviceId),
     family,
     unitId: `unit-${deviceId}`,
+    unitSerial: macOf(deviceId),
     source: { kind: "serial", port: fakePort() },
     release: { kind: "picked", release: V140, isDefault: true },
     reported: "1.3.0",
@@ -607,7 +611,7 @@ function credentialsRunOver(
   const asked = new Map<string, () => string | undefined>();
   const units: BenchUnitReader = {
     readSerial: (unitId) => {
-      const answer = asked.get(unitId) ?? (() => unitId.replace("unit-", "serial-"));
+      const answer = asked.get(unitId) ?? (() => macOf(unitId));
       return Promise.resolve(answer());
     },
   };
@@ -717,6 +721,21 @@ describe("GroupBenchFlashRun over Credentials", () => {
     });
   });
 
+  it("issues nothing for a member registered under a typed serial, whichever unit answers", async () => {
+    const run = credentialsRunOver([ambyte("y1", { serialNumber: "AMB-07" }), ambyte("y2")], {
+      y2: succeeds(fakePort()),
+    });
+
+    await run.run.run();
+
+    expect(run.issue.calls).toEqual(["y2"]);
+    expect(run.last("y1")).toEqual({
+      kind: "failed",
+      reason: { code: "UNIT_NOT_COMPARABLE", values: { deviceSerial: "AMB-07" } },
+      step: "check_unit",
+    });
+  });
+
   it("issues nothing for a member whose release is refused, so its certificate stays", async () => {
     const run = credentialsRunOver([ambyte("y1"), ambyte("y2")], { y2: succeeds(fakePort()) });
     run.unsigned.add("y1");
@@ -737,7 +756,7 @@ describe("GroupBenchFlashRun over Credentials", () => {
     const run = credentialsRunOver([ambyte("y1"), ambyte("y2"), ambyte("y3"), ambyte("y4")], {
       y4: succeeds(fakePort()),
     });
-    run.asked.set("unit-y1", () => "serial-other");
+    run.asked.set("unit-y1", () => macOf("y9"));
     run.asked.set("unit-y2", () => undefined);
     run.asked.set("unit-y3", () => {
       run.gone.add("unit-y3");
@@ -758,7 +777,7 @@ describe("GroupBenchFlashRun over Credentials", () => {
       kind: "failed",
       reason: {
         code: "UNIT_MISMATCH",
-        values: { deviceSerial: "serial-y1", reportedSerial: "serial-other" },
+        values: { deviceSerial: macOf("y1"), reportedSerial: macOf("y9") },
       },
       step: "check_unit",
     });

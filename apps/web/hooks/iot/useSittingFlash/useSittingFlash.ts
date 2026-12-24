@@ -1,6 +1,11 @@
 "use client";
 
 import { familyFlashEligibility } from "@/components/iot-devices/groups/group-bench-flash-eligibility";
+import type {
+  FamilyFlashEligibility,
+  FamilyFlashIneligibility,
+} from "@/components/iot-devices/groups/group-bench-flash-eligibility";
+import { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
 import { BenchMemberFlasher } from "@/hooks/iot/useGroupBenchFlash/bench-member-flasher";
 import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type {
@@ -10,6 +15,10 @@ import type {
   GroupFlashRow,
   MemberFlasher,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
+import {
+  hasNoReleaseRepository,
+  iotFirmwareReleasesQuery,
+} from "@/hooks/iot/useIotFirmwareReleases/iot-firmware-releases-query";
 import { useRefreshDeviceActions } from "@/hooks/iot/useRefreshDeviceActions/useRefreshDeviceActions";
 import { orpc } from "@/lib/orpc";
 import { FLASHABLE_RELEASE, defaultRelease } from "@/util/firmware-family";
@@ -20,22 +29,37 @@ import { useCallback, useState } from "react";
 import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 
+/** An Ambyte is not calibrated, so a group's Bench tab prepares it rather than a sitting. */
+export type SittingFlashIneligibility = FamilyFlashIneligibility | "preparedInGroup";
+
+export type SittingFlashEligibility =
+  | Extract<FamilyFlashEligibility, { kind: "eligible" }>
+  | { kind: "ineligible"; reason: SittingFlashIneligibility };
+
+function sittingFlashEligibility(family: CalibrationFamily): SittingFlashEligibility {
+  return family === "ambyte"
+    ? { kind: "ineligible", reason: "preparedInGroup" }
+    : familyFlashEligibility(family);
+}
+
 /**
  * A sitting's flash: the release its family's units are flashed with, picked as the group flash
  * picks one, and each unit's flash through the group flash's run of one member.
  */
 export function useSittingFlash(family: CalibrationFamily, options: { enabled: boolean }) {
   const refreshDeviceActions = useRefreshDeviceActions();
-  const eligibility = familyFlashEligibility(family);
-  const isFamilyFlashed = options.enabled && eligibility.kind === "eligible";
-  const families = isFamilyFlashed ? [eligibility.family] : [];
+  const familyEligibility = sittingFlashEligibility(family);
+  const isFamilyFlashed = options.enabled && familyEligibility.kind === "eligible";
+  const families = isFamilyFlashed ? [familyEligibility.family] : [];
   const releaseReads = useQueries({
-    queries: families.map((flashFamily) =>
-      orpc.iot.listIotFirmwareReleases.queryOptions({ input: { family: flashFamily } }),
-    ),
+    queries: families.map((flashFamily) => iotFirmwareReleasesQuery(orpc, flashFamily)),
   });
   const releaseRead = releaseReads.at(0);
-  const flashFamily = families.at(0);
+  const isWithoutReleases = hasNoReleaseRepository(releaseRead?.error);
+  const eligibility: SittingFlashEligibility = isWithoutReleases
+    ? { kind: "ineligible", reason: "noFirmware" }
+    : familyEligibility;
+  const flashFamily = isWithoutReleases ? undefined : families.at(0);
   const releases =
     flashFamily === undefined
       ? undefined
@@ -50,6 +74,7 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
     releases?.find((candidate) => candidate.version === pickedTag) ?? null;
 
   const [flasher] = useState<MemberFlasher>(() => new BenchMemberFlasher());
+  const [files] = useState(() => new FirmwareFiles());
   const [row, setRow] = useState<GroupFlashRow | null>(null);
   // A row ends before the unit's port is handed back, so the run is what counts.
   const [isFlashing, setIsFlashing] = useState(false);
@@ -72,6 +97,7 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
         members: [member],
         flasher,
         bench,
+        files,
         onRow: (_deviceId, next) => {
           ended.row = next;
           setRow(next);
@@ -88,7 +114,7 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
       }
       return GroupBenchFlashRun.isEnd(ended.row) ? ended.row : null;
     },
-    [flasher, refreshDeviceActions],
+    [files, flasher, refreshDeviceActions],
   );
 
   /** The one place a flash opens the port chooser: a person answering Needs a person. */
@@ -108,7 +134,7 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
     flashFamily,
     releases,
     isReleasesLoading: releaseRead?.isPending ?? false,
-    isReleasesError: releaseRead?.isError ?? false,
+    isReleasesError: !isWithoutReleases && (releaseRead?.isError ?? false),
     pickedTag,
     /** Nobody picked yet, so `pickedTag` is the page's own choice. */
     isDefaultPick: pick === null,

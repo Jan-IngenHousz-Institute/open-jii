@@ -40,8 +40,11 @@ export interface UnitReply {
 }
 
 export interface SerialAccess {
-  /** Asks the unit on a port which firmware it runs and closes the port; undefined when it does not open. */
-  read(port: SerialPort): Promise<UnitReply | undefined>;
+  /**
+   * Asks the unit on a port which firmware it runs and closes the port; undefined when the port does
+   * not open, or goes while the unit is asked. `onLost` then takes what the unit had printed.
+   */
+  read(port: SerialPort, onLost?: (printed: string) => void): Promise<UnitReply | undefined>;
   grantedPorts(): Promise<SerialPort[]>;
   pause(ms: number): Promise<void>;
   now(): number;
@@ -67,7 +70,7 @@ const SERIAL_DEFAULTS = {
 export class WebSerialAccess implements SerialAccess {
   constructor(private readonly family: BenchFlashFamily) {}
 
-  async read(port: SerialPort): Promise<UnitReply | undefined> {
+  async read(port: SerialPort, onLost?: (printed: string) => void): Promise<UnitReply | undefined> {
     const adapter = await WebSerialAdapter.connect(port, SERIAL_DEFAULTS[this.family]).catch(
       () => undefined,
     );
@@ -80,6 +83,11 @@ export class WebSerialAccess implements SerialAccess {
       return this.family === "ambyte" ? await this.identifyAmbyte(unit) : await this.identify(unit);
     } catch (error) {
       const { printed } = unit;
+      if (!unit.isConnected()) {
+        onLost?.(printed);
+        return undefined;
+      }
+
       return { printed, storage: WebSerialAccess.storageWithoutIdentity(error, printed) };
     } finally {
       await adapter.disconnect().catch(() => undefined);
@@ -131,14 +139,14 @@ export class WebSerialAccess implements SerialAccess {
   }
 
   /** A unit that prints is given its console's whole start; a silent one is not waited out. */
-  private async identifyAmbyte(unit: OverheardTransport): Promise<UnitReply | undefined> {
+  private async identifyAmbyte(unit: OverheardTransport): Promise<UnitReply> {
     await this.pause(LISTEN_MS);
     const { printed } = unit;
 
     const driver = new AmbyteDriver({ consoleReadyTimeoutMs: SILENT_MS - LISTEN_MS });
     await driver.initialize(unit);
     if (!unit.isConnected()) {
-      return undefined;
+      throw new Error("The port went while the unit started");
     }
     if (!unit.hasPrinted) {
       return { printed: "", storage: { kind: "unknown" }, isSilent: true };

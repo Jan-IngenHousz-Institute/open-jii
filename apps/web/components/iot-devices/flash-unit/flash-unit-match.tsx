@@ -52,7 +52,12 @@ export function FlashUnitMatch({
     if (unit.kind === "unregistered") {
       return (
         <div className="space-y-4">
-          <FlashUnitRegister family={family} serial={unit.serial} onRegistered={setRegistered} />
+          <FlashUnitRegister
+            family={family}
+            serial={unit.serial}
+            possibleDevices={unit.uncomparable}
+            onRegistered={setRegistered}
+          />
           <FlashUnitNextPort onChoosePort={onChoosePort} />
         </div>
       );

@@ -5,7 +5,8 @@ import type {
   DeviceAction,
   FlashWritten,
 } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
-import { serialsMatch } from "@repo/api/domains/iot/iot.schema";
+import { identifyUnit, isComparableSerial } from "@repo/api/domains/iot/iot.schema";
+import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
 import type {
   AmbyteIdentity,
@@ -116,7 +117,8 @@ export interface RestartReport {
 }
 
 export interface UnitRestart {
-  awaitReport(deadline: number): Promise<RestartReport>;
+  /** `chipMac` is the unit's own, read in its bootloader, whatever its device is registered as. */
+  awaitReport(deadline: number, chipMac: string): Promise<RestartReport>;
 }
 
 /** The release the unit runs, left in place while only per-unit images are written. */
@@ -138,9 +140,16 @@ export interface UnitNetworkCheck {
   run(): Promise<AmbyteWifiOutcome>;
 }
 
+/** Another registered device than the one a flash is meant for. */
+export type OtherDevice = Pick<IotDevice, "serialNumber">;
+
 export interface BenchFlashParts {
   spec: FlashFamilySpec;
   deviceSerial: string;
+  /** The address the unit gave before the flash, on its port or in its bootloader. */
+  unitSerial: string | undefined;
+  /** The other device a chip's MAC is registered as, or null. It throws without an answer. */
+  otherDeviceOf: (chipMac: string) => Promise<OtherDevice | null>;
   release: CheckedRelease | KeptRelease;
   /** A per-unit image written in the same session, such as an Ambyte's settings image. */
   settings?: FlashImage;
@@ -176,6 +185,7 @@ const RECORD_REFUSED: BenchFlashResult = {
 };
 
 const NETWORK_NAME_MASK = "[SSID]";
+const ACCESS_POINT_MASK = "[BSSID]";
 
 /**
  * The lines in which an Ambyte's firmware, and the Wi-Fi driver under it, print the name of the
@@ -185,6 +195,15 @@ const AMBYTE_NETWORK_LINES: readonly RegExp[] = [
   /(Associated with AP ).*/g,
   /(applying seeded credentials for SSID ).*/g,
   /(wifi:\s*connected with )(?:.*(?=, aid)|.*)/g,
+];
+
+/**
+ * The Wi-Fi driver's lines that give its access point's address, which a map of networks turns
+ * into a place. A line cut short can end inside the address.
+ */
+const AMBYTE_ACCESS_POINT_LINES: readonly RegExp[] = [
+  /(\bbssid\s*[=:]\s*)[0-9a-f:]+/gi,
+  /(wifi:\s*<ba-add>.*\(ifx:\s*\d+,\s*)[0-9a-f:]+/gi,
 ];
 
 /**
@@ -251,8 +270,8 @@ export class BenchFlash {
   private async attempt(): Promise<BenchFlashResult> {
     try {
       const plan = this.plan();
-      await this.writeChecked(plan);
-      const report = await this.awaitRestart();
+      const chipMac = await this.writeChecked(plan);
+      const report = await this.awaitRestart(chipMac);
 
       return await this.checkUnit(report);
     } catch (error) {
@@ -279,12 +298,13 @@ export class BenchFlash {
     }
   }
 
-  private async writeChecked(plan: FlashPlan): Promise<void> {
+  /** Resolves to the MAC of the chip that was written. */
+  private async writeChecked(plan: FlashPlan): Promise<string> {
     const { bootloader, onStage, release } = this.parts;
 
     try {
       onStage("connecting");
-      await this.checkBootloaderUnit();
+      const chipMac = await this.checkBootloaderUnit();
 
       // A settings image alone keeps the unit's table; there is no release table to compare.
       if (!("keeps" in release)) {
@@ -298,6 +318,7 @@ export class BenchFlash {
 
       onStage("verifying");
       await this.verify(plan);
+      return chipMac;
     } finally {
       // A refusal resets the unit out too, so it boots the firmware it already had.
       await bootloader.leave().catch(() => undefined);
@@ -305,8 +326,13 @@ export class BenchFlash {
     }
   }
 
-  private async checkBootloaderUnit(): Promise<void> {
-    const { bootloader, spec, deviceSerial } = this.parts;
+  /**
+   * A device registered under a serial that is no address takes a release, as whoever started the
+   * flash named the unit, but never the credentials a settings image holds. Its unit is held to the
+   * address it gave before, and must not be another device's.
+   */
+  private async checkBootloaderUnit(): Promise<string> {
+    const { bootloader, spec, deviceSerial, settings } = this.parts;
 
     const unit = await bootloader.connect().catch(() => {
       throw new FlashStopped({ step: "connect", code: "BOOTLOADER_NO_ANSWER", values: {} });
@@ -320,11 +346,63 @@ export class BenchFlash {
       });
     }
 
-    if (!serialsMatch(unit.mac, deviceSerial, spec.family)) {
+    const identity = identifyUnit(unit.mac, deviceSerial, spec.family);
+    if (identity.kind === "mismatch") {
       throw new FlashStopped({
         step: "check_unit",
         code: "UNIT_MISMATCH",
         values: { deviceSerial, reportedSerial: unit.mac },
+      });
+    }
+
+    const holdsCredentials = settings !== undefined;
+    if (identity.kind === "uncomparable" && holdsCredentials) {
+      throw new FlashStopped({
+        step: "check_unit",
+        code: "UNIT_NOT_COMPARABLE",
+        values: { deviceSerial },
+      });
+    }
+
+    this.checkSameUnit(unit.mac);
+    if (identity.kind === "uncomparable") {
+      await this.checkNoOtherDevice(unit.mac);
+    }
+
+    return unit.mac;
+  }
+
+  private checkSameUnit(chipMac: string): void {
+    const { spec, unitSerial } = this.parts;
+    if (unitSerial === undefined) {
+      return;
+    }
+
+    if (identifyUnit(chipMac, unitSerial, spec.family).kind === "mismatch") {
+      throw new FlashStopped({
+        step: "check_unit",
+        code: "UNIT_SWAPPED",
+        values: { expectedSerial: unitSerial, reportedSerial: chipMac },
+      });
+    }
+  }
+
+  private async checkNoOtherDevice(chipMac: string): Promise<void> {
+    const { deviceSerial, otherDeviceOf } = this.parts;
+
+    const other = await otherDeviceOf(chipMac).catch(() => {
+      throw new FlashStopped({
+        step: "check_unit",
+        code: "UNIT_LOOKUP_FAILED",
+        values: { deviceSerial, reportedSerial: chipMac },
+      });
+    });
+
+    if (other !== null) {
+      throw new FlashStopped({
+        step: "check_unit",
+        code: "UNIT_IS_OTHER_DEVICE",
+        values: { reportedSerial: other.serialNumber },
       });
     }
   }
@@ -389,21 +467,17 @@ export class BenchFlash {
     }
   }
 
-  private async awaitRestart(): Promise<RestartReport> {
-    const { restart, release, deviceSerial, onStage, now = Date.now } = this.parts;
+  private async awaitRestart(chipMac: string): Promise<RestartReport> {
+    const { restart, release, onStage, now = Date.now } = this.parts;
     const expected = "keeps" in release ? release.keeps : release.version;
 
     onStage("restarting");
     const report = await restart
-      .awaitReport(now() + RESTART_WAIT_SECONDS * 1000)
+      .awaitReport(now() + RESTART_WAIT_SECONDS * 1000, chipMac)
       .catch((): RestartReport => ({ printed: "" }));
 
     if (report.otherSerial !== undefined) {
-      throw new FlashStopped({
-        step: "restart",
-        code: "UNIT_MISMATCH",
-        values: { deviceSerial, reportedSerial: report.otherSerial },
-      });
+      throw this.answeredByOther(chipMac, report.otherSerial);
     }
 
     if (report.version === undefined) {
@@ -427,23 +501,47 @@ export class BenchFlash {
     return report;
   }
 
-  /** The name goes before the message is cut, so no part of it is left at the end. */
+  /** A typed serial is no address to hold the other unit's against, so the written chip's is given. */
+  private answeredByOther(chipMac: string, reportedSerial: string): FlashStopped {
+    const { deviceSerial, spec } = this.parts;
+    return isComparableSerial(deviceSerial, spec.family)
+      ? new FlashStopped({
+          step: "restart",
+          code: "UNIT_MISMATCH",
+          values: { deviceSerial, reportedSerial },
+        })
+      : new FlashStopped({
+          step: "restart",
+          code: "UNIT_SWAPPED",
+          values: { expectedSerial: chipMac, reportedSerial },
+        });
+  }
+
+  /** The network goes before the message is cut, so no part of it is left at the end. */
   private deviceMessage(printed: string): Pick<BenchFlashFailure, "deviceMessage"> {
-    const message = this.withoutNetworkName(printed).trim().slice(0, MAX_DEVICE_MESSAGE_LENGTH);
+    const message = this.withoutNetwork(printed).trim().slice(0, MAX_DEVICE_MESSAGE_LENGTH);
     return message === "" ? {} : { deviceMessage: message };
   }
 
   /** A unit flashed without settings joins a network the page was never told the name of. */
-  private withoutNetworkName(printed: string): string {
+  private withoutNetwork(printed: string): string {
     const { spec, networkName } = this.parts;
-    const lines = spec.family === "ambyte" ? AMBYTE_NETWORK_LINES : [];
-    const masked = lines.reduce(
+    const masked = spec.family === "ambyte" ? BenchFlash.withNetworkLinesMasked(printed) : printed;
+
+    const known = networkName?.trim() ?? "";
+    return known === "" ? masked : masked.replaceAll(known, NETWORK_NAME_MASK);
+  }
+
+  private static withNetworkLinesMasked(printed: string): string {
+    const unnamed = AMBYTE_NETWORK_LINES.reduce(
       (text, line) => text.replace(line, `$1${NETWORK_NAME_MASK}`),
       printed,
     );
 
-    const known = networkName?.trim() ?? "";
-    return known === "" ? masked : masked.replaceAll(known, NETWORK_NAME_MASK);
+    return AMBYTE_ACCESS_POINT_LINES.reduce(
+      (text, line) => text.replace(line, `$1${ACCESS_POINT_MASK}`),
+      unnamed,
+    );
   }
 
   private async checkUnit(report: RestartReport): Promise<BenchFlashResult> {

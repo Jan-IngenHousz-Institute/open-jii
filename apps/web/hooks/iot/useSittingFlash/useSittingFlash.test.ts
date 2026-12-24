@@ -3,6 +3,7 @@ import type {
   BenchHandOver,
   GroupFlashMember,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
+import { releasesNotFound } from "@/test/bench-release";
 import { stubBlobReading } from "@/test/blob-reading";
 import {
   createActiveCalibrationBlock,
@@ -112,7 +113,7 @@ async function serveRelease() {
   const manifestBytes = await manifest();
 
   server.mount(contract.iot.listIotFirmwareReleases, { body: { releases: [V140] } });
-  server.mount(contract.iot.downloadIotFirmwareAsset, {
+  return server.mount(contract.iot.downloadIotFirmwareAsset, {
     headers: {
       "content-type": "application/octet-stream",
       "content-disposition": 'attachment; filename="asset"',
@@ -143,6 +144,7 @@ const unitOn = (port: SerialPort): GroupFlashMember => ({
   serialNumber: SERIAL,
   family: "ambit",
   unitId: "unit-1",
+  unitSerial: SERIAL,
   source: { kind: "serial", port },
   release: { kind: "picked", release: V140, isDefault: true },
   reported: "1.3.0",
@@ -195,6 +197,80 @@ describe("useSittingFlash", () => {
     expect(close).toHaveBeenCalledWith("unit-1");
     expect(reopen).toHaveBeenCalledWith("unit-1", port);
     expect(result.current.isFlashing).toBe(false);
+  });
+
+  it("reads the release's files once for every unit of the sitting", async () => {
+    const downloads = await serveRelease();
+    const row = createFlashAction({ id: FLASH_ID, deviceId: DEVICE_ID, outcome: "started" });
+    server.mount(contract.iot.startDeviceFlash, { body: row });
+    server.mount(contract.iot.finishDeviceFlash, { body: row });
+    const { result } = renderHook(() => useSittingFlash("ambit", { enabled: true }));
+    await waitFor(() => {
+      expect(result.current.release).toEqual(V140);
+    });
+
+    await act(() => result.current.flash(unitOn(fakePort()), HAND_OVER));
+    bench.version = "1.3.0";
+    const second = await act(() => result.current.flash(unitOn(fakePort()), HAND_OVER));
+
+    expect(second).toEqual({ kind: "succeeded", version: "1.4.0" });
+    expect(downloads.calls.map((call) => call.params.asset).toSorted()).toEqual(
+      ["manifest.json", ...Object.keys(IMAGES)].toSorted(),
+    );
+  });
+
+  it("flashes nothing of a family whose releases the server cannot serve, and asks once", async () => {
+    const releases = server.mount(
+      contract.iot.listIotFirmwareReleases,
+      releasesNotFound("NOT_FOUND"),
+    );
+    const { result } = renderHook(() => useSittingFlash("ambit", { enabled: true }));
+
+    await waitFor(() => {
+      expect(result.current.eligibility).toEqual({ kind: "ineligible", reason: "noFirmware" });
+    });
+
+    expect(releases.calls).toHaveLength(1);
+    expect(result.current).toMatchObject({
+      flashFamily: undefined,
+      isReleasesLoading: false,
+      isReleasesError: false,
+      release: null,
+    });
+  });
+
+  it("reads the releases again when the server could not read GitHub, and says they were not read", async () => {
+    const releases = server.mount(
+      contract.iot.listIotFirmwareReleases,
+      releasesNotFound("GITHUB_RELEASES_FAILED"),
+    );
+    const { result } = renderHook(() => useSittingFlash("ambit", { enabled: true }));
+
+    await waitFor(() => {
+      expect(result.current.isReleasesError).toBe(true);
+    });
+
+    expect(releases.callCount).toBeGreaterThan(1);
+    expect(result.current).toMatchObject({
+      flashFamily: "ambit",
+      eligibility: { kind: "eligible", family: "ambit" },
+      release: null,
+    });
+  });
+
+  it("prepares no Ambytes, and reads no release for them", async () => {
+    const releases = server.mount(contract.iot.listIotFirmwareReleases, { body: { releases: [] } });
+    const { result } = renderHook(() => useSittingFlash("ambyte", { enabled: true }));
+
+    await waitFor(() => {
+      expect(result.current).toMatchObject({
+        eligibility: { kind: "ineligible", reason: "preparedInGroup" },
+        flashFamily: undefined,
+        isReleasesLoading: false,
+        release: null,
+      });
+    });
+    expect(releases.called).toBe(false);
   });
 
   // A group's flash writes its row through the same run and flasher.

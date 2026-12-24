@@ -131,6 +131,7 @@ describe("IotSettingsImageController", () => {
       createdBy: userId,
       deviceType: "ambyte",
       name: "Ambyte gateway 01",
+      serialNumber: "E8:F6:0A:B1:1D:D4",
       status,
       ...(status === "active"
         ? {

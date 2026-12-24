@@ -133,6 +133,9 @@ says whether Flash reaches it. A unit under **Units not matched** is never flash
 | **MultispeQ**                      | Leaves it out: a MultispeQ waits for its firmware's two-stage updater. |
 | **Generic device**                 | Leaves it out: JII publishes no firmware for it.                       |
 
+If this platform publishes no firmware for a member's family, Flash leaves that member out
+in the same way, and its row says so.
+
 A member you have only **Can view** on says that flashing needs **Can edit**, and whom to
 ask for it. So does a member whose device you cannot open at all. If your access to a
 device could not be read, its row says so and offers **Try again**.

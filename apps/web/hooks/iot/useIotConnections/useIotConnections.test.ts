@@ -1,3 +1,4 @@
+import { PortFlashingError } from "@/hooks/iot/useBenchFlash/running-flashes";
 import { renderHook, act } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -153,8 +154,8 @@ describe("useIotConnections", () => {
     expect(result.current.connections[0].family).toBe("ambit");
     expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "Different device identified",
-        description: "Connected as MultispeQ, but the device identifies as Ambit. Using Ambit.",
+        title: "iot.deviceIdentity.otherFamily.title",
+        description: "iot.deviceIdentity.otherFamily.description",
       }),
     );
   });
@@ -180,6 +181,16 @@ describe("useIotConnections", () => {
     expect(result.current.connections).toHaveLength(0);
     expect(result.current.error).toBe("port is busy");
     expect(adapter.disconnect).toHaveBeenCalled();
+  });
+
+  it("says a flash runs on the port it was asked to open", async () => {
+    mockCreateAdapter.mockRejectedValue(new PortFlashingError());
+
+    const { result } = renderHook(() => useIotConnections("multispeq"));
+    await act(() => result.current.connect("serial"));
+
+    expect(result.current.connections).toHaveLength(0);
+    expect(result.current.error).toBe("iot.devices.firmware.flash.portFlashing");
   });
 
   it("disconnectDevice removes exactly that device and destroys its driver", async () => {

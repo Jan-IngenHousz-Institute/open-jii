@@ -1,10 +1,17 @@
 "use client";
 
+import { PortFlashingError, RunningFlashes } from "@/hooks/iot/useBenchFlash/running-flashes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSensorFamilyLabel } from "~/util/sensor-family";
 
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
-import type { IDeviceDriver, IReopenableTransportAdapter, ITransportAdapter } from "@repo/iot";
+import { useTranslation } from "@repo/i18n";
+import type {
+  IDeviceDriver,
+  IReopenableTransportAdapter,
+  ITransportAdapter,
+  SerialPortSettings,
+} from "@repo/iot";
 import {
   identifyDevice,
   AmbitDriver,
@@ -29,6 +36,19 @@ interface DeviceInfo {
   device_battery?: number;
   device_version?: string;
   device_id?: string;
+}
+
+/** Opens the port given, or the one picked in the browser's list, unless a flash runs on it. */
+async function openIdlePort(
+  settings: SerialPortSettings,
+  port?: SerialPort,
+): Promise<IReopenableTransportAdapter> {
+  const chosen = port ?? (await WebSerialAdapter.requestPort());
+  if (RunningFlashes.isOn(chosen)) {
+    throw new PortFlashingError();
+  }
+
+  return WebSerialAdapter.connect(chosen, settings);
 }
 
 /** `port` opens a serial port already granted, with no chooser. */
@@ -60,14 +80,12 @@ export async function createAdapter(
   // Serial - use device-specific defaults
   const serialDefaults =
     sensorFamily === "multispeq" ? MULTISPEQ_SERIAL_DEFAULTS : GENERIC_SERIAL_DEFAULTS;
-  return port === undefined
-    ? WebSerialAdapter.requestAndConnect(serialDefaults)
-    : WebSerialAdapter.connect(port, serialDefaults);
+  return openIdlePort(serialDefaults, port);
 }
 
 /** A port opened with no family in mind: bench instruments are not registered devices. */
 export function openSerialPort(): Promise<IReopenableTransportAdapter> {
-  return WebSerialAdapter.requestAndConnect(GENERIC_SERIAL_DEFAULTS);
+  return openIdlePort(GENERIC_SERIAL_DEFAULTS);
 }
 
 export function createDriver(sensorFamily: SensorFamily): IDeviceDriver {
@@ -89,6 +107,7 @@ export function useIotCommunication(
   sensorFamily: SensorFamily,
   connectionType: ConnectionType = "bluetooth",
 ) {
+  const { t } = useTranslation("iot");
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -171,12 +190,16 @@ export function useIotCommunication(
       setDriver(null);
       setDeviceInfo(null);
       setIdentity(undefined);
+      if (err instanceof PortFlashingError) {
+        setError(t("iot.devices.firmware.flash.portFlashing"));
+        return;
+      }
       setError(err instanceof Error ? err.message : "Failed to connect to device");
       console.error("Connection error:", err);
     } finally {
       if (session === generation.current) setIsConnecting(false);
     }
-  }, [sensorFamily, connectionType]);
+  }, [sensorFamily, connectionType, t]);
 
   const disconnect = useCallback(async () => {
     generation.current++;

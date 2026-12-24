@@ -75,8 +75,7 @@ describe("useBenchIdentification", () => {
 
     expect(result.current.state).toEqual({
       kind: "identified",
-      port: { port, grantedBefore: [port] },
-      mac: "94:a9:90:1c:2b:3d",
+      port: { port, mac: "94:a9:90:1c:2b:3d", grantedBefore: [port] },
     });
     expect(bench.sessions.map((session) => session.calls)).toEqual([
       ["identify", "leave", "close"],
@@ -142,7 +141,7 @@ describe("useBenchIdentification", () => {
     await act(() => result.current.identify());
     expect(result.current.state).toEqual({ kind: "portFlashing" });
 
-    const kept = { port: { port, grantedBefore: [port] }, mac: "94:a9:90:1c:2b:3d" };
+    const kept = { port: { port, mac: "94:a9:90:1c:2b:3d", grantedBefore: [port] } };
     await act(() => result.current.identifyKeeping(kept));
     expect(result.current.state).toEqual({
       kind: "identified",

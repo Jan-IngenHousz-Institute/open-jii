@@ -150,7 +150,8 @@ A MiniPAR or an Ambit may be registered under a typed serial, such as the label 
 case, and the MAC the unit reports cannot be compared with one. When a MAC matches
 nothing while you can see devices of its family that are not retired and hold such a
 serial, the wizard registers nothing by itself: it lists those devices beside **Register
-this unit**, and writing to one warns that the unit could not be checked.
+this unit**, and flashing or writing to one says that the unit could not be checked.
+**Flash a unit** names those devices too, above **Register this unit**.
 
 A MultispeQ reports four bytes of its address, which are not enough to name it on
 their own. The wizard lists the MultispeQs whose address starts or ends with those four
@@ -162,7 +163,8 @@ that neither starts nor ends with them.
 
 A protocol's **Connect & Test** panel does the same: a connected unit that matches no
 device you can see offers **Register this device**, and you stay on the protocol to keep
-testing. A MiniPAR or an Ambyte whose MAC matches nothing may still be a device of its family
+testing. If a flash still runs on the port you pick, the panel says so and leaves the unit
+alone. A MiniPAR or an Ambyte whose MAC matches nothing may still be a device of its family
 that is registered under a typed serial. When you can see such devices that are not
 retired, the panel names up to three of them above the button, so select it only if the
 unit is none of them. A unit that reports no serial is always offered **Not registered yet?

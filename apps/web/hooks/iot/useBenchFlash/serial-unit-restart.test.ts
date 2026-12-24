@@ -17,12 +17,17 @@ const port = (usbProductId = 0x1001): SerialPort => ({
   removeEventListener: () => undefined,
 });
 
+/** A port that goes while its unit is asked, after the unit printed this. */
+interface Lost {
+  lost: string;
+}
+
 interface FakeSerial {
   opens: Set<SerialPort>;
   /** When the ports in `opens` are back on the bus. */
   backAt?: number;
   granted: SerialPort[];
-  replies: UnitReply[];
+  replies: (UnitReply | Lost)[];
   asked?: SerialPort[];
   /** Called after each answer, with how many are left. */
   onAnswered?: (left: number) => void;
@@ -40,7 +45,7 @@ function fakeAccess({
   let clock = 0;
 
   return {
-    read: (candidate) => {
+    read: (candidate, onLost) => {
       const isBack = clock >= backAt && opens.has(candidate);
       if (!isBack) {
         return Promise.resolve(undefined);
@@ -49,6 +54,10 @@ function fakeAccess({
       asked.push(candidate);
       const reply = replies.shift() ?? { printed: "" };
       onAnswered?.(replies.length);
+      if ("lost" in reply) {
+        onLost?.(reply.lost);
+        return Promise.resolve(undefined);
+      }
       return Promise.resolve(reply);
     },
     grantedPorts: () => Promise.resolve(granted),
@@ -58,6 +67,16 @@ function fakeAccess({
     },
     now: () => clock,
   };
+}
+
+/** The port found for a unit reset on `left`, while `granted` says what is on the bus at a time. */
+function portAfter(left: SerialPort, granted: (clock: number) => SerialPort[], before = [left]) {
+  const access = fakeAccess({ opens: new Set(), granted: [], replies: [] });
+  const restart = new SerialUnitRestart(left, before, () => undefined, {
+    ...access,
+    grantedPorts: () => Promise.resolve(granted(access.now())),
+  });
+  return restart.awaitPort(10_000);
 }
 
 function check(
@@ -179,6 +198,19 @@ describe("SerialUnitRestart", () => {
 
     expect(report).toEqual({ printed: "waiting for download" });
     expect(routes.length).toBe(4);
+  });
+
+  it("keeps what a unit printed before its port went, and still counts the port as lost", async () => {
+    const flashed = port();
+    const { restart, routes } = check(flashed, {
+      opens: new Set([flashed]),
+      granted: [],
+      replies: [{ lost: "Guru Meditation Error" }, { lost: "" }],
+    });
+
+    expect(await restart.awaitReport(6_000)).toEqual({ printed: "Guru Meditation Error" });
+    expect(restart.answeredOn).toBeUndefined();
+    expect(routes).toEqual(["choose-again", "choose-again"]);
   });
 
   it("keeps saying the port must be chosen again while none comes back", async () => {
@@ -358,6 +390,23 @@ describe("SerialUnitRestart", () => {
     });
   });
 
+  it("holds a unit whose device has a typed serial to the MAC of its chip", async () => {
+    const flashed = port();
+    const chosen = port();
+    const own: UnitReply = { version: "1.7.1", serial: "A4:CF:12:6B:3E:01", printed: "own" };
+    const another: UnitReply = { version: "1.7.1", serial: "A4:CF:12:6B:3E:FF", printed: "other" };
+    const { restart } = check(
+      flashed,
+      { opens: new Set([flashed, chosen]), granted: [], replies: [another, own] },
+      [flashed],
+      { serialNumber: "MP-07", family: "minipar" },
+    );
+    restart.offer(chosen);
+
+    expect(await restart.awaitReport(60_000, "a4:cf:12:6b:3e:01")).toEqual(own);
+    expect(restart.answeredOn).toBe(flashed);
+  });
+
   it("lets the unit boot before it first reopens the port, so a normal restart never asks for it", async () => {
     const flashed = port();
     const { restart, routes } = check(flashed, {
@@ -369,5 +418,25 @@ describe("SerialUnitRestart", () => {
 
     expect((await restart.awaitReport(60_000)).version).toBe("1.4.0");
     expect(routes).toEqual(["same-port"]);
+  });
+
+  it("finds the port a reset unit came back as once it is on the bus, passing over a neighbour", async () => {
+    const left = port();
+    const returned = port();
+    const neighbour = port();
+
+    const found = portAfter(left, (clock) => (clock < 4000 ? [neighbour] : [neighbour, returned]), [
+      left,
+      neighbour,
+    ]);
+
+    await expect(found).resolves.toBe(returned);
+  });
+
+  it("keeps the port a reset unit is still on, and finds none for one that stays away", async () => {
+    const left = port();
+
+    await expect(portAfter(left, () => [left])).resolves.toBe(left);
+    await expect(portAfter(left, () => [])).resolves.toBeUndefined();
   });
 });

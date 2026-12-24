@@ -1,6 +1,6 @@
 import type { BenchFlashFamily } from "@/util/firmware-family";
 
-import { serialsMatch } from "@repo/api/domains/iot/iot.schema";
+import { identifyUnit } from "@repo/api/domains/iot/iot.schema";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import type { RestartReport, UnitRestart } from "./bench-flash";
@@ -9,9 +9,13 @@ import type { SerialAccess, UnitReply } from "./web-serial-access";
 /** How the port came back after the unit was reset; `silent` when it did, with a unit printing nothing. */
 export type PortReturnRoute = "same-port" | "granted-port" | "choose-again" | "silent";
 
-/** A port whose unit was reset out, with the ports granted before that reset. */
+/**
+ * A port whose unit was read in its bootloader and reset out, with the MAC its chip gave and the
+ * ports granted before that reset.
+ */
 export interface ResetPort {
   port: SerialPort;
+  mac: string;
   grantedBefore: readonly SerialPort[];
 }
 
@@ -29,15 +33,14 @@ export interface ExpectedUnit {
 
 /**
  * The MAC the unit on a port names when it is another unit than the expected one. A unit that
- * names none is told apart by its bootloader.
+ * names none, or whose device's serial is no address, is told apart by its bootloader.
  */
 export function otherSerialOf(
   reply: Pick<UnitReply, "serial">,
   { serialNumber, family }: ExpectedUnit,
 ): string | undefined {
-  const serial = reply.serial?.trim() ?? "";
-  const isOther = serial !== "" && !serialsMatch(serial, serialNumber, family);
-  return isOther ? serial : undefined;
+  const unit = identifyUnit(reply.serial?.trim(), serialNumber, family);
+  return unit.kind === "mismatch" ? unit.reported : undefined;
 }
 
 const RETRY_MS = 2000;
@@ -58,6 +61,8 @@ export class SerialUnitRestart implements UnitRestart {
   private offered: SerialPort | undefined;
   private answered: SerialPort | undefined;
   private otherSerial: string | undefined;
+  /** What the unit printed last, also when its port went before it answered. */
+  private printed = "";
   private wasResetAgain = false;
 
   constructor(
@@ -96,10 +101,15 @@ export class SerialUnitRestart implements UnitRestart {
     return this.answered;
   }
 
-  /** Another unit's answer is passed over, so the expected one can still come back. */
-  async awaitReport(deadline: number): Promise<RestartReport> {
-    const answer = await this.search(deadline, this.expected);
-    return answer?.reply ?? { printed: "", otherSerial: this.otherSerial };
+  /**
+   * Another unit's answer is passed over, so the expected one can still come back. The unit is held
+   * to the MAC of its chip once that is known, since a registered serial may be no address.
+   */
+  async awaitReport(deadline: number, chipMac?: string): Promise<RestartReport> {
+    const { expected } = this;
+    const unit = expected && { ...expected, serialNumber: chipMac ?? expected.serialNumber };
+    const answer = await this.search(deadline, unit);
+    return answer?.reply ?? { printed: this.printed, otherSerial: this.otherSerial };
   }
 
   /**
@@ -111,8 +121,26 @@ export class SerialUnitRestart implements UnitRestart {
     return this.search(deadline);
   }
 
+  /** The port the unit is back on, without asking it anything; undefined when none is by the deadline. */
+  async awaitPort(deadline: number): Promise<SerialPort | undefined> {
+    await this.access.pause(BOOT_WAIT_MS);
+
+    while (this.access.now() < deadline) {
+      const granted = await this.access.grantedPorts();
+      const samePort = granted.includes(this.port) ? this.port : undefined;
+      const returned = (await this.grantedTwin()) ?? samePort;
+      if (returned !== undefined) {
+        return returned;
+      }
+
+      await this.access.pause(RETRY_MS);
+    }
+
+    return undefined;
+  }
+
   private async search(deadline: number, expected?: ExpectedUnit): Promise<UnitAnswer | undefined> {
-    let last: UnitAnswer | undefined;
+    let last: (Pick<UnitAnswer, "port"> & Pick<UnitReply, "storage">) | undefined;
     await this.access.pause(BOOT_WAIT_MS);
 
     while (this.access.now() < deadline) {
@@ -140,14 +168,22 @@ export class SerialUnitRestart implements UnitRestart {
           return { port: answer.port, reply: answer.reply };
         }
 
-        const printed = answer.reply.printed || (last?.reply.printed ?? "");
-        last = { port: answer.port, reply: { printed, storage: answer.reply.storage } };
+        this.keepPrinted(answer.reply.printed);
+        last = { port: answer.port, storage: answer.reply.storage };
       }
 
       await this.access.pause(RETRY_MS);
     }
 
-    return last;
+    return last && { port: last.port, reply: { printed: this.printed, storage: last.storage } };
+  }
+
+  private read(port: SerialPort): Promise<UnitReply | undefined> {
+    return this.access.read(port, (printed) => this.keepPrinted(printed));
+  }
+
+  private keepPrinted(printed: string): void {
+    this.printed = printed || this.printed;
   }
 
   private async resetOnceMore(port: SerialPort): Promise<void> {
@@ -163,18 +199,18 @@ export class SerialUnitRestart implements UnitRestart {
   // A port a person chose is gone too once its unit is unplugged, so the other routes stay open.
   private async reopen(): Promise<(UnitAnswer & { route: PortReturnRoute }) | undefined> {
     const offered = this.offered;
-    const chosen = offered === undefined ? undefined : await this.access.read(offered);
+    const chosen = offered === undefined ? undefined : await this.read(offered);
     if (offered !== undefined && chosen !== undefined) {
       return { port: offered, reply: chosen, route: "choose-again" };
     }
 
-    const same = await this.access.read(this.port);
+    const same = await this.read(this.port);
     if (same !== undefined) {
       return { port: this.port, reply: same, route: "same-port" };
     }
 
     const granted = await this.grantedTwin();
-    const reply = granted === undefined ? undefined : await this.access.read(granted);
+    const reply = granted === undefined ? undefined : await this.read(granted);
 
     return granted === undefined || reply === undefined
       ? undefined

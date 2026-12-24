@@ -78,6 +78,7 @@ async function run(release: CheckedRelease | KeptRelease) {
   const session = await BenchFlashSession.open({
     target: TARGET,
     port: PORT,
+    unitSerial: undefined,
     release,
     settings: {
       held: {

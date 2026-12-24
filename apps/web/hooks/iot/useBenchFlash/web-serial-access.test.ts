@@ -107,12 +107,16 @@ function unitOnPort({ answer = () => "", logAtMs, consoleAtMs = 0, goneAtMs }: U
 const ambyteConsole = (identity: string) => (line: string) =>
   line === "identity" ? identity : line === "" ? consoleReply("") : "";
 
-/** What the page reads from the port, with the time it took, the waits passed at once. */
+/**
+ * What the page reads from the port, with the time it took and what a lost unit had printed, the
+ * waits passed at once.
+ */
 async function read(family: BenchFlashFamily, port: SerialPort) {
   const startedAt = Date.now();
+  const lost: string[] = [];
   const settled = new WebSerialAccess(family)
-    .read(port)
-    .then((reply) => ({ reply, seconds: (Date.now() - startedAt) / 1000 }));
+    .read(port, (printed) => lost.push(printed))
+    .then((reply) => ({ reply, lost, seconds: (Date.now() - startedAt) / 1000 }));
   await vi.advanceTimersByTimeAsync(120_000);
 
   return settled;
@@ -166,6 +170,18 @@ describe("WebSerialAccess", () => {
     expect(await readUnit("ambit", answersInfo)).toMatchObject({ serial: "34:85:18:AB:CD:EF" });
     expect((await readUnit("ambit", greeting(hello)))?.serial).toBeUndefined();
   });
+
+  it.each(["minipar", "ambit"] as const)(
+    "takes a %s whose port went while it was asked for gone, and keeps what it had printed",
+    async (family) => {
+      const { port } = unitOnPort({ logAtMs: 1_000, goneAtMs: 2_000 });
+
+      const { reply, lost } = await read(family, port);
+
+      expect(reply).toBeUndefined();
+      expect(lost).toEqual(["I (312) boot: ESP-IDF"]);
+    },
+  );
 });
 
 describe("WebSerialAccess on an Ambyte", () => {
@@ -244,9 +260,10 @@ describe("WebSerialAccess on an Ambyte", () => {
   it("takes a port that went while it listened for gone, not for a silent unit", async () => {
     const { port } = unitOnPort({ goneAtMs: 5_000 });
 
-    const { reply } = await read("ambyte", port);
+    const { reply, lost } = await read("ambyte", port);
 
     expect(reply).toBeUndefined();
+    expect(lost).toEqual([""]);
   });
 
   it("stops waiting for an answer the moment the unit's cable is pulled", async () => {
@@ -256,5 +273,23 @@ describe("WebSerialAccess on an Ambyte", () => {
 
     expect(seconds).toBeLessThan(6);
     expect(count.opens).toBe(1);
+  });
+
+  it("takes a port that went while the unit was naming itself for gone, and keeps what it had printed", async () => {
+    const { port } = unitOnPort({ answer: ambyteConsole(""), logAtMs: 1_000, goneAtMs: 5_000 });
+
+    const { reply, lost } = await read("ambyte", port);
+
+    expect(reply).toBeUndefined();
+    expect(lost).toEqual([expect.stringContaining("boot: ESP-IDF")]);
+  });
+
+  it("keeps the boot log of a unit whose port went before its console came up", async () => {
+    const { port } = unitOnPort({ logAtMs: 3_000, goneAtMs: 5_000 });
+
+    const { reply, lost } = await read("ambyte", port);
+
+    expect(reply).toBeUndefined();
+    expect(lost).toEqual(["I (312) boot: ESP-IDF"]);
   });
 });

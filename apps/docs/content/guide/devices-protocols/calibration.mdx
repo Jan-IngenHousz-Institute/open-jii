@@ -384,7 +384,8 @@ top of the **Connect** step, is filled in once for the whole tray:
   [Bench tab picks one](/guide/devices-protocols/device-groups#pick-a-release-for-each-family):
   the newest stable release is picked at first, and **No release, skip these
   devices** runs the tray without flashing. A family the bench does not flash,
-  such as a MultispeQ, shows why, and its tray runs with no release picked.
+  such as a MultispeQ, or one this platform publishes no firmware for, shows why,
+  and its tray runs with no release picked.
 
 With a release picked, the **Connect** step offers **Flash** with the release's
 version once the wizard knows which device the unit is. The bench's other
@@ -394,16 +395,20 @@ tab, and opens the port again for the run, on the port the unit came back on. A
 unit that already reports the release is not flashed again, and its row says it
 was already on that release. A unit that reports a newer release than the one
 picked is not flashed either: its row says why, and it is measured on its own
-firmware, where the calibration's own firmware range still decides. An Ambyte
-takes an older release you picked yourself, if the release keeps its
-measurements readable, and the step says so before you flash. Select
+firmware, where the calibration's own firmware range still decides. Select
 **Continue** to measure the unit. A flash that fails shows the step it stopped
 at and why, says so when nothing had been written yet, and shows anything the
 unit printed, labelled as coming from the device. That unit is not measured:
 **Next unit** takes the next one. If a unit does not come back on its port after
 the flash, connect it again. A unit you named under **Which device is this?**
 before its flash stays that device after it, also when its new firmware reports
-a serial.
+a serial. If that device is registered under a typed serial, such as the label on
+its case, the step says that the unit could not be checked and is flashed as the
+device you chose. The flash still stops before it writes if the chip's MAC is
+registered as another device you can see. The unit's row then gives the address
+that device is registered under, and a search for it under **Devices** finds the
+device. If a flash you started before still runs on the port you pick, the step
+says so and leaves the unit alone.
 
 **Flash** and **Continue** wait while the releases load. If they cannot be read,
 the unit is measured without a flash, and its row says why. If the unit's device

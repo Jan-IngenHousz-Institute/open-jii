@@ -11,6 +11,10 @@ import type {
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type { GroupFlashRows } from "@/hooks/iot/useGroupBenchFlash/useGroupBenchFlash";
 import { iotDeviceQuery } from "@/hooks/iot/useIotDevice/iot-device-query";
+import {
+  hasNoReleaseRepository,
+  iotFirmwareReleasesQuery,
+} from "@/hooks/iot/useIotFirmwareReleases/iot-firmware-releases-query";
 import type { BenchUnit } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import { orpc } from "@/lib/orpc";
 import { resolveDeviceLabel } from "@/util/device-presentation";
@@ -76,7 +80,7 @@ export function useGroupBenchMembers({
   const devices = useQueries({
     queries: listed.map((member) => iotDeviceQuery(orpc, member.deviceId)),
   });
-  const eligibilityById = new Map(
+  const accessById = new Map(
     listed.map((member, index) => [
       member.deviceId,
       eligibilityOf(member.deviceType, devices[index]),
@@ -84,16 +88,22 @@ export function useGroupBenchMembers({
   );
 
   const reached = [
-    ...new Set(listed.map((member) => eligibleFamily(eligibilityById.get(member.deviceId)))),
+    ...new Set(listed.map((member) => eligibleFamily(accessById.get(member.deviceId)))),
   ].filter(isDefined);
   const releaseReads = useQueries({
-    queries: reached.map((family) =>
-      orpc.iot.listIotFirmwareReleases.queryOptions({ input: { family } }),
-    ),
+    queries: reached.map((family) => iotFirmwareReleasesQuery(orpc, family)),
   });
+  const withoutReleases = new Set(
+    reached.filter((_family, index) => hasNoReleaseRepository(releaseReads.at(index)?.error)),
+  );
+  const eligibilityById = new Map(
+    [...accessById].map(([deviceId, access]) => [deviceId, withFirmware(access)]),
+  );
   const isReadingReleases = releaseReads.some((read) => read.isPending);
 
-  const families = reached.map((family, index): GroupBenchFamily => {
+  const families = reached.flatMap((family, index): GroupBenchFamily[] => {
+    if (withoutReleases.has(family)) return [];
+
     const read = releaseReads.at(index);
     const releases = read?.data?.releases.filter(FLASHABLE_RELEASE[family]);
     const isDefault = !picks.has(family);
@@ -101,11 +111,17 @@ export function useGroupBenchMembers({
       ? defaultRelease(family, releases ?? [], null)
       : releases?.find((release) => release.version === picks.get(family));
 
-    return { family, releases, isError: read?.isError ?? false, picked: picked ?? null, isDefault };
+    const isError = read?.isError ?? false;
+    return [{ family, releases, isError, picked: picked ?? null, isDefault }];
   });
   const familyByName = new Map(families.map((entry) => [entry.family, entry]));
 
   const labels = new Map(members.map((member) => [member.deviceId, resolveDeviceLabel(member, t)]));
+
+  function withFirmware(access: FlashEligibility): FlashEligibility {
+    const isWithoutFirmware = access.kind === "eligible" && withoutReleases.has(access.family);
+    return isWithoutFirmware ? { kind: "ineligible", reason: "noFirmware" } : access;
+  }
 
   function memberRelease(family: BenchFlashFamily): MemberRelease {
     const entry = familyByName.get(family);
@@ -132,6 +148,7 @@ export function useGroupBenchMembers({
         serialNumber: member.serialNumber,
         family,
         unitId: unit.id,
+        unitSerial: unit.state.serial,
         source: unit.source,
         release: memberRelease(family),
         ...GroupBenchFlashRun.firmwareOf(unit.state.identity),

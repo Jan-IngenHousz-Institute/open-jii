@@ -14,7 +14,8 @@ import type { ReadyUnit } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { useDeviceActions } from "@/hooks/iot/useDeviceActions/useDeviceActions";
 import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
 import { useLocale } from "@/hooks/useLocale";
-import { describeApiError } from "@/util/apiError";
+import { describeApiError, describeReason } from "@/util/apiError";
+import { resolveDeviceLabel } from "@/util/device-presentation";
 import {
   FLASHABLE_RELEASE,
   bareFirmwareVersion,
@@ -27,9 +28,9 @@ import { Usb, Zap } from "lucide-react";
 import { useState } from "react";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
+import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
 import type { IotDeviceDetail } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
-import type { SerialPort } from "@repo/iot/transport/web";
 import { Button } from "@repo/ui/components/button";
 import { EmptyState } from "@repo/ui/components/empty-state";
 
@@ -40,6 +41,7 @@ import type { AmbyteSettingsValues, AmbyteWriteMode } from "./firmware-ambyte-se
 import { FirmwareFlashRangeWarning } from "./firmware-flash-range-warning";
 import { FirmwareFlashReleasePicker } from "./firmware-flash-release-picker";
 import { FirmwareFlashStatus } from "./firmware-flash-status";
+import { FirmwareFlashUncheckedDialog } from "./firmware-flash-unchecked-dialog";
 
 interface FirmwareFlashPanelProps {
   family: BenchFlashFamily;
@@ -98,6 +100,7 @@ export function FirmwareFlashPanel({
   const [pickedTag, setPickedTag] = useState<string | null>(null);
   const [heldFor, setHeldFor] = useState<SettingsTarget | null>(null);
   const [confirming, setConfirming] = useState<PendingWrite | null>(null);
+  const [isUnitConfirmOpen, setIsUnitConfirmOpen] = useState(false);
 
   // A unit flashed at the bench reports nothing over the network until it is deployed.
   const lastFlash = flashes?.items.find((entry) => entry.outcome === "succeeded");
@@ -117,6 +120,7 @@ export function FirmwareFlashPanel({
   const choice = picked === undefined ? undefined : flashChoice(family, picked.version, running);
 
   const isAmbyte = family === "ambyte";
+  const isUnitCheckable = isComparableSerial(device.serialNumber, family);
   const isBusy =
     state.kind === "choosingPort" || state.kind === "readingUnit" || state.kind === "running";
   const isChecking =
@@ -165,14 +169,27 @@ export function FirmwareFlashPanel({
   async function checkAndFlash(ready: ReadyUnit, release: FirmwareRelease) {
     const checked = await check(ready, release, unfinished);
     if (checked !== undefined) {
-      await flash(ready.port, checked);
+      await flash(ready, checked);
+    }
+  }
+
+  function flashPicked() {
+    if (state.kind === "ready" && picked !== undefined) {
+      void runFlash(() => checkAndFlash(state, picked));
     }
   }
 
   function handleFlash() {
-    if (state.kind === "ready" && picked !== undefined) {
-      void runFlash(() => checkAndFlash(state, picked));
+    if (isUnitCheckable) {
+      flashPicked();
+      return;
     }
+    setIsUnitConfirmOpen(true);
+  }
+
+  function handleConfirmUnit() {
+    setIsUnitConfirmOpen(false);
+    flashPicked();
   }
 
   function handleChooseAgain() {
@@ -191,15 +208,15 @@ export function FirmwareFlashPanel({
   }
 
   async function writeHeld(
-    unitPort: SerialPort,
+    unit: ReadyUnit,
     held: HeldSettingsImage,
     onto: CheckedRelease | KeptRelease,
   ) {
     const settings = { held, record: settingsImage.credentialsRecord(held) };
     const result =
       "keeps" in onto
-        ? await writeSettings(unitPort, onto, settings)
-        : await flash(unitPort, onto, settings);
+        ? await writeSettings(unit, onto, settings)
+        : await flash(unit, onto, settings);
 
     // The bytes are dropped only once the unit took them; any other end keeps them for a retry.
     if (result?.outcome === "succeeded") {
@@ -236,13 +253,13 @@ export function FirmwareFlashPanel({
     }
 
     holdFor(target);
-    await writeHeld(ready.port, held, onto);
+    await writeHeld(ready, held, onto);
   }
 
   async function retryHeld(ready: ReadyUnit, held: HeldSettingsImage, target: SettingsTarget) {
     const onto = await checkTarget(ready, target);
     if (onto !== undefined) {
-      await writeHeld(ready.port, held, onto);
+      await writeHeld(ready, held, onto);
     }
   }
 
@@ -403,11 +420,22 @@ export function FirmwareFlashPanel({
     );
   }
 
+  /** Credentials go only to a unit the platform can check, so such an Ambyte takes a release alone. */
+  function renderNoCredentials() {
+    const values = { deviceSerial: device.serialNumber };
+    return (
+      <p className="text-status-stale-foreground text-sm">
+        {describeReason("UNIT_NOT_COMPARABLE", values, t, locale)}
+      </p>
+    );
+  }
+
   function renderChoice(ready: ReadyUnit) {
     return (
       <fieldset disabled={isChecking} className="space-y-4">
         <p className="text-sm">{unitVersionText(ready)}</p>
-        {isAmbyte ? renderAmbyteChoice(ready) : renderReleaseChoice()}
+        {!isUnitCheckable && isAmbyte && renderNoCredentials()}
+        {isUnitCheckable && isAmbyte ? renderAmbyteChoice(ready) : renderReleaseChoice()}
       </fieldset>
     );
   }
@@ -482,6 +510,16 @@ export function FirmwareFlashPanel({
         pending={settingsImage.isIssuing}
         onConfirm={handleConfirmRotate}
       />
+      {picked !== undefined && (
+        <FirmwareFlashUncheckedDialog
+          open={isUnitConfirmOpen}
+          onOpenChange={setIsUnitConfirmOpen}
+          deviceName={resolveDeviceLabel(device, t)}
+          serial={device.serialNumber}
+          version={picked.version}
+          onConfirm={handleConfirmUnit}
+        />
+      )}
     </PanelCard>
   );
 }

@@ -40,6 +40,10 @@
     },
     "deviceIdentity": {
       "unknown": "Unknown device",
+      "otherFamily": {
+        "title": "Another kind of device answered",
+        "description": "You chose {{chosen}}, but the device identifies as {{identified}}. It is used as {{identified}}."
+      },
       "role": {
         "measurementDevice": "Measurement device",
         "gateway": "Gateway"
@@ -564,6 +568,13 @@
           "unitRuns": "The unit says it runs {{version}}.",
           "otherUnitNext": "Nothing is written to it. Plug this device's unit in, or choose the port it is on.",
           "portFlashing": "A flash is still running on this port, so the unit was left alone. Choose the port again once the flash has ended.",
+          "unchecked": {
+            "title": "Flash {{version}} onto {{name}}?",
+            "serial": "Registered as {{serial}}",
+            "body": "This serial is not an address, so the platform cannot check that the unit on the port is this device. Check the unit itself before you flash it.",
+            "cancel": "Cancel",
+            "action": "Flash this unit"
+          },
           "unitSilent": "The unit did not say which firmware it runs, so releases are judged against {{version}}, the newest version the platform knows for it.",
           "unitBlank": "The unit did not say which firmware it runs and the platform knows none, so it is treated as blank and any release can be flashed.",
           "noSerial": "Flashing needs a desktop browser that can reach a serial port, such as Chrome or Edge.",
@@ -1894,6 +1905,7 @@
           "retryOrganizations": "Load again",
           "flashTitle": "Flash before calibrating",
           "flashHint": "Each unit is flashed with this release in its turn, before it is calibrated. A unit already on it is not flashed again.",
+          "noAmbytes": "A sitting prepares no Ambytes; a group's Bench tab does.",
           "groupLabel": "Group for this tray",
           "groupNone": "No group",
           "groupHint": "Each unit joins this group in its turn. New units are registered in the group's organization.",
@@ -1915,6 +1927,7 @@
         "flash": {
           "title": "Flash",
           "start": "Flash {{version}}",
+          "unchecked": "The unit on the port could not be checked: {{name}} is registered as {{serial}}, which is not an address. It is flashed as {{name}} because you chose that device.",
           "failedHint": "This unit was not flashed, so it is not calibrated in this sitting. Take the next unit."
         },
         "boot": {

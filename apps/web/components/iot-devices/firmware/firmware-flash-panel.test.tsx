@@ -52,7 +52,7 @@ const check =
 const flash =
   vi.fn<
     (
-      port: SerialPort,
+      unit: Pick<ReadyUnit, "port" | "serial">,
       release: CheckedRelease,
       settings?: SettingsWrite,
     ) => Promise<BenchFlashResult | undefined>
@@ -60,7 +60,7 @@ const flash =
 const writeSettings =
   vi.fn<
     (
-      port: SerialPort,
+      unit: Pick<ReadyUnit, "port" | "serial">,
       kept: KeptRelease,
       settings: SettingsWrite,
     ) => Promise<BenchFlashResult | undefined>
@@ -93,7 +93,7 @@ function withState(state: BenchFlashState) {
 
 function withUnitReporting(reported: string | null, unit: Partial<ReadyUnit> = {}) {
   const storage: UnitStorage = { kind: "declared", formats: null };
-  withState({ kind: "ready", port: PORT, reported, storage, ...unit });
+  withState({ kind: "ready", port: PORT, serial: SERIAL, reported, storage, ...unit });
 }
 
 /** What the check hands back for any release: the panel passes it on without looking inside. */
@@ -199,7 +199,7 @@ describe("FirmwareFlashPanel", () => {
 
   it("asks the unit on a port it was handed at once, with no port to choose meanwhile", () => {
     withState({ kind: "readingUnit" });
-    const handed = { port: PORT, grantedBefore: [PORT] };
+    const handed = { port: PORT, mac: SERIAL, grantedBefore: [PORT] };
 
     render(
       <FirmwareFlashPanel
@@ -267,7 +267,69 @@ describe("FirmwareFlashPanel", () => {
       expect.objectContaining({ version: "v1.4.0" }),
       null,
     );
-    expect(flash).toHaveBeenCalledWith(PORT, checked);
+    expect(flash).toHaveBeenCalledWith(
+      expect.objectContaining({ port: PORT, serial: SERIAL }),
+      checked,
+    );
+  });
+
+  describe("on a device registered under a typed serial", () => {
+    const LABELLED = { ...DEVICE, name: "Ambit 7", serialNumber: "AMB-07" };
+
+    async function askToFlash() {
+      withUnitReporting("1.3.0");
+      render(
+        <FirmwareFlashPanel
+          family="ambit"
+          device={LABELLED}
+          releases={RELEASES}
+          reportedVersion={null}
+        />,
+      );
+      await userEvent.setup().click(screen.getByRole("button", { name: /flash\.update:v1\.4\.0/ }));
+      return screen.findByRole("alertdialog", {
+        name: "iot.devices.firmware.flash.unchecked.title:v1.4.0:Ambit 7",
+      });
+    }
+
+    it("flashes once a person confirms the unit, which the platform cannot check", async () => {
+      const dialog = await askToFlash();
+
+      expect(
+        within(dialog).getByText("iot.devices.firmware.flash.unchecked.serial:AMB-07"),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText("iot.devices.firmware.flash.unchecked.body"),
+      ).toBeInTheDocument();
+      expect(check).not.toHaveBeenCalled();
+
+      await userEvent.setup().click(
+        within(dialog).getByRole("button", {
+          name: "iot.devices.firmware.flash.unchecked.action",
+        }),
+      );
+
+      await waitFor(() =>
+        expect(flash).toHaveBeenCalledWith(
+          expect.objectContaining({ port: PORT, serial: SERIAL }),
+          checked,
+        ),
+      );
+    });
+
+    it("writes nothing when the person backs out", async () => {
+      const dialog = await askToFlash();
+
+      await userEvent.setup().click(
+        within(dialog).getByRole("button", {
+          name: "iot.devices.firmware.flash.unchecked.cancel",
+        }),
+      );
+
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(check).not.toHaveBeenCalled();
+      expect(flash).not.toHaveBeenCalled();
+    });
   });
 
   it("offers only releases with a version tag and the Ambit's images", async () => {
@@ -698,7 +760,7 @@ function renderAmbyte(device?: IotDeviceDetail) {
 
 /** Runs the held image's credentials row as a bench session would, ending as `result`. */
 function sessionEnding(result: BenchFlashResult) {
-  return async (_port: SerialPort, _release: unknown, settings?: SettingsWrite) => {
+  return async (_unit: unknown, _release: unknown, settings?: SettingsWrite) => {
     await settings?.record.start();
     await settings?.record.finish(result);
     return result;
@@ -736,6 +798,31 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     expect(screen.getByLabelText("iot.devices.firmware.flash.ambyte.timezone")).toHaveValue(
       Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
+  });
+
+  it("offers a release and no settings for a device registered under a typed serial, saying why", async () => {
+    const { issue } = serveSettingsImage();
+    withUnitReporting("2.2.0");
+    renderAmbyte(createIotDeviceDetail({ serialNumber: "AMB-07" }));
+    const user = userEvent.setup();
+
+    expect(screen.getByText("errors.reason.UNIT_NOT_COMPARABLE:AMB-07")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("combobox", { name: "iot.devices.firmware.flash.ambyte.experiment" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: FLASH_BUTTON }));
+    await user.click(
+      await screen.findByRole("button", { name: "iot.devices.firmware.flash.unchecked.action" }),
+    );
+
+    await waitFor(() =>
+      expect(flash).toHaveBeenCalledWith(
+        expect.objectContaining({ port: PORT, serial: SERIAL }),
+        checked,
+      ),
+    );
+    expect(issue.called).toBe(false);
   });
 
   it("offers only another port while another unit is on this one, and issues nothing", async () => {

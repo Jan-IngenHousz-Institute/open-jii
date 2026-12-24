@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 
 import type { DeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import { DEVICE_PROFILES } from "@repo/api/domains/iot/device-profile";
+import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
 import type { IotSettingsImage, IssueIotSettingsImageBody } from "@repo/api/domains/iot/iot.schema";
 import { isReasonCode } from "@repo/api/shared/errors";
 
@@ -206,6 +207,18 @@ export class IssueIotSettingsImageUseCase {
           "A retired device cannot be issued a certificate. Reinstate it first.",
           "DEVICE_RETIRED",
           {},
+        ),
+      );
+    }
+
+    // The bench writes credentials only to a unit whose chip it can hold against the serial.
+    const isUnitCheckable = isComparableSerial(device.serialNumber, "ambyte");
+    if (!isUnitCheckable) {
+      return failure(
+        AppError.reason(
+          `The device is registered as ${device.serialNumber}, which is not an address its unit can be checked against`,
+          "UNIT_NOT_COMPARABLE",
+          { deviceSerial: device.serialNumber },
         ),
       );
     }

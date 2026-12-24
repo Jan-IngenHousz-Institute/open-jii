@@ -7,7 +7,6 @@ import type {
 import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
 import { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
-import { otherSerialOf } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import type { UnitStorage } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { BenchSource } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import { flashChoice, isSameFirmwareVersion } from "@/util/firmware-family";
@@ -15,6 +14,7 @@ import type { BenchFlashFamily } from "@/util/firmware-family";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
+import { identifyUnit } from "@repo/api/domains/iot/iot.schema";
 import type { ReasonCode } from "@repo/api/shared/errors";
 import type { DeviceIdentity } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
@@ -66,6 +66,8 @@ export interface GroupFlashMember {
   serialNumber: string;
   family: BenchFlashFamily;
   unitId: string;
+  /** The address the unit gave before the run, on its port or in its bootloader. */
+  unitSerial: string | undefined;
   source: BenchSource;
   release: MemberRelease;
   /** The whole version the unit printed when it connected. */
@@ -148,6 +150,8 @@ export interface GroupBenchFlashRunParts {
   members: GroupFlashMember[];
   flasher: MemberFlasher;
   bench: BenchHandOver;
+  /** The release files earlier runs already read; without them this run reads its own. */
+  files?: FirmwareFiles;
   onRow: (deviceId: string, row: GroupFlashRow) => void;
 }
 
@@ -182,11 +186,12 @@ export type CredentialsTurn =
 export class GroupBenchFlashRun {
   private isStopping = false;
   private held: SettingsWrite | null = null;
-  private readonly files = new FirmwareFiles();
+  private readonly files: FirmwareFiles;
   private readonly parts: GroupBenchFlashRunParts;
   private readonly ended = new Set<string>();
 
   constructor(parts: GroupBenchFlashRunParts) {
+    this.files = parts.files ?? new FirmwareFiles();
     this.parts = { ...parts, onRow: (deviceId, row) => this.writeRow(parts, deviceId, row) };
   }
 
@@ -390,22 +395,27 @@ export class GroupBenchFlashRun {
     }
   }
 
-  /** Why the member's unit is not on its port any more, asked straight before its image is issued. */
+  /** Why no image may be issued for the unit on the member's port, asked straight before it is. */
   private async unitRefusal(
     member: GroupFlashMember,
     units: BenchUnitReader,
   ): Promise<GroupFlashEndRow | undefined> {
-    const serial = await units.readSerial(member.unitId);
-    const reportedSerial = otherSerialOf({ serial }, member);
-    if (reportedSerial !== undefined) {
-      const values = { deviceSerial: member.serialNumber, reportedSerial };
+    const { serialNumber: deviceSerial, family, unitId } = member;
+    const unit = identifyUnit(await units.readSerial(unitId), deviceSerial, family);
+
+    if (unit.kind === "mismatch") {
+      const values = { deviceSerial, reportedSerial: unit.reported };
       return { kind: "failed", reason: { code: "UNIT_MISMATCH", values }, step: "check_unit" };
     }
-    if (serial !== undefined) {
+    if (unit.kind === "uncomparable") {
+      const reason: GroupFlashReason = { code: "UNIT_NOT_COMPARABLE", values: { deviceSerial } };
+      return { kind: "failed", reason, step: "check_unit" };
+    }
+    if (unit.kind !== "unnamed") {
       return undefined;
     }
 
-    return this.parts.bench.isConnected(member.unitId)
+    return this.parts.bench.isConnected(unitId)
       ? { kind: "failed", reason: { code: "UNIT_SILENT", values: {} }, step: "check_unit" }
       : { kind: "skipped", reason: { code: "UNIT_NOT_CONNECTED", values: {} } };
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { PortFlashingError } from "@/hooks/iot/useBenchFlash/running-flashes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type {
@@ -9,6 +10,7 @@ import type {
 } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type { RigDeclarationRef } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type { RecordedBenchInstrumentList } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { useTranslation } from "@repo/i18n";
 import type {
   BenchInstrument,
   CaptureProcedure,
@@ -307,6 +309,7 @@ export function useCalibrationRig(
   /** rest(), then close every port and forget them. */
   shutdownAll(): Promise<RestFailure[]>;
 } {
+  const { t } = useTranslation("iot");
   const shutdownOnUnmountRef = useRef(true);
   shutdownOnUnmountRef.current = options?.shutdownOnUnmount ?? true;
   // Read at connect time, so a declaration saved a moment ago is already a candidate.
@@ -688,10 +691,14 @@ export function useCalibrationRig(
         await holdUnrecognised(role, generation, transport, status);
       } catch (error) {
         await releasePort(transport);
-        report({ kind: "failed", message: messageOf(error) });
+        const message =
+          error instanceof PortFlashingError
+            ? t("iot.devices.firmware.flash.portFlashing")
+            : messageOf(error);
+        report({ kind: "failed", message });
       }
     },
-    [bindFound, declaredRoles, holdUnrecognised, reporterFor],
+    [bindFound, declaredRoles, holdUnrecognised, reporterFor, t],
   );
 
   const askRole = useCallback(async (role: string, question: IdentityQuestion) => {

@@ -1,3 +1,4 @@
+import { SerialUnitRestart } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import type { BenchIdentity } from "@/hooks/iot/useBenchIdentification/bench-identification";
 import {
   REFERENCE_MAC,
@@ -13,6 +14,7 @@ import type {
   UnitReturn,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { useIotConnections } from "@/hooks/iot/useIotConnections/useIotConnections";
+import { releasesNotFound } from "@/test/bench-release";
 import {
   createBenchInstrumentDeclaration,
   createCalibrationDefinition,
@@ -124,7 +126,7 @@ vi.mock("@/hooks/iot/useGroupBenchFlash/bench-member-flasher", () => ({
 }));
 
 const boots = vi.hoisted(() => {
-  const state: { identity?: BenchIdentity; ports: unknown[] } = { ports: [] };
+  const state: { identity?: BenchIdentity; ports: unknown[]; held?: Promise<void> } = { ports: [] };
   return state;
 });
 
@@ -140,9 +142,10 @@ vi.mock("@/hooks/iot/useBenchIdentification/bench-identification", () => ({
     constructor(bootloader: { port: unknown }) {
       boots.ports.push(bootloader.port);
     }
-    run() {
+    async run() {
       if (boots.identity === undefined) throw new Error("no bootloader script");
-      return Promise.resolve(boots.identity);
+      await boots.held;
+      return boots.identity;
     }
   },
 }));
@@ -6309,72 +6312,37 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           expect(screen.queryByRole("button", { name: /sitting\.flash\.start/ })).toBeNull();
         });
 
-        it("takes an Ambyte back only to a release the operator picked, and says so before the flash", async () => {
-          switchedOn.families = ["ambyte"];
-          const AMBYTE = createIotDevice({ deviceType: "ambyte", serialNumber: "94A9901C2B3D" });
+        it("offers no release to a tray of Ambytes, and says where they are prepared", async () => {
+          switchedOn.families = ["ambit", "ambyte", "minipar"];
           server.mount(contract.iot.listCalibrationDefinitions, {
             body: [createCalibrationDefinitionSummary({ id: DEFINITION_ID, family: "ambyte" })],
           });
           mountProcedure(createCalibrationDefinition({ id: DEFINITION_ID, family: "ambyte" }));
-          server.mount(contract.iot.listIotDevices, { body: [AMBYTE] });
-          server.mount(contract.iot.lookupIotDevice, { body: { device: AMBYTE } });
-          server.mount(contract.iot.listIotFirmwareReleases, {
-            body: {
-              releases: [
-                createFirmwareRelease({
-                  version: "v1.4.0",
-                  assets: [
-                    {
-                      name: "ambyte-iot-v1.4.0.zip",
-                      sizeBytes: 1024,
-                      downloadUrl: "https://example.org/ambyte-iot-v1.4.0.zip",
-                    },
-                  ],
-                }),
-              ],
-            },
+          const releases = server.mount(contract.iot.listIotFirmwareReleases, {
+            body: { releases: [RELEASE] },
           });
           mountConnections({
             connections: [
               {
                 id: "conn-1",
-                label: "Ambyte",
-                family: "ambyte",
-                identity: {
-                  family: "ambyte",
-                  deviceId: AMBYTE.serialNumber,
-                  firmwareVersion: "1.5.0",
-                  storage: null,
-                  raw: {},
-                },
+                label: "Device",
+                family: "generic",
+                identity: { family: "generic", raw: {} },
                 driver: new GenericDeviceDriver(),
                 port: fakePort(),
               },
             ],
           });
-          flashes.script = () =>
-            Promise.resolve({
-              end: { kind: "succeeded", version: "1.4.0" },
-              unitReturn: Promise.resolve<UnitReturn>({ kind: "source" }),
-            });
           render(<CalibrationWizard family="ambyte" onClose={vi.fn()} />);
           await openConnect();
 
-          const flash = await screen.findByRole("button", {
-            name: "iot.calibration.sitting.flash.start:v1.4.0",
-          });
-          expect(screen.queryByText(/goesBack/)).toBeNull();
-
-          await userEvent.click(screen.getByRole("combobox", { name: /releaseLabel/ }));
-          await userEvent.click(screen.getByRole("option", { name: "v1.4.0" }));
+          expect(screen.getByText("iot.calibration.sitting.prepare.noAmbytes")).toBeInTheDocument();
+          expect(screen.queryByRole("combobox", { name: /releaseLabel/ })).toBeNull();
+          expect(screen.queryByRole("button", { name: /sitting\.flash\.start/ })).toBeNull();
           expect(
-            screen.getByText("iot.groups.bench.flash.goesBack:1.5.0:v1.4.0"),
-          ).toBeInTheDocument();
-          await userEvent.click(flash);
-
-          await waitFor(() => {
-            expect(flashes.calls.map((call) => call.release)).toEqual(["v1.4.0"]);
-          });
+            screen.queryByRole("button", { name: "iot.calibration.sitting.boot.read" }),
+          ).toBeNull();
+          expect(releases.called).toBe(false);
         });
       });
 
@@ -6743,7 +6711,10 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         });
 
         it("measures each unit unflashed when the releases cannot be read, saying why", async () => {
-          server.mount(contract.iot.listIotFirmwareReleases, { status: 500, body: {} });
+          server.mount(
+            contract.iot.listIotFirmwareReleases,
+            releasesNotFound("GITHUB_RELEASES_FAILED"),
+          );
           plugMiniPar("a4cf12aa93b0", "1.3.0");
           renderSitting();
           await openConnect();
@@ -6759,6 +6730,25 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
             screen.getByText("iot.calibration.sitting.step.flashed.skipped"),
           ).toBeInTheDocument();
           expect(screen.getByText("errors.reason.RELEASES_NOT_READ:MiniPAR")).toBeInTheDocument();
+          expect(flashes.calls).toEqual([]);
+        });
+
+        it("holds nothing and notes nothing for a family whose releases the server cannot serve", async () => {
+          server.mount(contract.iot.listIotFirmwareReleases, releasesNotFound("NOT_FOUND"));
+          plugMiniPar("a4cf12aa93b0", "1.3.0");
+          renderSitting();
+
+          await openConnect();
+          expect(
+            await screen.findByText(/iot\.groups\.bench\.flash\.ineligible\.noFirmware/),
+          ).toBeInTheDocument();
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.cta.next" }),
+          );
+          await answerThreePoints();
+
+          expect(await screen.findByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
+          expect(screen.queryByText("iot.calibration.sitting.step.flashed.skipped")).toBeNull();
           expect(flashes.calls).toEqual([]);
         });
 
@@ -6838,11 +6828,14 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       describe("a unit that answers nothing", () => {
         beforeEach(() => {
           switchedOn.families = ["ambit", "minipar"];
+          // The unit keeps its port through the read.
+          vi.spyOn(SerialUnitRestart.prototype, "awaitPort").mockResolvedValue(undefined);
         });
 
         afterEach(() => {
           boots.identity = undefined;
           boots.ports = [];
+          boots.held = undefined;
         });
 
         /** What a unit with no firmware leaves: a connection no family's probe recognised. */
@@ -6969,7 +6962,10 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         });
 
         it("reads a second silent unit again, rather than by the first one's MAC", async () => {
-          Object.defineProperty(navigator, "serial", { value: {}, configurable: true });
+          Object.defineProperty(navigator, "serial", {
+            value: { getPorts: () => Promise.resolve([]) },
+            configurable: true,
+          });
           const connections = plugSilentUnit();
           const first = connections.connections[0]?.port;
           const second = fakePort();
@@ -7006,6 +7002,47 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           await waitFor(() => {
             expect(lookup.calls.at(-1)?.query).toMatchObject({ serialNumber: "11:22:33:44:55:66" });
           });
+          Reflect.deleteProperty(navigator, "serial");
+        });
+
+        it("drops a read that ends after another unit was connected", async () => {
+          Object.defineProperty(navigator, "serial", {
+            value: { getPorts: () => Promise.resolve([]) },
+            configurable: true,
+          });
+          const connections = plugSilentUnit();
+          vi.mocked(connections.disconnectAll).mockImplementation(() => {
+            mountConnections({
+              connect: vi.fn(() => {
+                plugSilentUnit("conn-2");
+                return Promise.resolve();
+              }),
+            });
+            return Promise.resolve();
+          });
+          server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+          const held = Promise.withResolvers<void>();
+          boots.held = held.promise;
+          boots.identity = { outcome: "identified", mac: "FF:EE:DD:CC:BB:AA" };
+          renderSitting();
+          await openConnect();
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.sitting.boot.read" }),
+          );
+          await screen.findByText("iot.calibration.sitting.boot.reading");
+
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.connect.action" }),
+          );
+          await act(async () => {
+            held.resolve();
+            await held.promise;
+          });
+
+          expect(
+            await screen.findByRole("button", { name: "iot.calibration.sitting.boot.read" }),
+          ).toBeInTheDocument();
+          expect(screen.queryByText(/iot\.calibration\.sitting\.boot\.identified/)).toBeNull();
           Reflect.deleteProperty(navigator, "serial");
         });
 

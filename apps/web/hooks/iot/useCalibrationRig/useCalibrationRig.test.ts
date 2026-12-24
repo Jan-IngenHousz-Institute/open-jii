@@ -1,6 +1,7 @@
+import { RunningFlashes } from "@/hooks/iot/useBenchFlash/running-flashes";
 import { createBenchInstrumentDeclaration } from "@/test/factories";
 import { renderHook, act, assertExists } from "@/test/test-utils";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, onTestFinished, vi, beforeEach } from "vitest";
 
 import type { BenchInstrumentBaudRate } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type {
@@ -38,7 +39,8 @@ const mockOpenSerialPort =
 vi.mock("@repo/iot/transport/web", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   WebSerialAdapter: {
-    requestAndConnect: (settings: SerialPortSettings) => mockOpenSerialPort(settings),
+    requestPort: vi.fn(),
+    connect: (_port: unknown, settings: SerialPortSettings) => mockOpenSerialPort(settings),
   },
 }));
 
@@ -192,6 +194,21 @@ describe("useCalibrationRig", () => {
       message: "No port was selected",
     });
     expect(result.current.isConnecting).toBe(false);
+  });
+
+  it("says in the operator's language that a flash still runs on the port, and what to do", async () => {
+    const holder = { uses: () => true };
+    RunningFlashes.add(holder);
+    onTestFinished(() => RunningFlashes.remove(holder));
+
+    const { result } = renderHook(() => useCalibrationRig(PROCEDURE, undefined));
+    await act(() => result.current.connectRole("lamp"));
+
+    expect(statusOf(result.current, "lamp")).toEqual({
+      kind: "failed",
+      message: "iot.devices.firmware.flash.portFlashing",
+    });
+    expect(mockOpenSerialPort).not.toHaveBeenCalled();
   });
 
   it("returns a connected supply to rest without closing its port", async () => {

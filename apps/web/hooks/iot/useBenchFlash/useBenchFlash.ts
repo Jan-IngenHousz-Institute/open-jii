@@ -37,12 +37,14 @@ import type { UnitReply, UnitStorage } from "./web-serial-access";
 
 /**
  * The unit on the chosen port, asked which firmware it runs; `reported` is null when it named none.
+ * `serial` is the address it gave, on the port or in its bootloader before.
  * `check` is the picked release being checked for it, the unit being asked once more whether it is
  * still there, or why either was refused.
  */
 export interface ReadyUnit {
   kind: "ready";
   port: SerialPort;
+  serial: string | undefined;
   reported: string | null;
   storage: UnitStorage;
   check?:
@@ -50,6 +52,9 @@ export interface ReadyUnit {
     | { kind: "confirming" }
     | { kind: "refused"; failure: BenchFlashFailure };
 }
+
+/** The unit a flash was offered for: its port, and the address it gave before. */
+type OfferedUnit = Pick<ReadyUnit, "port" | "serial">;
 
 export type BenchFlashState =
   | { kind: "idle" }
@@ -86,6 +91,7 @@ function unitState(
   target: FlashTarget,
   port: SerialPort,
   reply: UnitReply | undefined,
+  serial = reply?.serial,
 ): BenchFlashState {
   const reportedSerial = reply && otherSerialOf(reply, target);
   if (reportedSerial !== undefined) {
@@ -98,6 +104,7 @@ function unitState(
   return {
     kind: "ready",
     port,
+    serial,
     reported: reply?.version ?? null,
     storage: reply?.storage ?? { kind: "unknown" },
   };
@@ -311,7 +318,7 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     }
 
     readHandedRef.current = handed;
-    const { port, grantedBefore } = handed;
+    const { port, mac, grantedBefore } = handed;
     const restart = new SerialUnitRestart(port, grantedBefore, setReadingRoute, serialAccess);
     waitingRef.current = restart;
 
@@ -324,14 +331,14 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
 
       waitingRef.current = null;
       setState(
-        answer === undefined ? { kind: "idle" } : unitState(target, answer.port, answer.reply),
+        answer === undefined ? { kind: "idle" } : unitState(target, answer.port, answer.reply, mac),
       );
     });
   }, [handed, serialAccess, setReadingRoute, target]);
 
   const runSession = useCallback(
     async (
-      port: SerialPort,
+      { port, serial }: OfferedUnit,
       release: CheckedRelease | KeptRelease,
       settings?: SettingsWrite,
     ): Promise<BenchFlashResult | undefined> => {
@@ -344,6 +351,7 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
       const session = await BenchFlashSession.open({
         target,
         port,
+        unitSerial: serial,
         release,
         settings,
         access: serialAccess,
@@ -367,11 +375,11 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
   /** Checks a release for the ready unit. A refused one leaves the unit ready, with the reason. */
   const check = useCallback(
     async (
-      { port, reported, storage }: ReadyUnit,
+      { port, serial, reported, storage }: ReadyUnit,
       release: FirmwareRelease,
       unfinished: FlashWritten | null,
     ): Promise<CheckedRelease | undefined> => {
-      const ready: ReadyUnit = { kind: "ready", port, reported, storage };
+      const ready: ReadyUnit = { kind: "ready", port, serial, reported, storage };
       setState({ ...ready, check: { kind: "checking" } });
 
       const checked = await checkRelease(target, release, storage, { unfinished });
@@ -392,8 +400,8 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
    * with the reason shown, when another unit is on the port or one that answered no longer does.
    */
   const confirmUnit = useCallback(
-    async ({ port, reported, storage }: ReadyUnit): Promise<boolean> => {
-      const ready: ReadyUnit = { kind: "ready", port, reported, storage };
+    async ({ port, serial, reported, storage }: ReadyUnit): Promise<boolean> => {
+      const ready: ReadyUnit = { kind: "ready", port, serial, reported, storage };
       setState({ ...ready, check: { kind: "confirming" } });
 
       const reply = await serialAccess.read(port);
@@ -417,15 +425,15 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
 
   /** Writes a checked release, with the settings image in the same session when one is held. */
   const flash = useCallback(
-    (port: SerialPort, release: CheckedRelease, settings?: SettingsWrite) =>
-      runSession(port, release, settings),
+    (unit: OfferedUnit, release: CheckedRelease, settings?: SettingsWrite) =>
+      runSession(unit, release, settings),
     [runSession],
   );
 
   /** Writes the settings image alone; the unit must come back on the release it runs. */
   const writeSettings = useCallback(
-    (port: SerialPort, kept: KeptRelease, settings: SettingsWrite) =>
-      runSession(port, kept, settings),
+    (unit: OfferedUnit, kept: KeptRelease, settings: SettingsWrite) =>
+      runSession(unit, kept, settings),
     [runSession],
   );
 
