@@ -1161,7 +1161,7 @@
       "FLASH_ALREADY_FINISHED": "Deze flash heeft al een resultaat en kan niet nog eens worden afgerond.",
       "RELEASE_DOWNLOAD_FAILED": "{{file}} kon niet uit de release worden gedownload, dus er is niets geschreven.",
       "IMAGE_DIGEST_MISMATCH": "{{file}} komt niet overeen met de SHA-256 in het manifest van de release, dus er is niets geschreven.",
-      "RELEASE_LAYOUT_REFUSED": "De release zou buiten de gebieden schrijven die de flash van deze familie mag beschrijven, dus er is niets geschreven.",
+      "RELEASE_LAYOUT_REFUSED": "De flash van deze familie kan de lijst met images van deze release niet schrijven: een image ontbreekt, is leeg, staat er twee keer in of valt buiten de gebieden die de flash mag beschrijven. Er is niets geschreven.",
       "RELEASE_IMAGE_DAMAGED": "Het firmwarebestand van release {{version}} is niet het bestand dat is ondertekend, dus er is niets geschreven. Flash opnieuw om het nog eens te downloaden en meld het bij het firmwareteam als het blijft gebeuren.",
       "RELEASE_NOT_SIGNED": "Niemand heeft release {{version}} ondertekend, dus het is niet na te gaan wie hem heeft gebouwd en er is niets geschreven. Kies een ondertekende release of vraag het firmwareteam om deze ondertekend te publiceren.",
       "RELEASE_SIGNATURE_INVALID": "De handtekening op release {{version}} klopt niet, dus er is niets geschreven. Flash opnieuw om de release nog eens te downloaden en meld het bij het firmwareteam als het blijft gebeuren.",

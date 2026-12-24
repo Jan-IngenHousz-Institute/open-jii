@@ -210,6 +210,15 @@ describe.each([
     });
   });
 
+  it("refuses a list of images that leaves one out, and one that names an image twice", async () => {
+    const { "boot_app0.bin": _left, ...lacking } = images;
+    const twice = { ...images, "bootloader-again.bin": images["bootloader.bin"] };
+    const refusal = { step: "download", code: "RELEASE_LAYOUT_REFUSED", values: {} };
+
+    expect(refusalOf(await check(lacking, lacking))).toEqual(refusal);
+    expect(refusalOf(await check(twice, twice))).toEqual(refusal);
+  });
+
   it("refuses a release that would write the settings partition", async () => {
     const nvs = { ...images, "nvs.bin": { offset: "0x9000", data: new Uint8Array(16) } };
     const table = {

@@ -175,19 +175,20 @@ this page that checks it. The unit itself runs whatever another tool writes.
 
 When a release is refused, the panel names the reason:
 
-| The panel says that the release             | What it means                                                                       | What to do                                                                                         |
-| ------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| does not match the SHA-256                  | An image is not the file the manifest lists.                                        | Flash again to download it once more.                                                              |
-| is not the one that was signed              | The Ambyte's firmware image changed after it was signed, or was damaged on the way. | Flash again. If it keeps happening, tell the firmware team.                                        |
-| was signed by nobody                        | The image carries no signature, so nobody can tell who built it.                    | Pick a signed release, or ask the firmware team to publish this one signed.                        |
-| has a signature that does not hold          | A signature is there, but it does not belong to this image.                         | Flash again. If it keeps happening, tell the firmware team.                                        |
-| is signed with a key openJII does not trust | The signature is sound, but it was made with a key openJII does not know.           | Pick another release, and ask the firmware team who signed this one.                               |
-| is built for another chip                   | The image would not start on this family's hardware.                                | Pick another release and tell the firmware team.                                                   |
-| calls itself another version                | The image and the release it was published under disagree.                          | Pick another release and tell the firmware team.                                                   |
-| does not say how it stores measurements     | The release is from before images declared their storage format.                    | Pick a newer release.                                                                              |
-| stores measurements in another format       | The release, or the firmware it falls back to, could not read what is on the unit.  | Pick another release, or ask the firmware team how to move the unit to this one.                   |
-| was not written, as the unit did not answer | Nobody can tell how the unit stores its measurements.                               | Wait until the Ambyte has started, which can take more than 90 seconds, and choose the port again. |
-| was not written, as the last flash failed   | The unit does not answer since a write of another release failed part way.          | Pick the release the panel names and flash it again.                                               |
+| The panel says that the release             | What it means                                                                        | What to do                                                                                         |
+| ------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| does not match the SHA-256                  | An image is not the file the manifest lists.                                         | Flash again to download it once more.                                                              |
+| has images this family's flash cannot write | An image is missing, empty, listed twice or outside the regions the flash may write. | Pick another release and tell the firmware team.                                                   |
+| is not the one that was signed              | The Ambyte's firmware image changed after it was signed, or was damaged on the way.  | Flash again. If it keeps happening, tell the firmware team.                                        |
+| was signed by nobody                        | The image carries no signature, so nobody can tell who built it.                     | Pick a signed release, or ask the firmware team to publish this one signed.                        |
+| has a signature that does not hold          | A signature is there, but it does not belong to this image.                          | Flash again. If it keeps happening, tell the firmware team.                                        |
+| is signed with a key openJII does not trust | The signature is sound, but it was made with a key openJII does not know.            | Pick another release, and ask the firmware team who signed this one.                               |
+| is built for another chip                   | The image would not start on this family's hardware.                                 | Pick another release and tell the firmware team.                                                   |
+| calls itself another version                | The image and the release it was published under disagree.                           | Pick another release and tell the firmware team.                                                   |
+| does not say how it stores measurements     | The release is from before images declared their storage format.                     | Pick a newer release.                                                                              |
+| stores measurements in another format       | The release, or the firmware it falls back to, could not read what is on the unit.   | Pick another release, or ask the firmware team how to move the unit to this one.                   |
+| was not written, as the unit did not answer | Nobody can tell how the unit stores its measurements.                                | Wait until the Ambyte has started, which can take more than 90 seconds, and choose the port again. |
+| was not written, as the last flash failed   | The unit does not answer since a write of another release failed part way.           | Pick the release the panel names and flash it again.                                               |
 
 ### Flash a unit
 

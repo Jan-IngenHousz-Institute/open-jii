@@ -1161,7 +1161,7 @@
       "FLASH_ALREADY_FINISHED": "This flash already has its result, so it cannot be finished again.",
       "RELEASE_DOWNLOAD_FAILED": "{{file}} could not be downloaded from the release, so nothing was written.",
       "IMAGE_DIGEST_MISMATCH": "{{file}} does not match the SHA-256 in the release's manifest, so nothing was written.",
-      "RELEASE_LAYOUT_REFUSED": "The release would write outside the regions this family's flash may write, so nothing was written.",
+      "RELEASE_LAYOUT_REFUSED": "The release's list of images is not one this family's flash can write: an image is missing, empty, listed twice or outside the regions the flash may write. Nothing was written.",
       "RELEASE_IMAGE_DAMAGED": "The firmware image of release {{version}} is not the one that was signed, so nothing was written. Flash it again to download it once more, and tell the firmware team if it keeps happening.",
       "RELEASE_NOT_SIGNED": "Nobody signed release {{version}}, so there is no telling who built it and nothing was written. Pick a signed release, or ask the firmware team to publish this one signed.",
       "RELEASE_SIGNATURE_INVALID": "The signature on release {{version}} does not hold, so nothing was written. Flash it again to download it once more, and tell the firmware team if it keeps happening.",

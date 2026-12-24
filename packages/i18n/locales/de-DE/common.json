@@ -1161,7 +1161,7 @@
       "FLASH_ALREADY_FINISHED": "Dieser Flash-Vorgang hat bereits ein Ergebnis und kann nicht erneut abgeschlossen werden.",
       "RELEASE_DOWNLOAD_FAILED": "{{file}} konnte nicht aus dem Release heruntergeladen werden, daher wurde nichts geschrieben.",
       "IMAGE_DIGEST_MISMATCH": "{{file}} stimmt nicht mit dem SHA-256 im Manifest des Releases überein, daher wurde nichts geschrieben.",
-      "RELEASE_LAYOUT_REFUSED": "Das Release würde außerhalb der Bereiche schreiben, die der Flash dieser Familie beschreiben darf, daher wurde nichts geschrieben.",
+      "RELEASE_LAYOUT_REFUSED": "Der Flash dieser Familie kann die Image-Liste dieses Releases nicht schreiben: Ein Image fehlt, ist leer, steht doppelt darin oder liegt außerhalb der Bereiche, die der Flash beschreiben darf. Es wurde nichts geschrieben.",
       "RELEASE_IMAGE_DAMAGED": "Das Firmware-Image von Release {{version}} ist nicht das, das signiert wurde, daher wurde nichts geschrieben. Flashen Sie erneut, um es noch einmal herunterzuladen, und melden Sie es dem Firmware-Team, wenn es wieder passiert.",
       "RELEASE_NOT_SIGNED": "Niemand hat Release {{version}} signiert, daher lässt sich nicht feststellen, wer es gebaut hat, und es wurde nichts geschrieben. Wählen Sie ein signiertes Release oder bitten Sie das Firmware-Team, dieses signiert zu veröffentlichen.",
       "RELEASE_SIGNATURE_INVALID": "Die Signatur von Release {{version}} ist ungültig, daher wurde nichts geschrieben. Flashen Sie erneut, um es noch einmal herunterzuladen, und melden Sie es dem Firmware-Team, wenn es wieder passiert.",
