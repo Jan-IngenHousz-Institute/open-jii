@@ -91,10 +91,13 @@ Separate the editable draft from the version runs rely on, as workbooks do.
     Nothing is stored. `GET /api/v1/devices/{deviceId}/calibration` gives each block's
     range, for the calibration in force and for the one the unit last verified, and
     the browser compares them with the firmware, which is the newest in time of the
-    last succeeded flash, the last report and what the unit named in its last approved
-    bench run. The unit's own calibration decides, so an approval clears the mark only
-    once it is written and verified. A range is left out when the run's own firmware
-    does not fall inside it, since it then says nothing about that run.
+    last flash that put its release on, the last report and what the unit named in its
+    last approved bench run. A flash that failed after its images verified counts. Both
+    calibrations are judged, so an approval clears the mark only once it is written and
+    verified, and is marked itself when the firmware has left it. A range is left out
+    when the run's own firmware does not fall inside it, since it then says nothing
+    about that run. Each range carries the time of its run, and firmware seen before
+    that says nothing against it.
 
 Calibrations that existed before this change were released as version 1 when they
 had a run that produced coefficients: one that reached computed or approved, or a
