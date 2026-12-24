@@ -12,6 +12,7 @@ import {
   zCalibrationRunPayload,
   zCalibrationWriteExchanges,
   zCalibrationWriteResults,
+  zRecordedBenchInstrumentList,
   zSkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
@@ -50,6 +51,7 @@ export const selectCalibrationRunSchema = createSelectSchema(calibrationRuns).ex
   params: zCalibrationRunParams.nullable(),
   blocks: zCalibrationBlocks.nullable(),
   skippedSeries: zSkippedSeriesList.nullable(),
+  instruments: zRecordedBenchInstrumentList.nullable(),
   preInfo: z.record(z.string(), z.unknown()).nullable(),
   postInfo: z.record(z.string(), z.unknown()).nullable(),
 });
@@ -57,6 +59,7 @@ export const selectCalibrationRunSchema = createSelectSchema(calibrationRuns).ex
 export const selectDeviceCalibrationWriteSchema = createSelectSchema(deviceCalibrationWrites)
   .omit({ calibrationId: true, writeId: true })
   .extend({
+    reportedByName: z.string().nullable(),
     results: zCalibrationWriteResults,
     exchanges: zCalibrationWriteExchanges.nullable(),
   });
@@ -77,14 +80,23 @@ export type CalibrationDefinitionDto = z.infer<typeof selectCalibrationDefinitio
 export type CalibrationRunDto = z.infer<typeof selectCalibrationRunSchema>;
 export type DeviceCalibrationWriteDto = z.infer<typeof selectDeviceCalibrationWriteSchema>;
 export type DeviceCalibrationDto = z.infer<typeof selectDeviceCalibrationSchema>;
-export type DeviceCalibrationWriteSummaryDto = Omit<DeviceCalibrationWriteDto, "exchanges">;
-/** A calibration whose writes leave out their exchanges, for reads that need only the verdicts. */
+export type DeviceCalibrationWriteSummaryDto = Omit<
+  DeviceCalibrationWriteDto,
+  "exchanges" | "reportedByName"
+>;
+/** A calibration whose writes leave out their exchanges and reporters, for reads that need only the verdicts. */
 export type DeviceCalibrationSummaryDto = Omit<DeviceCalibrationDto, "writes"> & {
   writes: DeviceCalibrationWriteSummaryDto[];
 };
 
 /** Run row plus the version of the definition that produced it (join-derived). */
 export type CalibrationRunWithVersionDto = CalibrationRunDto & { definitionVersion: number };
+
+/** A run as its own page reads it, naming who ran it and who reviewed it. */
+export type CalibrationRunDetailDto = CalibrationRunWithVersionDto & {
+  requestedByName: string | null;
+  reviewedByName: string | null;
+};
 
 /** A run as a list shows it: the readings stay with the single run, which is the only place the wire carries them. */
 export type CalibrationRunSummaryDto = Omit<CalibrationRunWithVersionDto, "payload">;

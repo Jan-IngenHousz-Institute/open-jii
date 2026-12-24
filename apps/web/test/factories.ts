@@ -1508,6 +1508,7 @@ export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): C
       },
     },
     skippedSeries: null,
+    instruments: null,
     preInfo: null,
     postInfo: null,
     firmwareVersion: "1.03",
@@ -1533,6 +1534,8 @@ export function createCalibrationRunDetail(
       ],
     },
     params: null,
+    requestedByName: "Bench Operator",
+    reviewedByName: null,
     ...overrides,
   };
 }

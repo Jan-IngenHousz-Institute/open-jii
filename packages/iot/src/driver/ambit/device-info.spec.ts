@@ -30,6 +30,9 @@ const DUMP = [
   "FW: 1.1.3",
 ].join("\n");
 
+/** The same unit after an operator named it, as a bench names units on its shelf. */
+const DUMP_NAMED_WITH_SPACE = DUMP.replace("Name:AmbitV004", "Name:Ambit 01");
+
 function parsed(dump: string): AmbitDeviceInfo {
   const info = parseAmbitBootDump(dump);
   if (!info) {
@@ -71,6 +74,14 @@ describe("parseAmbitBootDump", () => {
     });
   });
 
+  it("reads a name with a space in it whole", () => {
+    const info = parsed(DUMP_NAMED_WITH_SPACE);
+
+    expect(info.name).toBe("Ambit 01");
+    expect(info.actLedCoeff).toBeCloseTo(0.2412, 4);
+    expect(info.lightSlope).toBeCloseTo(1.1893, 4);
+  });
+
   it("reads firmware build metadata, keeping a date that contains spaces", () => {
     const info = parsed(DUMP);
 
@@ -108,7 +119,7 @@ describe("what the dump did not say", () => {
       [
         "ADPD Found, chip version: ?",
         "Metadata: lon:n/a\talt:12",
-        "Calibration: Name:AmbitV004 Spec:abc",
+        "Calibration: Name:AmbitV004\tSpec:abc",
         "FW: MAC:A0:B1:C2:D3:E4:F5\tSize:big",
         "FW: 1.1.3",
       ].join("\n"),

@@ -98,6 +98,8 @@ export default function DeviceCalibrationContent() {
         deviceId={deviceId}
         mayApprove={mayApprove}
         mayReject={mayReject}
+        deviceName={deviceName}
+        serialNumber={serialNumber}
         onBack={() => setSelectedRunId(null)}
         onWriteToDevice={mayWrite ? startWriteSession : undefined}
       />

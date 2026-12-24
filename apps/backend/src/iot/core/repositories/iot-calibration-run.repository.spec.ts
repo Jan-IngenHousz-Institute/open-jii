@@ -344,9 +344,54 @@ describe("IotCalibrationRunRepository", () => {
       expect(summaries.value).toEqual(
         full.value.map(({ writes, ...calibration }) => ({
           ...calibration,
-          writes: writes.map(({ exchanges: _exchanges, ...write }) => write),
+          writes: writes.map(
+            ({ exchanges: _exchanges, reportedByName: _reportedByName, ...write }) => write,
+          ),
         })),
       );
+    });
+
+    it("names who reported each write, and nobody on an entry that recorded no person", async () => {
+      const approved = await approveTwoBlocks();
+      const written = await repository.markWritten(
+        approved.id,
+        report({ par: { verified: true }, led: { verified: false } }),
+      );
+      assertSuccess(written);
+      await testApp.database.insert(deviceCalibrationWrites).values({
+        calibrationId: approved.id,
+        writeId: crypto.randomUUID(),
+        reportedBy: null,
+        results: { led: { verified: true } },
+      });
+
+      const read = await repository.findCalibrationById(approved.id);
+      assertSuccess(read);
+
+      expect(written.value.writes.map((write) => write.reportedByName)).toEqual([
+        "Calibration Operator",
+      ]);
+      expect(read.value?.writes.map((write) => write.reportedByName)).toEqual([
+        "Calibration Operator",
+        null,
+      ]);
+    });
+
+    it("keeps a write whose reporter has no profile", async () => {
+      const approved = await approveTwoBlocks();
+      const reporter = await testApp.createTestUser({ createProfile: false });
+
+      const written = await repository.markWritten(
+        approved.id,
+        report({ par: { verified: true } }, { reportedBy: reporter }),
+      );
+      assertSuccess(written);
+
+      expect(written.value.writes).toHaveLength(1);
+      expect(written.value.writes[0]).toMatchObject({
+        reportedBy: reporter,
+        reportedByName: "Unknown User",
+      });
     });
 
     it("reads an entry logged before reports kept commands as missing, not as none sent", async () => {

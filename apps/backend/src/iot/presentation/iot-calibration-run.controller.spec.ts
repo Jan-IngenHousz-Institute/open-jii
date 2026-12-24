@@ -335,6 +335,8 @@ describe("IotCalibrationRunController", () => {
         .withAuth(userId)
         .expect(StatusCodes.OK);
       expect(single.body.id).toBe(created.body.id);
+      expect(single.body.requestedByName).toBe("Bench Operator");
+      expect(single.body.reviewedByName).toBeNull();
 
       // The readings a fit was computed from are what lets anyone re-derive or argue with
       // it later, so one run carries them. The list is read on every device page and does
@@ -388,6 +390,51 @@ describe("IotCalibrationRunController", () => {
         .withAuth(userId)
         .expect(StatusCodes.OK);
       expect(single.body.params).toBeNull();
+    });
+
+    it("returns the bench instruments a run recorded, with the run and in the list (200)", async () => {
+      const instruments = [
+        {
+          role: "lamp",
+          connected: true,
+          model: "kiprim-dc",
+          identityLine: "KIPRIM,DC310S,25011669,FV:V5.2.0",
+          acceptedByOperator: false,
+        },
+        { role: "par_ref", connected: false },
+      ];
+
+      const created: SuperTestResponse<CalibrationRun> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+        .withAuth(userId)
+        .send({ definitionId, payload: PAYLOAD, instruments })
+        .expect(StatusCodes.CREATED);
+
+      const single: SuperTestResponse<CalibrationRunDetail> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: created.body.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(single.body.instruments).toEqual(instruments);
+
+      const list: SuperTestResponse<CalibrationRun[]> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrationRuns, { deviceId }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(list.body[0].instruments).toEqual(instruments);
+    });
+
+    it("returns 400 for a connected bench instrument without its identity line", async () => {
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+        .withAuth(userId)
+        .send({
+          definitionId,
+          payload: PAYLOAD,
+          instruments: [
+            { role: "lamp", connected: true, model: "kiprim-dc", acceptedByOperator: false },
+          ],
+        })
+        .expect(StatusCodes.BAD_REQUEST);
     });
 
     it("approves a run into the device's active calibration (201)", async () => {
@@ -462,17 +509,26 @@ describe("IotCalibrationRunController", () => {
       expect(response.body.writes[0]).toMatchObject({
         reportedAt: response.body.writtenToDeviceAt,
         reportedBy: userId,
+        reportedByName: "Bench Operator",
         reportedSerial: null,
         results: { par: { verified: true } },
         exchanges: PAR_EXCHANGES,
       });
       expect(response.body.blockWrittenAt).toEqual({ par: response.body.writtenToDeviceAt });
 
-      const stored: SuperTestResponse<CalibrationRun> = await testApp
+      const stored: SuperTestResponse<CalibrationRunDetail> = await testApp
         .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: run.body.id }))
         .withAuth(userId)
         .expect(StatusCodes.OK);
       expect(stored.body.postInfo).toEqual({ helloReply: "MiniPAR 1.03 cal_par_slope=1.19" });
+      expect(stored.body.requestedByName).toBe("Bench Operator");
+      expect(stored.body.reviewedByName).toBe("Bench Operator");
+
+      const history: SuperTestResponse<DeviceCalibration[]> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrations, { deviceId }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(history.body[0].writes[0].reportedByName).toBe("Bench Operator");
     });
 
     it("returns 400 for a verification naming a series the verify phase does not produce", async () => {

@@ -4,7 +4,7 @@ import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
-import type { CalibrationRunWithVersionDto } from "../../../core/models/iot-calibration.model";
+import type { CalibrationRunDetailDto } from "../../../core/models/iot-calibration.model";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
 
 // Run routes carry the run id, not the device id, so device authorization happens here.
@@ -15,8 +15,8 @@ export class GetCalibrationRunUseCase {
     private readonly authz: AuthorizationService,
   ) {}
 
-  async execute(runId: string, userId: string): Promise<Result<CalibrationRunWithVersionDto>> {
-    const run = await this.runRepository.findById(runId);
+  async execute(runId: string, userId: string): Promise<Result<CalibrationRunDetailDto>> {
+    const run = await this.runRepository.findDetailById(runId);
     if (run.isFailure()) {
       return failure(run.error);
     }

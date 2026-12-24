@@ -23,11 +23,13 @@ function stubRig(roles: RigRole[], overrides: Partial<CalibrationRig> = {}): Cal
   return {
     roles,
     bindings: {},
+    instruments: [],
     hasEveryRequiredRole: roles.every(
       (entry) => !entry.required || entry.status.kind === "connected",
     ),
     isConnecting: roles.some((entry) => entry.status.kind === "connecting"),
     connectRole: vi.fn(() => Promise.resolve()),
+    acceptRole: vi.fn(),
     disconnectRole: vi.fn(() => Promise.resolve()),
     rest: vi.fn(() => Promise.resolve()),
     shutdownAll: vi.fn(() => Promise.resolve()),
@@ -120,7 +122,14 @@ describe("CalibrationConnectStep", () => {
   it("names the instrument a connected row answered with, and offers to disconnect it", async () => {
     const rig = renderStep(
       stubRig([
-        role({ status: { kind: "connected", model: "kiprim-dc", reply: "KIPRIM,DC310S" } }),
+        role({
+          status: {
+            kind: "connected",
+            model: "kiprim-dc",
+            reply: "KIPRIM,DC310S",
+            acceptedByOperator: false,
+          },
+        }),
       ]),
     );
 
@@ -153,6 +162,69 @@ describe("CalibrationConnectStep", () => {
     expect(
       screen.getByRole("button", { name: "iot.calibration.connect.roleAction" }),
     ).toBeInTheDocument();
+  });
+
+  it("offers to accept a unit of the right model that answered to another name", async () => {
+    const rig = renderStep(
+      stubRig([
+        role({
+          role: "par_ref",
+          handshake: "Par_REF",
+          status: {
+            kind: "nameMismatch",
+            model: "minipar-reference",
+            reply: "MiniPAR,1.1,1.05 | NoName",
+          },
+        }),
+      ]),
+    );
+
+    const row = benchRows()[0];
+    expect(within(row).getByText("iot.calibration.connect.roleOtherName")).toBeInTheDocument();
+    expect(within(row).getByText("MiniPAR,1.1,1.05 | NoName")).toBeInTheDocument();
+
+    await userEvent.click(
+      within(row).getByRole("button", { name: "iot.calibration.connect.roleAccept" }),
+    );
+
+    expect(rig.acceptRole).toHaveBeenCalledWith("par_ref");
+  });
+
+  it("lets the operator release a unit held under another name instead", async () => {
+    const rig = renderStep(
+      stubRig([
+        role({
+          role: "par_ref",
+          status: { kind: "nameMismatch", model: "minipar-reference", reply: "MiniPAR | NoName" },
+        }),
+      ]),
+    );
+
+    await userEvent.click(
+      within(benchRows()[0]).getByRole("button", { name: "iot.calibration.connect.disconnect" }),
+    );
+
+    expect(rig.disconnectRole).toHaveBeenCalledWith("par_ref");
+    expect(rig.acceptRole).not.toHaveBeenCalled();
+  });
+
+  it("says a connected unit was accepted for its role by hand", () => {
+    renderStep(
+      stubRig([
+        role({
+          role: "par_ref",
+          status: {
+            kind: "connected",
+            model: "minipar-reference",
+            reply: "MiniPAR | NoName",
+            acceptedByOperator: true,
+          },
+        }),
+      ]),
+    );
+
+    expect(screen.getByText("iot.calibration.connect.roleAccepted")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.connect.roleAccept")).toBeNull();
   });
 
   // Without the reply, a third-party unit that answers differently than expected cannot
@@ -209,7 +281,12 @@ describe("CalibrationConnectStep", () => {
       stubRig([
         role({
           role: "lamp",
-          status: { kind: "connected", model: "kiprim-dc", reply: "KIPRIM,DC310S" },
+          status: {
+            kind: "connected",
+            model: "kiprim-dc",
+            reply: "KIPRIM,DC310S",
+            acceptedByOperator: false,
+          },
         }),
         role({ role: "stray_ref", required: false }),
       ]),
@@ -224,7 +301,12 @@ describe("CalibrationConnectStep", () => {
         role({ role: "lamp", status: { kind: "connecting" } }),
         role({
           role: "par_ref",
-          status: { kind: "connected", model: "micropython-par-reference", reply: "raw REPL" },
+          status: {
+            kind: "connected",
+            model: "micropython-par-reference",
+            reply: "raw REPL",
+            acceptedByOperator: false,
+          },
         }),
       ]),
     );

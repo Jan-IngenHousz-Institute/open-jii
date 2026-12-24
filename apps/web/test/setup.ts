@@ -228,7 +228,9 @@ vi.mock("@repo/i18n", () => ({
                                       ),
                                     ].join(":")
                                   : (key.startsWith("errors.reason.") ||
-                                        key.startsWith("errors.reasonNotComputed.")) &&
+                                        key.startsWith("errors.reasonNotComputed.") ||
+                                        key === "iot.calibration.run.reviewedBy" ||
+                                        key === "iot.calibration.run.reportedBy") &&
                                       options
                                     ? [key, ...Object.values(options).map(String)].join(":")
                                     : key,

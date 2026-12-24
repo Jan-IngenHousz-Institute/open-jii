@@ -237,6 +237,7 @@ export {
   AMBIT_BOOT_DUMP_MAX_LINES,
 } from "./driver/ambit/device-info.ts";
 export type { AmbitDeviceInfo, AmbitMetadata } from "./driver/ambit/device-info.ts";
+export type { AmbitDeviceState } from "./driver/ambit/device-state.ts";
 export type {
   AmbitParReading,
   AmbitTempReading,

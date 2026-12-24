@@ -95,10 +95,18 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    serial stops the run; a unit that reports no serial cannot be checked, so make
    sure the right one is on the port. Started from a procedure's page, the
    wizard matches the unit to one of your registered devices by its serial, or
-   asks **Which device is this?** when the firmware does not report one. Before
-   anything is written, the wizard also asks an Ambit for its serial, which Ambit
-   firmware 1.3.0 or later reports; the platform cannot read a MiniPAR's serial
-   yet.
+   asks **Which device is this?** when the firmware does not report one.
+   An instrument that is the model a role expects but answers to another name,
+   such as a reference that still carries its default name, is held on its port
+   until you select **Accept for this role** or **Disconnect**. The bench never
+   renames an instrument, and the name an instrument answers to never decides
+   which device the run is recorded against.
+   An Ambit restarts once it is connected, so the wizard can record the
+   configuration it holds. Coming back can take up to 20 seconds, and the run
+   waits for it. A unit that does not come back ends the wait with the reason
+   and **Restart and read again**. Before anything is written, the wizard also
+   asks an Ambit for its serial, which Ambit firmware 1.3.0 or later reports;
+   the platform cannot read a MiniPAR's serial yet.
 3. **Capture.** **Start the run** walks the procedure and records each reading.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
@@ -141,14 +149,14 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    confirm, naming the device and its serial; check that the unit on the port is
    that device, then select **Write**. For a MiniPAR, or an Ambit that did not
    report its serial, the confirmation says the platform could not check it. **Write** writes each
-   approved block and confirms it by reading it back. A block that is not
-   confirmed may have reached the device in part, so do not trust the device
+   approved block and verifies it by reading it back. A block that is not
+   verified may have reached the device in part, so do not trust the device
    until it is written again: the session counts as written only once every
-   block is confirmed, and until then its record offers **Write to device**.
+   block is verified, and until then its record offers **Write to device**.
    Once a later approval on the device replaces the calibration, it can no
    longer be written, and the step says so if you try.
    **Finish without writing** leaves the coefficients approved on record only.
-6. **Done.** A summary of what was measured, approved and confirmed on the
+6. **Done.** A summary of what was measured, approved and verified on the
    device. Started from a procedure's page, it also links to the device's
    **Calibration** tab, where the run is kept.
 
@@ -161,27 +169,99 @@ approved on record only.
 A device's **Calibration** tab shows the **In force** card and the **Bench
 sessions** list. **In force** shows the coefficients the device's record holds,
 since when, and whether they were **Written to device**, are **Not yet written to
-device**, or were **Written but not confirmed**. The device's overview has a
+device**, or were **Written but not verified**. The device's overview has a
 **Calibration** card with the date it was last calibrated and a link to this tab.
 
 Each bench session keeps its status (Running, Computed, Compute failed, Error,
 Approved or Rejected), what the bench measured, the **Run settings** it was
 started with (a lamp's certified output, for example), the review and any write.
+Its **Session record** names who ran the session under **Run by**. Once the
+session is reviewed, it shows **Approved** or **Rejected** with the time and the
+person who decided; a session still waiting for a decision shows neither. A
+person whose account was deleted or deactivated is shown as **Unknown User**.
+It also records its **Bench instruments**: each role the procedure named, with
+the model and the line the instrument answered with when it was connected, which
+carries its firmware where the instrument reports one. A role the session went
+without is listed as **Not connected**, and an instrument you accepted under
+another name is marked as accepted by hand.
+
+Its **Device state** shows what the unit reported about itself **Before the
+session** and **After the write**. For an Ambit, that is the configuration the
+unit holds: its MAC as the unit prints it on restart, its firmware build, its
+name, the stored coefficients and the MLX coefficients, the actinic curve, the
+baseline and the spectral calibration. Firmware older than the spectral
+calibration command shows it as **Not reported by this firmware**. Where part of
+the configuration could not be read, that side keeps what was read and is marked
+incomplete. The state after the write comes from the restart that verifies the
+write, so writing costs the unit no second restart. A unit that does not come
+back from that restart is not restarted again, and the session then shows no
+state after the write.
+
 Opening a session that is still waiting for a decision gives you **Approve** and
 **Reject**. A session that was approved but not yet written, or whose write
-left a block unconfirmed, offers **Write to device**, so you can write it later
+left a block unverified, offers **Write to device**, so you can write it later
 from the bench. That session runs the same serial check: **Continue** stays
 disabled while the unit on the port reports another serial, and the write asks
 you to confirm. A session counts as written once every block it approved is
-confirmed, at the time of the write that confirmed the last of them. A session
+verified, at the time of the write that verified the last of them. A session
 whose calibration a later approval on the device replaced can no longer be
 written: it offers no **Write to device**, and **Written to the device** says a
 later approval replaced it. Under
-**Written to the device**, a written session shows the serial the written unit
-reported, or that it reported none. The same section lists every write of the
-session, oldest first, with its time, who made it, the serial the unit reported
-and each block's result, and gives each block the time it was first confirmed or
-says it is not written yet.
+**Written to the device**, a written session says when it was written with every
+block verified, and shows the serial the written unit reported, or that it
+reported none. A session with a write in which a block failed, and no later write
+that verified it, reads as not completed. The same section lists every write of
+the session, oldest first, with its time, who made it, the serial the unit
+reported and each block's result, and gives each block the time it was first
+verified or says it is not verified yet.
+
+Under each block of a write, the record lists the commands sent to the unit and
+what the unit answered, in the order they crossed the wire. A command the unit
+refused shows the reason, a command the unit did not answer says so, and a reply
+too long to keep whole is marked as cut, with its start kept. An Ambit answers
+its read-back with everything it prints on restart, so the list scrolls within
+its box. A write recorded before the platform kept commands says they were not
+recorded, and a block that sent no command says so.
+
+**Export** on the **Session record** downloads the session as one JSON file,
+named after the device, the procedure and the day the session started. Anyone
+who can open the session can export it. The file holds:
+
+- `format`: the file's shape and version, `openjii.calibration-run/1`.
+- `run`: the session's id and status, whether the bench wizard or an external
+  bench recorded it, when it started and finished, the firmware the unit
+  reported, and the error, if the session ended in one.
+- `device` and `calibration`: the device's id, name and serial, and the
+  procedure's id, name and the version the session ran.
+- `ranBy` and `review`: who ran the session and, once it is reviewed, whether it
+  was `approved` or `rejected`, when, and by whom, with the names the record shows.
+- `settings`, `instruments`, `readings` and `skippedSeries`: the run settings,
+  the bench instruments, what the bench measured, and the steps it skipped.
+- `blocks`: every block of coefficients, kept apart as `computed`, `rejected`
+  and `skipped`, with its coefficients, fit and quality, or the reason it was
+  rejected or skipped.
+- `deviceState`: what the unit reported before the session and after the
+  write, which for an Ambit is the configuration it holds.
+- `write`: whether the write is `verified`, `not completed` or `never written`,
+  when it was verified, and what the check read with the new coefficients.
+- `writes`: every write, oldest first, with its time, who made it, the serial
+  the unit reported, and each block's result, error, commands and replies.
+
+The file's own fields, the ones described above, are in every file. Where the
+platform holds nothing for one of them, it is `null` and its path is listed in
+`notRecorded`, such as `instruments` for a session recorded before bench
+instruments were, `review` for a session nobody has reviewed yet, or
+`writes[0].blocks.par.exchanges` for a write recorded before the platform kept
+commands. A session that ended without an error lists `run.error` there, and a
+block verified without an error lists its `error`. An empty list is not
+missing: a block that sent no command has an empty list of commands, and its
+path is not listed. The rule covers the file's own fields only. The records
+they carry (the readings, settings, instruments, device state and the unit's
+replies) are copied as they were recorded, so a `null` inside one, such as a
+command the unit did not answer, is the recorded value and is not listed. If
+you may not open the procedure the session used, its name is `null` and listed
+in `withheld` instead, because the platform holds it and only you cannot see
+it, and the file is named with the procedure's id in its place.
 
 When a session computes, the owners of the organization that owns the device and
 everyone given **Can edit** on it directly get a notification in the bell that

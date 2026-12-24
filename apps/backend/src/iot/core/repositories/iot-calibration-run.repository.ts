@@ -9,6 +9,7 @@ import {
   zCalibrationRunPayload,
   zCalibrationWriteExchanges,
   zCalibrationWriteResults,
+  zRecordedBenchInstrumentList,
   zSkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
@@ -18,9 +19,11 @@ import type {
   CalibrationRunPayload,
   CalibrationWriteExchanges,
   CalibrationWriteResults,
+  RecordedBenchInstrumentList,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
+  alias,
   and,
   asc,
   calibrationDefinitions,
@@ -33,12 +36,18 @@ import {
   inArray,
   iotDevices,
   isNull,
+  profiles,
   sql,
 } from "@repo/database";
 import type { DatabaseInstance, DbOrTx } from "@repo/database";
 
 import { AppError, Result, tryCatch } from "../../../common/utils/fp-utils";
+import {
+  getAnonymizedFirstName,
+  getAnonymizedLastName,
+} from "../../../common/utils/profile-anonymization";
 import type {
+  CalibrationRunDetailDto,
   CalibrationRunSummaryDto,
   CalibrationRunWithVersionDto,
   DeviceCalibrationDto,
@@ -57,6 +66,7 @@ interface InsertRunDto {
   params?: CalibrationRunParams;
   blocks?: CalibrationBlocks;
   skippedSeries?: SkippedSeriesList;
+  instruments?: RecordedBenchInstrumentList;
   preInfo?: Record<string, unknown>;
   postInfo?: Record<string, unknown>;
   firmwareVersion?: string;
@@ -121,6 +131,50 @@ export class IotCalibrationRunRepository {
     return tryCatch(async () => {
       const rows = await this.selectWithVersion().where(eq(calibrationRuns.id, runId));
       return rows.length > 0 ? this.parseRun(rows[0]) : null;
+    });
+  }
+
+  /** Left-joined to both people's profiles, so a person without one never hides the run. */
+  async findDetailById(runId: string): Promise<Result<CalibrationRunDetailDto | null>> {
+    return tryCatch(async () => {
+      const requester = alias(profiles, "requester_profiles");
+      const reviewer = alias(profiles, "reviewer_profiles");
+
+      const rows = await this.database
+        .select({
+          run: calibrationRuns,
+          definitionVersion: calibrationDefinitions.version,
+          requesterFirstName: getAnonymizedFirstName(requester),
+          requesterLastName: getAnonymizedLastName(requester),
+          reviewerFirstName: getAnonymizedFirstName(reviewer),
+          reviewerLastName: getAnonymizedLastName(reviewer),
+        })
+        .from(calibrationRuns)
+        .innerJoin(
+          calibrationDefinitions,
+          eq(calibrationRuns.definitionId, calibrationDefinitions.id),
+        )
+        .leftJoin(requester, eq(calibrationRuns.requestedBy, requester.userId))
+        .leftJoin(reviewer, eq(calibrationRuns.reviewedBy, reviewer.userId))
+        .where(eq(calibrationRuns.id, runId));
+
+      const row = rows.at(0);
+      if (row === undefined) {
+        return null;
+      }
+      return {
+        ...this.parseRun(row),
+        requestedByName: this.nameOf(
+          row.run.requestedBy,
+          row.requesterFirstName,
+          row.requesterLastName,
+        ),
+        reviewedByName: this.nameOf(
+          row.run.reviewedBy,
+          row.reviewerFirstName,
+          row.reviewerLastName,
+        ),
+      };
     });
   }
 
@@ -392,6 +446,8 @@ export class IotCalibrationRunRepository {
       params: run.params == null ? null : zCalibrationRunParams.parse(run.params),
       blocks: run.blocks == null ? null : zCalibrationBlocks.parse(run.blocks),
       skippedSeries: run.skippedSeries == null ? null : zSkippedSeriesList.parse(run.skippedSeries),
+      instruments:
+        run.instruments == null ? null : zRecordedBenchInstrumentList.parse(run.instruments),
       preInfo: this.asRecordOrNull(run.preInfo),
       postInfo: this.asRecordOrNull(run.postInfo),
     };
@@ -426,16 +482,26 @@ export class IotCalibrationRunRepository {
       return new Map();
     }
 
+    // Left-joined, so a reporter without a profile never hides the write.
     const rows = await db
-      .select()
+      .select({
+        ...getTableColumns(deviceCalibrationWrites),
+        reporterFirstName: getAnonymizedFirstName(),
+        reporterLastName: getAnonymizedLastName(),
+      })
       .from(deviceCalibrationWrites)
+      .leftJoin(profiles, eq(deviceCalibrationWrites.reportedBy, profiles.userId))
       .where(inArray(deviceCalibrationWrites.calibrationId, calibrationIds))
       .orderBy(asc(deviceCalibrationWrites.reportedAt));
 
-    return this.groupByCalibration(rows, ({ exchanges, ...write }) => ({
-      ...this.parseWriteSummary(write),
-      exchanges: exchanges == null ? null : zCalibrationWriteExchanges.parse(exchanges),
-    }));
+    return this.groupByCalibration(
+      rows,
+      ({ exchanges, reporterFirstName, reporterLastName, ...write }) => ({
+        ...this.parseWriteSummary(write),
+        reportedByName: this.nameOf(write.reportedBy, reporterFirstName, reporterLastName),
+        exchanges: exchanges == null ? null : zCalibrationWriteExchanges.parse(exchanges),
+      }),
+    );
   }
 
   /** Each calibration's writes, oldest first, without their exchanges. */
@@ -479,6 +545,14 @@ export class IotCalibrationRunRepository {
     "exchanges"
   >): DeviceCalibrationWriteSummaryDto {
     return { ...write, results: zCalibrationWriteResults.parse(write.results) };
+  }
+
+  /** Built as a creator's name is; nobody is named where no person was recorded. */
+  private nameOf(userId: string | null, firstName: string, lastName: string): string | null {
+    if (userId === null) {
+      return null;
+    }
+    return firstName && lastName ? `${firstName} ${lastName}` : null;
   }
 
   /** A block is written from the first report in which it verified, whatever later reports say. */

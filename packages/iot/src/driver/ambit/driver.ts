@@ -34,11 +34,21 @@ import { AMBIT_FRAMING } from "./config.ts";
 import type { AmbitDriverConfig } from "./config.ts";
 import { parseAmbitBootDump } from "./device-info.ts";
 import type { AmbitDeviceInfo } from "./device-info.ts";
+import { ambitDeviceState } from "./device-state.ts";
+import type { AmbitDeviceState, AmbitSpectralCalibrationRead } from "./device-state.ts";
 import type { AmbitStreamEvents } from "./interface.ts";
-import { AMBIT_REPLY_PARSERS } from "./response-parsers.ts";
+import { AMBIT_REPLY_PARSERS, parseSpecCalReply } from "./response-parsers.ts";
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** The firmware's `BAD COMMAND`: a command this build does not know, rather than a failed read. */
+export class AmbitCommandRejected extends Error {
+  constructor(readonly command: string) {
+    super(`Ambit rejected the command: ${command}`);
+    this.name = "AmbitCommandRejected";
+  }
 }
 
 export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
@@ -268,7 +278,7 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
         const text = reply.trim();
 
         if (text.includes(AMBIT_BAD_COMMAND)) {
-          throw new Error(`Ambit rejected the command: ${token}`);
+          throw new AmbitCommandRejected(token);
         }
 
         const parsed = AMBIT_REPLY_PARSERS[token]?.(text);
@@ -327,6 +337,45 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
     }
     const dump = typeof result.data === "string" ? result.data : "";
     return parseAmbitBootDump(dump);
+  }
+
+  /** Thrown on a failed or unreadable read; a firmware without the command reports nothing. */
+  async readSpectralCalibration(): Promise<AmbitSpectralCalibrationRead> {
+    const result = await this.execute<unknown>(AMBIT_COMMANDS.GET_SPEC_CAL);
+    if (result.error instanceof AmbitCommandRejected) {
+      return { reported: false };
+    }
+    if (!result.success) {
+      throw result.error ?? new Error("Ambit did not answer get_spec_cal");
+    }
+
+    const values = typeof result.data === "string" ? parseSpecCalReply(result.data) : null;
+    if (values === null) {
+      throw new Error(`Ambit's spectral calibration could not be read: ${String(result.data)}`);
+    }
+    return { reported: true, values };
+  }
+
+  /**
+   * The stored configuration: the boot dump, restarting the unit for one unless the caller
+   * already holds it, then the spectral calibration. A spectral read that fails leaves the
+   * dump standing, marked incomplete.
+   */
+  async readDeviceState(bootDump?: string): Promise<AmbitDeviceState> {
+    const info =
+      bootDump === undefined ? await this.readDeviceInfo() : parseAmbitBootDump(bootDump);
+    if (info === null) {
+      throw new Error("Ambit printed no configuration after restarting");
+    }
+
+    let spectral: AmbitSpectralCalibrationRead | undefined;
+    try {
+      spectral = await this.readSpectralCalibration();
+    } catch (error) {
+      this.log.warn("Ambit spectral calibration could not be read", error);
+    }
+
+    return ambitDeviceState(info, spectral);
   }
 
   /**
