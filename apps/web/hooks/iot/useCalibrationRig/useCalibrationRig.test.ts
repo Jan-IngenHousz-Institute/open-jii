@@ -502,7 +502,7 @@ describe("useCalibrationRig", () => {
       }
 
       async function reconnect(
-        { rerender }: Awaited<ReturnType<typeof loseDevice>>,
+        { rerender }: Pick<Awaited<ReturnType<typeof loseDevice>>, "rerender">,
         dut: IDeviceDriver,
       ) {
         await act(async () => {
@@ -543,16 +543,20 @@ describe("useCalibrationRig", () => {
         expect(await result.current.rest()).toEqual([]);
       });
 
-      // The write fails first, and the browser reports the port gone after it.
-      it("no longer names an Ambit whose light refused to go out once its cable is out", async () => {
-        const { driver } = fakeAmbit(1);
-        const initialProps: { dut?: IDeviceDriver } = { dut: driver };
-        const { result, rerender } = renderHook(({ dut }) => useCalibrationRig(PROCEDURE, dut), {
+      async function litAmbitThatRefuses() {
+        const initialProps: { dut?: IDeviceDriver } = { dut: fakeAmbit(1).driver };
+        const rendered = renderHook(({ dut }) => useCalibrationRig(PROCEDURE, dut), {
           initialProps,
         });
         await act(async () => {
-          await result.current.bindings.dut?.setpoint?.applySetpoint("led_setting", 200);
+          await rendered.result.current.bindings.dut?.setpoint?.applySetpoint("led_setting", 200);
         });
+        return rendered;
+      }
+
+      // The write fails first, and the browser reports the port gone after it.
+      it("no longer names an Ambit whose light refused to go out once its cable is out", async () => {
+        const { result, rerender } = await litAmbitThatRefuses();
         await act(() => result.current.rest());
         expect(result.current.restFailures).toHaveLength(1);
 
@@ -561,6 +565,22 @@ describe("useCalibrationRig", () => {
           await Promise.resolve();
         });
 
+        expect(result.current.restFailures).toEqual([]);
+      });
+
+      // Releasing the port leaves the cable in, and with it the power.
+      it("names an Ambit released with its light on until the next one is connected", async () => {
+        const { result, rerender } = await litAmbitThatRefuses();
+        const refused = [{ name: "device", mayStillBeOn: true, message: "port closed" }];
+        await act(() => result.current.rest({ isReleasingDevice: true }));
+
+        await act(async () => {
+          rerender({});
+          await Promise.resolve();
+        });
+        expect(result.current.restFailures).toEqual(refused);
+
+        await reconnect({ rerender }, fakeAmbit().driver);
         expect(result.current.restFailures).toEqual([]);
       });
     });

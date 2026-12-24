@@ -276,9 +276,9 @@ export function useCalibrationRig(
   /**
    * Return every connected instrument to a safe state, keeping the ports open for a retry, and
    * say what did not go: a light lost while it was driven is named until its role is connected
-   * again or the bench closes.
+   * again or the bench closes. A device being released keeps its power, and so its light.
    */
-  rest(): Promise<RestFailure[]>;
+  rest(options?: { isReleasingDevice?: boolean }): Promise<RestFailure[]>;
   /** rest(), then close every port and forget them. */
   shutdownAll(): Promise<RestFailure[]>;
 } {
@@ -448,7 +448,12 @@ export function useCalibrationRig(
   // A device lost with its light on is named at once. One connected after it is sent zero, which
   // does no harm to another unit, and is named only when that fails.
   useEffect(() => {
-    void restDevice().then((failure) => nameFailure(DUT_ROLE, failure));
+    if (dut) {
+      lostLightsRef.current.delete(DUT_ROLE);
+    }
+    void restDevice().then((failure) =>
+      nameFailure(DUT_ROLE, failure ?? lostLightsRef.current.get(DUT_ROLE) ?? null),
+    );
   }, [dut, nameFailure, restDevice]);
 
   /** Sends an instrument its safe command. */
@@ -798,7 +803,10 @@ export function useCalibrationRig(
   // Every instrument is attempted and every failure named: a lamp that would not go to
   // zero is exactly what the operator has to hear about.
   const restAll = useCallback(
-    async (entries: readonly (readonly [string, ConnectedInstrument])[]) => {
+    async (
+      entries: readonly (readonly [string, ConnectedInstrument])[],
+      isReleasingDevice = false,
+    ) => {
       const failures = new Map<string, RestFailure>();
 
       // The device first: its port belongs to the connection hook, which releases it only
@@ -806,6 +814,9 @@ export function useCalibrationRig(
       const deviceFailure = await restDevice();
       if (deviceFailure) {
         failures.set(DUT_ROLE, deviceFailure);
+      }
+      if (deviceFailure && isReleasingDevice) {
+        lostLightsRef.current.set(DUT_ROLE, deviceFailure);
       }
 
       for (const [role, { instrument }] of entries) {
@@ -817,12 +828,12 @@ export function useCalibrationRig(
 
       // A port dropped just now names its light only once its safe command has failed.
       await Promise.all(releasingRef.current.values());
-      lostLightsRef.current.forEach((lost, role) => failures.set(role, lost));
 
       // A device gone by now went dark with its cable.
       if (!drivenDeviceRef.current) {
         failures.delete(DUT_ROLE);
       }
+      lostLightsRef.current.forEach((lost, role) => failures.set(role, lost));
 
       setFailuresByRole((previous) => (previous.size + failures.size === 0 ? previous : failures));
       return [...failures.values()];
@@ -830,7 +841,11 @@ export function useCalibrationRig(
     [restDevice, restInstrument],
   );
 
-  const rest = useCallback(() => restAll([...connectedRef.current]), [restAll]);
+  const rest = useCallback(
+    (options?: { isReleasingDevice?: boolean }) =>
+      restAll([...connectedRef.current], options?.isReleasingDevice),
+    [restAll],
+  );
 
   // One teardown at a time: the wizard's close, the unmount behind it and a change of
   // procedure can each ask for it, and the ports are rested and released exactly once.

@@ -267,7 +267,7 @@ export function useCalibrationCapture(
 
     // Rested, not shut down: a lamp must not be left driving current while someone has
     // their hands on the bench swapping hardware.
-    const notAtRest = await rigRef.current.rest();
+    const notAtRest = await rigRef.current.rest({ isReleasingDevice: true });
     await disconnectAll();
 
     return notAtRest;
