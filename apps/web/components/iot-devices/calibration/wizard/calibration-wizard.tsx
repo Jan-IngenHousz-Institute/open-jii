@@ -895,6 +895,8 @@ export function CalibrationWizard({
   beginOnDraftRef.current = beginOnDraft;
 
   const isLeavingRef = useRef(false);
+  const connectionRef = useRef(connection);
+  connectionRef.current = connection;
   // A second click reaches the confirmation while it closes, before any render knows of the first.
   const isWriteInFlightRef = useRef(false);
 
@@ -1094,6 +1096,12 @@ export function CalibrationWizard({
       updateUnitRun({ applied: current, isReadingBeforeWrite: false });
       if (current.supersededAt !== null) {
         setStep("done");
+        return;
+      }
+      // The write was confirmed for the unit then on the port; one plugged in since is not it.
+      const isUnitGone = connectionRef.current?.id !== connection.id;
+      if (isUnitGone) {
+        updateUnitRun({ writeError: t("iot.calibration.write.disconnected") });
         return;
       }
       const blocks = blocksInForce(current);
@@ -2088,7 +2096,8 @@ export function CalibrationWizard({
           }
           replacedSince={replacedSince}
           leftOut={leftOut}
-          isDisconnected={connection === undefined}
+          // A write that stopped on the pulled cable has said so already.
+          isDisconnected={connection === undefined && writeError === null}
           registeredSerial={targetSerial}
           unit={writeUnit}
           refusal={writeRefusal}

@@ -5137,6 +5137,58 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
     });
 
+    it.each([
+      { unit: "gone from its port", isBackBefore: false },
+      { unit: "back on a new connection", isBackBefore: true },
+    ])(
+      "sends and records nothing for a unit $unit by the time the calibration was read",
+      async ({ isBackBefore }) => {
+        const confirmed = attachMiniPar([420, 150, 8.33]);
+        const { applied, reportSpy } = mountWrite(PAR_AND_SPEC);
+        const onClose = vi.fn();
+        const wizard = () => (
+          <CalibrationWizard
+            deviceId={DEVICE_ID}
+            family="minipar"
+            serialNumber={SERIAL}
+            onClose={onClose}
+          />
+        );
+        const view = render(wizard());
+        await approveCapture();
+        await screen.findByRole("button", { name: "iot.calibration.write.action" });
+        const sentBefore = confirmed.sent.length;
+        const read = Promise.withResolvers<void>();
+        server.mount(contract.iot.getRunDeviceCalibration, {
+          body: { ...applied, blockSupersededAt: { par: REPLACED_AT, spec: null } },
+          unblock: read.promise,
+        });
+        await writeToDevice();
+        await screen.findByRole("button", { name: "iot.calibration.write.writing" });
+
+        function plugInAgain() {
+          const console = attachMiniPar([420, 150, 8.33]);
+          view.rerender(wizard());
+          return console;
+        }
+        await confirmed.driver.destroy();
+        mountConnections();
+        view.rerender(wizard());
+        const early = isBackBefore ? plugInAgain() : null;
+        read.resolve();
+        await screen.findByText("iot.calibration.write.replaced");
+        const unit = early ?? plugInAgain();
+
+        expect(
+          await screen.findByRole("button", { name: "iot.calibration.write.action" }),
+        ).toBeEnabled();
+        expect(screen.getAllByText("iot.calibration.write.disconnected")).toHaveLength(1);
+        expect(confirmed.sent).toHaveLength(sentBefore);
+        expect(unit.sent.some((line) => /^(set_spec_coeff|cal_par)/.test(line))).toBe(false);
+        expect(reportSpy.called).toBe(false);
+      },
+    );
+
     it("still warns of what the first write left when the second got no further than reading the unit", async () => {
       const console = attachMiniPar([420, 150, 8.33]);
       const { reportSpy } = mountWrite();
