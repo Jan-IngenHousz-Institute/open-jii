@@ -1,5 +1,6 @@
 "use client";
 
+import { forgetAssistantPanel } from "@/components/assistant/assistant-storage";
 import { useListDeparture } from "@/components/navigation/list-departure/list-departure";
 import { myOrganizationInvitationsFamily } from "@/hooks/organization/organization-cache";
 import { allResourceCacheFamilies } from "@/hooks/sharing/resource-cache-keys";
@@ -27,6 +28,8 @@ export function useSignOut() {
       await authClient.signOut();
     },
     onSuccess: async () => {
+      forgetAssistantPanel();
+
       // Clear session cache
       queryClient.setQueryData(["auth", "session"], null);
       // Stale is enough for the next session; refetching now could only be refused.
@@ -42,6 +45,7 @@ export function useSignOut() {
         orpc.experiments.getMyJoinRequest.key(),
         orpc.users.getDeletionBlockers.key(),
         orpc.search.globalSearch.key(),
+        orpc.assistant.key(),
         // The signed-out user's own pending invitations name the organizations that
         // asked for them; invalidating the `auth` namespace would leave them readable.
         myOrganizationInvitationsFamily(),

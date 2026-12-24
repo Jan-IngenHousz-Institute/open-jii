@@ -194,6 +194,8 @@ export const zAssistantTurnEvent = z.discriminatedUnion("type", [
 ]);
 
 export const ASSISTANT_QUESTION_MAX_LENGTH = 4000;
+export const ASSISTANT_TITLE_MAX_LENGTH = 120;
+export const ASSISTANT_IMPROVEMENT_MAX_LENGTH = 1000;
 
 const zAssistantFeedbackAnswer = z.enum(["yes", "no", "dismissed"]);
 
@@ -226,13 +228,13 @@ const zAssistantInputText = z
 export const zAssistantThreadIdPathParam = z.object({ id: zAssistantId });
 
 export const zRenameAssistantThreadInput = zAssistantThreadIdPathParam.extend({
-  title: zAssistantInputText.max(120),
+  title: zAssistantInputText.max(ASSISTANT_TITLE_MAX_LENGTH),
 });
 
 export const zRecordAssistantFeedbackInput = zAssistantThreadIdPathParam
   .extend({
     answer: zAssistantFeedbackAnswer,
-    improvement: zAssistantInputText.max(1000).optional(),
+    improvement: zAssistantInputText.max(ASSISTANT_IMPROVEMENT_MAX_LENGTH).optional(),
   })
   .refine(({ answer, improvement }) => answer !== "dismissed" || improvement === undefined, {
     path: ["improvement"],

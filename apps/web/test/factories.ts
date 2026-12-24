@@ -15,6 +15,12 @@ import type { useAccountInfo } from "~/hooks/auth/useAccountInfo/useAccountInfo"
 import type { useLinkedAccounts } from "~/hooks/auth/useLinkedAccounts/useLinkedAccounts";
 import type { usePasskeys } from "~/hooks/auth/usePasskeys/usePasskeys";
 
+import type {
+  AssistantChartPart,
+  AssistantStatus,
+  AssistantThread,
+  AssistantTurn,
+} from "@repo/api/domains/assistant/assistant.schema";
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
 import type {
   ExperimentDashboardLayout,
@@ -1743,5 +1749,71 @@ export function createReleaseNote(
     cta: null,
     seoFields: null,
     ...overrides,
+  };
+}
+
+export function createAssistantStatus(overrides: Partial<AssistantStatus> = {}): AssistantStatus {
+  return {
+    isPaused: false,
+    dailyQuestions: 40,
+    questionsLeft: 34,
+    resetsAt: "2026-12-25T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+/** A question whose answer is still running and has said nothing yet. */
+export function createAssistantTurn(overrides: Partial<AssistantTurn> = {}): AssistantTurn {
+  return {
+    id: crypto.randomUUID(),
+    question: "Which line keeps the highest PSII efficiency?",
+    page: null,
+    state: "running",
+    failureReason: null,
+    canRetry: false,
+    answer: [],
+    createdAt: "2026-12-24T10:00:00.000Z",
+    finishedAt: null,
+    ...overrides,
+  };
+}
+
+export function createAssistantThread(overrides: Partial<AssistantThread> = {}): AssistantThread {
+  return {
+    id: crypto.randomUUID(),
+    title: "PSII efficiency",
+    lastUsedAt: "2026-12-24T10:00:00.000Z",
+    feedback: null,
+    turns: [],
+    ...overrides,
+  };
+}
+
+/** A box plot of the experiment's first table. */
+export function createAssistantChartPart(
+  overrides: Omit<Partial<AssistantChartPart>, "chart"> & {
+    chart?: Partial<AssistantChartPart["chart"]>;
+  } = {},
+): AssistantChartPart {
+  const { chart, ...partOverrides } = overrides;
+  return {
+    type: "chart",
+    experimentId: crypto.randomUUID(),
+    source: 1,
+    chart: {
+      name: "Phi2 per treatment",
+      chartFamily: "statistical",
+      chartType: "box-plot",
+      config: { xAxisTitle: "Treatment", yAxisTitle: "Phi2" },
+      dataConfig: {
+        tableName: "measurements",
+        dataSources: [
+          { tableName: "measurements", role: "x", columnName: "treatment" },
+          { tableName: "measurements", role: "y", columnName: "phi2" },
+        ],
+      },
+      ...chart,
+    },
+    ...partOverrides,
   };
 }

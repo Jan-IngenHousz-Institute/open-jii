@@ -4,6 +4,7 @@ import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-f
 import { DepartureLink } from "@/components/navigation/list-departure/departure-link";
 import { Archive, ArrowRightLeft, ChevronRight, Plus } from "lucide-react";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
@@ -80,7 +81,14 @@ function sectionCandidates(locale: string): SectionCandidate[] {
  * route-wide quick/create actions on the right. Search and filters stay beside
  * the collection they operate on instead of competing with page navigation.
  */
-export function SiteHeader({ locale }: { locale: string }) {
+export function SiteHeader({
+  locale,
+  assistantButton,
+}: {
+  locale: string;
+  /** Left out for people without the assistant. */
+  assistantButton?: ReactNode;
+}) {
   const { t } = useTranslation();
   const pathname = usePathname();
   const detailBreadcrumb = usePlatformHeaderDetail();
@@ -96,7 +104,7 @@ export function SiteHeader({ locale }: { locale: string }) {
 
   return (
     <header
-      className="bg-background before:bg-background sticky z-40 flex h-12 w-full shrink-0 items-center gap-2 border-b px-4 before:absolute before:inset-x-0 before:-top-2 before:h-2 before:content-['']"
+      className="bg-background beside-assistant:@container/header before:bg-background sticky z-40 flex h-12 w-full shrink-0 items-center gap-2 border-b px-4 before:absolute before:inset-x-0 before:-top-2 before:h-2 before:content-['']"
       style={{
         top: "calc(var(--banner-offset, 0px) + var(--sidebar-inset-offset, 0px))",
       }}
@@ -139,7 +147,12 @@ export function SiteHeader({ locale }: { locale: string }) {
           )}
         </nav>
       )}
-      {actions && <div className="ml-auto flex shrink-0 items-center gap-1.5">{actions}</div>}
+      {(actions ?? assistantButton) && (
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {actions}
+          {assistantButton}
+        </div>
+      )}
     </header>
   );
 }
@@ -160,7 +173,9 @@ function overviewActions(
         <Button asChild variant="ghost" size="sm" title={archiveLabel}>
           <DepartureLink href={`/${locale}/platform/experiments-archive`} aria-label={archiveLabel}>
             <Archive className="size-4" aria-hidden />
-            <span className="hidden lg:inline">{archiveLabel}</span>
+            <span className="beside-assistant:@max-4xl/header:hidden hidden lg:inline">
+              {archiveLabel}
+            </span>
           </DepartureLink>
         </Button>
         <Button asChild variant="secondary" size="sm" title={transferLabel}>
@@ -168,7 +183,9 @@ function overviewActions(
             <ArrowRightLeft className="size-4" aria-hidden />
             {/* Three actions plus an open sidebar leave the section label ~30px at
                 md; the label waits for lg so the breadcrumb stays readable. */}
-            <span className="hidden lg:inline">{transferLabel}</span>
+            <span className="beside-assistant:@max-4xl/header:hidden hidden lg:inline">
+              {transferLabel}
+            </span>
           </DepartureLink>
         </Button>
         <CreateAction
