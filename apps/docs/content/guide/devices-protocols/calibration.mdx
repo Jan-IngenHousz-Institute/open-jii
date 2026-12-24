@@ -265,12 +265,14 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
    set everything up before you select **Continue** or **Record**. **Stop** ends
-   the run without recording anything. If the serial line loses data while the
+   the run without recording anything, also while the bench switches its lights off
+   after the last reading. If the serial line loses data while the
    device or an instrument answers, that reading is not used and the run stops with
    the reason, so run it again. If the platform cannot be reached when the run
    ends, the readings stay on the page and **Record these readings again** sends
-   them once more. If the platform refuses them, the page says why, and you start a
-   new run.
+   them once more, with the device, the firmware and the instruments the run was
+   taken with, so nothing has to be connected for it. If the platform refuses them,
+   the page says why, and you start a new run.
    When a run stops or ends, the bench switches off every light it drove. The page
    names a light that may still be on, whichever step you are at: switch it off by
    hand. That can be any lamp, supply or device that did not take the command to
@@ -329,14 +331,19 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    verified may have reached the device in part, for example because the cable
    came out during the write, so do not measure with the device until a write has
    been verified. **Write again** sends the same coefficients once more, after
-   **Reconnect the device** if the unit left its port. The write that was cut off
-   stays on record with the command it stopped at. The session counts as written
+   **Reconnect the device** if the unit left its port. It is there too, without that
+   warning, when the write got no further than reading the unit. The write that was
+   cut off stays on record with the command it stopped at. The session counts as written
    only once every block still in force is verified, and until then its record
    offers **Write to device**. A MiniPAR whose PAR write fails part way gets the
    pair it held before written back, if its firmware can report that pair. A
    later approval on the device replaces the blocks it holds too. The step names
-   those and leaves them out. Once every block is replaced, nothing of the
-   session can be written, and the step says so if you try.
+   those and leaves them out. The wizard asks for this again when you select
+   **Write**, so a page you left open does not write a block that was replaced
+   meanwhile. Once every block is replaced, nothing is written and the wizard says
+   so. If a later approval replaced a block the session had already written, the
+   wizard names the block: write the calibration that replaced it, and do not
+   measure with the device until then.
    **Finish without writing** leaves the coefficients approved on record only.
 6. **Done.** A summary of what was measured, approved and verified on the
    device. Started from a procedure's page, it also links to the device's
@@ -368,7 +375,9 @@ bench that works through a tray of units in turn. **Prepare each unit**, at the
 top of the **Connect** step, is filled in once for the whole tray:
 
 - **Name new units** and **Owning organization** say what a unit nobody
-  registered is called and where it is registered. See
+  registered is called and where it is registered. When the calibration writes the
+  name onto the unit, the step says as you type if the unit cannot keep it: an Ambit
+  keeps 14 characters and a MiniPAR 19, the unit's turn included. See
   [Register a unit on the spot](/guide/devices-protocols/devices#register-a-unit-on-the-spot).
 - **Group for this tray** puts each unit in a device group during its turn.
   Pick one of the groups you can see, or type a name under **New group** and
@@ -379,13 +388,15 @@ top of the **Connect** step, is filled in once for the whole tray:
 - **Flash before calibrating** picks the release each unit is flashed with
   before it is measured, the way a group's
   [Bench tab picks one](/guide/devices-protocols/device-groups#pick-a-release-for-each-family):
-  the newest stable release is picked at first, and **No release, skip these
-  devices** runs the tray without flashing. A family the bench does not flash,
+  the newest stable release is picked at first. With **Keep the release each unit
+  runs**, no unit is flashed, and each is calibrated on the release it has. A family
+  the bench does not flash,
   such as a MultispeQ, shows why, and its tray runs with no release picked.
 
 With a release picked, the **Connect** step offers **Flash** with the release's
 version once the wizard knows which device the unit is. The bench's other
-instruments can be connected while it runs. The wizard hands the unit's port to
+instruments can be connected while it runs, but the unit's own **Connect** waits
+until the flash has ended. The wizard hands the unit's port to
 the flasher, flashes the release, records the flash on the device's **Firmware**
 tab, and opens the port again for the run, on the port the unit came back on. A
 unit that already reports the release is not flashed again, and its row says it
@@ -408,9 +419,9 @@ could not be read, both wait and the step offers **Ask again**. A different unit
 connected in the same turn takes the next turn, with its own row and its own
 flash.
 
-A device marked as a bench reference, or one you have only **Can view** on, is
-neither flashed nor measured. The **Connect** step says why, the unit's row keeps
-the reason, and **Next unit** takes the next one.
+A device marked as a bench reference, or one you have only **Can view** on or may no
+longer open, is neither flashed nor measured. The **Connect** step says why, the
+unit's row keeps the reason, and **Next unit** takes the next one.
 
 A unit that answers nothing on its port, such as one with no firmware yet, is
 offered **Read in the bootloader** while a release is picked. The wizard reads
@@ -422,6 +433,11 @@ same port. If the bootloader does not answer either, the wizard says so and
 **This sitting**, beside the steps, lists each unit with its steps:
 **Registered**, **Flashed** and **Recorded**, and **Written** once the tray is
 reviewed and written. A step that failed shows its reason under the unit.
+
+A run openJII recorded without a fit does not count as recorded. The step says that
+the fit failed and why, and the unit's row shows **Fit failed**, also at the review.
+Select **Run again** while the unit is still on the bench, or **Next unit** to leave
+it. A later run of the unit in the same turn that does compute clears it.
 
 A unit joins the tray's group as soon as the wizard knows which device it is and
 that you may calibrate it: when the wizard registers it, when the serial it
