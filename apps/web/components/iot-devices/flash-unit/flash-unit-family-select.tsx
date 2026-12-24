@@ -15,12 +15,22 @@ import {
 
 interface FlashUnitFamilySelectProps {
   value: BenchFlashFamily;
+  /** A settings image held for a unit of this family would be lost with another. */
+  holdsImage: boolean;
+  /** A flash goes on when its panel leaves the page, and another family could pick its port. */
+  isFlashing: boolean;
   onChange: (family: BenchFlashFamily) => void;
 }
 
 /** Families can share a chip, so the operator names the family rather than the unit telling it. */
-export function FlashUnitFamilySelect({ value, onChange }: FlashUnitFamilySelectProps) {
+export function FlashUnitFamilySelect({
+  value,
+  holdsImage,
+  isFlashing,
+  onChange,
+}: FlashUnitFamilySelectProps) {
   const { t } = useTranslation("iot");
+  const isHeld = holdsImage || isFlashing;
 
   function handleChange(next: string) {
     if (isBenchFlashFamily(next)) {
@@ -39,12 +49,19 @@ export function FlashUnitFamilySelect({ value, onChange }: FlashUnitFamilySelect
   return (
     <div className="max-w-xs space-y-2">
       <p className="text-sm font-medium">{t("iot.devices.flashUnit.family")}</p>
-      <Select value={value} onValueChange={handleChange}>
+      <Select value={value} onValueChange={handleChange} disabled={isHeld}>
         <SelectTrigger aria-label={t("iot.devices.flashUnit.family")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>{BENCH_FLASH_FAMILIES.map(renderOption)}</SelectContent>
       </Select>
+      {isHeld && (
+        <p className="text-muted-foreground text-xs">
+          {isFlashing
+            ? t("iot.devices.flashUnit.familyFlashing")
+            : t("iot.devices.flashUnit.familyHeld")}
+        </p>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
+import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
 import { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
-import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { checkedRelease, manifestImages } from "@/test/bench-release";
 import { createFirmwareRelease } from "@/test/factories";
 import type { BenchFlashFamily } from "@/util/firmware-family";
@@ -11,9 +11,11 @@ import type { SerialPort } from "@repo/iot/transport/web";
 
 import { GroupBenchFlashRun } from "./group-bench-flash-run";
 import type {
+  BenchUnitReader,
   GroupFlashMember,
   GroupFlashRow,
   GroupRunAction,
+  MemberFlashEnd,
   MemberFlashReport,
   MemberFlashed,
   MemberFlasher,
@@ -296,6 +298,46 @@ describe("GroupBenchFlashRun", () => {
     ]);
   });
 
+  it.each<MemberFlashEnd>([
+    {
+      kind: "failed",
+      reason: { code: "BOOTLOADER_NO_ANSWER", values: {} },
+      step: "connect",
+    },
+    {
+      kind: "failed",
+      reason: { code: "RESTART_TIMEOUT", values: { seconds: 180 } },
+      step: "restart",
+      deviceMessage: "rst:0x15 (USB_UART_CHIP_RESET)",
+    },
+  ])("keeps a member failed at $step whatever its flash still reports", async (end) => {
+    let search: () => void = () => undefined;
+    const run = runOver([member("a1")], {
+      a1: (report) =>
+        Promise.resolve({
+          end,
+          unitReturn: new Promise<UnitReturn>((resolve) => {
+            search = () => {
+              report.onNeedsPerson(null);
+              report.onNeedsPerson("choosePort");
+              report.onStage("restarting");
+              resolve({ kind: "lost" });
+            };
+          }),
+        }),
+    });
+
+    const running = run.run.run();
+    await vi.waitFor(() => {
+      expect(run.last("a1")).toEqual(end);
+    });
+    search();
+    await running;
+
+    expect(run.last("a1")).toEqual(end);
+    expect(run.events.at(-1)).toBe("remove unit-a1");
+  });
+
   it("shows each member running with the step it is at", async () => {
     const run = runOver([member("a1")], { a1: succeeds(fakePort()) });
 
@@ -522,8 +564,7 @@ function settingsFor(deviceId: string): SettingsWrite {
     held: {
       thingName: `ambyte_${deviceId}`,
       issuedWriteId: `write-${deviceId}`,
-      networkCount: 1,
-      networkNames: ["JII-Field"],
+      networkName: "JII-Field",
       image: { name: "settings", offset: 0x9000, data: new Uint8Array([1, 2, 3]) },
     },
     record: { start: () => Promise.resolve(), finish: () => Promise.resolve() },
@@ -562,10 +603,19 @@ function credentialsRunOver(
 ) {
   const events: string[] = [];
   const issue = fakeIssuer(events, refused);
-  const run = runOver(members, scripts, { kind: "credentials", issuer: issue.issuer }, events);
+  /** What a unit names when asked again, for one that no longer names its member's serial. */
+  const asked = new Map<string, () => string | undefined>();
+  const units: BenchUnitReader = {
+    readSerial: (unitId) => {
+      const answer = asked.get(unitId) ?? (() => unitId.replace("unit-", "serial-"));
+      return Promise.resolve(answer());
+    },
+  };
+  const action: GroupRunAction = { kind: "credentials", issuer: issue.issuer, units };
+  const run = runOver(members, scripts, action, events);
   issue.state.run = run.run;
 
-  return { ...run, issue };
+  return { ...run, issue, asked };
 }
 
 function ambyte(deviceId: string, overrides: Partial<GroupFlashMember> = {}): GroupFlashMember {
@@ -681,6 +731,47 @@ describe("GroupBenchFlashRun over Credentials", () => {
       reason: { code: "RELEASE_NOT_SIGNED" },
     });
     expect(run.last("y2")).toEqual({ kind: "succeeded", version: "1.4.0" });
+  });
+
+  it("issues nothing for a member whose unit was swapped, fell silent or was unplugged during the release check", async () => {
+    const run = credentialsRunOver([ambyte("y1"), ambyte("y2"), ambyte("y3"), ambyte("y4")], {
+      y4: succeeds(fakePort()),
+    });
+    run.asked.set("unit-y1", () => "serial-other");
+    run.asked.set("unit-y2", () => undefined);
+    run.asked.set("unit-y3", () => {
+      run.gone.add("unit-y3");
+      return undefined;
+    });
+
+    await run.run.run();
+
+    expect(run.issue.calls).toEqual(["y4"]);
+    expect(run.events.slice(0, 5)).toEqual([
+      "check y1",
+      "check y2",
+      "check y3",
+      "check y4",
+      "issue y4 v1.4.0",
+    ]);
+    expect(run.last("y1")).toEqual({
+      kind: "failed",
+      reason: {
+        code: "UNIT_MISMATCH",
+        values: { deviceSerial: "serial-y1", reportedSerial: "serial-other" },
+      },
+      step: "check_unit",
+    });
+    expect(run.last("y2")).toEqual({
+      kind: "failed",
+      reason: { code: "UNIT_SILENT", values: {} },
+      step: "check_unit",
+    });
+    expect(run.last("y3")).toEqual({
+      kind: "skipped",
+      reason: { code: "UNIT_NOT_CONNECTED", values: {} },
+    });
+    expect(run.last("y4")).toEqual({ kind: "succeeded", version: "1.4.0" });
   });
 
   it("fails a member the platform refuses at the issue step, touching no port, and goes on", async () => {

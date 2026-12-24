@@ -18,6 +18,7 @@ import { describeApiError } from "@/util/apiError";
 import {
   FLASHABLE_RELEASE,
   bareFirmwareVersion,
+  defaultRelease,
   flashChoice,
   newerFirmwareVersion,
 } from "@/util/firmware-family";
@@ -48,6 +49,12 @@ interface FirmwareFlashPanelProps {
   reportedVersion: string | null;
   /** A port already chosen for this device's unit, reset since; the panel asks the unit once it is back. */
   port?: ResetPort;
+  /** A page that identifies the unit on every chosen port takes the choosing over. */
+  onChoosePort?: () => void;
+  /** Whether a settings image issued for the unit is in this panel's memory. */
+  onHeldChange?: (holdsImage: boolean) => void;
+  /** Whether a flash is on its way, from its release's check until the unit's last one. */
+  onFlashingChange?: (isFlashing: boolean) => void;
 }
 
 /** What the held settings image goes onto: a release written with it, or the running one. */
@@ -71,11 +78,14 @@ export function FirmwareFlashPanel({
   releases,
   reportedVersion,
   port,
+  onChoosePort,
+  onHeldChange,
+  onFlashingChange,
 }: FirmwareFlashPanelProps) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
   const { serial: hasSerial } = useIotBrowserSupport(family);
-  const { state, connect, check, flash, writeSettings, chooseAgain } = useBenchFlash(
+  const { state, connect, check, confirmUnit, flash, writeSettings, chooseAgain } = useBenchFlash(
     { deviceId: device.id, serialNumber: device.serialNumber, family },
     port,
   );
@@ -100,23 +110,29 @@ export function FirmwareFlashPanel({
   const running = unitVersion ?? knownVersion;
 
   const flashable = releases.filter(FLASHABLE_RELEASE[family]);
-  const newestStable = flashable.find(
-    (release) => !release.prerelease && flashChoice(family, release.version, running) === "update",
-  );
-  const picked = flashable.find(
-    (release) => release.version === (pickedTag ?? newestStable?.version),
-  );
+  const picked =
+    pickedTag === null
+      ? defaultRelease(family, flashable, running)
+      : flashable.find((release) => release.version === pickedTag);
   const choice = picked === undefined ? undefined : flashChoice(family, picked.version, running);
 
   const isAmbyte = family === "ambyte";
   const isBusy =
     state.kind === "choosingPort" || state.kind === "readingUnit" || state.kind === "running";
-  const isChecking = state.kind === "ready" && state.check?.kind === "checking";
+  const isChecking =
+    state.kind === "ready" && state.check !== undefined && state.check.kind !== "refused";
   const isRefused = choice === "older";
   const canChoosePort = hasSerial && !isBusy;
+  const plugIn =
+    onChoosePort === undefined
+      ? t("iot.devices.firmware.flash.plugIn")
+      : t("iot.devices.flashUnit.plugInNext");
+  const portHint = hasSerial ? plugIn : t("iot.devices.firmware.flash.noSerial");
   const canFlash = picked !== undefined && !isRefused;
   const isReadingHandedPort = port !== undefined && state.kind === "readingUnit";
-  const showsPortStep = state.kind !== "ready" && state.kind !== "running" && !isReadingHandedPort;
+  const isOtherUnit = state.kind === "otherUnit";
+  const showsPortStep =
+    state.kind !== "ready" && state.kind !== "running" && !isOtherUnit && !isReadingHandedPort;
   // A device with a certificate loses it the moment a settings image is issued.
   const rotatesCertificate = device.status === "active";
   // The unit has the image by then, and the page only waits for its Wi-Fi.
@@ -128,8 +144,22 @@ export function FirmwareFlashPanel({
       : describeApiError(settingsImage.issueError, t, locale);
 
   function handleChoosePort() {
+    if (onChoosePort !== undefined) {
+      onChoosePort();
+      return;
+    }
+
     setPickedTag(null);
     void connect();
+  }
+
+  async function runFlash(steps: () => Promise<void>) {
+    onFlashingChange?.(true);
+    try {
+      await steps();
+    } finally {
+      onFlashingChange?.(false);
+    }
   }
 
   async function checkAndFlash(ready: ReadyUnit, release: FirmwareRelease) {
@@ -141,12 +171,23 @@ export function FirmwareFlashPanel({
 
   function handleFlash() {
     if (state.kind === "ready" && picked !== undefined) {
-      void checkAndFlash(state, picked);
+      void runFlash(() => checkAndFlash(state, picked));
     }
   }
 
   function handleChooseAgain() {
     void chooseAgain();
+  }
+
+  function holdFor(target: SettingsTarget) {
+    setHeldFor(target);
+    onHeldChange?.(true);
+  }
+
+  function dropHeld() {
+    settingsImage.drop();
+    setHeldFor(null);
+    onHeldChange?.(false);
   }
 
   async function writeHeld(
@@ -162,8 +203,7 @@ export function FirmwareFlashPanel({
 
     // The bytes are dropped only once the unit took them; any other end keeps them for a retry.
     if (result?.outcome === "succeeded") {
-      settingsImage.drop();
-      setHeldFor(null);
+      dropHeld();
     }
   }
 
@@ -174,17 +214,20 @@ export function FirmwareFlashPanel({
       : Promise.resolve<KeptRelease>({ keeps: target.running });
   }
 
-  /** Issuing rotates the certificate, so a release that will not be written is refused before it. */
+  /**
+   * Issuing rotates the certificate, so a release that will not be written, or a unit swapped or
+   * unplugged since it was read, is refused before it.
+   */
   async function issueAndWrite(ready: ReadyUnit, { values, target }: PendingWrite) {
     const onto = await checkTarget(ready, target);
-    if (onto === undefined) {
+    if (onto === undefined || !(await confirmUnit(ready))) {
       return;
     }
 
     const firmwareVersion = target.mode === "release" ? target.release.version : target.running;
     const held = await settingsImage.issue({
       experimentId: values.experimentId,
-      networks: values.networks,
+      network: values.network,
       timezone: values.timezone,
       firmwareVersion: bareFirmwareVersion(firmwareVersion),
     });
@@ -192,7 +235,7 @@ export function FirmwareFlashPanel({
       return;
     }
 
-    setHeldFor(target);
+    holdFor(target);
     await writeHeld(ready.port, held, onto);
   }
 
@@ -223,13 +266,13 @@ export function FirmwareFlashPanel({
       setConfirming({ values, target });
       return;
     }
-    void issueAndWrite(state, { values, target });
+    void runFlash(() => issueAndWrite(state, { values, target }));
   }
 
   function handleConfirmRotate() {
     if (state.kind === "ready" && confirming !== null) {
       setConfirming(null);
-      void issueAndWrite(state, confirming);
+      void runFlash(() => issueAndWrite(state, confirming));
     }
   }
 
@@ -240,14 +283,10 @@ export function FirmwareFlashPanel({
   }
 
   function handleRetry() {
-    if (state.kind === "ready" && settingsImage.held !== null && heldFor !== null) {
-      void retryHeld(state, settingsImage.held, heldFor);
+    const { held } = settingsImage;
+    if (state.kind === "ready" && held !== null && heldFor !== null) {
+      void runFlash(() => retryHeld(state, held, heldFor));
     }
-  }
-
-  function handleStartOver() {
-    settingsImage.drop();
-    setHeldFor(null);
   }
 
   function unitVersionText({ reported, storage }: ReadyUnit) {
@@ -297,11 +336,7 @@ export function FirmwareFlashPanel({
   function renderPortStep() {
     return (
       <div className="space-y-3">
-        <p className="text-muted-foreground text-xs">
-          {hasSerial
-            ? t("iot.devices.firmware.flash.plugIn")
-            : t("iot.devices.firmware.flash.noSerial")}
-        </p>
+        <p className="text-muted-foreground text-xs">{portHint}</p>
         {hasSerial && <FirmwareAmbitAdapterNote family={family} />}
         <Button onClick={handleChoosePort} disabled={!canChoosePort}>
           <Usb className="mr-2 size-4" aria-hidden />
@@ -330,7 +365,7 @@ export function FirmwareFlashPanel({
 
   function renderChooseOtherPort() {
     return (
-      <Button variant="outline" onClick={handleChoosePort}>
+      <Button variant="outline" onClick={handleChoosePort} disabled={settingsImage.isIssuing}>
         {t("iot.devices.firmware.flash.chooseOtherPort")}
       </Button>
     );
@@ -387,7 +422,7 @@ export function FirmwareFlashPanel({
         retryLabel={retryLabel(heldFor)}
         canRetry={state.kind === "ready" && !isChecking}
         onRetry={handleRetry}
-        onStartOver={handleStartOver}
+        onStartOver={dropHeld}
       />
     );
   }
@@ -407,7 +442,12 @@ export function FirmwareFlashPanel({
 
   function renderBody() {
     if (flashable.length === 0) {
-      return <EmptyState size="inline" description={t("iot.devices.firmware.flash.noRelease")} />;
+      return (
+        <div className="space-y-4">
+          <EmptyState size="inline" description={t("iot.devices.firmware.flash.noRelease")} />
+          {onChoosePort !== undefined && renderChooseOtherPort()}
+        </div>
+      );
     }
 
     return (
@@ -417,6 +457,7 @@ export function FirmwareFlashPanel({
         {showsPortStep && renderPortStep()}
         {renderIssueError()}
         <FirmwareFlashStatus state={state} onChooseAgain={handleChooseAgain} />
+        {isOtherUnit && renderChooseOtherPort()}
       </div>
     );
   }

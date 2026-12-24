@@ -43,6 +43,10 @@ const bench = vi.hoisted(() => ({
   pickError: null,
   isConnected: (unitId: string) =>
     bench.units.some((unit) => unit.id === unitId && unit.state.kind === "connected"),
+  readSerial: (unitId: string) => {
+    const state = bench.units.find((unit) => unit.id === unitId)?.state;
+    return Promise.resolve(state?.kind === "connected" ? state.serial : undefined);
+  },
   connect: vi.fn(),
   close: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
@@ -236,9 +240,7 @@ function mountBench(ambytes: ReturnType<typeof benchAmbyte>[]) {
     },
     body: () => octetStream(bundle),
   });
-  server.mount(contract.iot.listDeviceActions, {
-    body: { items: [], page: 1, pageSize: 10, totalPages: 1, totalCount: 0 },
-  });
+  server.mount(contract.iot.listIotDeviceGroupLatestActions, { body: [] });
   server.mount(contract.experiments.listExperiments, { body: [EXPERIMENT] });
   server.mount(contract.experiments.getExperimentLocations, { body: [] });
   const row = createFlashAction({ outcome: "started" });
@@ -250,7 +252,6 @@ function mountBench(ambytes: ReturnType<typeof benchAmbyte>[]) {
       return {
         thingName,
         endpoint: "example-ats.iot.eu-central-1.amazonaws.com",
-        networkCount: 1,
         offset: 0x9000,
         image: base64(settingsImage(thingName)),
         credentialsWriteId: crypto.randomUUID(),

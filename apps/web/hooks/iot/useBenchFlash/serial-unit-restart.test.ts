@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import { SerialUnitRestart } from "./serial-unit-restart";
-import type { PortReturnRoute } from "./serial-unit-restart";
+import type { ExpectedUnit, PortReturnRoute } from "./serial-unit-restart";
 import type { SerialAccess, UnitReply } from "./web-serial-access";
 
 const port = (usbProductId = 0x1001): SerialPort => ({
@@ -60,7 +60,12 @@ function fakeAccess({
   };
 }
 
-function check(flashed: SerialPort, serial: FakeSerial, grantedBefore = [flashed]) {
+function check(
+  flashed: SerialPort,
+  serial: FakeSerial,
+  grantedBefore = [flashed],
+  expected?: ExpectedUnit,
+) {
   const routes: PortReturnRoute[] = [];
   const resets: SerialPort[] = [];
   const restart = new SerialUnitRestart(
@@ -68,6 +73,7 @@ function check(flashed: SerialPort, serial: FakeSerial, grantedBefore = [flashed
     grantedBefore,
     (route) => routes.push(route),
     fakeAccess(serial),
+    expected,
     (silent) => {
       resets.push(silent);
       return Promise.resolve();
@@ -137,6 +143,28 @@ describe("SerialUnitRestart", () => {
 
     expect((await restart.awaitReport(60_000)).version).toBe("1.4.0");
     expect(routes).toEqual(["choose-again"]);
+  });
+
+  it("counts the port the unit left on, the one it came back on and one chosen for it as its own", async () => {
+    const flashed = port();
+    const returned = port();
+    const chosen = port();
+    const { restart } = check(flashed, {
+      opens: new Set([returned]),
+      granted: [flashed, returned],
+      replies: [{ version: "1.4.0", printed: "" }],
+    });
+    expect(restart.uses(returned)).toBe(false);
+
+    await restart.awaitReport(60_000);
+    restart.offer(chosen);
+
+    expect([flashed, returned, chosen].map((candidate) => restart.uses(candidate))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(restart.uses(port())).toBe(false);
   });
 
   it("gives up at the deadline with what the unit printed last", async () => {
@@ -265,6 +293,69 @@ describe("SerialUnitRestart", () => {
 
     expect((await restart.awaitUnit(60_000))?.port).toBe(replugged);
     expect(routes).toEqual(["granted-port"]);
+  });
+
+  describe.each(["minipar", "ambit", "ambyte"] as const)("for a flashed %s", (family) => {
+    const expected: ExpectedUnit = { serialNumber: "94A9901C2B3D", family };
+    const own: UnitReply = { version: "1.4.0", serial: "94:a9:90:1c:2b:3d", printed: "own" };
+    const another: UnitReply = { version: "1.4.0", serial: "94:a9:90:1c:2b:ff", printed: "other" };
+
+    it("passes over another unit on the port a person chose, and takes its own once it is back", async () => {
+      const flashed = port();
+      const chosen = port();
+      const { restart, routes } = check(
+        flashed,
+        { opens: new Set([flashed, chosen]), granted: [], replies: [another, own] },
+        [flashed],
+        expected,
+      );
+      restart.offer(chosen);
+
+      expect(await restart.awaitReport(60_000)).toEqual(own);
+      expect(restart.answeredOn).toBe(flashed);
+      expect(routes).toEqual(["choose-again", "same-port"]);
+    });
+
+    it("reports the other unit's MAC, and nothing it printed, when only that one answered", async () => {
+      const flashed = port();
+      const { restart } = check(
+        flashed,
+        {
+          opens: new Set([flashed]),
+          granted: [],
+          replies: Array.from({ length: 5 }, () => another),
+        },
+        [flashed],
+        expected,
+      );
+
+      expect(await restart.awaitReport(8_000)).toEqual({
+        printed: "",
+        otherSerial: "94:a9:90:1c:2b:ff",
+      });
+      expect(restart.answeredOn).toBeUndefined();
+    });
+
+    it("keeps a chosen port that has not opened yet while another unit answers on the flashed one", async () => {
+      const flashed = port();
+      const chosen = port();
+      const opens = new Set([flashed]);
+      const { restart } = check(
+        flashed,
+        {
+          opens,
+          granted: [],
+          replies: [another, own],
+          onAnswered: () => opens.add(chosen),
+        },
+        [flashed],
+        expected,
+      );
+      restart.offer(chosen);
+
+      expect(await restart.awaitReport(60_000)).toEqual(own);
+      expect(restart.answeredOn).toBe(chosen);
+    });
   });
 
   it("lets the unit boot before it first reopens the port, so a normal restart never asks for it", async () => {

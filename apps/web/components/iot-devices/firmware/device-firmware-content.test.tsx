@@ -1,4 +1,5 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
+import { orpc } from "@/lib/orpc";
 import {
   createActiveCalibrationBlock,
   createActiveDeviceCalibration,
@@ -9,7 +10,8 @@ import {
   createProvenFirmwareRange,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, waitFor } from "@/test/test-utils";
+import { act, render, screen, waitFor } from "@/test/test-utils";
+import { QueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -146,6 +148,24 @@ describe("DeviceFirmwareContent", () => {
 
     expect(await screen.findByText("iot.devices.firmware.loadError")).toBeInTheDocument();
     expect(screen.getByText("iot.devices.firmware.currentTitle")).toBeInTheDocument();
+  });
+
+  it("keeps the flash panel and the releases when a later read of them fails", async () => {
+    mountAll({ deviceType: "ambit", releases: [createFirmwareRelease({ version: "v1.4.0" })] });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+    render(<DeviceFirmwareContent />, { queryClient });
+    expect(await screen.findByText("iot.devices.firmware.flash.title")).toBeInTheDocument();
+    const laterReads = server.mount(contract.iot.listIotFirmwareReleases, { status: 500 });
+
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: orpc.iot.listIotFirmwareReleases.key() });
+      // The page hears of it on a later tick.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(laterReads.called).toBe(true);
+    expect(screen.getByText("iot.devices.firmware.flash.title")).toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.firmware.loadError")).not.toBeInTheDocument();
   });
 
   it("says the family has no firmware line when the backend has no repository for it", async () => {

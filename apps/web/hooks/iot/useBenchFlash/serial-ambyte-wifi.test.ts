@@ -61,7 +61,7 @@ function askWifi(portOf: () => SerialPort | undefined) {
       return Promise.resolve();
     },
   };
-  return new AmbyteWifiCheck(["JII-Field"], new SerialAmbyteWifi(portOf), clock).run();
+  return new AmbyteWifiCheck("JII-Field", new SerialAmbyteWifi(portOf), clock).run();
 }
 
 describe("SerialAmbyteWifi", () => {
@@ -72,7 +72,7 @@ describe("SerialAmbyteWifi", () => {
 
     const outcome = await askWifi(() => port);
 
-    expect(outcome).toEqual({ outcome: "joined", networks: ["JII-Field"] });
+    expect(outcome).toEqual({ outcome: "joined", network: "JII-Field" });
     expect(count).toEqual({ opens: 1, closes: 1 });
   });
 

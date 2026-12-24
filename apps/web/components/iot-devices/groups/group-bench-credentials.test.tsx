@@ -42,6 +42,10 @@ const bench = vi.hoisted(() => ({
   pickError: null,
   isConnected: (unitId: string) =>
     bench.units.some((unit) => unit.id === unitId && unit.state.kind === "connected"),
+  readSerial: (unitId: string) => {
+    const state = bench.units.find((unit) => unit.id === unitId)?.state;
+    return Promise.resolve(state?.kind === "connected" ? state.serial : undefined);
+  },
   connect: vi.fn(),
   close: vi.fn((unitId: string) => {
     events.push(`close ${unitId}`);
@@ -228,12 +232,8 @@ function mountBench({
     },
   });
   server.mount(contract.iot.listIotFirmwareReleases, { body: { releases: [AMBYTE_V140] } });
-  server.mount(contract.iot.listDeviceActions, {
-    body: (call: SpyCall) => {
-      const action = latest.get(String(call.params.deviceId));
-      const items = action === undefined ? [] : [action];
-      return { items, page: 1, pageSize: 10, totalPages: 1, totalCount: items.length };
-    },
+  const latestReads = server.mount(contract.iot.listIotDeviceGroupLatestActions, {
+    body: [...latest.values()],
   });
   server.mount(contract.experiments.listExperiments, { body: [EXPERIMENT, OTHER_EXPERIMENT] });
   server.mount(contract.experiments.getExperimentLocations, { body: locations });
@@ -249,7 +249,6 @@ function mountBench({
     body: (call: SpyCall) => ({
       thingName: `ambyte_${String(call.params.deviceId).slice(0, 8)}`,
       endpoint: "example-ats.iot.eu-central-1.amazonaws.com",
-      networkCount: 1,
       offset: 0x9000,
       image: btoa("NVS"),
       credentialsWriteId: crypto.randomUUID(),
@@ -257,7 +256,7 @@ function mountBench({
   });
   const finishWrite = server.mount(contract.iot.finishDeviceCredentialsWrite, { body: {} });
 
-  return { issue, finishWrite, memberReads };
+  return { issue, finishWrite, memberReads, latestReads };
 }
 
 function issuedFor(issue: { calls: SpyCall[] }) {
@@ -358,7 +357,7 @@ describe("GroupBenchCredentials", () => {
 
     await waitFor(() => {
       expect(
-        within(deviceRow("Byte 2")).getByText("iot.devices.flashUnit.mayNotFlash:Byte 2"),
+        within(deviceRow("Byte 2")).getByText("iot.groups.bench.credentials.mayNotWrite:Byte 2"),
       ).toBeVisible();
     });
     expect(
@@ -380,6 +379,22 @@ describe("GroupBenchCredentials", () => {
     expect(
       screen.getByRole("button", { name: "iot.groups.bench.credentials.start:1" }),
     ).toBeEnabled();
+  });
+
+  it("speaks of Credentials while nothing has run and it reaches no member", async () => {
+    const leaf = createDeviceGroupMember({
+      name: "Leaf 1",
+      deviceType: "ambit",
+      serialNumber: "94:A9:90:1C:2B:01",
+    });
+    mountBench({ members: [leaf], units: [unitFor(leaf, "1.3.0")] });
+
+    render(<GroupBenchContent />);
+    expect(await screen.findByText("iot.groups.bench.flash.resultsEmpty")).toBeVisible();
+    await chooseCredentials();
+
+    expect(screen.getByText("iot.groups.bench.credentials.resultsEmpty")).toBeVisible();
+    expect(screen.getByText("iot.groups.bench.credentials.releasesEmpty")).toBeVisible();
   });
 
   it("says a member is bound to other experiments than the one picked", async () => {
@@ -489,7 +504,7 @@ describe("GroupBenchCredentials", () => {
     expect(issuedFor(issue)).toEqual([holds.deviceId, fresh.deviceId]);
     expect(issue.body).toEqual({
       experimentId: EXPERIMENT.id,
-      networks: [{ ssid: "JII-Field", password: WIFI_PASSWORD }],
+      network: { ssid: "JII-Field", password: WIFI_PASSWORD },
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       firmwareVersion: "1.4.0",
     });
@@ -553,7 +568,7 @@ describe("GroupBenchCredentials", () => {
               scriptVersion: null,
             },
             clock: { outcome: "refused", unitMessage },
-            wifi: { outcome: "notJoined", networks: ["JII-Field"], seconds: 60 },
+            wifi: { outcome: "notJoined", network: "JII-Field", seconds: 60 },
           },
         },
         unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: fakePort() }),
@@ -624,6 +639,7 @@ describe("GroupBenchCredentials", () => {
         "iot.devices.firmware.flash.stage.joining",
       );
     });
+    expect(screen.getByText("iot.groups.bench.credentials.connectPaused")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "iot.groups.bench.flash.stop" }));
     joining.finish();
 
@@ -639,6 +655,31 @@ describe("GroupBenchCredentials", () => {
     expect(
       within(await resultsRow("Byte 2")).getByText("iot.groups.bench.flash.row.waiting"),
     ).toBeVisible();
+  });
+
+  it("reads the member list and the record again once when a run ends, however many it wrote to", async () => {
+    const bytes = [ambyte("Byte 1", 1), ambyte("Byte 2", 2), ambyte("Byte 3", 3)];
+    const { memberReads, latestReads } = mountBench({
+      members: bytes,
+      units: bytes.map((member) => unitFor(member, "1.3.0")),
+    });
+    for (const member of bytes) flasher.scripts.set(member.deviceId, succeeds);
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+    await chooseCredentials();
+    await fillSettings();
+    const before = { members: memberReads.calls.length, latest: latestReads.calls.length };
+    const start = { name: "iot.groups.bench.credentials.start:3" };
+    await user.click(screen.getByRole("button", start));
+
+    await waitFor(() => {
+      expect(latestReads.calls).toHaveLength(before.latest + 1);
+    });
+    expect(await screen.findByRole("button", start)).toBeEnabled();
+    expect(events.filter((event) => event.startsWith("flash "))).toHaveLength(3);
+    expect(memberReads.calls).toHaveLength(before.members + 1);
+    expect(latestReads.calls).toHaveLength(before.latest + 1);
   });
 
   it("counts only the Ambytes the run writes to in the rotate warning", async () => {

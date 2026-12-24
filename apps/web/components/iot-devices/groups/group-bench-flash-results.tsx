@@ -2,8 +2,10 @@
 
 import type { GroupFlashRows } from "@/hooks/iot/useGroupBenchFlash/useGroupBenchFlash";
 
-import type { DeviceAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
-import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
+import type {
+  IotDeviceGroupLatestAction,
+  IotDeviceGroupMember,
+} from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 import { useTranslation } from "@repo/i18n";
 
 import type { GroupBenchAction } from "./group-bench-action-card";
@@ -11,10 +13,11 @@ import { GroupBenchFlashLatestRow } from "./group-bench-flash-latest-row";
 import { GroupBenchFlashResultRow } from "./group-bench-flash-result-row";
 
 interface GroupBenchFlashResultsProps {
+  action: GroupBenchAction;
   members: IotDeviceGroupMember[];
   rows: GroupFlashRows;
   runAction: GroupBenchAction;
-  latestByMember: ReadonlyMap<string, DeviceAction>;
+  latestByMember: ReadonlyMap<string, IotDeviceGroupLatestAction>;
   labelByDeviceId: ReadonlyMap<string, string>;
   onChooseAgain: () => void;
 }
@@ -24,6 +27,7 @@ interface GroupBenchFlashResultsProps {
  * reload, each member's latest flash or credentials write from the device action record.
  */
 export function GroupBenchFlashResults({
+  action,
   members,
   rows,
   runAction,
@@ -62,17 +66,19 @@ export function GroupBenchFlashResults({
   }
 
   function renderLatestRow(member: IotDeviceGroupMember) {
-    const action = latestByMember.get(member.deviceId);
+    const latest = latestByMember.get(member.deviceId);
     return (
-      action !== undefined && (
-        <GroupBenchFlashLatestRow key={member.deviceId} label={labelOf(member)} action={action} />
+      latest !== undefined && (
+        <GroupBenchFlashLatestRow key={member.deviceId} label={labelOf(member)} action={latest} />
       )
     );
   }
 
   if (!hasRun && withLatest.length === 0) {
     return (
-      <p className="text-muted-foreground text-xs">{t("iot.groups.bench.flash.resultsEmpty")}</p>
+      <p className="text-muted-foreground text-xs">
+        {t(`iot.groups.bench.${action}.resultsEmpty`)}
+      </p>
     );
   }
 

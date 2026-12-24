@@ -17,9 +17,6 @@ import { browserTimezone } from "./firmware-ambyte-timezone-fields";
 
 type Translate = ReturnType<typeof useTranslation>["t"];
 
-/** The firmware's settings hold one network so far; the image takes up to three. */
-const AMBYTE_NETWORK_CAPACITY = 1;
-
 /** Where the time zone in the field comes from. Only a site's own needs no confirmation. */
 const zTimezoneSource = z.enum(["browser", "site", "operator"]);
 
@@ -28,21 +25,16 @@ export function ambyteSettingsFormSchema(t: Translate) {
   return z
     .object({
       experimentId: z.string().min(1, t("iot.devices.firmware.flash.ambyte.experimentRequired")),
-      networks: z
-        .array(
-          z.object({
-            ssid: z.string().refine((ssid) => zWifiNetwork.shape.ssid.safeParse(ssid).success, {
-              message: t("iot.devices.firmware.flash.ambyte.ssidInvalid"),
-            }),
-            password: z
-              .string()
-              .refine((password) => zWifiNetwork.shape.password.safeParse(password).success, {
-                message: t("iot.devices.firmware.flash.ambyte.passwordInvalid"),
-              }),
+      network: z.object({
+        ssid: z.string().refine((ssid) => zWifiNetwork.shape.ssid.safeParse(ssid).success, {
+          message: t("iot.devices.firmware.flash.ambyte.ssidInvalid"),
+        }),
+        password: z
+          .string()
+          .refine((password) => zWifiNetwork.shape.password.safeParse(password).success, {
+            message: t("iot.devices.firmware.flash.ambyte.passwordInvalid"),
           }),
-        )
-        .min(1)
-        .max(AMBYTE_NETWORK_CAPACITY),
+      }),
       siteId: z.string(),
       timezone: z
         .string()
@@ -70,7 +62,7 @@ export type AmbyteSettingsValues = z.infer<ReturnType<typeof ambyteSettingsFormS
 export function ambyteSettingsDefaults(): AmbyteSettingsValues {
   return {
     experimentId: "",
-    networks: [{ ssid: "", password: "" }],
+    network: { ssid: "", password: "" },
     siteId: "",
     timezone: browserTimezone(),
     timezoneSource: "browser",

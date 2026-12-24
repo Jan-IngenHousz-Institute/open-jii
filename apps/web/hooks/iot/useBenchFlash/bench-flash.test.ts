@@ -8,7 +8,10 @@ import { createFlashAction } from "@/test/factories";
 import { FakeAmbitBootloader } from "@/test/fake-ambit-bootloader";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { zReportedDeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import {
+  MAX_DEVICE_MESSAGE_LENGTH,
+  zReportedDeviceActionFailure,
+} from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type * as IotModule from "@repo/iot";
 import type { FlashImage } from "@repo/iot";
 import { FLASH_FAMILY_SPECS } from "@repo/iot";
@@ -314,6 +317,18 @@ describe("BenchFlash", () => {
     });
   });
 
+  it("refuses another unit that answers in the flashed one's place, whatever release it runs", async () => {
+    const { result } = await flashOnce({
+      report: { printed: "", otherSerial: "94:a9:90:1c:2b:ff" },
+    });
+
+    expect(failureOf(result)).toEqual({
+      step: "restart",
+      code: "UNIT_MISMATCH",
+      values: { deviceSerial: DEVICE_SERIAL, reportedSerial: "94:a9:90:1c:2b:ff" },
+    });
+  });
+
   it("records no device message when the unit printed nothing", async () => {
     const { result } = await flashOnce({ report: { printed: "  " } });
 
@@ -362,6 +377,7 @@ interface AmbyteSession {
   wifi?: AmbyteWifiOutcome;
   /** The partition table on the unit. */
   table?: Uint8Array;
+  networkName?: string;
 }
 
 async function flashAmbyte({
@@ -370,6 +386,7 @@ async function flashAmbyte({
   check,
   wifi,
   table = PARTITION_TABLE,
+  networkName,
 }: AmbyteSession = {}) {
   const unit = new FakeAmbitBootloader(table);
   unit.unit = { chip: "ESP32-S3", mac: AMBYTE_MAC };
@@ -387,6 +404,7 @@ async function flashAmbyte({
     deviceSerial: DEVICE_SERIAL,
     release,
     settings: SETTINGS,
+    networkName,
     bootloader: unit,
     records: [rowOf("credentials", rows), rowOf("flash", rows)],
     restart: { awaitReport: () => Promise.resolve(report) },
@@ -473,6 +491,70 @@ describe("BenchFlash for an Ambyte", () => {
     });
   });
 
+  it("keeps what the unit printed without the name of the network it was given", async () => {
+    const networkName = "Lab (2.4) $& 1";
+    const printed = (name: string) =>
+      `wifi:connected with ${name}, aid = 1\nE (912) wifi: ${name} rejected, not Lab`;
+
+    const silent = await flashAmbyte({ networkName, report: { printed: printed(networkName) } });
+    const older = await flashAmbyte({
+      networkName,
+      report: { version: "2.2.0", printed: printed(networkName) },
+    });
+
+    expect(failureOf(silent.result)).toMatchObject({
+      code: "RESTART_TIMEOUT",
+      deviceMessage: printed("[SSID]"),
+    });
+    expect(failureOf(older.result)).toMatchObject({
+      code: "RESTART_VERSION_MISMATCH",
+      deviceMessage: printed("[SSID]"),
+    });
+  });
+
+  it("leaves out the network an Ambyte flashed without settings says it joins", async () => {
+    const printed = [
+      'I (812) wifi_manager: wifi_creds: applying seeded credentials for SSID "Field, "North""',
+      "I (912) wifi:connected with Field, aid station, aid = 1, channel 6, BW20",
+      'I (915) wifi_manager: Associated with AP "Field-North"',
+      "I (931) wifi_manager: Got IP from AP",
+      'I (990) wifi_manager: Associated with AP "Fie',
+    ].join("\r\n");
+
+    const { result } = await flashAmbyte({ report: { printed } });
+
+    const { deviceMessage } = failureOf(result) ?? {};
+    expect(deviceMessage).not.toMatch(/Field|North|Fie|station/);
+    expect(deviceMessage?.split("\r\n")).toEqual([
+      "I (812) wifi_manager: wifi_creds: applying seeded credentials for SSID [SSID]",
+      "I (912) wifi:connected with [SSID], aid = 1, channel 6, BW20",
+      "I (915) wifi_manager: Associated with AP [SSID]",
+      "I (931) wifi_manager: Got IP from AP",
+      "I (990) wifi_manager: Associated with AP [SSID]",
+    ]);
+  });
+
+  it("finds a network's name whose last space was trimmed off with the message", async () => {
+    const { result } = await flashAmbyte({
+      networkName: "JII Field ",
+      report: { printed: "wifi: joining JII Field" },
+    });
+
+    expect(failureOf(result)?.deviceMessage).toBe("wifi: joining [SSID]");
+  });
+
+  it("leaves no part of the network's name where a long message is cut", async () => {
+    const networkName = "JII-Field";
+    const padding = "x".repeat(MAX_DEVICE_MESSAGE_LENGTH - 4);
+
+    const { result } = await flashAmbyte({
+      networkName,
+      report: { printed: `${padding}${networkName}` },
+    });
+
+    expect(failureOf(result)?.deviceMessage).toBe(`${padding}[SSI`);
+  });
+
   it("fails the rows already started when a later start is refused, and writes nothing", async () => {
     const unit = new FakeAmbitBootloader(PARTITION_TABLE);
     const finished: BenchFlashResult[] = [];
@@ -508,6 +590,37 @@ describe("BenchFlash for an Ambyte", () => {
     expect(unit.calls).toEqual([]);
   });
 
+  it("gives every other row its result when one of them does not take it", async () => {
+    const finished: BenchFlashResult[] = [];
+    const refusing: BenchFlashRecord = {
+      start: () => Promise.resolve(),
+      finish: () => Promise.reject(new Error("The credentials row was finished before")),
+    };
+    const flash: BenchFlashRecord = {
+      start: () => Promise.resolve(),
+      finish: (result) => {
+        finished.push(result);
+        return Promise.resolve();
+      },
+    };
+
+    const run = new BenchFlash({
+      spec: FLASH_FAMILY_SPECS.ambyte,
+      deviceSerial: AMBYTE_MAC,
+      release: ambyteRelease,
+      settings: SETTINGS,
+      bootloader: new FakeAmbitBootloader(PARTITION_TABLE),
+      records: [refusing, flash],
+      restart: { awaitReport: () => Promise.resolve({ version: "2.3.0", printed: "" }) },
+      onStage: () => undefined,
+      onProgress: () => undefined,
+      now: () => 1_000,
+    }).run();
+
+    await expect(run).rejects.toBeInstanceOf(Error);
+    expect(finished).toHaveLength(1);
+  });
+
   it("fails every row with the unit check's failure, and succeeds them with what it reported", async () => {
     const failed = await flashAmbyte({ check: failingCheck });
     const passed = await flashAmbyte({ check: passingCheck });
@@ -523,7 +636,7 @@ describe("BenchFlash for an Ambyte", () => {
   });
 
   it("asks about the network once every row succeeded, and a network not joined fails nothing", async () => {
-    const wifi: AmbyteWifiOutcome = { outcome: "notJoined", networks: ["JII-Field"], seconds: 60 };
+    const wifi: AmbyteWifiOutcome = { outcome: "notJoined", network: "JII-Field", seconds: 60 };
 
     const { result, rows, stages } = await flashAmbyte({ check: passingCheck, wifi });
 
@@ -541,7 +654,7 @@ describe("BenchFlash for an Ambyte", () => {
   it("asks nothing about the network of a unit whose check failed", async () => {
     const { result, rows, stages } = await flashAmbyte({
       check: failingCheck,
-      wifi: { outcome: "joined", networks: ["JII-Field"] },
+      wifi: { outcome: "joined", network: "JII-Field" },
     });
 
     expect(result).toEqual({ outcome: "failed", failure: OTHER_THING });

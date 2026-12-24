@@ -5,32 +5,27 @@ import { BenchMemberFlasher } from "@/hooks/iot/useGroupBenchFlash/bench-member-
 import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type {
   BenchHandOver,
+  GroupFlashEndRow,
   GroupFlashMember,
   GroupFlashRow,
   MemberFlasher,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
+import { useRefreshDeviceActions } from "@/hooks/iot/useRefreshDeviceActions/useRefreshDeviceActions";
 import { orpc } from "@/lib/orpc";
-import { FLASHABLE_RELEASE } from "@/util/firmware-family";
+import { FLASHABLE_RELEASE, defaultRelease } from "@/util/firmware-family";
 import type { BenchFlashFamily } from "@/util/firmware-family";
-import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
 import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
-
-/** How a unit's flash ended: flashed, skipped with a reason, or failed at a step. */
-export type SittingFlashEnd = Extract<GroupFlashRow, { kind: "succeeded" | "skipped" | "failed" }>;
-
-function isEnd(row: GroupFlashRow): row is SittingFlashEnd {
-  return row.kind === "succeeded" || row.kind === "skipped" || row.kind === "failed";
-}
 
 /**
  * A sitting's flash: the release its family's units are flashed with, picked as the group flash
  * picks one, and each unit's flash through the group flash's run of one member.
  */
 export function useSittingFlash(family: CalibrationFamily, options: { enabled: boolean }) {
-  const queryClient = useQueryClient();
+  const refreshDeviceActions = useRefreshDeviceActions();
   const eligibility = familyFlashEligibility(family);
   const isFamilyFlashed = options.enabled && eligibility.kind === "eligible";
   const families = isFamilyFlashed ? [eligibility.family] : [];
@@ -45,11 +40,12 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
     flashFamily === undefined
       ? undefined
       : releaseRead?.data?.releases.filter(FLASHABLE_RELEASE[flashFamily]);
+  const newestStable =
+    flashFamily === undefined ? undefined : defaultRelease(flashFamily, releases ?? [], null);
 
-  // Only a pick the operator made is held; until then the newest stable release is picked.
+  // Only a pick the operator made is held; until then the page's own release is picked.
   const [pick, setPick] = useState<{ tag: string | null } | null>(null);
-  const pickedTag =
-    pick === null ? (releases?.find((release) => !release.prerelease)?.version ?? null) : pick.tag;
+  const pickedTag = pick === null ? (newestStable?.version ?? null) : pick.tag;
   const release: FirmwareRelease | null =
     releases?.find((candidate) => candidate.version === pickedTag) ?? null;
 
@@ -68,7 +64,7 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
 
   /** Flashes one unit, handing its port over and back, and resolves to how its row ended. */
   const flash = useCallback(
-    async (member: GroupFlashMember, bench: BenchHandOver): Promise<SittingFlashEnd | null> => {
+    async (member: GroupFlashMember, bench: BenchHandOver): Promise<GroupFlashEndRow | null> => {
       // Read after the run, so held in an object the type checker does not narrow.
       const ended: { row: GroupFlashRow } = { row: { kind: "waiting" } };
       const run = new GroupBenchFlashRun({
@@ -87,12 +83,12 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
       try {
         await run.run();
       } finally {
-        await queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceActions.key() });
+        await refreshDeviceActions();
         setIsFlashing(false);
       }
-      return isEnd(ended.row) ? ended.row : null;
+      return GroupBenchFlashRun.isEnd(ended.row) ? ended.row : null;
     },
-    [flasher, queryClient],
+    [flasher, refreshDeviceActions],
   );
 
   /** The one place a flash opens the port chooser: a person answering Needs a person. */

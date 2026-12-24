@@ -20,6 +20,7 @@ import type { AmbyteUnitReport } from "./ambyte-unit-check";
 import type { AmbyteWifiOutcome } from "./ambyte-wifi-check";
 import type { CheckedRelease } from "./checked-release";
 import { FlashStopped } from "./flash-stopped";
+import { ResultNotRecorded } from "./result-not-recorded";
 
 /** The steps that run once every image was read back, so a flash that stops there put its release on. */
 const STEPS_AFTER_VERIFY = ["restart", "check_identity"] as const;
@@ -47,6 +48,11 @@ export const isStepAfterVerify = (step: string) =>
 /** The steps that stop a flash once its first write has begun. */
 const STEPS_AFTER_WRITING: readonly BenchFlashStep[] = ["write", "verify", ...STEPS_AFTER_VERIFY];
 
+/** Whether a flash that stopped at this step left the unit as it was. */
+export function isBeforeFirstWrite(step: BenchFlashStep): boolean {
+  return !STEPS_AFTER_WRITING.includes(step);
+}
+
 /**
  * The release whose write onto a device failed part way at a bench, from the device's flashes,
  * newest first. A flash that stopped before its first write left the unit as it was, so the one
@@ -62,7 +68,7 @@ export function unfinishedWriteOf(flashes: readonly DeviceAction[]): FlashWritte
       return null;
     }
 
-    if (STEPS_AFTER_WRITING.includes(step)) {
+    if (!isBeforeFirstWrite(step)) {
       return entry.written;
     }
   }
@@ -105,6 +111,8 @@ export interface RestartReport {
   printed: string;
   /** An Ambyte's `identity`, when that is how it reported its version. */
   identity?: AmbyteIdentity;
+  /** The MAC of another unit, when only that one answered. */
+  otherSerial?: string;
 }
 
 export interface UnitRestart {
@@ -136,6 +144,8 @@ export interface BenchFlashParts {
   release: CheckedRelease | KeptRelease;
   /** A per-unit image written in the same session, such as an Ambyte's settings image. */
   settings?: FlashImage;
+  /** The network the settings image names, which a row's readers may not all know. */
+  networkName?: string;
   bootloader: FlashBootloader;
   /** Every row this session finishes, such as the flash and the credentials write. */
   records: readonly BenchFlashRecord[];
@@ -165,10 +175,17 @@ const RECORD_REFUSED: BenchFlashResult = {
   failure: { step: "record", code: "RECORD_REFUSED", values: {} },
 };
 
-const asDeviceMessage = (printed: string) => {
-  const message = printed.trim().slice(0, MAX_DEVICE_MESSAGE_LENGTH);
-  return message === "" ? {} : { deviceMessage: message };
-};
+const NETWORK_NAME_MASK = "[SSID]";
+
+/**
+ * The lines in which an Ambyte's firmware, and the Wi-Fi driver under it, print the name of the
+ * network they join. A name can hold a quote or a comma, and a line can be cut short.
+ */
+const AMBYTE_NETWORK_LINES: readonly RegExp[] = [
+  /(Associated with AP ).*/g,
+  /(applying seeded credentials for SSID ).*/g,
+  /(wifi:\s*connected with )(?:.*(?=, aid)|.*)/g,
+];
 
 /**
  * One flash of one checked release onto one registered unit at a bench, with any per-unit image,
@@ -184,10 +201,23 @@ export class BenchFlash {
 
     const result = await this.attempt();
 
-    for (const record of this.parts.records) {
-      await record.finish(result);
-    }
+    await BenchFlash.finish(this.parts.records, result);
     return this.withNetwork(result);
+  }
+
+  /** Every row is tried whatever became of the others, so one refusal leaves only its own started. */
+  private static async finish(
+    records: readonly BenchFlashRecord[],
+    result: BenchFlashResult,
+  ): Promise<void> {
+    const refusals: unknown[] = [];
+    for (const record of records) {
+      await record.finish(result).catch((error: unknown) => refusals.push(error));
+    }
+
+    if (refusals.length > 0) {
+      throw new ResultNotRecorded(result);
+    }
   }
 
   // The release and settings are on the unit whatever its network does, and a page closed during
@@ -213,9 +243,7 @@ export class BenchFlash {
         started.push(record);
       }
     } catch (error) {
-      for (const record of started) {
-        await record.finish(RECORD_REFUSED);
-      }
+      await BenchFlash.finish(started, RECORD_REFUSED).catch(() => undefined);
       throw error;
     }
   }
@@ -362,7 +390,7 @@ export class BenchFlash {
   }
 
   private async awaitRestart(): Promise<RestartReport> {
-    const { restart, release, onStage, now = Date.now } = this.parts;
+    const { restart, release, deviceSerial, onStage, now = Date.now } = this.parts;
     const expected = "keeps" in release ? release.keeps : release.version;
 
     onStage("restarting");
@@ -370,12 +398,20 @@ export class BenchFlash {
       .awaitReport(now() + RESTART_WAIT_SECONDS * 1000)
       .catch((): RestartReport => ({ printed: "" }));
 
+    if (report.otherSerial !== undefined) {
+      throw new FlashStopped({
+        step: "restart",
+        code: "UNIT_MISMATCH",
+        values: { deviceSerial, reportedSerial: report.otherSerial },
+      });
+    }
+
     if (report.version === undefined) {
       throw new FlashStopped({
         step: "restart",
         code: "RESTART_TIMEOUT",
         values: { seconds: RESTART_WAIT_SECONDS },
-        ...asDeviceMessage(report.printed),
+        ...this.deviceMessage(report.printed),
       });
     }
 
@@ -384,11 +420,30 @@ export class BenchFlash {
         step: "restart",
         code: "RESTART_VERSION_MISMATCH",
         values: { expected, reported: report.version },
-        ...asDeviceMessage(report.printed),
+        ...this.deviceMessage(report.printed),
       });
     }
 
     return report;
+  }
+
+  /** The name goes before the message is cut, so no part of it is left at the end. */
+  private deviceMessage(printed: string): Pick<BenchFlashFailure, "deviceMessage"> {
+    const message = this.withoutNetworkName(printed).trim().slice(0, MAX_DEVICE_MESSAGE_LENGTH);
+    return message === "" ? {} : { deviceMessage: message };
+  }
+
+  /** A unit flashed without settings joins a network the page was never told the name of. */
+  private withoutNetworkName(printed: string): string {
+    const { spec, networkName } = this.parts;
+    const lines = spec.family === "ambyte" ? AMBYTE_NETWORK_LINES : [];
+    const masked = lines.reduce(
+      (text, line) => text.replace(line, `$1${NETWORK_NAME_MASK}`),
+      printed,
+    );
+
+    const known = networkName?.trim() ?? "";
+    return known === "" ? masked : masked.replaceAll(known, NETWORK_NAME_MASK);
   }
 
   private async checkUnit(report: RestartReport): Promise<BenchFlashResult> {

@@ -1,6 +1,7 @@
-import type { BenchFlashStep } from "@/hooks/iot/useBenchFlash/bench-flash";
-import type { GroupFlashReason } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
-import type { SittingFlashEnd } from "@/hooks/iot/useSittingFlash/useSittingFlash";
+import type {
+  GroupFlashEndRow,
+  GroupFlashFailure,
+} from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type { ApiErrorText } from "@/util/apiError";
 
 import type { UnitRefusal } from "./unit-admission";
@@ -17,7 +18,7 @@ export type SessionStep = (typeof SESSION_STEPS)[number];
 export type StepReason =
   | { source: "platform"; error: ApiErrorText }
   | { source: "bench"; headline: string; detail?: ApiErrorText }
-  | { source: "flash"; reason: GroupFlashReason; step?: BenchFlashStep; deviceMessage?: string }
+  | ({ source: "flash" } & GroupFlashFailure)
   | { source: "refused"; refusal: UnitRefusal };
 
 /** One step's outcome, in the per-row shape bulk registration reports: done, or failed and why. */
@@ -123,7 +124,7 @@ export function unitsNotJoined(units: SessionUnit[]): SessionUnit[] {
  * A unit already on the picked release was not flashed again, and one the flash passed over is
  * measured on its own firmware; only a unit gone from its port failed.
  */
-export function flashOutcome(end: SittingFlashEnd): StepOutcome {
+export function flashOutcome(end: GroupFlashEndRow): StepOutcome {
   switch (end.kind) {
     case "succeeded":
       return { status: "done" };
@@ -146,6 +147,7 @@ export function flashOutcome(end: SittingFlashEnd): StepOutcome {
           reason: end.reason,
           step: end.step,
           deviceMessage: end.deviceMessage,
+          isUnrecorded: end.isUnrecorded,
         },
       };
   }

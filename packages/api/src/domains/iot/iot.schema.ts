@@ -535,11 +535,7 @@ export const zWifiNetwork = z.object({
 
 export const zIssueIotSettingsImageBody = z.object({
   experimentId: z.string().guid().describe("The experiment the device is onboarded to"),
-  networks: z
-    .array(zWifiNetwork)
-    .min(1)
-    .max(3)
-    .describe("Wi-Fi networks in the order the unit tries them. Never stored."),
+  network: zWifiNetwork.describe("The Wi-Fi network the unit joins. Never stored."),
   timezone: z.string().min(1).max(47).describe("IANA time zone the unit keeps its clock in"),
   firmwareVersion: z
     .string()
@@ -547,16 +543,11 @@ export const zIssueIotSettingsImageBody = z.object({
     .describe("The release written with the image, or the running one when the image goes alone"),
 });
 
-// Returned once: the image holds the device's private key and Wi-Fi passwords, and the platform
+// Returned once: the image holds the device's private key and Wi-Fi password, and the platform
 // keeps neither.
 export const zIotSettingsImage = z.object({
   thingName: z.string(),
   endpoint: z.string().describe("MQTT broker host the image points the device at"),
-  networkCount: z
-    .number()
-    .int()
-    .positive()
-    .describe("How many of the networks sent the image holds, in their order"),
   offset: z.number().int().nonnegative().describe("Flash address the image is written at"),
   image: z.string().describe("The settings partition, base64"),
   credentialsWriteId: z

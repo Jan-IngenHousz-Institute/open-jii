@@ -1,3 +1,4 @@
+import { BenchFlashSession } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { FakeAmbitBootloader } from "@/test/fake-ambit-bootloader";
 import { act, renderHook, waitFor } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -128,5 +129,28 @@ describe("useBenchIdentification", () => {
       ["identify", "leave", "close"],
     ]);
     expect(bench.sessions[0]?.hasWritten).toBe(false);
+  });
+
+  it("never opens a port a flash still runs on, and keeps the unit it had", async () => {
+    const flashing = { ...port };
+    const isRunningOn = vi
+      .spyOn(BenchFlashSession, "isRunningOn")
+      .mockImplementation((candidate) => candidate === flashing);
+    stubSerial(() => Promise.resolve(flashing));
+    const { result } = renderHook(() => useBenchIdentification("ambit"));
+
+    await act(() => result.current.identify());
+    expect(result.current.state).toEqual({ kind: "portFlashing" });
+
+    const kept = { port: { port, grantedBefore: [port] }, mac: "94:a9:90:1c:2b:3d" };
+    await act(() => result.current.identifyKeeping(kept));
+    expect(result.current.state).toEqual({
+      kind: "identified",
+      ...kept,
+      next: { kind: "portFlashing" },
+    });
+    expect(bench.sessions).toEqual([]);
+
+    isRunningOn.mockRestore();
   });
 });

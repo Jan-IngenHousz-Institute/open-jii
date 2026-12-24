@@ -14,11 +14,13 @@ import {
   createIotDeviceDetail,
   readOnlyCapabilities,
 } from "@/test/factories";
+import { API_URL } from "@/test/msw/mount";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor, within } from "@/test/test-utils";
 import type * as FirmwareFamilyModule from "@/util/firmware-family";
 import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
 import { useParams } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -167,6 +169,7 @@ const failsUnitCheck: Script = (report) => {
         values: { deviceSerial: "94A9901C2B02", reportedSerial: "94a9901c2bff" },
       },
       step: "check_unit",
+      isUnrecorded: true,
     },
     unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: fakePort() }),
   });
@@ -209,7 +212,7 @@ function mountBench({
 }: Bench) {
   bench.units = units;
   server.mount(contract.iot.getIotDeviceGroup, { body: createDeviceGroupDetail({ id: GROUP_ID }) });
-  server.mount(contract.iot.listIotDeviceGroupMembers, { body: members });
+  const memberReads = server.mount(contract.iot.listIotDeviceGroupMembers, { body: members });
   server.mount(contract.iot.getIotDevice, {
     body: (call: SpyCall) => {
       const id = String(call.params.deviceId);
@@ -223,13 +226,11 @@ function mountBench({
       ],
     }),
   });
-  server.mount(contract.iot.listDeviceActions, {
-    body: (call: SpyCall) => {
-      const flash = latest.get(String(call.params.deviceId));
-      const items = flash === undefined ? [] : [flash];
-      return { items, page: 1, pageSize: 10, totalPages: 1, totalCount: items.length };
-    },
+  const latestReads = server.mount(contract.iot.listIotDeviceGroupLatestActions, {
+    body: [...latest.values()],
   });
+
+  return { memberReads, latestReads };
 }
 
 function devicesList() {
@@ -350,6 +351,54 @@ describe("GroupBenchFlash", () => {
     expect(within(row).getByText("iot.groups.bench.flash.ineligible.readingAccess")).toBeVisible();
   });
 
+  it("says a member whose device the operator may not open cannot be flashed, and flashes the rest", async () => {
+    const [leaf, hidden] = [ambit("Leaf 1", 1), ambit("Leaf 2", 2)];
+    mountBench({ members: [leaf, hidden], units: [unitFor(leaf), unitFor(hidden)] });
+    server.use(
+      http.get(`${API_URL}/api/v1/devices/${hidden.deviceId}`, () =>
+        HttpResponse.json({ code: "FORBIDDEN", message: "Forbidden" }, { status: 403 }),
+      ),
+    );
+
+    render(<GroupBenchContent />);
+
+    await waitFor(() => {
+      expect(
+        within(deviceRow("Leaf 2")).getByText("iot.devices.flashUnit.mayNotFlash:Leaf 2"),
+      ).toBeVisible();
+    });
+    expect(
+      within(deviceRow("Leaf 2")).getByText("iot.groups.bench.flash.notFlashed"),
+    ).toBeVisible();
+    expect(within(deviceRow("Leaf 2")).queryByRole("button")).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "iot.groups.bench.flash.start:1" }),
+    ).toBeEnabled();
+  });
+
+  it("asks again for a member whose device could not be read", async () => {
+    const leaf = ambit("Leaf 1", 1);
+    mountBench({ members: [leaf], units: [unitFor(leaf)] });
+    server.mount(contract.iot.getIotDevice, { status: 500, body: {} });
+    render(<GroupBenchContent />);
+
+    await waitFor(() => {
+      expect(
+        within(deviceRow("Leaf 1")).getByText("iot.groups.bench.flash.ineligible.accessNotRead"),
+      ).toBeVisible();
+    });
+    server.mount(contract.iot.getIotDevice, {
+      body: createIotDeviceDetail({ id: leaf.deviceId, capabilities: createCapabilities() }),
+    });
+    await userEvent
+      .setup()
+      .click(within(deviceRow("Leaf 1")).getByRole("button", { name: "iot.onboarding.retry" }));
+
+    await waitFor(() => {
+      expect(within(deviceRow("Leaf 1")).getByText("iot.groups.bench.flash.reaches")).toBeVisible();
+    });
+  });
+
   it("flashes the members of two families in turn, going on past a failure and an unplug", async () => {
     const [first, second, third] = [ambit("Leaf 1", 1), ambit("Leaf 2", 2), ambit("Leaf 3", 3)];
     const par = createDeviceGroupMember({ name: "PAR 1", deviceType: "minipar" });
@@ -408,12 +457,16 @@ describe("GroupBenchFlash", () => {
 
     const mismatch = await resultsRow("Leaf 2");
     expect(within(mismatch).getByText("iot.groups.bench.flash.row.failed")).toBeVisible();
-    expect(mismatch).toHaveTextContent("iot.devices.firmware.flashes.step.check_unit");
+    expect(mismatch).toHaveTextContent(
+      "iot.devices.firmware.flashes.stoppedBeforeWriting:iot.devices.firmware.flashes.step.check_unit",
+    );
     expect(mismatch).toHaveTextContent("errors.reason.UNIT_MISMATCH:94A9901C2B02:94a9901c2bff");
+    expect(mismatch).toHaveTextContent("iot.devices.firmware.flashes.notRecorded");
 
     const unplugged = await resultsRow("Leaf 3");
     expect(unplugged).toHaveTextContent("iot.devices.firmware.flashes.step.write");
     expect(unplugged).toHaveTextContent("errors.reason.FLASH_WRITE_FAILED");
+    expect(unplugged).not.toHaveTextContent("iot.devices.firmware.flashes.notRecorded");
 
     expect(
       within(await resultsRow("PAR 1")).getByText("iot.groups.bench.flash.row.succeeded"),
@@ -781,6 +834,49 @@ describe("GroupBenchFlash", () => {
     );
     expect(results.queryByText("Leaf 3")).not.toBeInTheDocument();
     expect(results.queryByText("iot.groups.bench.flash.row.waiting")).not.toBeInTheDocument();
+  });
+
+  it("says when the record could not be read, and reads it again when asked", async () => {
+    const leaf = ambit("Leaf 1", 1);
+    mountBench({ members: [leaf], units: [] });
+    server.mount(contract.iot.listIotDeviceGroupLatestActions, { status: 500 });
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+
+    expect(await screen.findByText("iot.groups.bench.flash.resultsLoadError")).toBeVisible();
+    expect(screen.queryByText("iot.groups.bench.flash.resultsEmpty")).not.toBeInTheDocument();
+
+    server.mount(contract.iot.listIotDeviceGroupLatestActions, {
+      body: [createFlashAction({ deviceId: leaf.deviceId })],
+    });
+    await user.click(screen.getByRole("button", { name: "iot.onboarding.retry" }));
+
+    expect(await resultsRow("Leaf 1")).toHaveTextContent(
+      /iot\.groups\.bench\.flash\.row\.lastFlash:1\.4\.0/,
+    );
+  });
+
+  it("reads the record and the member list once for the group, and once more when a run ends", async () => {
+    const leaves = [ambit("Leaf 1", 1), ambit("Leaf 2", 2), ambit("Leaf 3", 3)];
+    const { memberReads, latestReads } = mountBench({
+      members: leaves,
+      units: leaves.map((member) => unitFor(member)),
+    });
+    for (const member of leaves) flasher.scripts.set(member.deviceId, succeeds);
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+    const start = { name: "iot.groups.bench.flash.start:3" };
+    await user.click(await screen.findByRole("button", start));
+
+    await waitFor(() => {
+      expect(latestReads.calls).toHaveLength(2);
+    });
+    expect(await screen.findByRole("button", start)).toBeEnabled();
+    expect(memberReads.calls).toHaveLength(2);
+    expect(latestReads.calls).toHaveLength(2);
+    expect(latestReads.params.groupId).toBe(GROUP_ID);
   });
 
   it("lets the running device finish and record when the page is left, and starts no other", async () => {

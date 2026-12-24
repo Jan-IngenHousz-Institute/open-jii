@@ -1,3 +1,6 @@
+import type { BenchFlashFamily } from "@/util/firmware-family";
+
+import { serialsMatch } from "@repo/api/domains/iot/iot.schema";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import type { RestartReport, UnitRestart } from "./bench-flash";
@@ -18,6 +21,25 @@ export interface UnitAnswer {
   reply: UnitReply;
 }
 
+/** The registered unit a port is meant to hold. */
+export interface ExpectedUnit {
+  serialNumber: string;
+  family: BenchFlashFamily;
+}
+
+/**
+ * The MAC the unit on a port names when it is another unit than the expected one. A unit that
+ * names none is told apart by its bootloader.
+ */
+export function otherSerialOf(
+  reply: Pick<UnitReply, "serial">,
+  { serialNumber, family }: ExpectedUnit,
+): string | undefined {
+  const serial = reply.serial?.trim() ?? "";
+  const isOther = serial !== "" && !serialsMatch(serial, serialNumber, family);
+  return isOther ? serial : undefined;
+}
+
 const RETRY_MS = 2000;
 /** A USB Serial/JTAG unit is off the bus for a moment after its reset. */
 const BOOT_WAIT_MS = 2000;
@@ -35,6 +57,7 @@ const SECOND_BOOT_WAIT_MS = 5000;
 export class SerialUnitRestart implements UnitRestart {
   private offered: SerialPort | undefined;
   private answered: SerialPort | undefined;
+  private otherSerial: string | undefined;
   private wasResetAgain = false;
 
   constructor(
@@ -42,6 +65,7 @@ export class SerialUnitRestart implements UnitRestart {
     private readonly grantedBefore: readonly SerialPort[],
     private readonly onRoute: (route: PortReturnRoute) => void,
     private readonly access: SerialAccess,
+    private readonly expected?: ExpectedUnit,
     private readonly resetAgain?: (port: SerialPort) => Promise<void>,
   ) {}
 
@@ -50,9 +74,11 @@ export class SerialUnitRestart implements UnitRestart {
     port: SerialPort,
     onRoute: (route: PortReturnRoute) => void,
     access: SerialAccess,
+    expected: ExpectedUnit,
     resetAgain?: (port: SerialPort) => Promise<void>,
   ): Promise<SerialUnitRestart> {
-    return new SerialUnitRestart(port, await access.grantedPorts(), onRoute, access, resetAgain);
+    const grantedBefore = await access.grantedPorts();
+    return new SerialUnitRestart(port, grantedBefore, onRoute, access, expected, resetAgain);
   }
 
   /** The port a person chose again after neither route found it. */
@@ -60,27 +86,46 @@ export class SerialUnitRestart implements UnitRestart {
     this.offered = port;
   }
 
+  /** Whether a port is the unit's own: the one it left on, came back on, or was chosen for it. */
+  uses(port: SerialPort): boolean {
+    return port === this.port || port === this.offered || port === this.answered;
+  }
+
   /** The port the unit last answered on, once it has answered at all. */
   get answeredOn(): SerialPort | undefined {
     return this.answered;
   }
 
+  /** Another unit's answer is passed over, so the expected one can still come back. */
   async awaitReport(deadline: number): Promise<RestartReport> {
-    return (await this.awaitUnit(deadline))?.reply ?? { printed: "" };
+    const answer = await this.search(deadline, this.expected);
+    return answer?.reply ?? { printed: "", otherSerial: this.otherSerial };
   }
 
   /**
-   * The port the unit answered on with a version, or else the last one it answered on by the
-   * deadline, keeping the last thing it printed; undefined when no port answered at all.
+   * The port a unit answered on with a version, whichever unit it is, or else the last one it
+   * answered on by the deadline, keeping the last thing it printed; undefined when no port
+   * answered at all.
    */
-  async awaitUnit(deadline: number): Promise<UnitAnswer | undefined> {
+  awaitUnit(deadline: number): Promise<UnitAnswer | undefined> {
+    return this.search(deadline);
+  }
+
+  private async search(deadline: number, expected?: ExpectedUnit): Promise<UnitAnswer | undefined> {
     let last: UnitAnswer | undefined;
     await this.access.pause(BOOT_WAIT_MS);
 
     while (this.access.now() < deadline) {
       const answer = await this.reopen();
+      const otherSerial = answer && expected && otherSerialOf(answer.reply, expected);
 
       if (answer === undefined) {
+        this.onRoute("choose-again");
+      } else if (otherSerial !== undefined) {
+        this.otherSerial = otherSerial;
+        if (answer.port === this.offered) {
+          this.offered = undefined;
+        }
         this.onRoute("choose-again");
       } else {
         const isSilent = answer.reply.isSilent === true;

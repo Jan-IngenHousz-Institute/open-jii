@@ -13,10 +13,8 @@ export interface HeldSettingsImage {
   thingName: string;
   /** The credentials write the issue started, which a retry names. */
   issuedWriteId: string;
-  /** How many of the typed networks the image holds. */
-  networkCount: number;
-  /** The names of those networks, without their passwords. */
-  networkNames: string[];
+  /** The name of the network the image holds, without its password. */
+  networkName: string;
   image: FlashImage;
 }
 
@@ -28,7 +26,7 @@ function decodeBase64(text: string): Uint8Array<ArrayBuffer> {
 
 /**
  * Issues an Ambyte's credentials and settings image once, and holds the bytes for the flash and
- * its retries. The image carries the private key and the Wi-Fi passwords, so it never reaches a
+ * its retries. The image carries the private key and the Wi-Fi password, so it never reaches a
  * query cache, storage or a log: the request is a plain call, and the bytes live in this state.
  * The first write finishes the credentials row the request started; a retry starts its own.
  */
@@ -51,8 +49,7 @@ export function useAmbyteSettingsImage(deviceId: string) {
         const image: HeldSettingsImage = {
           thingName: answer.thingName,
           issuedWriteId: answer.credentialsWriteId,
-          networkCount: answer.networkCount,
-          networkNames: body.networks.slice(0, answer.networkCount).map(({ ssid }) => ssid),
+          networkName: body.network.ssid,
           image: {
             name: SETTINGS_IMAGE_NAME,
             offset: answer.offset,

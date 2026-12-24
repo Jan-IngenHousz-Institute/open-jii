@@ -2,8 +2,7 @@
 
 import { orpc } from "@/lib/orpc";
 import { useQuery } from "@tanstack/react-query";
-import { useFieldArray } from "react-hook-form";
-import type { FieldArrayWithId, UseFormReturn } from "react-hook-form";
+import type { UseFormReturn } from "react-hook-form";
 import { listQueries } from "~/hooks/resource-list-queries";
 
 import type { Experiment } from "@repo/api/domains/experiment/experiment.schema";
@@ -36,7 +35,6 @@ interface FirmwareAmbyteSettingsFieldsProps {
 /** The experiment, the Wi-Fi network and the time zone an Ambyte's settings image needs. */
 export function FirmwareAmbyteSettingsFields({ form }: FirmwareAmbyteSettingsFieldsProps) {
   const { t } = useTranslation("iot");
-  const { fields } = useFieldArray({ control: form.control, name: "networks" });
   const experimentsRead = useQuery(
     listQueries(orpc).experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
   );
@@ -48,45 +46,6 @@ export function FirmwareAmbyteSettingsFields({ form }: FirmwareAmbyteSettingsFie
       <SelectItem key={experiment.id} value={experiment.id}>
         {experiment.name}
       </SelectItem>
-    );
-  }
-
-  function renderNetwork(
-    network: FieldArrayWithId<AmbyteSettingsValues, "networks">,
-    index: number,
-  ) {
-    return (
-      <div key={network.id} className="grid items-start gap-3 sm:grid-cols-2">
-        <FormField
-          control={form.control}
-          name={`networks.${index}.ssid`}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t("iot.devices.firmware.flash.ambyte.ssid")}</FormLabel>
-              <FormControl>
-                <Input {...field} autoComplete="off" />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name={`networks.${index}.password`}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t("iot.devices.firmware.flash.ambyte.password")}</FormLabel>
-              <FormControl>
-                <Input {...field} type="password" autoComplete="off" />
-              </FormControl>
-              <FormDescription>
-                {t("iot.devices.firmware.flash.ambyte.passwordHint")}
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-      </div>
     );
   }
 
@@ -128,7 +87,37 @@ export function FirmwareAmbyteSettingsFields({ form }: FirmwareAmbyteSettingsFie
         <p className="text-muted-foreground text-xs">
           {t("iot.devices.firmware.flash.ambyte.networkHint")}
         </p>
-        {fields.map(renderNetwork)}
+        <div className="grid items-start gap-3 sm:grid-cols-2">
+          <FormField
+            control={form.control}
+            name="network.ssid"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("iot.devices.firmware.flash.ambyte.ssid")}</FormLabel>
+                <FormControl>
+                  <Input {...field} autoComplete="off" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="network.password"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("iot.devices.firmware.flash.ambyte.password")}</FormLabel>
+                <FormControl>
+                  <Input {...field} type="password" autoComplete="off" />
+                </FormControl>
+                <FormDescription>
+                  {t("iot.devices.firmware.flash.ambyte.passwordHint")}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
       </fieldset>
 
       <FirmwareAmbyteTimezoneFields form={form} />

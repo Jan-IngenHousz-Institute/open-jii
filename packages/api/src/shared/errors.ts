@@ -394,6 +394,7 @@ export const REASON_CODES = {
   NO_RELEASE_PICKED: zNoReleasePickedDetails,
   RELEASES_NOT_READ: zReleasesNotReadDetails,
   UNIT_NOT_CONNECTED: zNoDetails,
+  UNIT_SILENT: zNoDetails,
   FLASH_NOT_RECORDED: zNoDetails,
   FLASH_RESULT_NOT_RECORDED: zNoDetails,
   FAMILY_TAKES_NO_SETTINGS_IMAGE: zFamilyTakesNoSettingsImageDetails,

@@ -6,7 +6,7 @@ import { AmbyteRefusal, AmbyteTransportError } from "@repo/iot";
 import { AmbyteWifiCheck, JOIN_WAIT_SECONDS } from "./ambyte-wifi-check";
 import type { AmbyteWifi } from "./ambyte-wifi-check";
 
-const NETWORKS = ["JII-Field"];
+const NETWORK = "JII-Field";
 
 type Answer = AmbyteWifiReading | null | Error;
 
@@ -40,7 +40,7 @@ async function checkWifi(...answers: [Answer, ...Answer[]]) {
     },
   };
 
-  const outcome = await new AmbyteWifiCheck(NETWORKS, wifi, clock).run();
+  const outcome = await new AmbyteWifiCheck(NETWORK, wifi, clock).run();
   return { outcome, asked, sessions, waitedMs: nowMs };
 }
 
@@ -48,7 +48,7 @@ describe("AmbyteWifiCheck", () => {
   it("says joined at once when the unit is already on its network", async () => {
     const { outcome, asked, waitedMs } = await checkWifi(JOINED);
 
-    expect(outcome).toEqual({ outcome: "joined", networks: NETWORKS });
+    expect(outcome).toEqual({ outcome: "joined", network: NETWORK });
     expect(asked).toBe(1);
     expect(waitedMs).toBe(0);
   });
@@ -56,7 +56,7 @@ describe("AmbyteWifiCheck", () => {
   it("asks again in the same console session until the unit joined", async () => {
     const { outcome, asked, sessions } = await checkWifi(NOT_JOINED, NOT_JOINED, JOINED);
 
-    expect(outcome).toEqual({ outcome: "joined", networks: NETWORKS });
+    expect(outcome).toEqual({ outcome: "joined", network: NETWORK });
     expect(asked).toBe(3);
     expect(sessions).toBe(1);
   });
@@ -64,14 +64,14 @@ describe("AmbyteWifiCheck", () => {
   it("says not joined, naming the network, once the wait is over", async () => {
     const { outcome, waitedMs } = await checkWifi(NOT_JOINED);
 
-    expect(outcome).toEqual({ outcome: "notJoined", networks: NETWORKS, seconds: 60 });
+    expect(outcome).toEqual({ outcome: "notJoined", network: NETWORK, seconds: 60 });
     expect(waitedMs).toBe(JOIN_WAIT_SECONDS * 1000);
   });
 
   it("reads past an answer without the Wi-Fi line", async () => {
     const { outcome } = await checkWifi(null, JOINED);
 
-    expect(outcome).toEqual({ outcome: "joined", networks: NETWORKS });
+    expect(outcome).toEqual({ outcome: "joined", network: NETWORK });
   });
 
   it("keeps the last readable answer when the later ones lack the line", async () => {

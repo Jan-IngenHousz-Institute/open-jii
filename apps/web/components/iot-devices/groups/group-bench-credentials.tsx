@@ -11,26 +11,21 @@ import { BenchSettingsIssuer } from "@/hooks/iot/useGroupBenchFlash/bench-settin
 import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type {
   BenchHandOver,
+  BenchUnitReader,
   GroupFlashMember,
-  MemberRelease,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type { GroupBenchFlashControls } from "@/hooks/iot/useGroupBenchFlash/useGroupBenchFlash";
-import { iotDeviceQuery } from "@/hooks/iot/useIotDevice/iot-device-query";
+import { useGroupBenchMembers } from "@/hooks/iot/useGroupBenchMembers/useGroupBenchMembers";
 import type { BenchUnit } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import { orpc } from "@/lib/orpc";
-import { resolveDeviceLabel } from "@/util/device-presentation";
-import { FLASHABLE_RELEASE } from "@/util/firmware-family";
-import type { BenchFlashFamily } from "@/util/firmware-family";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueries } from "@tanstack/react-query";
-import { KeyRound, Loader2, Square } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
-import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import { useTranslation } from "@repo/i18n";
-import { Button } from "@repo/ui/components/button";
 import {
   Card,
   CardContent,
@@ -43,26 +38,19 @@ import { Form } from "@repo/ui/components/form";
 import { GroupBenchActionCard } from "./group-bench-action-card";
 import type { GroupBenchAction } from "./group-bench-action-card";
 import { GroupBenchCredentialsMemberRow } from "./group-bench-credentials-member-row";
+import { GroupBenchDevicesCard } from "./group-bench-devices-card";
 import { credentialsEligibility } from "./group-bench-flash-eligibility";
-import type { FlashEligibility } from "./group-bench-flash-eligibility";
-import { GroupBenchFlashReleaseSelect } from "./group-bench-flash-release-select";
+import { GroupBenchReleasesCard } from "./group-bench-releases-card";
 import { GroupBenchResultsCard } from "./group-bench-results-card";
 
 interface GroupBenchCredentialsProps {
+  groupId: string;
   members: IotDeviceGroupMember[];
   /** The unit each member is on this computer through. */
   unitByMember: ReadonlyMap<string, BenchUnit>;
-  bench: BenchHandOver;
+  bench: BenchHandOver & BenchUnitReader;
   flash: GroupBenchFlashControls;
   onActionChange: (action: GroupBenchAction) => void;
-}
-
-function eligibleFamily(eligibility: FlashEligibility | undefined): BenchFlashFamily | undefined {
-  return eligibility?.kind === "eligible" ? eligibility.family : undefined;
-}
-
-function isDefined<T>(value: T | undefined): value is T {
-  return value !== undefined;
 }
 
 /**
@@ -72,6 +60,7 @@ function isDefined<T>(value: T | undefined): value is T {
  * network's name also stays in the results, in what each unit reported.
  */
 export function GroupBenchCredentials({
+  groupId,
   members,
   unitByMember,
   bench,
@@ -85,42 +74,29 @@ export function GroupBenchCredentials({
     defaultValues: ambyteSettingsDefaults(),
   });
   const experimentId = useWatch({ control: form.control, name: "experimentId" });
-  // Only the families the operator changed; the rest keep the newest stable release.
-  const [picks, setPicks] = useState<ReadonlyMap<BenchFlashFamily, string | null>>(new Map());
   const [isConfirming, setIsConfirming] = useState(false);
-
-  const listed = members.filter(
-    (member) => unitByMember.has(member.deviceId) || flash.rows.has(member.deviceId),
-  );
-  const devices = useQueries({
-    queries: listed.map((member) => iotDeviceQuery(orpc, member.deviceId)),
+  const {
+    listed,
+    labels,
+    eligibilityById,
+    families,
+    memberRelease,
+    runMembers,
+    canStart,
+    pickRelease,
+    retryReleases,
+    retryAccess,
+  } = useGroupBenchMembers({
+    members,
+    unitByMember,
+    rows: flash.rows,
+    eligibilityOf: credentialsEligibility,
+    withoutRelease: { kind: "running" },
   });
-  const eligibilityById = new Map(
-    listed.map((member, index) => [
-      member.deviceId,
-      credentialsEligibility(member.deviceType, devices.at(index)?.data?.capabilities),
-    ]),
-  );
+  const isRunning = flash.isRunning;
   const eligible = listed.filter(
     (member) => eligibilityById.get(member.deviceId)?.kind === "eligible",
   );
-
-  const families = [
-    ...new Set(listed.map((member) => eligibleFamily(eligibilityById.get(member.deviceId)))),
-  ].filter(isDefined);
-  const releaseReads = useQueries({
-    queries: families.map((family) =>
-      orpc.iot.listIotFirmwareReleases.queryOptions({ input: { family } }),
-    ),
-  });
-  const readByFamily = new Map(families.map((family, index) => [family, releaseReads.at(index)]));
-  const flashableByFamily = new Map(
-    families.map((family) => [
-      family,
-      readByFamily.get(family)?.data?.releases.filter(FLASHABLE_RELEASE[family]),
-    ]),
-  );
-  const isReadingReleases = releaseReads.some((read) => read.isPending);
 
   // Only a member bound to some experiment can be bound to one besides the picked experiment.
   const bound = eligible.filter((member) => member.boundExperimentCount > 0);
@@ -137,57 +113,17 @@ export function GroupBenchCredentials({
     ]),
   );
 
-  const labels = new Map(members.map((member) => [member.deviceId, resolveDeviceLabel(member, t)]));
-
-  function pickedRelease(family: BenchFlashFamily): FirmwareRelease | null {
-    const flashable = flashableByFamily.get(family) ?? [];
-    const tag = picks.has(family)
-      ? (picks.get(family) ?? null)
-      : (flashable.find((release) => !release.prerelease)?.version ?? null);
-    return flashable.find((release) => release.version === tag) ?? null;
-  }
-
-  function memberRelease(family: BenchFlashFamily): MemberRelease {
-    if (readByFamily.get(family)?.isError === true) {
-      return { kind: "unread" };
-    }
-
-    const release = pickedRelease(family);
-    return release === null
-      ? { kind: "running" }
-      : { kind: "picked", release, isDefault: !picks.has(family) };
-  }
-
   function reportedBy(member: IotDeviceGroupMember): string | undefined {
     const unit = unitByMember.get(member.deviceId);
     return unit?.state.kind === "connected" ? unit.state.identity.firmwareVersion : undefined;
   }
 
   function cannotKeepRelease(member: IotDeviceGroupMember): boolean {
-    const family = eligibleFamily(eligibilityById.get(member.deviceId));
-    const keepsRunning = family !== undefined && memberRelease(family).kind === "running";
+    const eligibility = eligibilityById.get(member.deviceId);
+    const keepsRunning =
+      eligibility?.kind === "eligible" && memberRelease(eligibility.family).kind === "running";
     return keepsRunning && reportedBy(member) === undefined;
   }
-
-  const runMembers = listed.flatMap((member): GroupFlashMember[] => {
-    const family = eligibleFamily(eligibilityById.get(member.deviceId));
-    const unit = unitByMember.get(member.deviceId);
-    if (family === undefined || unit?.state.kind !== "connected") {
-      return [];
-    }
-
-    return [
-      {
-        deviceId: member.deviceId,
-        serialNumber: member.serialNumber,
-        family,
-        unitId: unit.id,
-        source: unit.source,
-        release: memberRelease(family),
-        ...GroupBenchFlashRun.firmwareOf(unit.state.identity),
-      },
-    ];
-  });
 
   const turnById = new Map(
     runMembers.map((member) => [member.deviceId, GroupBenchFlashRun.credentialsTurnOf(member)]),
@@ -203,20 +139,16 @@ export function GroupBenchCredentials({
   }
 
   const rotateCount = runMembers.filter(willRotate).length;
-  const hasListed = listed.length > 0;
-  const hasFamilies = families.length > 0;
-  const isRunning = flash.isRunning;
-  const canStart = runMembers.length > 0 && !isRunning && !isReadingReleases;
 
   async function run() {
-    const { experimentId: picked, networks, timezone } = form.getValues();
+    const { experimentId: picked, network, timezone } = form.getValues();
     const issuer = new BenchSettingsIssuer({
       experimentId: picked,
-      networks,
+      network,
       timezone: timezone.trim(),
     });
 
-    await flash.start(runMembers, bench, { kind: "credentials", issuer });
+    await flash.start(runMembers, bench, { kind: "credentials", issuer, units: bench });
     // What the operator typed lives for the run only.
     form.reset(ambyteSettingsDefaults());
   }
@@ -242,31 +174,6 @@ export function GroupBenchCredentials({
     void flash.chooseAgain();
   }
 
-  function handlePick(family: BenchFlashFamily, tag: string | null) {
-    setPicks((previous) => new Map(previous).set(family, tag));
-  }
-
-  function handleRetryReleases(family: BenchFlashFamily) {
-    void readByFamily.get(family)?.refetch();
-  }
-
-  function renderReleaseSelect(family: BenchFlashFamily) {
-    return (
-      <GroupBenchFlashReleaseSelect
-        key={family}
-        family={family}
-        releases={flashableByFamily.get(family)}
-        keepsRunning
-        isError={readByFamily.get(family)?.isError ?? false}
-        picked={pickedRelease(family)?.version ?? null}
-        isDefault={!picks.has(family)}
-        disabled={isRunning}
-        onPick={handlePick}
-        onRetry={handleRetryReleases}
-      />
-    );
-  }
-
   function renderMemberRow(member: IotDeviceGroupMember) {
     const eligibility = eligibilityById.get(member.deviceId);
     const turn = turnById.get(member.deviceId);
@@ -277,33 +184,12 @@ export function GroupBenchCredentials({
           member={member}
           label={labels.get(member.deviceId) ?? member.serialNumber}
           eligibility={eligibility}
+          onRetryAccess={() => retryAccess(member.deviceId)}
           cannotKeepRelease={cannotKeepRelease(member)}
           goesBack={turn?.kind === "write" ? turn.goesBack : undefined}
           otherExperimentCount={otherExperimentsById.get(member.deviceId) ?? 0}
         />
       )
-    );
-  }
-
-  function renderRunButton() {
-    if (!isRunning) {
-      return (
-        <Button onClick={handleStart} disabled={!canStart}>
-          <KeyRound className="mr-2 size-4" aria-hidden />
-          {t("iot.groups.bench.credentials.start", { count: runMembers.length })}
-        </Button>
-      );
-    }
-
-    return (
-      <Button variant="outline" onClick={flash.stop} disabled={flash.isStopping}>
-        {flash.isStopping ? (
-          <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
-        ) : (
-          <Square className="mr-2 size-4" aria-hidden />
-        )}
-        {flash.isStopping ? t("iot.groups.bench.flash.stopping") : t("iot.groups.bench.flash.stop")}
-      </Button>
     );
   }
 
@@ -336,50 +222,30 @@ export function GroupBenchCredentials({
           </CardContent>
         </Card>
 
-        <Card className="shadow-none">
-          <CardHeader>
-            <CardTitle className="text-base">{t("iot.groups.bench.flash.releasesTitle")}</CardTitle>
-            <CardDescription>
-              {t("iot.groups.bench.credentials.releasesDescription")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {hasFamilies ? (
-              families.map(renderReleaseSelect)
-            ) : (
-              <p className="text-muted-foreground text-xs">
-                {t("iot.groups.bench.flash.releasesEmpty")}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="shadow-none">
-          <CardHeader>
-            <CardTitle className="text-base">{t("iot.groups.bench.flash.devicesTitle")}</CardTitle>
-            <CardDescription>
-              {t("iot.groups.bench.credentials.devicesDescription")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {hasListed ? (
-              <ul
-                aria-label={t("iot.groups.bench.flash.devicesTitle")}
-                className="divide-y rounded-lg border"
-              >
-                {listed.map(renderMemberRow)}
-              </ul>
-            ) : (
-              <p className="text-muted-foreground text-xs">
-                {t("iot.groups.bench.flash.devicesEmpty")}
-              </p>
-            )}
-            <div className="flex justify-end">{renderRunButton()}</div>
-          </CardContent>
-        </Card>
+        <GroupBenchReleasesCard
+          description={t("iot.groups.bench.credentials.releasesDescription")}
+          emptyText={t("iot.groups.bench.credentials.releasesEmpty")}
+          families={families}
+          keepsRunning
+          disabled={isRunning}
+          onPick={pickRelease}
+          onRetry={retryReleases}
+        />
+        <GroupBenchDevicesCard
+          description={t("iot.groups.bench.credentials.devicesDescription")}
+          listed={listed}
+          renderMember={renderMemberRow}
+          flash={flash}
+          startLabel={t("iot.groups.bench.credentials.start", { count: runMembers.length })}
+          startIcon={KeyRound}
+          canStart={canStart}
+          onStart={handleStart}
+        />
       </div>
 
       <GroupBenchResultsCard
+        action="credentials"
+        groupId={groupId}
         members={members}
         rows={flash.rows}
         runAction={flash.runAction}

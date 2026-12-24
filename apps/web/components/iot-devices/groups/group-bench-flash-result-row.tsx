@@ -90,6 +90,7 @@ export function GroupBenchFlashResultRow({
           values: failed.reason.values,
           deviceMessage: failed.deviceMessage,
         }}
+        isUnrecorded={failed.isUnrecorded}
       />
     );
   }
@@ -162,8 +163,10 @@ export function GroupBenchFlashResultRow({
 
   return (
     <li className="space-y-1.5 py-2">
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
+      <div className="flex items-center gap-2 max-sm:flex-wrap max-sm:gap-y-1.5">
+        <span className="min-w-0 flex-1 shrink break-words text-sm max-sm:basis-full sm:truncate">
+          {label}
+        </span>
         <StatusBadge tone={needsPerson ? "stale" : ROW_TONE[row.kind]}>{stateLabel()}</StatusBadge>
       </div>
       {renderDetail()}

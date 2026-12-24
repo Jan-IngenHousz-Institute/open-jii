@@ -21,7 +21,7 @@ import { RotateIotCredentialsUseCase } from "../rotate-iot-credentials/rotate-io
 /**
  * An Ambyte's bench flash in one request: every refusal first, then the credentials, a pending
  * credentials write, the onboarding to one experiment, and the settings image built from them in
- * memory. The private key and the Wi-Fi passwords exist only in the answer.
+ * memory. The private key and the Wi-Fi password exist only in the answer.
  */
 @Injectable()
 export class IssueIotSettingsImageUseCase {
@@ -43,16 +43,15 @@ export class IssueIotSettingsImageUseCase {
     body: IssueIotSettingsImageBody,
     userId: string,
   ): Promise<Result<IotSettingsImage>> {
-    const { experimentId, networks, timezone, firmwareVersion } = body;
+    const { experimentId, network, timezone, firmwareVersion } = body;
 
-    // The networks carry passwords, so only their count is logged.
+    // The network carries a password, so it is not logged.
     this.logger.log({
       msg: "Issuing an Ambyte settings image",
       operation: "issueIotSettingsImage",
       deviceId,
       experimentId,
       userId,
-      networkCount: networks.length,
     });
 
     const deviceResult = await this.deviceRepository.findById(deviceId);
@@ -121,7 +120,6 @@ export class IssueIotSettingsImageUseCase {
       );
     }
 
-    const [network] = networks;
     const image = this.settingsImage.build({
       deviceName: checkResult.value,
       timezone,
@@ -138,7 +136,6 @@ export class IssueIotSettingsImageUseCase {
     return success({
       thingName,
       endpoint,
-      networkCount: Math.min(networks.length, this.settingsImage.networkCapacity),
       offset: this.settingsImage.offset,
       image: image.toString("base64"),
       credentialsWriteId: writeId,

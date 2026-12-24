@@ -11,6 +11,7 @@ import type {
 import {
   zCredentialsAction,
   zFlashAction,
+  zFlashWritten,
 } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 
 /** The fields every kind shares, with Dates; the controller's `formatDates` makes the wire shape. */
@@ -33,6 +34,22 @@ export const zStoredDeviceActionWrite = z.discriminatedUnion("kind", [
 ]);
 
 export type StoredDeviceActionWrite = z.infer<typeof zStoredDeviceActionWrite>;
+
+const zFlashSummary = zFlashAction.pick({ kind: true }).extend({
+  written: zFlashWritten.pick({ version: true }),
+});
+
+/** What a list of a group's devices names of a stored write: the version a flash wrote. */
+export const zStoredDeviceActionSummary = z.discriminatedUnion("kind", [
+  zFlashSummary,
+  zCredentialsAction.pick({ kind: true }),
+]);
+
+export type LatestDeviceActionDto = Pick<
+  DeviceActionRecordDto,
+  "deviceId" | "outcome" | "failure" | "startedAt"
+> &
+  z.infer<typeof zStoredDeviceActionSummary>;
 
 export type DeviceActionDto = DeviceActionRecordDto & StoredDeviceActionWrite;
 

@@ -1,0 +1,1 @@
+CREATE INDEX "device_actions_device_id_started_at_id_idx" ON "device_actions" USING btree ("device_id","started_at","id");

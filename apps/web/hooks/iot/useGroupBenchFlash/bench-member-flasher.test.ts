@@ -1,7 +1,7 @@
 import type { AmbyteWifi } from "@/hooks/iot/useBenchFlash/ambyte-wifi-check";
+import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { CheckedRelease } from "@/hooks/iot/useBenchFlash/checked-release";
 import { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
-import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { SERIAL_ACCESS } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { SerialAccess, UnitReply } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import {
@@ -367,6 +367,7 @@ describe("BenchMemberFlasher", () => {
         reason: { code: "FLASH_WRITE_FAILED", values: {} },
         step: "write",
         deviceMessage: undefined,
+        isUnrecorded: false,
       },
       unitReturn: { kind: "lost" },
     });
@@ -397,6 +398,32 @@ describe("BenchMemberFlasher", () => {
     expect(requestPort).not.toHaveBeenCalled();
   });
 
+  it("does not take another unit on the release for the one it flashed", async () => {
+    const record = serveRecord();
+    const { report, needsPerson } = reporter();
+    const access: SerialAccess = {
+      ...fakeAccess(() => true),
+      read: () =>
+        Promise.resolve({ version: "1.4.0", serial: "94:a9:90:1c:2b:ff", printed: "Ready" }),
+    };
+
+    const { end } = await settled(
+      new BenchMemberFlasher(access).flash(target(fakePort()), { release: ambit }, report),
+    );
+
+    const mismatch = { deviceSerial: SERIAL, reportedSerial: "94:a9:90:1c:2b:ff" };
+    expect(end).toMatchObject({
+      kind: "failed",
+      reason: { code: "UNIT_MISMATCH", values: mismatch },
+      step: "restart",
+    });
+    expect(needsPerson).toContain("choosePort");
+    expect(record.finish.body).toEqual({
+      outcome: "failed",
+      failure: { step: "restart", code: "UNIT_MISMATCH", values: mismatch },
+    });
+  });
+
   it("writes nothing when the record refuses the start", async () => {
     serveRecord(403);
     const port = fakePort();
@@ -414,6 +441,47 @@ describe("BenchMemberFlasher", () => {
       unitReturn: { kind: "port", port },
     });
     expect(unit.writes).toBe(0);
+  });
+
+  it("says why a flash stopped, though the record did not take it", async () => {
+    unit.mac = "94:a9:90:1c:2b:3e";
+    serveRecord();
+    server.mount(contract.iot.finishDeviceFlash, { status: 500 });
+
+    const { end } = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(
+        target(fakePort()),
+        { release: ambit },
+        reporter().report,
+      ),
+    );
+
+    expect(end).toMatchObject({
+      kind: "failed",
+      reason: { code: "UNIT_MISMATCH" },
+      step: "check_unit",
+      isUnrecorded: true,
+    });
+    expect(unit.writes).toBe(0);
+  });
+
+  it("says only that the result was not recorded when the write went through", async () => {
+    serveRecord();
+    server.mount(contract.iot.finishDeviceFlash, { status: 500 });
+
+    const { end } = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(
+        target(fakePort()),
+        { release: ambit },
+        reporter().report,
+      ),
+    );
+
+    expect(end).toEqual({
+      kind: "failed",
+      reason: { code: "FLASH_RESULT_NOT_RECORDED", values: {} },
+    });
+    expect(unit.writes).toBe(1);
   });
 
   it("walks a mock unit through the stages without recording anything", async () => {
@@ -469,8 +537,7 @@ function issuedSettings(): SettingsWrite & { calls: string[] } {
     held: {
       thingName: "ambyte_bench_1",
       issuedWriteId: "55555555-5555-4555-8555-555555555555",
-      networkCount: 1,
-      networkNames: ["JII-Field"],
+      networkName: "JII-Field",
       image: { name: "settings", offset: 0x9000, data: SETTINGS_IMAGE },
     },
     record: {
@@ -591,7 +658,7 @@ describe("BenchMemberFlasher for an Ambyte", () => {
         firmware: "1.4.0",
         schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
         clock: { outcome: "set", utc: "2026-12-22 20:00:00" },
-        wifi: { outcome: "joined", networks: ["JII-Field"] },
+        wifi: { outcome: "joined", network: "JII-Field" },
       },
     });
     expect(unit.plans).toEqual(["0,8000,9000,f000,20000"]);
@@ -645,7 +712,22 @@ describe("BenchMemberFlasher for an Ambyte", () => {
     expect(wifi.asked.length).toBeGreaterThan(1);
     expect(flashed.end).toMatchObject({
       kind: "succeeded",
-      unit: { wifi: { outcome: "notJoined", networks: ["JII-Field"], seconds: 60 } },
+      unit: { wifi: { outcome: "notJoined", network: "JII-Field", seconds: 60 } },
+    });
+  });
+
+  it("records what a silent unit printed without the network's name", async () => {
+    const record = serveRecord();
+    const access: SerialAccess = {
+      ...fakeAccess(() => true),
+      read: () => Promise.resolve({ printed: "wifi: joining JII-Field" }),
+    };
+
+    await flashAmbyte(fakePort(), { release: ambyte, settings: issuedSettings() }, access);
+
+    expect(record.finish.body).toMatchObject({
+      outcome: "failed",
+      failure: { code: "RESTART_TIMEOUT", deviceMessage: "wifi: joining [SSID]" },
     });
   });
 

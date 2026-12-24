@@ -38,12 +38,8 @@ const PRIVATE_KEY = [
   "-----END RSA PRIVATE KEY-----",
   "",
 ].join("\n");
-const NETWORKS = [
-  { ssid: "JII-Bench", password: "first-network-secret" },
-  { ssid: "Greenhouse", password: "second-network-secret" },
-  { ssid: "Field-Station", password: "third-network-secret" },
-];
-const SECRETS = [PRIVATE_KEY, ...KEY_LINES, ...NETWORKS.map((network) => network.password)];
+const NETWORK = { ssid: "JII-Bench", password: "bench-network-secret" };
+const SECRETS = [PRIVATE_KEY, ...KEY_LINES, NETWORK.password];
 
 /** Every line the backend's pino wrote, as the deployed service writes it. */
 const written: string[] = [];
@@ -155,7 +151,7 @@ describe("IotSettingsImageController", () => {
       .withAuth(caller)
       .send({
         experimentId: experiment.id,
-        networks: NETWORKS,
+        network: NETWORK,
         timezone,
         firmwareVersion: "1.10.1",
       });
@@ -225,20 +221,20 @@ describe("IotSettingsImageController", () => {
     it("when the contract refuses the body", async () => {
       const device = await createAmbyte();
       const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
-      const fourth = { ssid: "Fourth", password: "fourth-network-secret" };
+      const unfit = { ssid: "JII-Bench", password: "tabbed\tnetwork-secret" };
 
       const response = await testApp
         .post(testApp.resolveOrpcPath(contract.iot.issueIotSettingsImage, { deviceId: device.id }))
         .withAuth(userId)
         .send({
           experimentId: experiment.id,
-          networks: [...NETWORKS, fourth],
+          network: unfit,
           timezone: "Europe/Amsterdam",
           firmwareVersion: "1.10.1",
         });
 
       expect(response.status).toBe(StatusCodes.BAD_REQUEST);
-      expectNoSecrets(response, [...SECRETS, fourth.password]);
+      expectNoSecrets(response, [...SECRETS, unfit.password, "network-secret"]);
     });
 
     it("logs each request line with only its id, method and URL", async () => {
@@ -269,7 +265,6 @@ describe("IotSettingsImageController", () => {
     expect(response.body).toMatchObject({
       thingName: device.thingName,
       endpoint: ENDPOINT,
-      networkCount: 1,
       offset: 0x9000,
     });
     expect(Buffer.from(response.body.image, "base64")).toHaveLength(0x6000);
@@ -365,7 +360,7 @@ describe("IotSettingsImageController", () => {
         .withAuth(caller)
         .send({
           experimentId: experiment.id,
-          networks: NETWORKS,
+          network: NETWORK,
           timezone: "Europe/Amsterdam",
           firmwareVersion: "1.10.1",
         });

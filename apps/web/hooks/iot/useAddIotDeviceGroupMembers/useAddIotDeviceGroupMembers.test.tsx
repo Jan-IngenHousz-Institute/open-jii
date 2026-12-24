@@ -1,3 +1,4 @@
+import { useIotDeviceGroupLatestActions } from "@/hooks/iot/useIotDeviceGroupLatestActions/useIotDeviceGroupLatestActions";
 import { createDeviceGroupMember } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor, act } from "@/test/test-utils";
@@ -31,6 +32,24 @@ describe("useAddIotDeviceGroupMembers", () => {
       expect(spy.body).toMatchObject({ deviceIds: [DEVICE_ID] });
     });
     expect(spy.params.groupId).toBe(GROUP_ID);
+  });
+
+  it("reads the group's latest actions again, for a device flashed before it joined", async () => {
+    server.mount(contract.iot.addIotDeviceGroupMembers, {
+      body: [createDeviceGroupMember({ deviceId: DEVICE_ID })],
+    });
+    const latestReads = server.mount(contract.iot.listIotDeviceGroupLatestActions, { body: [] });
+    const { result } = renderHook(() => {
+      useIotDeviceGroupLatestActions(GROUP_ID);
+      return useAddIotDeviceGroupMembers();
+    });
+    await waitFor(() => {
+      expect(latestReads.calls).toHaveLength(1);
+    });
+
+    await act(() => result.current.mutateAsync({ groupId: GROUP_ID, deviceIds: [DEVICE_ID] }));
+
+    expect(latestReads.calls).toHaveLength(2);
   });
 
   it("surfaces an error response", async () => {

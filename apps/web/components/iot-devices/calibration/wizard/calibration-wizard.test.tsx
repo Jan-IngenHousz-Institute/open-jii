@@ -5998,6 +5998,10 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
        */
       function mountDeviceAccess(capabilities = createCapabilities()) {
         mountDeviceDetail({ capabilities });
+        mountUnitLookup();
+      }
+
+      function mountUnitLookup() {
         server.mount(contract.iot.lookupIotDevice, {
           body: (call: SpyCall) => ({
             device: serialsMatch(call.query.serialNumber, REGISTERED.serialNumber, "minipar")
@@ -6787,6 +6791,32 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           expect(
             await screen.findByText("iot.calibration.sitting.step.flashed.skipped"),
           ).toBeInTheDocument();
+        });
+
+        it("holds a unit's flash while its device was not read, and asks again", async () => {
+          server.mount(contract.iot.getIotDevice, { status: 500, body: {} });
+          mountUnitLookup();
+          plugMiniPar("a4cf12aa93b0", "1.3.0");
+          renderSitting();
+          await openConnect();
+
+          expect(
+            await screen.findByText("iot.calibration.connect.deviceUnread"),
+          ).toBeInTheDocument();
+          expect(
+            screen.getByRole("button", { name: "iot.calibration.sitting.flash.start:v1.4.0" }),
+          ).toBeDisabled();
+
+          mountDeviceAccess();
+          await userEvent.click(
+            screen.getByRole("button", { name: "iot.devices.unitLookup.retry" }),
+          );
+
+          await waitFor(() =>
+            expect(
+              screen.getByRole("button", { name: "iot.calibration.sitting.flash.start:v1.4.0" }),
+            ).toBeEnabled(),
+          );
         });
 
         it("neither flashes nor measures a unit its operator only views", async () => {

@@ -4,9 +4,10 @@ import type {
   BenchFlashStep,
   KeptRelease,
 } from "@/hooks/iot/useBenchFlash/bench-flash";
+import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
 import { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
-import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import { otherSerialOf } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import type { UnitStorage } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { BenchSource } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import { flashChoice, isSameFirmwareVersion } from "@/util/firmware-family";
@@ -24,6 +25,17 @@ export interface GroupFlashReason {
   values: Record<string, unknown>;
 }
 
+/** Why a member's flash failed. */
+export interface GroupFlashFailure {
+  reason: GroupFlashReason;
+  /** Absent when the flash stopped before its row was started. */
+  step?: BenchFlashStep;
+  /** What the unit printed. */
+  deviceMessage?: string;
+  /** The platform did not take the failure. */
+  isUnrecorded?: boolean;
+}
+
 /** A flash stage, or what comes before it: checking the release, then issuing credentials. */
 export type GroupRunStage = "downloading" | "issuing" | BenchFlashStage;
 
@@ -37,8 +49,7 @@ export type GroupFlashRow =
   /** `unit` is what an Ambyte reported once it named the thing name its credentials carry. */
   | { kind: "succeeded"; version: string; unit?: AmbyteUnitReport }
   | { kind: "skipped"; reason: GroupFlashReason }
-  /** `step` is absent when the flash stopped before its row was started. */
-  | { kind: "failed"; reason: GroupFlashReason; step?: BenchFlashStep; deviceMessage?: string };
+  | ({ kind: "failed" } & GroupFlashFailure);
 
 /** The release picked for a member's family, the one its unit runs, or why there is none. */
 export type MemberRelease =
@@ -62,6 +73,9 @@ export interface GroupFlashMember {
   /** What an Ambyte's firmware declared about the measurements it keeps. */
   storage: UnitStorage;
 }
+
+/** The row a member's turn ends with. */
+export type GroupFlashEndRow = Extract<GroupFlashRow, { kind: "succeeded" | "skipped" | "failed" }>;
 
 export type MemberFlashEnd = Extract<GroupFlashRow, { kind: "succeeded" | "failed" }>;
 
@@ -119,10 +133,15 @@ export interface MemberSettingsIssuer {
   issue(member: GroupFlashMember, firmwareVersion: string): Promise<IssuedSettings>;
 }
 
+export interface BenchUnitReader {
+  /** The serial a connected unit names when asked again; undefined when it is gone or silent. */
+  readSerial(unitId: string): Promise<string | undefined>;
+}
+
 /** Flash writes a release; Credentials also issues each member's settings image at its turn. */
 export type GroupRunAction =
   | { kind: "flash" }
-  | { kind: "credentials"; issuer: MemberSettingsIssuer };
+  | { kind: "credentials"; issuer: MemberSettingsIssuer; units: BenchUnitReader };
 
 export interface GroupBenchFlashRunParts {
   action: GroupRunAction;
@@ -164,8 +183,12 @@ export class GroupBenchFlashRun {
   private isStopping = false;
   private held: SettingsWrite | null = null;
   private readonly files = new FirmwareFiles();
+  private readonly parts: GroupBenchFlashRunParts;
+  private readonly ended = new Set<string>();
 
-  constructor(private readonly parts: GroupBenchFlashRunParts) {}
+  constructor(parts: GroupBenchFlashRunParts) {
+    this.parts = { ...parts, onRow: (deviceId, row) => this.writeRow(parts, deviceId, row) };
+  }
 
   stopAfterCurrent(): void {
     this.isStopping = true;
@@ -196,6 +219,10 @@ export class GroupBenchFlashRun {
 
       await this.take(member);
     }
+  }
+
+  static isEnd(row: GroupFlashRow): row is GroupFlashEndRow {
+    return row.kind === "succeeded" || row.kind === "skipped" || row.kind === "failed";
   }
 
   /** What a connected unit said of its firmware, as its member carries it. */
@@ -271,6 +298,18 @@ export class GroupBenchFlashRun {
       : { kind: "write", release };
   }
 
+  // The search for a failed unit's port still reports after its flash ended, over the reason.
+  private writeRow({ onRow }: GroupBenchFlashRunParts, deviceId: string, row: GroupFlashRow): void {
+    if (this.ended.has(deviceId)) {
+      return;
+    }
+
+    if (GroupBenchFlashRun.isEnd(row)) {
+      this.ended.add(deviceId);
+    }
+    onRow(deviceId, row);
+  }
+
   private async take(member: GroupFlashMember): Promise<void> {
     const { action, onRow } = this.parts;
 
@@ -298,7 +337,7 @@ export class GroupBenchFlashRun {
     const release =
       "keeps" in turn.release ? turn.release : await this.checkedFor(member, turn.release);
     if (release !== undefined) {
-      await this.issueAndFlash(member, release, action.issuer);
+      await this.issueAndFlash(member, release, action);
     }
   }
 
@@ -324,10 +363,16 @@ export class GroupBenchFlashRun {
   private async issueAndFlash(
     member: GroupFlashMember,
     release: CheckedRelease | KeptRelease,
-    issuer: MemberSettingsIssuer,
+    { issuer, units }: Extract<GroupRunAction, { kind: "credentials" }>,
   ): Promise<void> {
     const { onRow } = this.parts;
     onRow(member.deviceId, { kind: "running", stage: "issuing", needsPerson: null });
+
+    const refused = await this.unitRefusal(member, units);
+    if (refused !== undefined) {
+      onRow(member.deviceId, refused);
+      return;
+    }
 
     const firmwareVersion = "keeps" in release ? release.keeps : release.tag;
     const issued = await issuer.issue(member, firmwareVersion);
@@ -343,6 +388,26 @@ export class GroupBenchFlashRun {
       // A group run has no retry of held bytes: the member's next write issues again.
       this.held = null;
     }
+  }
+
+  /** Why the member's unit is not on its port any more, asked straight before its image is issued. */
+  private async unitRefusal(
+    member: GroupFlashMember,
+    units: BenchUnitReader,
+  ): Promise<GroupFlashEndRow | undefined> {
+    const serial = await units.readSerial(member.unitId);
+    const reportedSerial = otherSerialOf({ serial }, member);
+    if (reportedSerial !== undefined) {
+      const values = { deviceSerial: member.serialNumber, reportedSerial };
+      return { kind: "failed", reason: { code: "UNIT_MISMATCH", values }, step: "check_unit" };
+    }
+    if (serial !== undefined) {
+      return undefined;
+    }
+
+    return this.parts.bench.isConnected(member.unitId)
+      ? { kind: "failed", reason: { code: "UNIT_SILENT", values: {} }, step: "check_unit" }
+      : { kind: "skipped", reason: { code: "UNIT_NOT_CONNECTED", values: {} } };
   }
 
   /** The group's connection is closed before the flash takes the port, and reopened after. */

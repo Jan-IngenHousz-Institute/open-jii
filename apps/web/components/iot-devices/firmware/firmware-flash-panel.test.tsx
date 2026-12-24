@@ -6,13 +6,10 @@ import type {
   BenchFlashResult,
   KeptRelease,
 } from "@/hooks/iot/useBenchFlash/bench-flash";
+import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { CheckedRelease } from "@/hooks/iot/useBenchFlash/checked-release";
 import { useBenchFlash } from "@/hooks/iot/useBenchFlash/useBenchFlash";
-import type {
-  BenchFlashState,
-  ReadyUnit,
-  SettingsWrite,
-} from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import type { BenchFlashState, ReadyUnit } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { UnitStorage } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
 import { checkedRelease, manifestImages } from "@/test/bench-release";
@@ -68,6 +65,7 @@ const writeSettings =
       settings: SettingsWrite,
     ) => Promise<BenchFlashResult | undefined>
   >();
+const confirmUnit = vi.fn<(ready: ReadyUnit) => Promise<boolean>>();
 const chooseAgain = vi.fn<() => Promise<void>>();
 
 const PORT: SerialPort = {
@@ -86,6 +84,7 @@ function withState(state: BenchFlashState) {
     state,
     connect,
     check,
+    confirmUnit,
     flash,
     writeSettings,
     chooseAgain,
@@ -151,6 +150,7 @@ async function pick(version: string) {
 beforeEach(() => {
   connect.mockReset().mockResolvedValue(undefined);
   check.mockReset().mockImplementation(() => Promise.resolve(checked));
+  confirmUnit.mockReset().mockResolvedValue(true);
   flash.mockReset().mockResolvedValue(undefined);
   writeSettings.mockReset().mockResolvedValue(undefined);
   chooseAgain.mockReset().mockResolvedValue(undefined);
@@ -465,6 +465,17 @@ describe("FirmwareFlashPanel", () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
+  it("says a flash still runs on the chosen port, and offers to choose the port again", () => {
+    withState({ kind: "portFlashing" });
+
+    renderPanel("1.3.0");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("iot.devices.firmware.flash.portFlashing");
+    expect(
+      screen.getByRole("button", { name: "iot.devices.firmware.flash.choosePort" }),
+    ).toBeEnabled();
+  });
+
   it("says what the unit runs once it is done, and offers to choose the port again", () => {
     withState({ kind: "done", version: "1.4.0", written: "release" });
 
@@ -516,15 +527,40 @@ describe("FirmwareFlashPanel", () => {
       "errors.reason.THING_NAME_MISMATCH:ambyte-A:ambyte-B",
     ],
   ])("refuses %s with the step's name and its translated sentence", (_name, failure, sentence) => {
-    withState({ kind: "failed", failure });
+    withState({ kind: "failed", failure, isUnrecorded: false });
 
     renderPanel("1.3.0");
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      `iot.devices.firmware.flashes.stoppedAt:iot.devices.firmware.flashes.step.${failure.step}`,
+      `iot.devices.firmware.flashes.step.${failure.step}`,
     );
     expect(screen.getByRole("alert")).toHaveTextContent(sentence);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("flashes.notRecorded");
   });
+
+  it.each([
+    ["connect", "stoppedBeforeWriting"],
+    ["check_partition_table", "stoppedBeforeWriting"],
+    ["verify", "stoppedAt"],
+  ] as const)(
+    "says whether anything was written by %s, and that the platform did not record it",
+    (step, stopped) => {
+      withState({
+        kind: "failed",
+        failure: { step, code: "BOOTLOADER_NO_ANSWER", values: {} },
+        isUnrecorded: true,
+      });
+
+      renderPanel("1.3.0");
+
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent(
+        `iot.devices.firmware.flashes.${stopped}:iot.devices.firmware.flashes.step.${step}`,
+      );
+      expect(alert).toHaveTextContent("errors.reason.BOOTLOADER_NO_ANSWER");
+      expect(alert).toHaveTextContent("iot.devices.firmware.flashes.notRecorded");
+    },
+  );
 
   it("shows what the unit printed, labelled as coming from the device", () => {
     withState({
@@ -535,6 +571,7 @@ describe("FirmwareFlashPanel", () => {
         values: { expected: "1.4.0", reported: "1.3.2" },
         deviceMessage: "NEW AmbitV003 Ready FW:1.3.2",
       },
+      isUnrecorded: false,
     });
 
     renderPanel("1.3.0");
@@ -623,7 +660,6 @@ function serveSettingsImage() {
     body: {
       thingName: THING_NAME,
       endpoint: "example-ats.iot.eu-central-1.amazonaws.com",
-      networkCount: 1,
       offset: 0x9000,
       image: btoa(IMAGE_TEXT),
       credentialsWriteId: WRITE_ID,
@@ -702,6 +738,31 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     );
   });
 
+  it("offers only another port while another unit is on this one, and issues nothing", async () => {
+    const { issue } = serveSettingsImage();
+    withState({
+      kind: "otherUnit",
+      values: { deviceSerial: SERIAL, reportedSerial: "94:A9:90:1C:2B:3E" },
+    });
+    renderAmbyte();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      `errors.reason.UNIT_MISMATCH:${SERIAL}:94:A9:90:1C:2B:3E`,
+    );
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "iot.devices.firmware.flash.chooseOtherPort",
+    ]);
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("iot.devices.firmware.flash.ambyte.ssid"),
+    ).not.toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole("button"));
+
+    expect(connect).toHaveBeenCalled();
+    expect(issue.called).toBe(false);
+  });
+
   it("issues nothing until the time zone is confirmed", async () => {
     withUnitReporting("2.2.0");
     const { issue } = serveSettingsImage();
@@ -740,7 +801,7 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     await waitFor(() => expect(finish.called).toBe(true));
     expect(issue.body).toEqual({
       experimentId: EXPERIMENT.id,
-      networks: [{ ssid: "JII-Field", password: PASSWORD }],
+      network: { ssid: "JII-Field", password: PASSWORD },
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       firmwareVersion: "2.3.0",
     });
@@ -756,6 +817,42 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     expect(
       screen.queryByText("iot.devices.firmware.flash.ambyte.heldTitle"),
     ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a release and its settings", "flashWithSettings:v2.3.0"],
+    ["the settings alone", "writeSettingsOnly"],
+  ])(
+    "asks the unit once more before it issues for %s, and issues nothing for one that is gone",
+    async (_name, action) => {
+      withUnitReporting("2.2.0");
+      confirmUnit.mockResolvedValue(false);
+      const { issue } = serveSettingsImage();
+      renderAmbyte();
+      const user = await fillSettings();
+
+      await user.click(
+        screen.getByRole("button", { name: `iot.devices.firmware.flash.ambyte.${action}` }),
+      );
+
+      await waitFor(() => expect(confirmUnit).toHaveBeenCalledTimes(1));
+      expect(confirmUnit.mock.calls[0]?.[0]).toMatchObject({ port: PORT, reported: "2.2.0" });
+      expect(issue.called).toBe(false);
+      expect(flash).not.toHaveBeenCalled();
+      expect(writeSettings).not.toHaveBeenCalled();
+    },
+  );
+
+  it("says it is checking the unit while it asks once more, with the form held", () => {
+    withUnitReporting("2.2.0", { check: { kind: "confirming" } });
+    serveSettingsImage();
+
+    renderAmbyte();
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "iot.devices.firmware.flash.stage.confirmingUnit",
+    );
+    expect(screen.getByLabelText("iot.devices.firmware.flash.ambyte.ssid")).toBeDisabled();
   });
 
   it("writes the settings image alone over the release the unit runs", async () => {
@@ -1079,9 +1176,9 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
         wifi,
       },
     });
-    const networks = ["JII-Field"];
+    const network = "JII-Field";
 
-    withState(report({ outcome: "joined", networks }));
+    withState(report({ outcome: "joined", network }));
     const { container, unmount } = renderAmbyte();
 
     expect(
@@ -1094,7 +1191,7 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     expect(textReplayKeeps(container)).not.toContain("JII-Field");
     unmount();
 
-    withState(report({ outcome: "notJoined", networks, seconds: 60 }));
+    withState(report({ outcome: "notJoined", network, seconds: 60 }));
     const notJoined = renderAmbyte();
 
     expect(screen.getByText("iot.devices.firmware.flash.ambyte.done:2.3.0")).toBeInTheDocument();

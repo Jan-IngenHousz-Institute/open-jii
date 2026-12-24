@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   FLASHABLE_RELEASE,
+  defaultRelease,
   flashChoice,
   hasManagedFirmware,
   isBenchFlashFamily,
@@ -198,6 +199,24 @@ describe("flashChoice", () => {
     expect(flashChoice("ambit", "v1.3.0", "1.4.0")).toBe("older");
     expect(flashChoice("minipar", "v1.3.0", "1.4.0")).toBe("older");
     expect(flashChoice("ambyte", "v1.3.0", "1.4.0")).toBe("fallback");
+  });
+});
+
+describe("defaultRelease", () => {
+  const releases = [
+    createFirmwareRelease({ version: "v1.5.0-rc.1", prerelease: true }),
+    createFirmwareRelease({ version: "v1.4.0" }),
+    createFirmwareRelease({ version: "v1.3.0" }),
+  ];
+
+  it("picks the newest stable release where no unit's firmware is known", () => {
+    expect(defaultRelease("ambit", releases, null)?.version).toBe("v1.4.0");
+  });
+
+  it("picks only a release that updates what the unit runs", () => {
+    expect(defaultRelease("ambit", releases, "1.3.0")?.version).toBe("v1.4.0");
+    expect(defaultRelease("ambit", releases, "1.4.0")).toBeUndefined();
+    expect(defaultRelease("ambyte", releases, "1.6.0")).toBeUndefined();
   });
 });
 

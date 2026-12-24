@@ -19,10 +19,15 @@ import { Button } from "@repo/ui/components/button";
 import { EmptyState } from "@repo/ui/components/empty-state";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
+import { FlashUnitNextPort } from "./flash-unit-next-port";
+
 interface FlashUnitDeviceProps {
   family: BenchFlashFamily;
   device: IotDevice;
   port: ResetPort;
+  onChoosePort: () => void;
+  onHeldChange: (holdsImage: boolean) => void;
+  onFlashingChange: (isFlashing: boolean) => void;
 }
 
 // The Firmware tab's window, so the panel judges releases the same way in both places.
@@ -32,7 +37,14 @@ const FIRMWARE_LOOKBACK = "last30d" as const;
  * The flash panel for the device the unit is, on the port already chosen. The device's page
  * opens in a new tab only, because leaving this page would close the port.
  */
-export function FlashUnitDevice({ family, device, port }: FlashUnitDeviceProps) {
+export function FlashUnitDevice({
+  family,
+  device,
+  port,
+  onChoosePort,
+  onHeldChange,
+  onFlashingChange,
+}: FlashUnitDeviceProps) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
   const deviceRead = useIotDevice(device.id);
@@ -43,13 +55,14 @@ export function FlashUnitDevice({ family, device, port }: FlashUnitDeviceProps) 
   const detail = deviceRead.data;
   const name = device.name ?? device.serialNumber;
   const mayFlash = detail !== undefined && allowsDeviceAction(detail.capabilities, "flashAtBench");
-  const isLoadFailed = deviceRead.isError || releases.isError;
+  // A later read that fails leaves the panel, which may be writing or hold a settings image.
+  const isLoadFailed = deviceRead.isLoadingError || releases.isLoadingError;
 
   function handleRetry() {
-    if (deviceRead.isError) {
+    if (deviceRead.isLoadingError) {
       void deviceRead.refetch();
     }
-    if (releases.isError) {
+    if (releases.isLoadingError) {
       void releases.refetch();
     }
   }
@@ -57,16 +70,19 @@ export function FlashUnitDevice({ family, device, port }: FlashUnitDeviceProps) 
   function renderFlash() {
     if (isLoadFailed) {
       return (
-        <EmptyState
-          size="inline"
-          variant="error"
-          description={t("iot.devices.firmware.loadError")}
-          action={
-            <Button variant="outline" size="sm" onClick={handleRetry}>
-              {t("iot.onboarding.retry")}
-            </Button>
-          }
-        />
+        <div className="space-y-4">
+          <EmptyState
+            size="inline"
+            variant="error"
+            description={t("iot.devices.firmware.loadError")}
+            action={
+              <Button variant="outline" size="sm" onClick={handleRetry}>
+                {t("iot.onboarding.retry")}
+              </Button>
+            }
+          />
+          <FlashUnitNextPort onChoosePort={onChoosePort} />
+        </div>
       );
     }
 
@@ -75,7 +91,12 @@ export function FlashUnitDevice({ family, device, port }: FlashUnitDeviceProps) 
     }
 
     if (!mayFlash) {
-      return <p className="text-sm">{t("iot.devices.flashUnit.mayNotFlash", { name })}</p>;
+      return (
+        <div className="space-y-4">
+          <p className="text-sm">{t("iot.devices.flashUnit.mayNotFlash", { name })}</p>
+          <FlashUnitNextPort onChoosePort={onChoosePort} />
+        </div>
+      );
     }
 
     return (
@@ -85,6 +106,9 @@ export function FlashUnitDevice({ family, device, port }: FlashUnitDeviceProps) 
         releases={releases.data.releases}
         reportedVersion={latestReportedVersion(history?.versions ?? [])}
         port={port}
+        onChoosePort={onChoosePort}
+        onHeldChange={onHeldChange}
+        onFlashingChange={onFlashingChange}
       />
     );
   }

@@ -38,11 +38,11 @@ export function FirmwareAmbyteReport({ unit }: { unit: AmbyteUnitReport }) {
     switch (wifi.outcome) {
       case "joined":
         return t("iot.devices.firmware.flash.ambyte.report.wifiJoined", {
-          networks: wifi.networks.join(", "),
+          network: wifi.network,
         });
       case "notJoined":
         return t("iot.devices.firmware.flash.ambyte.report.wifiNotJoined", {
-          networks: wifi.networks.join(", "),
+          network: wifi.network,
           seconds: wifi.seconds,
         });
       case "notChecked":
@@ -99,7 +99,7 @@ export function FirmwareAmbyteReport({ unit }: { unit: AmbyteUnitReport }) {
           className="ph-no-capture bg-status-stale text-status-stale-foreground rounded-md px-3 py-2 text-sm"
         >
           {t("iot.devices.firmware.flash.ambyte.report.wifiNotJoinedNext", {
-            networks: wifi.networks.join(", "),
+            network: wifi.network,
           })}
         </p>
       )}

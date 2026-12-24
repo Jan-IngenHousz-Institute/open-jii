@@ -9,6 +9,7 @@ import {
   AmbyteRefusal,
   MINIPAR_SERIAL_DEFAULTS,
   identifyDevice,
+  readSerialOverInfo,
 } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { WebSerialAdapter } from "@repo/iot/transport/web";
@@ -27,6 +28,8 @@ export type UnitStorage =
 export interface UnitReply {
   /** The whole firmware version the unit printed, absent when it named none. */
   version?: string;
+  /** The MAC the unit names itself by, absent when it names none. */
+  serial?: string;
   printed: string;
   /** An Ambyte's `identity`, which is how it names its firmware. */
   identity?: AmbyteIdentity;
@@ -114,14 +117,17 @@ export class WebSerialAccess implements SerialAccess {
     await this.pause(LISTEN_MS);
     const { printed } = unit;
 
-    const { family, info } = await identifyDevice(unit);
+    const { family, info, connector } = await identifyDevice(unit);
     const hello = typeof info.raw.helloReply === "string" ? info.raw.helloReply : "";
     const reply = [printed, hello].filter((part) => part !== "").join("\n");
 
-    const isOfFamily = family === this.family;
-    const version = isOfFamily ? (info.firmwareBuild ?? info.firmwareVersion) : undefined;
+    if (family !== this.family) {
+      return { printed: reply };
+    }
 
-    return { version, printed: reply };
+    const serial =
+      info.deviceId ?? (await readSerialOverInfo(connector, family).catch(() => undefined));
+    return { version: info.firmwareBuild ?? info.firmwareVersion, serial, printed: reply };
   }
 
   /** A unit that prints is given its console's whole start; a silent one is not waited out. */
@@ -143,6 +149,7 @@ export class WebSerialAccess implements SerialAccess {
 
     return {
       version: identity.firmware ?? undefined,
+      serial: identity.mac ?? undefined,
       printed,
       identity,
       storage: { kind: "declared", formats: identity.storage },

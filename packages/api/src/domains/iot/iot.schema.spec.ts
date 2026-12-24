@@ -511,24 +511,16 @@ describe("Iot Schema", () => {
     const network = { ssid: "JII-Bench", password: "bench-passphrase" };
     const body = {
       experimentId: "00000000-0000-4000-8000-000000000001",
-      networks: [network],
+      network,
       timezone: "Europe/Amsterdam",
       firmwareVersion: "1.10.1",
     };
 
-    it("takes one to three networks", () => {
+    it("takes one network and refuses a body without it", () => {
+      const { network: _network, ...withoutNetwork } = body;
+
       expect(zIssueIotSettingsImageBody.safeParse(body).success).toBe(true);
-      expect(
-        zIssueIotSettingsImageBody.safeParse({ ...body, networks: [network, network, network] })
-          .success,
-      ).toBe(true);
-      expect(zIssueIotSettingsImageBody.safeParse({ ...body, networks: [] }).success).toBe(false);
-      expect(
-        zIssueIotSettingsImageBody.safeParse({
-          ...body,
-          networks: [network, network, network, network],
-        }).success,
-      ).toBe(false);
+      expect(zIssueIotSettingsImageBody.safeParse(withoutNetwork).success).toBe(false);
     });
 
     it("refuses a zone longer than the firmware's 47-character buffer", () => {

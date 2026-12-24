@@ -72,7 +72,7 @@ export const zFlashAction = zDeviceActionRecord.extend({
 });
 
 /**
- * What a credentials write at a bench put on the unit. The private key and the Wi-Fi networks
+ * What a credentials write at a bench put on the unit. The private key and the Wi-Fi network
  * went only into the settings image, so the row keeps neither.
  */
 export const zCredentialsWritten = z.object({

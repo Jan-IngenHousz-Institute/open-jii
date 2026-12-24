@@ -19,6 +19,7 @@ import { DeleteIotDeviceGroupUseCase } from "../application/use-cases/delete-iot
 import { GetIotDeviceGroupMonitoringUseCase } from "../application/use-cases/get-iot-device-group-monitoring/get-iot-device-group-monitoring";
 import { GetIotDeviceGroupUseCase } from "../application/use-cases/get-iot-device-group/get-iot-device-group";
 import { IssueIotDeviceGroupCredentialsUseCase } from "../application/use-cases/issue-iot-device-group-credentials/issue-iot-device-group-credentials";
+import { ListIotDeviceGroupLatestActionsUseCase } from "../application/use-cases/list-iot-device-group-latest-actions/list-iot-device-group-latest-actions";
 import { ListIotDeviceGroupMembersUseCase } from "../application/use-cases/list-iot-device-group-members/list-iot-device-group-members";
 import { ListIotDeviceGroupsUseCase } from "../application/use-cases/list-iot-device-groups/list-iot-device-groups";
 import { OnboardIotDeviceGroupUseCase } from "../application/use-cases/onboard-iot-device-group/onboard-iot-device-group";
@@ -40,6 +41,7 @@ export class IotDeviceGroupController {
     private readonly updateIotDeviceGroupUseCase: UpdateIotDeviceGroupUseCase,
     private readonly deleteIotDeviceGroupUseCase: DeleteIotDeviceGroupUseCase,
     private readonly listIotDeviceGroupMembersUseCase: ListIotDeviceGroupMembersUseCase,
+    private readonly listIotDeviceGroupLatestActionsUseCase: ListIotDeviceGroupLatestActionsUseCase,
     private readonly onboardIotDeviceGroupUseCase: OnboardIotDeviceGroupUseCase,
     private readonly issueIotDeviceGroupCredentialsUseCase: IssueIotDeviceGroupCredentialsUseCase,
     private readonly rotateIotDeviceGroupCredentialsUseCase: RotateIotDeviceGroupCredentialsUseCase,
@@ -246,6 +248,25 @@ export class IotDeviceGroupController {
         }
 
         return throwOrpcFailure(result, this.logger, "listIotDeviceGroupMembers");
+      },
+    );
+  }
+
+  @CanAccess({ resource: "device_group", action: "read", param: "groupId" })
+  @Implement(iotDeviceGroupContract.listIotDeviceGroupLatestActions)
+  listIotDeviceGroupLatestActions(@Session() session: UserSession) {
+    return implement(iotDeviceGroupContract.listIotDeviceGroupLatestActions).handler(
+      async ({ input }) => {
+        const result = await this.listIotDeviceGroupLatestActionsUseCase.execute(
+          input.groupId,
+          session.user.id,
+        );
+
+        if (result.isSuccess()) {
+          return formatDatesList(result.value);
+        }
+
+        return throwOrpcFailure(result, this.logger, "listIotDeviceGroupLatestActions");
       },
     );
   }

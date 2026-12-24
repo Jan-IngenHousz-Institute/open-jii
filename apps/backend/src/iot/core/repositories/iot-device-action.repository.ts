@@ -3,7 +3,21 @@ import type { z } from "zod";
 
 import { zDeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { DeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
-import { and, desc, deviceActions, eq, inArray, iotDevices, profiles, sql } from "@repo/database";
+import {
+  and,
+  desc,
+  deviceActions,
+  deviceGroupMembers,
+  eq,
+  exists,
+  experimentDevices,
+  experiments,
+  inArray,
+  iotDevices,
+  or,
+  profiles,
+  sql,
+} from "@repo/database";
 import type { DatabaseInstance, SQL } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
@@ -11,9 +25,12 @@ import {
   getAnonymizedFirstName,
   getAnonymizedLastName,
 } from "../../../common/utils/profile-anonymization";
+import { readingResourceCondition } from "../../../common/utils/resource-access-scope";
+import { resourceColumns } from "../../../common/utils/search-listing";
 import {
   zCredentialsWrite,
   zFlashWrite,
+  zStoredDeviceActionSummary,
   zStoredDeviceActionWrite,
 } from "../models/iot-device-action.model";
 import type {
@@ -23,6 +40,7 @@ import type {
   DeviceActionRecordDto,
   FinishActionDto,
   FlashActionDto,
+  LatestDeviceActionDto,
   StartCredentialsWriteDto,
   StartFlashDto,
   StoredDeviceActionWrite,
@@ -149,6 +167,82 @@ export class IotDeviceActionRepository {
   }
 
   /**
+   * The latest action of each member of the group, of any kind, for the members whose device
+   * the person may read. A member without an action has no entry.
+   */
+  async findLatestOfGroup(
+    groupId: string,
+    userId: string,
+  ): Promise<Result<LatestDeviceActionDto[]>> {
+    return tryCatch(async () => {
+      const latest = this.database
+        .select({
+          kind: deviceActions.kind,
+          written: deviceActions.written,
+          outcome: deviceActions.outcome,
+          failure: deviceActions.failure,
+          startedAt: deviceActions.startedAt,
+        })
+        .from(deviceActions)
+        .where(eq(deviceActions.deviceId, iotDevices.id))
+        .orderBy(desc(deviceActions.startedAt), desc(deviceActions.id))
+        .limit(1)
+        .as("latest");
+
+      const rows = await this.database
+        .select({
+          deviceId: iotDevices.id,
+          kind: latest.kind,
+          written: latest.written,
+          outcome: latest.outcome,
+          failure: latest.failure,
+          startedAt: latest.startedAt,
+        })
+        .from(deviceGroupMembers)
+        .innerJoin(iotDevices, eq(iotDevices.id, deviceGroupMembers.deviceId))
+        .crossJoinLateral(latest)
+        .where(and(eq(deviceGroupMembers.groupId, groupId), this.readableCondition(userId)))
+        .orderBy(desc(deviceGroupMembers.createdAt), deviceGroupMembers.deviceId);
+
+      return rows.map(({ deviceId, kind, written, outcome, failure, startedAt }) => ({
+        deviceId,
+        outcome,
+        failure: this.parseFailure(failure),
+        startedAt,
+        ...zStoredDeviceActionSummary.parse({ kind, written }),
+      }));
+    });
+  }
+
+  /**
+   * The devices `can(read)` admits, one arm for each of its paths: a role or grant on the
+   * device, one on an experiment it is bound to, never through that experiment being public,
+   * and the device being public itself.
+   */
+  private readableCondition(userId: string): SQL | undefined {
+    const boundToReadableExperiment = this.database
+      .select({ id: experimentDevices.experimentId })
+      .from(experimentDevices)
+      .innerJoin(experiments, eq(experiments.id, experimentDevices.experimentId))
+      .where(
+        and(
+          eq(experimentDevices.deviceId, iotDevices.id),
+          readingResourceCondition(resourceColumns(this.database, "experiment", userId)),
+        ),
+      );
+
+    return or(
+      readingResourceCondition(resourceColumns(this.database, "device", userId)),
+      exists(boundToReadableExperiment),
+      eq(iotDevices.visibility, "public"),
+    );
+  }
+
+  private parseFailure(failure: unknown): DeviceActionFailure | null {
+    return failure == null ? null : zDeviceActionFailure.parse(failure);
+  }
+
+  /**
    * jsonb cannot hold U+0000, and a line read at the wrong baud rate often carries it.
    * Refusing it would lose the failure as surely as a failed write, so it is dropped.
    */
@@ -248,7 +342,7 @@ export class IotDeviceActionRepository {
     const record: DeviceActionRecordDto = {
       ...rest,
       performedBy: { id: performedBy, name: `${firstName} ${lastName}` },
-      failure: failure == null ? null : zDeviceActionFailure.parse(failure),
+      failure: this.parseFailure(failure),
     };
 
     return { ...record, ...write.parse({ kind, written }) };

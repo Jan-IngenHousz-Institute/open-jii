@@ -156,6 +156,16 @@ describe("WebSerialAccess", () => {
     expect(reply).toBeDefined();
     expect(reply?.version).toBeUndefined();
   });
+
+  it("asks an Ambit for its MAC, which older firmware does not say", async () => {
+    const hello = "NEW AmbitV003 Ready FW:1.4.0\r\n";
+    const info = JSON.stringify({ status: "success", data: { device_id: "34:85:18:AB:CD:EF" } });
+    const answersInfo = (line: string) =>
+      line === '{"command":"INFO"}' ? `${info}\n` : greeting(hello)(line);
+
+    expect(await readUnit("ambit", answersInfo)).toMatchObject({ serial: "34:85:18:AB:CD:EF" });
+    expect((await readUnit("ambit", greeting(hello)))?.serial).toBeUndefined();
+  });
 });
 
 describe("WebSerialAccess on an Ambyte", () => {
@@ -163,7 +173,11 @@ describe("WebSerialAccess on an Ambyte", () => {
     const formats = { readable: [1], written: 1, fallback: 1 };
     expect(
       await readUnit("ambyte", ambyteConsole(identityReply({ storage: formats }))),
-    ).toMatchObject({ version: "2.25.1", storage: { kind: "declared", formats } });
+    ).toMatchObject({
+      version: "2.25.1",
+      serial: "94:A9:90:1C:2B:3D",
+      storage: { kind: "declared", formats },
+    });
 
     const silentOnFormats = await readUnit("ambyte", ambyteConsole(identityReply()));
     expect(silentOnFormats?.storage).toEqual({ kind: "declared", formats: null });

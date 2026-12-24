@@ -241,6 +241,7 @@ vi.mock("@repo/i18n", () => ({
                                         key.startsWith("iot.calibration.sitting.boot.") ||
                                         key.startsWith("iot.devices.unitLookup.mayBe") ||
                                         key === "iot.devices.flashUnit.identified" ||
+                                        key === "iot.devices.flashUnit.loseImage" ||
                                         key === "iot.devices.flashUnit.matched" ||
                                         key === "iot.devices.flashUnit.mayNotFlash" ||
                                         key === "iot.devices.flashUnit.unregistered" ||
