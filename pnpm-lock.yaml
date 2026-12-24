@@ -183,6 +183,9 @@ settings:
 
 catalogs:
   aws-sdk:
+    '@aws-sdk/client-cloudfront':
+      specifier: 3.1048.0
+      version: 3.1048.0
     '@aws-sdk/client-cloudwatch':
       specifier: 3.1048.0
       version: 3.1048.0
@@ -403,6 +406,9 @@ importers:
 
   apps/backend:
     dependencies:
+      '@aws-sdk/client-cloudfront':
+        specifier: catalog:aws-sdk
+        version: 3.1048.0
       '@aws-sdk/client-cloudwatch':
         specifier: catalog:aws-sdk
         version: 3.1048.0
@@ -556,6 +562,9 @@ importers:
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
+      sharp:
+        specifier: ^0.35.5
+        version: 0.35.5(@types/node@26.6.10)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -2570,6 +2579,10 @@ packages:
 
   '@aws-sdk/checksums@3.1000.13':
     resolution: {integrity: sha512-USI1N1d+NbCcfjeiYLKIl94PSYykl5IIjj4X3WqdL33Ln5qktA6sjXYct0o/gG2Cte7cuzbXKkDBkzUA4VPHrg==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-cloudfront@3.1048.0':
+    resolution: {integrity: sha512-lSsOeR1DDkC2BBmw8HGrUXok6qZ4COM0344NA+6y08vFAAV1R9Z5ErTxOZWGI+Ezqa0Tik2TNIiu9tCuJURcbg==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-cloudwatch@3.1048.0':
@@ -17215,6 +17228,19 @@ snapshots:
       '@smithy/types': 4.20.0
       tslib: 2.9.1
 
+  '@aws-sdk/client-cloudfront@3.1048.0':
+    dependencies:
+      '@aws-crypto/sha256-browser': 5.2.0
+      '@aws-crypto/sha256-js': 5.2.0
+      '@aws-sdk/core': 3.981.2
+      '@aws-sdk/credential-provider-node': 3.972.63
+      '@aws-sdk/types': 3.975.1
+      '@smithy/core': 3.41.1
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.20.0
+      tslib: 2.9.1
+
   '@aws-sdk/client-cloudwatch@3.1048.0':
     dependencies:
       '@aws-crypto/sha256-browser': 5.2.0
@@ -19909,8 +19935,7 @@ snapshots:
       '@iconify/types': 2.0.0
       import-meta-resolve: 4.2.0
 
-  '@img/colour@1.1.0':
-    optional: true
+  '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.5':
     optionalDependencies:
@@ -32848,7 +32873,6 @@ snapshots:
       '@img/sharp-win32-ia32': 0.35.5
       '@img/sharp-win32-x64': 0.35.5
       '@types/node': 26.6.10
-    optional: true
 
   shebang-command@2.0.0:
     dependencies:

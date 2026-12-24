@@ -98,6 +98,46 @@ module "status_state_s3" {
   }
 }
 
+# Uploaded images. Deleting one must leave nothing behind: there is no replica, and the module only
+# suspends versioning, so the first rule clears the marker that a delete leaves under the image's
+# name. The second empties what a failed self-check left; a real owner's id is a UUID, so the prefix
+# matches none.
+module "images_s3" {
+  source                      = "../../modules/s3"
+  enable_versioning           = false
+  bucket_name                 = "open-jii-images-${var.environment}"
+  cloudfront_distribution_arn = module.images_cloudfront.cloudfront_distribution_arn
+  create_cloudfront_policy    = true
+
+  tags = {
+    Environment = var.environment
+    Project     = "open-jii"
+    ManagedBy   = "Terraform"
+    Component   = "images-s3"
+  }
+
+  lifecycle_rules = [
+    {
+      id                           = "expire-delete-markers"
+      status                       = "Enabled"
+      transitions                  = []
+      expired_object_delete_marker = true
+    },
+    {
+      id              = "expire-self-check-images"
+      status          = "Enabled"
+      prefix          = "avatars/self-check"
+      transitions     = []
+      expiration_days = 1
+    }
+  ]
+
+  providers = {
+    aws    = aws
+    aws.dr = aws.dr
+  }
+}
+
 module "kinesis" {
   source      = "../../modules/kinesis"
   stream_name = "open-jii-${var.environment}-data-ingest-stream"
@@ -3254,6 +3294,18 @@ module "backend_ecs" {
     {
       name  = "AWS_DATA_EXPORTS_BUCKET_NAME"
       value = module.data_exports_s3.bucket_id
+    },
+    {
+      name  = "AWS_IMAGES_BUCKET_NAME"
+      value = module.images_s3.bucket_id
+    },
+    {
+      name  = "IMAGES_BASE_URL"
+      value = "https://${module.route53.cloudfront_domains["images"]}"
+    },
+    {
+      name  = "AWS_IMAGES_CLOUDFRONT_DISTRIBUTION_ID"
+      value = module.images_cloudfront.distribution_id
     }
   ]
 
@@ -3264,6 +3316,7 @@ module "backend_ecs" {
     module.calibration_sandbox.invoke_policy_arn,
     module.iot_core.backend_s3_presign_policy_arn,
     module.data_exports.backend_read_policy_arn,
+    module.image_store_access.backend_write_policy_arn,
   ]
 
   tags = {
@@ -3505,6 +3558,48 @@ module "status_cloudfront" {
   compress = true
 }
 
+# WAF for uploaded images. Every public CDN here has one on purpose; this one only serves files,
+# so the managed rules see little. The rate limit is sized for pages that load dozens of images,
+# shared by everyone behind one address.
+module "images_waf" {
+  source = "../../modules/waf"
+
+  service_name       = "images"
+  environment        = var.environment
+  rate_limit         = 2000
+  rate_limit_action  = "count"
+  log_retention_days = 365
+
+  tags = {
+    Environment = var.environment
+    Project     = "open-jii"
+    ManagedBy   = "Terraform"
+    Component   = "images-waf"
+  }
+}
+
+# CloudFront distribution for uploaded images
+module "images_cloudfront" {
+  source          = "../../modules/cloudfront"
+  aws_region      = var.aws_region
+  bucket_name     = module.images_s3.bucket_name
+  certificate_arn = module.route53.cloudfront_certificate_arns["images"]
+  custom_domain   = module.route53.cloudfront_domains["images"]
+  waf_acl_id      = module.images_waf.cloudfront_web_acl_arn
+
+  # Files only: no index page, and a missing image must not answer 200.
+  default_root_object       = ""
+  enable_spa_error_response = false
+}
+
+module "image_store_access" {
+  source = "../../modules/image-store-access"
+
+  environment      = var.environment
+  bucket_arn       = module.images_s3.bucket_arn
+  distribution_arn = module.images_cloudfront.cloudfront_distribution_arn
+}
+
 # Route53 configuration for openJII services
 module "route53" {
   source = "../../modules/route53"
@@ -3517,6 +3612,7 @@ module "route53" {
   cloudfront_domain_configs = {
     "api"    = "api.${var.domain_name}"
     "docs"   = "docs.${var.domain_name}"
+    "images" = "images.${var.domain_name}"
     "status" = "status.${var.domain_name}"
     "web"    = var.domain_name
   }
@@ -3531,6 +3627,11 @@ module "route53" {
     "docs" = {
       domain_name    = module.docs_cloudfront.cloudfront_distribution_domain_name
       hosted_zone_id = module.docs_cloudfront.cloudfront_hosted_zone_id
+    },
+    # Uploaded Images Record
+    "images" = {
+      domain_name    = module.images_cloudfront.cloudfront_distribution_domain_name
+      hosted_zone_id = module.images_cloudfront.cloudfront_hosted_zone_id
     },
     # Public Status Page Record
     "status" = {

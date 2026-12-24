@@ -32,6 +32,7 @@ import { ErrorContextInterceptor } from "./common/modules/analytics/services/err
 import { ErrorReportingFilter } from "./common/modules/analytics/services/errors/error-reporting.filter";
 import { OrpcErrorInterceptor } from "./common/modules/analytics/services/errors/orpc-error.interceptor";
 import { backendAuthModule } from "./common/modules/auth/auth.module";
+import { ImageStoreModule } from "./common/modules/image-store/image-store.module";
 import { OpenJiiMcpModule } from "./common/modules/mcp/mcp.module";
 import { legacyOpenAPI } from "./common/utils/openapi-compat";
 import { ExperimentModule } from "./experiments/experiment.module";
@@ -91,6 +92,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     VisibilityModule,
     DatabaseModule,
     ExperimentModule,
+    ImageStoreModule,
     IotModule,
     MacroModule,
     OpenJiiMcpModule,

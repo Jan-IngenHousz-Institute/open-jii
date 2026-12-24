@@ -42,6 +42,14 @@ jobs:
         run: >-
           docker run --rm --network none -e AUTH_SECRET="$(openssl rand -hex 32)" --entrypoint node
           open-jii-backend:pr-check --input-type=module -e "await import('./dist/app.module.js')"
+      # The image library's binary is an optional package, which the install in the image can leave out.
+      - name: Re-encode an image in the Backend image
+        shell: bash
+        run: >-
+          docker run --rm --network none --entrypoint node open-jii-backend:pr-check --input-type=module
+          -e "import sharp from 'sharp';
+          const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'red' } }).png().toBuffer();
+          await sharp(png).webp().toBuffer();"
 
   database:
     name: Docker Build (Database Migrations)

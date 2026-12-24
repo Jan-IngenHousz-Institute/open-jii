@@ -21,7 +21,19 @@ export interface AwsConfig {
     largeIotBucketName: string;
     dataExportsBucketName: string;
   };
+  images: ImagesConfig;
 }
+
+/** An empty string is an unset setting. Without a bucket the image store is off. */
+export interface ImagesConfig {
+  bucketName: string;
+  baseUrl: string;
+  cloudfrontDistributionId: string;
+  endpoint: string;
+  selfCheckEnabled: boolean;
+}
+
+const zOptionalHttpUrl = z.union([z.literal(""), z.url({ protocol: /^https?$/ })]);
 
 export const awsConfigSchema = z.object({
   region: z.string().min(1),
@@ -47,4 +59,19 @@ export const awsConfigSchema = z.object({
     largeIotBucketName: z.string().min(1),
     dataExportsBucketName: z.string().min(1),
   }),
+  images: z
+    .object({
+      bucketName: z.string(),
+      baseUrl: zOptionalHttpUrl,
+      cloudfrontDistributionId: z.string(),
+      // Set only for a local container; empty means AWS.
+      endpoint: zOptionalHttpUrl,
+      selfCheckEnabled: z.boolean(),
+    })
+    .refine((images) => images.bucketName !== "" || images.baseUrl === "", {
+      message: "AWS_IMAGES_BUCKET_NAME is missing while IMAGES_BASE_URL is set",
+    })
+    .refine((images) => images.baseUrl !== "" || images.bucketName === "", {
+      message: "IMAGES_BASE_URL is missing while AWS_IMAGES_BUCKET_NAME is set",
+    }),
 });

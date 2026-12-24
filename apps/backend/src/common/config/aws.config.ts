@@ -31,4 +31,11 @@ export default registerAs("aws", () => ({
     largeIotBucketName: process.env.AWS_IOT_LARGE_PAYLOAD_BUCKET_NAME,
     dataExportsBucketName: process.env.AWS_DATA_EXPORTS_BUCKET_NAME,
   },
+  images: {
+    bucketName: process.env.AWS_IMAGES_BUCKET_NAME,
+    baseUrl: process.env.IMAGES_BASE_URL,
+    cloudfrontDistributionId: process.env.AWS_IMAGES_CLOUDFRONT_DISTRIBUTION_ID,
+    endpoint: process.env.AWS_IMAGES_ENDPOINT,
+    selfCheckEnabled: process.env.IMAGES_SELF_CHECK_ENABLED === "true",
+  },
 }));
