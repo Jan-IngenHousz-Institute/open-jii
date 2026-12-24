@@ -489,6 +489,28 @@ describe("BenchFlash for an Ambyte", () => {
     });
   });
 
+  it("leaves out the network an Ambyte flashed without settings says it joins", async () => {
+    const printed = [
+      'I (812) wifi_manager: wifi_creds: applying seeded credentials for SSID "Field, "North""',
+      "I (912) wifi:connected with Field, aid station, aid = 1, channel 6, BW20",
+      'I (915) wifi_manager: Associated with AP "Field-North"',
+      "I (931) wifi_manager: Got IP from AP",
+      'I (990) wifi_manager: Associated with AP "Fie',
+    ].join("\r\n");
+
+    const { result } = await flashAmbyte({ report: { printed } });
+
+    const { deviceMessage } = failureOf(result) ?? {};
+    expect(deviceMessage).not.toMatch(/Field|North|Fie|station/);
+    expect(deviceMessage?.split("\r\n")).toEqual([
+      "I (812) wifi_manager: wifi_creds: applying seeded credentials for SSID [SSID]",
+      "I (912) wifi:connected with [SSID], aid = 1, channel 6, BW20",
+      "I (915) wifi_manager: Associated with AP [SSID]",
+      "I (931) wifi_manager: Got IP from AP",
+      "I (990) wifi_manager: Associated with AP [SSID]",
+    ]);
+  });
+
   it("finds a network's name whose last space was trimmed off with the message", async () => {
     const { result } = await flashAmbyte({
       networkName: "JII Field ",

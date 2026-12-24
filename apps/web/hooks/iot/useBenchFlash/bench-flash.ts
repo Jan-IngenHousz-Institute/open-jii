@@ -170,6 +170,16 @@ const RECORD_REFUSED: BenchFlashResult = {
 const NETWORK_NAME_MASK = "[SSID]";
 
 /**
+ * The lines in which an Ambyte's firmware, and the Wi-Fi driver under it, print the name of the
+ * network they join. A name can hold a quote or a comma, and a line can be cut short.
+ */
+const AMBYTE_NETWORK_LINES: readonly RegExp[] = [
+  /(Associated with AP ).*/g,
+  /(applying seeded credentials for SSID ).*/g,
+  /(wifi:\s*connected with )(?:.*(?=, aid)|.*)/g,
+];
+
+/**
  * One flash of one checked release onto one registered unit at a bench, with any per-unit image,
  * or of per-unit images alone over the release it runs. Every check that can refuse runs before the
  * first write, and every way it stops finishes each row as failed with the step and the reason,
@@ -392,12 +402,21 @@ export class BenchFlash {
 
   /** The name goes before the message is cut, so no part of it is left at the end. */
   private deviceMessage(printed: string): Pick<BenchFlashFailure, "deviceMessage"> {
-    const networkName = this.parts.networkName?.trim() ?? "";
-    const masked =
-      networkName === "" ? printed : printed.replaceAll(networkName, NETWORK_NAME_MASK);
-
-    const message = masked.trim().slice(0, MAX_DEVICE_MESSAGE_LENGTH);
+    const message = this.withoutNetworkName(printed).trim().slice(0, MAX_DEVICE_MESSAGE_LENGTH);
     return message === "" ? {} : { deviceMessage: message };
+  }
+
+  /** A unit flashed without settings joins a network the page was never told the name of. */
+  private withoutNetworkName(printed: string): string {
+    const { spec, networkName } = this.parts;
+    const lines = spec.family === "ambyte" ? AMBYTE_NETWORK_LINES : [];
+    const masked = lines.reduce(
+      (text, line) => text.replace(line, `$1${NETWORK_NAME_MASK}`),
+      printed,
+    );
+
+    const known = networkName?.trim() ?? "";
+    return known === "" ? masked : masked.replaceAll(known, NETWORK_NAME_MASK);
   }
 
   private async checkUnit(report: RestartReport): Promise<BenchFlashResult> {
