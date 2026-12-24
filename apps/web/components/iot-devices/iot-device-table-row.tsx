@@ -27,16 +27,16 @@ import { TableCell, TableRow } from "@repo/ui/components/table";
 import { useFormatLastSeen } from "./device-connectivity";
 import { deviceNextAction } from "./device-next-action";
 import { IotDeviceStatusBadge } from "./iot-device-status-badge";
-import { IOT_DEVICE_TABLE_COLUMN_CLASS, createdColumnClass } from "./iot-device-table-columns";
+import { IOT_DEVICE_TABLE_COLUMN_CLASS } from "./iot-device-table-columns";
 
 interface IotDeviceTableRowProps {
   device: IotDeviceWithConnectivity;
-  showOrganization?: boolean;
+  /** What to call the organization that owns the device; left out, the row names none. */
+  organization?: string;
 }
 
-export function IotDeviceTableRow({ device, showOrganization = false }: IotDeviceTableRowProps) {
+export function IotDeviceTableRow({ device, organization }: IotDeviceTableRowProps) {
   const { t } = useTranslation("iot");
-  const { t: tCommon } = useTranslation("common");
   const locale = useLocale();
   const router = useRouter();
 
@@ -52,7 +52,8 @@ export function IotDeviceTableRow({ device, showOrganization = false }: IotDevic
   });
   const displayName = resolveDevicePrimaryLabel(present, t);
   const roleLabels = resolveDeviceRoleLabels(present, t);
-  const organizationName = device.organizationName ?? tCommon("organizations.picker.personal");
+  const details = organization === undefined ? roleLabels : [...roleLabels, organization];
+  const detailLine = details.join(" · ");
 
   // The menu's first entry is the computed next step, from the helper the
   // overview chip reads: phones and retired devices are waiting on nothing.
@@ -108,12 +109,9 @@ export function IotDeviceTableRow({ device, showOrganization = false }: IotDevic
             {/* Only when private: "public" is the unremarkable default. */}
             <VisibilityBadge visibility={device.visibility} privateOnly className="shrink-0" />
           </div>
-          {roleLabels.length > 0 && (
-            <span
-              title={roleLabels.join(" · ")}
-              className="text-muted-foreground block truncate text-[11px]"
-            >
-              {roleLabels.join(" · ")}
+          {details.length > 0 && (
+            <span title={detailLine} className="text-muted-foreground block truncate text-[11px]">
+              {detailLine}
             </span>
           )}
         </div>
@@ -143,16 +141,8 @@ export function IotDeviceTableRow({ device, showOrganization = false }: IotDevic
       >
         {formatLastSeen(device.connectivity)}
       </TableCell>
-      {showOrganization && (
-        <TableCell
-          title={organizationName}
-          className={`${IOT_DEVICE_TABLE_COLUMN_CLASS.organization} text-muted-foreground min-w-0 truncate px-6 py-3 text-[13px]`}
-        >
-          {organizationName}
-        </TableCell>
-      )}
       <TableCell
-        className={`${createdColumnClass(showOrganization)} text-muted-foreground min-w-0 truncate px-6 py-3 text-[13px] tabular-nums`}
+        className={`${IOT_DEVICE_TABLE_COLUMN_CLASS.created} text-muted-foreground min-w-0 truncate px-6 py-3 text-[13px] tabular-nums`}
       >
         <LocalTime value={device.createdAt} locale="en-US" />
       </TableCell>

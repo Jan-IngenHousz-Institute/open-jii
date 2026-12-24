@@ -59,8 +59,7 @@
         "status": "Status",
         "lastSeen": "Laatst gezien",
         "created": "Geregistreerd",
-        "family": "Familie",
-        "organization": "Organisatie"
+        "family": "Familie"
       },
       "status": {
         "registered": "Geregistreerd",

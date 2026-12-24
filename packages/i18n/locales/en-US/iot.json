@@ -59,8 +59,7 @@
         "status": "Status",
         "lastSeen": "Last seen",
         "created": "Registered",
-        "family": "Family",
-        "organization": "Organization"
+        "family": "Family"
       },
       "status": {
         "registered": "Registered",

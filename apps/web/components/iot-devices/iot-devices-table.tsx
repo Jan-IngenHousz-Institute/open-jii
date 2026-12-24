@@ -17,7 +17,7 @@ import {
 } from "@repo/ui/components/table";
 import { cn } from "@repo/ui/lib/utils";
 
-import { IOT_DEVICE_TABLE_COLUMN_CLASS, createdColumnClass } from "./iot-device-table-columns";
+import { IOT_DEVICE_TABLE_COLUMN_CLASS } from "./iot-device-table-columns";
 import { IotDeviceTableRow } from "./iot-device-table-row";
 
 interface IotDevicesTableProps {
@@ -28,14 +28,23 @@ interface IotDevicesTableProps {
 
 export function IotDevicesTable({ devices, isLoading, sorting }: IotDevicesTableProps) {
   const { t } = useTranslation("iot");
+  const { t: tCommon } = useTranslation("common");
   const { data: organizations } = useMyOrganizations();
 
   // The personal workspace is one of them: its devices sit in this list beside a lab's.
-  const showOrganization = organizations !== undefined && organizations.length > 1;
+  const hasSeveralOrganizations = organizations !== undefined && organizations.length > 1;
+
+  function organizationLabel(device: IotDeviceWithConnectivity): string {
+    return device.organizationName ?? tCommon("organizations.picker.personal");
+  }
 
   function renderDevice(device: IotDeviceWithConnectivity) {
     return (
-      <IotDeviceTableRow key={device.id} device={device} showOrganization={showOrganization} />
+      <IotDeviceTableRow
+        key={device.id}
+        device={device}
+        organization={hasSeveralOrganizations ? organizationLabel(device) : undefined}
+      />
     );
   }
 
@@ -71,13 +80,8 @@ export function IotDevicesTable({ devices, isLoading, sorting }: IotDevicesTable
             <ColumnHead className={IOT_DEVICE_TABLE_COLUMN_CLASS.lastSeen}>
               {t("iot.devices.columns.lastSeen")}
             </ColumnHead>
-            {showOrganization && (
-              <ColumnHead className={IOT_DEVICE_TABLE_COLUMN_CLASS.organization}>
-                {t("iot.devices.columns.organization")}
-              </ColumnHead>
-            )}
             <ColumnHead
-              className={createdColumnClass(showOrganization)}
+              className={IOT_DEVICE_TABLE_COLUMN_CLASS.created}
               field="registered"
               sorting={sorting}
             >
@@ -88,9 +92,7 @@ export function IotDevicesTable({ devices, isLoading, sorting }: IotDevicesTable
         </TableHeader>
         <TableBody>
           {isLoading
-            ? Array.from({ length: 6 }).map((_, index) => (
-                <SkeletonRow key={index} showOrganization={showOrganization} />
-              ))
+            ? Array.from({ length: 6 }).map((_, index) => <SkeletonRow key={index} />)
             : devices.map(renderDevice)}
         </TableBody>
       </Table>
@@ -148,7 +150,7 @@ function ColumnHead({
   );
 }
 
-function SkeletonRow({ showOrganization }: { showOrganization: boolean }) {
+function SkeletonRow() {
   return (
     <TableRow className="border-border hover:bg-transparent">
       <TableCell
@@ -168,12 +170,7 @@ function SkeletonRow({ showOrganization }: { showOrganization: boolean }) {
       <TableCell className={cn("px-6 py-3", IOT_DEVICE_TABLE_COLUMN_CLASS.lastSeen)}>
         <Skeleton className="h-4 w-20" />
       </TableCell>
-      {showOrganization && (
-        <TableCell className={cn("px-6 py-3", IOT_DEVICE_TABLE_COLUMN_CLASS.organization)}>
-          <Skeleton className="h-4 w-24" />
-        </TableCell>
-      )}
-      <TableCell className={cn("px-6 py-3", createdColumnClass(showOrganization))}>
+      <TableCell className={cn("px-6 py-3", IOT_DEVICE_TABLE_COLUMN_CLASS.created)}>
         <Skeleton className="h-4 w-24" />
       </TableCell>
       <TableCell className={cn("px-6 py-3", IOT_DEVICE_TABLE_COLUMN_CLASS.actions)} />

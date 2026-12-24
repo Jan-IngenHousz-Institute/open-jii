@@ -8,11 +8,11 @@ import { Table, TableBody } from "@repo/ui/components/table";
 
 import { IotDeviceTableRow } from "./iot-device-table-row";
 
-function renderRow(device: IotDeviceWithConnectivity, showOrganization = false) {
+function renderRow(device: IotDeviceWithConnectivity, organization?: string) {
   return render(
     <Table>
       <TableBody>
-        <IotDeviceTableRow device={device} showOrganization={showOrganization} />
+        <IotDeviceTableRow device={device} organization={organization} />
       </TableBody>
     </Table>,
   );
@@ -43,19 +43,15 @@ describe("IotDeviceTableRow", () => {
     expect(screen.getByText("iot.devices.connectivity.unknown")).toBeInTheDocument();
   });
 
-  it("names the device's organization, and the personal workspace by its word", () => {
-    const { unmount } = renderRow(createIotDevice({ organizationName: "Plant Sensing Lab" }), true);
-    expect(screen.getByRole("cell", { name: "Plant Sensing Lab" })).toBeInTheDocument();
-    unmount();
+  it("names the organization under the device's name, after its roles", () => {
+    renderRow(
+      createIotDevice({ name: "Bench gateway", deviceType: "ambyte" }),
+      "Plant Sensing Lab",
+    );
 
-    renderRow(createIotDevice({ organizationName: null }), true);
-    expect(screen.getByRole("cell", { name: "organizations.picker.personal" })).toBeInTheDocument();
-  });
-
-  it("leaves the organization out for a reader with only one", () => {
-    renderRow(createIotDevice({ organizationName: "Plant Sensing Lab" }));
-
-    expect(screen.queryByText("Plant Sensing Lab")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("iot.deviceIdentity.role.gateway · Plant Sensing Lab"),
+    ).toBeInTheDocument();
   });
 
   it("badges a private device, the way the other resource lists do", () => {

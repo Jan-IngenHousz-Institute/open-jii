@@ -46,7 +46,7 @@ describe("IotDevicesTableView", () => {
     expect(spy.calls[0]?.query.page).toBe("1");
   });
 
-  it("shows each device's organization to someone who belongs to more than one", async () => {
+  it("names each device's organization under its name to someone who belongs to more than one", async () => {
     signIn();
     server.mount(contract.organizations.listMyOrganizations, {
       body: [
@@ -63,16 +63,15 @@ describe("IotDevicesTableView", () => {
 
     render(<IotDevicesTableView />);
 
-    expect(
-      await screen.findByRole("columnheader", { name: "iot.devices.columns.organization" }),
-    ).toBeInTheDocument();
-    const alpha = (await screen.findByRole("link", { name: "Alpha" })).closest("tr");
-    const beta = screen.getByRole("link", { name: "Beta" }).closest("tr");
-    expect(alpha).toHaveTextContent("Plant Sensing Lab");
+    const alpha = (await screen.findByRole("link", { name: "Alpha" })).closest("td");
+    const beta = screen.getByRole("link", { name: "Beta" }).closest("td");
+    await waitFor(() => {
+      expect(alpha).toHaveTextContent("Plant Sensing Lab");
+    });
     expect(beta).toHaveTextContent("organizations.picker.personal");
   });
 
-  it("shows no organization column to someone who belongs to one", async () => {
+  it("names no organization to someone who belongs to one", async () => {
     signIn();
     const memberships = server.mount(contract.organizations.listMyOrganizations, {
       body: [createMyOrganization({ name: "Plant Sensing Lab" })],
@@ -87,9 +86,7 @@ describe("IotDevicesTableView", () => {
     await waitFor(() => {
       expect(memberships.called).toBe(true);
     });
-    expect(
-      screen.queryByRole("columnheader", { name: "iot.devices.columns.organization" }),
-    ).toBeNull();
+    expect(screen.queryByText(/Plant Sensing Lab/)).toBeNull();
   });
 
   it("opens bulk registration from the header event", async () => {
