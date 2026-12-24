@@ -2,6 +2,10 @@ import { isSameFirmwareVersion } from "@/util/firmware-family";
 
 import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { MAX_DEVICE_MESSAGE_LENGTH } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import type {
+  DeviceAction,
+  FlashWritten,
+} from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
 import type {
   AmbyteIdentity,
@@ -33,6 +37,37 @@ export const BENCH_FLASH_STEPS = [
 ] as const;
 
 export type BenchFlashStep = (typeof BENCH_FLASH_STEPS)[number];
+
+/** The steps that stop a flash once its first write has begun. */
+const STEPS_AFTER_WRITING: readonly BenchFlashStep[] = [
+  "write",
+  "verify",
+  "restart",
+  "check_identity",
+];
+
+/**
+ * The release whose write onto a device failed part way at a bench, from the device's flashes,
+ * newest first. A flash that stopped before its first write left the unit as it was, so the one
+ * before it still tells. A flash with no result tells nothing: its release may never have passed
+ * the check.
+ */
+export function unfinishedWriteOf(flashes: readonly DeviceAction[]): FlashWritten | null {
+  for (const entry of flashes) {
+    const step = BENCH_FLASH_STEPS.find((known) => known === entry.failure?.step);
+    const isKnownFailure =
+      entry.kind === "flash" && entry.channel === "bench" && entry.outcome === "failed";
+    if (!isKnownFailure || step === undefined) {
+      return null;
+    }
+
+    if (STEPS_AFTER_WRITING.includes(step)) {
+      return entry.written;
+    }
+  }
+
+  return null;
+}
 
 export type BenchFlashStage = "connecting" | "writing" | "verifying" | "restarting";
 

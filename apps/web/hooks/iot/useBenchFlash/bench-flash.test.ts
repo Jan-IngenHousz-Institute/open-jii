@@ -4,6 +4,7 @@ import {
   checkedRelease,
   manifestImages,
 } from "@/test/bench-release";
+import { createFlashAction } from "@/test/factories";
 import { FakeAmbitBootloader } from "@/test/fake-ambit-bootloader";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -15,12 +16,13 @@ import { AppImageSigner, buildAppImage } from "@repo/iot/flash/testing/signed-ap
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import type { AmbyteUnitReport } from "./ambyte-unit-check";
-import { BenchFlash, RESTART_WAIT_SECONDS } from "./bench-flash";
+import { BenchFlash, RESTART_WAIT_SECONDS, unfinishedWriteOf } from "./bench-flash";
 import type {
   BenchFlashFailure,
   BenchFlashRecord,
   BenchFlashResult,
   BenchFlashStage,
+  BenchFlashStep,
   KeptRelease,
   RestartReport,
   UnitCheck,
@@ -490,5 +492,51 @@ describe("BenchFlash for an Ambyte", () => {
       "flash failed",
     ]);
     expect(passed.result).toEqual({ outcome: "succeeded", unit: unitReport });
+  });
+});
+
+describe("unfinishedWriteOf", () => {
+  const V140 = { tag: "v1.4.0", version: "1.4.0" };
+  const V130 = { tag: "v1.3.0", version: "1.3.0" };
+
+  const failedAt = (step: BenchFlashStep | "from_a_later_page", written = V140) =>
+    createFlashAction({
+      written,
+      outcome: "failed",
+      failure: { step, code: "FLASH_WRITE_FAILED", values: {} },
+    });
+
+  it.each(["write", "verify", "restart", "check_identity"] as const)(
+    "names the release of a flash that failed at %s",
+    (step) => {
+      expect(unfinishedWriteOf([failedAt(step), createFlashAction({ written: V130 })])).toEqual(
+        V140,
+      );
+    },
+  );
+
+  it.each([
+    "download",
+    "check_release",
+    "check_storage",
+    "connect",
+    "check_unit",
+    "check_partition_table",
+    "record",
+  ] as const)("looks past a flash that stopped at %s, which wrote nothing", (step) => {
+    const refused = failedAt(step, V130);
+
+    expect(unfinishedWriteOf([refused, failedAt("write")])).toEqual(V140);
+    expect(unfinishedWriteOf([refused, createFlashAction()])).toBeNull();
+    expect(unfinishedWriteOf([refused])).toBeNull();
+  });
+
+  it.each([
+    { name: "succeeded", since: createFlashAction({ written: V130 }) },
+    { name: "has no result", since: createFlashAction({ outcome: "started" }) },
+    { name: "stopped at a step this page does not know", since: failedAt("from_a_later_page") },
+    { name: "went over the air", since: { ...failedAt("write"), channel: "air" as const } },
+  ])("names none once a later flash $name", ({ since }) => {
+    expect(unfinishedWriteOf([since, failedAt("write")])).toBeNull();
   });
 });

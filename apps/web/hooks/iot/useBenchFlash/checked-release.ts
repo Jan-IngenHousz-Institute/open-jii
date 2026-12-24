@@ -1,8 +1,9 @@
 import { isSameFirmwareVersion } from "@/util/firmware-family";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 
+import type { FlashWritten } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { ReasonCode } from "@repo/api/shared/errors";
-import type { AmbyteImageRefusal, FlashImage } from "@repo/iot";
+import type { AmbyteImageRefusal, AmbyteStorage, FlashImage } from "@repo/iot";
 import {
   AMBYTE_RELEASE_KEY_DIGESTS,
   AmbyteAppImage,
@@ -66,22 +67,32 @@ export class CheckedRelease {
     readonly isForBlankUnit: boolean,
   ) {}
 
+  /**
+   * `unfinished` is the release whose write onto the unit failed part way. It was found fit for
+   * this unit before that write began, so it may go on again while the unit cannot answer.
+   */
   static async check(
     family: BenchFlashFamily,
     release: BenchFlashRelease,
     unit: UnitStorage,
+    unfinished: FlashWritten | null,
   ): Promise<ReleaseCheck> {
     const { version } = release.manifest;
+    // What the unit declares now outranks what an earlier write was checked against.
+    const isWrittenAgain = unit.kind !== "declared" && unfinished?.tag === release.tag;
 
     try {
       const images = await CheckedRelease.download(release);
-      const isForBlankUnit = family === "ambyte" && unit.kind === "blank";
+      const isForBlankUnit = family === "ambyte" && unit.kind === "blank" && !isWrittenAgain;
       const checked = new CheckedRelease(family, images, release.tag, version, isForBlankUnit);
       checked.checkLayout();
 
       if (family === "ambyte") {
         const app = await CheckedRelease.verifiedApp(version, images);
-        CheckedRelease.checkStorage(version, app, unit);
+        const storage = CheckedRelease.declaredStorage(version, app);
+        if (!isWrittenAgain) {
+          CheckedRelease.checkStorage(version, app, storage, unit, unfinished);
+        }
       }
 
       return { outcome: "passed", release: checked };
@@ -180,7 +191,7 @@ export class CheckedRelease {
     return app;
   }
 
-  private static checkStorage(version: string, app: AmbyteAppImage, unit: UnitStorage): void {
+  private static declaredStorage(version: string, app: AmbyteAppImage): AmbyteStorage {
     if (app.storage === null) {
       throw new FlashStopped({
         step: "check_storage",
@@ -189,12 +200,26 @@ export class CheckedRelease {
       });
     }
 
+    return app.storage;
+  }
+
+  private static checkStorage(
+    version: string,
+    app: AmbyteAppImage,
+    storage: AmbyteStorage,
+    unit: UnitStorage,
+    unfinished: FlashWritten | null,
+  ): void {
     if (unit.kind === "unknown") {
-      throw new FlashStopped({
-        step: "check_storage",
-        code: "UNIT_STORAGE_UNKNOWN",
-        values: { version },
-      });
+      throw new FlashStopped(
+        unfinished === null
+          ? { step: "check_storage", code: "UNIT_STORAGE_UNKNOWN", values: { version } }
+          : {
+              step: "check_storage",
+              code: "UNIT_WRITE_UNFINISHED",
+              values: { version, unfinished: unfinished.tag },
+            },
+      );
     }
 
     const losesMeasurements = unit.kind === "declared" && !app.keepsStorageOf(unit.formats);
@@ -204,8 +229,8 @@ export class CheckedRelease {
         code: "RELEASE_STORAGE_MISMATCH",
         values: {
           version,
-          releaseFormat: app.storage.written,
-          releaseFallback: app.storage.fallback,
+          releaseFormat: storage.written,
+          releaseFallback: storage.fallback,
           unitFormat: AmbyteAppImage.heldBy(unit.formats).written,
         },
       });

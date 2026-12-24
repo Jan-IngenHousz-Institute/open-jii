@@ -566,6 +566,7 @@
           "ambyteDescription": "Schrijf via de kabel een release naar dit exemplaar, samen met zijn inloggegevens en wifi-instellingen, of schrijf alleen die instellingen. De metingen op het exemplaar blijven staan.",
           "ambyte": {
             "unitUnanswered": "Het exemplaar antwoordde niet, dus er kan nog geen release op worden geschreven. Een Ambyte die zijn SD-kaart herstelt, kan er meer dan 90 seconden over doen om op te starten. Kies zijn poort opnieuw zodra hij is opgestart.",
+            "unitUnfinished": "Het exemplaar antwoordde niet, en de laatste flash ervan, met release {{version}}, is mislukt nadat het schrijven was begonnen. Die release kunt u opnieuw flashen. Kies voor een andere release de poort opnieuw zodra het exemplaar is opgestart.",
             "unitErased": "Er staat geen firmware op het exemplaar, dus elke release kan worden geflasht.",
             "unitUnnamed": "Het exemplaar antwoordde, maar meldde niet welke firmware het draait, en het platform kent er geen, dus geen enkele release geldt als ouder.",
             "experiment": "Experiment",

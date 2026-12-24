@@ -16,12 +16,14 @@ import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
 import { checkedRelease, manifestImages } from "@/test/bench-release";
 import { createFirmwareRelease, createFlashAction, createIotDeviceDetail } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, waitFor, within } from "@/test/test-utils";
+import { createTestQueryClient, render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { FlashWritten } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
+import type { IotDeviceDetail } from "@repo/api/domains/iot/iot.schema";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import { FirmwareFlashPanel } from "./firmware-flash-panel";
@@ -34,7 +36,13 @@ const SERIAL = "94A9901C2B3D";
 
 const connect = vi.fn<() => Promise<void>>();
 const check =
-  vi.fn<(ready: ReadyUnit, release: FirmwareRelease) => Promise<CheckedRelease | undefined>>();
+  vi.fn<
+    (
+      ready: ReadyUnit,
+      release: FirmwareRelease,
+      unfinished: FlashWritten | null,
+    ) => Promise<CheckedRelease | undefined>
+  >();
 const flash =
   vi.fn<
     (
@@ -237,6 +245,7 @@ describe("FirmwareFlashPanel", () => {
     expect(check).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "ready", port: PORT }),
       expect.objectContaining({ version: "v1.4.0" }),
+      null,
     );
     expect(flash).toHaveBeenCalledWith(PORT, checked);
   });
@@ -548,15 +557,19 @@ function serveSettingsImage() {
   return { issue, start, finish };
 }
 
-function renderAmbyte(device = createIotDeviceDetail({ serialNumber: SERIAL })) {
-  return render(
+function ambytePanel(device = createIotDeviceDetail({ serialNumber: SERIAL })) {
+  return (
     <FirmwareFlashPanel
       family="ambyte"
       device={device}
       releases={AMBYTE_RELEASES}
       reportedVersion={null}
-    />,
+    />
   );
+}
+
+function renderAmbyte(device?: IotDeviceDetail) {
+  return render(ambytePanel(device));
 }
 
 /** Runs the held image's credentials row as a bench session would, ending as `result`. */
@@ -727,6 +740,61 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
       expect(issue.called).toBe(false);
     },
   );
+
+  describe("for a silent unit whose last write was cut off", () => {
+    const UNANSWERED = "iot.devices.firmware.flash.ambyte.unitUnanswered";
+    const UNFINISHED = "iot.devices.firmware.flash.ambyte.unitUnfinished:v2.3.0";
+    const written: FlashWritten = { tag: "v2.3.0", version: "2.3.0" };
+
+    beforeEach(() => {
+      withUnitReporting(null, { storage: { kind: "unknown" } });
+      mountFlashes([
+        createFlashAction({
+          written,
+          outcome: "failed",
+          failure: { step: "write", code: "FLASH_WRITE_FAILED", values: {} },
+        }),
+      ]);
+    });
+
+    it("names the release that can be flashed again, and hands it to the check", async () => {
+      check.mockResolvedValue(undefined);
+      serveSettingsImage();
+      renderAmbyte();
+
+      expect(await screen.findByText(UNFINISHED)).toBeInTheDocument();
+      const user = await fillSettings();
+      await user.click(
+        screen.getByRole("button", {
+          name: "iot.devices.firmware.flash.ambyte.flashWithSettings:v2.3.0",
+        }),
+      );
+
+      await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
+      expect(check.mock.calls[0]?.[2]).toEqual(written);
+    });
+
+    it("counts the unit as unanswered once the flashes could not be read again", async () => {
+      const queryClient = createTestQueryClient();
+      render(ambytePanel(), { queryClient });
+      await screen.findByText(UNFINISHED);
+
+      server.mount(contract.iot.listDeviceActions, { status: 500 });
+      void queryClient.invalidateQueries();
+
+      expect(await screen.findByText(UNANSWERED)).toBeInTheDocument();
+    });
+
+    it("counts the unit as unanswered while its own flashes load, whatever another device's say", async () => {
+      const { rerender } = renderAmbyte();
+      await screen.findByText(UNFINISHED);
+
+      server.mount(contract.iot.listDeviceActions, { delay: "infinite" });
+      rerender(ambytePanel(createIotDeviceDetail({ serialNumber: "94A9901C2BFF" })));
+
+      expect(await screen.findByText(UNANSWERED)).toBeInTheDocument();
+    });
+  });
 
   it("offers an older release as a fallback the check decides, and never picks one itself", async () => {
     withUnitReporting("2.4.0");

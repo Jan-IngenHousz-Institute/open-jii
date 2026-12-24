@@ -3,6 +3,7 @@ import type { ReleaseImages } from "@/test/bench-release";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { zReportedDeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import type { FlashWritten } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type * as IotModule from "@repo/iot";
 import { AppImageSigner, buildAppImage } from "@repo/iot/flash/testing/signed-app-image";
 import type { AppImageFacts } from "@repo/iot/flash/testing/signed-app-image";
@@ -19,6 +20,10 @@ vi.mock("@repo/iot", async (importOriginal) => ({
 
 const VERSION = "2.26.0";
 const BLANK: UnitStorage = { kind: "blank" };
+const NO_ANSWER: UnitStorage = { kind: "unknown" };
+const SAME_RELEASE: FlashWritten = { tag: `v${VERSION}`, version: VERSION };
+/** A release candidate that ships the image of the release under test. */
+const OTHER_RELEASE: FlashWritten = { tag: `v${VERSION}-rc.3`, version: VERSION };
 const DECLARES_NONE: UnitStorage = { kind: "declared", formats: null };
 const DECLARES_FIRST: UnitStorage = {
   kind: "declared",
@@ -40,8 +45,12 @@ function refusalOf(check: ReleaseCheck) {
 const signedApp = async (facts: Partial<AppImageFacts> = {}) =>
   signer.sign(await buildAppImage({ version: VERSION, ...facts }));
 
-const checkApp = (app: Uint8Array<ArrayBuffer>, unit: UnitStorage = BLANK) =>
-  checkImages({ family: "ambyte", images: ambyteImages(app), version: VERSION, unit });
+const checkApp = (
+  app: Uint8Array<ArrayBuffer>,
+  unit: UnitStorage = BLANK,
+  unfinished: FlashWritten | null = null,
+) =>
+  checkImages({ family: "ambyte", images: ambyteImages(app), version: VERSION, unit, unfinished });
 
 describe("CheckedRelease.check for an Ambyte", () => {
   it("passes a release a trusted key signed, for a blank unit and for one that declares no storage", async () => {
@@ -118,10 +127,42 @@ describe("CheckedRelease.check for an Ambyte", () => {
   });
 
   it("refuses even a release on the first format for a unit that did not answer", async () => {
-    expect(refusalOf(await checkApp(await signedApp(), { kind: "unknown" }))).toEqual({
+    expect(refusalOf(await checkApp(await signedApp(), NO_ANSWER))).toEqual({
       step: "check_storage",
       code: "UNIT_STORAGE_UNKNOWN",
       values: { version: VERSION },
+    });
+  });
+
+  it.each([NO_ANSWER, BLANK])(
+    "passes the release whose write failed part way for a unit that is $kind, not as one for a blank unit",
+    async (unit) => {
+      const app = await signedApp({ storage: { readable: [2], written: 2, fallback: 2 } });
+
+      expect(await checkApp(app, unit, SAME_RELEASE)).toMatchObject({
+        outcome: "passed",
+        release: { isForBlankUnit: false },
+      });
+    },
+  );
+
+  it("names the release whose write failed part way when another one is refused, by its tag", async () => {
+    expect(refusalOf(await checkApp(await signedApp(), NO_ANSWER, OTHER_RELEASE))).toEqual({
+      step: "check_storage",
+      code: "UNIT_WRITE_UNFINISHED",
+      values: { version: VERSION, unfinished: OTHER_RELEASE.tag },
+    });
+  });
+
+  it("compares a unit that answered again, and still wants a signature on the release written again", async () => {
+    const secondFormat = await signedApp({ storage: { readable: [2], written: 2, fallback: 2 } });
+    const unsigned = await buildAppImage({ version: VERSION });
+
+    expect(refusalOf(await checkApp(secondFormat, DECLARES_FIRST, SAME_RELEASE))).toMatchObject({
+      code: "RELEASE_STORAGE_MISMATCH",
+    });
+    expect(refusalOf(await checkApp(unsigned, NO_ANSWER, SAME_RELEASE))).toMatchObject({
+      code: "RELEASE_NOT_SIGNED",
     });
   });
 

@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { unzipSync } from "fflate";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { FlashWritten } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { FlashProgress } from "@repo/iot";
 import {
@@ -194,20 +195,24 @@ export function flashRecord(
 /**
  * Reads a release and checks it for one unit, before anything is issued or written for it. A
  * refused release is recorded as the device's failed flash, unless its manifest named no version
- * to record or `recordsRefusal` is off.
+ * to record or `recordsRefusal` is off. `unfinished` is the release whose write onto the device
+ * failed part way.
  */
 export async function checkRelease(
   target: FlashTarget,
   release: FirmwareRelease,
   unit: UnitStorage,
-  { recordsRefusal = true }: { recordsRefusal?: boolean } = {},
+  {
+    recordsRefusal = true,
+    unfinished = null,
+  }: { recordsRefusal?: boolean; unfinished?: FlashWritten | null } = {},
 ): Promise<ReleaseCheck> {
   const read = await readRelease(target.family, release).catch(() => undefined);
   if (read === undefined) {
     return { outcome: "refused", failure: RELEASE_UNREADABLE };
   }
 
-  const checked = await CheckedRelease.check(target.family, read, unit);
+  const checked = await CheckedRelease.check(target.family, read, unit, unfinished);
 
   if (checked.outcome === "refused" && recordsRefusal) {
     const record = flashRecord(target, { tag: read.tag, version: read.manifest.version });
@@ -378,11 +383,12 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     async (
       { port, reported, storage }: ReadyUnit,
       release: FirmwareRelease,
+      unfinished: FlashWritten | null,
     ): Promise<CheckedRelease | undefined> => {
       const ready: ReadyUnit = { kind: "ready", port, reported, storage };
       setState({ ...ready, check: { kind: "checking" } });
 
-      const checked = await checkRelease(target, release, storage);
+      const checked = await checkRelease(target, release, storage, { unfinished });
       if (checked.outcome === "passed") {
         setState(ready);
         return checked.release;

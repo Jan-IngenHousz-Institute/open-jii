@@ -38,6 +38,7 @@ import {
   zThingNameMismatchDetails,
   zTimezoneNotInFirmwareDetails,
   zUnitMismatchDetails,
+  zUnitWriteUnfinishedDetails,
   zWrongChipDetails,
 } from "./errors.ts";
 
@@ -68,6 +69,7 @@ describe("REASON_CODES", () => {
       "RELEASE_STORAGE_UNDECLARED",
       "RELEASE_STORAGE_MISMATCH",
       "UNIT_STORAGE_UNKNOWN",
+      "UNIT_WRITE_UNFINISHED",
       "BOOTLOADER_NO_ANSWER",
       "WRONG_CHIP",
       "PARTITION_TABLE_MISMATCH",
@@ -107,6 +109,7 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.RELEASE_CHIP_MISMATCH).toBe(zReleaseChipMismatchDetails);
     expect(REASON_CODES.RELEASE_VERSION_MISMATCH).toBe(zReleaseVersionMismatchDetails);
     expect(REASON_CODES.RELEASE_STORAGE_MISMATCH).toBe(zReleaseStorageMismatchDetails);
+    expect(REASON_CODES.UNIT_WRITE_UNFINISHED).toBe(zUnitWriteUnfinishedDetails);
     expect(REASON_CODES.WRONG_CHIP).toBe(zWrongChipDetails);
     expect(REASON_CODES.PARTITION_TABLE_MISMATCH).toBe(zNoDetails);
     expect(REASON_CODES.RESTART_TIMEOUT).toBe(zRestartTimeoutDetails);

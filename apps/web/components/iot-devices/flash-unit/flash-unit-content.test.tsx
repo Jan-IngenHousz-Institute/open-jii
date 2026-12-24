@@ -20,6 +20,10 @@ import DevicesLayout from "~/app/[locale]/platform/devices/layout";
 
 import { contract } from "@repo/api/contract";
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
+import type {
+  FlashAction,
+  FlashWritten,
+} from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type * as IotModule from "@repo/iot";
 import type { AmbyteIdentity, BootloaderUnit, FlashPlan, FlashProgress } from "@repo/iot";
@@ -945,6 +949,112 @@ describe("FlashUnitContent for an Ambyte", () => {
       expect(hasWrittenAnything()).toBe(false);
     },
   );
+
+  const V130 = { tag: "v1.3.0", version: "1.3.0" };
+  const V140 = { tag: "v1.4.0", version: "1.4.0" };
+
+  const cutOff = (written: FlashWritten) =>
+    createFlashAction({
+      written,
+      outcome: "failed",
+      failure: { step: "write", code: "FLASH_WRITE_FAILED", values: {} },
+    });
+
+  const refusedAtCheck = (written: FlashWritten) =>
+    createFlashAction({
+      written,
+      outcome: "failed",
+      failure: {
+        step: "check_storage",
+        code: "UNIT_STORAGE_UNKNOWN",
+        values: { version: written.version },
+      },
+    });
+
+  /** An Ambyte that does not answer on its port, with these flashes on its record. */
+  async function chooseSilentAmbyte(flashes: FlashAction[]) {
+    const served = serveAmbyte(benchAmbyte(), await signedApp());
+    server.mount(contract.iot.lookupIotDevice, { body: { device: benchAmbyte() } });
+    server.mount(contract.iot.listDeviceActions, {
+      body: { items: flashes, page: 1, pageSize: 20, totalPages: 1, totalCount: flashes.length },
+    });
+    stubSerial();
+    const identity = bench.identity;
+    bench.identity = undefined;
+    bench.app.version = undefined;
+    render(<FlashUnitContent />);
+
+    await chooseAmbyte();
+    await chooseThePort();
+
+    return { ...served, startAnswering: () => (bench.identity = identity) };
+  }
+
+  it.each([
+    { after: "straight away", flashes: [cutOff(V140)] },
+    { after: "after a refusal that wrote nothing", flashes: [refusedAtCheck(V130), cutOff(V140)] },
+  ])(
+    "writes a release again $after when its write onto the now silent Ambyte was cut off",
+    async ({ flashes }) => {
+      const { issue, finish, startAnswering } = await chooseSilentAmbyte(flashes);
+
+      expect(
+        await screen.findByText("iot.devices.firmware.flash.ambyte.unitUnfinished:v1.4.0"),
+      ).toBeInTheDocument();
+      startAnswering();
+      await fillAmbyteSettings();
+
+      expect(
+        await screen.findByText("iot.devices.firmware.flash.ambyte.done:1.4.0"),
+      ).toBeInTheDocument();
+      expect(issue.calls).toHaveLength(1);
+      expect(finish.body).toEqual({ outcome: "succeeded" });
+      expect(bench.sessions.at(-1)?.calls).toContain("write 0,8000,9000,f000,20000");
+    },
+  );
+
+  it("refuses another release than the one cut off, and names the one that can be flashed again", async () => {
+    const { issue, finish } = await chooseSilentAmbyte([cutOff(V130)]);
+
+    await fillAmbyteSettings();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "errors.reason.UNIT_WRITE_UNFINISHED:1.4.0:v1.3.0",
+    );
+    await waitFor(() => expect(finish.called).toBe(true));
+    expect(finish.body).toMatchObject({
+      failure: { step: "check_storage", code: "UNIT_WRITE_UNFINISHED" },
+    });
+    expect(issue.called).toBe(false);
+    expect(hasWrittenAnything()).toBe(false);
+  });
+
+  it("refuses the same release when its last flash stopped at a check, before anything was written", async () => {
+    const { issue } = await chooseSilentAmbyte([refusedAtCheck(V140)]);
+
+    expect(
+      await screen.findByText("iot.devices.firmware.flash.ambyte.unitUnanswered"),
+    ).toBeInTheDocument();
+    await fillAmbyteSettings();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "errors.reason.UNIT_STORAGE_UNKNOWN:1.4.0",
+    );
+    expect(issue.called).toBe(false);
+    expect(hasWrittenAnything()).toBe(false);
+  });
+
+  it("writes nothing when the unit on the port is not the device whose write was cut off", async () => {
+    const { finish } = await chooseSilentAmbyte([cutOff(V140)]);
+
+    await screen.findByText("iot.devices.firmware.flash.ambyte.unitUnfinished:v1.4.0");
+    bench.unit = { chip: "ESP32-S3", mac: "94:a9:90:1c:2b:ff" };
+    await fillAmbyteSettings();
+
+    await waitFor(() => expect(finish.called).toBe(true));
+    expect(finish.body).toMatchObject({ failure: { step: "check_unit", code: "UNIT_MISMATCH" } });
+    expect(hasWrittenAnything()).toBe(false);
+  });
 
   it("writes the release and the settings image, retries the held bytes, and lets no secret reach a log, toast or report", async () => {
     const consoleCalls: unknown[][] = [];

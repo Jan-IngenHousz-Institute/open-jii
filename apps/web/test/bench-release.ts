@@ -4,6 +4,7 @@ import type { UnitStorage } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 import { zipSync } from "fflate";
 
+import type { FlashWritten } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import { AMBYTE_FLASHER_ARGS, AmbyteFlashBundle, FlashManifest } from "@repo/iot";
 
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -93,6 +94,7 @@ interface CheckedImages {
   version: string;
   served?: ReleaseImages;
   unit?: UnitStorage;
+  unfinished?: FlashWritten | null;
 }
 
 export async function checkImages({
@@ -101,8 +103,10 @@ export async function checkImages({
   version,
   served,
   unit = { kind: "declared", formats: null },
+  unfinished = null,
 }: CheckedImages) {
-  return CheckedRelease.check(family, await releaseOf(family, images, version, served), unit);
+  const release = await releaseOf(family, images, version, served);
+  return CheckedRelease.check(family, release, unit, unfinished);
 }
 
 /** The one way to a release a session writes, for a test whose images pass. */

@@ -191,7 +191,7 @@ function useCheckedFlash(target: FlashTarget, handed?: Parameters<typeof useBenc
   const bench = useBenchFlash(target, handed);
 
   async function checkAndFlash(release: FirmwareRelease, settings?: SettingsWrite) {
-    const checked = await bench.check(readyUnit("1.3.0", DECLARES_NONE), release);
+    const checked = await bench.check(readyUnit("1.3.0", DECLARES_NONE), release, null);
     if (checked !== undefined) {
       await bench.flash(port, checked, settings);
     }

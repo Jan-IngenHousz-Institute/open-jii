@@ -566,6 +566,7 @@
           "ambyteDescription": "Write a release onto this unit over its cable, with its credentials and Wi-Fi settings, or write those settings alone. The unit's measurements stay where they are.",
           "ambyte": {
             "unitUnanswered": "The unit did not answer, so no release can be written to it yet. An Ambyte that is recovering its SD card can take more than 90 seconds to start. Choose its port again once it has started.",
+            "unitUnfinished": "The unit did not answer, and its last flash, with release {{version}}, failed after writing had begun. You can flash that release again. For another release, choose the port again once the unit has started.",
             "unitErased": "The unit holds no firmware, so any release can be flashed.",
             "unitUnnamed": "The unit answered but did not say which firmware it runs, and the platform knows none, so no release counts as older.",
             "experiment": "Experiment",

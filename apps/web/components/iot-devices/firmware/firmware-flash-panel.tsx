@@ -5,6 +5,7 @@ import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useAmbyteSettingsImage } from "@/hooks/iot/useAmbyteSettingsImage/useAmbyteSettingsImage";
 import type { HeldSettingsImage } from "@/hooks/iot/useAmbyteSettingsImage/useAmbyteSettingsImage";
+import { unfinishedWriteOf } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type { KeptRelease } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type { CheckedRelease } from "@/hooks/iot/useBenchFlash/checked-release";
 import type { ResetPort } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
@@ -77,7 +78,11 @@ export function FirmwareFlashPanel({
     port,
   );
   const settingsImage = useAmbyteSettingsImage(device.id);
-  const { data: flashes } = useDeviceActions(device.id, "flash", 1);
+  const {
+    data: flashes,
+    isSuccess: isFlashesRead,
+    isPlaceholderData: isOtherDevices,
+  } = useDeviceActions(device.id, "flash", 1);
   const [pickedTag, setPickedTag] = useState<string | null>(null);
   const [heldFor, setHeldFor] = useState<SettingsTarget | null>(null);
   const [confirming, setConfirming] = useState<PendingWrite | null>(null);
@@ -86,6 +91,8 @@ export function FirmwareFlashPanel({
   const lastFlash = flashes?.items.find((entry) => entry.outcome === "succeeded");
   const lastFlashed = lastFlash?.kind === "flash" ? lastFlash.written.version : null;
   const knownVersion = newerFirmwareVersion(reportedVersion, lastFlashed);
+  // A list that failed to load again keeps its old rows, which may miss a flash since.
+  const unfinished = isFlashesRead && !isOtherDevices ? unfinishedWriteOf(flashes.items) : null;
   const unitVersion = state.kind === "ready" ? state.reported : null;
   // The platform's versions stand in only when the unit names none.
   const running = unitVersion ?? knownVersion;
@@ -122,7 +129,7 @@ export function FirmwareFlashPanel({
   }
 
   async function checkAndFlash(ready: ReadyUnit, release: FirmwareRelease) {
-    const checked = await check(ready, release);
+    const checked = await check(ready, release, unfinished);
     if (checked !== undefined) {
       await flash(ready.port, checked);
     }
@@ -159,7 +166,7 @@ export function FirmwareFlashPanel({
   /** The release found fit for the unit, or undefined once the panel says why it was refused. */
   function checkTarget(ready: ReadyUnit, target: SettingsTarget) {
     return target.mode === "release"
-      ? check(ready, target.release)
+      ? check(ready, target.release, unfinished)
       : Promise.resolve<KeptRelease>({ keeps: target.running });
   }
 
@@ -244,7 +251,9 @@ export function FirmwareFlashPanel({
       return t("iot.devices.firmware.flash.unitRuns", { version: reported });
     }
     if (isAmbyte && storage.kind === "unknown") {
-      return t("iot.devices.firmware.flash.ambyte.unitUnanswered");
+      return unfinished === null
+        ? t("iot.devices.firmware.flash.ambyte.unitUnanswered")
+        : t("iot.devices.firmware.flash.ambyte.unitUnfinished", { version: unfinished.tag });
     }
     if (isAmbyte && storage.kind === "blank") {
       return t("iot.devices.firmware.flash.ambyte.unitErased");

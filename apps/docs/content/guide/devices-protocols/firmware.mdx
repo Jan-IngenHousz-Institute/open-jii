@@ -83,9 +83,10 @@ network it joins.
 1. Choose the port as in [Flash a release](#flash-a-release). The panel asks the
    unit's console for its identity, which names the firmware it runs and how it
    stores its measurements. If the unit does not answer, the panel says so and
-   takes no release for it. An Ambyte that is recovering its SD card can take
-   more than 90 seconds to start, so wait until it has started and choose the
-   port again.
+   takes no release for it, unless
+   [its last write failed part way](#when-a-flash-stops). An Ambyte that is
+   recovering its SD card can take more than 90 seconds to start, so wait until
+   it has started and choose the port again.
 2. Pick a release. The panel offers releases whose tag is a version number and
    that carry the firmware's flash bundle, `ambyte-iot-v<version>.zip`. Schedule
    and tooling releases are left out. The newest stable release above the
@@ -160,7 +161,8 @@ written.
      writes to it only if its partition table is erased too.
    - A unit that did not answer is refused, since nobody can tell what it holds.
      A version the platform knows for the device does not stand in for the
-     answer.
+     answer. Only the release whose write onto this unit failed part way may go
+     on again: it passed this check before that write began.
 4. The unit on the port has the family's chip and is this device: the MAC the
    chip reports is the device's serial. A MiniPAR registered under a serial
    other than its MAC is refused here.
@@ -185,6 +187,7 @@ When a release is refused, the panel names the reason:
 | does not say how it stores measurements     | The release is from before images declared their storage format.                    | Pick a newer release.                                                                              |
 | stores measurements in another format       | The release, or the firmware it falls back to, could not read what is on the unit.  | Pick another release, or ask the firmware team how to move the unit to this one.                   |
 | was not written, as the unit did not answer | Nobody can tell how the unit stores its measurements.                               | Wait until the Ambyte has started, which can take more than 90 seconds, and choose the port again. |
+| was not written, as the last flash failed   | The unit does not answer since a write of another release failed part way.          | Pick the release the panel names and flash it again.                                               |
 
 ### Flash a unit
 
@@ -222,7 +225,8 @@ the unit on the way if nobody has. You need the same browser and cable as above.
    browser hands back for the unit. Only if the port does not come back on its
    own does the panel ask you to choose it again. A MiniPAR or an Ambit that
    names no version within 30 seconds is judged as in step 2, and an Ambyte that
-   did not answer takes no release until it has started. The panel still checks
+   did not answer takes no release until it has started, unless
+   [its last write failed part way](#when-a-flash-stops). The panel still checks
    that the unit on the port is the device before it writes.
 
 Stay on the page until the flash ends: leaving it closes the port.
@@ -239,6 +243,13 @@ and the attempt is still recorded as a failed flash. Only a release whose list
 of images cannot be read at all leaves no record. An Ambyte whose identity names
 another thing name, or none, fails at the identity check: the image went on, but
 not as this device's. If writing stops part way or an image reads back
-differently, flash the release again before you use the unit. An Ambyte that no
-longer starts after that cannot say how it stores its measurements, so the panel
-refuses every release for it. Ask the firmware team to recover it.
+differently, flash the release again before you use the unit.
+
+An Ambyte that no longer starts after that, for example because its cable was
+pulled during the write, cannot say how it stores its measurements. Choose its
+port again and flash the same release: the panel names it, and takes it because
+it was checked against this unit before the write began. Any other release is
+refused until the unit answers. If you left the page during the write, the
+**Flashes** list shows no result for that flash, so the panel cannot tell how far
+it got and refuses the same release too. Ask the firmware team to recover the
+unit then.

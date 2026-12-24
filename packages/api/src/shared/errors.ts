@@ -167,6 +167,15 @@ export const zAlreadyOnReleaseDetails = z.object({
   version: z.string(),
 });
 
+/**
+ * The values of a `UNIT_WRITE_UNFINISHED` refusal: the refused release's version, and the tag of
+ * the release whose write onto the unit failed part way.
+ */
+export const zUnitWriteUnfinishedDetails = z.object({
+  version: z.string(),
+  unfinished: z.string(),
+});
+
 /** The values of a `RELEASE_OLDER_THAN_UNIT` skip: the picked release is older than the unit's. */
 export const zReleaseOlderThanUnitDetails = z.object({
   version: z.string(),
@@ -215,6 +224,7 @@ export const REASON_CODES = {
   RELEASE_STORAGE_UNDECLARED: zReleaseVersionDetails,
   RELEASE_STORAGE_MISMATCH: zReleaseStorageMismatchDetails,
   UNIT_STORAGE_UNKNOWN: zReleaseVersionDetails,
+  UNIT_WRITE_UNFINISHED: zUnitWriteUnfinishedDetails,
   BOOTLOADER_NO_ANSWER: zNoDetails,
   WRONG_CHIP: zWrongChipDetails,
   PARTITION_TABLE_MISMATCH: zNoDetails,
