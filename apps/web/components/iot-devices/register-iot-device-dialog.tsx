@@ -164,8 +164,8 @@ export function RegisterIotDeviceDialog({
   const isOrganizationFixed = organizationId !== undefined;
   const isDeviceTypeFixed = deviceType !== undefined;
   const isStayingOnPage = onRegistered !== undefined;
-  // A refusal without a reason code would only have the server's English to say.
-  const hasRefusalSentence = submitError?.kind === "reason";
+  // An answer without a reason code would only have the server's English to say.
+  const hasOwnSentence = submitError !== null && submitError.kind !== "message";
   const nameLabel = requiresName
     ? t("iot.devices.dialog.nameLabelRequired")
     : t("iot.devices.dialog.nameLabel");
@@ -336,7 +336,7 @@ export function RegisterIotDeviceDialog({
               <Alert variant="destructive">
                 <AlertDescription>
                   {t("iot.devices.dialog.createError")}
-                  {hasRefusalSentence && <ApiErrorDetail error={submitError} />}
+                  {hasOwnSentence && <ApiErrorDetail error={submitError} />}
                 </AlertDescription>
               </Alert>
             )}

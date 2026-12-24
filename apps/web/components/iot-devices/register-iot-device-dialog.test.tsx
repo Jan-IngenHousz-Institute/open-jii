@@ -1,6 +1,7 @@
 import { createIotDevice, createMyOrganization } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { http, HttpResponse } from "msw";
 import { useRouter } from "next/navigation";
 import { describe, expect, it, vi } from "vitest";
 
@@ -360,6 +361,30 @@ describe("RegisterIotDeviceDialog", () => {
 
       expect(await screen.findByText("iot.devices.dialog.createError")).toBeInTheDocument();
       expect(screen.queryByText(/not a member/)).not.toBeInTheDocument();
+    });
+
+    it("says that openJII could not be reached when the request got no answer", async () => {
+      server.use(http.post("*/devices", () => HttpResponse.error()));
+      const onOpenChange = vi.fn();
+      const onRegistered = vi.fn();
+      const user = userEvent.setup();
+
+      render(
+        <RegisterIotDeviceDialog
+          open
+          onOpenChange={onOpenChange}
+          defaultSerialNumber="A4:CF:12:AA:93:B0"
+          defaultDeviceType="minipar"
+          onRegistered={onRegistered}
+        />,
+      );
+      await submit(user);
+
+      expect(await screen.findByText("errors.unreachable")).toBeInTheDocument();
+      expect(screen.getByText("iot.devices.dialog.createError")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.devices.dialog.submit" })).toBeEnabled();
+      expect(onRegistered).not.toHaveBeenCalled();
+      expect(onOpenChange).not.toHaveBeenCalled();
     });
   });
 
