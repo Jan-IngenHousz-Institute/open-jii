@@ -10,11 +10,11 @@ import type { CalibrationBlock } from "@repo/api/domains/iot/calibration/iot-cal
 interface CalibrationBlockCardProps {
   name: string;
   block: CalibrationBlock;
-  /** The coefficients in force on the sensor now, or undefined when nothing is. */
-  inForce: Record<string, number | number[]> | undefined;
+  /** The coefficients in force on the sensor now, null when nothing is, absent when not known. */
+  inForce?: Record<string, number | number[]> | null;
 }
 
-/** One block of the fit: its verdict first, then each coefficient beside the one in force. */
+/** One block of the fit: its verdict first, then each coefficient, beside the one in force if known. */
 export function CalibrationBlockCard({ name, block, inForce }: CalibrationBlockCardProps) {
   const { t } = useTranslation("calibration");
   const passed = block.quality?.passed;
@@ -28,18 +28,22 @@ export function CalibrationBlockCard({ name, block, inForce }: CalibrationBlockC
     : t(`review.block.${block.status}`);
   const tagVariant = isPassed ? "synced" : isFailed ? "failed" : "default";
 
-  function renderCoefficient([coefficient, value]: [string, number | number[]]) {
+  function inForceText(coefficient: string): string {
     const previous = inForce?.[coefficient];
+    return previous === undefined
+      ? t("review.nothingInForce")
+      : t("review.inForce", { value: coefficientText(previous) });
+  }
+
+  function renderCoefficient([coefficient, value]: [string, number | number[]]) {
     return (
       <View key={coefficient} className="flex-row items-baseline justify-between gap-3">
         <Text className="text-on-surface text-[14px]">{coefficient}</Text>
         <View className="shrink items-end">
           <Text className="text-on-surface font-mono text-[14px]">{coefficientText(value)}</Text>
-          <Text className="text-muted-body text-[11px]">
-            {previous === undefined
-              ? t("review.nothingInForce")
-              : t("review.inForce", { value: coefficientText(previous) })}
-          </Text>
+          {inForce === undefined ? null : (
+            <Text className="text-muted-body text-[11px]">{inForceText(coefficient)}</Text>
+          )}
         </View>
       </View>
     );

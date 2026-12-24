@@ -110,7 +110,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
         return session.run === null ? null : (
           <CalibrationReview
             run={session.run}
-            active={active.data ?? null}
+            active={active.data}
             isDeciding={run.isDeciding}
             decisionFailure={session.decisionFailure}
             onApprove={approve}

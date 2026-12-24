@@ -13,11 +13,30 @@ vi.mock("~/shared/i18n", () => ({
   }),
 }));
 
+const FITTED: CalibrationBlock = { status: "computed", coefficients: { slope: 0.96 } };
+
 function renderBlock(block: CalibrationBlock) {
-  render(<CalibrationBlockCard name="par" block={block} inForce={undefined} />);
+  render(<CalibrationBlockCard name="par" block={block} />);
 }
 
 describe("CalibrationBlockCard", () => {
+  it("sets a coefficient beside the one in force, or says none is", () => {
+    const { rerender } = render(
+      <CalibrationBlockCard name="par" block={FITTED} inForce={{ slope: 0.9 }} />,
+    );
+    expect(screen.getByText('review.inForce {"value":"0.9"}')).toBeTruthy();
+
+    rerender(<CalibrationBlockCard name="par" block={FITTED} inForce={null} />);
+    expect(screen.getByText("review.nothingInForce")).toBeTruthy();
+  });
+
+  it("says nothing of what was in force where that is not known", () => {
+    renderBlock(FITTED);
+
+    expect(screen.getByText("0.96")).toBeTruthy();
+    expect(screen.queryByText(/^review\.(inForce|nothingInForce)/)).toBeNull();
+  });
+
   it("claims no quality verdict for a block whose script judged nothing", () => {
     renderBlock({ status: "computed", coefficients: { slope: 0.96 } });
 

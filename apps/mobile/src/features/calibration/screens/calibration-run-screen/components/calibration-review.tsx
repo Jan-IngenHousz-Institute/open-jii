@@ -15,10 +15,13 @@ import type {
 
 interface CalibrationReviewProps {
   run: CalibrationRun;
-  /** What the sensor runs on now, which each new coefficient is read against. */
-  active: ActiveDeviceCalibration | null;
+  /**
+   * What the sensor runs on now, which each new coefficient is read against. Null when nothing is
+   * in force, undefined until that is known.
+   */
+  active: ActiveDeviceCalibration | null | undefined;
   isDeciding: boolean;
-  /** Why the last decision did not arrive, when it can be made again. */
+  /** Why the last decision went unanswered, when it can be made again. */
   decisionFailure: CalibrationRefusal | null;
   onApprove: (runId: string) => void;
   onReject: (runId: string) => void;
@@ -47,15 +50,12 @@ export function CalibrationReview({
     onReject(run.id);
   }
 
+  function inForceFor(name: string) {
+    return active === undefined ? undefined : (active?.blocks[name]?.coefficients ?? null);
+  }
+
   function renderBlock([name, block]: [string, CalibrationBlock]) {
-    return (
-      <CalibrationBlockCard
-        key={name}
-        name={name}
-        block={block}
-        inForce={active?.blocks[name]?.coefficients}
-      />
-    );
+    return <CalibrationBlockCard key={name} name={name} block={block} inForce={inForceFor(name)} />;
   }
 
   return (

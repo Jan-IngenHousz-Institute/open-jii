@@ -139,6 +139,8 @@ describe("CalibrationReportScreen", () => {
     expect(screen.getByText("Bench operator")).toBeTruthy();
     expect(screen.getByText('report.readings {"count":3,"series":2}')).toBeTruthy();
     expect(screen.getByText("0.96")).toBeTruthy();
+    expect(screen.getByText("history.status.computed")).toBeTruthy();
+    expect(screen.queryByText("review.nothingInForce")).toBeNull();
     expect(screen.queryByText("report.reviewedBy")).toBeNull();
     expect(screen.getByText("report.noWrites")).toBeTruthy();
   });
@@ -152,6 +154,7 @@ describe("CalibrationReportScreen", () => {
     renderReport(approved, [WRITTEN]);
 
     expect(await screen.findByText("Lab lead")).toBeTruthy();
+    expect(screen.getByText("history.status.approved")).toBeTruthy();
     expect(screen.getByText(/report\.writtenAt .*2 Dec 2026.*A4:CF:12:6B:3E:01/)).toBeTruthy();
     expect(screen.getByText('end.blockVerified {"block":"par"}')).toBeTruthy();
     expect(screen.queryByText("report.noWrites")).toBeNull();
@@ -176,8 +179,15 @@ describe("CalibrationReportScreen", () => {
     renderReport(rejected, [{ ...WRITTEN, runId: "99999999-9999-4999-8999-999999999999" }]);
 
     expect(await screen.findByText("Lab lead")).toBeTruthy();
+    expect(screen.getByText("history.status.rejected")).toBeTruthy();
     expect(screen.getByText("report.noWrites")).toBeTruthy();
     expect(screen.queryByText(/report\.writtenAt/)).toBeNull();
+  });
+
+  it("says a run whose fit failed did so", async () => {
+    renderReport({ ...COMPUTED, status: "compute_failed", blocks: null });
+
+    expect(await screen.findByText("history.status.compute_failed")).toBeTruthy();
   });
 
   it("says the run could not be loaded", async () => {
