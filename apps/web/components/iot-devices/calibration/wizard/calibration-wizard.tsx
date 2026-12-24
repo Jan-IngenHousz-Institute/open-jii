@@ -1405,6 +1405,7 @@ export function CalibrationWizard({
       serialNumber: device.serialNumber,
       family: flashFamily,
       unitId,
+      unitSerial: portSerial,
       source: { kind: "serial", port },
       release: { kind: "picked", release, isDefault: isDefaultPick },
       reported,

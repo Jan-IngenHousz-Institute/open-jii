@@ -30,10 +30,13 @@ const bench = vi.hoisted(() => {
   const state: {
     version: string;
     partitionTable: Uint8Array;
+    /** Whether the unit's app names its MAC. */
+    namesItself: boolean;
+    writes: number;
     /** The one port the unit answers on, when it matters which. */
     port?: SerialPort;
     onReset?: () => void;
-  } = { version: "1.3.0", partitionTable: new Uint8Array() };
+  } = { version: "1.3.0", partitionTable: new Uint8Array(), namesItself: true, writes: 0 };
   return state;
 });
 
@@ -52,6 +55,7 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", async () => {
 
       async write(plan: FlashPlan, onProgress: (progress: FlashProgress) => void) {
         await super.write(plan, onProgress);
+        bench.writes += 1;
         bench.version = "1.4.0";
       }
 
@@ -82,7 +86,7 @@ const LABELLED = createIotDevice({
 
 function miniParAnswer(line: string): string {
   if (line === "hello") return `MiniPAR,1.1,${bench.version}\r\n`;
-  if (line === JSON.stringify(MINIPAR_SERIAL_PROTOCOL)) {
+  if (bench.namesItself && line === JSON.stringify(MINIPAR_SERIAL_PROTOCOL)) {
     return `{"device_name":"MiniPAR","device_version":"1.1","device_id":"${MAC.toUpperCase()}","device_battery":"NaN","sample":[{"protocol_id":"NaN","set":[{"device":"MiniPAR","version":"1.1"}]}]}7A1E3AA1\r\n`;
   }
   return "error:unknown_command\r\n";
@@ -192,6 +196,8 @@ describe("a tray that flashes with the bench's own flasher", { timeout: 40_000 }
     bench.version = "1.3.0";
     bench.port = undefined;
     bench.onReset = undefined;
+    bench.namesItself = true;
+    bench.writes = 0;
     bench.partitionTable = IMAGES["partitions.bin"].data;
     Object.defineProperty(navigator, "serial", {
       value: new SimulatedSerial(miniParAnswer),
@@ -240,6 +246,37 @@ describe("a tray that flashes with the bench's own flasher", { timeout: 40_000 }
     );
     expect(screen.queryByText("iot.calibration.sitting.whichDevice")).toBeNull();
     expect(register.called).toBe(false);
+  });
+
+  it("writes nothing to a unit named by hand whose chip is another device's, and says whose it is", async () => {
+    bench.namesItself = false;
+    const other = createIotDevice({ deviceType: "minipar", serialNumber: MAC, name: "MiniPAR 12" });
+    const lookup = server.mount(contract.iot.lookupIotDevice, { body: { device: other } });
+    const { finish } = serveRecord(LABELLED.id);
+    await openTray();
+
+    await userEvent.click(
+      await screen.findByRole("radio", { name: /MiniPAR 7/ }, { timeout: 10_000 }),
+    );
+    expect(lookup.called).toBe(false);
+    await pressFlash();
+
+    expect(
+      await screen.findByText(
+        /errors\.reason\.UNIT_IS_OTHER_DEVICE:MiniPAR 12/,
+        {},
+        { timeout: 10_000 },
+      ),
+    ).toBeInTheDocument();
+    expect(finish.body).toEqual({
+      outcome: "failed",
+      failure: {
+        step: "check_unit",
+        code: "UNIT_IS_OTHER_DEVICE",
+        values: { deviceName: "MiniPAR 12", reportedSerial: MAC },
+      },
+    });
+    expect(bench.writes).toBe(0);
   });
 
   it("flashes a unit that answers nothing on the port the read of its chip left it on", async () => {

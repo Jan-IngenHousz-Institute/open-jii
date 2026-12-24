@@ -29,6 +29,7 @@ import {
 } from "./bench-flash";
 import type {
   BenchFlashFailure,
+  BenchFlashParts,
   BenchFlashRecord,
   BenchFlashResult,
   BenchFlashStage,
@@ -53,6 +54,9 @@ vi.mock("@repo/iot", async (importOriginal) => ({
 const DEVICE_SERIAL = "94A9901C2B3D";
 const UNIT_MAC = "94:a9:90:1c:2b:3d";
 
+/** A unit that gave no address before the flash, with a chip nobody registered. */
+const UNKNOWN_UNIT = { unitSerial: undefined, otherDeviceOf: () => Promise.resolve(null) };
+
 const image = (...values: number[]) => new Uint8Array(values);
 
 const AMBIT_RELEASE = {
@@ -64,6 +68,8 @@ const AMBIT_RELEASE = {
 interface Session {
   bootloader?: FakeAmbitBootloader;
   deviceSerial?: string;
+  unitSerial?: string;
+  otherDeviceOf?: BenchFlashParts["otherDeviceOf"];
   report?: RestartReport;
   restart?: UnitRestart;
 }
@@ -71,6 +77,8 @@ interface Session {
 async function flashOnce({
   bootloader,
   deviceSerial = DEVICE_SERIAL,
+  unitSerial,
+  otherDeviceOf = UNKNOWN_UNIT.otherDeviceOf,
   report,
   restart,
 }: Session = {}) {
@@ -84,6 +92,8 @@ async function flashOnce({
   const result = await new BenchFlash({
     spec: FLASH_FAMILY_SPECS.ambit,
     deviceSerial,
+    unitSerial,
+    otherDeviceOf,
     release,
     bootloader: unit,
     records: [
@@ -158,6 +168,7 @@ describe("BenchFlash", () => {
       const result = await new BenchFlash({
         spec: FLASH_FAMILY_SPECS.minipar,
         deviceSerial: DEVICE_SERIAL,
+        ...UNKNOWN_UNIT,
         release,
         bootloader: unit,
         records: [],
@@ -213,6 +224,78 @@ describe("BenchFlash", () => {
     expect(result).toEqual({ outcome: "succeeded" });
     expect(unit.hasWritten).toBe(true);
     expect(chips).toEqual([UNIT_MAC]);
+  });
+
+  it("refuses a chip with another address than the unit gave before, on a device whose own cannot tell", async () => {
+    const swapped = await flashOnce({
+      deviceSerial: "AMB-07",
+      unitSerial: "94:a9:90:1c:2b:3e",
+    });
+    const sameUnit = await flashOnce({ deviceSerial: "AMB-07", unitSerial: "94A9901C2B3D" });
+
+    expect(failureOf(swapped.result)).toEqual({
+      step: "check_unit",
+      code: "UNIT_SWAPPED",
+      values: { expectedSerial: "94:a9:90:1c:2b:3e", reportedSerial: UNIT_MAC },
+    });
+    expect(swapped.unit.hasWritten).toBe(false);
+    expect(sameUnit.result).toEqual({ outcome: "succeeded" });
+  });
+
+  it("judges a unit that named no address before as it did without one", async () => {
+    const { result } = await flashOnce({ deviceSerial: "AMB-07", unitSerial: "" });
+
+    expect(result).toEqual({ outcome: "succeeded" });
+  });
+
+  it("refuses a chip registered as another device, naming that device by its name or its serial", async () => {
+    const asked: string[] = [];
+    const registeredAs = (name: string | null) => (chipMac: string) => {
+      asked.push(chipMac);
+      return Promise.resolve({ name, serialNumber: DEVICE_SERIAL });
+    };
+
+    const named = await flashOnce({
+      deviceSerial: "AMB-07",
+      otherDeviceOf: registeredAs("Ambit 12"),
+    });
+    const nameless = await flashOnce({ deviceSerial: "AMB-07", otherDeviceOf: registeredAs(null) });
+
+    expect(failureOf(named.result)).toEqual({
+      step: "check_unit",
+      code: "UNIT_IS_OTHER_DEVICE",
+      values: { deviceName: "Ambit 12", reportedSerial: UNIT_MAC },
+    });
+    expect(failureOf(nameless.result)?.values).toEqual({
+      deviceName: DEVICE_SERIAL,
+      reportedSerial: UNIT_MAC,
+    });
+    expect(asked).toEqual([UNIT_MAC, UNIT_MAC]);
+    expect(named.unit.hasWritten).toBe(false);
+    expect(named.unit.calls.slice(-2)).toEqual(["leave", "close"]);
+  });
+
+  it("writes nothing when the platform does not say whose the chip is", async () => {
+    const { result, unit } = await flashOnce({
+      deviceSerial: "AMB-07",
+      otherDeviceOf: () => Promise.reject(new Error("Offline")),
+    });
+
+    expect(failureOf(result)).toEqual({
+      step: "check_unit",
+      code: "UNIT_LOOKUP_FAILED",
+      values: { deviceSerial: "AMB-07", reportedSerial: UNIT_MAC },
+    });
+    expect(unit.hasWritten).toBe(false);
+  });
+
+  it("asks nobody whose the chip is when the device's own serial is its address", async () => {
+    const otherDeviceOf = vi.fn(() => Promise.reject(new Error("Offline")));
+
+    const { result } = await flashOnce({ otherDeviceOf });
+
+    expect(result).toEqual({ outcome: "succeeded" });
+    expect(otherDeviceOf).not.toHaveBeenCalled();
   });
 
   it("refuses a unit whose partition table differs from the release's", async () => {
@@ -351,6 +434,19 @@ describe("BenchFlash", () => {
     });
   });
 
+  it("names the written chip and the unit that answered when the device's serial is no address", async () => {
+    const { result } = await flashOnce({
+      deviceSerial: "AMB-07",
+      report: { printed: "", otherSerial: "94:a9:90:1c:2b:ff" },
+    });
+
+    expect(failureOf(result)).toEqual({
+      step: "restart",
+      code: "UNIT_SWAPPED",
+      values: { expectedSerial: UNIT_MAC, reportedSerial: "94:a9:90:1c:2b:ff" },
+    });
+  });
+
   it("records no device message when the unit printed nothing", async () => {
     const { result } = await flashOnce({ report: { printed: "  " } });
 
@@ -426,6 +522,7 @@ async function flashAmbyte({
   const result = await new BenchFlash({
     spec: FLASH_FAMILY_SPECS.ambyte,
     deviceSerial,
+    ...UNKNOWN_UNIT,
     release,
     settings: SETTINGS,
     networkName,
@@ -626,6 +723,7 @@ describe("BenchFlash for an Ambyte", () => {
     const run = new BenchFlash({
       spec: FLASH_FAMILY_SPECS.ambyte,
       deviceSerial: DEVICE_SERIAL,
+      ...UNKNOWN_UNIT,
       release: ambyteRelease,
       settings: SETTINGS,
       bootloader: unit,
@@ -660,6 +758,7 @@ describe("BenchFlash for an Ambyte", () => {
     const run = new BenchFlash({
       spec: FLASH_FAMILY_SPECS.ambyte,
       deviceSerial: AMBYTE_MAC,
+      ...UNKNOWN_UNIT,
       release: ambyteRelease,
       settings: SETTINGS,
       bootloader: new FakeAmbitBootloader(PARTITION_TABLE),

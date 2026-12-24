@@ -66,6 +66,8 @@ export interface GroupFlashMember {
   serialNumber: string;
   family: BenchFlashFamily;
   unitId: string;
+  /** The address the unit gave before the run, on its port or in its bootloader. */
+  unitSerial: string | undefined;
   source: BenchSource;
   release: MemberRelease;
   /** The whole version the unit printed when it connected. */

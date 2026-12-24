@@ -9,9 +9,13 @@ import type { SerialAccess, UnitReply } from "./web-serial-access";
 /** How the port came back after the unit was reset; `silent` when it did, with a unit printing nothing. */
 export type PortReturnRoute = "same-port" | "granted-port" | "choose-again" | "silent";
 
-/** A port whose unit was reset out, with the ports granted before that reset. */
+/**
+ * A port whose unit was read in its bootloader and reset out, with the MAC its chip gave and the
+ * ports granted before that reset.
+ */
 export interface ResetPort {
   port: SerialPort;
+  mac: string;
   grantedBefore: readonly SerialPort[];
 }
 

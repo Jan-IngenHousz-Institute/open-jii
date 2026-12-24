@@ -71,6 +71,7 @@ function member(
     serialNumber: macOf(deviceId),
     family,
     unitId: `unit-${deviceId}`,
+    unitSerial: macOf(deviceId),
     source: { kind: "serial", port: fakePort() },
     release: { kind: "picked", release: V140, isDefault: true },
     reported: "1.3.0",

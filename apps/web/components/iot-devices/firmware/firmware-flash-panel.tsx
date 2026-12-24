@@ -31,7 +31,6 @@ import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmwar
 import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
 import type { IotDeviceDetail } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
-import type { SerialPort } from "@repo/iot/transport/web";
 import { Button } from "@repo/ui/components/button";
 import { EmptyState } from "@repo/ui/components/empty-state";
 
@@ -170,7 +169,7 @@ export function FirmwareFlashPanel({
   async function checkAndFlash(ready: ReadyUnit, release: FirmwareRelease) {
     const checked = await check(ready, release, unfinished);
     if (checked !== undefined) {
-      await flash(ready.port, checked);
+      await flash(ready, checked);
     }
   }
 
@@ -209,15 +208,15 @@ export function FirmwareFlashPanel({
   }
 
   async function writeHeld(
-    unitPort: SerialPort,
+    unit: ReadyUnit,
     held: HeldSettingsImage,
     onto: CheckedRelease | KeptRelease,
   ) {
     const settings = { held, record: settingsImage.credentialsRecord(held) };
     const result =
       "keeps" in onto
-        ? await writeSettings(unitPort, onto, settings)
-        : await flash(unitPort, onto, settings);
+        ? await writeSettings(unit, onto, settings)
+        : await flash(unit, onto, settings);
 
     // The bytes are dropped only once the unit took them; any other end keeps them for a retry.
     if (result?.outcome === "succeeded") {
@@ -254,13 +253,13 @@ export function FirmwareFlashPanel({
     }
 
     holdFor(target);
-    await writeHeld(ready.port, held, onto);
+    await writeHeld(ready, held, onto);
   }
 
   async function retryHeld(ready: ReadyUnit, held: HeldSettingsImage, target: SettingsTarget) {
     const onto = await checkTarget(ready, target);
     if (onto !== undefined) {
-      await writeHeld(ready.port, held, onto);
+      await writeHeld(ready, held, onto);
     }
   }
 

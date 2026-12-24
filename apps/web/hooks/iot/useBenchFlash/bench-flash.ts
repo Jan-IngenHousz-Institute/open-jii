@@ -5,7 +5,8 @@ import type {
   DeviceAction,
   FlashWritten,
 } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
-import { identifyUnit } from "@repo/api/domains/iot/iot.schema";
+import { identifyUnit, isComparableSerial } from "@repo/api/domains/iot/iot.schema";
+import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
 import type {
   AmbyteIdentity,
@@ -139,9 +140,16 @@ export interface UnitNetworkCheck {
   run(): Promise<AmbyteWifiOutcome>;
 }
 
+/** Another registered device than the one a flash is meant for. */
+export type OtherDevice = Pick<IotDevice, "name" | "serialNumber">;
+
 export interface BenchFlashParts {
   spec: FlashFamilySpec;
   deviceSerial: string;
+  /** The address the unit gave before the flash, on its port or in its bootloader. */
+  unitSerial: string | undefined;
+  /** The other device a chip's MAC is registered as, or null. It throws without an answer. */
+  otherDeviceOf: (chipMac: string) => Promise<OtherDevice | null>;
   release: CheckedRelease | KeptRelease;
   /** A per-unit image written in the same session, such as an Ambyte's settings image. */
   settings?: FlashImage;
@@ -320,7 +328,8 @@ export class BenchFlash {
 
   /**
    * A device registered under a serial that is no address takes a release, as whoever started the
-   * flash named the unit, but never the credentials a settings image holds.
+   * flash named the unit, but never the credentials a settings image holds. Its unit is held to the
+   * address it gave before, and must not be another device's.
    */
   private async checkBootloaderUnit(): Promise<string> {
     const { bootloader, spec, deviceSerial, settings } = this.parts;
@@ -355,7 +364,47 @@ export class BenchFlash {
       });
     }
 
+    this.checkSameUnit(unit.mac);
+    if (identity.kind === "uncomparable") {
+      await this.checkNoOtherDevice(unit.mac);
+    }
+
     return unit.mac;
+  }
+
+  private checkSameUnit(chipMac: string): void {
+    const { spec, unitSerial } = this.parts;
+    if (unitSerial === undefined) {
+      return;
+    }
+
+    if (identifyUnit(chipMac, unitSerial, spec.family).kind === "mismatch") {
+      throw new FlashStopped({
+        step: "check_unit",
+        code: "UNIT_SWAPPED",
+        values: { expectedSerial: unitSerial, reportedSerial: chipMac },
+      });
+    }
+  }
+
+  private async checkNoOtherDevice(chipMac: string): Promise<void> {
+    const { deviceSerial, otherDeviceOf } = this.parts;
+
+    const other = await otherDeviceOf(chipMac).catch(() => {
+      throw new FlashStopped({
+        step: "check_unit",
+        code: "UNIT_LOOKUP_FAILED",
+        values: { deviceSerial, reportedSerial: chipMac },
+      });
+    });
+
+    if (other !== null) {
+      throw new FlashStopped({
+        step: "check_unit",
+        code: "UNIT_IS_OTHER_DEVICE",
+        values: { deviceName: other.name ?? other.serialNumber, reportedSerial: chipMac },
+      });
+    }
   }
 
   /**
@@ -419,7 +468,7 @@ export class BenchFlash {
   }
 
   private async awaitRestart(chipMac: string): Promise<RestartReport> {
-    const { restart, release, deviceSerial, onStage, now = Date.now } = this.parts;
+    const { restart, release, onStage, now = Date.now } = this.parts;
     const expected = "keeps" in release ? release.keeps : release.version;
 
     onStage("restarting");
@@ -428,11 +477,7 @@ export class BenchFlash {
       .catch((): RestartReport => ({ printed: "" }));
 
     if (report.otherSerial !== undefined) {
-      throw new FlashStopped({
-        step: "restart",
-        code: "UNIT_MISMATCH",
-        values: { deviceSerial, reportedSerial: report.otherSerial },
-      });
+      throw this.answeredByOther(chipMac, report.otherSerial);
     }
 
     if (report.version === undefined) {
@@ -454,6 +499,22 @@ export class BenchFlash {
     }
 
     return report;
+  }
+
+  /** A typed serial is no address to hold the other unit's against, so the written chip's is given. */
+  private answeredByOther(chipMac: string, reportedSerial: string): FlashStopped {
+    const { deviceSerial, spec } = this.parts;
+    return isComparableSerial(deviceSerial, spec.family)
+      ? new FlashStopped({
+          step: "restart",
+          code: "UNIT_MISMATCH",
+          values: { deviceSerial, reportedSerial },
+        })
+      : new FlashStopped({
+          step: "restart",
+          code: "UNIT_SWAPPED",
+          values: { expectedSerial: chipMac, reportedSerial },
+        });
   }
 
   /** The network goes before the message is cut, so no part of it is left at the end. */

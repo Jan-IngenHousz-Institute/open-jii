@@ -206,6 +206,7 @@ function target(port: SerialPort): GroupFlashMember {
     serialNumber: SERIAL,
     family: "ambit",
     unitId: "unit-1",
+    unitSerial: SERIAL,
     source: { kind: "serial", port },
     release: { kind: "picked", release: V140, isDefault: true },
     reported: "1.3.0",
@@ -319,6 +320,33 @@ describe("BenchMemberFlasher", () => {
       failure: { step: "check_unit", code: "UNIT_MISMATCH" },
     });
     expect(flashed.unitReturn).toEqual({ kind: "port", port });
+    expect(unit.writes).toBe(0);
+  });
+
+  it("holds a member whose serial is no address to the one its unit named, and writes to no other", async () => {
+    const record = serveRecord();
+    const labelled: GroupFlashMember = {
+      ...target(fakePort()),
+      serialNumber: "AMB-07",
+      unitSerial: "94:a9:90:1c:2b:ff",
+    };
+
+    await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(
+        labelled,
+        { release: ambit },
+        reporter().report,
+      ),
+    );
+
+    expect(record.finish.body).toEqual({
+      outcome: "failed",
+      failure: {
+        step: "check_unit",
+        code: "UNIT_SWAPPED",
+        values: { expectedSerial: "94:a9:90:1c:2b:ff", reportedSerial: unit.mac },
+      },
+    });
     expect(unit.writes).toBe(0);
   });
 

@@ -2,6 +2,7 @@ import type { HeldSettingsImage } from "@/hooks/iot/useAmbyteSettingsImage/useAm
 import { orpcClient } from "@/lib/orpc";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 
+import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type { FlashFamilySpec, FlashProgress } from "@repo/iot";
 import { FLASH_FAMILY_SPECS } from "@repo/iot";
 import { EsptoolBootloader } from "@repo/iot/flash/web/esptool-bootloader";
@@ -47,6 +48,8 @@ export type AnsweredPort = () => SerialPort | undefined;
 export interface BenchFlashSessionParts {
   target: FlashTarget;
   port: SerialPort;
+  /** The address the unit gave before the flash, on its port or in its bootloader. */
+  unitSerial: string | undefined;
   /** The release written, or the one the unit keeps while only its settings are. */
   release: CheckedRelease | KeptRelease;
   settings?: SettingsWrite;
@@ -98,6 +101,20 @@ export function flashRecord(
   };
 }
 
+/** A unit waits in its bootloader for the answer. */
+const LOOKUP_TIMEOUT_MS = 15_000;
+
+async function otherDeviceOf(
+  { deviceId, family }: FlashTarget,
+  chipMac: string,
+): Promise<IotDevice | null> {
+  const { device } = await orpcClient.iot.lookupIotDevice(
+    { deviceType: family, serialNumber: chipMac },
+    { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) },
+  );
+  return device?.id === deviceId ? null : device;
+}
+
 /**
  * One flash of a registered unit on a bench port: its rows, its restart, and an Ambyte's checks
  * when a settings image goes with it. Every bench flash runs through one, so all of them agree on
@@ -147,13 +164,15 @@ export class BenchFlashSession {
   }
 
   async run(): Promise<BenchFlashSessionEnd> {
-    const { target, port, release, settings, access, onStage, onProgress } = this.parts;
+    const { target, port, unitSerial, release, settings, access, onStage, onProgress } = this.parts;
     const spec = FLASH_FAMILY_SPECS[target.family];
     const records = this.records();
 
     const flash = new BenchFlash({
       spec,
       deviceSerial: target.serialNumber,
+      unitSerial,
+      otherDeviceOf: (chipMac) => otherDeviceOf(target, chipMac),
       release,
       settings: settings?.held.image,
       networkName: settings?.held.networkName,

@@ -133,6 +133,7 @@ export class BenchMemberFlasher implements MemberFlasher {
     const session = await BenchFlashSession.open({
       target: member,
       port,
+      unitSerial: member.unitSerial,
       release,
       settings: "settings" in write ? write.settings : undefined,
       access,

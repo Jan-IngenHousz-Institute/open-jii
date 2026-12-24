@@ -8,7 +8,7 @@ import {
 } from "@/test/bench-release";
 import type { ReleaseImages } from "@/test/bench-release";
 import { stubBlobReading } from "@/test/blob-reading";
-import { createFirmwareRelease, createFlashAction } from "@/test/factories";
+import { createFirmwareRelease, createFlashAction, createIotDevice } from "@/test/factories";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { act, renderHook, waitFor } from "@/test/test-utils";
@@ -30,6 +30,8 @@ import type { UnitStorage } from "./web-serial-access";
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 const FLASH_ID = "22222222-2222-4222-8222-222222222222";
 const SERIAL = "94A9901C2B3D";
+const MAC = "94:a9:90:1c:2b:3d";
+const OTHER_MAC = "94:a9:90:1c:2b:3e";
 const HELD = {
   thingName: "ambyte_bench_1",
   issuedWriteId: "55555555-5555-4555-8555-555555555555",
@@ -207,6 +209,7 @@ const readyUnit = (
 ): ReadyUnit => ({
   kind: "ready",
   port,
+  serial: undefined,
   reported,
   storage,
 });
@@ -215,15 +218,18 @@ const DECLARES_NONE: UnitStorage = { kind: "declared", formats: null };
 
 const AMBIT: FlashTarget = { deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" };
 const AMBYTE: FlashTarget = { ...AMBIT, family: "ambyte" };
+const LABEL = "AMB-07";
+const LABELLED_AMBIT: FlashTarget = { ...AMBIT, serialNumber: LABEL };
 
 /** Checks a release for the ready unit and, only when it passes, writes it, as the panel does. */
 function useCheckedFlash(target: FlashTarget, handed?: Parameters<typeof useBenchFlash>[1]) {
   const bench = useBenchFlash(target, handed);
 
   async function checkAndFlash(release: FirmwareRelease, settings?: SettingsWrite) {
-    const checked = await bench.check(readyUnit("1.3.0", DECLARES_NONE), release, null);
+    const read = bench.state.kind === "ready" ? bench.state : readyUnit("1.3.0", DECLARES_NONE);
+    const checked = await bench.check(read, release, null);
     if (checked !== undefined) {
-      await bench.flash(port, checked, settings);
+      await bench.flash(read, checked, settings);
     }
   }
 
@@ -327,11 +333,11 @@ describe("useBenchFlash", () => {
     const record = serveRecord();
     const requestPort = vi.fn(() => Promise.resolve(port));
     stubSerial(requestPort);
-    const handed = { port, grantedBefore: [port] };
+    const handed = { port, mac: MAC, grantedBefore: [port] };
     const { result } = renderHook(() => useCheckedFlash(AMBIT, handed));
 
     expect(result.current.state).toEqual({ kind: "readingUnit" });
-    await waitFor(() => expect(result.current.state).toEqual(readyUnit()));
+    await waitFor(() => expect(result.current.state).toEqual({ ...readyUnit(), serial: MAC }));
 
     await act(() => result.current.checkAndFlash(createFirmwareRelease({ version: "v1.4.0" })));
 
@@ -347,7 +353,7 @@ describe("useBenchFlash", () => {
 
     await act(() => result.current.connect());
 
-    expect(result.current.state).toEqual(readyUnit());
+    expect(result.current.state).toEqual({ ...readyUnit(), serial: unit.serial });
   });
 
   it("names a unit with another MAC on a chosen port, and on one it was handed", async () => {
@@ -358,7 +364,7 @@ describe("useBenchFlash", () => {
     };
     stubSerial(() => Promise.resolve(port));
     const chosen = renderHook(() => useCheckedFlash(AMBIT));
-    const handed = { port, grantedBefore: [port] };
+    const handed = { port, mac: MAC, grantedBefore: [port] };
 
     await act(() => chosen.result.current.connect());
     expect(chosen.result.current.state).toEqual(otherUnit);
@@ -368,19 +374,23 @@ describe("useBenchFlash", () => {
   });
 
   it("reads the unit again on another port handed in for the same device", async () => {
-    const first = { port, grantedBefore: [port] };
-    const second = { port: { ...port }, grantedBefore: [] };
+    const first = { port, mac: MAC, grantedBefore: [port] };
+    const second = { port: { ...port }, mac: MAC, grantedBefore: [] };
     const { result, rerender } = renderHook(({ handed }) => useCheckedFlash(AMBIT, handed), {
       initialProps: { handed: first },
     });
-    await waitFor(() => expect(result.current.state).toEqual(readyUnit()));
+    await waitFor(() => expect(result.current.state).toEqual({ ...readyUnit(), serial: MAC }));
 
     unit.version = "1.4.0";
     rerender({ handed: second });
 
     expect(result.current.state).toEqual({ kind: "readingUnit" });
     await waitFor(() =>
-      expect(result.current.state).toEqual({ ...readyUnit("1.4.0"), port: second.port }),
+      expect(result.current.state).toEqual({
+        ...readyUnit("1.4.0"),
+        serial: MAC,
+        port: second.port,
+      }),
     );
   });
 
@@ -404,6 +414,105 @@ describe("useBenchFlash", () => {
         values: { deviceSerial: SERIAL, reportedSerial: "94:a9:90:1c:2b:3e" },
       },
     });
+  });
+
+  it("holds the chip to the address its unit named on the port, for a device registered under a typed serial", async () => {
+    await serveRelease();
+    const record = serveRecord();
+    const lookup = server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+    stubSerial(() => Promise.resolve(port));
+    unit.serial = OTHER_MAC;
+    const { result } = renderHook(() => useCheckedFlash(LABELLED_AMBIT));
+
+    await act(() => result.current.connect());
+    await act(() => result.current.checkAndFlash(createFirmwareRelease()));
+
+    expect(record.finish.body).toEqual({
+      outcome: "failed",
+      failure: {
+        step: "check_unit",
+        code: "UNIT_SWAPPED",
+        values: { expectedSerial: OTHER_MAC, reportedSerial: MAC },
+      },
+    });
+    expect(unit.memory.has(0)).toBe(false);
+    expect(lookup.called).toBe(false);
+  });
+
+  it("holds the chip to the address read in its bootloader, for a port it was handed", async () => {
+    await serveRelease();
+    const record = serveRecord();
+    server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+    const handed = { port, mac: OTHER_MAC, grantedBefore: [port] };
+    const { result } = renderHook(() => useCheckedFlash(LABELLED_AMBIT, handed));
+    await waitFor(() => expect(result.current.state.kind).toBe("ready"));
+
+    await act(() => result.current.checkAndFlash(createFirmwareRelease()));
+
+    expect(record.finish.body).toMatchObject({
+      failure: {
+        code: "UNIT_SWAPPED",
+        values: { expectedSerial: OTHER_MAC, reportedSerial: MAC },
+      },
+    });
+    expect(unit.memory.has(0)).toBe(false);
+  });
+
+  it("writes nothing to a chip registered as another device, and names that device", async () => {
+    await serveRelease();
+    const record = serveRecord();
+    const lookup = server.mount(contract.iot.lookupIotDevice, {
+      body: { device: createIotDevice({ serialNumber: MAC, name: "Ambit 12" }) },
+    });
+    const { result } = renderHook(() => useCheckedFlash(LABELLED_AMBIT));
+
+    await act(() => result.current.checkAndFlash(createFirmwareRelease()));
+
+    expect(lookup.calls[0]?.query).toEqual({ deviceType: "ambit", serialNumber: MAC });
+    expect(record.finish.body).toEqual({
+      outcome: "failed",
+      failure: {
+        step: "check_unit",
+        code: "UNIT_IS_OTHER_DEVICE",
+        values: { deviceName: "Ambit 12", reportedSerial: MAC },
+      },
+    });
+    expect(unit.memory.has(0)).toBe(false);
+  });
+
+  it("flashes a chip nobody registered, and one the platform answers as the device itself", async () => {
+    await serveRelease();
+    serveRecord();
+    server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+    const { result } = renderHook(() => useCheckedFlash(LABELLED_AMBIT));
+
+    await act(() => result.current.checkAndFlash(createFirmwareRelease()));
+    expect(result.current.state).toMatchObject({ kind: "done", version: "1.4.0" });
+
+    server.mount(contract.iot.lookupIotDevice, {
+      body: { device: createIotDevice({ id: DEVICE_ID, serialNumber: MAC }) },
+    });
+    await act(() => result.current.checkAndFlash(createFirmwareRelease()));
+    expect(result.current.state).toMatchObject({ kind: "done", version: "1.4.0" });
+  });
+
+  it("writes nothing when the platform does not answer whose the chip is in time", async () => {
+    await serveRelease();
+    const record = serveRecord();
+    server.mount(contract.iot.lookupIotDevice, { body: { device: null }, delay: "infinite" });
+    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(AbortSignal.abort());
+    const { result } = renderHook(() => useCheckedFlash(LABELLED_AMBIT));
+
+    await act(() => result.current.checkAndFlash(createFirmwareRelease()));
+
+    expect(record.finish.body).toMatchObject({
+      failure: {
+        step: "check_unit",
+        code: "UNIT_LOOKUP_FAILED",
+        values: { deviceSerial: LABEL, reportedSerial: MAC },
+      },
+    });
+    expect(unit.memory.has(0)).toBe(false);
   });
 
   it("refuses a release whose manifest cannot be read, recording nothing, and keeps the unit ready", async () => {
@@ -568,7 +677,11 @@ describe("useBenchFlash", () => {
     const { result } = renderHook(() => useCheckedFlash(AMBYTE));
 
     await act(() =>
-      result.current.writeSettings(port, { keeps: "2.2.0" }, { held: HELD, record: credentials }),
+      result.current.writeSettings(
+        readyUnit(),
+        { keeps: "2.2.0" },
+        { held: HELD, record: credentials },
+      ),
     );
 
     expect(result.current.state).toEqual({
@@ -589,7 +702,7 @@ describe("useBenchFlash", () => {
 
     await act(() =>
       result.current.writeSettings(
-        port,
+        readyUnit(),
         { keeps: "2.2.0" },
         { held: misplaced, record: credentials },
       ),
@@ -618,7 +731,11 @@ describe("useBenchFlash", () => {
     const { result } = renderHook(() => useCheckedFlash(AMBYTE));
 
     const written = await act(() =>
-      result.current.writeSettings(port, { keeps: "2.2.0" }, { held: HELD, record: credentials }),
+      result.current.writeSettings(
+        readyUnit(),
+        { keeps: "2.2.0" },
+        { held: HELD, record: credentials },
+      ),
     );
 
     expect(result.current.state).toEqual({ kind: "unrecorded" });
@@ -641,7 +758,11 @@ describe("useBenchFlash", () => {
 
     await act(() => result.current.connect());
     await act(() =>
-      result.current.writeSettings(port, { keeps: "2.2.0" }, { held: HELD, record: credentials }),
+      result.current.writeSettings(
+        readyUnit(),
+        { keeps: "2.2.0" },
+        { held: HELD, record: credentials },
+      ),
     );
 
     expect(result.current.state).toEqual({
@@ -690,7 +811,7 @@ describe("useBenchFlash", () => {
     let writing: Promise<unknown> = Promise.resolve();
     act(() => {
       writing = result.current.writeSettings(
-        port,
+        readyUnit(),
         { keeps: "2.2.0" },
         { held: HELD, record: credentials },
       );

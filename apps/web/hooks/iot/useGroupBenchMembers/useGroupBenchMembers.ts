@@ -148,6 +148,7 @@ export function useGroupBenchMembers({
         serialNumber: member.serialNumber,
         family,
         unitId: unit.id,
+        unitSerial: unit.state.serial,
         source: unit.source,
         release: memberRelease(family),
         ...GroupBenchFlashRun.firmwareOf(unit.state.identity),

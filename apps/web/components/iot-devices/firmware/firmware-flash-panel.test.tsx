@@ -52,7 +52,7 @@ const check =
 const flash =
   vi.fn<
     (
-      port: SerialPort,
+      unit: Pick<ReadyUnit, "port" | "serial">,
       release: CheckedRelease,
       settings?: SettingsWrite,
     ) => Promise<BenchFlashResult | undefined>
@@ -60,7 +60,7 @@ const flash =
 const writeSettings =
   vi.fn<
     (
-      port: SerialPort,
+      unit: Pick<ReadyUnit, "port" | "serial">,
       kept: KeptRelease,
       settings: SettingsWrite,
     ) => Promise<BenchFlashResult | undefined>
@@ -93,7 +93,7 @@ function withState(state: BenchFlashState) {
 
 function withUnitReporting(reported: string | null, unit: Partial<ReadyUnit> = {}) {
   const storage: UnitStorage = { kind: "declared", formats: null };
-  withState({ kind: "ready", port: PORT, reported, storage, ...unit });
+  withState({ kind: "ready", port: PORT, serial: SERIAL, reported, storage, ...unit });
 }
 
 /** What the check hands back for any release: the panel passes it on without looking inside. */
@@ -199,7 +199,7 @@ describe("FirmwareFlashPanel", () => {
 
   it("asks the unit on a port it was handed at once, with no port to choose meanwhile", () => {
     withState({ kind: "readingUnit" });
-    const handed = { port: PORT, grantedBefore: [PORT] };
+    const handed = { port: PORT, mac: SERIAL, grantedBefore: [PORT] };
 
     render(
       <FirmwareFlashPanel
@@ -267,7 +267,10 @@ describe("FirmwareFlashPanel", () => {
       expect.objectContaining({ version: "v1.4.0" }),
       null,
     );
-    expect(flash).toHaveBeenCalledWith(PORT, checked);
+    expect(flash).toHaveBeenCalledWith(
+      expect.objectContaining({ port: PORT, serial: SERIAL }),
+      checked,
+    );
   });
 
   describe("on a device registered under a typed serial", () => {
@@ -306,7 +309,12 @@ describe("FirmwareFlashPanel", () => {
         }),
       );
 
-      await waitFor(() => expect(flash).toHaveBeenCalledWith(PORT, checked));
+      await waitFor(() =>
+        expect(flash).toHaveBeenCalledWith(
+          expect.objectContaining({ port: PORT, serial: SERIAL }),
+          checked,
+        ),
+      );
     });
 
     it("writes nothing when the person backs out", async () => {
@@ -752,7 +760,7 @@ function renderAmbyte(device?: IotDeviceDetail) {
 
 /** Runs the held image's credentials row as a bench session would, ending as `result`. */
 function sessionEnding(result: BenchFlashResult) {
-  return async (_port: SerialPort, _release: unknown, settings?: SettingsWrite) => {
+  return async (_unit: unknown, _release: unknown, settings?: SettingsWrite) => {
     await settings?.record.start();
     await settings?.record.finish(result);
     return result;
@@ -808,7 +816,12 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
       await screen.findByRole("button", { name: "iot.devices.firmware.flash.unchecked.action" }),
     );
 
-    await waitFor(() => expect(flash).toHaveBeenCalledWith(PORT, checked));
+    await waitFor(() =>
+      expect(flash).toHaveBeenCalledWith(
+        expect.objectContaining({ port: PORT, serial: SERIAL }),
+        checked,
+      ),
+    );
     expect(issue.called).toBe(false);
   });
 

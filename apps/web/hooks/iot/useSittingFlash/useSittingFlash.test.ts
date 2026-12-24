@@ -144,6 +144,7 @@ const unitOn = (port: SerialPort): GroupFlashMember => ({
   serialNumber: SERIAL,
   family: "ambit",
   unitId: "unit-1",
+  unitSerial: SERIAL,
   source: { kind: "serial", port },
   release: { kind: "picked", release: V140, isDefault: true },
   reported: "1.3.0",
