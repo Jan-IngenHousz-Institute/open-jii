@@ -171,10 +171,11 @@ runs:
 
         # The managed-devices group holds EVERY registered thing, phones
         # included, so it can never be the target on its own: an unfiltered
-        # rollout would queue an ambyte image for hardware that cannot run it,
-        # and nothing downstream would reject it (the digest matches, and the
-        # device contract has no family check). Narrow by the deviceType
-        # attribute the registry already carries.
+        # rollout would queue an ambyte image for hardware that cannot run it.
+        # An Ambyte answers a job for another family with REJECTED, but other
+        # hardware may not listen for jobs at all and would leave its execution
+        # QUEUED. Narrow by the deviceType attribute the registry already
+        # carries.
         collect '.things[]?.thingName' \
           aws iot list-things --attribute-name deviceType --attribute-value "$FAMILY" \
           | sort -u > family.txt
