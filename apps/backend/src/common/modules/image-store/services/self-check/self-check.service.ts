@@ -48,21 +48,23 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
       kind: "avatar",
       ownerId: `self-check-${randomBytes(4).toString("hex")}`,
     };
+    let key = "";
     let url = "";
     const steps: [name: string, perform: () => Promise<void>][] = [
       [
         "store",
         async () => {
-          url = await this.storeTestImage(owner, "white");
+          key = await this.storeTestImage(owner, "white");
+          url = this.imageStore.urlOf(key);
         },
       ],
       ["load", () => this.expectImage(url)],
-      ["delete", () => this.deleteTestImage(owner, url)],
+      ["delete", () => this.deleteTestImage(owner, key)],
       ["gone", () => this.waitUntilGone(url)],
       [
         "sweep",
         async () => {
-          url = await this.storeTestImage(owner, "black");
+          url = this.imageStore.urlOf(await this.storeTestImage(owner, "black"));
           await this.sweep(owner, url);
         },
       ],
@@ -80,7 +82,7 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
           error: getErrorMessage(error),
         });
         if (step === "load") {
-          await this.cleanUp(owner, url);
+          await this.cleanUp(owner, key);
         }
         this.logger.error({
           msg: `Image store self-check failed at step "${step}"`,
@@ -113,7 +115,7 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
     if (stored.isFailure()) {
       throw stored.error;
     }
-    return stored.value.url;
+    return stored.value.key;
   }
 
   private async expectImage(url: string): Promise<void> {
@@ -123,13 +125,13 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
     }
   }
 
-  private async deleteTestImage(owner: TestOwner, url: string): Promise<void> {
-    const removed = await this.imageStore.delete({ ...owner, url });
+  private async deleteTestImage(owner: TestOwner, key: string): Promise<void> {
+    const removed = await this.imageStore.delete({ ...owner, key });
     if (removed.isFailure()) {
       throw removed.error;
     }
     if (!removed.value.deleted) {
-      throw new Error("The store did not recognise the address it had just answered");
+      throw new Error("The store did not recognise the key it had just answered");
     }
   }
 
@@ -146,9 +148,10 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
   }
 
   /** Without this, a broken address would leave one more image in the store at every start. */
-  private async cleanUp(owner: TestOwner, url: string): Promise<void> {
+  private async cleanUp(owner: TestOwner, key: string): Promise<void> {
+    const url = this.imageStore.urlOf(key);
     try {
-      await this.deleteTestImage(owner, url);
+      await this.deleteTestImage(owner, key);
       this.logger.log({
         msg: "Image store self-check test image cleaned up",
         operation: "selfCheck",

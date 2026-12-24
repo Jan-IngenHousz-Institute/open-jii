@@ -12,7 +12,7 @@ import { ImageProcessingService } from "./services/processing/processing.service
 const OWNER = "7f0c1a52-3a7e-4c52-9d3b-0a4f5a1f9e11";
 const HASH = "a".repeat(64);
 const BASE = "https://images.test.org";
-const OWN_URL = `${BASE}/avatars/${OWNER}/${HASH}.webp`;
+const OWN_KEY = `avatars/${OWNER}/${HASH}.webp`;
 
 const configured: ImagesConfig = {
   bucketName: "test-images",
@@ -74,7 +74,7 @@ function photo(): Promise<Buffer> {
 
 describe("ImageStoreAdapter", () => {
   describe("store", () => {
-    it("saves the image under the owner's folder, named by its own hash, and answers its address", async () => {
+    it("saves the image under the owner's folder, named by its own hash, and answers its key", async () => {
       const { store, aws } = await storeWith();
 
       const result = await store.store({ kind: "avatar", ownerId: OWNER, bytes: await photo() });
@@ -87,10 +87,10 @@ describe("ImageStoreAdapter", () => {
       expect(sent.contentType).toBe("image/webp");
       expect(sent.cacheControl).toBe("public, max-age=300, s-maxage=86400");
       expect((await sharp(sent.body).metadata()).format).toBe("webp");
-      expect(result.value).toEqual({ url: `${BASE}/${sent.key}` });
+      expect(result.value).toEqual({ key: sent.key });
     });
 
-    it("gives the same image the same address twice", async () => {
+    it("gives the same image the same key twice", async () => {
       const { store } = await storeWith();
       const request = { kind: "avatar", ownerId: OWNER, bytes: await photo() } as const;
 
@@ -130,15 +130,15 @@ describe("ImageStoreAdapter", () => {
     it("removes the object first, then the CDN's copy of that one path", async () => {
       const { store, aws, calls } = await storeWith();
 
-      const result = await store.delete({ kind: "avatar", ownerId: OWNER, url: OWN_URL });
+      const result = await store.delete({ kind: "avatar", ownerId: OWNER, key: OWN_KEY });
 
       assertSuccess(result);
       expect(result.value).toEqual({ deleted: true });
       expect(calls).toEqual(["delete", "invalidate"]);
-      expect(aws.deleteImage).toHaveBeenCalledWith(`avatars/${OWNER}/${HASH}.webp`);
+      expect(aws.deleteImage).toHaveBeenCalledWith(OWN_KEY);
       expect(aws.invalidateDistribution).toHaveBeenCalledWith({
         distributionId: "E123",
-        paths: [`/avatars/${OWNER}/${HASH}.webp`],
+        paths: [`/${OWN_KEY}`],
       });
     });
 
@@ -150,7 +150,7 @@ describe("ImageStoreAdapter", () => {
       const result = await store.delete({
         kind: "avatar",
         ownerId: OWNER,
-        url: stored.value.url,
+        key: stored.value.key,
       });
 
       assertSuccess(result);
@@ -158,9 +158,9 @@ describe("ImageStoreAdapter", () => {
       expect(aws.deleteImage).toHaveBeenCalledWith(aws.putImage.mock.calls[0][0].key);
     });
 
-    it("succeeds again for an address already deleted", async () => {
+    it("succeeds again for a key already deleted", async () => {
       const { store } = await storeWith();
-      const request = { kind: "avatar", ownerId: OWNER, url: OWN_URL } as const;
+      const request = { kind: "avatar", ownerId: OWNER, key: OWN_KEY } as const;
 
       const answers = [await store.delete(request), await store.delete(request)];
 
@@ -168,24 +168,29 @@ describe("ImageStoreAdapter", () => {
     });
 
     it.each([
-      ["another owner's image", `${BASE}/avatars/someone-else/${HASH}.webp`],
+      ["another owner's image", `avatars/someone-else/${HASH}.webp`],
       [
         "another owner's image, with an id as long as this one",
-        `${BASE}/avatars/${OWNER.replace(/1$/, "2")}/${HASH}.webp`,
+        `avatars/${OWNER.replace(/1$/, "2")}/${HASH}.webp`,
       ],
-      ["an owner whose id starts with this one", `${BASE}/avatars/${OWNER}2/${HASH}.webp`],
-      ["a pasted outside address", "https://avatars.githubusercontent.com/u/1?v=4"],
-      ["the same path on another host", `https://evil.test/avatars/${OWNER}/${HASH}.webp`],
-      ["a host that starts with ours", `${BASE}.evil.test/avatars/${OWNER}/${HASH}.webp`],
-      ["another folder", `${BASE}/logos/${OWNER}/${HASH}.webp`],
-      ["a name the store does not make", `${BASE}/avatars/${OWNER}/photo.webp`],
-      ["a path that climbs out", `${BASE}/avatars/${OWNER}/../someone-else/${HASH}.webp`],
-      ["an address with a query", `${OWN_URL}?v=2`],
-      ["an empty address", ""],
-    ])("does nothing for %s, and says so", async (_, url) => {
+      ["an owner whose id starts with this one", `avatars/${OWNER}2/${HASH}.webp`],
+      ["another kind's folder", `logos/${OWNER}/${HASH}.webp`],
+      ["another extension", `avatars/${OWNER}/${HASH}.jpeg`],
+      ["a name that is not a hash", `avatars/${OWNER}/photo.webp`],
+      ["a hash in capitals", `avatars/${OWNER}/${HASH.toUpperCase()}.webp`],
+      ["a hash one character short", `avatars/${OWNER}/${HASH.slice(1)}.webp`],
+      ["a hash one character long", `avatars/${OWNER}/a${HASH}.webp`],
+      ["a key that climbs out", `avatars/${OWNER}/../someone-else/${HASH}.webp`],
+      ["a key that climbs back in", `avatars/${OWNER}/../${OWNER}/${HASH}.webp`],
+      ["a key with a leading slash", `/${OWN_KEY}`],
+      ["a key with something after it", `${OWN_KEY}?v=2`],
+      ["the image's full address", `${BASE}/${OWN_KEY}`],
+      ["an outside address", "https://avatars.githubusercontent.com/u/1?v=4"],
+      ["an empty key", ""],
+    ])("does nothing for %s, and says so", async (_, key) => {
       const { store, calls } = await storeWith();
 
-      const result = await store.delete({ kind: "avatar", ownerId: OWNER, url });
+      const result = await store.delete({ kind: "avatar", ownerId: OWNER, key });
 
       assertSuccess(result);
       expect(result.value).toEqual({ deleted: false });
@@ -196,7 +201,7 @@ describe("ImageStoreAdapter", () => {
       const { store, aws, calls } = await storeWith();
       aws.deleteImage.mockResolvedValue(failure(AppError.internal("no", "AWS_S3_DELETE_FAILED")));
 
-      const result = await store.delete({ kind: "avatar", ownerId: OWNER, url: OWN_URL });
+      const result = await store.delete({ kind: "avatar", ownerId: OWNER, key: OWN_KEY });
 
       assertFailure(result);
       expect(result.error.code).toBe("AWS_S3_DELETE_FAILED");
@@ -209,7 +214,7 @@ describe("ImageStoreAdapter", () => {
         failure(AppError.internal("no", "AWS_CLOUDFRONT_INVALIDATE_FAILED")),
       );
 
-      const result = await store.delete({ kind: "avatar", ownerId: OWNER, url: OWN_URL });
+      const result = await store.delete({ kind: "avatar", ownerId: OWNER, key: OWN_KEY });
 
       assertFailure(result);
       expect(result.error.code).toBe("AWS_CLOUDFRONT_INVALIDATE_FAILED");
@@ -218,11 +223,26 @@ describe("ImageStoreAdapter", () => {
     it("skips the invalidation where there is no CDN", async () => {
       const { store, calls } = await storeWith({ cloudfrontDistributionId: "" });
 
-      const result = await store.delete({ kind: "avatar", ownerId: OWNER, url: OWN_URL });
+      const result = await store.delete({ kind: "avatar", ownerId: OWNER, key: OWN_KEY });
 
       assertSuccess(result);
       expect(result.value).toEqual({ deleted: true });
       expect(calls).toEqual(["delete"]);
+    });
+  });
+
+  describe("urlOf", () => {
+    it("joins the base address and the key with one slash", async () => {
+      const { store, calls } = await storeWith();
+
+      expect(store.urlOf(OWN_KEY)).toBe(`https://images.test.org/avatars/${OWNER}/${HASH}.webp`);
+      expect(calls).toEqual([]);
+    });
+
+    it("follows the base address when that changes", async () => {
+      const { store } = await storeWith({ baseUrl: "http://localhost:9005/bucket" });
+
+      expect(store.urlOf(OWN_KEY)).toBe(`http://localhost:9005/bucket/${OWN_KEY}`);
     });
   });
 
@@ -363,7 +383,7 @@ describe("ImageStoreAdapter", () => {
         await store.delete({
           kind: "avatar",
           ownerId,
-          url: `${BASE}/avatars/${ownerId}/${HASH}.webp`,
+          key: `avatars/${ownerId}/${HASH}.webp`,
         }),
         await store.deleteAll({ kind: "avatar", ownerId }),
       ];
@@ -381,7 +401,7 @@ describe("ImageStoreAdapter", () => {
 
     const answers: Result<unknown>[] = [
       await store.store({ kind: "avatar", ownerId: OWNER, bytes: await photo() }),
-      await store.delete({ kind: "avatar", ownerId: OWNER, url: OWN_URL }),
+      await store.delete({ kind: "avatar", ownerId: OWNER, key: OWN_KEY }),
       await store.deleteAll({ kind: "avatar", ownerId: OWNER }),
     ];
 

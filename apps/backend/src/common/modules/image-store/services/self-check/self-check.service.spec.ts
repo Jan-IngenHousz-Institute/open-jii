@@ -9,27 +9,30 @@ import { ImageStoreAdapter } from "../../image-store.adapter";
 import { ImageStoreSelfCheckService } from "./self-check.service";
 
 const HOST = "https://images.test.org";
-const PATH = `/avatars/self-check-0a1b2c3d/${"a".repeat(64)}.webp`;
-const ADDRESS = `${HOST}${PATH}`;
-const SECOND_PATH = PATH.replaceAll("a".repeat(64), "b".repeat(64));
+const KEY = `avatars/self-check-0a1b2c3d/${"a".repeat(64)}.webp`;
+const SECOND_KEY = KEY.replaceAll("a".repeat(64), "b".repeat(64));
+const PATH = `/${KEY}`;
+const SECOND_PATH = `/${SECOND_KEY}`;
 
 interface LogLine {
   msg: string;
   step?: string;
   error?: string;
+  url?: string;
 }
 
 async function setup({ selfCheckEnabled = true, bucketName = "test-images" } = {}) {
   const calls: string[] = [];
   let firstImage: Uint8Array | undefined;
   const adapter = {
-    // The same image gets the same address, as in the store itself.
+    // The same image gets the same key, as in the store itself.
     store: vi.fn<ImageStoreAdapter["store"]>(({ bytes }) => {
       calls.push("store");
       firstImage ??= bytes;
-      const path = Buffer.from(firstImage).equals(bytes) ? PATH : SECOND_PATH;
-      return Promise.resolve(success({ url: `${HOST}${path}` }));
+      const key = Buffer.from(firstImage).equals(bytes) ? KEY : SECOND_KEY;
+      return Promise.resolve(success({ key }));
     }),
+    urlOf: vi.fn<ImageStoreAdapter["urlOf"]>((key) => `${HOST}/${key}`),
     delete: vi.fn<ImageStoreAdapter["delete"]>(() => {
       calls.push("delete");
       return Promise.resolve(success({ deleted: true }));
@@ -159,11 +162,15 @@ describe("ImageStoreSelfCheckService", () => {
     ]);
     expect(failed).toEqual([]);
     expect(stepsPassed()).toEqual(["store", "load", "delete", "gone", "sweep"]);
+    expect(passed.flatMap((line) => line.url ?? [])).toEqual([
+      ...Array<string>(4).fill(`${HOST}${PATH}`),
+      `${HOST}${SECOND_PATH}`,
+    ]);
     expect(passed.at(-1)?.msg).toBe("Image store self-check passed");
     const [{ kind, ownerId }] = adapter.store.mock.calls[0];
     expect(kind).toBe("avatar");
     expect(adapter.store.mock.calls[1][0]).toMatchObject({ kind, ownerId });
-    expect(adapter.delete).toHaveBeenCalledWith({ kind, ownerId, url: ADDRESS });
+    expect(adapter.delete).toHaveBeenCalledWith({ kind, ownerId, key: KEY });
     expect(adapter.deleteAll).toHaveBeenCalledWith({ kind, ownerId });
   });
 
@@ -212,8 +219,11 @@ describe("ImageStoreSelfCheckService", () => {
 
     expect(calls).toEqual(["store", "get 403", "delete"]);
     const [{ kind, ownerId }] = adapter.store.mock.calls[0];
-    expect(adapter.delete).toHaveBeenCalledWith({ kind, ownerId, url: ADDRESS });
-    expect(passed.at(-1)?.msg).toBe("Image store self-check test image cleaned up");
+    expect(adapter.delete).toHaveBeenCalledWith({ kind, ownerId, key: KEY });
+    expect(passed.at(-1)).toMatchObject({
+      msg: "Image store self-check test image cleaned up",
+      url: `${HOST}${PATH}`,
+    });
     expect(warned).toEqual([]);
     expectFailureAt("load", expect.stringContaining("got 403"));
   });
@@ -326,7 +336,7 @@ describe("ImageStoreSelfCheckService", () => {
     answer(200);
     answer(403);
     adapter.store
-      .mockResolvedValueOnce(success({ url: ADDRESS }))
+      .mockResolvedValueOnce(success({ key: KEY }))
       .mockResolvedValueOnce(failure(AppError.internal("Image write failed: no")));
 
     await service.run();

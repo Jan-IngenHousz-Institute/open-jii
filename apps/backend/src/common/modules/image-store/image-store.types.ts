@@ -9,7 +9,7 @@ export interface StoreImageRequest {
 export interface DeleteImageRequest {
   kind: ImageKind;
   ownerId: string;
-  url: string;
+  key: string;
 }
 
 export interface DeleteAllImagesRequest {
