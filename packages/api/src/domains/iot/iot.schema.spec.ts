@@ -736,6 +736,8 @@ describe("Iot Schema", () => {
       createdBy: "22222222-2222-4222-8222-222222222222",
       organizationId: null,
       visibility: "private",
+      benchReferenceAt: null,
+      benchReferenceBy: null,
       createdAt: "2025-01-01T00:00:00.000Z",
       updatedAt: "2025-01-10T00:00:00.000Z",
     };
