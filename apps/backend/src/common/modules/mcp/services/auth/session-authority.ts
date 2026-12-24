@@ -16,12 +16,8 @@ export interface AssistantCaller {
   /** Taken from the verified web session, never from a request body. */
   session: { id: string; userId: string };
   mayUseAssistant(): Promise<boolean>;
-  /**
-   * Whether the researcher lets the assistant make changes. While a change is being reserved, `db`
-   * is that transaction, which holds row locks. Use no other connection or service here, and read the
-   * setting `for share` so turning it off cannot slip in between.
-   */
-  mayChange(db: DbOrTx): Promise<boolean>;
+  /** Whether a change may run without a yes to it. Read again for every change. */
+  changesWithoutAsking(): Promise<boolean>;
 }
 
 /** The researcher may no longer use the assistant at all, so more than this one call has to end. */
@@ -45,26 +41,20 @@ export class SessionAuthority implements OperationAuthority {
     };
   }
 
-  // Each check may wait, and something may be revoked meanwhile, so the order matters here and in
-  // `allowsChanges`. The flag comes first because it is the slowest. The session comes last because
-  // both a sign-out and an account closure delete it.
+  // Each check may wait, and something may be revoked meanwhile, so the order matters. The flag comes
+  // first because it is the slowest. The session comes last because both a sign-out and an account
+  // closure delete it.
   async resolve() {
     const principal = await this.openAccount();
-    await this.requireSession();
+    if (!(await this.hasLiveSession(this.db)))
+      throw new AssistantAccessEnded("Your session has ended. Sign in again.", 401);
     return principal;
   }
 
-  /** The checks of `resolve`, with the setting read after the slow ones so a switch-off counts. */
-  async allowsChanges() {
-    await this.openAccount();
-    const allowed = await this.changesAllowed(this.db);
-    await this.requireSession();
-    return allowed;
-  }
-
-  async permit(principal: OperationPrincipal, signal: AbortSignal) {
-    // Reads outside the basic set are offered only to complete a change.
-    if (!(await this.allowsChanges())) throw new ForbiddenException();
+  async permit(principal: OperationPrincipal, signal: AbortSignal, mutation: boolean) {
+    await this.resolve();
+    // The server's switch for agent writes covers the assistant as it does connected apps.
+    if (mutation && !agentWritesEnabled) throw new ForbiddenException();
     signal.throwIfAborted();
     const grant: WriteGrant = {
       userId: principal.id,
@@ -89,16 +79,6 @@ export class SessionAuthority implements OperationAuthority {
     }
   }
 
-  private async requireSession() {
-    if (!(await this.hasLiveSession(this.db)))
-      throw new AssistantAccessEnded("Your session has ended. Sign in again.", 401);
-  }
-
-  /** The server's switch for agent writes covers the assistant as it does connected apps. */
-  private async changesAllowed(db: DbOrTx) {
-    return agentWritesEnabled && (await this.caller.mayChange(db));
-  }
-
   // Account closure locks the user before deleting sessions, so take the locks in that order.
   // `mayUseAssistant` may call other services, so it is asked before and after this, never here.
   private async holdForWrite(tx: Transaction) {
@@ -106,8 +86,7 @@ export class SessionAuthority implements OperationAuthority {
     return (
       (await lockUserAccount(tx, userId)) &&
       (await isLivingUser(tx, userId)) &&
-      (await this.hasLiveSession(tx, true)) &&
-      (await this.changesAllowed(tx))
+      (await this.hasLiveSession(tx, true))
     );
   }
 

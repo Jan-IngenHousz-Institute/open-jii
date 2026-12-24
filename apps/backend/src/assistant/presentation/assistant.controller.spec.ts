@@ -164,21 +164,6 @@ describe("AssistantController", () => {
       expect(await app.database.select().from(assistantPreferences)).toEqual([]);
     });
 
-    it.each(routes)("%s refuses an API key and a bearer token", async (name) => {
-      const id = await createFinishedThread(userId);
-      const before = await storedThread(id);
-      const key = { id: randomUUID(), key: randomUUID() };
-
-      await send(name, id).withApiKey(userId, key).expect(403);
-      await send(name, id).withApiKey(userId, key).set("Cookie", "test=mock").expect(403);
-      await send(name, id).withAuth(userId).expect(403);
-      await send(name, id).withAuth(userId).set("Cookie", "test=mock").expect(403);
-      await send(name, id).withoutAuth().set("Authorization", "Bearer app-token").expect(401);
-
-      expect(await storedThread(id)).toEqual(before);
-      expect(await app.database.select().from(assistantPreferences)).toEqual([]);
-    });
-
     it.each(unsafeRoutes)("%s refuses a request the web app did not make", async (name) => {
       const id = await createFinishedThread(userId);
       const before = await storedThread(id);

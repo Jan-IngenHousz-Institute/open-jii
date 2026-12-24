@@ -640,7 +640,7 @@ describe("answers from openJII data and the library", () => {
       expect(JSON.stringify(system)).not.toContain(order);
       expect(JSON.stringify(call.results[0])).toContain(order);
       expect(call.results.slice(1)).toEqual([
-        { error: "Forbidden" },
+        { error: "This change needs the researcher's approval. Nothing was sent." },
         { error: "Invalid input. Check the published schema." },
       ]);
       expect(await first.database.select().from(agentWrites)).toEqual([]);

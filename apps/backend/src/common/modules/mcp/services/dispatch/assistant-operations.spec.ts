@@ -2,6 +2,7 @@ import { HttpException } from "@nestjs/common";
 import { connectMcpClient } from "@nestjs/mcp/testing";
 import { randomUUID } from "node:crypto";
 
+import { contract } from "@repo/api/contract";
 import { agentWritesEnabled } from "@repo/auth/mcp";
 import {
   agentCreateRequests,
@@ -18,19 +19,17 @@ import type { Transaction } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { ReadAgentExperimentDataUseCase } from "../../../../../experiments/application/use-cases/experiment-data/read-agent-experiment-data";
-import { reviewedDelegatedOperations } from "../../../../../test/mcp/delegated-inventory";
 import { useMcpHarness } from "../../../../../test/mcp/mcp-harness";
 import { DeleteUserUseCase } from "../../../../../users/application/use-cases/delete-user/delete-user";
 import { AgentWriteRepository } from "../../../../../users/core/repositories/agent-write.repository";
 import { ASSISTANT_CLIENT } from "../../../../config/agent-requests";
 import { assertSuccess, success } from "../../../../utils/fp-utils";
-import { McpIdentity } from "../auth/mcp-tokens";
 import type { AssistantCaller } from "../auth/session-authority";
 import { MCP_CALL_MESSAGE } from "../calls/call-log";
-import { publishedOperations } from "../catalogue/published-api";
+import { contractOperations } from "../catalogue/contract-operations";
+import { OperationCatalogue } from "../catalogue/operation-catalogue";
 import { MCP_AGENT_WRITES } from "./agent-write.port";
 import type { AgentWritePort } from "./agent-write.port";
-import { ASK_WHEN, CHANGE_GROUPS, READS_FOR_CHANGES } from "./assistant-changes";
 import { ApprovalRequired, AssistantOperations } from "./assistant-operations";
 import type { AssistantCall, AssistantToolName } from "./assistant-operations";
 import { digest } from "./digest";
@@ -42,25 +41,17 @@ afterEach(() => app.afterEach());
 
 const CREATE = "workbooks.createWorkbook";
 const draft = { name: "Light curve", visibility: "private" };
-const emptySheet = {
-  name: "Plots",
-  columns: [{ id: "plot", name: "plot", type: "string" }],
-  rows: [],
-  identifierColumnId: "plot",
-  experimentQuestionId: "question",
-};
-
 async function researcher() {
   const userId = await app.createTestUser({});
   const [session] = await app.database
     .insert(sessions)
     .values({ userId, token: randomUUID(), expiresAt: new Date(Date.now() + 60_000) })
     .returning();
-  const allowed = { use: true, change: true };
+  const allowed = { use: true, withoutAsking: true };
   const caller: AssistantCaller = {
     session: { id: session.id, userId },
     mayUseAssistant: () => Promise.resolve(allowed.use),
-    mayChange: () => Promise.resolve(allowed.change),
+    changesWithoutAsking: () => Promise.resolve(allowed.withoutAsking),
   };
   const assistant = app.module.get(AssistantOperations);
   return {
@@ -153,7 +144,7 @@ const revocations = [...accessEnds, withdrawn];
 describe("reads", () => {
   it("gives every tool as a connected app has it, with the same results and refusals", async () => {
     const person = await researcher();
-    person.allowed.change = false;
+    person.allowed.withoutAsking = false;
     const { experiment } = await app.createExperiment({
       name: "Shade trial",
       userId: person.userId,
@@ -191,7 +182,7 @@ describe("reads", () => {
         ["fetch", { id: experiment.id, type: "experiment" }],
         ["list_experiments", { scope: "related" }],
         ["read_experiment_rows", { id: experiment.id, tableName: "raw_data", pageSize: 2 }],
-        ["find_operation", { query: "protocol" }],
+        ["find_operation", { query: "protocols.getProtocol" }],
         ["call_operation", { name: "protocols.getProtocol", input: { id: protocol.id } }],
       ];
       for (const [name, args] of reads) {
@@ -274,8 +265,6 @@ describe("reads", () => {
     expect((await refusal(person.call(read))).getStatus()).toBe(status);
     expect((await refusal(person.find("workbooks"))).getStatus()).toBe(status);
     expect((await refusal(person.call({ name: CREATE, input: draft }))).getStatus()).toBe(status);
-    const never = { name: "workbooks.deleteWorkbook", input: { id } };
-    expect((await refusal(person.call(never))).getStatus()).toBe(status);
     expect(dispatch).not.toHaveBeenCalled();
     expect(await person.writes()).toEqual([]);
   });
@@ -368,7 +357,7 @@ it.skipIf(agentWritesEnabled)(
 );
 
 describe.runIf(agentWritesEnabled)("changes", () => {
-  it("records an ordinary change under the assistant's own name", async () => {
+  it("records a change under the assistant's own name", async () => {
     const person = await researcher();
     const { result } = await person.call({ name: CREATE, input: draft });
     expect(result).toMatchObject(draft);
@@ -397,13 +386,7 @@ describe.runIf(agentWritesEnabled)("changes", () => {
     expect((await person.workbooks()).map(({ name }) => name)).toEqual(["First edit"]);
   });
 
-  const switchedOff: Revocation = [
-    "changes are turned off",
-    403,
-    ({ allowed }) => Promise.resolve((allowed.change = false)),
-  ];
-
-  it.each([...revocations, switchedOff])(
+  it.each(revocations)(
     "does not send a reserved change once %s",
     async (_label, status, revoke) => {
       const person = await researcher();
@@ -424,7 +407,7 @@ describe.runIf(agentWritesEnabled)("changes", () => {
     },
   );
 
-  it.each([...accessEnds, switchedOff])(
+  it.each(accessEnds)(
     "does not send a reserved change when, during the last check, %s",
     async (_label, status, revoke) => {
       const person = await researcher();
@@ -442,7 +425,7 @@ describe.runIf(agentWritesEnabled)("changes", () => {
     },
   );
 
-  it.each([...accessEnds, switchedOff])(
+  it.each(accessEnds)(
     "does not reserve a waiting change once %s",
     async (_label, _status, revoke) => {
       const person = await researcher();
@@ -512,75 +495,6 @@ describe.runIf(agentWritesEnabled)("changes", () => {
     expect(await person.workbooks()).toEqual([]);
   });
 
-  it("does not send a reserved change when changes are turned off during the last account lookup", async () => {
-    const person = await researcher();
-    const store = app.module.get<AgentWritePort>(MCP_AGENT_WRITES);
-    const identity = app.module.get(McpIdentity);
-    vi.spyOn(store, "begin").mockImplementationOnce(async (...args) => {
-      const reserved = await store.begin(...args);
-      vi.spyOn(identity, "resolve").mockImplementationOnce((context) => {
-        person.allowed.change = false;
-        return identity.resolve(context);
-      });
-      return reserved;
-    });
-    const dispatch = vi.spyOn(app.module.get(InternalOperationDispatch), "execute");
-    const denied = await refusal(person.call({ name: CREATE, input: draft }));
-    expect(person.allowed.change).toBe(false);
-    expect(denied.getStatus()).toBe(403);
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(await person.workbooks()).toEqual([]);
-    expect(await person.writes()).toMatchObject([{ outcome: "failed" }]);
-  });
-
-  it("lists no changes when they are turned off during the assistant check", async () => {
-    const person = await researcher();
-    const check = holdCheck(person, 1);
-    const listed = person.find(CREATE);
-    await check.asked;
-    person.allowed.change = false;
-    check.answer();
-    expect((await listed).map(({ name }) => name)).not.toContain(CREATE);
-  });
-
-  it("lists nothing when the session ends while the change setting is read", async () => {
-    const person = await researcher();
-    person.caller.mayChange = async () => {
-      await person.endSession();
-      return true;
-    };
-    expect((await refusal(person.find(CREATE))).getStatus()).toBe(401);
-  });
-
-  it("checks the change setting inside the reservation's transaction", async () => {
-    const person = await researcher();
-    // Stands in for the setting's own table: a row the check can lock.
-    person.caller.mayChange = async (db) => {
-      const rows = await db
-        .select({ bio: profiles.bio })
-        .from(profiles)
-        .where(eq(profiles.userId, person.userId))
-        .for("share");
-      return rows[0]?.bio !== "off";
-    };
-    const begin = vi.spyOn(app.module.get<AgentWritePort>(MCP_AGENT_WRITES), "begin");
-    const idempotencyKey = randomUUID();
-    const key = JSON.stringify([person.userId, ASSISTANT_CLIENT.id, CREATE, idempotencyKey]);
-    let denied: Promise<HttpException> | undefined;
-    await app.database.transaction(async (off) => {
-      await app.database.transaction(async (hold) => {
-        await hold.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
-        denied = refusal(person.call({ name: CREATE, input: draft, idempotencyKey }));
-        await vi.waitFor(() => expect(begin).toHaveBeenCalledOnce());
-        await off.update(profiles).set({ bio: "off" }).where(eq(profiles.userId, person.userId));
-      });
-      // The reservation now has its key and waits for this uncommitted row.
-      expect(await settlesSoon(denied)).toBe(false);
-    });
-    expect((await denied)?.message).toContain("access_lost");
-    expect(await person.writes()).toEqual([]);
-  });
-
   it("makes one change from ten simultaneous calls with one key", async () => {
     const person = await researcher();
     const request = { name: CREATE, input: draft, idempotencyKey: randomUUID() };
@@ -596,8 +510,9 @@ describe.runIf(agentWritesEnabled)("changes", () => {
     expect(await person.writes()).toHaveLength(1);
   });
 
-  it("sends a change that needs a yes only with approval of that exact change", async () => {
+  it("sends a change in ask mode only with approval of that exact change", async () => {
     const person = await researcher();
+    person.allowed.withoutAsking = false;
     const { id } = await app.createWorkbook({ name: "Mine", createdBy: person.userId });
     const { id: otherId } = await app.createWorkbook({ name: "Other", createdBy: person.userId });
     const name = "workbooks.publishWorkbookVersion";
@@ -646,78 +561,43 @@ describe.runIf(agentWritesEnabled)("changes", () => {
     ]);
   });
 
-  it.each([
-    [
-      "shows a private workbook's cells to everyone who can see the experiment",
-      "experiments.setWorkbookVersion",
-      { id: randomUUID(), versionId: randomUUID() },
-    ],
-    [
-      "opens an archived experiment's join codes again",
-      "experiments.updateExperiment",
-      { id: randomUUID(), status: "active" },
-    ],
-    [
-      "deletes every location left out of the list",
-      "experiments.updateExperimentLocations",
-      { id: randomUUID(), locations: [] },
-    ],
-    [
-      "deletes everything left out of the metadata sheet",
-      "experiments.updateExperimentMetadata",
-      { id: randomUUID(), metadataId: randomUUID(), metadata: emptySheet },
-    ],
-    [
-      "deletes the text left out of a flag",
-      "experiments.updateAnnotation",
-      {
-        id: randomUUID(),
-        annotationId: randomUUID(),
-        content: { type: "flag", flagType: "outlier" },
-      },
-    ],
-    ["runs code on paid compute", "macros.executeMacro", { id: randomUUID(), data: { value: 1 } }],
-  ])("asks before a change that %s (%s)", async (_reason, name, input) => {
-    const person = await researcher();
-    const dispatch = vi.spyOn(app.module.get(InternalOperationDispatch), "execute");
-    expect(await refusal(person.call({ name, input }))).toBeInstanceOf(ApprovalRequired);
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(await person.writes()).toEqual([]);
-  });
-
-  it.each([
-    { name: "Public by default" },
-    { ...draft, visibility: "public" },
-    { ...draft, organizationId: randomUUID() },
-  ])("asks before creating something others can see (%o)", async (input) => {
-    const person = await researcher();
-    expect(await refusal(person.call({ name: CREATE, input }))).toBeInstanceOf(ApprovalRequired);
-    expect(await person.writes()).toEqual([]);
-    expect(await person.workbooks()).toEqual([]);
-  });
-
   it("checks the input before asking for a yes", async () => {
     const person = await researcher();
+    person.allowed.withoutAsking = false;
     const denied = await refusal(person.call({ name: "workbooks.setVisibility", input: {} }));
     expect(denied).not.toBeInstanceOf(ApprovalRequired);
     expect(denied.message).toContain("Invalid input");
   });
 
-  it("neither lists nor runs changes, or the reads that serve them, while they are off", async () => {
+  it("asks again as soon as the researcher switches back to ask mode", async () => {
     const person = await researcher();
     const { id } = await app.createWorkbook({ name: "Mine", createdBy: person.userId });
-    const grants = { name: "sharing.listGrants", input: { resourceType: "workbook", id } };
-    const names = async (query: string) => (await person.find(query)).map(({ name }) => name);
-    expect(await names(CREATE)).toEqual([CREATE]);
-    expect(await names(grants.name)).toEqual([grants.name]);
-    expect((await person.call(grants)).result).toBeInstanceOf(Array);
+    const share = (visibility: string) =>
+      person.call({ name: "workbooks.setVisibility", input: { id, visibility } });
+    await person.call({ name: "workbooks.publishWorkbookVersion", input: { id } });
+    person.allowed.withoutAsking = false;
+    expect(await refusal(share("public"))).toBeInstanceOf(ApprovalRequired);
+    expect(await person.writes()).toHaveLength(1);
+  });
 
-    person.allowed.change = false;
-    expect(await names(CREATE)).not.toContain(CREATE);
-    expect(await names(grants.name)).not.toContain(grants.name);
-    expect((await refusal(person.call(grants))).getStatus()).toBe(403);
-    expect((await refusal(person.call({ name: CREATE, input: draft }))).getStatus()).toBe(403);
-    expect(await names("workbooks.getWorkbook")).toEqual(["workbooks.getWorkbook"]);
+  it("sends no change at all in ask mode without a yes", async () => {
+    const person = await researcher();
+    person.allowed.withoutAsking = false;
+    const dispatch = vi.spyOn(app.module.get(InternalOperationDispatch), "execute");
+    const changes = app.module.get(OperationCatalogue).api.filter(({ mutation }) => mutation);
+    expect(changes.length).toBeGreaterThan(0);
+    const encoded = { method: "POST", path: "/", body: undefined } as const;
+    for (const change of changes) {
+      // Any input counts as valid, so each change gets as far as the question.
+      vi.spyOn(change, "encode").mockResolvedValueOnce({
+        ...encoded,
+        noContent: false,
+        errors: new Map(),
+      });
+      const asked = await refusal(person.call({ name: change.name, input: {} }));
+      expect(asked, change.name).toBeInstanceOf(ApprovalRequired);
+    }
+    expect(dispatch).not.toHaveBeenCalled();
     expect(await person.writes()).toEqual([]);
   });
 
@@ -766,104 +646,25 @@ describe.runIf(agentWritesEnabled)("changes", () => {
   });
 });
 
-describe("the change table", () => {
-  const operations = publishedOperations();
-  const mutations = operations.filter(({ mutation }) => mutation);
-
-  it("places every published change in a group and names no other", () => {
-    expect(Object.keys(CHANGE_GROUPS).sort()).toEqual(mutations.map(({ name }) => name).sort());
-    expect(reviewedDelegatedOperations).toEqual(
-      expect.arrayContaining([...Object.keys(CHANGE_GROUPS), ...READS_FOR_CHANGES]),
-    );
-  });
-
-  it("asks about every ordinary input that decides who can see or join an item", () => {
-    const audience = [
-      "visibility",
-      "organizationId",
-      "members",
-      "embargoUntil",
-      "anonymizeContributors",
-      // Archiving closes an experiment's join codes, and making it active opens them again.
-      "status",
-    ];
-    const expected = mutations.flatMap(({ name, method, inputSchema }) => {
-      const fields = Object.keys(inputSchema.properties ?? {}).filter(
-        // Something new has no join codes yet.
-        (field) => field !== "status" || method !== "POST",
-      );
-      const found = audience.filter((field) => fields.includes(field));
-      return CHANGE_GROUPS[name] === "ordinary" && found.length > 0 ? [[name, found]] : [];
-    });
-    const covered = Object.entries(ASK_WHEN).map(([name, { notPrivate, fields }]) => [
-      name,
-      audience.filter((field) => (field === "visibility" ? notPrivate : fields.includes(field))),
-    ]);
-    expect(Object.fromEntries(covered)).toEqual(Object.fromEntries(expected));
-  });
-
-  it("runs straight away only the reviewed updates that replace a list or document", () => {
-    const replaced = mutations
-      .filter(
-        ({ name, method }) => CHANGE_GROUPS[name] === "ordinary" && /^(PUT|PATCH)$/.test(method),
-      )
-      .map(({ name, inputSchema }) => {
-        const fields = Object.entries(inputSchema.properties ?? {})
-          .filter(([, schema]) => /"type":"(array|object)"|"\$ref"/.test(JSON.stringify(schema)))
-          .map(([field]) => field);
-        return [name, fields] as const;
-      })
-      .filter(([, fields]) => fields.length > 0);
-    // What one of these fields leaves out is deleted, so anything new here needs a decision.
-    expect(Object.fromEntries(replaced)).toEqual({
-      "experiments.updateFlow": ["nodes", "edges"],
-      "experiments.updateExperimentDashboard": ["layout", "widgets"],
-      "experiments.updateExperimentVisualization": ["config", "dataConfig"],
-      "protocols.updateProtocol": ["code"],
-      "workbooks.updateWorkbook": ["cells", "metadata"],
-    });
-  });
-
-  it("names only published reads that the basic set leaves out", () => {
-    for (const name of READS_FOR_CHANGES) {
-      const operation = operations.find((item) => item.name === name);
-      expect(operation?.mutation, name).toBe(false);
-      expect(operation?.entry.procedure["~orpc"].meta, name).not.toHaveProperty("basicRead");
-    }
-  });
-
-  it.runIf(agentWritesEnabled)(
-    "finds each offered change with its group, and never finds or runs the rest",
-    async () => {
-      const person = await researcher();
-      const dispatch = vi.spyOn(app.module.get(InternalOperationDispatch), "execute");
-      for (const { name, inputSchema, outputSchema } of mutations) {
-        const group = CHANGE_GROUPS[name];
-        const found = await person.find(name);
-        if (group === "never") {
-          expect(found.map((item) => item.name)).not.toContain(name);
-          const denied = await refusal(person.call({ name, input: {} }));
-          expect([denied.getStatus(), denied.message], name).toEqual([403, "Forbidden"]);
-        } else {
-          expect(found).toEqual([
-            expect.objectContaining({ name, change: group, inputSchema, outputSchema }),
-          ]);
-        }
+it.runIf(agentWritesEnabled)(
+  "offers exactly what a connected app with full approval has",
+  async () => {
+    const person = await researcher();
+    const catalogue = app.module.get(OperationCatalogue);
+    const basic = new Set(catalogue.reads.map(({ name }) => name));
+    for (const { name } of contractOperations(contract)) {
+      const found = await person.find(name);
+      if (catalogue.published(name)) {
+        // The answer's sources are read from basic reads, so those keep their basic form.
+        const grant = basic.has(name) ? undefined : { write: true };
+        expect(found, name).toEqual(catalogue.find(name, grant));
+      } else {
+        expect(found.map((item) => item.name)).not.toContain(name);
+        expect((await refusal(person.call({ name, input: {} }))).getStatus(), name).toBe(404);
       }
-      expect(dispatch).not.toHaveBeenCalled();
-      expect(await person.writes()).toEqual([]);
-    },
-  );
-
-  it.each(["iot.issueIotCredentials", "agentWrites.listAgentWrites", "users.getUserProfile"])(
-    "does not reach %s, which is unpublished or not offered",
-    async (name) => {
-      const person = await researcher();
-      expect((await person.find(name)).map((item) => item.name)).not.toContain(name);
-      expect((await refusal(person.call({ name, input: {} }))).getStatus()).toBe(404);
-    },
-  );
-});
+    }
+  },
+);
 
 describe("logging", () => {
   const lines = () => suite.written.map((line) => JSON.parse(line) as Record<string, unknown>);
@@ -876,6 +677,7 @@ describe("logging", () => {
       suite.written.length = 0;
       const secret = "unpublished-cultivar-name";
       await person.call({ name: CREATE, input: { ...draft, name: secret } });
+      person.allowed.withoutAsking = false;
       await refusal(person.call({ name: CREATE, input: { name: secret } }));
       await person.find(secret);
 
