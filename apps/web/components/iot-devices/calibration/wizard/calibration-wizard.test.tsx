@@ -2857,6 +2857,29 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(screen.queryByText("iot.calibration.done.notRecordedHint")).toBeNull();
     });
 
+    it("says nothing was written when a write that sent nothing is on record", async () => {
+      const console = attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      const applied = createDeviceCalibration({ deviceId: DEVICE_ID });
+      server.mount(contract.iot.approveCalibrationRun, { status: 201, body: applied });
+      server.mount(contract.iot.reportDeviceCalibrationWrite, { body: applied });
+      renderWizard();
+      await captureThreePoints();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+      refuseCommands(console).push("get_cal_par");
+      await writeToDevice();
+      await screen.findByRole("button", { name: "iot.calibration.write.again" });
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.done.close" }));
+
+      expect(await screen.findByText("iot.calibration.done.notWrittenHint")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.done.unconfirmedHint")).toBeNull();
+    });
+
     it("does not offer refused readings again", async () => {
       attachMiniPar([420, 150, 8.33]);
       const createSpy = server.mount(contract.iot.createCalibrationRun, {
@@ -6855,6 +6878,25 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
         expect(
           screen.getByText("iot.calibration.sitting.step.registered.done"),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText("iot.calibration.sitting.step.registered.failed"),
+        ).toBeInTheDocument();
+      });
+
+      it("keeps the row of a unit refused its registration when a known one is swapped in", async () => {
+        attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
+        server.mount(contract.iot.registerIotDevice, { status: 409, body: REFUSED });
+        const plug = renderSwappableSitting();
+        await openConnect();
+        await screen.findByText("iot.calibration.sitting.registerFailed");
+
+        plug("a4cf12aa93b0");
+        await pressNext();
+        await answerThreePoints();
+
+        expect(
+          await screen.findByText("iot.calibration.sitting.step.recorded.done"),
         ).toBeInTheDocument();
         expect(
           screen.getByText("iot.calibration.sitting.step.registered.failed"),
