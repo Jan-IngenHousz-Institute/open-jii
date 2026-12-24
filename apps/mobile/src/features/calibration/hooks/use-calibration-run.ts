@@ -41,6 +41,11 @@ import type { CaptureOutcome } from "./use-calibration-capture";
 
 const log = createLogger("calibration");
 
+// The server fits the run inside this request. It stops the function that computes the fit at 45 s
+// (`timeout` of `calibration_sandbox` in infrastructure/env); the other 15 s are for the rest of
+// the call, and the load balancer drops any request at 60 s.
+const CREATE_RUN_TIMEOUT_MS = 60_000;
+
 export interface CalibrationRunTarget {
   /** The phone's connection to the sensor. */
   device: Device;
@@ -132,7 +137,10 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     queryClient.invalidateQueries({ queryKey: orpc.iot.key() }).catch(() => undefined);
 
   const createRun = useMutation(
-    orpc.iot.createCalibrationRun.mutationOptions({ networkMode: "always" }),
+    orpc.iot.createCalibrationRun.mutationOptions({
+      networkMode: "always",
+      context: { timeoutMs: CREATE_RUN_TIMEOUT_MS },
+    }),
   );
   const approveRun = useMutation(
     orpc.iot.approveCalibrationRun.mutationOptions({ networkMode: "always" }),

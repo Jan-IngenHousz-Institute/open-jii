@@ -33,6 +33,7 @@ import type { CalibrationRunTarget } from "./use-calibration-run";
 
 const mocks = vi.hoisted(() => ({
   createRun: vi.fn<(body: Record<string, unknown>) => Promise<unknown>>(),
+  requestLimits: new Map<string, unknown>(),
   approveRun: vi.fn<(body: { runId: string }) => Promise<unknown>>(),
   rejectRun: vi.fn<(body: { runId: string }) => Promise<unknown>>(),
   reportWrite: vi.fn<(body: Record<string, unknown>) => Promise<unknown>>(),
@@ -43,9 +44,12 @@ const mocks = vi.hoisted(() => ({
   connected: vi.fn<() => Promise<{ id: string }[]>>(),
 }));
 
-function mutation(call: (body: never) => Promise<unknown>) {
+function mutation(name: string, call: (body: never) => Promise<unknown>) {
   return {
-    mutationOptions: (options: Record<string, unknown>) => ({ mutationFn: call, ...options }),
+    mutationOptions: ({ context, ...options }: Record<string, unknown>) => {
+      mocks.requestLimits.set(name, context);
+      return { mutationFn: call, ...options };
+    },
   };
 }
 
@@ -53,10 +57,10 @@ vi.mock("~/shared/api/orpc", () => ({
   orpc: {
     iot: {
       key: () => ["iot"],
-      createCalibrationRun: mutation((body) => mocks.createRun(body)),
-      approveCalibrationRun: mutation((body) => mocks.approveRun(body)),
-      rejectCalibrationRun: mutation((body) => mocks.rejectRun(body)),
-      reportDeviceCalibrationWrite: mutation((body) => mocks.reportWrite(body)),
+      createCalibrationRun: mutation("create", (body) => mocks.createRun(body)),
+      approveCalibrationRun: mutation("approve", (body) => mocks.approveRun(body)),
+      rejectCalibrationRun: mutation("reject", (body) => mocks.rejectRun(body)),
+      reportDeviceCalibrationWrite: mutation("report", (body) => mocks.reportWrite(body)),
     },
   },
 }));
@@ -278,6 +282,17 @@ describe("useCalibrationRun", () => {
       preInfo: { fw: "1.4.0" },
     });
     expect(sessionNow()).toMatchObject({ phase: "reviewing", run: RUN });
+  });
+
+  it("waits for the fit as long as the server may take, and for no other request", () => {
+    renderRun();
+
+    expect(Object.fromEntries(mocks.requestLimits)).toEqual({
+      create: { timeoutMs: 60_000 },
+      approve: undefined,
+      reject: undefined,
+      report: undefined,
+    });
   });
 
   it("ends a stopped capture as cancelled and records nothing", async () => {
