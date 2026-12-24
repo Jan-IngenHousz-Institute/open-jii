@@ -4,7 +4,7 @@
  */
 import type { Logger } from "../../utils/logger/logger.ts";
 import { defaultLogger } from "../../utils/logger/logger.ts";
-import type { ITransportAdapter } from "../interface.ts";
+import type { IReopenableTransportAdapter, SerialPortSettings } from "../interface.ts";
 
 // Web Serial API type declarations
 declare global {
@@ -80,7 +80,7 @@ export class SerialPortInUseError extends Error {
  * Supported: Chrome, Edge, Opera (desktop only)
  * NOT supported: Mobile browsers, Firefox, Safari
  */
-export class WebSerialAdapter implements ITransportAdapter {
+export class WebSerialAdapter implements IReopenableTransportAdapter {
   private port: SerialPort | null = null;
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   private writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
@@ -97,16 +97,23 @@ export class WebSerialAdapter implements ITransportAdapter {
     this.setupDisconnectListener();
   }
 
+  private readonly handlePortGone = (event: Event): void => {
+    if (event.target === this.port) {
+      this.connected = false;
+      this.statusCallback?.(false);
+    }
+  };
+
   private setupDisconnectListener(): void {
     if (!this.port || !navigator.serial) return;
 
     // Monitor port for disconnect events
-    navigator.serial.addEventListener("disconnect", (event) => {
-      if (event.target === this.port) {
-        this.connected = false;
-        this.statusCallback?.(false);
-      }
-    });
+    navigator.serial.addEventListener("disconnect", this.handlePortGone);
+  }
+
+  // The listener sits on the browser's serial object, which outlives every adapter on a port.
+  private removeDisconnectListener(): void {
+    navigator.serial?.removeEventListener("disconnect", this.handlePortGone);
   }
 
   private async startReading(): Promise<void> {
@@ -172,6 +179,7 @@ export class WebSerialAdapter implements ITransportAdapter {
 
   async disconnect(): Promise<void> {
     this.reading = false;
+    this.removeDisconnectListener();
 
     // Grab local references — the startReading() finally block may null these out
     const reader = this.reader;
@@ -207,6 +215,20 @@ export class WebSerialAdapter implements ITransportAdapter {
 
     this.connected = false;
     this.statusCallback?.(false);
+  }
+
+  /** The same port at other settings: the browser cannot change a baud rate on an open port. */
+  async reopen(settings: SerialPortSettings): Promise<WebSerialAdapter> {
+    const port = this.port;
+    if (!port) {
+      throw new Error("Serial port was never opened");
+    }
+
+    if (this.connected) {
+      await this.disconnect();
+    }
+    this.removeDisconnectListener();
+    return WebSerialAdapter.connect(port, settings, this.log);
   }
 
   /**

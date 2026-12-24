@@ -2,8 +2,10 @@
  * Scripted serial ports for the auxiliary instruments of a calibration bench, written against
  * the real instrument classes so a test drives the identity probe rather than a stub of it.
  */
-import type { ITransportAdapter } from "@repo/iot";
+import type { IReopenableTransportAdapter, SerialPortSettings } from "@repo/iot";
 import {
+  DECLARED_LINE_ENDINGS,
+  GENERIC_SERIAL_DEFAULTS,
   KIPRIM_COMMANDS,
   KiprimDcSource,
   MICROPYTHON_COMMANDS,
@@ -14,9 +16,12 @@ import {
 } from "@repo/iot";
 
 export interface FakePort {
-  transport: ITransportAdapter;
-  /** Every payload written to the port, in order. */
+  /** The port as it was last opened. */
+  transport: IReopenableTransportAdapter;
+  /** Every payload written to the port, in order, across every time it was opened. */
   sent: string[];
+  /** Each time the port was opened: its settings and what was written while it stayed open. */
+  openings: { settings: SerialPortSettings; sent: string[] }[];
   /** How many times the port was handed back, which a closed port alone does not show. */
   disconnects: number;
   /** Payloads written after the port was handed back, which the real adapter refuses. */
@@ -37,59 +42,90 @@ const SYNTAX_ERROR = `Traceback (most recent call last):\r\n  File "<stdin>", li
 
 const NO_VALUE_LEFT = "NameError: name 'getPAR' isn't defined";
 
-/** The concrete adapters keep one data callback and replace it, so a fake holding several would flatter them. */
-function scriptedPort(answer: (payload: string) => string | undefined): FakePort {
+/**
+ * The concrete adapters keep one data callback and replace it, so a fake holding several would
+ * flatter them. A reopen closes the port and hands back a new adapter on the same port, as the
+ * web serial adapter does.
+ */
+function scriptedPort(
+  answer: (payload: string, settings: SerialPortSettings) => string | undefined,
+): FakePort {
   const sent: string[] = [];
   const refused: string[] = [];
-  let receive: ((data: string) => void) | undefined;
-  let notifyStatus: ((connected: boolean, error?: Error) => void) | undefined;
-  let connected = true;
-  // Distinct from `connected`: a port that reports itself gone still has a working writer;
-  // only handing the port back releases it, as the real adapter does.
-  let closed = false;
+  const openings: FakePort["openings"] = [];
   let disconnects = 0;
+  let current: { transport: IReopenableTransportAdapter; emitStatus(connected: boolean): void };
 
-  const transport: ITransportAdapter = {
-    isConnected: () => connected,
-    send: (data) => {
-      if (closed) {
-        refused.push(data);
-        return Promise.reject(new Error("Writer not initialized"));
-      }
-      sent.push(data);
-      const reply = answer(data);
-      if (reply !== undefined) {
-        receive?.(reply);
-      }
-      return Promise.resolve();
-    },
-    onDataReceived: (callback) => {
-      receive = callback;
-    },
-    onStatusChanged: (callback) => {
-      notifyStatus = callback;
-    },
-    disconnect: () => {
-      connected = false;
-      closed = true;
-      disconnects += 1;
-      // The real adapter reports its own close through the callback a pulled cable uses.
-      notifyStatus?.(false);
-      return Promise.resolve();
-    },
-  };
+  function open(settings: SerialPortSettings): IReopenableTransportAdapter {
+    const opening: FakePort["openings"][number] = { settings, sent: [] };
+    openings.push(opening);
+    let receive: ((data: string) => void) | undefined;
+    let notifyStatus: ((connected: boolean, error?: Error) => void) | undefined;
+    let connected = true;
+    // Distinct from `connected`: a port that reports itself gone still has a working writer;
+    // only handing the port back releases it, as the real adapter does.
+    let closed = false;
+
+    const transport: IReopenableTransportAdapter = {
+      isConnected: () => connected,
+      send: (data) => {
+        if (closed) {
+          refused.push(data);
+          return Promise.reject(new Error("Writer not initialized"));
+        }
+        sent.push(data);
+        opening.sent.push(data);
+        const reply = answer(data, settings);
+        if (reply !== undefined) {
+          receive?.(reply);
+        }
+        return Promise.resolve();
+      },
+      onDataReceived: (callback) => {
+        receive = callback;
+      },
+      onStatusChanged: (callback) => {
+        notifyStatus = callback;
+      },
+      disconnect: () => {
+        connected = false;
+        closed = true;
+        disconnects += 1;
+        // The real adapter reports its own close through the callback a pulled cable uses.
+        notifyStatus?.(false);
+        return Promise.resolve();
+      },
+      reopen: async (next) => {
+        if (!closed) {
+          await transport.disconnect();
+        }
+        return open(next);
+      },
+    };
+
+    current = {
+      transport,
+      emitStatus: (isConnected) => {
+        connected = isConnected;
+        notifyStatus?.(isConnected);
+      },
+    };
+    return transport;
+  }
+
+  open(GENERIC_SERIAL_DEFAULTS);
 
   return {
-    transport,
+    get transport() {
+      return current.transport;
+    },
     sent,
+    openings,
     refused,
     get disconnects() {
       return disconnects;
     },
-    emitStatus: (isConnected) => {
-      connected = isConnected;
-      notifyStatus?.(isConnected);
-    },
+    emitStatus: (isConnected) => current.emitStatus(isConnected),
   };
 }
 
@@ -168,5 +204,37 @@ export function miniParReferencePort(
     }
 
     return answers.length > 0 ? answers.join("") : undefined;
+  });
+}
+
+/** What a lab declares for {@link declaredPort}: the identity exchange and the port settings. */
+interface DeclaredPortIdentity {
+  identityCommand: string;
+  identityText: string;
+  baudRate: number;
+  lineEnding: keyof typeof DECLARED_LINE_ENDINGS;
+}
+
+/**
+ * An instrument the bench does not know, which names itself only at its own baud rate, to a whole
+ * identity line framed by its own line ending. At any other rate it answers an error line, so the
+ * built-in probes give up on it at once. Their bytes still reach its input, garbled on a real
+ * instrument, so the raw-REPL byte the last probe sends without a line ending leaves a partial line.
+ */
+export function declaredPort(identity: DeclaredPortIdentity): FakePort {
+  const ending = DECLARED_LINE_ENDINGS[identity.lineEnding];
+  let pending = "";
+
+  return scriptedPort((payload, settings) => {
+    pending += payload;
+    const lines = pending.split(ending);
+    pending = lines.pop() ?? "";
+
+    if (settings.baudRate !== identity.baudRate) {
+      return "ERR\r\n";
+    }
+
+    const isAskedToIdentify = lines.includes(identity.identityCommand);
+    return isAskedToIdentify ? `${identity.identityText},SN0001,1.0\r\n` : undefined;
   });
 }

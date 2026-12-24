@@ -1,18 +1,25 @@
 "use client";
 
 import type { UnitIdentity } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
-import type { RigRole, useCalibrationRig } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
+import type {
+  IdentityQuestion,
+  RigRole,
+  useCalibrationRig,
+} from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
 import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
 import type { IotDeviceConnection } from "@/hooks/iot/useIotConnections/useIotConnections";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 import { Loader2 } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 
+import type { BenchInstrumentDeclaration } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 
+import { CalibrationDeclareDialog } from "./calibration-declare-dialog";
+import { CalibrationDeclaredOwner } from "./calibration-declared-owner";
 import { CalibrationPortRow } from "./calibration-port-row";
 import type { PortState } from "./calibration-port-row";
 
@@ -41,6 +48,8 @@ const ROLE_STATE: Record<RigRole["status"]["kind"], PortState> = {
   mismatch: "failed",
   nameMismatch: "idle",
   unrecognised: "failed",
+  declarationUnanswered: "failed",
+  namedUnanswered: "failed",
   failed: "failed",
 };
 
@@ -59,6 +68,7 @@ export function CalibrationConnectStep({
   const { t } = useTranslation("iot");
   const support = useIotBrowserSupport(family);
   const benchHeadingId = useId();
+  const [declaringRole, setDeclaringRole] = useState<RigRole>();
 
   const isConnected = connection !== undefined;
   const wrongFamilyMessage =
@@ -72,6 +82,11 @@ export function CalibrationConnectStep({
     (role) => role.required && role.status.kind !== "connected",
   );
   const missingRoleNames = missingRoles.map((role) => role.role).join(", ");
+  // A declaration saved from this port that did not answer is edited, never declared twice.
+  const savedDeclaration =
+    declaringRole?.status.kind === "declarationUnanswered"
+      ? declaringRole.status.declaration
+      : undefined;
   const hasMissingRoles = missingRoles.length > 0;
   const unsupportedReason =
     support.serialReason === "browser"
@@ -82,13 +97,18 @@ export function CalibrationConnectStep({
 
   // Opening a port is the step's work, repeated once per instrument; the wizard's own
   // Continue is the only filled button on the page.
-  function renderPortButton(label: string, isOpening: boolean, onClick: () => void) {
+  function renderPortButton(
+    label: string,
+    isOpening: boolean,
+    onClick: () => void,
+    isWaiting = false,
+  ) {
     return (
       <Button
         type="button"
         variant="outline"
         size="sm"
-        disabled={isPortActionBlocked}
+        disabled={isPortActionBlocked || isWaiting}
         onClick={onClick}
       >
         {isOpening && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
@@ -230,12 +250,73 @@ export function CalibrationConnectStep({
     );
   }
 
+  function renderDeclareButton(role: RigRole) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={isPortActionBlocked}
+        onClick={() => setDeclaringRole(role)}
+      >
+        {t("iot.calibration.connect.roleDeclare")}
+      </Button>
+    );
+  }
+
+  function renderRetryButton(role: RigRole) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={isPortActionBlocked}
+        onClick={() => void rig.retryRole(role.role)}
+      >
+        {t("iot.calibration.connect.roleRetry")}
+      </Button>
+    );
+  }
+
+  // Only the revision the calibration names can stand in this role, so declaring another
+  // instrument here could never satisfy it.
+  function renderNamedUnanswered(role: RigRole, replies: string[]) {
+    const named = role.named;
+    const expectation =
+      named?.name === undefined
+        ? t("iot.calibration.connect.roleNamedUnreadable", { revision: named?.revision })
+        : t("iot.calibration.connect.roleNamedUnanswered", {
+            name: named.name,
+            revision: named.revision,
+          });
+
+    return (
+      <Alert variant="destructive">
+        <AlertDescription className="space-y-2">
+          <span className="block">{expectation}</span>
+          {replies.length > 0 ? (
+            replies.map(renderReply)
+          ) : (
+            <span className="block">{t("iot.calibration.connect.roleDeclarationSilent")}</span>
+          )}
+          {renderRetryButton(role)}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
   // The bench never writes a name onto a bench instrument, so the operator is the one who
   // says that a unit answering to another name is the one meant for this role.
   function renderRoleOutcome(role: RigRole) {
     const status = role.status;
     switch (status.kind) {
       case "idle":
+        return role.named?.isLoading ? (
+          <p className="text-muted-foreground flex items-center gap-2 text-xs">
+            <Loader2 className="size-3 animate-spin" aria-hidden />
+            {t("iot.calibration.connect.roleNamedLoading", { revision: role.named.revision })}
+          </p>
+        ) : null;
       case "connecting":
         return null;
       case "connected":
@@ -271,20 +352,44 @@ export function CalibrationConnectStep({
         return (
           <Alert variant="destructive">
             <AlertDescription>
-              {t("iot.calibration.connect.roleMismatch", { model: status.model })}
+              {t("iot.calibration.connect.roleMismatch", {
+                model: status.declaration?.name ?? status.model,
+              })}
               <span className="mt-1 block font-mono text-xs">{status.reply}</span>
             </AlertDescription>
           </Alert>
         );
+      // What the port answered is what an instrument is declared from, so the two sit together.
       case "unrecognised":
         return (
           <Alert variant="destructive">
-            <AlertDescription>
-              {t("iot.calibration.connect.roleUnrecognised")}
+            <AlertDescription className="space-y-2">
+              <span className="block">{t("iot.calibration.connect.roleUnrecognised")}</span>
               {status.replies.map(renderReply)}
+              {renderDeclareButton(role)}
             </AlertDescription>
           </Alert>
         );
+      case "declarationUnanswered":
+        return (
+          <Alert variant="destructive">
+            <AlertDescription className="space-y-2">
+              <span className="block">
+                {t("iot.calibration.connect.roleDeclarationUnanswered", {
+                  name: status.declaration.latestRevision.name,
+                })}
+              </span>
+              {status.replies.length > 0 ? (
+                status.replies.map(renderReply)
+              ) : (
+                <span className="block">{t("iot.calibration.connect.roleDeclarationSilent")}</span>
+              )}
+              {renderDeclareButton(role)}
+            </AlertDescription>
+          </Alert>
+        );
+      case "namedUnanswered":
+        return renderNamedUnanswered(role, status.replies);
       case "failed":
         return (
           <Alert variant="destructive">
@@ -303,10 +408,28 @@ export function CalibrationConnectStep({
     const status = role.status;
     // A unit held for the operator's decision still has its port open.
     const holdsPort = status.kind === "connected" || status.kind === "nameMismatch";
+    // Nothing on a port can be checked against a revision that has not been read yet.
+    const isReadingNamed = role.named?.isLoading ?? false;
+    // A declared instrument goes by the name its lab gave it, beside the lab that owns it.
     const detail =
-      status.kind === "connected"
-        ? renderDetail(t("iot.calibration.connect.roleConnected"), status.model)
-        : renderDetail(t("iot.calibration.connect.roleHandshake"), role.handshake);
+      status.kind === "connected" ? (
+        <>
+          {renderDetail(
+            t("iot.calibration.connect.roleConnected"),
+            status.declaration?.name ?? status.model,
+          )}
+          {status.declaration !== undefined && (
+            <span className="block">
+              <CalibrationDeclaredOwner
+                organizationId={status.declaration.organizationId}
+                organizationName={status.declaration.organizationName}
+              />
+            </span>
+          )}
+        </>
+      ) : (
+        renderDetail(t("iot.calibration.connect.roleHandshake"), role.handshake)
+      );
 
     return (
       <li key={role.role}>
@@ -324,6 +447,7 @@ export function CalibrationConnectStep({
                     : t("iot.calibration.connect.roleAction"),
                   status.kind === "connecting",
                   () => void rig.connectRole(role.role),
+                  isReadingNamed,
                 )
           }
         >
@@ -357,10 +481,35 @@ export function CalibrationConnectStep({
     );
   }
 
+  function closeDeclare() {
+    setDeclaringRole(undefined);
+  }
+
+  function askRole(role: string, question: IdentityQuestion) {
+    return rig.askRole(role, question);
+  }
+
+  function connectDeclared(role: string, declaration: BenchInstrumentDeclaration) {
+    void rig.connectDeclaration(role, declaration);
+  }
+
   return (
     <div className="space-y-6">
       {renderDevice()}
       {renderBench()}
+      <CalibrationDeclareDialog
+        // Mounted afresh for a saved declaration, so the form opens filled with it.
+        key={
+          savedDeclaration
+            ? `${savedDeclaration.id}:${savedDeclaration.latestRevision.revision}`
+            : "new"
+        }
+        role={declaringRole}
+        saved={savedDeclaration}
+        onOpenChange={closeDeclare}
+        ask={askRole}
+        onDeclared={connectDeclared}
+      />
     </div>
   );
 }

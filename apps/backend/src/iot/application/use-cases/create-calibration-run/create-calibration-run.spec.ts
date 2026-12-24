@@ -429,6 +429,24 @@ describe("CreateCalibrationRunUseCase", () => {
     expect(result.value.instruments).toEqual(instruments);
   });
 
+  it("records the declared instrument revision a role connected", async () => {
+    const instruments = [
+      {
+        role: "lamp",
+        connected: true,
+        model: "declared:6f1f6c2e-0d5c-4f3e-9a51-3f3a2b1c0d9e",
+        identityLine: "RIGOL TECHNOLOGIES,DP832,DP8B123",
+        acceptedByOperator: false,
+        declaration: { id: "6f1f6c2e-0d5c-4f3e-9a51-3f3a2b1c0d9e", revision: 2 },
+      },
+    ];
+
+    const result = await run({ instruments });
+
+    assertSuccess(result);
+    expect(result.value.instruments).toEqual(instruments);
+  });
+
   it("records no bench instruments for a run that sent none", async () => {
     const result = await run();
 

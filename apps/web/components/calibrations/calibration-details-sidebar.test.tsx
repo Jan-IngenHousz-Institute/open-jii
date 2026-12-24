@@ -1,4 +1,5 @@
 import {
+  createBenchInstrumentDeclaration,
   createCalibrationDefinitionDetail,
   createCalibrationDefinitionVersion,
   createCalibrationDefinitionVersionSummary,
@@ -187,6 +188,37 @@ describe("CalibrationDetailsSidebar", () => {
           "iot.calibration.versions.ranges:iot.calibration.versions.rangeOf:2:errors.firmwareRange.from,iot.calibration.versions.rangeOf:1:errors.firmwareRange.between",
         ),
       ).toBeInTheDocument();
+    });
+
+    it("names the declared instrument an earlier version's rig was released with", async () => {
+      const lamp = createBenchInstrumentDeclaration();
+      const version = createCalibrationDefinitionVersion({
+        version: 1,
+        captureProcedure: {
+          instruments: [
+            { role: "dut" },
+            { role: "lamp", handshake: "RIGOL", declaration: { id: lamp.id, revision: 1 } },
+          ],
+          steps: [{ kind: "set", instrument: "lamp", set: "current_a", value: 0 }],
+        },
+      });
+      server.mount(contract.iot.getCalibrationDefinitionVersion, { body: version });
+      const named = server.mount(contract.iot.getCalibrationRigDeclaration, {
+        body: { ...lamp.latestRevision, organizationId: lamp.organizationId },
+      });
+      renderSidebar(createCalibrationDefinitionDetail({ isDraft: false, version: 2 }));
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.runs.definition:1" }),
+      );
+
+      const dialog = await screen.findByRole("dialog");
+      expect(await within(dialog).findByText("Rigol lamp supply")).toBeInTheDocument();
+      expect(named.calls[0].params).toEqual({
+        definitionId: version.definitionId,
+        declarationId: lamp.id,
+        revision: "1",
+      });
     });
 
     it("opens an earlier version read-only, and leaves the one the page shows as text", async () => {

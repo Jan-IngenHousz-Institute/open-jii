@@ -82,6 +82,29 @@ function createMockPort(
   };
 }
 
+/** A port of the adapter's own type over real streams, which a reopen replaces as a browser's does. */
+function streamPort() {
+  const open = vi.fn<SerialPort["open"]>(() => {
+    port.readable = new ReadableStream<Uint8Array>();
+    port.writable = new WritableStream<Uint8Array>();
+    return Promise.resolve();
+  });
+  const close = vi.fn<SerialPort["close"]>(() => {
+    port.readable = null;
+    port.writable = null;
+    return Promise.resolve();
+  });
+  const port: SerialPort = {
+    readable: null,
+    writable: null,
+    open,
+    close,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  };
+  return { port, open, close };
+}
+
 function asMockSerial(): { requestPort: ReturnType<typeof vi.fn> } {
   return navigator.serial as unknown as { requestPort: ReturnType<typeof vi.fn> };
 }
@@ -381,6 +404,67 @@ describe("WebSerialAdapter", () => {
       await expect(WebSerialAdapter.connect(port as unknown as SerialPort)).rejects.toMatchObject({
         code: "PORT_IN_USE",
       });
+    });
+  });
+
+  describe("reopen", () => {
+    it("closes the port and opens the same one at other settings", async () => {
+      const { port, open, close } = streamPort();
+      const adapter = await WebSerialAdapter.connect(port);
+
+      const reopened = await adapter.reopen({
+        baudRate: 9600,
+        dataBits: 8,
+        stopBits: 1,
+        parity: "none",
+      });
+
+      expect(close).toHaveBeenCalledOnce();
+      expect(open).toHaveBeenLastCalledWith({
+        baudRate: 9600,
+        dataBits: 8,
+        stopBits: 1,
+        parity: "none",
+      });
+      expect(adapter.isConnected()).toBe(false);
+      expect(reopened.isConnected()).toBe(true);
+    });
+
+    it("leaves the browser's serial with one disconnect listener however often the port reopens", async () => {
+      const listeners = new Set<EventListener>();
+      Object.defineProperty(globalThis, "navigator", {
+        value: {
+          serial: {
+            addEventListener: (_type: string, listener: EventListener) => listeners.add(listener),
+            removeEventListener: (_type: string, listener: EventListener) =>
+              listeners.delete(listener),
+          },
+        },
+        writable: true,
+        configurable: true,
+      });
+      const { port } = streamPort();
+
+      const adapter = await WebSerialAdapter.connect(port);
+      const reopened = await adapter.reopen({ baudRate: 9600 });
+      const last = await reopened.reopen({ baudRate: 57600 });
+
+      expect(listeners.size).toBe(1);
+
+      await last.disconnect();
+
+      expect(listeners.size).toBe(0);
+    });
+
+    it("opens a port that was already closed without closing it again", async () => {
+      const { port, open, close } = streamPort();
+      const adapter = await WebSerialAdapter.connect(port);
+      await adapter.disconnect();
+
+      await adapter.reopen({ baudRate: 57600 });
+
+      expect(close).toHaveBeenCalledOnce();
+      expect(open).toHaveBeenLastCalledWith({ baudRate: 57600 });
     });
   });
 

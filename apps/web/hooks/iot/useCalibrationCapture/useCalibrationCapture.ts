@@ -2,7 +2,9 @@
 
 import { useCalibrationOperator } from "@/hooks/iot/useCalibrationOperator/useCalibrationOperator";
 import { useCalibrationRig } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
+import { useCalibrationRigDeclarations } from "@/hooks/iot/useCalibrationRigDeclarations/useCalibrationRigDeclarations";
 import { useIotConnections } from "@/hooks/iot/useIotConnections/useIotConnections";
+import { useMyBenchInstrumentDeclarations } from "@/hooks/iot/useMyBenchInstrumentDeclarations/useMyBenchInstrumentDeclarations";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type {
@@ -93,6 +95,8 @@ export function useCalibrationCapture(
   family: CalibrationFamily,
   /** The device this session is for, or null at a bench that identifies units as they come. */
   serialNumber: string | null,
+  /** The calibration the procedure belongs to, through which its rig's declared revisions are read. */
+  definitionId: string | null,
 ) {
   const [events, setEvents] = useState<ProcedureProgress[]>([]);
   const [failure, setFailure] = useState<PhaseFailure | null>(null);
@@ -127,7 +131,17 @@ export function useCalibrationCapture(
     return () => stopRef.current();
   }, []);
 
-  const rig = useCalibrationRig(procedure, connection?.driver, { shutdownOnUnmount: false });
+  const declarations = useMyBenchInstrumentDeclarations();
+  const rigDeclarations = useCalibrationRigDeclarations(
+    definitionId,
+    procedure?.instruments.flatMap(({ declaration }) => (declaration ? [declaration] : [])) ?? [],
+  );
+  const rig = useCalibrationRig(procedure, connection?.driver, {
+    shutdownOnUnmount: false,
+    declarations: declarations.data,
+    rigDeclarations: rigDeclarations.declarations,
+    isReadingRigDeclarations: rigDeclarations.isLoading,
+  });
 
   const unit =
     connection === undefined

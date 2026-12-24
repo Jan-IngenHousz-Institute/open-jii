@@ -7,6 +7,19 @@ import { excludedFromBasicReads } from "../../../shared/disclosure.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../../visibility/visibility.schema.ts";
 import { zIotDevicePathParam } from "../iot.schema.ts";
 import {
+  zBenchInstrumentDeclaration,
+  zBenchInstrumentDeclarationDetail,
+  zBenchInstrumentDeclarationList,
+  zBenchInstrumentDeclarationPathParam,
+  zBenchInstrumentDeclarationRevision,
+  zBenchInstrumentDeclarationRevisionPathParam,
+  zCalibrationRigDeclaration,
+  zCalibrationRigDeclarationPathParam,
+  zCreateBenchInstrumentDeclarationBody,
+  zListBenchInstrumentDeclarationsQuery,
+  zUpdateBenchInstrumentDeclarationInput,
+} from "./iot-bench-instrument-declaration.schema.ts";
+import {
   zCalibrationDefinition,
   zCalibrationDefinitionDetail,
   zCalibrationDefinitionList,
@@ -50,6 +63,17 @@ export const iotCalibrationContract = {
     )
     .input(zCalibrationDefinitionPathParam)
     .output(zCalibrationDefinitionDetail),
+  // Only the revision a role names, and nothing else of the declaring organization's instruments.
+  getCalibrationRigDeclaration: oc
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/calibration-definitions/{definitionId}/rig-declarations/{declarationId}/revisions/{revision}",
+        successStatus: 200,
+      }),
+    )
+    .input(zCalibrationRigDeclarationPathParam)
+    .output(zCalibrationRigDeclaration),
   createCalibrationDefinition: oc
     .meta(openapi({ method: "POST", path: "/api/v1/calibration-definitions", successStatus: 201 }))
     .input(zCreateCalibrationDefinitionBody)
@@ -239,4 +263,62 @@ export const iotCalibrationContract = {
     )
     .input(zReportDeviceCalibrationWriteBody)
     .output(zDeviceCalibration),
+
+  // Private to the owning organization. An update stores the next revision; revisions never change.
+  listBenchInstrumentDeclarations: oc
+    .meta(
+      openapi({ method: "GET", path: "/api/v1/bench-instrument-declarations", successStatus: 200 }),
+    )
+    .input(zListBenchInstrumentDeclarationsQuery)
+    .output(zBenchInstrumentDeclarationList),
+  // Every organization the caller belongs to, in one read: a bench resolves a role from all of them.
+  listMyBenchInstrumentDeclarations: oc
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/users/me/bench-instrument-declarations",
+        successStatus: 200,
+      }),
+    )
+    .output(zBenchInstrumentDeclarationList),
+  getBenchInstrumentDeclaration: oc
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/bench-instrument-declarations/{declarationId}",
+        successStatus: 200,
+      }),
+    )
+    .input(zBenchInstrumentDeclarationPathParam)
+    .output(zBenchInstrumentDeclarationDetail),
+  getBenchInstrumentDeclarationRevision: oc
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/bench-instrument-declarations/{declarationId}/revisions/{revision}",
+        successStatus: 200,
+      }),
+    )
+    .input(zBenchInstrumentDeclarationRevisionPathParam)
+    .output(zBenchInstrumentDeclarationRevision),
+  createBenchInstrumentDeclaration: oc
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/bench-instrument-declarations",
+        successStatus: 201,
+      }),
+    )
+    .input(zCreateBenchInstrumentDeclarationBody)
+    .output(zBenchInstrumentDeclaration),
+  updateBenchInstrumentDeclaration: oc
+    .meta(
+      openapi({
+        method: "PUT",
+        path: "/api/v1/bench-instrument-declarations/{declarationId}",
+        successStatus: 200,
+      }),
+    )
+    .input(zUpdateBenchInstrumentDeclarationInput)
+    .output(zBenchInstrumentDeclaration),
 };

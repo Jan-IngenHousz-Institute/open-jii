@@ -299,7 +299,7 @@ export function CalibrationWizard({
   const version = isWriteOnly ? recorded.data : (fitting.data ?? latest.data);
   const procedure = runsDraft ? draft.data?.captureProcedure : version?.captureProcedure;
   const outputSchema = runsDraft ? draft.data?.outputSchema : version?.outputSchema;
-  const capture = useCalibrationCapture(procedure, family, serialNumber ?? null);
+  const capture = useCalibrationCapture(procedure, family, serialNumber ?? null, definitionId);
   // A write-only session creates no run, so there is no state before it to record.
   const storedConfiguration = useAmbitStoredConfiguration(capture.connection?.driver, !isWriteOnly);
 

@@ -2,7 +2,14 @@ import { StatusCodes } from "http-status-codes";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
-import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import type {
+  BenchInstrumentDeclaration,
+  CalibrationRigDeclaration,
+} from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
+import type {
+  CaptureProcedure,
+  RigDeclarationRef,
+} from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type {
   CalibrationDefinition,
   CalibrationDefinitionDetail,
@@ -41,6 +48,19 @@ const DEFINITION_BODY = {
   captureProcedure: PROCEDURE,
   script: "submit({})",
   outputSchema: { blocks: { par: { spec: { type: "number" } } } },
+};
+
+const LAMP_SUPPLY = {
+  name: "Rigol lamp supply",
+  identityCommand: "*IDN?",
+  identityText: "RIGOL",
+  baudRate: 9600,
+  lineEnding: "crlf",
+  setpoints: [
+    { name: "current_a", unit: "A", command: "CURR {value}", min: 0, max: 6.6, decimals: 3 },
+  ],
+  readings: [],
+  safeCommand: "OUTP OFF",
 };
 
 describe("IotCalibrationController", () => {
@@ -752,6 +772,179 @@ describe("IotCalibrationController", () => {
     });
   });
 
+  describe("a rig role that names a declared instrument", () => {
+    let organizationId: string;
+    let otherLabMember: string;
+
+    beforeEach(async () => {
+      organizationId = await testApp.createOrganization("Photosynthesis Lab");
+      await testApp.addOrganizationMember(organizationId, userId, "owner");
+      otherLabMember = await testApp.createTestUser({ name: "Other Lab Operator" });
+      await testApp.addOrganizationMember(await testApp.createOrganization(), otherLabMember);
+    });
+
+    async function declare(name = LAMP_SUPPLY.name): Promise<string> {
+      const response: SuperTestResponse<BenchInstrumentDeclaration> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createBenchInstrumentDeclaration))
+        .withAuth(userId)
+        .send({ ...LAMP_SUPPLY, name, organizationId })
+        .expect(StatusCodes.CREATED);
+      return response.body.id;
+    }
+
+    function naming(declaration: RigDeclarationRef): CaptureProcedure {
+      return {
+        ...PROCEDURE,
+        instruments: [{ role: "dut" }, { role: "lamp", handshake: "RIGOL", declaration }],
+      };
+    }
+
+    const rigDeclarationPath = (definitionId: string, declarationId: string, revision: number) =>
+      testApp.resolveOrpcPath(contract.iot.getCalibrationRigDeclaration, {
+        definitionId,
+        declarationId,
+        revision: String(revision),
+      });
+
+    async function reviseLampSupply(declarationId: string) {
+      await testApp
+        .put(
+          testApp.resolveOrpcPath(contract.iot.updateBenchInstrumentDeclaration, { declarationId }),
+        )
+        .withAuth(userId)
+        .send({ ...LAMP_SUPPLY, safeCommand: "CURR 0" })
+        .expect(StatusCodes.OK);
+    }
+
+    it("reads the revision the rig names to another organization's bench that may read the calibration (200)", async () => {
+      const declarationId = await declare();
+      const created = await createDefinition({
+        ...DEFINITION_BODY,
+        organizationId,
+        captureProcedure: naming({ id: declarationId, revision: 1 }),
+      });
+
+      const response: SuperTestResponse<CalibrationRigDeclaration> = await testApp
+        .get(rigDeclarationPath(created.body.id, declarationId, 1))
+        .withAuth(otherLabMember)
+        .expect(StatusCodes.OK);
+
+      expect(response.body).toMatchObject({
+        ...LAMP_SUPPLY,
+        declarationId,
+        revision: 1,
+        organizationId,
+        organizationName: "Photosynthesis Lab",
+      });
+    });
+
+    it("refuses that bench a revision the rig does not name, and every other declaration of the organization (404)", async () => {
+      const declarationId = await declare();
+      const unnamedId = await declare("Keysight lamp supply");
+      await reviseLampSupply(declarationId);
+      const created = await createDefinition({
+        ...DEFINITION_BODY,
+        organizationId,
+        captureProcedure: naming({ id: declarationId, revision: 1 }),
+      });
+
+      await testApp
+        .get(rigDeclarationPath(created.body.id, declarationId, 2))
+        .withAuth(otherLabMember)
+        .expect(StatusCodes.NOT_FOUND);
+      await testApp
+        .get(rigDeclarationPath(created.body.id, unnamedId, 1))
+        .withAuth(otherLabMember)
+        .expect(StatusCodes.NOT_FOUND);
+      await testApp
+        .get(
+          testApp.resolveOrpcPath(contract.iot.getBenchInstrumentDeclarationRevision, {
+            declarationId,
+            revision: "1",
+          }),
+        )
+        .withAuth(otherLabMember)
+        .expect(StatusCodes.NOT_FOUND);
+    });
+
+    it("refuses the revision to someone who may not read the calibration (403)", async () => {
+      const declarationId = await declare();
+      const created = await createDefinition({
+        ...DEFINITION_BODY,
+        organizationId,
+        captureProcedure: naming({ id: declarationId, revision: 1 }),
+      });
+      await testApp.database
+        .update(calibrationDefinitions)
+        .set({ visibility: "private" })
+        .where(eq(calibrationDefinitions.id, created.body.id));
+
+      await testApp
+        .get(rigDeclarationPath(created.body.id, declarationId, 1))
+        .withAuth(otherLabMember)
+        .expect(StatusCodes.FORBIDDEN);
+    });
+
+    it("keeps the role on the revision it named when the declaration changes (200)", async () => {
+      const declarationId = await declare();
+      const created = await createDefinition({
+        ...DEFINITION_BODY,
+        organizationId,
+        captureProcedure: naming({ id: declarationId, revision: 1 }),
+      });
+
+      await reviseLampSupply(declarationId);
+
+      const definition: SuperTestResponse<CalibrationDefinition> = await testApp
+        .get(
+          testApp.resolveOrpcPath(contract.iot.getCalibrationDefinition, {
+            definitionId: created.body.id,
+          }),
+        )
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(definition.body.captureProcedure.instruments[1]).toMatchObject({
+        declaration: { id: declarationId, revision: 1 },
+      });
+
+      const revision: SuperTestResponse<CalibrationRigDeclaration> = await testApp
+        .get(rigDeclarationPath(created.body.id, declarationId, 1))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(revision.body.safeCommand).toBe(LAMP_SUPPLY.safeCommand);
+    });
+
+    it("refuses to store a rig naming another organization's declaration (400)", async () => {
+      const declarationId = await declare();
+
+      const refused = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationDefinition))
+        .withAuth(otherLabMember)
+        .send({ ...DEFINITION_BODY, captureProcedure: naming({ id: declarationId, revision: 1 }) })
+        .expect(StatusCodes.BAD_REQUEST);
+      expect(refused.text).toContain(
+        "A rig role names a declared instrument you cannot choose in this calibration's organization: lamp",
+      );
+
+      const own = await createDefinition({ ...DEFINITION_BODY, organizationId });
+      const outsideDeclaration: SuperTestResponse<BenchInstrumentDeclaration> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createBenchInstrumentDeclaration))
+        .withAuth(userId)
+        .send(LAMP_SUPPLY)
+        .expect(StatusCodes.CREATED);
+
+      await testApp
+        .patch(
+          testApp.resolveOrpcPath(contract.iot.updateCalibrationDefinition, {
+            definitionId: own.body.id,
+          }),
+        )
+        .withAuth(userId)
+        .send({ captureProcedure: naming({ id: outsideDeclaration.body.id, revision: 1 }) })
+        .expect(StatusCodes.BAD_REQUEST);
+    });
+  });
+
   // Hidden until PostHog targets someone: the gate sits in front of every handler, so even
   // the owner of a definition gets nothing from it.
   describe("while calibration is flagged off", () => {
@@ -869,6 +1062,19 @@ describe("IotCalibrationController", () => {
             testApp
               .delete(
                 testApp.resolveOrpcPath(contract.iot.deleteCalibrationDefinition, { definitionId }),
+              )
+              .withAuth(userId),
+        },
+        {
+          name: "getCalibrationRigDeclaration",
+          call: () =>
+            testApp
+              .get(
+                testApp.resolveOrpcPath(contract.iot.getCalibrationRigDeclaration, {
+                  definitionId,
+                  declarationId: "6f1f6c2e-0d5c-4f3e-9a51-3f3a2b1c0d9e",
+                  revision: "1",
+                }),
               )
               .withAuth(userId),
         },

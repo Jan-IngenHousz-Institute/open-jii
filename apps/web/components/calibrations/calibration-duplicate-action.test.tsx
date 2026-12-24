@@ -6,16 +6,32 @@ import {
   createCalibrationDefinition,
   createCalibrationDefinitionDetail,
   createCalibrationDefinitionSummary,
+  createMyOrganization,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { MyOrganization } from "@repo/api/domains/organization/organization.schema";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationDuplicateAction } from "./calibration-duplicate-action";
+
+const memberships = vi.hoisted(() => {
+  const state: { current: MyOrganization[] | undefined } = { current: [] };
+  return state;
+});
+
+// Whose organizations these are is the memberships hook's own business.
+vi.mock("@/hooks/organization/useMyOrganizations/useMyOrganizations", () => ({
+  useMyOrganizations: () => ({
+    data: memberships.current,
+    isPending: memberships.current === undefined,
+  }),
+}));
 
 /** Stands in for the definition page holding an edit it has not saved. */
 function UnsavedEdit() {
@@ -158,6 +174,78 @@ describe("CalibrationDuplicateAction", () => {
     );
 
     expect(screen.getByRole("button", { name: /duplicate/i })).toBeDisabled();
+  });
+
+  describe("a rig that names declared instruments", () => {
+    const LAB_ID = "5b1d7c2e-3f4a-4b6c-8d9e-0f1a2b3c4d5e";
+    const DECLARATION = { id: "6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201", revision: 3 };
+    const declaredDefinition = createCalibrationDefinitionDetail({
+      name: "Lamp bench",
+      organizationId: LAB_ID,
+      captureProcedure: {
+        instruments: [
+          { role: "dut" },
+          { role: "lamp", handshake: "DP832", declaration: DECLARATION },
+        ],
+        steps: [{ kind: "set", instrument: "lamp", set: "current_a", value: 0 }],
+      },
+    });
+
+    function memberOf(organizations: MyOrganization[]) {
+      memberships.current = organizations;
+      server.mount(contract.iot.listCalibrationDefinitions, { body: [] });
+      return server.mount(contract.iot.createCalibrationDefinition, {
+        body: createCalibrationDefinition(),
+      });
+    }
+
+    afterEach(() => {
+      memberships.current = [];
+    });
+
+    it("copies into the calibration's organization for a member, keeping the declared revisions", async () => {
+      const spy = memberOf([createMyOrganization({ id: LAB_ID, name: "Photosynthesis Lab" })]);
+
+      render(<CalibrationDuplicateAction definition={declaredDefinition} />);
+      await userEvent.click(screen.getByRole("button", { name: /duplicate/i }));
+
+      await waitFor(() => {
+        expect(spy.body).toMatchObject({
+          organizationId: LAB_ID,
+          captureProcedure: declaredDefinition.captureProcedure,
+        });
+      });
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+    it("drops the declarations for someone outside the organization, keeps each handshake, and says so", async () => {
+      const spy = memberOf([createMyOrganization({ isPersonal: true })]);
+
+      render(<CalibrationDuplicateAction definition={declaredDefinition} />);
+      await userEvent.click(screen.getByRole("button", { name: /duplicate/i }));
+
+      await waitFor(() => {
+        expect(spy.called).toBe(true);
+      });
+      expect(spy.body).not.toHaveProperty("organizationId");
+      expect(spy.body).toMatchObject({
+        captureProcedure: { instruments: [{ role: "dut" }, { role: "lamp", handshake: "DP832" }] },
+      });
+      expect(spy.body).not.toHaveProperty("captureProcedure.instruments.1.declaration");
+      await waitFor(() => {
+        expect(toast).toHaveBeenCalledWith({
+          description: "iot.calibration.detail.duplicateWithoutDeclarations",
+        });
+      });
+    });
+
+    it("waits for the caller's memberships before it can copy", () => {
+      memberships.current = undefined;
+
+      render(<CalibrationDuplicateAction definition={declaredDefinition} />);
+
+      expect(screen.getByRole("button", { name: /duplicate/i })).toBeDisabled();
+    });
   });
 
   // The save still landing changes what is saved, so the copy would miss what comes of it.

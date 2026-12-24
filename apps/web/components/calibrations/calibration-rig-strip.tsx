@@ -3,6 +3,10 @@
 import { useLocale } from "@/hooks/useLocale";
 import { Plus } from "lucide-react";
 
+import type {
+  BenchInstrumentDeclaration,
+  BenchInstrumentDeclarationRevision,
+} from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import {
   DUT_ROLE,
@@ -17,6 +21,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
 
@@ -33,7 +39,7 @@ import {
   replaceInstrument,
   uniqueRole,
 } from "./procedure-edits";
-import { setpointTargets } from "./rig-sources";
+import { namedRevision, readSources, setpointTargets } from "./rig-sources";
 
 /** What each bench instrument is for, as its driver describes itself, keyed by model. */
 const INSTRUMENT_PURPOSE: Partial<Record<string, string>> = {
@@ -49,6 +55,10 @@ const OFFERED_CHANNELS = 3;
 interface CalibrationRigStripProps {
   procedure: CaptureProcedure;
   family: CalibrationFamily;
+  /** The declarations of the calibration's organization an author may choose, each at its latest revision. */
+  offered: readonly BenchInstrumentDeclaration[];
+  /** Every declared revision loaded, the ones the rig names included. */
+  declared: readonly BenchInstrumentDeclarationRevision[];
   canEdit: boolean;
   onChange: (procedure: CaptureProcedure) => void;
 }
@@ -57,6 +67,8 @@ interface CalibrationRigStripProps {
 export function CalibrationRigStrip({
   procedure,
   family,
+  offered,
+  declared,
   canEdit,
   onChange,
 }: CalibrationRigStripProps) {
@@ -68,10 +80,49 @@ export function CalibrationRigStrip({
   const takenRoles = procedure.instruments.map((instrument) => instrument.role);
   const usage = instrumentRoleUsage(procedure);
   const hasRoomForMore = procedure.instruments.length < MAX_RIG_INSTRUMENTS;
-  const targets = setpointTargets(procedure, family);
+  const targets = setpointTargets(procedure, family, declared);
+  const sources = readSources(procedure, family, declared);
+  const hasDeclarations = offered.length > 0;
 
   function setpointsFor(role: string) {
     return targets.find((target) => target.role === role)?.setpoints ?? [];
+  }
+
+  function readingsFor(role: string) {
+    return sources.find((source) => source.role === role)?.offered ?? [];
+  }
+
+  function handleAddDeclared(declaration: BenchInstrumentDeclaration) {
+    const { name, identityText, revision } = declaration.latestRevision;
+    onChange(
+      addInstrument(procedure, {
+        role: uniqueRole(name.toLowerCase(), takenRoles),
+        handshake: identityText,
+        declaration: { id: declaration.id, revision },
+      }),
+    );
+  }
+
+  function renderDeclaredOption(declaration: BenchInstrumentDeclaration) {
+    const { name, revision, setpoints, readings } = declaration.latestRevision;
+    const channels = [...setpoints, ...readings].map((channel) => channel.name);
+    const shown = channels.slice(0, OFFERED_CHANNELS).join(", ");
+    const hidden = channels.length - OFFERED_CHANNELS;
+
+    return (
+      <DropdownMenuItem
+        key={declaration.id}
+        className="flex-col items-start gap-0.5"
+        onSelect={() => handleAddDeclared(declaration)}
+      >
+        <span>{name}</span>
+        <span className="text-xs">{t("iot.calibration.rig.revision", { revision })}</span>
+        <span className="text-muted-foreground font-mono text-[11px]">
+          {shown}
+          {hidden > 0 && ` ${t("iot.calibration.rig.andMore", { count: hidden })}`}
+        </span>
+      </DropdownMenuItem>
+    );
   }
 
   function handleAdd(instrument: BenchInstrumentSummary) {
@@ -110,18 +161,18 @@ export function CalibrationRigStrip({
   }
 
   function renderInstrument(instrument: AuxiliaryInstrument, index: number) {
-    const model = instruments.find((candidate) => candidate.model === instrument.model);
-
     return (
       <CalibrationRigLine
         // Positional, so renaming a role does not remount its line mid-keystroke.
         key={index}
         instrument={instrument}
         instruments={instruments}
+        offered={offered}
+        named={namedRevision(instrument, declared)}
         takenRoles={takenRoles}
         usedBySteps={usage[instrument.role] ?? 0}
         setpoints={setpointsFor(instrument.role)}
-        readings={(model?.readings ?? []).map((reading) => reading.name)}
+        readings={readingsFor(instrument.role)}
         canEdit={canEdit}
         onChange={(next) => onChange(replaceInstrument(procedure, instrument.role, next))}
         onRename={(role) => onChange(renameInstrumentRole(procedure, instrument.role, role))}
@@ -170,6 +221,16 @@ export function CalibrationRigStrip({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-72">
             {instruments.map(renderAddOption)}
+
+            {hasDeclarations && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
+                  {t("iot.calibration.rig.declaredByOrganization")}
+                </DropdownMenuLabel>
+                {offered.map(renderDeclaredOption)}
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}

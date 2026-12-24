@@ -23,6 +23,7 @@ describe("CalibrationRunInstruments", () => {
     expect(screen.getByText("KIPRIM,DC310S,25011669,FV:V5.2.0")).toBeInTheDocument();
     expect(screen.queryByText("iot.calibration.run.instrumentAccepted")).toBeNull();
     expect(screen.queryByText("iot.calibration.run.instrumentSerial")).toBeNull();
+    expect(screen.queryByText("iot.calibration.run.instrumentRevision")).toBeNull();
   });
 
   it("marks a unit the operator accepted for its role under another name", () => {
@@ -48,6 +49,24 @@ describe("CalibrationRunInstruments", () => {
     render(<CalibrationRunInstruments instruments={[{ ...LAMP, serial: "25011669" }]} />);
 
     expect(screen.getByText("iot.calibration.run.instrumentSerial")).toBeInTheDocument();
+  });
+
+  it("names the declared instrument revision whose commands the run sent, in place of its internal model", () => {
+    render(
+      <CalibrationRunInstruments
+        instruments={[
+          {
+            ...LAMP,
+            model: "declared:6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
+            identityLine: "RIGOL TECHNOLOGIES,DP832,DP8B123",
+            declaration: { id: "6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201", revision: 2 },
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("iot.calibration.run.instrumentRevision")).toBeInTheDocument();
+    expect(screen.queryByText("declared:6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201")).toBeNull();
   });
 
   it("says which role the run went without", () => {

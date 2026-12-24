@@ -46,7 +46,9 @@ where they came from. Stopping a capture before it finishes leaves no run on rec
   hardware over Web Serial; without Web Serial, **Run at the bench** stays
   disabled.
 - The reference instruments the procedure names, each on a serial port of its
-  own.
+  own. The bench knows a few instruments by model. Any other serial instrument
+  has to be declared first, which you can do at the Connect step; see
+  [Declare an instrument](#declare-an-instrument).
 
 ## Calibration procedures
 
@@ -198,7 +200,8 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    such as a reference that still carries its default name, is held on its port
    until you select **Accept for this role** or **Disconnect**. The bench never
    renames an instrument, and the name an instrument answers to never decides
-   which device the run is recorded against.
+   which device the run is recorded against. A port whose instrument the bench
+   does not know shows what it replied and offers **Declare instrument**.
    The wizard first shows the instruments of the latest released version. Once
    the device reports its firmware, it switches to the version that fits and says
    which version the unit runs; if that version needs other instruments, the
@@ -402,6 +405,73 @@ serial the device reported.
 
 {/* MEDIA: SHOT (Android phone with a MiniPAR on USB and an account with calibration switched on) the Devices row with Calibrate, the calibrate sheet, and the write confirmation. */}
 
+## Declare an instrument
+
+A declared instrument tells the bench how to talk to a serial instrument it does
+not know: how the port is set up, how the instrument names itself, and which
+commands the bench may send it. It belongs to an organization, so everyone there
+can use it in their procedures. Anyone who can create a calibration in an
+organization can declare an instrument there; Owners and Admins of that
+organization can change it later.
+
+At the Connect step, select **Declare instrument** on the role whose port the
+bench did not recognise.
+
+1. Set the **Baud rate** and **Line ending**. The port opens with 8 data bits,
+   one stop bit and no parity, and every command ends with that line ending.
+2. Enter an **Identity command**, such as `*IDN?`, and select **Send**. It goes
+   to that role's port and nowhere else.
+3. Pick the line of the **Reply** that names the instrument. It becomes the
+   **Identity text**, which has to keep the name the role connects by.
+4. Give the instrument a **Name**, then add the **Setpoints** the bench may set
+   and the **Readings** it may take. A setpoint's command carries `{value}`
+   where the number goes, with a minimum, a maximum and a number of decimals;
+   the bench refuses a value outside those limits before sending anything. A
+   reading's **Pattern** is a regular expression with one capture group around
+   the number in the reply.
+5. Enter a **Safe command**, such as `OUTP OFF` for a supply. Every declared
+   instrument needs one: the bench sends it when a run stops or ends, so the
+   instrument is left in a safe state.
+6. Choose the organization it belongs to and select **Declare and connect**.
+
+The bench sends a declared instrument's commands only to the port its role was
+given.
+
+### Revisions
+
+Each save of a declared instrument is a new revision of it, numbered from 1.
+When you can edit a procedure, **Add instrument** under **The rig it needs** also
+lists the instruments declared in the procedure's organization, and a role's
+**Instrument** offers them too. Choosing one names its latest revision, and the
+role shows which revision it is at. When someone saves a newer revision later,
+the role keeps the one it named and says that a newer revision is out; choose
+the instrument again to move the role onto it.
+
+A role names either a model the bench knows or a declared instrument, never
+both. At the Connect step, a role that names a declared instrument connects only
+to an instrument that answers as that revision, and a role that names a model
+refuses a declared instrument. When the instrument on the port does not answer as
+the named revision, the step names the instrument and revision the procedure
+expects and offers **Retry** rather than **Declare instrument**, since no other
+declaration can stand in for it. A procedure can only name instruments declared in
+its own organization; saving one that names another organization's instrument
+is refused. Only members of that organization can choose a declared instrument
+or revision for a role, so someone who can edit the procedure without belonging
+to it can change its steps but not which revision a role names.
+
+A procedure can be run at a bench in another organization. That bench uses the
+revision the procedure names, and the Connect step says which organization
+declared it. Being able to read the procedure is enough to read that revision,
+and nothing else the organization has declared. A procedure moved to another
+organization keeps the declared instruments its roles name, and the new
+organization's members read those revisions through it.
+
+**Duplicate** puts the copy of a procedure whose roles name declared instruments
+in the procedure's own organization when you belong to it, so the roles keep
+their revisions. When you do not, the copy goes to your personal workspace, each
+of those roles keeps only its handshake and accepts any instrument that answers
+to it, and a message says which roles changed.
+
 ## What is in force
 
 A device's **Calibration** tab shows the **In force** card and the **Bench
@@ -420,9 +490,10 @@ person whose account was deleted or deactivated is shown as **Unknown User**.
 It also records its **Bench instruments**: each role the procedure named, with
 the model and the line the instrument answered with when it was connected, which
 carries its firmware where the instrument reports one. A MiniPAR reference also
-shows its serial, read the same way as a MiniPAR's under calibration. A role the session went
-without is listed as **Not connected**, and an instrument you accepted under
-another name is marked as accepted by hand.
+shows its serial, read the same way as a MiniPAR's under calibration. A declared
+instrument shows the revision whose commands the session sent in place of the
+model. A role the session went without is listed as **Not connected**, and an
+instrument you accepted under another name is marked as accepted by hand.
 
 Its **Device state** shows what the unit reported about itself **Before the
 session** and **After the write**. For an Ambit, that is the configuration the

@@ -1,5 +1,6 @@
 import type { UnitIdentity } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import type { RigRole } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
+import { createBenchInstrumentDeclaration } from "@/test/factories";
 import { render, screen, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +9,14 @@ import { MiniParDriver } from "@repo/iot";
 
 import type { CalibrationRig } from "./calibration-connect-step";
 import { CalibrationConnectStep } from "./calibration-connect-step";
+
+const OWNER_ID = "7d0c0a52-6f0e-4d0a-9d55-0d6f1f0a5299";
+
+// The memberships behind an owner's name are the label hook's own business.
+vi.mock("@/components/organizations/use-owning-organization-label", () => ({
+  useOwningOrganizationLabel: (organizationId: string) =>
+    organizationId === OWNER_ID ? "Plant Physiology Lab" : null,
+}));
 
 function role(overrides: Partial<RigRole> = {}): RigRole {
   return {
@@ -29,6 +38,9 @@ function stubRig(roles: RigRole[], overrides: Partial<CalibrationRig> = {}): Cal
     ),
     isConnecting: roles.some((entry) => entry.status.kind === "connecting"),
     connectRole: vi.fn(() => Promise.resolve()),
+    askRole: vi.fn(() => Promise.resolve([])),
+    connectDeclaration: vi.fn(() => Promise.resolve()),
+    retryRole: vi.fn(() => Promise.resolve()),
     acceptRole: vi.fn(),
     disconnectRole: vi.fn(() => Promise.resolve()),
     rest: vi.fn(() => Promise.resolve()),
@@ -244,6 +256,190 @@ describe("CalibrationConnectStep", () => {
     expect(screen.getByText("iot.calibration.connect.roleUnrecognised")).toBeInTheDocument();
     expect(screen.getByText("DATALOGGER, 8 channel, 2.1")).toBeInTheDocument();
     expect(screen.getByText("error:unknown_command")).toBeInTheDocument();
+  });
+
+  it("offers to declare the instrument on a port nothing recognised, for that role alone", async () => {
+    renderStep(
+      stubRig([
+        role({ role: "par_ref", handshake: "raw REPL" }),
+        role({ status: { kind: "unrecognised", replies: ["RIGOL TECHNOLOGIES,DP832"] } }),
+      ]),
+    );
+
+    expect(
+      within(benchRows()[0]).queryByRole("button", { name: "iot.calibration.connect.roleDeclare" }),
+    ).toBeNull();
+    await userEvent.click(
+      within(benchRows()[1]).getByRole("button", { name: "iot.calibration.connect.roleDeclare" }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "iot.calibration.declare.title" });
+    expect(within(dialog).getByText("iot.calibration.declare.description")).toBeInTheDocument();
+  });
+
+  it("says a saved declaration did not answer as declared, with what it answered, and opens it to edit", async () => {
+    const saved = createBenchInstrumentDeclaration();
+    renderStep(
+      stubRig([
+        role({
+          handshake: "DP832",
+          status: { kind: "declarationUnanswered", declaration: saved, replies: ["ERR"] },
+        }),
+      ]),
+    );
+
+    const row = benchRows()[0];
+    expect(
+      within(row).getByText("iot.calibration.connect.roleDeclarationUnanswered"),
+    ).toBeInTheDocument();
+    expect(within(row).getByText("ERR")).toBeInTheDocument();
+
+    await userEvent.click(
+      within(row).getByRole("button", { name: "iot.calibration.connect.roleDeclare" }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "iot.calibration.declare.title" });
+    expect(within(dialog).getByText("iot.calibration.declare.editing")).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("textbox", { name: "iot.calibration.declare.nameLabel" }),
+    ).toHaveValue(saved.latestRevision.name);
+  });
+
+  describe("a role that names a declared revision", () => {
+    const NAMED = { revision: 2, name: "Rigol lamp supply", isLoading: false };
+
+    it("names the revision the calibration expects when the port does not answer as it, and offers Retry, not Declare instrument", async () => {
+      const rig = renderStep(
+        stubRig([
+          role({
+            handshake: "DP832",
+            named: NAMED,
+            status: { kind: "namedUnanswered", replies: ["KEYSIGHT TECHNOLOGIES,E36312A"] },
+          }),
+        ]),
+      );
+
+      const row = benchRows()[0];
+      expect(
+        within(row).getByText("iot.calibration.connect.roleNamedUnanswered:Rigol lamp supply:2"),
+      ).toBeInTheDocument();
+      expect(within(row).getByText("KEYSIGHT TECHNOLOGIES,E36312A")).toBeInTheDocument();
+      expect(
+        within(row).queryByRole("button", { name: "iot.calibration.connect.roleDeclare" }),
+      ).toBeNull();
+
+      await userEvent.click(
+        within(row).getByRole("button", { name: "iot.calibration.connect.roleRetry" }),
+      );
+
+      expect(rig.retryRole).toHaveBeenCalledWith("lamp");
+    });
+
+    it("says the named revision could not be read, still offering no Declare instrument", () => {
+      renderStep(
+        stubRig([
+          role({
+            handshake: "DP832",
+            named: { revision: 2, isLoading: false },
+            status: { kind: "namedUnanswered", replies: [] },
+          }),
+        ]),
+      );
+
+      const row = benchRows()[0];
+      expect(
+        within(row).getByText("iot.calibration.connect.roleNamedUnreadable:2"),
+      ).toBeInTheDocument();
+      expect(
+        within(row).getByText("iot.calibration.connect.roleDeclarationSilent"),
+      ).toBeInTheDocument();
+      expect(
+        within(row).queryByRole("button", { name: "iot.calibration.connect.roleDeclare" }),
+      ).toBeNull();
+    });
+
+    it("holds Connect while the revision is still being read through the calibration", () => {
+      renderStep(stubRig([role({ handshake: "DP832", named: { revision: 2, isLoading: true } })]));
+
+      const row = benchRows()[0];
+      expect(
+        within(row).getByText("iot.calibration.connect.roleNamedLoading:2"),
+      ).toBeInTheDocument();
+      expect(
+        within(row).getByRole("button", { name: "iot.calibration.connect.roleAction" }),
+      ).toBeDisabled();
+    });
+  });
+
+  it("says when a saved declaration's instrument sent nothing back at all", () => {
+    renderStep(
+      stubRig([
+        role({
+          handshake: "DP832",
+          status: {
+            kind: "declarationUnanswered",
+            declaration: createBenchInstrumentDeclaration(),
+            replies: [],
+          },
+        }),
+      ]),
+    );
+
+    expect(screen.getByText("iot.calibration.connect.roleDeclarationSilent")).toBeInTheDocument();
+  });
+
+  // Another lab's declaration connects the same way, and the step says whose it is.
+  it("names a connected declared instrument and the organization that owns it", () => {
+    renderStep(
+      stubRig([
+        role({
+          handshake: "DP832",
+          status: {
+            kind: "connected",
+            model: "declared:6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
+            reply: "RIGOL TECHNOLOGIES,DP832,DP8B123",
+            acceptedByOperator: false,
+            declaration: {
+              id: "6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
+              revision: 1,
+              name: "Rigol lamp supply",
+              organizationId: OWNER_ID,
+            },
+          },
+        }),
+      ]),
+    );
+
+    const row = benchRows()[0];
+    expect(within(row).getByText("Rigol lamp supply")).toBeInTheDocument();
+    expect(within(row).getByText("Plant Physiology Lab")).toBeInTheDocument();
+    expect(within(row).getByText(/iot.calibration.connect.roleDeclaredIn/)).toBeInTheDocument();
+  });
+
+  // A bench outside the declaring lab is told its name by the calibration it runs.
+  it("names the owner of a declared instrument the operator's organizations do not include", () => {
+    renderStep(
+      stubRig([
+        role({
+          handshake: "DP832",
+          status: {
+            kind: "connected",
+            model: "declared:6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
+            reply: "RIGOL TECHNOLOGIES,DP832,DP8B123",
+            acceptedByOperator: false,
+            declaration: {
+              id: "6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
+              revision: 2,
+              name: "Rigol lamp supply",
+              organizationId: "1e2d3c4b-5a69-4788-9a0b-1c2d3e4f5a6b",
+              organizationName: "Wageningen Plant Lab",
+            },
+          },
+        }),
+      ]),
+    );
+
+    expect(within(benchRows()[0]).getByText("Wageningen Plant Lab")).toBeInTheDocument();
   });
 
   it("says why a port could not be opened", () => {

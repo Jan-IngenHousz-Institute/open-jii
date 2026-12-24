@@ -717,7 +717,7 @@ export async function shutdownRig(instruments: Iterable<BenchInstrument>): Promi
       await instrument.shutdown();
     } catch (error) {
       failures.push(
-        `${instrument.model}: ${error instanceof Error ? error.message : String(error)}`,
+        `${instrument.label ?? instrument.model}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }

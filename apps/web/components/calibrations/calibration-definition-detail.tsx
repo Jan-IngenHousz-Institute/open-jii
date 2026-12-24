@@ -3,7 +3,9 @@
 import { personName } from "@/components/people/person-name";
 import { useReportAutosaveStatus } from "@/components/shared/autosave/autosave-status-context";
 import { InlineEditableDescription } from "@/components/shared/inline-editable-description";
+import { useBenchInstrumentDeclarations } from "@/hooks/iot/useBenchInstrumentDeclarations/useBenchInstrumentDeclarations";
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
+import { useCalibrationRigDeclarations } from "@/hooks/iot/useCalibrationRigDeclarations/useCalibrationRigDeclarations";
 import { useUpdateCalibrationDefinition } from "@/hooks/iot/useUpdateCalibrationDefinition/useUpdateCalibrationDefinition";
 import { useAutosave } from "@/hooks/useAutosave";
 import { useLocale } from "@/hooks/useLocale";
@@ -14,6 +16,7 @@ import type { z } from "zod";
 import { parseApiError } from "~/util/apiError";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import { rigDeclarationRefs } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type {
   CalibrationDefinitionDetail as CalibrationDefinition,
   CalibrationOutputSchema,
@@ -120,6 +123,24 @@ export function CalibrationDefinitionDetail() {
       ? null
       : new Date(definition.releasedAt).toLocaleDateString(locale);
   const releasedBy = personName({ displayName: definition?.releasedByName }, tCommon);
+
+  // Only the organization's members may list its declarations; anyone who reads the
+  // calibration reads the revisions its rig names.
+  const offered = useBenchInstrumentDeclarations(definition?.organizationId ?? null, {
+    enabled: canEdit,
+  });
+  const offeredDeclarations = offered.data ?? [];
+  const latestRevisions = offeredDeclarations.map((declaration) => declaration.latestRevision);
+  const unlistedRefs = (edited ? rigDeclarationRefs(edited.captureProcedure) : [])
+    .map(({ declaration }) => declaration)
+    .filter(
+      (ref) =>
+        !latestRevisions.some(
+          (revision) => revision.declarationId === ref.id && revision.revision === ref.revision,
+        ),
+    );
+  const named = useCalibrationRigDeclarations(definitionId, unlistedRefs);
+  const declared = [...latestRevisions, ...named.declarations];
 
   const save = useCallback(
     async (value: DefinitionDraft | undefined) => {
@@ -271,6 +292,8 @@ export function CalibrationDefinitionDetail() {
           <CalibrationRigStrip
             procedure={current.captureProcedure}
             family={definition.family}
+            offered={offeredDeclarations}
+            declared={declared}
             canEdit={canEdit}
             onChange={editProcedure}
           />
@@ -285,6 +308,7 @@ export function CalibrationDefinitionDetail() {
             procedure={current.captureProcedure}
             phase="steps"
             family={definition.family}
+            declared={declared}
             canEdit={canEdit}
             onChange={editProcedure}
           />
@@ -315,6 +339,7 @@ export function CalibrationDefinitionDetail() {
             procedure={current.captureProcedure}
             phase="verify"
             family={definition.family}
+            declared={declared}
             canEdit={canEdit}
             onChange={editProcedure}
           />

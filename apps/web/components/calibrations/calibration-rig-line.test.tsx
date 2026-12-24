@@ -1,3 +1,4 @@
+import { createBenchInstrumentDeclaration } from "@/test/factories";
 import { render, screen } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -39,6 +40,8 @@ function renderLine(props: Partial<Parameters<typeof CalibrationRigLine>[0]> = {
     <CalibrationRigLine
       instrument={instrument()}
       instruments={INSTRUMENTS}
+      offered={[]}
+      named={undefined}
       takenRoles={["lamp"]}
       usedBySteps={0}
       setpoints={[]}
@@ -124,6 +127,78 @@ describe("CalibrationRigLine", () => {
     await user.click(await screen.findByRole("option", { name: "minipar-reference" }));
 
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ handshake: "Par_REF_2" }));
+  });
+
+  describe("a declared instrument", () => {
+    const lamp = createBenchInstrumentDeclaration();
+    const revisionTwo = {
+      ...lamp,
+      latestRevision: { ...lamp.latestRevision, revision: 2, name: "Rigol DP832 lamp supply" },
+    };
+    const declaredLamp = (revision: number) =>
+      instrument({
+        model: undefined,
+        handshake: lamp.latestRevision.identityText,
+        declaration: { id: lamp.id, revision },
+      });
+
+    it("binds a declared instrument at its latest revision in place of the model", async () => {
+      const { onChange, user } = renderLine({ offered: [lamp] });
+
+      await user.click(screen.getByRole("combobox", { name: "iot.calibration.rig.instrument" }));
+      await user.click(await screen.findByRole("option", { name: /Rigol lamp supply/ }));
+
+      expect(onChange).toHaveBeenLastCalledWith({
+        role: "lamp",
+        handshake: "RIGOL TECHNOLOGIES,DP832",
+        declaration: { id: lamp.id, revision: 1 },
+      });
+    });
+
+    it("keeps the role on the revision it names until the author picks the newer one", async () => {
+      const { onChange, user } = renderLine({
+        instrument: declaredLamp(1),
+        offered: [revisionTwo],
+        named: lamp.latestRevision,
+      });
+
+      expect(screen.getByText("iot.calibration.rig.atRevision")).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.rig.newerRevision")).toBeInTheDocument();
+      expect(onChange).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("combobox", { name: "iot.calibration.rig.instrument" }));
+      await user.click(await screen.findByRole("option", { name: /Rigol DP832 lamp supply/ }));
+
+      expect(onChange).toHaveBeenLastCalledWith({
+        role: "lamp",
+        handshake: "RIGOL TECHNOLOGIES,DP832",
+        declaration: { id: lamp.id, revision: 2 },
+      });
+    });
+
+    it("names the revision the role names even when the organization's list cannot be read", () => {
+      renderLine({ instrument: declaredLamp(1), named: lamp.latestRevision, canEdit: false });
+
+      expect(screen.getByText("Rigol lamp supply")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.rig.newerRevision")).toBeNull();
+    });
+
+    it("drops the declaration when the author picks a built-in model", async () => {
+      const { onChange, user } = renderLine({
+        instrument: declaredLamp(1),
+        offered: [lamp],
+        named: lamp.latestRevision,
+      });
+
+      await user.click(screen.getByRole("combobox", { name: "iot.calibration.rig.instrument" }));
+      await user.click(await screen.findByRole("option", { name: "kiprim-dc" }));
+
+      expect(onChange).toHaveBeenLastCalledWith({
+        role: "lamp",
+        handshake: "KIPRIM",
+        model: "kiprim-dc",
+      });
+    });
   });
 
   it("marks an empty handshake, since nothing can be bound to a role that answers to nothing", () => {

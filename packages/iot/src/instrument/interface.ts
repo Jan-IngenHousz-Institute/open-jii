@@ -19,6 +19,9 @@ export interface InstrumentSetpoint {
 export interface BenchInstrument {
   readonly model: string;
 
+  /** What the operator calls the instrument, where its model is only an id. */
+  readonly label?: string;
+
   /** Substring the procedure's handshake must match in the identity reply, compared case-insensitively. */
   readonly identityToken: string;
 

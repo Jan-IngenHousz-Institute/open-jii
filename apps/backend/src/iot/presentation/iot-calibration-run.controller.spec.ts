@@ -656,6 +656,32 @@ describe("IotCalibrationRunController", () => {
         .expect(StatusCodes.BAD_REQUEST);
     });
 
+    it("returns the declared instrument revision a run connected (200)", async () => {
+      const declarationId = "6f1f6c2e-0d5c-4f3e-9a51-3f3a2b1c0d9e";
+      const instruments = [
+        {
+          role: "lamp",
+          connected: true,
+          model: `declared:${declarationId}`,
+          identityLine: "RIGOL TECHNOLOGIES,DP832,DP8B123",
+          acceptedByOperator: false,
+          declaration: { id: declarationId, revision: 2 },
+        },
+      ];
+
+      const created: SuperTestResponse<CalibrationRun> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+        .withAuth(userId)
+        .send({ definitionId, payload: PAYLOAD, instruments })
+        .expect(StatusCodes.CREATED);
+
+      const single: SuperTestResponse<CalibrationRunDetail> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: created.body.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(single.body.instruments).toEqual(instruments);
+    });
+
     it("returns 400 for a connected bench instrument without its identity line", async () => {
       await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))

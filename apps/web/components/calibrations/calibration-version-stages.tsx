@@ -1,5 +1,8 @@
 "use client";
 
+import { useCalibrationRigDeclarations } from "@/hooks/iot/useCalibrationRigDeclarations/useCalibrationRigDeclarations";
+
+import { rigDeclarationRefs } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type {
   CalibrationDefinitionVersion,
   CalibrationFamily,
@@ -27,6 +30,10 @@ export function CalibrationVersionStages({ version, family }: CalibrationVersion
   const { t } = useTranslation("iot");
 
   const procedure = version.captureProcedure;
+  const named = useCalibrationRigDeclarations(
+    version.definitionId,
+    rigDeclarationRefs(procedure).map(({ declaration }) => declaration),
+  );
   const captured = producedSeries(procedure, "steps");
   const capture = phaseSummary(procedure, "steps");
   const verify = phaseSummary(procedure, "verify");
@@ -37,6 +44,8 @@ export function CalibrationVersionStages({ version, family }: CalibrationVersion
         <CalibrationRigStrip
           procedure={procedure}
           family={family}
+          offered={[]}
+          declared={named.declarations}
           canEdit={false}
           onChange={keepReleased}
         />
@@ -51,6 +60,7 @@ export function CalibrationVersionStages({ version, family }: CalibrationVersion
           procedure={procedure}
           phase="steps"
           family={family}
+          declared={named.declarations}
           canEdit={false}
           onChange={keepReleased}
         />
@@ -79,6 +89,7 @@ export function CalibrationVersionStages({ version, family }: CalibrationVersion
           procedure={procedure}
           phase="verify"
           family={family}
+          declared={named.declarations}
           canEdit={false}
           onChange={keepReleased}
         />
