@@ -11,9 +11,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { FlashProgress } from "@repo/iot";
 import {
-  AMBIT_MANIFEST_ASSET,
+  FLASH_MANIFEST_ASSET,
   AMBYTE_FLASHER_ARGS,
-  AmbitManifest,
+  FlashManifest,
   AmbyteFlashBundle,
   FLASH_FAMILY_SPECS,
 } from "@repo/iot";
@@ -93,8 +93,8 @@ async function readAsset(
 }
 
 async function readAmbitRelease(tag: string): Promise<BenchFlashRelease> {
-  const manifestBytes = await readAsset("ambit", tag, AMBIT_MANIFEST_ASSET);
-  const manifest = AmbitManifest.parse(JSON.parse(new TextDecoder().decode(manifestBytes)));
+  const manifestBytes = await readAsset("ambit", tag, FLASH_MANIFEST_ASSET);
+  const manifest = FlashManifest.parse(JSON.parse(new TextDecoder().decode(manifestBytes)));
 
   return { manifest, download: (file) => readAsset("ambit", tag, file) };
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { zReportedDeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { FlashImage } from "@repo/iot";
-import { AmbitManifest, AmbyteFlashBundle, FLASH_FAMILY_SPECS } from "@repo/iot";
+import { FlashManifest, AmbyteFlashBundle, FLASH_FAMILY_SPECS } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import type { AmbyteUnitReport } from "./ambyte-unit-check";
@@ -71,7 +71,7 @@ async function flashOnce({
   restart,
 }: Session = {}) {
   const unit = bootloader ?? new FakeAmbitBootloader(PARTITION_TABLE);
-  const manifest = AmbitManifest.parse(await manifestJson(released));
+  const manifest = FlashManifest.parse(await manifestJson(released));
   const record: string[] = [];
   const finished: BenchFlashResult[] = [];
   const stages: BenchFlashStage[] = [];

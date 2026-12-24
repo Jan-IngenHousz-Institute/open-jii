@@ -71,6 +71,7 @@ export const FLASH_FAMILY_SPECS: Record<FlashFamily, FlashFamilySpec> = {
     regions: [
       { name: "bootloader", offset: 0x0 },
       { name: "partition-table", offset: 0x8000 },
+      { name: "otadata", offset: 0xe000 },
       { name: "app", offset: 0x10000 },
     ],
     optionalRegions: [],

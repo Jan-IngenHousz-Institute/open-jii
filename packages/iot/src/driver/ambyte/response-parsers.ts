@@ -9,6 +9,7 @@ import type {
   AmbyteIdentity,
   AmbyteScheduleSource,
   AmbyteServiceVersion,
+  AmbyteStorage,
 } from "./interface.ts";
 import {
   AMBYTE_SERVICE_REQUIRED_ACTIONS,
@@ -51,6 +52,30 @@ function nullableText(record: Record<string, unknown>, key: string): string | nu
   return value;
 }
 
+function isStorageFormat(value: unknown): value is number {
+  return Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 31;
+}
+
+/** Firmware since the signed images declares its storage; a missing or null field declares none. */
+function storageFrom(value: unknown): AmbyteStorage | null {
+  if (value === undefined || value === null) return null;
+
+  const { readable, written, fallback } = isRecord(value) ? value : {};
+  const formats = Array.isArray(readable) ? readable.filter(isStorageFormat) : [];
+  const isAscending = formats.every((format, index) => format > (formats[index - 1] ?? 0));
+  const isWholeList = Array.isArray(readable) && formats.length === readable.length && isAscending;
+
+  if (
+    !isWholeList ||
+    !isStorageFormat(written) ||
+    !formats.includes(written) ||
+    !isStorageFormat(fallback)
+  ) {
+    throw new AmbyteTransportError("identity has an invalid storage manifest");
+  }
+  return { readable: formats, written, fallback };
+}
+
 function identityFrom(record: Record<string, unknown>): AmbyteIdentity {
   if (record.contract !== 1) throw new AmbyteTransportError("unsupported identity contract");
 
@@ -89,6 +114,7 @@ function identityFrom(record: Record<string, unknown>): AmbyteIdentity {
     capabilities: capabilities.filter(
       (capability): capability is string => typeof capability === "string",
     ),
+    storage: storageFrom(record.storage),
   };
 }
 

@@ -3,24 +3,13 @@
  * CRC-32 over everything before the `*`, as the contract's "Clients and exact framing examples"
  * show.
  */
+import { crc32Bytes } from "../../utils/crc32/crc32.ts";
 import { AMBYTE_FRAMING } from "./config.ts";
-
-const CRC_TABLE = Array.from({ length: 256 }, (_, index) => {
-  let crc = index;
-  for (let bit = 0; bit < 8; bit++) {
-    crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
-  }
-  return crc >>> 0;
-});
 
 const encoder = new TextEncoder();
 
 export function crc32(text: string): number {
-  let crc = 0xffffffff;
-  for (const byte of encoder.encode(text)) {
-    crc = (CRC_TABLE[(crc ^ byte) & 0xff] ?? 0) ^ (crc >>> 8);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
+  return crc32Bytes(encoder.encode(text));
 }
 
 function hex8(value: number): string {

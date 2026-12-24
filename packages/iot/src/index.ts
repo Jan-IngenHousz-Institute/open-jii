@@ -282,6 +282,7 @@ export type {
   AmbyteScheduleSource,
   AmbyteScheduleState,
   AmbyteServiceVersion,
+  AmbyteStorage,
   AmbyteStreamEvents,
 } from "./driver/ambyte/interface.ts";
 
@@ -321,11 +322,17 @@ export type { FlashImage, FlashRefusal } from "./flash/flash-plan.ts";
 export { FlashPlan, FlashRefusedError } from "./flash/flash-plan.ts";
 export type { BootloaderUnit, FlashBootloader, FlashProgress } from "./flash/flash-bootloader.ts";
 export { Md5 } from "./flash/md5.ts";
-export type { AmbitManifestFile } from "./flash/ambit-manifest.ts";
-export { AMBIT_MANIFEST_ASSET, AmbitManifest, AmbitManifestError } from "./flash/ambit-manifest.ts";
+export type { FlashManifestFile } from "./flash/flash-manifest.ts";
+export { FLASH_MANIFEST_ASSET, FlashManifest, FlashManifestError } from "./flash/flash-manifest.ts";
 export type { AmbyteBundleFile } from "./flash/ambyte-flash-bundle.ts";
 export {
   AMBYTE_FLASHER_ARGS,
   AmbyteFlashBundle,
   AmbyteFlashBundleError,
 } from "./flash/ambyte-flash-bundle.ts";
+export type { AmbyteImageRefusal } from "./flash/ambyte-app-image.ts";
+export {
+  AMBYTE_RELEASE_KEY_DIGESTS,
+  AmbyteAppImage,
+  AmbyteImageRefusedError,
+} from "./flash/ambyte-app-image.ts";

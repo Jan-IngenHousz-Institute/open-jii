@@ -123,8 +123,39 @@ describe("AmbyteDriver", () => {
         "schedule.abort",
         "svc",
       ],
+      storage: null,
     });
     expect(sentPayloads(transport)).toContain("identity\r\n");
+  });
+
+  it("reads the storage formats an image declares", async () => {
+    const declared =
+      '"contract":1,"signed":true,"storage":{"readable":[1],"written":1,"fallback":1}';
+    const transport = consoleUnit({
+      identity: consoleReply(
+        "identity",
+        `\r\r\n${IDENTITY_JSON.replace('"contract":1', declared)}\r\r\n`,
+      ),
+    });
+    const driver = await connected(transport);
+
+    await expect(driver.identity()).resolves.toMatchObject({
+      storage: { readable: [1], written: 1, fallback: 1 },
+    });
+  });
+
+  it.each([
+    '{"readable":[],"written":1,"fallback":1}',
+    '{"readable":[1],"written":"1","fallback":1}',
+    '{"readable":[1],"written":1}',
+  ])("refuses an identity whose storage declaration it cannot read: %s", async (storage) => {
+    const damaged = IDENTITY_JSON.replace('"contract":1', `"contract":1,"storage":${storage}`);
+    const transport = consoleUnit({
+      identity: consoleReply("identity", `\r\r\n${damaged}\r\r\n`),
+    });
+    const driver = await connected(transport);
+
+    await expect(driver.identity()).rejects.toThrow();
   });
 
   it("skips a damaged JSON line rather than repairing it", async () => {
