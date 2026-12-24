@@ -28,6 +28,9 @@ const SITTING_OUTCOMES = [
   "recorded.fitFailed",
 ];
 
+/** Values a bench, a driver or the server words itself, so each can be a sentence of its own. */
+const OWN_SENTENCE_BEFORE_A_STOP = /\{\{(reason|message|error|detail)\}\}[.,;]/;
+
 describe.each(BUNDLES)("calibration wizard strings in %s", (locale, bundle) => {
   const steps: Record<string, string | undefined> = bundle.iot.calibration.steps;
   const done: Record<string, string | undefined> = bundle.iot.calibration.done;
@@ -49,6 +52,14 @@ describe.each(BUNDLES)("calibration wizard strings in %s", (locale, bundle) => {
       labels[step]?.[status]?.trim(),
       `${locale} is missing sitting.step.${outcome}`,
     ).toBeTruthy();
+  });
+
+  it("ends on the reason a check stopped, which is a sentence of its own", () => {
+    expect(bundle.iot.calibration.write.verificationStopped).toMatch(/\. \{\{reason\}\}$/);
+  });
+
+  it("puts no stop after a value that can be a whole sentence", () => {
+    expect(JSON.stringify(bundle.iot)).not.toMatch(OWN_SENTENCE_BEFORE_A_STOP);
   });
 
   it("composes the measured line from its two counts", () => {

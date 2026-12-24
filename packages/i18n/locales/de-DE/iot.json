@@ -1502,7 +1502,7 @@
         "reportFailed": "Auf das Gerät wurde geschrieben, das Ergebnis konnte aber nicht aufgezeichnet werden.",
         "verifyHeading": "Prüfung mit den neuen Koeffizienten",
         "verifying": "Das Gerät wird mit den neuen Koeffizienten ausgelesen…",
-        "verificationStopped": "Die Prüfung wurde vorzeitig beendet: {{reason}}. Die oben geschriebenen Koeffizienten bleiben bestehen.",
+        "verificationStopped": "Die Prüfung wurde vorzeitig beendet. Die oben geschriebenen Koeffizienten bleiben bestehen. {{reason}}",
         "disconnected": "Das Gerät wurde getrennt. Verbinden Sie es erneut und schreiben Sie noch einmal.",
         "procedureUnreadable": "Es kann nichts geschrieben werden, weil Sie diese Kalibrierung nicht öffnen können: Bitten Sie die Person, die sie erstellt hat, sie mit Ihnen oder mit der Organisation des Geräts zu teilen.",
         "retryReport": "Schreibvorgang erneut aufzeichnen",
