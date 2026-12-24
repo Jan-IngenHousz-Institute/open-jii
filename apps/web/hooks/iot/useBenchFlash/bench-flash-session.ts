@@ -1,5 +1,6 @@
 import type { HeldSettingsImage } from "@/hooks/iot/useAmbyteSettingsImage/useAmbyteSettingsImage";
 import { orpcClient } from "@/lib/orpc";
+import { parseApiError } from "@/util/apiError";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
@@ -68,6 +69,8 @@ export interface BenchFlashSessionEnd {
   result?: BenchFlashResult;
   /** A row that was started did not take the result, so the record still says it is running. */
   isUnrecorded: boolean;
+  /** The start was refused because the settings image holds a certificate the device lost since. */
+  isImageOutdated: boolean;
 }
 
 /** The device's flash row in the device action record, started and finished once. */
@@ -187,13 +190,15 @@ export class BenchFlashSession {
 
     RunningFlashes.add(this.restart);
     try {
-      return { hasStarted: true, result: await flash.run(), isUnrecorded: false };
+      const result = await flash.run();
+      return { hasStarted: true, result, isUnrecorded: false, isImageOutdated: false };
     } catch (error) {
       const hasStarted = this.startedRows === records.length;
       return {
         hasStarted,
         result: error instanceof ResultNotRecorded ? error.result : undefined,
         isUnrecorded: hasStarted,
+        isImageOutdated: !hasStarted && parseApiError(error)?.code === "CREDENTIALS_REPLACED",
       };
     } finally {
       RunningFlashes.remove(this.restart);

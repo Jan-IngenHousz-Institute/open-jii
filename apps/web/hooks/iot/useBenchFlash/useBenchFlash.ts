@@ -55,9 +55,6 @@ export interface ReadyUnit {
     | { kind: "refused"; failure: BenchFlashFailure };
 }
 
-/** The unit a flash was offered for: its port, and the address it gave before. */
-type OfferedUnit = Pick<ReadyUnit, "port" | "serial">;
-
 export type BenchFlashState =
   | { kind: "idle" }
   | { kind: "choosingPort" }
@@ -126,6 +123,13 @@ const HANDED_READ_SECONDS = 30;
 const RELEASE_UNREADABLE: BenchFlashFailure = {
   step: "download",
   code: "RELEASE_UNREADABLE",
+  values: {},
+};
+
+/** The held image's certificate is no longer the device's, so the image is of no use. */
+const CREDENTIALS_REPLACED: BenchFlashFailure = {
+  step: "record",
+  code: "CREDENTIALS_REPLACED",
   values: {},
 };
 
@@ -369,7 +373,7 @@ export function useBenchFlash({ deviceId, serialNumber, family }: FlashTarget, h
 
   const runSession = useCallback(
     async (
-      { port, serial }: OfferedUnit,
+      { port, serial, reported, storage }: ReadyUnit,
       release: CheckedRelease | KeptRelease,
       settings?: SettingsWrite,
     ): Promise<BenchFlashResult | undefined> => {
@@ -394,6 +398,13 @@ export function useBenchFlash({ deviceId, serialNumber, family }: FlashTarget, h
 
       const end = await session.run();
       waitingRef.current = null;
+
+      // Nothing touched the unit, so it stays ready for an image issued anew.
+      if (end.isImageOutdated) {
+        const check = { kind: "refused", failure: CREDENTIALS_REPLACED } as const;
+        setState({ kind: "ready", port, serial, reported, storage, check });
+        return { outcome: "failed", failure: CREDENTIALS_REPLACED };
+      }
 
       setState(endState(end, release, settings));
       await refreshRecord();
@@ -479,14 +490,14 @@ export function useBenchFlash({ deviceId, serialNumber, family }: FlashTarget, h
 
   /** Writes a checked release, with the settings image in the same session when one is held. */
   const flash = useCallback(
-    (unit: OfferedUnit, release: CheckedRelease, settings?: SettingsWrite) =>
+    (unit: ReadyUnit, release: CheckedRelease, settings?: SettingsWrite) =>
       runSession(unit, release, settings),
     [runSession],
   );
 
   /** Writes the settings image alone; the unit must come back on the release it runs. */
   const writeSettings = useCallback(
-    (unit: OfferedUnit, kept: KeptRelease, settings: SettingsWrite) =>
+    (unit: ReadyUnit, kept: KeptRelease, settings: SettingsWrite) =>
       runSession(unit, kept, settings),
     [runSession],
   );

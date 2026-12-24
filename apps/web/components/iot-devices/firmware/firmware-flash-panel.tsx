@@ -218,8 +218,11 @@ export function FirmwareFlashPanel({
         ? await writeSettings(unit, onto, settings)
         : await flash(unit, onto, settings);
 
-    // The bytes are dropped only once the unit took them; any other end keeps them for a retry.
-    if (result?.outcome === "succeeded") {
+    const isTaken = result?.outcome === "succeeded";
+    const isOutdated =
+      result?.outcome === "failed" && result.failure.code === "CREDENTIALS_REPLACED";
+    // Any other end keeps the bytes for a retry.
+    if (isTaken || isOutdated) {
       dropHeld();
     }
   }

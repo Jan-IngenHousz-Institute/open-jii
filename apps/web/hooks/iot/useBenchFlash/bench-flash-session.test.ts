@@ -1,6 +1,7 @@
 import { ambyteImages, checkedRelease } from "@/test/bench-release";
 import { createFlashAction } from "@/test/factories";
 import { server } from "@/test/msw/server";
+import { ORPCError } from "@orpc/client";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -119,6 +120,7 @@ describe("BenchFlashSession", () => {
       hasStarted: true,
       result: NO_ANSWER,
       isUnrecorded: false,
+      isImageOutdated: false,
     });
 
     expect(finish.mock.calls).toEqual([[NO_ANSWER]]);
@@ -131,6 +133,7 @@ describe("BenchFlashSession", () => {
       hasStarted: true,
       result: NO_ANSWER,
       isUnrecorded: true,
+      isImageOutdated: false,
     });
   });
 
@@ -141,6 +144,7 @@ describe("BenchFlashSession", () => {
       hasStarted: false,
       result: undefined,
       isUnrecorded: false,
+      isImageOutdated: false,
     });
 
     expect(finish).toHaveBeenCalledExactlyOnceWith({
@@ -163,5 +167,15 @@ describe("BenchFlashSession", () => {
 
     expect(seen).toEqual([true, false, true, false]);
     expect(BenchFlashSession.isRunningOn(PORT)).toBe(false);
+  });
+
+  it("says the held image is outdated once its certificate was replaced, and connects to no unit", async () => {
+    start.mockRejectedValue(
+      new ORPCError("BAD_REQUEST", { data: { code: "CREDENTIALS_REPLACED", details: {} } }),
+    );
+
+    await expect(run(KEPT)).resolves.toMatchObject({ hasStarted: false, isImageOutdated: true });
+
+    expect(bootloader.connects).toBe(0);
   });
 });

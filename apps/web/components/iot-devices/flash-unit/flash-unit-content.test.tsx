@@ -1602,6 +1602,37 @@ describe("FlashUnitContent for an Ambyte", () => {
       expect(screen.getByRole("combobox", { name: "iot.devices.flashUnit.family" })).toBeEnabled();
     });
 
+    it("drops an image whose certificate was replaced since, and asks for the settings again", async () => {
+      const { issue } = await holdImageAndChooseNext();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "common.cancel" }));
+      server.mount(contract.iot.startDeviceCredentialsWrite, {
+        status: 400,
+        body: {
+          defined: false,
+          code: "BAD_REQUEST",
+          status: 400,
+          message: "The device's certificate was replaced",
+          data: { code: "CREDENTIALS_REPLACED", details: {} },
+        },
+      });
+      bench.unit = { ...bench.unit, mac: MAC };
+      await chooseThePort();
+      await waitFor(() => expect(screen.getByRole("button", RETRY)).toBeEnabled());
+
+      await user.click(screen.getByRole("button", RETRY));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "errors.reason.CREDENTIALS_REPLACED",
+      );
+      expect(
+        await screen.findByLabelText("iot.devices.firmware.flash.ambyte.ssid"),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", RETRY)).not.toBeInTheDocument();
+      expect(bench.sessions.at(-1)?.calls).toEqual([]);
+      expect(issue.calls).toHaveLength(1);
+    });
+
     it("keeps the image when the next port's unit does not answer", async () => {
       await holdImageAndChooseNext();
       const user = userEvent.setup();

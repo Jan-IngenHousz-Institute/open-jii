@@ -12,6 +12,7 @@ import { createFirmwareRelease, createFlashAction, createIotDevice } from "@/tes
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { act, renderHook, waitFor } from "@/test/test-utils";
+import { ORPCError } from "@orpc/client";
 import { useQuery } from "@tanstack/react-query";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -882,6 +883,27 @@ describe("useBenchFlash", () => {
     });
     expect(credentials.finish).not.toHaveBeenCalled();
     expect(unit.memory.has(0x9000)).toBe(false);
+  });
+
+  it("keeps the unit ready when the platform says the held image's certificate was replaced", async () => {
+    const refusal = new ORPCError("BAD_REQUEST", {
+      data: { code: "CREDENTIALS_REPLACED", details: {} },
+    });
+    const credentials = {
+      start: vi.fn(() => Promise.reject(refusal)),
+      finish: vi.fn(() => Promise.resolve()),
+    };
+    const ready = readyUnit("2.2.0", DECLARES_NONE);
+    const { result } = renderHook(() => useCheckedFlash(AMBYTE));
+
+    const written = await act(() =>
+      result.current.writeSettings(ready, { keeps: "2.2.0" }, { held: HELD, record: credentials }),
+    );
+
+    const failure = { step: "record", code: "CREDENTIALS_REPLACED", values: {} };
+    expect(written).toEqual({ outcome: "failed", failure });
+    expect(result.current.state).toEqual({ ...ready, check: { kind: "refused", failure } });
+    expect(unit.connects).toBe(0);
   });
 
   it("says why a write stopped before the unit was reached, though its row takes no result", async () => {
