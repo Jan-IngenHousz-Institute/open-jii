@@ -176,6 +176,7 @@ const RECORD_REFUSED: BenchFlashResult = {
 };
 
 const NETWORK_NAME_MASK = "[SSID]";
+const ACCESS_POINT_MASK = "[BSSID]";
 
 /**
  * The lines in which an Ambyte's firmware, and the Wi-Fi driver under it, print the name of the
@@ -185,6 +186,15 @@ const AMBYTE_NETWORK_LINES: readonly RegExp[] = [
   /(Associated with AP ).*/g,
   /(applying seeded credentials for SSID ).*/g,
   /(wifi:\s*connected with )(?:.*(?=, aid)|.*)/g,
+];
+
+/**
+ * The Wi-Fi driver's lines that give its access point's address, which a map of networks turns
+ * into a place. A line cut short can end inside the address.
+ */
+const AMBYTE_ACCESS_POINT_LINES: readonly RegExp[] = [
+  /(\bbssid\s*[=:]\s*)[0-9a-f:]+/gi,
+  /(wifi:\s*<ba-add>.*\(ifx:\s*\d+,\s*)[0-9a-f:]+/gi,
 ];
 
 /**
@@ -427,23 +437,31 @@ export class BenchFlash {
     return report;
   }
 
-  /** The name goes before the message is cut, so no part of it is left at the end. */
+  /** The network goes before the message is cut, so no part of it is left at the end. */
   private deviceMessage(printed: string): Pick<BenchFlashFailure, "deviceMessage"> {
-    const message = this.withoutNetworkName(printed).trim().slice(0, MAX_DEVICE_MESSAGE_LENGTH);
+    const message = this.withoutNetwork(printed).trim().slice(0, MAX_DEVICE_MESSAGE_LENGTH);
     return message === "" ? {} : { deviceMessage: message };
   }
 
   /** A unit flashed without settings joins a network the page was never told the name of. */
-  private withoutNetworkName(printed: string): string {
+  private withoutNetwork(printed: string): string {
     const { spec, networkName } = this.parts;
-    const lines = spec.family === "ambyte" ? AMBYTE_NETWORK_LINES : [];
-    const masked = lines.reduce(
+    const masked = spec.family === "ambyte" ? BenchFlash.withNetworkLinesMasked(printed) : printed;
+
+    const known = networkName?.trim() ?? "";
+    return known === "" ? masked : masked.replaceAll(known, NETWORK_NAME_MASK);
+  }
+
+  private static withNetworkLinesMasked(printed: string): string {
+    const unnamed = AMBYTE_NETWORK_LINES.reduce(
       (text, line) => text.replace(line, `$1${NETWORK_NAME_MASK}`),
       printed,
     );
 
-    const known = networkName?.trim() ?? "";
-    return known === "" ? masked : masked.replaceAll(known, NETWORK_NAME_MASK);
+    return AMBYTE_ACCESS_POINT_LINES.reduce(
+      (text, line) => text.replace(line, `$1${ACCESS_POINT_MASK}`),
+      unnamed,
+    );
   }
 
   private async checkUnit(report: RestartReport): Promise<BenchFlashResult> {

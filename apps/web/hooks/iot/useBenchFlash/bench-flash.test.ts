@@ -534,6 +534,24 @@ describe("BenchFlash for an Ambyte", () => {
     ]);
   });
 
+  it("leaves out the address of the access point an Ambyte says it joined", async () => {
+    const printed = [
+      "I (912) wifi:connected with Field, aid = 1, channel 6, BW20, bssid = 3c:84:6a:0f:12:9e",
+      "I (915) wifi:<ba-add>idx:0 (ifx:0, 3c:84:6a:0f:12:9e), tid:0, ssn:0, winSize:64",
+      "I (918) wifi:mode : sta (94:a9:90:1c:2b:3d)",
+      "I (990) wifi:connected with Field, aid = 1, channel 6, BW20, bssid = 3C:84:6",
+    ].join("\r\n");
+
+    const { result } = await flashAmbyte({ report: { printed } });
+
+    expect(failureOf(result)?.deviceMessage?.split("\r\n")).toEqual([
+      "I (912) wifi:connected with [SSID], aid = 1, channel 6, BW20, bssid = [BSSID]",
+      "I (915) wifi:<ba-add>idx:0 (ifx:0, [BSSID]), tid:0, ssn:0, winSize:64",
+      "I (918) wifi:mode : sta (94:a9:90:1c:2b:3d)",
+      "I (990) wifi:connected with [SSID], aid = 1, channel 6, BW20, bssid = [BSSID]",
+    ]);
+  });
+
   it("finds a network's name whose last space was trimmed off with the message", async () => {
     const { result } = await flashAmbyte({
       networkName: "JII Field ",
