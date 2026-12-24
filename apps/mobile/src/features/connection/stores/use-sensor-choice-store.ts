@@ -5,6 +5,7 @@ interface SensorChoiceState {
   chosen: Readonly<Record<string, string>>;
   choose: (serial: string, deviceId: string) => void;
   forget: (serial: string) => void;
+  clear: () => void;
 }
 
 /** Not persisted: the operator says again which device a sensor is once the app restarts. */
@@ -20,4 +21,5 @@ export const useSensorChoiceStore = create<SensorChoiceState>((set) => ({
     set(({ chosen }) => ({
       chosen: Object.fromEntries(Object.entries(chosen).filter(([key]) => key !== serial)),
     })),
+  clear: () => set({ chosen: {} }),
 }));

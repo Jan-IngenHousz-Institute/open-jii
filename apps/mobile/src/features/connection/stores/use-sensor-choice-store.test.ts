@@ -41,4 +41,14 @@ describe("useSensorChoiceStore", () => {
 
     expect(chosen()).toEqual({ [SECOND_SERIAL]: "device-2" });
   });
+
+  it("clears every choice", () => {
+    const { choose, clear } = useSensorChoiceStore.getState();
+    choose(FIRST_SERIAL, "device-1");
+    choose(SECOND_SERIAL, "device-2");
+
+    clear();
+
+    expect(chosen()).toEqual({});
+  });
 });
