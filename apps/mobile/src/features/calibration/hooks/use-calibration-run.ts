@@ -11,7 +11,6 @@ import type {
   WriteObstacle,
   WriteOutcome,
 } from "~/features/calibration/domain/calibration-session";
-import { writeReportOf } from "~/features/calibration/domain/write-report";
 import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
 import { useSensorWriteStore } from "~/features/calibration/stores/use-sensor-write-store";
 import type { RegisterableSensor } from "~/features/connection/domain/sensor-registration";
@@ -21,6 +20,7 @@ import { orpc } from "~/shared/api/orpc";
 import { createLogger } from "~/shared/observability/logger";
 import type { Device } from "~/shared/types/device";
 
+import { writeReportOf } from "@repo/api/domains/iot/calibration/iot-calibration-write-report";
 import type {
   CalibrationDefinitionVersion,
   CalibrationRunPayload,
