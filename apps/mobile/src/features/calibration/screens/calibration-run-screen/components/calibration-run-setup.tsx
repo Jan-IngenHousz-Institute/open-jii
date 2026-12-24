@@ -54,6 +54,8 @@ export function CalibrationRunSetup({
     orpc.iot.getCalibrationVersionForFirmware.queryOptions({
       input: versionQuery(definitionId, firmware.success ? firmware.data : undefined),
       retry: false,
+      // Start holds the version it finds, so one kept from an earlier run must never be here.
+      gcTime: 0,
     }),
   );
 

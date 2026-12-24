@@ -4,7 +4,9 @@ import React, { useEffect } from "react";
 import { Text, View } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalibrationRunTarget } from "~/features/calibration/hooks/use-calibration-run";
+import { deferred } from "~/shared/testing/deferred";
 import type { Device } from "~/shared/types/device";
+import { queryDefaultOptions } from "~/shared/ui/query-defaults";
 
 import type { DeviceIdentity } from "@repo/iot";
 
@@ -69,6 +71,7 @@ vi.mock("./calibration-run-body", () => ({
     return (
       <View>
         <Text>run body</Text>
+        <Text>{`version ${target.version.version}`}</Text>
         <Text>{target.executor === undefined ? "no sensor" : `sensor on ${target.device.id}`}</Text>
       </View>
     );
@@ -97,6 +100,11 @@ function renderSetup(client: QueryClient) {
   );
 }
 
+/** Lets the query cache hand on what has settled, and drop what nobody reads any more. */
+async function settle() {
+  await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.mounts.current = 0;
@@ -115,8 +123,7 @@ describe("CalibrationRunSetup", () => {
     mocks.version.mockRejectedValue(new Error("502"));
     mocks.sensor.mockRejectedValue(new Error("502"));
     await act(() => client.invalidateQueries());
-    // Lets the query cache hand the failed refetch to the screen before it is read.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await settle();
 
     const asked = { definitionId: "definition-1", firmwareUnreported: "true" };
     expect(client.getQueryState(["version", asked])?.status).toBe("error");
@@ -136,6 +143,26 @@ describe("CalibrationRunSetup", () => {
     connect("usb-minipar", "A4:CF:12:6B:3E:99");
     renderSetup(client);
     expect(await screen.findByText("no sensor")).toBeTruthy();
+  });
+
+  it("asks for the version once each time it opens, and never starts from an earlier run's", async () => {
+    const client = new QueryClient({ defaultOptions: queryDefaultOptions });
+    renderSetup(client);
+    expect(await screen.findByText("version 1")).toBeTruthy();
+    await settle();
+    expect(mocks.version).toHaveBeenCalledTimes(1);
+    expect(mocks.mounts.current).toBe(1);
+    screen.unmount();
+    await settle();
+
+    const released = deferred<unknown>();
+    mocks.version.mockReturnValue(released.promise);
+    renderSetup(client);
+    await settle();
+    expect(screen.queryByText("run body")).toBeNull();
+
+    released.resolve({ version: 2, captureProcedure: { instruments: [], steps: [] } });
+    expect(await screen.findByText("version 2")).toBeTruthy();
   });
 
   it("says the calibration could not be loaded when it never answered", async () => {
