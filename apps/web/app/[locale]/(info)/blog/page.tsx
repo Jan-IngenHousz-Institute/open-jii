@@ -9,6 +9,7 @@ import { ArticleTileGrid } from "~/components/cms/article/article-title-grid";
 import { Container } from "~/components/cms/shared/container";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
+import { withoutUnpublishedLinks } from "~/lib/contentful-partial";
 import { safeMetadata } from "~/lib/safe-metadata";
 
 import { defaultLocale } from "@repo/i18n/config";
@@ -22,12 +23,14 @@ interface LandingPageProps {
 
 async function fetchBlog(locale: string, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
-  return (preview ? previewClient : client).pageBlog({
-    locale,
-    limit: 7,
-    order: "publishedDate_DESC",
-    preview,
-  });
+  return withoutUnpublishedLinks(
+    (preview ? previewClient : client).pageBlog({
+      locale,
+      limit: 7,
+      order: "publishedDate_DESC",
+      preview,
+    }),
+  );
 }
 
 const getPublishedBlog = unstable_cache(

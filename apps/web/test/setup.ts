@@ -285,6 +285,9 @@ vi.mock("@repo/i18n/server", () => {
   return { default: initTranslations, initTranslations, loadNamespaceBundles };
 });
 
+// Compiler-only: it throws when called outside a build.
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "--font-local" }) }));
+
 vi.mock("next/navigation", () => ({
   useRouter: vi.fn(() => mockRouter),
   usePathname: vi.fn(() => "/platform/experiments"),

@@ -38,6 +38,8 @@
   --brand-accent: #fff381;
   --brand-chrome-accent: #1c4b4b;
   --brand-chrome-border: #1c4b4b;
+  --public-teal: #005e5e;
+  --public-sunlight: #8d4515;
   --status-active: #ccfcd8;
   --status-active-foreground: #215e36;
   --status-stale: #ffe0b2;
@@ -95,6 +97,8 @@
     --brand-accent: #fff381;
     --brand-chrome-accent: #244030;
     --brand-chrome-border: #244030;
+    --public-teal: #143c26;
+    --public-sunlight: #ee9b58;
     --status-active: #183822;
     --status-active-foreground: #96e3aa;
     --status-stale: #442e12;
@@ -153,6 +157,8 @@
   --color-brand-accent: var(--brand-accent);
   --color-brand-chrome-accent: var(--brand-chrome-accent);
   --color-brand-chrome-border: var(--brand-chrome-border);
+  --color-public-teal: var(--public-teal);
+  --color-public-sunlight: var(--public-sunlight);
   --color-status-active: var(--status-active);
   --color-status-active-foreground: var(--status-active-foreground);
   --color-status-stale: var(--status-stale);

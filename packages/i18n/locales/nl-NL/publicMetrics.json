@@ -7,6 +7,7 @@
   "hero": {
     "sentence": "<em>{{measurements}}</em> metingen, <em>{{volume}}</em> aan meetdata, vastgelegd in <em>{{timezones}}</em> tijdzones."
   },
+  "counted": "Elke meting die in openJII is opgeslagen telt mee, in openbare en privé-experimenten. Rijen uit geüploade tabellen tellen niet mee.",
   "community": {
     "sentence": "Deze maand registreerde de community <em>{{measurements}}</em> metingen in <em>{{experiments}}</em> experimenten, van <em>{{contributors}}</em> bijdragers en <em>{{devices}}</em> apparaten bij <em>{{institutions}}</em> instellingen."
   },

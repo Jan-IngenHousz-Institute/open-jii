@@ -1,4 +1,5 @@
 import { render, screen } from "@/test/test-utils";
+import { unpublishedLink } from "@/test/unpublished-link";
 import { notFound } from "next/navigation";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { getContentfulClients } from "~/lib/contentful";
@@ -96,6 +97,12 @@ describe("BlogDetailPage", () => {
     const ui = await Page(params);
     render(ui);
     expect(screen.getByRole("region", { name: /article hero/i })).toHaveTextContent("Test Post");
+    expect(screen.getByRole("article")).toHaveTextContent("Test Post content");
+  });
+
+  it("stays up when a photo of the public page is unpublished", async () => {
+    mockBlogDetail.mockRejectedValue(unpublishedLink(defaultResult));
+    render(await Page(params));
     expect(screen.getByRole("article")).toHaveTextContent("Test Post content");
   });
 

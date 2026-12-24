@@ -1,0 +1,118 @@
+{
+  "experimentLink": "Bekijk het experiment (gratis account nodig)",
+  "seeAllPlots": "Bekijk alle grafieken",
+  "hero": {
+    "field": "Zonlicht op een pad tussen gerstvelden.",
+    "drawn": "Het veld en de lucht zijn getekend.",
+    "move": "Verplaats de zon door je dag",
+    "yourTime": "{{time}} uur bij jou",
+    "down": "Bij jou is het {{time}} uur en de zon is onder.",
+    "raise": "Sleep haar omhoog of gebruik de pijltjestoetsen.",
+    "raiseTouch": "Sleep haar omhoog.",
+    "downAllDay": "Bij jou komt de zon vandaag niet op.",
+    "used": "Fotosysteem II gebruikte ongeveer {{percent}}% van het geabsorbeerde licht.",
+    "measuredNote": "Gemeten om {{time}} uur op 28 september 2026.",
+    "measuredStage": "Gemeten in dit deel van de dag, om {{time}} uur op 28 september 2026.",
+    "estimatedNote": "Geschat uit metingen per uur, voor {{time}} uur op 28 september 2026.",
+    "estimatedStage": "Geschat uit metingen per uur voor dit deel van de dag, {{time}} uur op 28 september 2026."
+  },
+  "opening": {
+    "steadyGlow": "gelijkmatige gloed",
+    "flashLength": "flits, {{seconds}} s"
+  },
+  "week": {
+    "chooseHour": "Kies een uur",
+    "lightAxis": "Licht bij de sensor (PAR, µmol m⁻² s⁻¹)",
+    "yieldAxis": "Opbrengst van fotosysteem II",
+    "reading": "{{when}}: licht {{light}} µmol m⁻² s⁻¹, opbrengst van fotosysteem II {{psiiYield}}, blad {{temperature}} °C, {{sensors}} sensoren",
+    "readingSpoken": "{{when}}: licht {{light}} micromol per vierkante meter per seconde, opbrengst van fotosysteem II {{psiiYield}}, blad {{temperature}} graden Celsius, {{sensors}} sensoren",
+    "description": "Twee grafieken met één tijdas, {{from}} tot en met {{to}}. Elke dag neemt het licht toe en tegen de avond weer af. Op alle {{days}} dagen was de gemiddelde efficiëntie van fotosysteem II rond het middaguur lager dan in de ochtend of avond.",
+    "table": "Metingen per uur",
+    "columnHour": "Uur",
+    "columnLight": "Licht (PAR, µmol m⁻² s⁻¹)",
+    "columnYield": "Opbrengst van fotosysteem II",
+    "columnTemperature": "Bladtemperatuur (°C)",
+    "columnSensors": "Sensoren"
+  },
+  "flash": {
+    "signalAxis": "Fluorescentie (signaal ÷ referentie)",
+    "timeAxis": "Tijd (seconden)",
+    "description": "Fluorescentie van één gerstblad gedurende {{recording}} seconden. De waarde is gelijkmatig rond {{steady}}, springt tijdens een flits van {{seconds}} seconden naar ongeveer {{peak}} en keert terug naar {{steady}}. Vlak voor de flits gebruikte fotosysteem II naar schatting {{percent}}% van het geabsorbeerde licht voor fotochemie."
+  },
+  "tomato": {
+    "axis": "Blad- min luchttemperatuur (°C)",
+    "sameAsAir": "0: even warm als de lucht",
+    "watered": "water",
+    "drought": "droogte",
+    "wateredAgain": "weer water",
+    "description": "Bladtemperatuur min luchttemperatuur van tomatenplanten op {{days}} dagen in {{month}}. Gemiddelde van planten met water: min {{watered1}}, min {{watered2}} en min {{watered3}} graden. Gemiddelde van planten in droogte: min {{other1}} op {{day1}} en min {{other3}} op {{day3}}. Op {{day2}}, nadat de droge planten weer water kregen, min {{other2}}."
+  },
+  "plots": {
+    "plotYourOwn": "Maak een grafiek van je eigen metingen",
+    "featuredExperiments": "Uitgelichte experimenten",
+    "accountNeeded": "Je hebt een gratis account nodig om deze experimenten te openen.",
+    "title": "Grafieken",
+    "dayTitle": "Opbrengst van fotosysteem II bij gerst",
+    "dayDescription": "Uurgemiddelde van de opbrengst van fotosysteem II bij gerst op {{date}}. De opbrengst daalde in de ochtend en steeg weer in de middag.",
+    "allDays": "Bekijk alle {{days}} dagen",
+    "crop": "Gewas",
+    "instrument": "Instrument",
+    "recording": "Opname",
+    "oneFlash": "Eén gemeten flits op één blad",
+    "date": "Datum",
+    "dates": "Periode",
+    "sensors": "Sensoren",
+    "sensorsEachHour": "{{fewest}} tot {{most}} in elk uur",
+    "flashes": "Flitsen in deze grafiek",
+    "plants": "Planten",
+    "plantGroups": "{{watered}} water, {{drought}} droogte",
+    "source": "Bron",
+    "barley": "Gerst",
+    "tomato": "Tomaat, Moneymaker wildtype",
+    "ambit": "Ambit, een sensor die op het blad blijft",
+    "multispeq": "Draagbare MultispeQ",
+    "dateTime": "{{date}}, {{time}}",
+    "period": "{{from}} tot en met {{to}}",
+    "limits": "Wat deze grafiek niet kan laten zien",
+    "copyLink": "Link naar deze grafiek kopiëren",
+    "copied": "Link gekopieerd"
+  },
+  "blog": {
+    "title": "Blog",
+    "related": "Gerelateerde artikelen",
+    "all": "Alle artikelen",
+    "minutes_one": "{{count}} minuut lezen",
+    "minutes_other": "{{count}} minuten lezen"
+  },
+  "faq": {
+    "question": "Nog een vraag?",
+    "write": "Schrijf ons op"
+  },
+  "releases": {
+    "filter": "Releases per soort tonen"
+  },
+  "reading": {
+    "sections": "Op deze pagina",
+    "table": "Tabel",
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd",
+    "copyFailed": "Kopiëren is niet gelukt. Selecteer de tekst zelf.",
+    "copyNamed": "{{name}} kopiëren",
+    "copyCode": "Code kopiëren",
+    "code": "Code",
+    "choices": "Versies van deze code",
+    "question": "Vraag",
+    "calls": "Wat de assistent bij openJII opvroeg",
+    "copyQuestion": "Kopieer deze vraag",
+    "copiedToo": "Wordt meegekopieerd:"
+  },
+  "product": {
+    "private": "Privé",
+    "privateFor": "Voor jou en de mensen met wie je het deelt, maximaal 365 dagen",
+    "public": "Openbaar",
+    "publicFor": "Vanaf dan voor iedereen"
+  },
+  "experiments": {
+    "title": "Experimenten die je kunt openen"
+  }
+}

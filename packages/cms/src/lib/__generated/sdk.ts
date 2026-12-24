@@ -379,6 +379,19 @@ export type LandingMetadataQuery = {
   landingMetadataCollection: { items: Array<LandingMetadataFieldsFragment | null> } | null;
 };
 
+export type LoginPhotosQueryVariables = Exact<{
+  locale?: string | null | undefined;
+  preview?: boolean | null | undefined;
+}>;
+
+export type LoginPhotosQuery = {
+  landingMetadataCollection: {
+    items: Array<{
+      loginPhotosCollection: { items: Array<ImageFieldsFragment | null> } | null;
+    } | null>;
+  } | null;
+};
+
 export type PageBlogQueryVariables = Exact<{
   locale?: string | null | undefined;
   preview?: boolean | null | undefined;
@@ -389,7 +402,7 @@ export type PageBlogQueryVariables = Exact<{
 
 export type PageBlogQuery = {
   pageLandingCollection: { items: Array<PageLandingFieldsFragment | null> } | null;
-  pageBlogPostCollection: { items: Array<PageBlogPostFieldsFragment | null> } | null;
+  pageBlogPostCollection: { items: Array<ReferencePageBlogPostFieldsFragment | null> } | null;
 };
 
 export type PageBlogDetailQueryVariables = Exact<{
@@ -494,7 +507,9 @@ export type PageFaqFieldsFragment = {
   internalName: string | null;
   title: string | null;
   intro: string | null;
+  openingPhotoAlt: string | null;
   sys: { id: string; publishedAt: string | null; environmentId: string };
+  openingPhoto: ImageFieldsFragment | null;
   questionsCollection: { items: Array<FaqQuestionFieldsFragment | null> } | null;
 };
 
@@ -657,9 +672,11 @@ export type PageHomePartnersQuery = {
 export type PageLandingFieldsFragment = {
   __typename: "PageLanding";
   internalName: string | null;
+  openingPhotoAlt: string | null;
   sys: { id: string; spaceId: string };
   seoFields: SeoFieldsFragment | null;
   featuredBlogPost: ReferencePageBlogPostFieldsFragment | null;
+  openingPhoto: ImageFieldsFragment | null;
 };
 
 export type PageLandingQueryVariables = Exact<{
@@ -743,6 +760,170 @@ export type PublicNavigationQuery = {
   } | null;
 };
 
+export type PublicAssistantFieldsFragment = {
+  __typename: "PageHomeFeatures";
+  sys: { id: string };
+  assistantPage:
+    | ({
+        partsCollection: { items: Array<PublicFeatureFieldsFragment | null> } | null;
+      } & PublicFeatureFieldsFragment)
+    | null;
+  assistantSeo: SeoFieldsFragment | null;
+};
+
+export type PublicAssistantQueryVariables = Exact<{
+  locale?: string | null | undefined;
+  preview?: boolean | null | undefined;
+}>;
+
+export type PublicAssistantQuery = {
+  pageHomeFeaturesCollection: { items: Array<PublicAssistantFieldsFragment | null> } | null;
+};
+
+export type PublicFeatureFieldsFragment = {
+  __typename: "ComponentFeature";
+  title: string | null;
+  subtitle: string | null;
+  imageAlt: string | null;
+  imageFocus: string | null;
+  plot: string | null;
+  caption: string | null;
+  limits: string | null;
+  sys: { id: string };
+  text: { json: Document } | null;
+  image: ImageFieldsFragment | null;
+  link: ButtonFieldsFragment | null;
+};
+
+export type PublicHeroFieldsFragment = {
+  __typename: "PageHomeHero";
+  headline: string | null;
+  intro: string | null;
+  openingText: string | null;
+  openingPlaysByItself: boolean | null;
+  openingPhotoAlt: string | null;
+  sys: { id: string };
+  primaryButton: ButtonFieldsFragment | null;
+  setupLink: ButtonFieldsFragment | null;
+  openingPhoto: ImageFieldsFragment | null;
+};
+
+export type PublicHomeSectionsFieldsFragment = {
+  __typename: "PageHomeFeatures";
+  sys: { id: string };
+  sectionsCollection: { items: Array<PublicFeatureFieldsFragment | null> } | null;
+  featuredPlot: PublicFeatureFieldsFragment | null;
+  assistantTeaser: PublicFeatureFieldsFragment | null;
+  institute: PublicFeatureFieldsFragment | null;
+};
+
+export type PublicHomeQueryVariables = Exact<{
+  locale?: string | null | undefined;
+  preview?: boolean | null | undefined;
+}>;
+
+export type PublicHomeQuery = {
+  pageHomeHeroCollection: { items: Array<PublicHeroFieldsFragment | null> } | null;
+  pageHomeFeaturesCollection: { items: Array<PublicHomeSectionsFieldsFragment | null> } | null;
+  pageHomePartnersCollection: { items: Array<PageHomePartnersFieldsFragment | null> } | null;
+  footerCollection: { items: Array<FooterFieldsFragment | null> } | null;
+  landingMetadataCollection: { items: Array<LandingMetadataFieldsFragment | null> } | null;
+};
+
+export type PublicPlotsFieldsFragment = {
+  __typename: "PageHomeFeatures";
+  plotsTitle: string | null;
+  plotsIntro: string | null;
+  plotsImageAlt: string | null;
+  sys: { id: string };
+  plotsImage: ImageFieldsFragment | null;
+  plotsCollection: { items: Array<PublicFeatureFieldsFragment | null> } | null;
+  featuredExperimentsCollection: { items: Array<PublicFeatureFieldsFragment | null> } | null;
+  plotsSeo: SeoFieldsFragment | null;
+};
+
+export type PublicPlotsQueryVariables = Exact<{
+  locale?: string | null | undefined;
+  preview?: boolean | null | undefined;
+}>;
+
+export type PublicPlotsQuery = {
+  pageHomeFeaturesCollection: { items: Array<PublicPlotsFieldsFragment | null> } | null;
+};
+
+export type ProductFeatureFieldsFragment = {
+  anchor: string | null;
+  imageDark: ImageFieldsFragment | null;
+  imageNarrow: ImageFieldsFragment | null;
+  imageNarrowDark: ImageFieldsFragment | null;
+} & PublicFeatureFieldsFragment;
+
+export type PublicHomeProductFieldsFragment = {
+  __typename: "PageHomeFeatures";
+  sys: { id: string };
+  product:
+    | ({
+        partsCollection: { items: Array<ProductFeatureFieldsFragment | null> } | null;
+      } & ProductFeatureFieldsFragment)
+    | null;
+  sectionsCollection: {
+    items: Array<
+      | ({
+          partsCollection: { items: Array<ProductFeatureFieldsFragment | null> } | null;
+        } & ProductFeatureFieldsFragment)
+      | null
+    >;
+  } | null;
+  worksWith:
+    | ({
+        partsCollection: { items: Array<ProductFeatureFieldsFragment | null> } | null;
+      } & ProductFeatureFieldsFragment)
+    | null;
+  featuredExperimentsCollection: { items: Array<PublicFeatureFieldsFragment | null> } | null;
+  start:
+    | ({
+        partsCollection: { items: Array<ProductFeatureFieldsFragment | null> } | null;
+      } & ProductFeatureFieldsFragment)
+    | null;
+  startQuestionsCollection: { items: Array<FaqQuestionFieldsFragment | null> } | null;
+};
+
+export type PublicProductFieldsFragment = {
+  __typename: "PageHomeFeatures";
+  sys: { id: string };
+  productPage:
+    | ({
+        partsCollection: {
+          items: Array<
+            | ({
+                partsCollection: { items: Array<ProductFeatureFieldsFragment | null> } | null;
+              } & ProductFeatureFieldsFragment)
+            | null
+          >;
+        } | null;
+      } & ProductFeatureFieldsFragment)
+    | null;
+  productSeo: SeoFieldsFragment | null;
+};
+
+export type PublicHomeProductQueryVariables = Exact<{
+  locale?: string | null | undefined;
+  preview?: boolean | null | undefined;
+}>;
+
+export type PublicHomeProductQuery = {
+  pageHomeFeaturesCollection: { items: Array<PublicHomeProductFieldsFragment | null> } | null;
+};
+
+export type PublicProductQueryVariables = Exact<{
+  locale?: string | null | undefined;
+  preview?: boolean | null | undefined;
+}>;
+
+export type PublicProductQuery = {
+  pageHomeFeaturesCollection: { items: Array<PublicProductFieldsFragment | null> } | null;
+};
+
 export type ComponentReleaseNoteFieldsFragment = {
   __typename: "ComponentReleaseNote";
   slug: string | null;
@@ -804,6 +985,20 @@ export type ReleaseNoteBySlugQueryVariables = Exact<{
 export type ReleaseNoteBySlugQuery = {
   componentReleaseNoteCollection: {
     items: Array<ComponentReleaseNoteDetailFieldsFragment | null>;
+  } | null;
+};
+
+export type ReleasesPhotoQueryVariables = Exact<{
+  locale?: string | null | undefined;
+  preview?: boolean | null | undefined;
+}>;
+
+export type ReleasesPhotoQuery = {
+  landingMetadataCollection: {
+    items: Array<{
+      releasesPhotoAlt: string | null;
+      releasesPhoto: ImageFieldsFragment | null;
+    } | null>;
   } | null;
 };
 
@@ -1103,6 +1298,10 @@ export const PageFaqFieldsFragmentDoc = gql`
     internalName
     title
     intro
+    openingPhoto {
+      ...ImageFields
+    }
+    openingPhotoAlt
     questionsCollection {
       items {
         ...FaqQuestionFields
@@ -1291,6 +1490,10 @@ export const PageLandingFieldsFragmentDoc = gql`
     featuredBlogPost {
       ...ReferencePageBlogPostFields
     }
+    openingPhoto {
+      ...ImageFields
+    }
+    openingPhotoAlt
   }
 `;
 export const PagePoliciesFieldsFragmentDoc = gql`
@@ -1338,6 +1541,211 @@ export const PageTermsAndConditionsFieldsFragmentDoc = gql`
           }
         }
       }
+    }
+  }
+`;
+export const PublicFeatureFieldsFragmentDoc = gql`
+  fragment PublicFeatureFields on ComponentFeature {
+    __typename
+    sys {
+      id
+    }
+    title
+    subtitle
+    text {
+      json
+    }
+    image {
+      ...ImageFields
+    }
+    imageAlt
+    imageFocus
+    link {
+      ...ButtonFields
+    }
+    plot
+    caption
+    limits
+  }
+`;
+export const PublicAssistantFieldsFragmentDoc = gql`
+  fragment PublicAssistantFields on PageHomeFeatures {
+    __typename
+    sys {
+      id
+    }
+    assistantPage {
+      ...PublicFeatureFields
+      partsCollection(limit: 12) {
+        items {
+          ...PublicFeatureFields
+        }
+      }
+    }
+    assistantSeo {
+      ...SeoFields
+    }
+  }
+`;
+export const PublicHeroFieldsFragmentDoc = gql`
+  fragment PublicHeroFields on PageHomeHero {
+    __typename
+    sys {
+      id
+    }
+    headline
+    intro
+    primaryButton {
+      ...ButtonFields
+    }
+    setupLink {
+      ...ButtonFields
+    }
+    openingText
+    openingPlaysByItself
+    openingPhoto {
+      ...ImageFields
+    }
+    openingPhotoAlt
+  }
+`;
+export const PublicHomeSectionsFieldsFragmentDoc = gql`
+  fragment PublicHomeSectionsFields on PageHomeFeatures {
+    __typename
+    sys {
+      id
+    }
+    sectionsCollection(limit: 6) {
+      items {
+        ...PublicFeatureFields
+      }
+    }
+    featuredPlot {
+      ...PublicFeatureFields
+    }
+    assistantTeaser {
+      ...PublicFeatureFields
+    }
+    institute {
+      ...PublicFeatureFields
+    }
+  }
+`;
+export const PublicPlotsFieldsFragmentDoc = gql`
+  fragment PublicPlotsFields on PageHomeFeatures {
+    __typename
+    sys {
+      id
+    }
+    plotsTitle
+    plotsIntro
+    plotsImage {
+      ...ImageFields
+    }
+    plotsImageAlt
+    plotsCollection(limit: 12) {
+      items {
+        ...PublicFeatureFields
+      }
+    }
+    featuredExperimentsCollection(limit: 6) {
+      items {
+        ...PublicFeatureFields
+      }
+    }
+    plotsSeo {
+      ...SeoFields
+    }
+  }
+`;
+export const ProductFeatureFieldsFragmentDoc = gql`
+  fragment ProductFeatureFields on ComponentFeature {
+    ...PublicFeatureFields
+    anchor
+    imageDark {
+      ...ImageFields
+    }
+    imageNarrow {
+      ...ImageFields
+    }
+    imageNarrowDark {
+      ...ImageFields
+    }
+  }
+`;
+export const PublicHomeProductFieldsFragmentDoc = gql`
+  fragment PublicHomeProductFields on PageHomeFeatures {
+    __typename
+    sys {
+      id
+    }
+    product {
+      ...ProductFeatureFields
+      partsCollection(limit: 1) {
+        items {
+          ...ProductFeatureFields
+        }
+      }
+    }
+    sectionsCollection(limit: 6) {
+      items {
+        ...ProductFeatureFields
+        partsCollection(limit: 1) {
+          items {
+            ...ProductFeatureFields
+          }
+        }
+      }
+    }
+    worksWith {
+      ...ProductFeatureFields
+      partsCollection(limit: 6) {
+        items {
+          ...ProductFeatureFields
+        }
+      }
+    }
+    featuredExperimentsCollection(limit: 3) {
+      items {
+        ...PublicFeatureFields
+      }
+    }
+    start {
+      ...ProductFeatureFields
+      partsCollection(limit: 4) {
+        items {
+          ...ProductFeatureFields
+        }
+      }
+    }
+    startQuestionsCollection(limit: 4) {
+      items {
+        ...FaqQuestionFields
+      }
+    }
+  }
+`;
+export const PublicProductFieldsFragmentDoc = gql`
+  fragment PublicProductFields on PageHomeFeatures {
+    __typename
+    sys {
+      id
+    }
+    productPage {
+      ...ProductFeatureFields
+      partsCollection(limit: 8) {
+        items {
+          ...ProductFeatureFields
+          partsCollection(limit: 6) {
+            items {
+              ...ProductFeatureFields
+            }
+          }
+        }
+      }
+    }
+    productSeo {
+      ...SeoFields
     }
   }
 `;
@@ -1447,6 +1855,20 @@ export const LandingMetadataDocument = gql`
   }
   ${LandingMetadataFieldsFragmentDoc}
 `;
+export const LoginPhotosDocument = gql`
+  query loginPhotos($locale: String, $preview: Boolean) {
+    landingMetadataCollection(limit: 1, locale: $locale, preview: $preview) {
+      items {
+        loginPhotosCollection(limit: 8) {
+          items {
+            ...ImageFields
+          }
+        }
+      }
+    }
+  }
+  ${ImageFieldsFragmentDoc}
+`;
 export const PageBlogDocument = gql`
   query pageBlog(
     $locale: String
@@ -1468,7 +1890,7 @@ export const PageBlogDocument = gql`
       where: $where
     ) {
       items {
-        ...PageBlogPostFields
+        ...ReferencePageBlogPostFields
       }
     }
   }
@@ -1477,8 +1899,6 @@ export const PageBlogDocument = gql`
   ${ImageFieldsFragmentDoc}
   ${ReferencePageBlogPostFieldsFragmentDoc}
   ${AuthorFieldsFragmentDoc}
-  ${PageBlogPostFieldsFragmentDoc}
-  ${RichImageFieldsFragmentDoc}
 `;
 export const PageBlogDetailDocument = gql`
   query pageBlogDetail($slug: String!, $locale: String, $preview: Boolean) {
@@ -1564,6 +1984,7 @@ export const PageFaqDocument = gql`
     }
   }
   ${PageFaqFieldsFragmentDoc}
+  ${ImageFieldsFragmentDoc}
   ${FaqQuestionFieldsFragmentDoc}
 `;
 export const PageForceUpdateDocument = gql`
@@ -1740,6 +2161,102 @@ export const PublicNavigationDocument = gql`
   }
   ${ButtonFieldsFragmentDoc}
 `;
+export const PublicAssistantDocument = gql`
+  query publicAssistant($locale: String, $preview: Boolean) {
+    pageHomeFeaturesCollection(limit: 1, locale: $locale, preview: $preview) {
+      items {
+        ...PublicAssistantFields
+      }
+    }
+  }
+  ${PublicAssistantFieldsFragmentDoc}
+  ${PublicFeatureFieldsFragmentDoc}
+  ${ImageFieldsFragmentDoc}
+  ${ButtonFieldsFragmentDoc}
+  ${SeoFieldsFragmentDoc}
+`;
+export const PublicHomeDocument = gql`
+  query publicHome($locale: String, $preview: Boolean) {
+    pageHomeHeroCollection(limit: 1, locale: $locale, preview: $preview) {
+      items {
+        ...PublicHeroFields
+      }
+    }
+    pageHomeFeaturesCollection(limit: 1, locale: $locale, preview: $preview) {
+      items {
+        ...PublicHomeSectionsFields
+      }
+    }
+    pageHomePartnersCollection(limit: 1, locale: $locale, preview: $preview) {
+      items {
+        ...PageHomePartnersFields
+      }
+    }
+    footerCollection(limit: 1, locale: $locale, preview: $preview) {
+      items {
+        ...FooterFields
+      }
+    }
+    landingMetadataCollection(limit: 1, locale: $locale, preview: $preview) {
+      items {
+        ...LandingMetadataFields
+      }
+    }
+  }
+  ${PublicHeroFieldsFragmentDoc}
+  ${ButtonFieldsFragmentDoc}
+  ${ImageFieldsFragmentDoc}
+  ${PublicHomeSectionsFieldsFragmentDoc}
+  ${PublicFeatureFieldsFragmentDoc}
+  ${PageHomePartnersFieldsFragmentDoc}
+  ${PartnerFieldsFragmentDoc}
+  ${FooterFieldsFragmentDoc}
+  ${LandingMetadataFieldsFragmentDoc}
+`;
+export const PublicPlotsDocument = gql`
+  query publicPlots($locale: String, $preview: Boolean) {
+    pageHomeFeaturesCollection(limit: 1, locale: $locale, preview: $preview) {
+      items {
+        ...PublicPlotsFields
+      }
+    }
+  }
+  ${PublicPlotsFieldsFragmentDoc}
+  ${ImageFieldsFragmentDoc}
+  ${PublicFeatureFieldsFragmentDoc}
+  ${ButtonFieldsFragmentDoc}
+  ${SeoFieldsFragmentDoc}
+`;
+export const PublicHomeProductDocument = gql`
+  query publicHomeProduct($locale: String, $preview: Boolean) {
+    pageHomeFeaturesCollection(limit: 1, locale: $locale, preview: $preview) {
+      items {
+        ...PublicHomeProductFields
+      }
+    }
+  }
+  ${PublicHomeProductFieldsFragmentDoc}
+  ${ProductFeatureFieldsFragmentDoc}
+  ${PublicFeatureFieldsFragmentDoc}
+  ${ImageFieldsFragmentDoc}
+  ${ButtonFieldsFragmentDoc}
+  ${FaqQuestionFieldsFragmentDoc}
+`;
+export const PublicProductDocument = gql`
+  query publicProduct($locale: String, $preview: Boolean) {
+    pageHomeFeaturesCollection(limit: 1, locale: $locale, preview: $preview) {
+      items {
+        ...PublicProductFields
+      }
+    }
+  }
+  ${PublicProductFieldsFragmentDoc}
+  ${ProductFeatureFieldsFragmentDoc}
+  ${PublicFeatureFieldsFragmentDoc}
+  ${ImageFieldsFragmentDoc}
+  ${ButtonFieldsFragmentDoc}
+  ${SeoFieldsFragmentDoc}
+`;
 export const ActiveReleaseNotesDocument = gql`
   query activeReleaseNotes(
     $preview: Boolean
@@ -1809,6 +2326,19 @@ export const ReleaseNoteBySlugDocument = gql`
   ${ButtonFieldsFragmentDoc}
   ${SeoFieldsFragmentDoc}
   ${RichImageFieldsFragmentDoc}
+`;
+export const ReleasesPhotoDocument = gql`
+  query releasesPhoto($locale: String, $preview: Boolean) {
+    landingMetadataCollection(limit: 1, locale: $locale, preview: $preview) {
+      items {
+        releasesPhoto {
+          ...ImageFields
+        }
+        releasesPhotoAlt
+      }
+    }
+  }
+  ${ImageFieldsFragmentDoc}
 `;
 export const SitemapPagesDocument = gql`
   query sitemapPages($locale: String!, $limit: Int = 100, $skip: Int = 0) {
@@ -1897,6 +2427,24 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
             signal,
           }),
         "landingMetadata",
+        "query",
+        variables,
+      );
+    },
+    loginPhotos(
+      variables?: LoginPhotosQueryVariables,
+      requestHeaders?: GraphQLClientRequestHeaders,
+      signal?: RequestInit["signal"],
+    ): Promise<LoginPhotosQuery> {
+      return withWrapper(
+        (wrappedRequestHeaders) =>
+          client.request<LoginPhotosQuery>({
+            document: LoginPhotosDocument,
+            variables,
+            requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders },
+            signal,
+          }),
+        "loginPhotos",
         "query",
         variables,
       );
@@ -2207,6 +2755,96 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
         variables,
       );
     },
+    publicAssistant(
+      variables?: PublicAssistantQueryVariables,
+      requestHeaders?: GraphQLClientRequestHeaders,
+      signal?: RequestInit["signal"],
+    ): Promise<PublicAssistantQuery> {
+      return withWrapper(
+        (wrappedRequestHeaders) =>
+          client.request<PublicAssistantQuery>({
+            document: PublicAssistantDocument,
+            variables,
+            requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders },
+            signal,
+          }),
+        "publicAssistant",
+        "query",
+        variables,
+      );
+    },
+    publicHome(
+      variables?: PublicHomeQueryVariables,
+      requestHeaders?: GraphQLClientRequestHeaders,
+      signal?: RequestInit["signal"],
+    ): Promise<PublicHomeQuery> {
+      return withWrapper(
+        (wrappedRequestHeaders) =>
+          client.request<PublicHomeQuery>({
+            document: PublicHomeDocument,
+            variables,
+            requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders },
+            signal,
+          }),
+        "publicHome",
+        "query",
+        variables,
+      );
+    },
+    publicPlots(
+      variables?: PublicPlotsQueryVariables,
+      requestHeaders?: GraphQLClientRequestHeaders,
+      signal?: RequestInit["signal"],
+    ): Promise<PublicPlotsQuery> {
+      return withWrapper(
+        (wrappedRequestHeaders) =>
+          client.request<PublicPlotsQuery>({
+            document: PublicPlotsDocument,
+            variables,
+            requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders },
+            signal,
+          }),
+        "publicPlots",
+        "query",
+        variables,
+      );
+    },
+    publicHomeProduct(
+      variables?: PublicHomeProductQueryVariables,
+      requestHeaders?: GraphQLClientRequestHeaders,
+      signal?: RequestInit["signal"],
+    ): Promise<PublicHomeProductQuery> {
+      return withWrapper(
+        (wrappedRequestHeaders) =>
+          client.request<PublicHomeProductQuery>({
+            document: PublicHomeProductDocument,
+            variables,
+            requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders },
+            signal,
+          }),
+        "publicHomeProduct",
+        "query",
+        variables,
+      );
+    },
+    publicProduct(
+      variables?: PublicProductQueryVariables,
+      requestHeaders?: GraphQLClientRequestHeaders,
+      signal?: RequestInit["signal"],
+    ): Promise<PublicProductQuery> {
+      return withWrapper(
+        (wrappedRequestHeaders) =>
+          client.request<PublicProductQuery>({
+            document: PublicProductDocument,
+            variables,
+            requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders },
+            signal,
+          }),
+        "publicProduct",
+        "query",
+        variables,
+      );
+    },
     activeReleaseNotes(
       variables: ActiveReleaseNotesQueryVariables,
       requestHeaders?: GraphQLClientRequestHeaders,
@@ -2257,6 +2895,24 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
             signal,
           }),
         "releaseNoteBySlug",
+        "query",
+        variables,
+      );
+    },
+    releasesPhoto(
+      variables?: ReleasesPhotoQueryVariables,
+      requestHeaders?: GraphQLClientRequestHeaders,
+      signal?: RequestInit["signal"],
+    ): Promise<ReleasesPhotoQuery> {
+      return withWrapper(
+        (wrappedRequestHeaders) =>
+          client.request<ReleasesPhotoQuery>({
+            document: ReleasesPhotoDocument,
+            variables,
+            requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders },
+            signal,
+          }),
+        "releasesPhoto",
         "query",
         variables,
       );

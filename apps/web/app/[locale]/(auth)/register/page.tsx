@@ -43,7 +43,7 @@ export default async function UserRegistrationPage(props: {
   return (
     <>
       {/* Navbar stays sticky on top */}
-      <PublicNavbar locale={locale} searchParams={searchParams} />
+      <PublicNavbar isAuthPage locale={locale} searchParams={searchParams} />
 
       <AuthBackground alt="Registration background" />
 

@@ -5,6 +5,7 @@ import { cache } from "react";
 import { FaqContent } from "~/components/cms/faq";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
+import { withoutUnpublishedLinks } from "~/lib/contentful-partial";
 import { safeMetadata } from "~/lib/safe-metadata";
 
 import type { PageFaqFieldsFragment } from "@repo/cms/lib/__generated/sdk";
@@ -15,7 +16,7 @@ interface FaqPageProps {
 
 async function fetchFaq(locale: string, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
-  return (preview ? previewClient : client).pageFaq({ locale, preview });
+  return withoutUnpublishedLinks((preview ? previewClient : client).pageFaq({ locale, preview }));
 }
 
 const getPublishedFaq = unstable_cache((locale: string) => fetchFaq(locale, false), ["pageFaq"], {

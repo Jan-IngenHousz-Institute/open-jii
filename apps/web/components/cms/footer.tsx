@@ -7,6 +7,10 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import React from "react";
+import {
+  isPageToCome,
+  publicNavigationHref,
+} from "~/components/navigation/public-navigation-links";
 
 import type { FooterFieldsFragment, ButtonFieldsFragment } from "@repo/cms/lib/__generated/sdk";
 import { cn } from "@repo/ui/lib/utils";
@@ -15,6 +19,8 @@ interface HomeFooterProps {
   footerData: FooterFieldsFragment;
   preview: boolean;
   locale: string;
+  /** The launch pages that are live. Links to the others are left out. */
+  livePages: readonly string[];
   // Optional app-owned slot (e.g. the newsletter subscribe form) rendered
   // inside the footer layout without touching the Contentful content model.
   newsletterSlot?: React.ReactNode;
@@ -27,6 +33,7 @@ export const HomeFooter: React.FC<HomeFooterProps> = ({
   footerData,
   preview,
   locale,
+  livePages,
   newsletterSlot,
 }) => {
   const liveFooter = useContentfulLiveUpdates<FooterFieldsFragment>(footerData, {
@@ -57,6 +64,7 @@ export const HomeFooter: React.FC<HomeFooterProps> = ({
     <ul className="space-y-3 text-center text-sm md:text-left">
       {buttons.map((button, idx) => {
         if (!button?.label || !button.url) return null;
+        if (isPageToCome(publicNavigationHref(button.url, locale) ?? "", livePages)) return null;
 
         return (
           <li
@@ -97,7 +105,9 @@ export const HomeFooter: React.FC<HomeFooterProps> = ({
               </span>
             </div>
             {newsletterSlot && (
-              <div className="mt-6 w-full max-w-sm text-left">{newsletterSlot}</div>
+              <div id="newsletter" className="mt-6 w-full max-w-sm scroll-mt-20 text-left">
+                {newsletterSlot}
+              </div>
             )}
           </div>
 

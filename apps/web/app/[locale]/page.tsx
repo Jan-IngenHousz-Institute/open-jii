@@ -11,6 +11,15 @@ import { HomeHero as HomeHeroComponent } from "~/components/cms/home/hero";
 import { HomeKeyFeatures } from "~/components/cms/home/key-features";
 import { HomeAboutMission } from "~/components/cms/home/mission";
 import { HomePartners } from "~/components/cms/home/partners";
+import { loadLivePages } from "~/components/cms/live-pages";
+import { hasPublicAssistant } from "~/components/cms/public-assistant/load-public-assistant";
+import { LiveNumbersPanel } from "~/components/cms/public-home/live-numbers-panel";
+import { loadHomeProduct } from "~/components/cms/public-home/load-home-product";
+import { loadPublicHome } from "~/components/cms/public-home/load-public-home";
+import { PublicHome } from "~/components/cms/public-home/public-home";
+import { PublicPage } from "~/components/cms/public-page";
+import { loadPublicPlots } from "~/components/cms/public-plots/load-public-plots";
+import { hasPublicProduct } from "~/components/cms/public-product/load-public-product";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { buildTimeLocaleParams, getContentfulClients } from "~/lib/contentful";
 import { safeMetadata } from "~/lib/safe-metadata";
@@ -59,7 +68,9 @@ export function generateMetadata({ params }: HomePageProps): Promise<Metadata> {
   return safeMetadata(async () => {
     const { locale } = await params;
     const { isEnabled: preview } = await draftMode();
-    const { landingMetadata } = await getHomeData(locale, preview);
+    const landingMetadata =
+      (await loadPublicHome(locale))?.landingMetadata ??
+      (await getHomeData(locale, preview)).landingMetadata;
 
     const metadata: Metadata = {};
 
@@ -85,8 +96,44 @@ export const generateStaticParams = buildTimeLocaleParams;
 export default async function Home({ params }: HomePageProps) {
   const { locale } = await params;
   const { isEnabled: preview } = await draftMode();
+  const publicHome = await loadPublicHome(locale);
+
+  if (publicHome) {
+    const [product, hasProductPage, hasAssistant, plots] = await Promise.all([
+      loadHomeProduct(locale),
+      hasPublicProduct(locale),
+      hasPublicAssistant(locale),
+      loadPublicPlots(locale).catch(() => null),
+    ]);
+    return (
+      <PublicPage locale={locale} footer={publicHome.footer}>
+        <PublicHome
+          hero={publicHome.hero}
+          sections={publicHome.sections}
+          product={product}
+          hasProductPage={hasProductPage}
+          partners={publicHome.partners}
+          numbers={
+            // Streamed, so the warehouse never holds up the page. React asks for a key when it is
+            // still on its way as `PublicHome` renders.
+            <Suspense key="numbers" fallback={null}>
+              <LiveNumbersPanel locale={locale} />
+            </Suspense>
+          }
+          locale={locale}
+          hasAssistant={hasAssistant}
+          availablePlots={plots?.plotIds ?? []}
+          preview={preview}
+        />
+      </PublicPage>
+    );
+  }
+
   const { hero, mission, features, partners, footer } = await getHomeData(locale, preview);
-  const bundles = await loadNamespaceBundles(locale, HOME_NAMESPACES);
+  const [bundles, livePages] = await Promise.all([
+    loadNamespaceBundles(locale, HOME_NAMESPACES),
+    loadLivePages(locale),
+  ]);
 
   return (
     <TranslationBundles resources={bundles}>
@@ -113,6 +160,7 @@ export default async function Home({ params }: HomePageProps) {
         <HomeFooter
           locale={locale}
           footerData={footer}
+          livePages={livePages}
           preview={preview}
           newsletterSlot={<NewsletterSubscribeForm />}
         />

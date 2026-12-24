@@ -1,6 +1,7 @@
 import { SITE_URL } from "@/lib/site-url";
 import type { MetadataRoute } from "next";
 import { unstable_cache } from "next/cache";
+import { loadLivePages } from "~/components/cms/live-pages";
 import { getContentfulClients } from "~/lib/contentful";
 
 import { defaultLocale } from "@repo/i18n/config";
@@ -34,8 +35,8 @@ function languageAlternates(url: string): Record<string, string> {
   };
 }
 
-function staticSitemap(): MetadataRoute.Sitemap {
-  return publicRoutes.map((route) => {
+function staticSitemap(otherRoutes: string[]): MetadataRoute.Sitemap {
+  return [...publicRoutes, ...otherRoutes].map((route) => {
     // Locale availability is request-time feature-flagged. Static crawler output must only
     // advertise the locale that is guaranteed to resolve in every deployment.
     const defaultUrl = localizedUrl(defaultLocale, route);
@@ -169,7 +170,7 @@ const getCachedSitemapContent = unstable_cache(
 );
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const fallback = staticSitemap();
+  const fallback = staticSitemap(await loadLivePages(defaultLocale));
 
   try {
     const now = new Date();

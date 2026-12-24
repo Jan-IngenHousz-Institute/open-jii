@@ -1,0 +1,24 @@
+{
+  "header": {
+    "main": "Hauptmenü",
+    "home": "openJII Startseite",
+    "menu": "Menü",
+    "close": "Schließen",
+    "skip": "Zum Inhalt springen",
+    "logIn": "Anmelden",
+    "signUp": "Kostenlos registrieren",
+    "signUpShort": "Registrieren",
+    "platform": "Plattform",
+    "accountMenu": "Kontomenü"
+  },
+  "signIn": {
+    "experiment": "Melden Sie sich an oder registrieren Sie sich, um dieses Experiment zu öffnen.",
+    "dashboard": "Melden Sie sich an oder registrieren Sie sich, um dieses Dashboard zu öffnen."
+  },
+  "footer": {
+    "assistant": "Einen Assistenten fragen",
+    "links": "Fußzeile",
+    "releases": "Versionen",
+    "cookieSettings": "Cookie-Einstellungen"
+  }
+}

@@ -19,7 +19,7 @@ export default async function AuthErrorPage(props: {
   return (
     <>
       {/* Navbar stays sticky on top */}
-      <PublicNavbar locale={locale} />
+      <PublicNavbar isAuthPage locale={locale} />
 
       <AuthBackground alt="Error background" />
 

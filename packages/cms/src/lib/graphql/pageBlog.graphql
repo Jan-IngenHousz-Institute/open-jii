@@ -18,7 +18,7 @@ query pageBlog(
     where: $where
   ) {
     items {
-      ...PageBlogPostFields
+      ...ReferencePageBlogPostFields
     }
   }
 }

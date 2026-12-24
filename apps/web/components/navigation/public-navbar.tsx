@@ -1,12 +1,14 @@
 import { unstable_cache } from "next/cache";
 import { draftMode } from "next/headers";
+import { loadLivePages } from "~/components/cms/live-pages";
 import { env } from "~/env";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
 import { hasOAuthRequestInParams } from "~/lib/oauth-request-url";
+import { withinTimeLimit } from "~/lib/time-limit";
 import type { SearchParamType } from "~/util/searchParams";
 
-import { publicNavigationHref } from "./public-navigation-links";
+import { isPageToCome, publicNavigationHref } from "./public-navigation-links";
 import type { PublicNavigationLink } from "./public-navigation-links";
 import { UnifiedNavbar } from "./unified-navbar/unified-navbar";
 
@@ -33,22 +35,32 @@ const getPublishedNavigation = unstable_cache(
   { revalidate: PUBLISHED_CONTENT_SECONDS },
 );
 
+/** The links editors chose, without the ones to pages that are not live, or null for our own. */
+async function loadLinks(locale: string, isAuthPage: boolean) {
+  const { isEnabled: preview } = await draftMode();
+  const navigation = preview ? fetchNavigation(locale, true) : getPublishedNavigation(locale);
+  const [links, livePages] = await Promise.all([
+    isAuthPage ? withinTimeLimit(navigation, null) : navigation,
+    loadLivePages(locale),
+  ]);
+  const live = links?.filter(({ href }) => !isPageToCome(href, livePages)) ?? null;
+  return links?.length && live?.length === 0 ? null : live;
+}
+
 export async function PublicNavbar({
   locale,
   isHomePage = false,
+  isAuthPage = false,
   searchParams,
 }: {
   locale: string;
   isHomePage?: boolean;
+  /** Does not let a slow Contentful hold up signing in: a request from an app expires meanwhile. */
+  isAuthPage?: boolean;
   searchParams?: Record<string, SearchParamType>;
 }) {
-  const { isEnabled: preview } = await draftMode();
-  let links: PublicNavigationLink[] | null = null;
-  try {
-    links = await (preview ? fetchNavigation(locale, true) : getPublishedNavigation(locale));
-  } catch {
-    // Keep home and sign-in reachable if CMS content is unavailable.
-  }
+  // Keeps home and sign-in reachable if CMS content is unavailable.
+  const links = await loadLinks(locale, isAuthPage).catch(() => null);
   return (
     <UnifiedNavbar
       locale={locale}
