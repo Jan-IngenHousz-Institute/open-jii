@@ -3,7 +3,7 @@ import { renderHook, act } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import type { CommandResult, DeviceIdentity } from "@repo/iot";
-import { WebSerialAdapter } from "@repo/iot/transport/web";
+import { ChooserClosedError, WebSerialAdapter } from "@repo/iot/transport/web";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import { useIotConnections } from "./useIotConnections";
@@ -168,6 +168,17 @@ describe("useIotConnections", () => {
 
     expect(mockCreateAdapter).not.toHaveBeenCalled();
     expect(result.current.connections.map((c) => c.label)).toEqual(["Mock MultispeQ 1"]);
+  });
+
+  it("says nothing when the browser's list is closed without a choice", async () => {
+    mockCreateAdapter.mockRejectedValue(new ChooserClosedError());
+
+    const { result } = renderHook(() => useIotConnections("multispeq"));
+    await act(() => result.current.connect("serial"));
+
+    expect(result.current.connections).toEqual([]);
+    expect(result.current.error).toBeNull();
+    expect(result.current.isConnecting).toBe(false);
   });
 
   it("records the error and releases the adapter when connect fails", async () => {

@@ -9,7 +9,7 @@ import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";
 import type { DeviceIdentity, IDeviceDriver, ITransportAdapter } from "@repo/iot";
 import { canReadSerialOverInfo, identifyDevice, readSerialOverInfo } from "@repo/iot";
-import { WebSerialAdapter } from "@repo/iot/transport/web";
+import { ChooserClosedError, WebSerialAdapter } from "@repo/iot/transport/web";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { toast } from "@repo/ui/hooks/use-toast";
 
@@ -179,6 +179,7 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
       } catch (err) {
         // eslint-disable-next-line @typescript-eslint/no-empty-function
         await adapter?.disconnect().catch(() => {});
+        if (err instanceof ChooserClosedError) return;
         if (err instanceof PortFlashingError) {
           setError(t("iot.devices.firmware.flash.portFlashing"));
           return;

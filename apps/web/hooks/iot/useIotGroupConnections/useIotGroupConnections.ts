@@ -23,6 +23,7 @@ import {
   readSerialOverInfo,
 } from "@repo/iot";
 import {
+  ChooserClosedError,
   SerialPortInUseError,
   WebBluetoothAdapter,
   WebSerialAdapter,
@@ -115,10 +116,6 @@ function linkOf(source: BenchSource): BenchLink {
 
 function isPortFlashing(state: BenchUnitState): boolean {
   return state.kind === "failed" && state.reason === "portFlashing";
-}
-
-function isListDismissed(error: unknown): boolean {
-  return error instanceof DOMException && error.name === "NotFoundError";
 }
 
 function openAdapter(source: BenchSource): Promise<ITransportAdapter> {
@@ -380,7 +377,7 @@ export function useIotGroupConnections({ waitsForAmbyte }: BenchGroupOptions) {
       try {
         source = await pickSource(kind);
       } catch (error) {
-        if (!isListDismissed(error)) {
+        if (!(error instanceof ChooserClosedError)) {
           setPickError(error instanceof Error ? error.message : String(error));
         }
         return;

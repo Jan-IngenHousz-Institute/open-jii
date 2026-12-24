@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 import { WebBluetoothAdapter } from "./bluetooth.ts";
 import type { WebBluetoothConfig } from "./bluetooth.ts";
+import { ChooserClosedError } from "./chooser-closed-error.ts";
 
 // --- Mock helpers ---
 
@@ -446,6 +447,22 @@ describe("WebBluetoothAdapter", () => {
       await expect(WebBluetoothAdapter.requestAndConnect(DEFAULT_CONFIG)).rejects.toThrow(
         "No Bluetooth device selected",
       );
+    });
+
+    it("tells a list closed without a choice from a device without the service", async () => {
+      const gatt = createMockGATT(createMockCharacteristic(), createMockCharacteristic());
+      const noService = new DOMException("No Services matching UUID", "NotFoundError");
+      gatt.getPrimaryService.mockRejectedValue(noService);
+      asMockBluetooth()
+        .requestDevice.mockRejectedValueOnce(
+          new DOMException("User cancelled the requestDevice() chooser.", "NotFoundError"),
+        )
+        .mockResolvedValueOnce(createMockDevice(gatt));
+
+      await expect(WebBluetoothAdapter.requestAndConnect(DEFAULT_CONFIG)).rejects.toBeInstanceOf(
+        ChooserClosedError,
+      );
+      await expect(WebBluetoothAdapter.requestAndConnect(DEFAULT_CONFIG)).rejects.toBe(noService);
     });
 
     it("should connect when device is selected", async () => {

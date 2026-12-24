@@ -6,6 +6,7 @@ import type { Logger } from "../../utils/logger/logger.ts";
 import { defaultLogger } from "../../utils/logger/logger.ts";
 import { DEVICE_LOST } from "../interface.ts";
 import type { IReopenableTransportAdapter, SerialPortSettings } from "../interface.ts";
+import { ChooserClosedError } from "./chooser-closed-error.ts";
 
 // Web Serial API type declarations
 declare global {
@@ -353,7 +354,9 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
       throw new Error("Web Serial not supported in this browser");
     }
 
-    const port = await navigator.serial?.requestPort();
+    const port = await navigator.serial?.requestPort().catch((error: unknown) => {
+      throw ChooserClosedError.from(error);
+    });
 
     if (!port) {
       throw new Error("No serial port selected");

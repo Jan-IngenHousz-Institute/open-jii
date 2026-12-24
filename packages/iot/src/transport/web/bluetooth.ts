@@ -7,6 +7,7 @@ import type { Logger } from "../../utils/logger/logger.ts";
 import { defaultLogger } from "../../utils/logger/logger.ts";
 import { DEVICE_LOST } from "../interface.ts";
 import type { ITransportAdapter } from "../interface.ts";
+import { ChooserClosedError } from "./chooser-closed-error.ts";
 
 // Web Bluetooth API type declarations
 declare global {
@@ -232,10 +233,14 @@ export class WebBluetoothAdapter implements ITransportAdapter {
       throw new Error("Web Bluetooth not supported in this browser");
     }
 
-    const device = await navigator.bluetooth?.requestDevice({
-      filters: [{ services: [config.serviceUUID] }],
-      optionalServices: [config.serviceUUID],
-    });
+    const device = await navigator.bluetooth
+      ?.requestDevice({
+        filters: [{ services: [config.serviceUUID] }],
+        optionalServices: [config.serviceUUID],
+      })
+      .catch((error: unknown) => {
+        throw ChooserClosedError.from(error);
+      });
 
     if (!device) {
       throw new Error("No Bluetooth device selected");

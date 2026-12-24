@@ -24,7 +24,7 @@ import {
   isTransportSupported,
 } from "@repo/iot";
 import type { DeviceIdentity } from "@repo/iot";
-import { WebBluetoothAdapter, WebSerialAdapter } from "@repo/iot/transport/web";
+import { ChooserClosedError, WebBluetoothAdapter, WebSerialAdapter } from "@repo/iot/transport/web";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import { sensorFamilyToDeviceType } from "../device-type-mapping";
@@ -190,6 +190,7 @@ export function useIotCommunication(
       setDriver(null);
       setDeviceInfo(null);
       setIdentity(undefined);
+      if (err instanceof ChooserClosedError) return;
       if (err instanceof PortFlashingError) {
         setError(t("iot.devices.firmware.flash.portFlashing"));
         return;

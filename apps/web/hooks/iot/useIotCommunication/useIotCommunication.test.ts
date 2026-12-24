@@ -2,7 +2,7 @@ import { PortFlashingError, RunningFlashes } from "@/hooks/iot/useBenchFlash/run
 import { act, renderHook, waitFor } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { WebSerialAdapter } from "@repo/iot/transport/web";
+import { ChooserClosedError, WebSerialAdapter } from "@repo/iot/transport/web";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import {
@@ -78,6 +78,7 @@ vi.mock("../device-type-mapping", () => ({
 
 // Mock transport adapters
 vi.mock("@repo/iot/transport/web", () => ({
+  ChooserClosedError: class ChooserClosedError extends Error {},
   WebBluetoothAdapter: {
     requestAndConnect: vi.fn().mockResolvedValue({
       isConnected: vi.fn().mockReturnValue(true),
@@ -210,6 +211,17 @@ describe("useIotCommunication", () => {
     it("provides connect function", () => {
       const { result } = renderHook(() => useIotCommunication("multispeq", "bluetooth"));
       expect(typeof result.current.connect).toBe("function");
+    });
+
+    it("says nothing when the browser's list is closed without a choice", async () => {
+      vi.mocked(WebSerialAdapter.requestPort).mockRejectedValueOnce(new ChooserClosedError());
+      const { result } = renderHook(() => useIotCommunication("multispeq", "serial"));
+
+      await act(() => result.current.connect());
+
+      expect(result.current.error).toBeNull();
+      expect(result.current.isConnected).toBe(false);
+      expect(result.current.isConnecting).toBe(false);
     });
 
     it("errors when connecting multispeq via bluetooth (BLE not supported)", async () => {

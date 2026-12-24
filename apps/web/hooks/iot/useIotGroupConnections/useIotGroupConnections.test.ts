@@ -17,7 +17,7 @@ import {
   AmbyteTransportError,
   GenericCommandConnector,
 } from "@repo/iot";
-import { SerialPortInUseError } from "@repo/iot/transport/web";
+import { ChooserClosedError, SerialPortInUseError } from "@repo/iot/transport/web";
 
 import { useIotGroupConnections } from "./useIotGroupConnections";
 
@@ -35,6 +35,7 @@ vi.mock("@repo/iot/transport/web", () => ({
     connect: (port: unknown) => mockSerialConnect(port),
   },
   WebBluetoothAdapter: { requestDevice: vi.fn(), connect: vi.fn() },
+  ChooserClosedError: class ChooserClosedError extends Error {},
   SerialPortInUseError: class SerialPortInUseError extends Error {},
 }));
 
@@ -245,7 +246,7 @@ describe("useIotGroupConnections", () => {
   });
 
   it("adds no unit and says nothing when the list is closed without a pick", async () => {
-    mockRequestPort.mockRejectedValueOnce(new DOMException("No port selected", "NotFoundError"));
+    mockRequestPort.mockRejectedValueOnce(new ChooserClosedError());
 
     const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
     await act(() => result.current.connect("serial"));

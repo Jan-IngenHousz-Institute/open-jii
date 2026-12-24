@@ -34,6 +34,7 @@ import {
   identifyDeclaredInstrument,
   requiredRoles,
 } from "@repo/iot";
+import { ChooserClosedError } from "@repo/iot/transport/web";
 
 import { openSerialPort } from "../useIotCommunication/useIotCommunication";
 
@@ -630,6 +631,8 @@ export function useCalibrationRig(
 
       const generation = generationRef.current;
       const report = reporterFor(role, generation);
+      const statusBefore = statuses.get(role) ?? IDLE;
+      const heldBefore = unrecognisedRef.current.get(role);
       unrecognisedRef.current.delete(role);
       report({ kind: "connecting" });
 
@@ -690,6 +693,15 @@ export function useCalibrationRig(
 
         await holdUnrecognised(role, generation, transport, status);
       } catch (error) {
+        // Nothing was chosen, so the role and the port held for it are as they were.
+        if (error instanceof ChooserClosedError) {
+          if (heldBefore !== undefined && generation === generationRef.current) {
+            unrecognisedRef.current.set(role, heldBefore);
+          }
+          report(statusBefore);
+          return;
+        }
+
         await releasePort(transport);
         const message =
           error instanceof PortFlashingError
@@ -698,7 +710,7 @@ export function useCalibrationRig(
         report({ kind: "failed", message });
       }
     },
-    [bindFound, declaredRoles, holdUnrecognised, reporterFor, t],
+    [bindFound, declaredRoles, holdUnrecognised, reporterFor, statuses, t],
   );
 
   const askRole = useCallback(async (role: string, question: IdentityQuestion) => {

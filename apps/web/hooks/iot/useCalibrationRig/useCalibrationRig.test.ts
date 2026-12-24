@@ -20,6 +20,7 @@ import {
   MiniParDriver,
   MiniParReference,
 } from "@repo/iot";
+import { ChooserClosedError } from "@repo/iot/transport/web";
 
 import {
   REFERENCE_MAC,
@@ -34,12 +35,13 @@ import { rigSignature, useCalibrationRig } from "./useCalibrationRig";
 
 const mockOpenSerialPort =
   vi.fn<(settings: SerialPortSettings) => Promise<IReopenableTransportAdapter>>();
+const mockRequestPort = vi.fn<() => Promise<unknown>>();
 
 // The browser's port picker, so a test sees the settings a port was really opened with.
 vi.mock("@repo/iot/transport/web", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   WebSerialAdapter: {
-    requestPort: vi.fn(),
+    requestPort: () => mockRequestPort(),
     connect: (_port: unknown, settings: SerialPortSettings) => mockOpenSerialPort(settings),
   },
 }));
@@ -100,6 +102,7 @@ function repliesOf(status: RigRoleStatus | undefined): string[] {
 describe("useCalibrationRig", () => {
   beforeEach(() => {
     mockOpenSerialPort.mockReset();
+    mockRequestPort.mockReset();
   });
 
   it("lists one row per declared bench instrument, in declaration order, marking which a run needs", () => {
@@ -209,6 +212,32 @@ describe("useCalibrationRig", () => {
       message: "iot.devices.firmware.flash.portFlashing",
     });
     expect(mockOpenSerialPort).not.toHaveBeenCalled();
+  });
+
+  it("leaves a role as it was when the browser's list is closed without a choice", async () => {
+    const { result } = renderHook(() => useCalibrationRig(PROCEDURE, undefined));
+    mockRequestPort.mockRejectedValueOnce(new ChooserClosedError());
+    await act(() => result.current.connectRole("lamp"));
+
+    expect(statusOf(result.current, "lamp")).toEqual({ kind: "idle" });
+    expect(mockOpenSerialPort).not.toHaveBeenCalled();
+  });
+
+  it("keeps a port nothing recognised to be asked again when the list is closed over it", async () => {
+    const port = unknownPort("HELLO");
+    mockOpenSerialPort.mockResolvedValue(port.transport);
+    const { result } = renderHook(() => useCalibrationRig(PROCEDURE, undefined));
+    await act(() => result.current.connectRole("lamp"));
+    const unrecognised = statusOf(result.current, "lamp");
+
+    mockRequestPort.mockRejectedValueOnce(new ChooserClosedError());
+    await act(() => result.current.connectRole("lamp"));
+
+    expect(unrecognised?.kind).toBe("unrecognised");
+    expect(statusOf(result.current, "lamp")).toEqual(unrecognised);
+    await expect(
+      result.current.askRole("lamp", { command: "ID?", baudRate: 9600, lineEnding: "crlf" }),
+    ).resolves.toBeDefined();
   });
 
   it("returns a connected supply to rest without closing its port", async () => {

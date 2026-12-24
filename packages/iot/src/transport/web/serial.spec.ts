@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { AmbitDriver } from "../../driver/ambit/driver.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
 import { DEVICE_LOST } from "../interface.ts";
+import { ChooserClosedError } from "./chooser-closed-error.ts";
 import { SerialPortInUseError, WebSerialAdapter } from "./serial.ts";
 
 // --- Mock helpers ---
@@ -834,6 +835,15 @@ describe("WebSerialAdapter", () => {
 
       await expect(WebSerialAdapter.requestPort()).resolves.toBe(port);
       expect(port.open).not.toHaveBeenCalled();
+    });
+
+    it("tells a list closed without a choice from a browser that refused to show it", async () => {
+      const closed = new DOMException("No port selected by the user.", "NotFoundError");
+      const refused = new DOMException("Must be handling a user gesture.", "SecurityError");
+      asMockSerial().requestPort.mockRejectedValueOnce(closed).mockRejectedValueOnce(refused);
+
+      await expect(WebSerialAdapter.requestPort()).rejects.toBeInstanceOf(ChooserClosedError);
+      await expect(WebSerialAdapter.requestPort()).rejects.toBe(refused);
     });
   });
 
