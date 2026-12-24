@@ -67,6 +67,10 @@ const flasher = vi.hoisted(() => ({ scripts: new Map<string, Script>() }));
 /** A fake flasher that notes what it was handed: a release, or the one kept, and the image's thing. */
 vi.mock("@/hooks/iot/useGroupBenchFlash/bench-member-flasher", () => ({
   BenchMemberFlasher: class {
+    /** Passes any release: what the check refuses is proven in its own tests. */
+    check(_member: unknown, { version }: { version: string }) {
+      return Promise.resolve({ outcome: "passed", release: { tag: version, version } });
+    }
     flash(
       member: { deviceId: string },
       write: {
@@ -658,6 +662,45 @@ describe("GroupBenchCredentials", () => {
     const confirm = await screen.findByRole("alertdialog");
     expect(within(confirm).getByText("iot.groups.bench.credentials.rotateConfirm:1")).toBeVisible();
     expect(issue.called).toBe(false);
+  });
+
+  it("issues nothing to an Ambyte on a newer release until the operator picks the older one, and says it goes back", async () => {
+    const byte = ambyte("Byte 1", 1, { status: "active" });
+    const { issue } = mountBench({ members: [byte], units: [unitFor(byte, "1.5.0")] });
+    flasher.scripts.set(byte.deviceId, succeeds);
+    const user = userEvent.setup();
+    const start = { name: "iot.groups.bench.credentials.start:1" };
+
+    render(<GroupBenchContent />);
+    await chooseCredentials();
+    await fillSettings();
+    expect(within(deviceRow("Byte 1")).queryByText(/goesBack/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", start));
+
+    expect(await resultsRow("Byte 1")).toHaveTextContent(
+      "errors.reason.RELEASE_OLDER_THAN_UNIT:v1.4.0:1.5.0",
+    );
+    expect(issue.called).toBe(false);
+
+    await fillSettings();
+    await user.click(screen.getByRole("combobox", { name: /releaseLabel/ }));
+    await user.click(screen.getByRole("option", { name: "v1.4.0" }));
+    expect(
+      within(deviceRow("Byte 1")).getByText("iot.groups.bench.flash.goesBack:1.5.0:v1.4.0"),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", start));
+
+    const confirm = await screen.findByRole("alertdialog");
+    expect(within(confirm).getByText("iot.groups.bench.credentials.rotateConfirm:1")).toBeVisible();
+    await user.click(
+      within(confirm).getByRole("button", {
+        name: "iot.devices.firmware.flash.ambyte.rotateAction",
+      }),
+    );
+    await waitFor(() => {
+      expect(events).toContain(`flash ${byte.deviceId} v1.4.0 with ${thingOf(byte)}`);
+    });
+    expect(issuedFor(issue)).toEqual([byte.deviceId]);
   });
 
   it("says nothing changed on the unit when the platform refuses before issuing anything", async () => {

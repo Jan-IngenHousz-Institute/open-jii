@@ -24,8 +24,10 @@ import { rigSignature } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
 import type { UnitFirmware } from "@/hooks/iot/useCalibrationVersionForFirmware/useCalibrationVersionForFirmware";
 import { useCalibrationVersionForFirmware } from "@/hooks/iot/useCalibrationVersionForFirmware/useCalibrationVersionForFirmware";
 import { useCreateCalibrationRun } from "@/hooks/iot/useCreateCalibrationRun/useCreateCalibrationRun";
+import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type {
   BenchHandOver,
+  GoesBack,
   GroupFlashMember,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
@@ -141,10 +143,9 @@ type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "wr
 type SittingDevice = Pick<IotDevice, "id" | "name" | "serialNumber">;
 
 /** Where a flash takes the unit from, and the version it last reported. */
-interface FlashSource {
+interface FlashSource extends Pick<GroupFlashMember, "reported" | "storage"> {
   unitId: string;
   port: SerialPort;
-  reported: string | undefined;
 }
 
 /** A unit read in its bootloader has no connection, so its flash is keyed by this. */
@@ -1385,20 +1386,11 @@ export function CalibrationWizard({
    * answered on after its restart.
    */
   async function flashUnit(source: FlashSource, device: IotDevice) {
-    const { flashFamily, release } = sittingFlash;
-    if (flashFamily === undefined || release === null) return;
+    const member = flashMemberOf(source, device);
+    if (member === null) return;
 
     const unitTurn = turn;
     void joinGroup(device, unitTurn);
-    const member: GroupFlashMember = {
-      deviceId: device.id,
-      serialNumber: device.serialNumber,
-      family: flashFamily,
-      unitId: source.unitId,
-      source: { kind: "serial", port: source.port },
-      release: { kind: "picked", release },
-      reported: source.reported,
-    };
     const handOver: BenchHandOver = {
       isConnected: (unitId) => unitId === source.unitId,
       close: async () => {
@@ -1430,17 +1422,45 @@ export function CalibrationWizard({
     );
   }
 
+  /** The unit as the flash takes it, or null while no release is picked for it. */
+  function flashMemberOf(source: FlashSource, device: IotDevice): GroupFlashMember | null {
+    const { flashFamily, release, isDefaultPick } = sittingFlash;
+    if (flashFamily === undefined || release === null) return null;
+
+    const { unitId, port, reported, storage } = source;
+    return {
+      deviceId: device.id,
+      serialNumber: device.serialNumber,
+      family: flashFamily,
+      unitId,
+      source: { kind: "serial", port },
+      release: { kind: "picked", release, isDefault: isDefaultPick },
+      reported,
+      storage,
+    };
+  }
+
+  /** Set when the picked release takes the unit back to an older one. */
+  function goesBackOf(): GoesBack | undefined {
+    const source = flashSourceOf();
+    const member =
+      source === null || unitDevice === undefined ? null : flashMemberOf(source, unitDevice);
+    const flashTurn = member === null ? undefined : GroupBenchFlashRun.flashTurnOf(member);
+    return flashTurn?.kind === "write" ? flashTurn.goesBack : undefined;
+  }
+
   /** The unit's port as a flash takes it: its connection's, or the one read in its bootloader. */
   function flashSourceOf(): FlashSource | null {
     if (connection?.port !== undefined) {
       return {
         unitId: connection.id,
         port: connection.port,
-        reported: connection.identity.firmwareVersion,
+        ...GroupBenchFlashRun.firmwareOf(connection.identity),
       };
     }
     if (bootRead?.status === "read") {
-      return { unitId: BOOT_READ_UNIT, port: bootRead.port, reported: undefined };
+      const { port } = bootRead;
+      return { unitId: BOOT_READ_UNIT, port, reported: undefined, storage: { kind: "unknown" } };
     }
     return null;
   }
@@ -1540,10 +1560,22 @@ export function CalibrationWizard({
         releases={sittingFlash.releases}
         isError={sittingFlash.isReleasesError}
         picked={sittingFlash.pickedTag}
+        isDefault={sittingFlash.isDefaultPick}
         disabled={sittingFlash.isFlashing}
         onPick={sittingFlash.pickRelease}
         onRetry={sittingFlash.retryReleases}
       />
+    );
+  }
+
+  function renderGoesBack() {
+    const goesBack = isFlashDue ? goesBackOf() : undefined;
+    if (goesBack === undefined) return null;
+
+    return (
+      <p className="text-muted-foreground text-sm">
+        {t("iot.groups.bench.flash.goesBack", { ...goesBack })}
+      </p>
     );
   }
 
@@ -1647,6 +1679,7 @@ export function CalibrationWizard({
             onRegistered={carryOnWith}
           />
         )}
+        {renderGoesBack()}
         {renderFlash()}
         {renderVersionRefusal()}
         {renderStartNotice()}

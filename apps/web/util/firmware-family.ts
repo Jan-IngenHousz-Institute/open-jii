@@ -7,8 +7,8 @@ import type {
 import type { DeviceFirmwareVersion } from "@repo/api/domains/iot/iot.schema";
 import { AmbyteFlashBundle } from "@repo/iot";
 
-/** The families flashed at a bench so far; each other family switches on with its releases. */
-export const BENCH_FLASH_FAMILIES = ["ambit", "ambyte"] as const;
+/** The families flashed at a bench; a new one switches on with its first release. */
+export const BENCH_FLASH_FAMILIES = ["minipar", "ambit", "ambyte"] as const;
 
 export type BenchFlashFamily = (typeof BENCH_FLASH_FAMILIES)[number];
 
@@ -54,21 +54,35 @@ export function latestReportedVersion(versions: DeviceFirmwareVersion[]): string
 }
 
 const RELEASE_TAG = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const AMBIT_RELEASE_ASSETS = ["manifest.json", "bootloader.bin", "partitions.bin", "boot_app0.bin"];
+const MANIFEST_RELEASE_ASSETS = [
+  "manifest.json",
+  "bootloader.bin",
+  "partitions.bin",
+  "boot_app0.bin",
+];
 const AMBIT_APP_ASSET = /^ambit-fw-v.+\.bin$/;
+const MINIPAR_APP_ASSET = /^minipar-fw-v.+\.bin$/;
 
 /**
- * An Ambit release a bench can flash: its tag is a version number and it carries
+ * A release of single images a bench can flash: its tag is a version number and it carries
  * `manifest.json` and the four images it lists. Tooling releases share the repository.
  */
-export function isFlashableAmbitRelease(release: FirmwareRelease): boolean {
+function isFlashableManifestRelease(release: FirmwareRelease, appAsset: RegExp): boolean {
   const names = release.assets.map((asset) => asset.name);
 
   return (
     RELEASE_TAG.test(release.version) &&
-    AMBIT_RELEASE_ASSETS.every((name) => names.includes(name)) &&
-    names.some((name) => AMBIT_APP_ASSET.test(name))
+    MANIFEST_RELEASE_ASSETS.every((name) => names.includes(name)) &&
+    names.some((name) => appAsset.test(name))
   );
+}
+
+export function isFlashableAmbitRelease(release: FirmwareRelease): boolean {
+  return isFlashableManifestRelease(release, AMBIT_APP_ASSET);
+}
+
+export function isFlashableMiniparRelease(release: FirmwareRelease): boolean {
+  return isFlashableManifestRelease(release, MINIPAR_APP_ASSET);
 }
 
 /**
@@ -82,29 +96,40 @@ export function isFlashableAmbyteRelease(release: FirmwareRelease): boolean {
   );
 }
 
-export function isFlashableRelease(family: BenchFlashFamily, release: FirmwareRelease): boolean {
-  return family === "ambyte" ? isFlashableAmbyteRelease(release) : isFlashableAmbitRelease(release);
-}
-
 /**
- * How a release relates to the firmware the unit runs. An Ambit's manifest names no
- * storage-compatible fallback, so a release older than the running one is refused.
+ * How a release relates to the firmware the unit runs. An older one goes on only as a fallback
+ * that keeps the unit's stored data. An Ambyte's image declares what it stores, so `fallback` is
+ * decided by the release check before the write; the other families' manifests name none, so
+ * `older` is refused.
  */
-export type FlashChoice = "update" | "reflash" | "older";
+export type FlashChoice = "update" | "reflash" | "fallback" | "older";
 
 /** A version or tag without the leading `v` a tag carries and a build may not. */
 export const bareFirmwareVersion = (value: string) => value.trim().replace(/^v/i, "");
 
-export function flashChoice(releaseTag: string, running: string | null): FlashChoice {
+const PLAIN_VERSION = /^\d+(?:\.\d+)*$/;
+
+export function flashChoice(
+  family: BenchFlashFamily,
+  releaseTag: string,
+  running: string | null,
+): FlashChoice {
   const order =
     running === null
       ? null
       : compareFirmwareVersions(bareFirmwareVersion(releaseTag), bareFirmwareVersion(running));
 
-  if (order === null || order > 0) {
+  if (running === null || order === null || order > 0) {
     return "update";
   }
-  return order === 0 ? "reflash" : "older";
+  if (order < 0) {
+    return family === "ambyte" ? "fallback" : "older";
+  }
+
+  // A build between releases, such as 1.4.0-2-gabc123, shares the release's numbers.
+  const isReleaseBuild =
+    isSameFirmwareVersion(running, releaseTag) || PLAIN_VERSION.test(bareFirmwareVersion(running));
+  return isReleaseBuild ? "reflash" : "update";
 }
 
 /** The newer of two versions, either of which may be unknown. */
@@ -117,8 +142,9 @@ export function newerFirmwareVersion(a: string | null, b: string | null): string
     : b;
 }
 
-/** Which of a family's releases a bench can flash; a family joins with its switch-on. */
+/** Which of a family's releases a bench can flash. */
 export const FLASHABLE_RELEASE: Record<BenchFlashFamily, (release: FirmwareRelease) => boolean> = {
+  minipar: isFlashableMiniparRelease,
   ambit: isFlashableAmbitRelease,
   ambyte: isFlashableAmbyteRelease,
 };

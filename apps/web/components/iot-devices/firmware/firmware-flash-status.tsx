@@ -1,6 +1,7 @@
 "use client";
 
-import type { BenchFlashState } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import type { BenchFlashFailure } from "@/hooks/iot/useBenchFlash/bench-flash";
+import type { BenchFlashState, ReadyUnit } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { CheckCircle2, Loader2 } from "lucide-react";
 
 import { useTranslation } from "@repo/i18n";
@@ -19,7 +20,6 @@ interface FirmwareFlashStatusProps {
 type RunningState = Extract<BenchFlashState, { kind: "running" }>;
 type DoneState = Extract<BenchFlashState, { kind: "done" }>;
 type ReadingState = Extract<BenchFlashState, { kind: "readingUnit" }>;
-type NotStartedState = Extract<BenchFlashState, { kind: "notStarted" }>;
 
 export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatusProps) {
   const { t } = useTranslation("iot");
@@ -88,10 +88,21 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
       : t("iot.devices.firmware.flash.ambyte.done", { version: done.version });
   }
 
-  function notStartedText(notStarted: NotStartedState) {
-    return notStarted.withSettings
-      ? t(`iot.devices.firmware.flash.ambyte.${notStarted.reason}`)
-      : t(`iot.devices.firmware.flash.${notStarted.reason}`);
+  function renderFailure(failure: BenchFlashFailure) {
+    return (
+      <div role="alert">
+        <FirmwareFlashFailure failure={failure} />
+      </div>
+    );
+  }
+
+  function renderCheck({ check }: ReadyUnit) {
+    if (check === undefined) {
+      return null;
+    }
+    return check.kind === "checking"
+      ? renderStep(t("iot.devices.firmware.flash.stage.downloading"))
+      : renderFailure(check.failure);
   }
 
   function renderDone(done: DoneState) {
@@ -108,8 +119,9 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
 
   switch (state.kind) {
     case "idle":
-    case "ready":
       return null;
+    case "ready":
+      return renderCheck(state);
     case "choosingPort":
       return renderStep(t("iot.devices.firmware.flash.stage.choosingPort"));
     case "readingUnit":
@@ -119,15 +131,13 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
     case "done":
       return renderDone(state);
     case "failed":
-      return (
-        <div role="alert">
-          <FirmwareFlashFailure failure={state.failure} />
-        </div>
-      );
+      return renderFailure(state.failure);
     case "notStarted":
       return (
         <p role="alert" className="text-destructive text-sm">
-          {notStartedText(state)}
+          {state.withSettings
+            ? t("iot.devices.firmware.flash.ambyte.recordRefused")
+            : t("iot.devices.firmware.flash.recordRefused")}
         </p>
       );
     case "unrecorded":

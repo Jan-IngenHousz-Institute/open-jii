@@ -1,3 +1,5 @@
+import type { AmbyteStorage } from "../driver/ambyte/interface.ts";
+
 /**
  * Sensor families identifiable over a local (serial/BLE) connection. Kept in
  * sync by hand with `zSensorFamily` in @repo/api (schemas/protocol.schema.ts)
@@ -24,6 +26,13 @@ export interface DeviceIdentity {
   name?: string;
   deviceId?: string;
   firmwareVersion?: string;
+  /** The whole version the unit printed, where `firmwareVersion` keeps only its numeric core. */
+  firmwareBuild?: string;
+  /**
+   * What an Ambyte's firmware declares about the measurements it keeps: null when it answered and
+   * declares nothing, absent when it did not answer.
+   */
+  storage?: AmbyteStorage | null;
   batteryPercent?: number;
   /** Raw probe / device_info payload for display and debugging. */
   raw: Record<string, unknown>;

@@ -23,16 +23,12 @@ describe("flashEligibility", () => {
     });
   });
 
-  it("says a family whose bench flash is not switched on yet so", () => {
-    expect(flashEligibility("minipar", MANAGER)).toEqual({
-      kind: "ineligible",
-      reason: "notSwitchedOn",
-    });
-  });
-
-  it("flashes an Ambyte, whose bench flash is switched on", () => {
-    expect(flashEligibility("ambyte", MANAGER)).toEqual({ kind: "eligible", family: "ambyte" });
-  });
+  it.each(["minipar", "ambyte"] as const)(
+    "flashes a %s, whose bench flash is switched on",
+    (family) => {
+      expect(flashEligibility(family, MANAGER)).toEqual({ kind: "eligible", family });
+    },
+  );
 
   it("waits for the device's access, and refuses someone who may only view it", () => {
     expect(flashEligibility("ambit", undefined)).toEqual({

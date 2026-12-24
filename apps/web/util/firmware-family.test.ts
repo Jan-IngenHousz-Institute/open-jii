@@ -8,6 +8,7 @@ import {
   isBenchFlashFamily,
   isFlashableAmbitRelease,
   isFlashableAmbyteRelease,
+  isFlashableMiniparRelease,
   isSameFirmwareVersion,
   newerFirmwareVersion,
 } from "./firmware-family";
@@ -30,11 +31,12 @@ describe("isBenchFlashFamily", () => {
   it("holds only the families switched on for a bench flash", () => {
     expect(isBenchFlashFamily("ambit")).toBe(true);
     expect(isBenchFlashFamily("ambyte")).toBe(true);
-    expect(isBenchFlashFamily("minipar")).toBe(false);
+    expect(isBenchFlashFamily("minipar")).toBe(true);
     expect(isBenchFlashFamily("multispeq")).toBe(false);
   });
 
   it("reads each switched-on family's releases with its own rule", () => {
+    expect(FLASHABLE_RELEASE.minipar).toBe(isFlashableMiniparRelease);
     expect(FLASHABLE_RELEASE.ambit).toBe(isFlashableAmbitRelease);
     expect(FLASHABLE_RELEASE.ambyte).toBe(isFlashableAmbyteRelease);
   });
@@ -141,19 +143,46 @@ describe("isFlashableAmbitRelease", () => {
   });
 });
 
+describe("isFlashableMiniparRelease", () => {
+  const release = (...names: string[]) =>
+    createFirmwareRelease({
+      version: "v1.7.1",
+      assets: names.map((name) => ({
+        name,
+        sizeBytes: 1024,
+        downloadUrl: `https://example.org/${name}`,
+      })),
+    });
+  const shared = ["manifest.json", "bootloader.bin", "partitions.bin", "boot_app0.bin"];
+
+  it("takes the assets MiniPAR v1.7.1 published, and no other family's image", () => {
+    expect(isFlashableMiniparRelease(release(...shared, "minipar-fw-v1.7.1.bin"))).toBe(true);
+    expect(isFlashableMiniparRelease(release(...shared, "ambit-fw-v1.7.1.bin"))).toBe(false);
+    expect(isFlashableMiniparRelease(release("minipar-fw-v1.7.1.bin"))).toBe(false);
+  });
+});
+
 describe("flashChoice", () => {
   it("offers a newer release, or any release when the running version is unknown", () => {
-    expect(flashChoice("v1.4.0", "1.3.2")).toBe("update");
-    expect(flashChoice("v1.4.0", null)).toBe("update");
+    expect(flashChoice("ambit", "v1.4.0", "1.3.2")).toBe("update");
+    expect(flashChoice("ambit", "v1.4.0", null)).toBe("update");
   });
 
   it("calls the running version, or its release candidate, a reflash", () => {
-    expect(flashChoice("v1.4.0", "1.4.0")).toBe("reflash");
-    expect(flashChoice("v1.4.0-rc.3", "v1.4.0")).toBe("reflash");
+    expect(flashChoice("ambit", "v1.4.0", "1.4.0")).toBe("reflash");
+    expect(flashChoice("ambit", "v1.4.0-rc.3", "v1.4.0")).toBe("reflash");
+    expect(flashChoice("ambit", "v1.4.0-rc.3", "1.4.0-rc.3")).toBe("reflash");
   });
 
-  it("calls a release older than the running one older", () => {
-    expect(flashChoice("v1.3.0", "1.4.0")).toBe("older");
+  it("offers the release to a unit on a developer build of the same numbers", () => {
+    expect(flashChoice("ambit", "v1.4.0", "1.4.0-2-gabc123-dirty")).toBe("update");
+    expect(flashChoice("ambyte", "v1.4.0", "1.4.0-rc.3")).toBe("update");
+  });
+
+  it("refuses a release older than the running one, unless its image declares what it stores", () => {
+    expect(flashChoice("ambit", "v1.3.0", "1.4.0")).toBe("older");
+    expect(flashChoice("minipar", "v1.3.0", "1.4.0")).toBe("older");
+    expect(flashChoice("ambyte", "v1.3.0", "1.4.0")).toBe("fallback");
   });
 });
 

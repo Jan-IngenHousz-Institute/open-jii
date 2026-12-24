@@ -344,8 +344,8 @@ top of the **Connect** step, is filled in once for the whole tray:
   before it is measured, the way a group's
   [Bench tab picks one](/guide/devices-protocols/device-groups#pick-a-release-for-each-family):
   the newest stable release is picked at first, and **No release, skip these
-  devices** runs the tray without flashing. A family the bench cannot flash yet,
-  today a MiniPAR, shows why, and its tray runs with no release picked.
+  devices** runs the tray without flashing. A family the bench does not flash,
+  such as a MultispeQ, shows why, and its tray runs with no release picked.
 
 With a release picked, the **Connect** step offers **Flash** with the release's
 version once the wizard knows which device the unit is. The bench's other
@@ -355,7 +355,9 @@ tab, and opens the port again for the run, on the port the unit came back on. A
 unit that already reports the release is not flashed again, and its row says it
 was already on that release. A unit that reports a newer release than the one
 picked is not flashed either: its row says why, and it is measured on its own
-firmware, where the calibration's own firmware range still decides. Select
+firmware, where the calibration's own firmware range still decides. An Ambyte
+takes an older release you picked yourself, if the release keeps its
+measurements readable, and the step says so before you flash. Select
 **Continue** to measure the unit. A flash that fails shows the step it stopped
 at and why, and anything the unit printed, labelled as coming from the device.
 That unit is not measured: **Next unit** takes the next one. If a unit does not

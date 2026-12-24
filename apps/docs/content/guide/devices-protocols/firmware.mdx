@@ -1,9 +1,9 @@
 ---
 title: "Firmware"
-description: "See which firmware a device runs, what JII has published for it, and flash a release onto an Ambit or an Ambyte at the bench."
+description: "See which firmware a device runs, what JII has published for it, and flash a release onto a MiniPAR, an Ambit or an Ambyte at the bench."
 ---
 
-{/* verified: code@5f7e5be4ff 2026-12-22 */}
+{/* verified: code@e61b8b5554 2026-12-24 */}
 
 MiniPAR, Ambit and Ambyte devices have a **Firmware** tab. It shows the version
 the device last reported under **On this device**, the releases written onto it
@@ -13,26 +13,28 @@ A MultispeQ has no Firmware tab, because JII publishes no MultispeQ firmware.
 
 ## Flash at the bench
 
-To flash is to write a firmware release onto a unit over its cable. On an Ambit
-or an Ambyte, the Firmware tab has a **Flash at the bench** panel that does this
-from the browser and records each flash on the device. An Ambyte gets its
-credentials and Wi-Fi settings in the same session, as
+To flash is to write a firmware release onto a unit over its cable. The Firmware
+tab of a MiniPAR, an Ambit or an Ambyte has a **Flash at the bench** panel that
+does this from the browser and records each flash on the device. An Ambyte gets
+its credentials and Wi-Fi settings in the same session, as
 [Flash an Ambyte](#flash-an-ambyte) describes.
 
-<Callout type="info">
-  The Ambit and the Ambyte can be flashed at the bench. The MiniPAR follows once its releases ship a
-  manifest that lists each image with its digest.
-</Callout>
+The page checks a release before it writes any of it, and refuses one that fails.
+[What is checked before a write](#what-is-checked-before-a-write) lists the
+checks and what each refusal means.
 
 ### What you need
 
-- An Ambit or an Ambyte registered in **Devices**, on which you have **Can
-  edit**. With **Can view** you see its flashes, not the panel.
+- A MiniPAR, an Ambit or an Ambyte registered in **Devices**, on which you have
+  **Can edit**. With **Can view** you see its flashes, not the panel.
 - A desktop browser that can reach a serial port, such as Chrome or Edge.
 - The unit plugged into the computer by its USB cable. Close any serial monitor
   or other flashing tool that holds the port.
 
 ### Flash a release
+
+These steps are for a MiniPAR or an Ambit. An Ambyte starts the same way and then
+asks for its settings.
 
 1. Open the device and select the **Firmware** tab. Under **Flash at the
    bench**, select **Choose the port** and choose the unit's port in the
@@ -42,24 +44,25 @@ credentials and Wi-Fi settings in the same session, as
    the unit named, from releases whose tag is a version number and that carry
    `manifest.json` and the four images it lists. Pick another release if you
    need to. The version the unit runs is offered as **Reflash**, never picked
-   for you. A release older than it cannot be flashed, because Ambit releases
-   name no release that can safely be fallen back to. If the unit names no
-   version, the panel judges releases against the newest version the platform
+   for you. A release older than it cannot be flashed, because the releases of
+   these two families name no release that can safely be fallen back to. A unit
+   on a build made between releases, such as `1.4.0-2-gabc123`, is not on
+   release `v1.4.0`, so that release is offered as an update. If the unit names
+   no version, the panel judges releases against the newest version the platform
    knows for the device, from its reports or its last flash. If the platform
-   knows none either, the unit is treated as blank: the newest stable release
-   is picked and no release is refused.
+   knows none either, the unit is treated as blank: the newest stable release is
+   picked and none is refused for its age.
 3. Select **Flash** (or **Reflash**). The flash runs on the port you already
    chose, without asking for it again.
-4. The page downloads the release and checks each image against the SHA-256 in
-   its manifest. It then connects to the unit's bootloader and checks two
-   things before writing anything: that the unit is this device, by comparing
-   the MAC the chip reports with the device's serial, and that the unit's
-   partition table is the release's, or still erased on a blank unit.
+4. The page downloads the release and checks it. It then connects to the unit's
+   bootloader and checks the unit. Nothing is written until every check in
+   [What is checked before a write](#what-is-checked-before-a-write) has passed.
 5. The page writes the four images, reads each one back, and restarts the
    unit. If the unit's port does not come back on its own, the panel asks you
    to choose it again.
 6. The flash succeeds once the restarted unit reports the version in the
-   release's manifest, within 180 seconds.
+   release's manifest, within 180 seconds. The whole version has to match, so a
+   build made between releases does not count as the release it came after.
 
 The flash writes the bootloader, the partition table, `boot_app0.bin` and the
 application at 0x0, 0x8000, 0xe000 and 0x10000. It never writes the settings
@@ -78,11 +81,17 @@ the experiment the unit measures for and the name and password of the Wi-Fi
 network it joins.
 
 1. Choose the port as in [Flash a release](#flash-a-release). The panel asks the
-   unit's console for its identity, which names the firmware it runs.
+   unit's console for its identity, which names the firmware it runs and how it
+   stores its measurements. If the unit does not answer, the panel says so and
+   takes no release for it, unless
+   [its last write failed part way](#when-a-flash-stops). An Ambyte that is
+   recovering its SD card can take more than 90 seconds to start, so wait until
+   it has started and choose the port again.
 2. Pick a release. The panel offers releases whose tag is a version number and
    that carry the firmware's flash bundle, `ambyte-iot-v<version>.zip`. Schedule
-   and tooling releases are left out. Releases are judged against the version
-   the unit runs as on an Ambit.
+   and tooling releases are left out. The newest stable release above the
+   version the unit runs is picked for you. You can pick an older one, and it is
+   written only if it keeps the unit's measurements readable.
 3. Choose the experiment, type the network's name and password, and check the
    [time zone](#where-the-time-zone-comes-from). The unit holds one Wi-Fi
    network.
@@ -92,35 +101,37 @@ network it joins.
 5. If the device already has a certificate, the panel first warns that it gets
    a new one and that the current one stops working at once. Nothing is issued
    until you confirm.
-6. The platform issues the device's credentials and builds the settings image,
+6. The page downloads the release and checks who signed it and whether it keeps
+   the unit's measurements readable. If it refuses the release, no credentials
+   are issued and the device keeps the certificate it has. Writing the settings
+   alone writes no release, so there is none to check.
+7. The platform issues the device's credentials and builds the settings image,
    once. The page holds the image in memory only: it is never stored and never
-   logged. The page checks the unit as on an Ambit, then writes the bundle's
-   four images at 0x0, 0x8000, 0xf000 and 0x20000 and the settings image at
-   0x9000. Writing the settings alone writes 0x9000 only and skips the partition
-   table check. The bundle lists no digests, so its images are checked by
-   reading them back after the write.
-7. The write succeeds once the restarted unit reports the release's version, or
+   logged. The page checks the unit, then writes the bundle's four images at 0x0,
+   0x8000, 0xf000 and 0x20000 and the settings image at 0x9000. Writing the
+   settings alone writes 0x9000 only and skips the partition table check.
+8. The write succeeds once the restarted unit reports the release's version, or
    the version it ran for the settings alone, and its identity names this
    device's thing name. The page then sets the unit's clock to the current time.
    If the unit refuses, the write still succeeds and the panel says the clock is
    not set. If the outcome is unknown or the unit cannot be reached, the panel
    says that instead of calling it a refusal.
-8. The page records the write, then waits for the unit to
+9. The page records the write, then waits for the unit to
    [join its Wi-Fi network](#whether-the-unit-joined-its-wi-fi). This takes up
    to about a minute and a half, because the unit restarts when its port opens.
-9. The panel shows what the unit reported: its firmware, the schedule it loaded,
-   its clock, and whether it joined the network.
+10. The panel shows what the unit reported: its firmware, the schedule it loaded,
+    its clock, and whether it joined the network.
 
 The flash never writes the schedule partition at 0x620000 or the measurement
 storage from 0x6a0000, so the unit keeps its schedule and its measurements.
 
 If a write fails after the settings image was issued, or never starts because
-the release cannot be read or the write cannot be recorded, the unit does not
-hold the new credentials. The panel keeps the image and offers **Retry**, which
-writes the same bytes and issues nothing. Choose the
-port again first. **Discard the image and start over** issues a new image, which
-gives the device new credentials again. If the page closes before the unit took
-the image, the image is gone, and the next flash issues new credentials.
+the write cannot be recorded, the unit does not hold the new credentials. The
+panel keeps the image and offers **Retry**, which checks the release again,
+writes the same settings image and issues nothing. Choose the port again first.
+**Discard the image and start over** issues a new image, which gives the device
+new credentials again. If the page closes before the unit took the image, the
+image is gone, and the next flash issues new credentials.
 
 Each write of a settings image is recorded on the device: pending once the
 image is issued, succeeded once the unit took it and named the thing name, or
@@ -171,15 +182,65 @@ The panel always says **Not checked** for the broker, because the unit does not
 report on its console whether it reached it. Check that the device connects once
 it is deployed.
 
+### What is checked before a write
+
+The page checks the release first, then the unit. If a check fails, nothing is
+written.
+
+1. Each image matches the SHA-256 in the release's manifest. An Ambyte's bundle
+   lists no digests, so its images have no such check.
+2. An Ambyte's firmware image is signed, and with a key openJII trusts. The image
+   also has to be built for the Ambyte's chip and name the version the release
+   does.
+3. An Ambyte's release keeps the measurements on the unit readable. The firmware
+   on the unit and the firmware in the release each declare the storage format
+   they write and the formats they can read. What the unit answers decides how
+   they are compared:
+   - Firmware that answers and declares a format is compared with the release.
+     Firmware that answers and declares none is on format 1.
+   - A blank unit holds no measurements, so there is nothing to compare. The page
+     takes an Ambyte for blank when its chip prints that its flash is empty, and
+     writes to it only if its partition table is erased too.
+   - A unit that did not answer is refused, since nobody can tell what it holds.
+     A version the platform knows for the device does not stand in for the
+     answer. Only the release whose write onto this unit failed part way may go
+     on again: it passed this check before that write began.
+4. The unit on the port has the family's chip and is this device: the MAC the
+   chip reports is the device's serial. A MiniPAR registered under a serial
+   other than its MAC is refused here.
+5. The unit's partition table is the release's, or still erased on a blank unit.
+
+MiniPAR and Ambit releases carry no signature, so the first check is what tells
+you their images arrived whole. For an Ambyte, the signature covers the firmware
+image but not the bootloader or the partition table beside it. It is also only
+this page that checks it. The unit itself runs whatever another tool writes.
+
+When a release is refused, the panel names the reason:
+
+| The panel says that the release             | What it means                                                                        | What to do                                                                                         |
+| ------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| does not match the SHA-256                  | An image is not the file the manifest lists.                                         | Flash again to download it once more.                                                              |
+| has images this family's flash cannot write | An image is missing, empty, listed twice or outside the regions the flash may write. | Pick another release and tell the firmware team.                                                   |
+| is not the one that was signed              | The Ambyte's firmware image changed after it was signed, or was damaged on the way.  | Flash again. If it keeps happening, tell the firmware team.                                        |
+| was signed by nobody                        | The image carries no signature, so nobody can tell who built it.                     | Pick a signed release, or ask the firmware team to publish this one signed.                        |
+| has a signature that does not hold          | A signature is there, but it does not belong to this image.                          | Flash again. If it keeps happening, tell the firmware team.                                        |
+| is signed with a key openJII does not trust | The signature is sound, but it was made with a key openJII does not know.            | Pick another release, and ask the firmware team who signed this one.                               |
+| is built for another chip                   | The image would not start on this family's hardware.                                 | Pick another release and tell the firmware team.                                                   |
+| calls itself another version                | The image and the release it was published under disagree.                           | Pick another release and tell the firmware team.                                                   |
+| does not say how it stores measurements     | The release is from before images declared their storage format.                     | Pick a newer release.                                                                              |
+| stores measurements in another format       | The release, or the firmware it falls back to, could not read what is on the unit.   | Pick another release, or ask the firmware team how to move the unit to this one.                   |
+| was not written, as the unit did not answer | Nobody can tell how the unit stores its measurements.                                | Wait until the Ambyte has started, which can take more than 90 seconds, and choose the port again. |
+| was not written, as the last flash failed   | The unit does not answer since a write of another release failed part way.           | Pick the release the panel names and flash it again.                                               |
+
 ### Flash a unit
 
 **Flash a unit**, beside **Register device** on the **Devices** page, flashes a
 unit plugged into the computer without opening its device first, and registers
 the unit on the way if nobody has. You need the same browser and cable as above.
 
-1. Select **Flash a unit**. Under **Family**, choose **Ambit** or **Ambyte**.
-   Units of different families can share a chip, so you name the family rather
-   than the page guessing it.
+1. Select **Flash a unit**. Under **Family**, choose **MiniPAR**, **Ambit** or
+   **Ambyte**. Units of different families can share a chip, so you name the
+   family rather than the page guessing it.
 2. Select **Choose the port** and choose the unit's port. The page reads the
    chip and its MAC in the unit's bootloader, writes nothing, and resets the
    unit so it boots the firmware it had. A blank unit is found this way too.
@@ -205,9 +266,11 @@ the unit on the way if nobody has. You need the same browser and cable as above.
    on the port you chose in step 2: it waits for the unit to start after its
    reset and asks it which firmware it runs, on that port or on the one the
    browser hands back for the unit. Only if the port does not come back on its
-   own does the panel ask you to choose it again. A unit that names no version
-   within 30 seconds is judged as in step 2. The panel still checks that the
-   unit on the port is the device before it writes.
+   own does the panel ask you to choose it again. A MiniPAR or an Ambit that
+   names no version within 30 seconds is judged as in step 2, and an Ambyte that
+   did not answer takes no release until it has started, unless
+   [its last write failed part way](#when-a-flash-stops). The panel still checks
+   that the unit on the port is the device before it writes.
 
 Stay on the page until the flash ends: leaving it closes the port.
 
@@ -218,8 +281,18 @@ panel and in the device's **Flashes** list. Text the unit printed is shown as
 it printed it, labelled as coming from the device.
 
 If the unit on the port is another device, its partition table is neither the
-release's nor erased, or an image does not match its digest, nothing is written
-to the unit, and the attempt is still recorded as a failed flash. An Ambyte
-whose identity names another thing name, or none, fails at the identity check:
-the image went on, but not as this device's. If writing stops part way or an
-image reads back differently, flash the release again before you use the unit.
+release's nor erased, or the release is refused, nothing is written to the unit,
+and the attempt is still recorded as a failed flash. Only a release whose list
+of images cannot be read at all leaves no record. An Ambyte whose identity names
+another thing name, or none, fails at the identity check: the image went on, but
+not as this device's. If writing stops part way or an image reads back
+differently, flash the release again before you use the unit.
+
+An Ambyte that no longer starts after that, for example because its cable was
+pulled during the write, cannot say how it stores its measurements. Choose its
+port again and flash the same release: the panel names it, and takes it because
+it was checked against this unit before the write began. Any other release is
+refused until the unit answers. If you left the page during the write, the
+**Flashes** list shows no result for that flash, so the panel cannot tell how far
+it got and refuses the same release too. Ask the firmware team to recover the
+unit then.

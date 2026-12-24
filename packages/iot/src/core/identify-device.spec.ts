@@ -253,6 +253,7 @@ describe("identifyDevice", () => {
     expect(identified.info.name).toBeUndefined();
     // The numeric core of the build is the version; the dirty suffix stays in the raw line.
     expect(identified.info.firmwareVersion).toBe("1.1.4");
+    expect(identified.info.firmwareBuild).toBe("1.1.4-3-g2a76435-dirty");
     expect(identified.info.raw.helloReply).toBe("NEW AmbitV003 Ready FW:1.1.4-3-g2a76435-dirty");
   });
 

@@ -1,5 +1,6 @@
 "use client";
 
+import type { GoesBack } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
@@ -15,6 +16,8 @@ interface GroupBenchCredentialsMemberRowProps {
   eligibility: FlashEligibility;
   /** The member keeps its running release, and its unit named none. */
   cannotKeepRelease: boolean;
+  /** Set when the run takes the unit back to an older release. */
+  goesBack: GoesBack | undefined;
   /** How many experiments besides the picked one the device is bound to. */
   otherExperimentCount: number;
 }
@@ -25,6 +28,7 @@ export function GroupBenchCredentialsMemberRow({
   label,
   eligibility,
   cannotKeepRelease,
+  goesBack,
   otherExperimentCount,
 }: GroupBenchCredentialsMemberRowProps) {
   const { t } = useTranslation("iot");
@@ -73,6 +77,11 @@ export function GroupBenchCredentialsMemberRow({
         }
       />
       {hasReason && <p className="text-muted-foreground px-3 pb-2.5 text-xs">{reason}</p>}
+      {goesBack !== undefined && (
+        <p className="text-muted-foreground px-3 pb-2.5 text-xs">
+          {t("iot.groups.bench.flash.goesBack", { ...goesBack })}
+        </p>
+      )}
       {isBoundElsewhere && (
         <p className="text-muted-foreground px-3 pb-2.5 text-xs">
           {t("iot.groups.bench.credentials.boundElsewhere", { count: otherExperimentCount })}

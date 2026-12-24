@@ -5,17 +5,20 @@ import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useAmbyteSettingsImage } from "@/hooks/iot/useAmbyteSettingsImage/useAmbyteSettingsImage";
 import type { HeldSettingsImage } from "@/hooks/iot/useAmbyteSettingsImage/useAmbyteSettingsImage";
+import { unfinishedWriteOf } from "@/hooks/iot/useBenchFlash/bench-flash";
+import type { KeptRelease } from "@/hooks/iot/useBenchFlash/bench-flash";
+import type { CheckedRelease } from "@/hooks/iot/useBenchFlash/checked-release";
 import type { ResetPort } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import { useBenchFlash } from "@/hooks/iot/useBenchFlash/useBenchFlash";
-import type { BenchFlashState } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import type { ReadyUnit } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { useDeviceActions } from "@/hooks/iot/useDeviceActions/useDeviceActions";
 import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
 import { useLocale } from "@/hooks/useLocale";
 import { describeApiError } from "@/util/apiError";
 import {
+  FLASHABLE_RELEASE,
   bareFirmwareVersion,
   flashChoice,
-  isFlashableRelease,
   newerFirmwareVersion,
 } from "@/util/firmware-family";
 import type { BenchFlashFamily } from "@/util/firmware-family";
@@ -45,8 +48,6 @@ interface FirmwareFlashPanelProps {
   port?: ResetPort;
 }
 
-type ReadyState = Extract<BenchFlashState, { kind: "ready" }>;
-
 /** What the held settings image goes onto: a release written with it, or the running one. */
 type SettingsTarget =
   | { mode: "release"; release: FirmwareRelease }
@@ -72,12 +73,16 @@ export function FirmwareFlashPanel({
   const { t } = useTranslation("iot");
   const locale = useLocale();
   const { serial: hasSerial } = useIotBrowserSupport(family);
-  const { state, connect, flash, writeSettings, chooseAgain } = useBenchFlash(
+  const { state, connect, check, flash, writeSettings, chooseAgain } = useBenchFlash(
     { deviceId: device.id, serialNumber: device.serialNumber, family },
     port,
   );
   const settingsImage = useAmbyteSettingsImage(device.id);
-  const { data: flashes } = useDeviceActions(device.id, "flash", 1);
+  const {
+    data: flashes,
+    isSuccess: isFlashesRead,
+    isPlaceholderData: isOtherDevices,
+  } = useDeviceActions(device.id, "flash", 1);
   const [pickedTag, setPickedTag] = useState<string | null>(null);
   const [heldFor, setHeldFor] = useState<SettingsTarget | null>(null);
   const [confirming, setConfirming] = useState<PendingWrite | null>(null);
@@ -86,22 +91,25 @@ export function FirmwareFlashPanel({
   const lastFlash = flashes?.items.find((entry) => entry.outcome === "succeeded");
   const lastFlashed = lastFlash?.kind === "flash" ? lastFlash.written.version : null;
   const knownVersion = newerFirmwareVersion(reportedVersion, lastFlashed);
+  // A list that failed to load again keeps its old rows, which may miss a flash since.
+  const unfinished = isFlashesRead && !isOtherDevices ? unfinishedWriteOf(flashes.items) : null;
   const unitVersion = state.kind === "ready" ? state.reported : null;
   // The platform's versions stand in only when the unit names none.
   const running = unitVersion ?? knownVersion;
 
-  const flashable = releases.filter((release) => isFlashableRelease(family, release));
+  const flashable = releases.filter(FLASHABLE_RELEASE[family]);
   const newestStable = flashable.find(
-    (release) => !release.prerelease && flashChoice(release.version, running) === "update",
+    (release) => !release.prerelease && flashChoice(family, release.version, running) === "update",
   );
   const picked = flashable.find(
     (release) => release.version === (pickedTag ?? newestStable?.version),
   );
-  const choice = picked === undefined ? undefined : flashChoice(picked.version, running);
+  const choice = picked === undefined ? undefined : flashChoice(family, picked.version, running);
 
   const isAmbyte = family === "ambyte";
   const isBusy =
     state.kind === "choosingPort" || state.kind === "readingUnit" || state.kind === "running";
+  const isChecking = state.kind === "ready" && state.check?.kind === "checking";
   const isRefused = choice === "older";
   const canChoosePort = hasSerial && !isBusy;
   const canFlash = picked !== undefined && !isRefused;
@@ -122,9 +130,16 @@ export function FirmwareFlashPanel({
     void connect();
   }
 
+  async function checkAndFlash(ready: ReadyUnit, release: FirmwareRelease) {
+    const checked = await check(ready, release, unfinished);
+    if (checked !== undefined) {
+      await flash(ready.port, checked);
+    }
+  }
+
   function handleFlash() {
     if (state.kind === "ready" && picked !== undefined) {
-      void flash(state.port, picked);
+      void checkAndFlash(state, picked);
     }
   }
 
@@ -132,12 +147,16 @@ export function FirmwareFlashPanel({
     void chooseAgain();
   }
 
-  async function writeHeld(unitPort: SerialPort, held: HeldSettingsImage, target: SettingsTarget) {
+  async function writeHeld(
+    unitPort: SerialPort,
+    held: HeldSettingsImage,
+    onto: CheckedRelease | KeptRelease,
+  ) {
     const settings = { held, record: settingsImage.credentialsRecord(held) };
     const result =
-      target.mode === "release"
-        ? await flash(unitPort, target.release, settings)
-        : await writeSettings(unitPort, target.running, settings);
+      "keeps" in onto
+        ? await writeSettings(unitPort, onto, settings)
+        : await flash(unitPort, onto, settings);
 
     // The bytes are dropped only once the unit took them; any other end keeps them for a retry.
     if (result?.outcome === "succeeded") {
@@ -146,10 +165,21 @@ export function FirmwareFlashPanel({
     }
   }
 
-  async function issueAndWrite(unitPort: SerialPort, write: PendingWrite) {
-    const { values, target } = write;
-    const firmwareVersion = target.mode === "release" ? target.release.version : target.running;
+  /** The release found fit for the unit, or undefined once the panel says why it was refused. */
+  function checkTarget(ready: ReadyUnit, target: SettingsTarget) {
+    return target.mode === "release"
+      ? check(ready, target.release, unfinished)
+      : Promise.resolve<KeptRelease>({ keeps: target.running });
+  }
 
+  /** Issuing rotates the certificate, so a release that will not be written is refused before it. */
+  async function issueAndWrite(ready: ReadyUnit, { values, target }: PendingWrite) {
+    const onto = await checkTarget(ready, target);
+    if (onto === undefined) {
+      return;
+    }
+
+    const firmwareVersion = target.mode === "release" ? target.release.version : target.running;
     const held = await settingsImage.issue({
       experimentId: values.experimentId,
       networks: values.networks,
@@ -161,7 +191,14 @@ export function FirmwareFlashPanel({
     }
 
     setHeldFor(target);
-    await writeHeld(unitPort, held, target);
+    await writeHeld(ready.port, held, onto);
+  }
+
+  async function retryHeld(ready: ReadyUnit, held: HeldSettingsImage, target: SettingsTarget) {
+    const onto = await checkTarget(ready, target);
+    if (onto !== undefined) {
+      await writeHeld(ready.port, held, onto);
+    }
   }
 
   function settingsTarget(
@@ -184,13 +221,13 @@ export function FirmwareFlashPanel({
       setConfirming({ values, target });
       return;
     }
-    void issueAndWrite(state.port, { values, target });
+    void issueAndWrite(state, { values, target });
   }
 
   function handleConfirmRotate() {
     if (state.kind === "ready" && confirming !== null) {
       setConfirming(null);
-      void issueAndWrite(state.port, confirming);
+      void issueAndWrite(state, confirming);
     }
   }
 
@@ -202,7 +239,7 @@ export function FirmwareFlashPanel({
 
   function handleRetry() {
     if (state.kind === "ready" && settingsImage.held !== null && heldFor !== null) {
-      void writeHeld(state.port, settingsImage.held, heldFor);
+      void retryHeld(state, settingsImage.held, heldFor);
     }
   }
 
@@ -211,14 +248,24 @@ export function FirmwareFlashPanel({
     setHeldFor(null);
   }
 
-  function unitVersionText(reported: string | null) {
+  function unitVersionText({ reported, storage }: ReadyUnit) {
     if (reported !== null) {
       return t("iot.devices.firmware.flash.unitRuns", { version: reported });
+    }
+    if (isAmbyte && storage.kind === "unknown") {
+      return unfinished === null
+        ? t("iot.devices.firmware.flash.ambyte.unitUnanswered")
+        : t("iot.devices.firmware.flash.ambyte.unitUnfinished", { version: unfinished.tag });
+    }
+    if (isAmbyte && storage.kind === "blank") {
+      return t("iot.devices.firmware.flash.ambyte.unitErased");
     }
     if (knownVersion !== null) {
       return t("iot.devices.firmware.flash.unitSilent", { version: knownVersion });
     }
-    return t("iot.devices.firmware.flash.unitBlank");
+    return isAmbyte
+      ? t("iot.devices.firmware.flash.ambyte.unitUnnamed")
+      : t("iot.devices.firmware.flash.unitBlank");
   }
 
   function retryLabel(target: SettingsTarget) {
@@ -282,7 +329,7 @@ export function FirmwareFlashPanel({
   }
 
   // With an image held, the retry above is the way on; another image would rotate again.
-  function renderAmbyteChoice(ready: ReadyState) {
+  function renderAmbyteChoice(ready: ReadyUnit) {
     if (settingsImage.held !== null) {
       return renderChooseOtherPort();
     }
@@ -301,7 +348,7 @@ export function FirmwareFlashPanel({
     );
   }
 
-  function renderAmbitChoice() {
+  function renderReleaseChoice() {
     return (
       <>
         {renderPicker()}
@@ -313,12 +360,12 @@ export function FirmwareFlashPanel({
     );
   }
 
-  function renderChoice(ready: ReadyState) {
+  function renderChoice(ready: ReadyUnit) {
     return (
-      <div className="space-y-4">
-        <p className="text-sm">{unitVersionText(ready.reported)}</p>
-        {isAmbyte ? renderAmbyteChoice(ready) : renderAmbitChoice()}
-      </div>
+      <fieldset disabled={isChecking} className="space-y-4">
+        <p className="text-sm">{unitVersionText(ready)}</p>
+        {isAmbyte ? renderAmbyteChoice(ready) : renderReleaseChoice()}
+      </fieldset>
     );
   }
 
@@ -330,7 +377,7 @@ export function FirmwareFlashPanel({
     return (
       <FirmwareAmbyteHeldImage
         retryLabel={retryLabel(heldFor)}
-        canRetry={state.kind === "ready"}
+        canRetry={state.kind === "ready" && !isChecking}
         onRetry={handleRetry}
         onStartOver={handleStartOver}
       />

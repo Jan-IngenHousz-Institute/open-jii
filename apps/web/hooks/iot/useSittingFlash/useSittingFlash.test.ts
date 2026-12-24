@@ -168,8 +168,9 @@ describe("useSittingFlash", () => {
       family: "ambit",
       unitId: "unit-1",
       source: { kind: "serial", port },
-      release: { kind: "picked", release: V140 },
+      release: { kind: "picked", release: V140, isDefault: true },
       reported: "1.3.0",
+      storage: { kind: "declared", formats: null },
     };
 
     const ended = await act(() => result.current.flash(member, handOver));

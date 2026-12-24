@@ -1,8 +1,11 @@
+import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
 import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import { checkedRelease, manifestImages } from "@/test/bench-release";
 import { createFirmwareRelease } from "@/test/factories";
 import type { BenchFlashFamily } from "@/util/firmware-family";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import type { DeviceIdentity } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import { GroupBenchFlashRun } from "./group-bench-flash-run";
@@ -13,6 +16,7 @@ import type {
   MemberFlashReport,
   MemberFlashed,
   MemberFlasher,
+  MemberRelease,
   MemberSettingsIssuer,
   UnitReturn,
 } from "./group-bench-flash-run";
@@ -32,6 +36,24 @@ function fakePort(): SerialPort {
 
 const V140 = createFirmwareRelease({ version: "v1.4.0" });
 const V130 = createFirmwareRelease({ version: "v1.3.0" });
+const DEFAULT_V130: MemberRelease = { kind: "picked", release: V130, isDefault: true };
+const CHOSEN_V130: MemberRelease = { ...DEFAULT_V130, isDefault: false };
+
+/** Any release that passed its check: the run writes it without looking inside. */
+let checkedV140: CheckedRelease;
+
+beforeAll(async () => {
+  checkedV140 = await checkedRelease({
+    family: "ambit",
+    images: manifestImages("ambit-fw-v1.4.0.bin"),
+    version: "1.4.0",
+  });
+});
+
+const NOT_SIGNED: ReleaseCheck = {
+  outcome: "refused",
+  failure: { step: "check_release", code: "RELEASE_NOT_SIGNED", values: { version: "1.4.0" } },
+};
 
 function member(
   deviceId: string,
@@ -44,8 +66,9 @@ function member(
     family,
     unitId: `unit-${deviceId}`,
     source: { kind: "serial", port: fakePort() },
-    release: { kind: "picked", release: V140 },
+    release: { kind: "picked", release: V140, isDefault: true },
     reported: "1.3.0",
+    storage: { kind: "declared", formats: null },
     ...overrides,
   };
 }
@@ -88,16 +111,22 @@ const losesPort: Script = (report) => {
 };
 
 /** A flasher that plays each member's script, and notes the order of everything it is asked. */
-function fakeFlasher(scripts: Record<string, Script>, events: string[]) {
+function fakeFlasher(scripts: Record<string, Script>, events: string[], refused: Set<string>) {
   let flashing = 0;
   let mostAtOnce = 0;
 
   const flasher: MemberFlasher = {
+    check(target) {
+      events.push(`check ${target.deviceId}`);
+      return Promise.resolve(
+        refused.has(target.deviceId) ? NOT_SIGNED : { outcome: "passed", release: checkedV140 },
+      );
+    },
     async flash(target, write, report) {
       flashing += 1;
       mostAtOnce = Math.max(mostAtOnce, flashing);
       const { release } = write;
-      const version = "keeps" in release ? release.keeps : release.version;
+      const version = "keeps" in release ? release.keeps : release.tag;
       const image = "settings" in write ? ` with ${write.settings.held.thingName}` : "";
       events.push(`flash ${target.deviceId} ${version}${image}`);
 
@@ -141,7 +170,8 @@ function runOver(
 ) {
   const gone = new Set<string>();
   const rows = new Map<string, GroupFlashRow[]>();
-  const { flasher, mostAtOnce } = fakeFlasher(scripts, events);
+  const unsigned = new Set<string>();
+  const { flasher, mostAtOnce } = fakeFlasher(scripts, events, unsigned);
 
   const run = new GroupBenchFlashRun({
     action,
@@ -153,7 +183,15 @@ function runOver(
     },
   });
 
-  return { run, events, gone, rows, mostAtOnce, last: (id: string) => rows.get(id)?.at(-1) };
+  return {
+    run,
+    events,
+    gone,
+    unsigned,
+    rows,
+    mostAtOnce,
+    last: (id: string) => rows.get(id)?.at(-1),
+  };
 }
 
 describe("GroupBenchFlashRun", () => {
@@ -169,15 +207,19 @@ describe("GroupBenchFlashRun", () => {
     await run.run.run();
 
     expect(run.events).toEqual([
+      "check a1",
       "close unit-a1",
       "flash a1 v1.4.0",
       "reopen unit-a1 on port",
+      "check a2",
       "close unit-a2",
       "flash a2 v1.4.0",
       "reopen unit-a2 on port",
+      "check a3",
       "close unit-a3",
       "flash a3 v1.4.0",
       "remove unit-a3",
+      "check m1",
       "close unit-m1",
       "flash m1 v1.4.0",
       "reopen unit-m1 on port",
@@ -221,14 +263,16 @@ describe("GroupBenchFlashRun", () => {
       expect(run.last("a1")).toMatchObject({ kind: "failed", step: "check_unit" });
     });
 
-    expect(run.events).toEqual(["close unit-a1", "flash a1 v1.4.0"]);
+    expect(run.events).toEqual(["check a1", "close unit-a1", "flash a1 v1.4.0"]);
     found({ kind: "port", port: fakePort() });
     await running;
 
     expect(run.events).toEqual([
+      "check a1",
       "close unit-a1",
       "flash a1 v1.4.0",
       "reopen unit-a1 on port",
+      "check a2",
       "close unit-a2",
       "flash a2 v1.4.0",
       "reopen unit-a2 on port",
@@ -242,6 +286,7 @@ describe("GroupBenchFlashRun", () => {
 
     expect(run.rows.get("a1")).toEqual([
       { kind: "running", stage: "downloading", needsPerson: false },
+      { kind: "running", stage: "connecting", needsPerson: false },
       { kind: "running", stage: "writing", needsPerson: false },
       { kind: "running", stage: "restarting", needsPerson: false },
       { kind: "succeeded", version: "1.4.0" },
@@ -267,10 +312,7 @@ describe("GroupBenchFlashRun", () => {
   });
 
   it("skips a member already on the picked release, by the version its unit reported", async () => {
-    const run = runOver(
-      [member("a1", "ambit", { release: { kind: "picked", release: V130 }, reported: "1.3.0" })],
-      {},
-    );
+    const run = runOver([member("a1", "ambit", { release: DEFAULT_V130, reported: "1.3.0" })], {});
 
     await run.run.run();
 
@@ -282,10 +324,7 @@ describe("GroupBenchFlashRun", () => {
   });
 
   it("skips a member whose unit runs a newer release than the one picked", async () => {
-    const run = runOver(
-      [member("a1", "ambit", { release: { kind: "picked", release: V130 }, reported: "1.4.0" })],
-      {},
-    );
+    const run = runOver([member("a1", "ambit", { release: CHOSEN_V130, reported: "1.4.0" })], {});
 
     await run.run.run();
 
@@ -293,6 +332,77 @@ describe("GroupBenchFlashRun", () => {
     expect(run.last("a1")).toEqual({
       kind: "skipped",
       reason: { code: "RELEASE_OLDER_THAN_UNIT", values: { version: "v1.3.0", running: "1.4.0" } },
+    });
+  });
+
+  it("flashes the release onto a unit on a developer build of the same numbers", async () => {
+    const run = runOver([member("a1", "ambit", { reported: "1.4.0-2-gabc123-dirty" })], {
+      a1: succeeds(fakePort()),
+    });
+
+    await run.run.run();
+
+    expect(run.last("a1")).toEqual({ kind: "succeeded", version: "1.4.0" });
+  });
+
+  it("hands an Ambyte's older release a person picked to the check, which knows what the image stores", async () => {
+    const older = member("y1", "ambyte", { release: CHOSEN_V130, reported: "1.4.0" });
+    const run = runOver([older], {});
+    run.unsigned.add("y1");
+
+    await run.run.run();
+
+    expect(run.events).toEqual(["check y1"]);
+  });
+
+  it("skips an Ambyte for an older release nobody picked", async () => {
+    const newer = member("y1", "ambyte", { release: DEFAULT_V130, reported: "1.4.0" });
+    const run = runOver([newer], {});
+
+    await run.run.run();
+
+    expect(run.events).toEqual([]);
+    expect(run.last("y1")).toEqual({
+      kind: "skipped",
+      reason: { code: "RELEASE_OLDER_THAN_UNIT", values: { version: "v1.3.0", running: "1.4.0" } },
+    });
+  });
+
+  it("says a unit goes back only for an older release it takes, in either action", () => {
+    const goesBack = { running: "1.4.0", version: "v1.3.0" };
+    const back = member("y1", "ambyte", { release: CHOSEN_V130, reported: "1.4.0" });
+    const forward = member("y2", "ambyte", { reported: "1.3.0" });
+
+    expect(GroupBenchFlashRun.flashTurnOf(back)).toEqual({
+      kind: "write",
+      release: V130,
+      goesBack,
+    });
+    expect(GroupBenchFlashRun.credentialsTurnOf(back)).toEqual({
+      kind: "write",
+      release: V130,
+      goesBack,
+    });
+    expect(GroupBenchFlashRun.flashTurnOf(forward)).toEqual({ kind: "write", release: V140 });
+  });
+
+  it("ends a member whose release is refused before its port is taken, and goes on", async () => {
+    const run = runOver([member("a1"), member("a2")], { a2: succeeds(fakePort()) });
+    run.unsigned.add("a1");
+
+    await run.run.run();
+
+    expect(run.events).toEqual([
+      "check a1",
+      "check a2",
+      "close unit-a2",
+      "flash a2 v1.4.0",
+      "reopen unit-a2 on port",
+    ]);
+    expect(run.last("a1")).toEqual({
+      kind: "failed",
+      step: "check_release",
+      reason: { code: "RELEASE_NOT_SIGNED", values: { version: "1.4.0" } },
     });
   });
 
@@ -354,7 +464,9 @@ describe("GroupBenchFlashRun", () => {
     });
 
     const running = run.run.run();
-    await Promise.resolve();
+    await vi.waitFor(() => {
+      expect(finish).toBeDefined();
+    });
     run.run.stopAfterCurrent();
     finish?.();
     await running;
@@ -362,7 +474,12 @@ describe("GroupBenchFlashRun", () => {
     expect(run.last("a1")).toEqual({ kind: "succeeded", version: "1.4.0" });
     expect(run.rows.has("a2")).toBe(false);
     expect(run.rows.has("a3")).toBe(false);
-    expect(run.events).toEqual(["close unit-a1", "flash a1 v1.4.0", "reopen unit-a1 on port"]);
+    expect(run.events).toEqual([
+      "check a1",
+      "close unit-a1",
+      "flash a1 v1.4.0",
+      "reopen unit-a1 on port",
+    ]);
   });
 
   it("opens a mock unit's connection again on its own source", async () => {
@@ -379,7 +496,7 @@ describe("GroupBenchFlashRun", () => {
 
     await run.run.run();
 
-    expect(run.events).toEqual(["close unit-a1", "flash a1 v1.4.0", "reopen unit-a1"]);
+    expect(run.events).toEqual(["check a1", "close unit-a1", "flash a1 v1.4.0", "reopen unit-a1"]);
   });
 });
 
@@ -456,14 +573,17 @@ describe("GroupBenchFlashRun over Credentials", () => {
     await run.run.run();
 
     expect(run.events).toEqual([
+      "check y1",
       "issue y1 v1.4.0",
       "close unit-y1",
       "flash y1 v1.4.0 with ambyte_y1",
       "reopen unit-y1 on port",
+      "check y2",
       "issue y2 v1.4.0",
       "close unit-y2",
       "flash y2 v1.4.0 with ambyte_y2",
       "reopen unit-y2 on port",
+      "check y3",
       "issue y3 v1.4.0",
       "close unit-y3",
       "flash y3 v1.4.0 with ambyte_y3",
@@ -473,19 +593,17 @@ describe("GroupBenchFlashRun over Credentials", () => {
     expect(run.issue.calls).toEqual(["y1", "y2", "y3"]);
     expect(run.issue.holding).toEqual([false, false, false]);
     expect(run.run.holdsImage).toBe(false);
-    expect(run.rows.get("y2")?.[0]).toEqual({
-      kind: "running",
-      stage: "issuing",
-      needsPerson: false,
-    });
+    expect(run.rows.get("y2")?.slice(0, 2)).toEqual([
+      { kind: "running", stage: "downloading", needsPerson: false },
+      { kind: "running", stage: "issuing", needsPerson: false },
+    ]);
     expect(run.last("y2")).toMatchObject({ kind: "failed", step: "check_unit" });
   });
 
   it("writes the image to a member already on the picked release", async () => {
-    const run = credentialsRunOver(
-      [ambyte("y1", { release: { kind: "picked", release: V140 }, reported: "1.4.0" })],
-      { y1: succeeds(fakePort()) },
-    );
+    const run = credentialsRunOver([ambyte("y1", { reported: "1.4.0" })], {
+      y1: succeeds(fakePort()),
+    });
 
     await run.run.run();
 
@@ -517,6 +635,37 @@ describe("GroupBenchFlashRun over Credentials", () => {
     });
   });
 
+  it("issues nothing for a member whose unit runs a newer release than the default", async () => {
+    const run = credentialsRunOver(
+      [ambyte("y1", { release: DEFAULT_V130, reported: "1.4.0" })],
+      {},
+    );
+
+    await run.run.run();
+
+    expect(run.issue.calls).toEqual([]);
+    expect(run.last("y1")).toMatchObject({
+      kind: "skipped",
+      reason: { code: "RELEASE_OLDER_THAN_UNIT" },
+    });
+  });
+
+  it("issues nothing for a member whose release is refused, so its certificate stays", async () => {
+    const run = credentialsRunOver([ambyte("y1"), ambyte("y2")], { y2: succeeds(fakePort()) });
+    run.unsigned.add("y1");
+
+    await run.run.run();
+
+    expect(run.issue.calls).toEqual(["y2"]);
+    expect(run.events.slice(0, 2)).toEqual(["check y1", "check y2"]);
+    expect(run.last("y1")).toMatchObject({
+      kind: "failed",
+      step: "check_release",
+      reason: { code: "RELEASE_NOT_SIGNED" },
+    });
+    expect(run.last("y2")).toEqual({ kind: "succeeded", version: "1.4.0" });
+  });
+
   it("fails a member the platform refuses at the issue step, touching no port, and goes on", async () => {
     const run = credentialsRunOver(
       [ambyte("y1"), ambyte("y2")],
@@ -527,7 +676,9 @@ describe("GroupBenchFlashRun over Credentials", () => {
     await run.run.run();
 
     expect(run.events).toEqual([
+      "check y1",
       "issue y1 v1.4.0",
+      "check y2",
       "issue y2 v1.4.0",
       "close unit-y2",
       "flash y2 v1.4.0 with ambyte_y2",
@@ -586,5 +737,33 @@ describe("GroupBenchFlashRun over Credentials", () => {
       kind: "skipped",
       reason: { code: "NO_RELEASE_PICKED", values: { productName: "Ambyte" } },
     });
+  });
+});
+
+describe("GroupBenchFlashRun.firmwareOf", () => {
+  it("carries the whole version a unit printed, and what an Ambyte declares it stores", () => {
+    const storage = { readable: [1], written: 1, fallback: 1 };
+    const ambyteStoring = (declared?: DeviceIdentity["storage"]) =>
+      GroupBenchFlashRun.firmwareOf({
+        family: "ambyte",
+        firmwareVersion: "2.25.1",
+        storage: declared,
+        raw: {},
+      });
+
+    expect(
+      GroupBenchFlashRun.firmwareOf({
+        family: "ambit",
+        firmwareVersion: "1.4.0",
+        firmwareBuild: "1.4.0-2-gabc123-dirty",
+        raw: {},
+      }),
+    ).toEqual({ reported: "1.4.0-2-gabc123-dirty", storage: { kind: "unknown" } });
+    expect(ambyteStoring(storage)).toEqual({
+      reported: "2.25.1",
+      storage: { kind: "declared", formats: storage },
+    });
+    expect(ambyteStoring(null).storage).toEqual({ kind: "declared", formats: null });
+    expect(ambyteStoring().storage).toEqual({ kind: "unknown" });
   });
 });

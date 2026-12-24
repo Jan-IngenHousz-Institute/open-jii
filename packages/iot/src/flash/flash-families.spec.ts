@@ -23,7 +23,7 @@ describe("FLASH_FAMILY_SPECS", () => {
     const offsets = (family: (typeof FLASH_FAMILIES)[number]) =>
       FLASH_FAMILY_SPECS[family].regions.map((region) => region.offset);
 
-    expect(offsets("minipar")).toEqual([0x0, 0x8000, 0x10000]);
+    expect(offsets("minipar")).toEqual([0x0, 0x8000, 0xe000, 0x10000]);
     expect(offsets("ambit")).toEqual([0x0, 0x8000, 0xe000, 0x10000]);
     expect(offsets("ambyte")).toEqual([0x0, 0x8000, 0xf000, 0x20000]);
   });

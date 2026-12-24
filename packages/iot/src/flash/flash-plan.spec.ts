@@ -12,7 +12,8 @@ const image = (name: string, offset: number, length: number): FlashImage => ({
 const miniparRelease = () => [
   image("bootloader.bin", 0x0, 13248),
   image("partitions.bin", 0x8000, 3072),
-  image("firmware.bin", 0x10000, 329120),
+  image("boot_app0.bin", 0xe000, 8192),
+  image("minipar-fw-v1.7.1.bin", 0x10000, 340688),
 ];
 
 const ambitRelease = () => [
@@ -45,7 +46,7 @@ describe("FlashPlan", () => {
   it("accepts each family's real release layout and sorts it by offset", () => {
     const plan = FlashPlan.for("minipar", [...miniparRelease()].reverse());
 
-    expect(plan.images.map((entry) => entry.offset)).toEqual([0x0, 0x8000, 0x10000]);
+    expect(plan.images.map((entry) => entry.offset)).toEqual([0x0, 0x8000, 0xe000, 0x10000]);
     expect(FlashPlan.for("ambit", ambitRelease()).images).toHaveLength(4);
     expect(FlashPlan.for("ambyte", ambyteRelease()).totalBytes).toBe(21072 + 3072 + 8192 + 1880064);
   });

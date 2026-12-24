@@ -1,5 +1,6 @@
 "use client";
 
+import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type {
   BenchHandOver,
   GroupFlashMember,
@@ -117,7 +118,9 @@ export function GroupBenchFlash({
     }
 
     const release = pickedRelease(family);
-    return release === null ? { kind: "none" } : { kind: "picked", release };
+    return release === null
+      ? { kind: "none" }
+      : { kind: "picked", release, isDefault: !picks.has(family) };
   }
 
   const runMembers = listed.flatMap((member): GroupFlashMember[] => {
@@ -135,10 +138,14 @@ export function GroupBenchFlash({
         unitId: unit.id,
         source: unit.source,
         release: memberRelease(family),
-        reported: unit.state.identity.firmwareVersion,
+        ...GroupBenchFlashRun.firmwareOf(unit.state.identity),
       },
     ];
   });
+
+  const turnById = new Map(
+    runMembers.map((member) => [member.deviceId, GroupBenchFlashRun.flashTurnOf(member)]),
+  );
 
   const hasListed = listed.length > 0;
   const hasFamilies = families.length > 0;
@@ -170,6 +177,7 @@ export function GroupBenchFlash({
         keepsRunning={false}
         isError={readByFamily.get(family)?.isError ?? false}
         picked={pickedRelease(family)?.version ?? null}
+        isDefault={!picks.has(family)}
         disabled={isRunning}
         onPick={handlePick}
         onRetry={handleRetryReleases}
@@ -179,6 +187,7 @@ export function GroupBenchFlash({
 
   function renderMemberRow(member: IotDeviceGroupMember) {
     const eligibility = eligibilityById.get(member.deviceId);
+    const turn = turnById.get(member.deviceId);
     return (
       eligibility !== undefined && (
         <GroupBenchFlashMemberRow
@@ -186,6 +195,7 @@ export function GroupBenchFlash({
           member={member}
           label={labels.get(member.deviceId) ?? member.serialNumber}
           eligibility={eligibility}
+          goesBack={turn?.kind === "write" ? turn.goesBack : undefined}
         />
       )
     );

@@ -20,6 +20,15 @@ export interface AmbyteScheduleState {
   scriptVersion: string | null;
 }
 
+/** The formats of the measurements an Ambyte keeps, by number, as its firmware declares them. */
+export interface AmbyteStorage {
+  /** The formats this firmware reads, ascending. */
+  readable: number[];
+  written: number;
+  /** The format the firmware it can fall back to writes. */
+  fallback: number;
+}
+
 /** `identity`, console contract v1. A field the unit cannot read is null. */
 export interface AmbyteIdentity {
   /** Wi-Fi station MAC, uppercase and colon separated. */
@@ -31,6 +40,8 @@ export interface AmbyteIdentity {
   contract: 1;
   schedule: AmbyteScheduleState;
   capabilities: string[];
+  /** Null on firmware that declares none. */
+  storage: AmbyteStorage | null;
 }
 
 /** The RTC as the unit read it back, in UTC. */

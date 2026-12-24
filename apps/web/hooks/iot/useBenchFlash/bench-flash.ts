@@ -2,6 +2,10 @@ import { isSameFirmwareVersion } from "@/util/firmware-family";
 
 import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { MAX_DEVICE_MESSAGE_LENGTH } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import type {
+  DeviceAction,
+  FlashWritten,
+} from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
 import type {
   AmbyteIdentity,
@@ -14,10 +18,14 @@ import { FlashPlan, FlashRefusedError, Md5 } from "@repo/iot";
 
 import type { AmbyteUnitReport } from "./ambyte-unit-check";
 import type { AmbyteWifiOutcome } from "./ambyte-wifi-check";
+import type { CheckedRelease } from "./checked-release";
+import { FlashStopped } from "./flash-stopped";
 
 /** Where a flash stopped, as the device action record keeps it. */
 export const BENCH_FLASH_STEPS = [
   "download",
+  "check_release",
+  "check_storage",
   "connect",
   "check_unit",
   "check_partition_table",
@@ -31,8 +39,38 @@ export const BENCH_FLASH_STEPS = [
 
 export type BenchFlashStep = (typeof BENCH_FLASH_STEPS)[number];
 
+/** The steps that stop a flash once its first write has begun. */
+const STEPS_AFTER_WRITING: readonly BenchFlashStep[] = [
+  "write",
+  "verify",
+  "restart",
+  "check_identity",
+];
+
+/**
+ * The release whose write onto a device failed part way at a bench, from the device's flashes,
+ * newest first. A flash that stopped before its first write left the unit as it was, so the one
+ * before it still tells. A flash with no result tells nothing: its release may never have passed
+ * the check.
+ */
+export function unfinishedWriteOf(flashes: readonly DeviceAction[]): FlashWritten | null {
+  for (const entry of flashes) {
+    const step = BENCH_FLASH_STEPS.find((known) => known === entry.failure?.step);
+    const isKnownFailure =
+      entry.kind === "flash" && entry.channel === "bench" && entry.outcome === "failed";
+    if (!isKnownFailure || step === undefined) {
+      return null;
+    }
+
+    if (STEPS_AFTER_WRITING.includes(step)) {
+      return entry.written;
+    }
+  }
+
+  return null;
+}
+
 export type BenchFlashStage =
-  | "downloading"
   | "connecting"
   | "writing"
   | "verifying"
@@ -54,7 +92,7 @@ export type BenchFlashResult =
   | { outcome: "succeeded"; unit?: AmbyteUnitReport }
   | { outcome: "failed"; failure: BenchFlashFailure };
 
-/** A row of the action record: started before anything is downloaded or written, finished once. */
+/** A row of the action record: started before anything is written, finished once. */
 export interface BenchFlashRecord {
   start(): Promise<void>;
   finish(result: BenchFlashResult): Promise<void>;
@@ -71,17 +109,6 @@ export interface RestartReport {
 
 export interface UnitRestart {
   awaitReport(deadline: number): Promise<RestartReport>;
-}
-
-/** A release's images; an image without a SHA-256 is one the release publishes no digest for. */
-export interface BenchFlashManifest {
-  version: string;
-  files: readonly { file: string; offset: number; sha256?: string }[];
-}
-
-export interface BenchFlashRelease {
-  manifest: BenchFlashManifest;
-  download(file: string): Promise<Uint8Array<ArrayBuffer>>;
 }
 
 /** The release the unit runs, left in place while only per-unit images are written. */
@@ -106,7 +133,7 @@ export interface UnitNetworkCheck {
 export interface BenchFlashParts {
   spec: FlashFamilySpec;
   deviceSerial: string;
-  release: BenchFlashRelease | KeptRelease;
+  release: CheckedRelease | KeptRelease;
   /** A per-unit image written in the same session, such as an Ambyte's settings image. */
   settings?: FlashImage;
   bootloader: FlashBootloader;
@@ -126,16 +153,6 @@ export const RESTART_WAIT_SECONDS = 180;
 
 const PARTITION_TABLE_OFFSET = 0x8000;
 
-class FlashStopped extends Error {
-  constructor(readonly failure: BenchFlashFailure) {
-    super(failure.code);
-    this.name = "FlashStopped";
-  }
-}
-
-const hex = (bytes: ArrayBuffer) =>
-  Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
-
 /** esptool-js pads each image to a whole word with 0xff before writing it. */
 const padToWord = (data: Uint8Array) => {
   const padded = new Uint8Array(Math.ceil(data.length / 4) * 4).fill(0xff);
@@ -154,8 +171,8 @@ const asDeviceMessage = (printed: string) => {
 };
 
 /**
- * One flash of one release onto one registered unit at a bench, with any per-unit image, or of
- * per-unit images alone over the release it runs. Every check that can refuse runs before the
+ * One flash of one checked release onto one registered unit at a bench, with any per-unit image,
+ * or of per-unit images alone over the release it runs. Every check that can refuse runs before the
  * first write, and every way it stops finishes each row as failed with the step and the reason,
  * so no row is left started by something the page detected.
  */
@@ -205,7 +222,7 @@ export class BenchFlash {
 
   private async attempt(): Promise<BenchFlashResult> {
     try {
-      const plan = await this.plan();
+      const plan = this.plan();
       await this.writeChecked(plan);
       const report = await this.awaitRestart();
 
@@ -218,24 +235,14 @@ export class BenchFlash {
     }
   }
 
-  private async plan(): Promise<FlashPlan> {
+  private plan(): FlashPlan {
     const { release, settings, spec } = this.parts;
+    const perUnit = settings === undefined ? [] : [settings];
 
-    if ("keeps" in release) {
-      return this.refusedAsLayout(() =>
-        FlashPlan.optionalOnly(spec.family, settings === undefined ? [] : [settings]),
-      );
-    }
-
-    const images = await this.download(release);
-    return this.refusedAsLayout(() =>
-      FlashPlan.for(spec.family, settings === undefined ? images : [...images, settings]),
-    );
-  }
-
-  private refusedAsLayout(build: () => FlashPlan): FlashPlan {
     try {
-      return build();
+      return "keeps" in release
+        ? FlashPlan.optionalOnly(spec.family, perUnit)
+        : release.planWith(perUnit);
     } catch (error) {
       if (error instanceof FlashRefusedError) {
         throw new FlashStopped({ step: "download", code: "RELEASE_LAYOUT_REFUSED", values: {} });
@@ -244,47 +251,16 @@ export class BenchFlash {
     }
   }
 
-  private async download(release: BenchFlashRelease): Promise<FlashImage[]> {
-    this.parts.onStage("downloading");
-    const images: FlashImage[] = [];
-
-    for (const entry of release.manifest.files) {
-      const data = await release.download(entry.file).catch(() => {
-        throw new FlashStopped({
-          step: "download",
-          code: "RELEASE_DOWNLOAD_FAILED",
-          values: { file: entry.file },
-        });
-      });
-
-      const isDigestWrong =
-        entry.sha256 !== undefined &&
-        hex(await crypto.subtle.digest("SHA-256", data)) !== entry.sha256;
-      if (isDigestWrong) {
-        throw new FlashStopped({
-          step: "download",
-          code: "IMAGE_DIGEST_MISMATCH",
-          values: { file: entry.file },
-        });
-      }
-
-      images.push({ name: entry.file, offset: entry.offset, data });
-    }
-
-    return images;
-  }
-
   private async writeChecked(plan: FlashPlan): Promise<void> {
-    const { bootloader, onStage } = this.parts;
+    const { bootloader, onStage, release } = this.parts;
 
     try {
       onStage("connecting");
       await this.checkBootloaderUnit();
 
       // A settings image alone keeps the unit's table; there is no release table to compare.
-      const writesRelease = !("keeps" in this.parts.release);
-      if (writesRelease) {
-        await this.checkPartitionTable(plan);
+      if (!("keeps" in release)) {
+        await this.checkPartitionTable(plan, release);
       }
 
       onStage("writing");
@@ -329,7 +305,7 @@ export class BenchFlash {
    * A different table can move the settings partition the flash must leave alone. A blank unit's
    * table region is erased, so it holds no settings to keep.
    */
-  private async checkPartitionTable(plan: FlashPlan): Promise<void> {
+  private async checkPartitionTable(plan: FlashPlan, release: CheckedRelease): Promise<void> {
     const table = plan.images.find((image) => image.offset === PARTITION_TABLE_OFFSET);
     if (table === undefined) {
       throw new FlashStopped({ step: "download", code: "RELEASE_LAYOUT_REFUSED", values: {} });
@@ -352,6 +328,15 @@ export class BenchFlash {
         step: "check_partition_table",
         code: "PARTITION_TABLE_MISMATCH",
         values: {},
+      });
+    }
+
+    // The boot ROM said the flash is empty, and this table says a release was here before.
+    if (release.isForBlankUnit && !isBlank) {
+      throw new FlashStopped({
+        step: "check_storage",
+        code: "UNIT_STORAGE_UNKNOWN",
+        values: { version: release.version },
       });
     }
   }
@@ -378,7 +363,7 @@ export class BenchFlash {
 
   private async awaitRestart(): Promise<RestartReport> {
     const { restart, release, onStage, now = Date.now } = this.parts;
-    const expected = "keeps" in release ? release.keeps : release.manifest.version;
+    const expected = "keeps" in release ? release.keeps : release.version;
 
     onStage("restarting");
     const report = await restart

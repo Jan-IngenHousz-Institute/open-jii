@@ -85,7 +85,7 @@ export class SerialUnitRestart implements UnitRestart {
         }
 
         const printed = answer.reply.printed || (last?.reply.printed ?? "");
-        last = { port: answer.port, reply: { printed } };
+        last = { port: answer.port, reply: { printed, storage: answer.reply.storage } };
       }
 
       await this.access.pause(RETRY_MS);

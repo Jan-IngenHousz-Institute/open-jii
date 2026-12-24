@@ -52,6 +52,7 @@ import { useSession } from "@repo/auth/client";
 import type { IReopenableTransportAdapter, ITransportAdapter } from "@repo/iot";
 import {
   AmbitDriver,
+  GenericDeviceDriver,
   KIPRIM_COMMANDS,
   KiprimDcSource,
   MINIPAR_SERIAL_PROTOCOL,
@@ -89,6 +90,10 @@ const flashes = vi.hoisted(() => {
 
 vi.mock("@/hooks/iot/useGroupBenchFlash/bench-member-flasher", () => ({
   BenchMemberFlasher: class {
+    /** Passes any release: what the check refuses is proven in its own tests. */
+    check(_member: unknown, { version }: { version: string }) {
+      return Promise.resolve({ outcome: "passed", release: { tag: version, version } });
+    }
     flash(
       member: { deviceId: string; serialNumber: string; source: { kind: string; port?: unknown } },
       write: { release: { version: string } },
@@ -135,7 +140,7 @@ vi.mock("@/hooks/iot/useBenchIdentification/bench-identification", () => ({
 
 const switchedOn = vi.hoisted(() => ({ families: ["ambit"] }));
 
-// Lets a test switch the MiniPAR's bench flash on, the way it will be switched on.
+// Keeps the MiniPAR's bench flash off unless a test wants it, so most sittings flash nothing.
 vi.mock("@/util/firmware-family", async (importOriginal) => {
   const actual = await importOriginal<typeof FirmwareFamilyModule>();
   return {
@@ -5663,7 +5668,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
 
       describe("its release", () => {
-        it("says why a MiniPAR is not flashed, and runs the tray with no flash", async () => {
+        it("says why a family that is not switched on is not flashed, and runs the tray with no flash", async () => {
           plugMiniPar("a4cf12aa93b0");
           const releases = server.mount(contract.iot.listIotFirmwareReleases, {
             body: { releases: [RELEASE] },
@@ -5714,6 +5719,73 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
           expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
           expect(screen.queryByRole("button", { name: /sitting\.flash\.start/ })).toBeNull();
+        });
+
+        it("takes an Ambyte back only to a release the operator picked, and says so before the flash", async () => {
+          switchedOn.families = ["ambyte"];
+          const AMBYTE = createIotDevice({ deviceType: "ambyte", serialNumber: "94A9901C2B3D" });
+          server.mount(contract.iot.listCalibrationDefinitions, {
+            body: [createCalibrationDefinitionSummary({ id: DEFINITION_ID, family: "ambyte" })],
+          });
+          mountProcedure(createCalibrationDefinition({ id: DEFINITION_ID, family: "ambyte" }));
+          server.mount(contract.iot.lookupIotDevice, { body: { device: AMBYTE } });
+          server.mount(contract.iot.listIotFirmwareReleases, {
+            body: {
+              releases: [
+                createFirmwareRelease({
+                  version: "v1.4.0",
+                  assets: [
+                    {
+                      name: "ambyte-iot-v1.4.0.zip",
+                      sizeBytes: 1024,
+                      downloadUrl: "https://example.org/ambyte-iot-v1.4.0.zip",
+                    },
+                  ],
+                }),
+              ],
+            },
+          });
+          mountConnections({
+            connections: [
+              {
+                id: "conn-1",
+                label: "Ambyte",
+                family: "ambyte",
+                identity: {
+                  family: "ambyte",
+                  deviceId: AMBYTE.serialNumber,
+                  firmwareVersion: "1.5.0",
+                  storage: null,
+                  raw: {},
+                },
+                driver: new GenericDeviceDriver(),
+                port: fakePort(),
+              },
+            ],
+          });
+          flashes.script = () =>
+            Promise.resolve({
+              end: { kind: "succeeded", version: "1.4.0" },
+              unitReturn: Promise.resolve<UnitReturn>({ kind: "source" }),
+            });
+          render(<CalibrationWizard family="ambyte" onClose={vi.fn()} />);
+          await openConnect();
+
+          const flash = await screen.findByRole("button", {
+            name: "iot.calibration.sitting.flash.start:v1.4.0",
+          });
+          expect(screen.queryByText(/goesBack/)).toBeNull();
+
+          await userEvent.click(screen.getByRole("combobox", { name: /releaseLabel/ }));
+          await userEvent.click(screen.getByRole("option", { name: "v1.4.0" }));
+          expect(
+            screen.getByText("iot.groups.bench.flash.goesBack:1.5.0:v1.4.0"),
+          ).toBeInTheDocument();
+          await userEvent.click(flash);
+
+          await waitFor(() => {
+            expect(flashes.calls.map((call) => call.release)).toEqual(["v1.4.0"]);
+          });
         });
       });
 

@@ -1,0 +1,38 @@
+import type { ITransportAdapter } from "@repo/iot";
+
+/** A transport whose listener is whoever asks the unit, keeping all the unit printed meanwhile. */
+export class OverheardTransport implements ITransportAdapter {
+  private heard = "";
+  private listener: (data: string) => void = () => undefined;
+
+  constructor(private readonly adapter: ITransportAdapter) {
+    adapter.onDataReceived((data) => {
+      this.heard += data;
+      this.listener(data);
+    });
+  }
+
+  get printed(): string {
+    return this.heard.trim();
+  }
+
+  isConnected(): boolean {
+    return this.adapter.isConnected();
+  }
+
+  send(data: string): Promise<void> {
+    return this.adapter.send(data);
+  }
+
+  onDataReceived(listener: (data: string) => void): void {
+    this.listener = listener;
+  }
+
+  onStatusChanged(listener: (connected: boolean, error?: Error) => void): void {
+    this.adapter.onStatusChanged(listener);
+  }
+
+  disconnect(): Promise<void> {
+    return this.adapter.disconnect();
+  }
+}

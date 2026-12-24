@@ -30,8 +30,12 @@ import {
   zOutputSchemaFailedDetails,
   zReasonCode,
   zReasonRefusal,
+  zReleaseChipMismatchDetails,
   zReleaseFileDetails,
   zReleaseOlderThanUnitDetails,
+  zReleaseStorageMismatchDetails,
+  zReleaseVersionDetails,
+  zReleaseVersionMismatchDetails,
   zReleasesNotReadDetails,
   zRestartTimeoutDetails,
   zRestartVersionMismatchDetails,
@@ -43,6 +47,7 @@ import {
   zTransferRefusalDetails,
   zUnitMismatchDetails,
   zUnitNameMismatchDetails,
+  zUnitWriteUnfinishedDetails,
   zWrongChipDetails,
 } from "./errors.ts";
 
@@ -151,6 +156,14 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.FIRMWARE_NOT_REPORTED).toBe(zFirmwareNotReportedDetails);
     expect(REASON_CODES.NO_OPEN_DRAFT).toBe(zNoOpenDraftDetails);
     expect(REASON_CODES.DRAFT_OUT_OF_RANGE).toBe(zDraftOutOfRangeDetails);
+  });
+
+  it("lists the release check refusals with their values schemas", () => {
+    expect(REASON_CODES.RELEASE_NOT_SIGNED).toBe(zReleaseVersionDetails);
+    expect(REASON_CODES.RELEASE_CHIP_MISMATCH).toBe(zReleaseChipMismatchDetails);
+    expect(REASON_CODES.RELEASE_VERSION_MISMATCH).toBe(zReleaseVersionMismatchDetails);
+    expect(REASON_CODES.RELEASE_STORAGE_MISMATCH).toBe(zReleaseStorageMismatchDetails);
+    expect(REASON_CODES.UNIT_WRITE_UNFINISHED).toBe(zUnitWriteUnfinishedDetails);
   });
 });
 

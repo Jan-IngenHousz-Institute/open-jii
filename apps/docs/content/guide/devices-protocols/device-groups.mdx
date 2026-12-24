@@ -123,12 +123,11 @@ device's **Flashes** list.
 **Devices on this computer** lists each member matched to a unit on this computer, and
 says whether Flash reaches it. A unit under **Units not matched** is never flashed.
 
-| Member                | What Flash does                                                        |
-| --------------------- | ---------------------------------------------------------------------- |
-| **Ambit**, **Ambyte** | Reaches it, when you have **Can edit** on the device.                  |
-| **MiniPAR**           | Leaves it out: flashing it at the bench is not switched on yet.        |
-| **MultispeQ**         | Leaves it out: a MultispeQ waits for its firmware's two-stage updater. |
-| **Generic device**    | Leaves it out: JII publishes no firmware for it.                       |
+| Member                             | What Flash does                                                        |
+| ---------------------------------- | ---------------------------------------------------------------------- |
+| **MiniPAR**, **Ambit**, **Ambyte** | Reaches it, when you have **Can edit** on the device.                  |
+| **MultispeQ**                      | Leaves it out: a MultispeQ waits for its firmware's two-stage updater. |
+| **Generic device**                 | Leaves it out: JII publishes no firmware for it.                       |
 
 A member you have only **Can view** on says that flashing needs **Can edit**, and whom to
 ask for it.
@@ -142,8 +141,15 @@ read from its identity, as on its **Firmware** tab. To give it new ones, use
 
 **Releases** holds one release for each family among the members Flash reaches, and
 every member of that family gets it. The newest stable release that can be flashed at a
-bench is picked for you; pick another if you need to. **No release, skip these devices**
-leaves that family out of the run.
+bench is the default, and the list says so until you pick one yourself. **No release, skip
+these devices** leaves that family out of the run.
+
+The default never takes a unit back to an older release. If an Ambyte runs a newer release
+than the default, for example a release candidate, the run skips it. To take it back, pick
+the older release yourself, even when it is the one shown as the default. The Ambyte's row
+under **Devices on this computer** then says which version it runs and which one it goes
+back to. The release still goes on only if it keeps the unit's measurements readable. A
+MiniPAR or an Ambit is never taken back.
 
 Flash cannot start until every family's releases have loaded. A family whose releases
 could not be read says so and offers **Try again**. If they still cannot be read when you
@@ -167,14 +173,17 @@ ends.
 - **Succeeded**: the restarted unit reports the release's version.
 - **Skipped**: left out with the reason, and no flash is recorded. A member whose unit
   reported the picked release when it connected is skipped as already on it. A member
-  whose unit runs a newer release than the one picked is skipped too, since a release
-  older than the unit's names nothing it can safely fall back to. A member whose family
-  has **No release** is skipped with that. A member whose unit was unplugged, or was not
-  connected for another reason, by the time its turn came is skipped, and the run goes on
-  with the next member.
+  whose unit runs a newer release than the one it would get is skipped too, except an
+  Ambyte whose older release [you picked yourself](#pick-a-release-for-each-family): that
+  one is written if it keeps the unit's measurements readable and fails if it does not. A
+  member whose family has **No release** is skipped with that. A member whose unit was
+  unplugged, or was not connected for another reason, by the time its turn came is
+  skipped, and the run goes on with the next member.
 - **Failed**: the step it stopped at and the reason, as the device's **Flashes** list
-  shows it. Text the unit printed is shown as it printed it, labelled as coming from the
-  device.
+  shows it. The run
+  [checks the release](/guide/devices-protocols/firmware#what-is-checked-before-a-write)
+  for each member before it writes to its unit. Text the unit printed is shown as it
+  printed it, labelled as coming from the device.
 
 A member that fails, or whose unit is unplugged part way, ends its own row, and the run
 goes on with the next member. A unit that does not come back after its flash reads **Not
@@ -236,11 +245,13 @@ time zone. The fields are empty again once the run ends. The network's name stay
 ### A release, or the one each unit runs
 
 **Releases** holds the Ambyte releases that can be flashed at a bench, with the newest
-stable one picked. Every Ambyte in the run gets that release with its settings image, even
-one that already runs it. **Keep the release each unit runs** writes the settings image
-alone over the release each unit runs. A unit that named no firmware when it connected
-cannot keep its release, so its row says so and the run skips it; pick a release to write
-with its credentials.
+stable one as the default. Every Ambyte in the run gets that release with its settings
+image, even one that already runs it. An Ambyte on a newer release is skipped, and keeps
+the credentials it has, unless you pick the older release yourself. Its row then says from
+which version it goes back, [as for Flash](#pick-a-release-for-each-family). **Keep the
+release each unit runs** writes the settings image alone over the release each unit runs.
+A unit that named no firmware when it connected cannot keep its release, so its row says
+so and the run skips it; pick a release to write with its credentials.
 
 ### Ambytes that already hold a certificate
 
@@ -252,14 +263,14 @@ confirm.
 ### Run Credentials
 
 Select the button that counts the Ambytes Credentials reaches, such as **Write credentials
-to 3 devices**. The run takes the Ambytes in turn, as Flash does. For each one the
-platform issues its credentials and builds its settings image just before its turn, so the
-page holds one Ambyte's image at a time and drops it when that turn ends. The run then
-writes the release and the image, restarts the unit, checks that it names this device's
-thing name and sets its clock. **Results** shows each member's row as for Flash, with
-issuing the credentials as its first step, and the clock, schedule and Wi-Fi the unit
-reported once it succeeds. **Stop after this device** lets the Ambyte being written finish;
-the ones after it stay **Waiting** and no credentials are issued for them.
+to 3 devices**. The run takes the Ambytes in turn, as Flash does. For each one it checks the
+release first. The platform then issues that Ambyte's credentials and builds its settings
+image, so the page holds one Ambyte's image at a time and drops it when that turn ends.
+The run then writes the release and the image, restarts the unit, checks that it names
+this device's thing name and sets its clock. **Results** shows each member's row as for
+Flash, with issuing the credentials as a step of its own, and the clock, schedule and Wi-Fi
+the unit reported once it succeeds. **Stop after this device** lets the Ambyte being written
+finish; the ones after it stay **Waiting** and no credentials are issued for them.
 
 After each write the run waits for that unit to
 [join its Wi-Fi](/guide/devices-protocols/firmware#whether-the-unit-joined-its-wi-fi) before
@@ -272,8 +283,8 @@ When the platform refuses to issue an Ambyte's credentials, or its write fails, 
 reads **Failed** with the step and the reason, and the run goes on with the next Ambyte.
 The run never writes the same image again.
 
-- A refusal before anything was issued, such as for a retired device or an archived
-  experiment, changes nothing on the unit or its certificate.
+- A refusal before anything was issued, such as for a release nobody signed, a retired
+  device or an archived experiment, changes nothing on the unit or its certificate.
 - A failure after its credentials were issued leaves the member reading **Credentials not
   on the unit yet**, on its **Results** row and under **Members**. Its next credentials
   write, from this tab or its **Firmware** tab, issues new credentials and replaces its

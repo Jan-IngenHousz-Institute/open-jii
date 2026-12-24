@@ -131,6 +131,8 @@ export function useSittingFlash(
     isReleasesError: releaseRead?.isError ?? false,
     unitEligibility,
     pickedTag,
+    /** Nobody picked yet, so `pickedTag` is the page's own choice. */
+    isDefaultPick: pick === null,
     release,
     pickRelease,
     retryReleases,

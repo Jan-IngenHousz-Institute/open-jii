@@ -514,6 +514,8 @@
           "stoppedAt": "Gestopt bij {{step}}",
           "step": {
             "download": "downloaden",
+            "check_release": "releasecontrole",
+            "check_storage": "opslagcontrole",
             "connect": "verbinden",
             "check_unit": "controle van het exemplaar",
             "check_partition_table": "controle van de partitietabel",
@@ -541,6 +543,7 @@
           "reflash": "{{version}} opnieuw flashen",
           "reflashHint": "Dit exemplaar draait al {{version}}, dus nog eens flashen is opnieuw flashen.",
           "olderRefused": "{{version}} is ouder dan {{running}}, die dit exemplaar draait, en noemt geen release waarop het veilig kan terugvallen, dus deze kan niet worden geflasht.",
+          "fallbackHint": "{{version}} is ouder dan {{running}}, die dit exemplaar draait. De release wordt alleen geschreven als de metingen op het exemplaar leesbaar blijven. Dat wordt gecontroleerd voordat er iets wordt geschreven.",
           "plugIn": "Sluit het exemplaar aan met zijn USB-kabel en kies daarna de poort, zodat het paneel kan vragen welke firmware het draait.",
           "choosePort": "Poort kiezen",
           "chooseOtherPort": "Andere poort kiezen",
@@ -561,11 +564,14 @@
           },
           "chooseAgain": "De poort van het exemplaar kwam niet vanzelf terug. Kies hem opnieuw zodat het exemplaar zijn firmware kan melden.",
           "done": "Het exemplaar draait {{version}}. De flash staat onder Flashes.",
-          "releaseUnreadable": "De release kon niet worden gelezen, dus er is niets geschreven of vastgelegd.",
           "recordRefused": "De flash kon niet worden vastgelegd, dus er is niets geschreven.",
           "unrecorded": "Het flashen is uitgevoerd, maar het resultaat kon niet worden vastgelegd. Controleer het exemplaar voordat je het gebruikt.",
           "ambyteDescription": "Schrijf via de kabel een release naar dit exemplaar, samen met zijn inloggegevens en wifi-instellingen, of schrijf alleen die instellingen. De metingen op het exemplaar blijven staan.",
           "ambyte": {
+            "unitUnanswered": "Het exemplaar antwoordde niet, dus er kan nog geen release op worden geschreven. Een Ambyte die zijn SD-kaart herstelt, kan er meer dan 90 seconden over doen om op te starten. Kies zijn poort opnieuw zodra hij is opgestart.",
+            "unitUnfinished": "Het exemplaar antwoordde niet, en de laatste flash ervan, met release {{version}}, is mislukt nadat het schrijven was begonnen. Die release kunt u opnieuw flashen. Kies voor een andere release de poort opnieuw zodra het exemplaar is opgestart.",
+            "unitErased": "Er staat geen firmware op het exemplaar, dus elke release kan worden geflasht.",
+            "unitUnnamed": "Het exemplaar antwoordde, maar meldde niet welke firmware het draait, en het platform kent er geen, dus geen enkele release geldt als ouder.",
             "experiment": "Experiment",
             "experimentPlaceholder": "Kies een experiment",
             "experimentRequired": "Kies het experiment waarvoor dit exemplaar meet.",
@@ -636,7 +642,6 @@
               "broker": "Broker",
               "brokerNotChecked": "Niet gecontroleerd. Het exemplaar meldt niet of het de broker heeft bereikt, dus controleer of het apparaat verbinding maakt zodra het is uitgezet."
             },
-            "releaseUnreadable": "De release kon niet worden gelezen, dus er is niets geschreven, en het exemplaar heeft de inloggegevens die ervoor zijn uitgegeven niet.",
             "recordRefused": "De schrijfactie kon niet worden vastgelegd, dus er is niets geschreven, en het exemplaar heeft de inloggegevens die ervoor zijn uitgegeven niet."
           }
         }
@@ -1017,6 +1022,7 @@
           "releasesDescription": "Kies één release voor elke familie onder de leden die Flashen bereikt.",
           "releasesEmpty": "Geen lid op deze computer kan worden geflasht, dus er is geen release te kiezen.",
           "releaseLabel": "Release voor {{productName}}",
+          "releaseDefault": "{{version}}, nieuwste stabiele",
           "releaseNone": "Geen release, deze apparaten overslaan",
           "releaseUnflashable": "Geen release van {{productName}} kan aan de werkbank worden geflasht, dus deze apparaten worden overgeslagen.",
           "releasesLoadError": "De releases van {{productName}} konden niet worden geladen.",
@@ -1025,6 +1031,7 @@
           "devicesEmpty": "Er staat nog geen lid op deze computer. Verbind hierboven een apparaat.",
           "reaches": "Flashen bereikt het",
           "notFlashed": "Niet geflasht",
+          "goesBack": "Dit exemplaar gaat terug van {{running}} naar {{version}}, als de metingen erop dan leesbaar blijven.",
           "checking": "Controleren",
           "ineligible": {
             "twoStageUpdater": "Een MultispeQ wacht op de updater in twee stappen voor zijn firmware, dus hij wordt hier niet geflasht.",

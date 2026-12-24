@@ -17,6 +17,8 @@ interface CalibrationSittingReleaseProps {
   isError: boolean;
   /** The picked tag, or null when the tray runs with no flash. */
   picked: string | null;
+  /** Nobody picked yet, so `picked` is the page's own choice. */
+  isDefault: boolean;
   disabled: boolean;
   onPick: (family: BenchFlashFamily, tag: string | null) => void;
   onRetry: () => void;
@@ -29,6 +31,7 @@ export function CalibrationSittingRelease({
   releases,
   isError,
   picked,
+  isDefault,
   disabled,
   onPick,
   onRetry,
@@ -46,6 +49,7 @@ export function CalibrationSittingRelease({
             keepsRunning={false}
             isError={isError}
             picked={picked}
+            isDefault={isDefault}
             disabled={disabled}
             onPick={onPick}
             onRetry={onRetry}

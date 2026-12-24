@@ -248,9 +248,13 @@ function classifyHelloReply(reply: string): DeviceIdentity | null {
     // which says nothing about the device it is registered as, so do not leak it
     // into $device.name.
     // The build after the sentinel is the only version an Ambit states before a reboot;
-    // its numeric core is what a calibration's firmware floor compares, the rest stays in raw.
-    const firmwareVersion = /\bFW:(\d+(?:\.\d+){1,2})/i.exec(text)?.[1];
-    return { family: "ambit", ...(firmwareVersion ? { firmwareVersion } : {}), raw };
+    // its numeric core is what a calibration's firmware floor compares.
+    const [, firmwareBuild, firmwareVersion] = /\bFW:((\d+(?:\.\d+){1,2})\S*)/i.exec(text) ?? [];
+    return {
+      family: "ambit",
+      ...(firmwareVersion ? { firmwareVersion, firmwareBuild } : {}),
+      raw,
+    };
   }
 
   return null;
@@ -344,6 +348,8 @@ async function enrichIdentity(
       name: enriched.name ?? probeIdentity.name,
       deviceId: enriched.deviceId ?? probeIdentity.deviceId,
       firmwareVersion: enriched.firmwareVersion ?? probeIdentity.firmwareVersion,
+      firmwareBuild: probeIdentity.firmwareBuild,
+      storage: enriched.storage,
       batteryPercent: enriched.batteryPercent ?? probeIdentity.batteryPercent,
       raw: { ...probeIdentity.raw, ...enriched.raw },
     };

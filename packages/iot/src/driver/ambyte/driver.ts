@@ -348,6 +348,7 @@ export class AmbyteDriver extends DeviceDriver<AmbyteStreamEvents> {
       family: this.family,
       ...(identity.mac ? { deviceId: identity.mac } : {}),
       ...(identity.firmware ? { firmwareVersion: identity.firmware } : {}),
+      storage: identity.storage,
       raw: {
         mac: identity.mac,
         thing_name: identity.thingName,
