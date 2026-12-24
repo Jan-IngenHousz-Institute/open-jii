@@ -52,7 +52,7 @@
     "devices": {
       "tabLabel": "Geräte",
       "title": "Geräte",
-      "description": "Registrieren und verwalten Sie Ihre Hardware-Geräte. Zertifikate werden in einem späteren Schritt ausgestellt.",
+      "description": "Registrieren und verwalten Sie Ihre Hardware-Geräte.",
       "register": "Gerät registrieren",
       "searchPlaceholder": "Nach Name oder Seriennummer suchen",
       "loadError": "Geräte konnten nicht geladen werden.",
@@ -80,7 +80,7 @@
         "overview": "Übersicht",
         "credentials": "Anmeldedaten",
         "onboarding": "Einrichtung",
-        "bench": "Werkbank",
+        "bench": "Messplatz",
         "collaborators": "Mitwirkende",
         "lineage": "Herkunft",
         "monitoring": "Überwachung",
@@ -258,7 +258,7 @@
       },
       "empty": {
         "title": "Noch keine Geräte",
-        "description": "Registrieren Sie ein Gerät, um seinen Datensatz zu erstellen. Ein Zertifikat wird in einem späteren Schritt ausgestellt, um es zu aktivieren.",
+        "description": "Registrieren Sie ein Gerät, um seinen Datensatz zu erstellen. Ein Gerät, das sich selbst mit dem Broker verbindet, erhält sein Zertifikat in einem späteren Schritt.",
         "cta": "Gerät registrieren"
       },
       "zeroResults": {
@@ -267,7 +267,7 @@
         "clear": "Filter zurücksetzen"
       },
       "unitLookup": {
-        "failed": "Die Plattform konnte nicht gefragt werden, welches Gerät dieses Exemplar ist.",
+        "failed": "openJII konnte nicht nachschlagen, welches Gerät dieses Exemplar ist.",
         "retry": "Erneut fragen",
         "mayBeRegistered_one": "Kein für Sie sichtbares Gerät hat die Seriennummer {{serial}}, aber dieses Exemplar kann {{devices}} sein. Die dort registrierte Seriennummer ist keine Adresse und lässt sich daher nicht mit dieser vergleichen. Registrieren Sie das Exemplar nur, wenn es ein anderes ist.",
         "mayBeRegistered_other": "Kein für Sie sichtbares Gerät hat die Seriennummer {{serial}}, aber dieses Exemplar kann eines von diesen sein: {{devices}}. Ihre registrierten Seriennummern sind keine Adressen und lassen sich daher nicht mit dieser vergleichen. Registrieren Sie das Exemplar nur, wenn es keines davon ist.",
@@ -292,7 +292,7 @@
         "matched": "Dieses Gerät ist {{name}}.",
         "openDevice": "Gerät in einem neuen Tab öffnen",
         "mayNotFlash": "Sie können {{name}} nicht flashen: Zum Flashen braucht es „Kann bearbeiten“ für das Gerät. Bitten Sie einen Eigentümer oder Administrator der Organisation des Geräts, Ihnen diesen Zugriff zu geben.",
-        "unregistered": "Kein Gerät, das Sie sehen können, ist unter {{mac}} registriert. Registrieren Sie das Gerät hier und flashen Sie es gleich.",
+        "unregistered": "Kein Gerät, das Sie sehen können, ist unter {{mac}} registriert. Registrieren Sie das Exemplar hier und flashen Sie es gleich.",
         "register": "Dieses Gerät registrieren"
       },
       "bulkDialog": {
@@ -354,7 +354,7 @@
         "typePlaceholder": "Gerätetyp auswählen",
         "nameLabel": "Name (optional)",
         "nameLabelRequired": "Name",
-        "nameRequired": "Geben Sie dem Gerät einen Namen. Es speichert ihn an Bord.",
+        "nameRequired": "Geben Sie dem Gerät einen Namen. Das Exemplar speichert ihn an Bord.",
         "namePlaceholder": "Gewächshaus-Sensor 1",
         "submit": "Registrieren",
         "createSuccess": "Gerät registriert",
@@ -362,7 +362,7 @@
         "createSuccessNext": "Nächster Schritt: mit einem Zertifikat aktivieren.",
         "multispeqReported": "Dieses MultispeQ meldet nur {{reported}}, vier Bytes seiner Bluetooth-Adresse. Geben Sie die vollständige Adresse ein, die in den Bluetooth-Einstellungen eines damit gekoppelten Telefons oder Computers steht.",
         "multispeqAddress": "Geben Sie die vollständige Bluetooth-Adresse des MultispeQ ein, sechs Bytes wie A0:B1:C2:D3:E4:F5.",
-        "multispeqAddressPart": "Diese Adresse beginnt und endet nicht mit {{reported}}, den Bytes, die dieses MultispeQ gemeldet hat. Prüfen Sie, ob es die Adresse dieser Einheit ist."
+        "multispeqAddressPart": "Diese Adresse beginnt und endet nicht mit {{reported}}, den Bytes, die dieses MultispeQ gemeldet hat. Prüfen Sie, ob es die Adresse dieses Exemplars ist."
       },
       "remove": {
         "title": "Gerät löschen",
@@ -427,8 +427,8 @@
       },
       "credentials": {
         "registeredDescription": {
-          "ambyte": "Dieses Ambyte hat noch kein Zertifikat. Wenn Sie Anmeldedaten ausstellen, erhält es unter seiner Gerätekennung eine Identität beim Broker. Installieren Sie sie auf dem Gateway, damit es die Messwerte seiner Sensoren senden kann.",
-          "generic": "Dieses Gerät hat noch kein Zertifikat. Wenn Sie Anmeldedaten ausstellen, erhält es unter seiner Gerätekennung eine Identität beim Broker. Installieren Sie sie auf dem Gerät, damit es seine Daten veröffentlichen kann."
+          "ambyte": "Dieses Ambyte hat noch kein Zertifikat. Wenn Sie Zugangsdaten ausstellen, erhält es unter seiner Gerätekennung eine Identität beim Broker. Installieren Sie sie auf dem Gateway, damit es die Messwerte seiner Sensoren senden kann.",
+          "generic": "Dieses Gerät hat noch kein Zertifikat. Wenn Sie Zugangsdaten ausstellen, erhält es unter seiner Gerätekennung eine Identität beim Broker. Installieren Sie sie auf dem Gerät, damit es seine Daten veröffentlichen kann."
         },
         "issue": "Zertifikat ausstellen",
         "reissue": "Zertifikat neu ausstellen",
@@ -482,7 +482,7 @@
         "certificateIdLabel": "Zertifikat-ID",
         "retiredDescription": "Dieses Gerät ist außer Betrieb. Nehmen Sie es über das Aktionsmenü wieder auf, bevor Sie ein Zertifikat ausstellen.",
         "notOnUnit": "Zugangsdaten noch nicht auf dem Gerät",
-        "notOnUnitHint": "Die neuesten Zugangsdaten für dieses Gerät wurden für einen Flash an der Werkbank ausgestellt, der sie noch nicht auf das Gerät gebracht hat. Flashen Sie es über den Tab Firmware."
+        "notOnUnitHint": "Die neuesten Zugangsdaten für dieses Gerät wurden für einen Flash am Messplatz ausgestellt, der sie noch nicht auf das Gerät gebracht hat. Flashen Sie es über den Tab Firmware."
       },
       "nextAction": {
         "issueCredentials": "Zertifikat ausstellen",
@@ -493,7 +493,7 @@
         "description": "Was dieses Gerät ausführt, was JII veröffentlicht hat und wie Updates es erreichen.",
         "currentTitle": "Auf diesem Gerät",
         "unknownVersion": "Dieses Gerät hat kürzlich keine Firmware-Version gemeldet.",
-        "releasesTitle": "Versionen",
+        "releasesTitle": "Releases",
         "releasesHint": "Von JII veröffentlicht; die neueste stabile Version wird bei einem Rollout standardmäßig installiert.",
         "latest": "Neueste",
         "prerelease": "Vorabversion",
@@ -508,7 +508,7 @@
         "guide": {
           "title": "Wie Updates dieses Gerät erreichen",
           "intro": "JII startet Rollouts über einen geprüften Workflow.",
-          "bench": "Ein Gerät am Arbeitsplatz kann auch über sein Kabel mit „Am Arbeitsplatz flashen“ geflasht werden, und jeder Flash-Vorgang wird unter Flash-Vorgänge erfasst.",
+          "bench": "Ein Exemplar am Messplatz kann auch über sein Kabel mit „Am Messplatz flashen“ geflasht werden, und jeder Flash-Vorgang wird unter Flash-Vorgänge erfasst.",
           "step1": "Eine Version wird im Firmware-Repository veröffentlicht.",
           "step2": "Eine Bedienperson startet ein Rollout, das gestaffelt ausgeliefert und bei zu vielen Fehlern automatisch gestoppt wird.",
           "step3": "Das Gerät erhält einen Update-Auftrag, lädt das Abbild über einen kurzlebigen Link und prüft die Prüfsumme.",
@@ -521,10 +521,10 @@
         "toolingReleases": "Tooling- und sonstige Releases ({{count}})",
         "flashes": {
           "title": "Flash-Vorgänge",
-          "description": "Versionen, die an einem Arbeitsplatz per Kabel auf dieses Gerät geschrieben wurden.",
+          "description": "Releases, die an einem Messplatz per Kabel auf dieses Exemplar geschrieben wurden.",
           "empty": "Für dieses Gerät wurde noch kein Flash-Vorgang erfasst.",
           "loadError": "Flash-Vorgänge konnten nicht geladen werden.",
-          "release": "Version {{tag}}",
+          "release": "Release {{tag}}",
           "by": "Von {{name}}",
           "stoppedAt": "Angehalten beim Schritt „{{step}}“",
           "stoppedBeforeWriting": "Angehalten beim Schritt „{{step}}“, bevor etwas geschrieben wurde",
@@ -551,7 +551,7 @@
           }
         },
         "flash": {
-          "title": "Am Arbeitsplatz flashen",
+          "title": "Am Messplatz flashen",
           "description": "Schreiben Sie ein Release über das Kabel auf dieses Gerät. Die Einstellungen und die Kalibrierung des Geräts bleiben erhalten.",
           "release": "Release",
           "pickRelease": "Release wählen",
@@ -583,7 +583,7 @@
             "readingUnit": "Das Gerät wird gefragt, welche Firmware es ausführt",
             "downloading": "Release wird heruntergeladen und seine Images werden geprüft",
             "confirmingUnit": "Es wird geprüft, ob dieses Gerät noch am Port ist",
-            "connecting": "Verbindung zum Bootloader des Geräts und Prüfung, ob es dieses Gerät ist",
+            "connecting": "Verbindung zum Bootloader des Exemplars und Prüfung, ob es dieses Gerät ist",
             "writingRelease": "Release wird geschrieben",
             "writing": "{{image}} wird geschrieben",
             "verifying": "Die geschriebenen Images werden zurückgelesen",
@@ -660,7 +660,7 @@
               },
               "clock": "Uhr",
               "clockSet": "Auf {{utc}} UTC gestellt.",
-              "clockRefused": "Das Gerät hat das Stellen der Uhr abgelehnt, die Uhr ist also nicht gestellt. Sie behält ihre Build-Zeit, bis das Gerät Netzwerkzeit erhält.",
+              "clockRefused": "Das Exemplar hat die Zeit vom Messplatz abgelehnt. Es geht vielleicht noch von dem Zeitpunkt aus, zu dem seine Einstellungen erstellt wurden, und stellt seine Uhr richtig, sobald es das Netzwerk erreicht.",
               "clockUnknown": "Das Gerät hat nicht gemeldet, ob es seine Uhr gestellt hat.",
               "clockUnreachable": "Das Gerät war zum Stellen der Uhr nicht erreichbar, daher ist unbekannt, ob sie gestellt ist.",
               "wifi": "WLAN",
@@ -736,7 +736,7 @@
       "loadError": "Experimente konnten nicht geladen werden. Bitte erneut versuchen.",
       "inactiveDevice": "Dieses Gerät hat keine aktiven Zugangsdaten und kann daher nicht onboardet werden. Stellen Sie zuerst Zugangsdaten aus.",
       "inlineProcedureNote": "Dieses Gerät akzeptiert keine gespeicherte Konfiguration; es erhält sein Verfahren pro Messung. Laden Sie die Konfiguration stattdessen herunter.",
-      "provisionNote": "Der Flash an der Werkbank im Tab Firmware dieses Geräts schreibt Broker-Einstellungen, Zugangsdaten und WLAN-Netz über das Kabel. Die Plattform installiert den Zeitplan noch nicht, laden Sie die Konfiguration also für die Person herunter, die den Zeitplan des Geräts vorbereitet.",
+      "provisionNote": "Der Flash am Messplatz im Tab Firmware dieses Geräts schreibt Broker-Einstellungen, Zugangsdaten und WLAN-Netz über das Kabel. Die Plattform installiert den Zeitplan noch nicht, laden Sie die Konfiguration also für die Person herunter, die den Zeitplan des Geräts vorbereitet.",
       "includeWorkbook": "Workbook-Prozeduren in die Konfiguration aufnehmen",
       "questionsTitle": "Antworten auf Messfragen vorbelegen",
       "questionsDescription": "Ein Gerät kann Fragen nicht interaktiv beantworten; hier gesetzte Antworten reisen in der Konfiguration mit und werden jeder Messung angehängt.",
@@ -993,7 +993,7 @@
       "searchPlaceholder": "Gruppen durchsuchen",
       "searchNoMatches": "Keine Gruppen entsprechen der Suche.",
       "bench": {
-        "title": "Werkbank",
+        "title": "Messplatz",
         "description": "Verbinden Sie die Geräte der Gruppe nacheinander mit diesem Computer und ordnen Sie jedes Exemplar seinem Mitglied zu.",
         "connect": "Gerät verbinden",
         "connectBle": "Über Bluetooth Low Energy verbinden",
@@ -1025,11 +1025,11 @@
           },
           "refused": {
             "noPrompt": "Dieses Exemplar zeigte innerhalb von {{seconds}} Sekunden keine Ambyte-Eingabeaufforderung und beantwortete keine andere Abfrage, daher wird es keinem Mitglied zugeordnet. Ziehen Sie es ab, schließen Sie es wieder an und verbinden Sie es erneut.",
-            "identityUnsupported": "Die Firmware dieses Ambyte meldet seine Identität nicht, daher lässt sich seine MAC-Adresse nicht lesen und er wird keinem Mitglied zugeordnet.",
+            "identityUnsupported": "Die Firmware dieses Ambyte meldet seine Identität nicht, daher lässt sich seine MAC-Adresse nicht lesen und es wird keinem Mitglied zugeordnet. Flashen Sie es zuerst über seine eigene Geräteseite.",
             "identityFailed": "Dieser Ambyte konnte seine Identität nicht melden, daher wird er keinem Mitglied zugeordnet.",
             "identityUnreadable": "Die Identität dieses Ambyte ließ sich nicht lesen, daher wird er keinem Mitglied zugeordnet. Ziehen Sie ihn ab, schließen Sie ihn wieder an und verbinden Sie ihn erneut."
           },
-          "noSerial": "Dieses Exemplar meldet keine Seriennummer und wird daher keinem Mitglied zugeordnet.",
+          "noSerial": "Dieses Exemplar meldet keine Seriennummer und wird daher keinem Mitglied zugeordnet. Bereiten Sie es auf seiner eigenen Geräteseite vor.",
           "duplicate": "Ein anderes Exemplar an diesem Computer meldet bereits {{serial}}, daher wird dieses nicht zugeordnet.",
           "fits_one": "Die vier Bytes {{reported}} passen zu diesem Gerät. Bestätigen Sie, dass es dieses Exemplar ist.",
           "fits_other": "Die vier Bytes {{reported}} passen zu {{count}} Geräten. Wählen Sie das Gerät, das dieses Exemplar ist.",
@@ -1053,19 +1053,19 @@
           "releaseLabel": "Release für {{productName}}",
           "releaseDefault": "{{version}}, neuestes stabiles",
           "releaseNone": "Kein Release, diese Geräte überspringen",
-          "releaseUnflashable": "Kein Release von {{productName}} kann an der Werkbank geflasht werden, daher werden diese Geräte übersprungen.",
+          "releaseUnflashable": "Kein Release von {{productName}} kann am Messplatz geflasht werden, daher werden diese Geräte übersprungen.",
           "releasesLoadError": "Die Releases von {{productName}} konnten nicht geladen werden.",
           "devicesTitle": "Geräte an diesem Computer",
-          "devicesDescription": "Jedes Mitglied, das einem Gerät an diesem Computer zugeordnet ist, und ob Flashen es erreicht.",
+          "devicesDescription": "Jedes Mitglied, dem ein Exemplar an diesem Computer zugeordnet ist, und ob es geflasht wird.",
           "devicesEmpty": "Noch kein Mitglied ist an diesem Computer. Verbinden Sie oben ein Gerät.",
-          "reaches": "Flashen erreicht es",
+          "reaches": "Wird geflasht",
           "notFlashed": "Nicht geflasht",
           "goesBack": "Dieses Gerät geht von {{running}} auf {{version}} zurück, sofern seine Messungen dabei lesbar bleiben.",
           "checking": "Wird geprüft",
           "ineligible": {
-            "twoStageUpdater": "Ein MultispeQ wartet auf den zweistufigen Updater seiner Firmware und wird daher hier nicht geflasht.",
+            "twoStageUpdater": "Ein MultispeQ kann noch nicht am Messplatz geflasht werden.",
             "noFirmware": "JII veröffentlicht keine Firmware für dieses Gerät.",
-            "notSwitchedOn": "Das Flashen eines {{productName}} an der Werkbank ist noch nicht eingeschaltet.",
+            "notSwitchedOn": "Das Flashen eines {{productName}} am Messplatz ist noch nicht eingeschaltet.",
             "readingAccess": "Ihr Zugriff auf dieses Gerät wird geprüft",
             "accessNotRead": "Ihr Zugriff auf dieses Gerät konnte nicht gelesen werden.",
             "onlyAmbyte": "Nur ein Ambyte erhält Zugangsdaten über das Kabel."
@@ -1081,7 +1081,7 @@
           "row": {
             "waiting": "Wartet",
             "running": "Läuft",
-            "needsPerson": "Braucht eine Person",
+            "needsPerson": "Eingriff nötig",
             "succeeded": "Erfolgreich",
             "skipped": "Übersprungen",
             "failed": "Fehlgeschlagen",
@@ -1096,8 +1096,8 @@
           "settingsDescription": "Einmal abgefragt und auf jedes Ambyte des Durchlaufs geschrieben. Die Plattform speichert weder das Netz noch die Zeitzone. Die Felder sind wieder leer, sobald der Durchlauf endet, und der Name des Netzes bleibt unter Ergebnisse stehen, bis Sie diese Seite verlassen.",
           "releasesDescription": "Wählen Sie das Release, das die Geräte jeder Familie mit ihren Zugangsdaten erhalten, oder behalten Sie das Release, das jedes Gerät ausführt.",
           "keepRunning": "Das Release behalten, das jedes Gerät ausführt",
-          "devicesDescription": "Jedes Mitglied, das einem Gerät an diesem Computer zugeordnet ist, und ob Zugangsdaten es erreicht.",
-          "reaches": "Zugangsdaten erreichen es",
+          "devicesDescription": "Jedes Mitglied, dem ein Exemplar an diesem Computer zugeordnet ist, und ob es Zugangsdaten erhält.",
+          "reaches": "Erhält Zugangsdaten",
           "notWritten": "Nicht geschrieben",
           "mayNotWrite": "Sie können keine Zugangsdaten auf {{name}} schreiben: Dafür braucht es „Kann bearbeiten“ für das Gerät. Bitten Sie einen Eigentümer oder Administrator der Organisation des Geräts, Ihnen diesen Zugriff zu geben.",
           "releasesEmpty": "Zugangsdaten erreichen kein Mitglied an diesem Computer, daher gibt es kein Release zu wählen.",
@@ -1116,7 +1116,7 @@
     },
     "calibration": {
       "title": "Kalibrierung",
-      "description": "Was dieses Gerät gegen eine Referenz misst, die gültigen Koeffizienten und jede aufgezeichnete Messbank-Sitzung.",
+      "description": "Was dieses Gerät gegen eine Referenz misst, die gültigen Koeffizienten und jede aufgezeichnete Messplatz-Sitzung.",
       "loadError": "Die Kalibrierungsdaten konnten nicht geladen werden.",
       "editAccessNeeded": "Kalibrieren, Freigeben und Schreiben erfordern „Kann bearbeiten“ für dieses Gerät. Bitten Sie einen Eigentümer oder Administrator der Organisation des Geräts, Ihnen diesen Zugriff zu geben.",
       "status": {
@@ -1152,7 +1152,7 @@
         "afterFlashUnknown": "Die Kalibrierung dieses Geräts konnte nicht gelesen werden. Prüfen Sie nach dem Flashen, ob eine Neukalibrierung nötig ist."
       },
       "runs": {
-        "title": "Messbank-Sitzungen",
+        "title": "Messplatz-Sitzungen",
         "empty": "Auf diesem Gerät wurde noch keine Kalibrierung ausgeführt.",
         "definition": "v{{version}}",
         "testRun": "Testlauf"
@@ -1200,8 +1200,8 @@
         "firmware": "Firmware",
         "source": "Erfasst von",
         "sourceWizard": "Kalibrierassistent",
-        "sourceExternal": "Externer Prüfstand",
-        "readings": "Messwerte des Prüfstands",
+        "sourceExternal": "Externer Messplatz",
+        "readings": "Messwerte des Messplatzes",
         "runSettings": "Sitzungseinstellungen",
         "settingTrue": "wahr",
         "settingFalse": "falsch",
@@ -1229,7 +1229,7 @@
         "ambitSpectral": "Spektralkalibrierung",
         "ambitSpectralNotReported": "Von dieser Firmware nicht gemeldet",
         "ambitSpectralUnread": "Konnte nicht gelesen werden",
-        "ambitNotPrinted": "Nicht ausgegeben",
+        "ambitNotPrinted": "Nicht gemeldet",
         "writeTitle": "Auf das Gerät geschrieben",
         "writeNever": "Diese Koeffizienten wurden nur protokolliert und nie auf das Gerät geschrieben.",
         "writtenAt": "Geschrieben am {{date}}, jeder Block verifiziert",
@@ -1276,11 +1276,11 @@
         "done": "Fertig"
       },
       "choose": {
-        "hint": "Wählen Sie das Verfahren für dieses Gerät. Jedes benennt die Schritte an der Messbank und was es berechnet.",
+        "hint": "Wählen Sie das Verfahren für dieses Gerät. Jedes benennt die Schritte am Messplatz und was es berechnet.",
         "empty": "Für diese Gerätefamilie ist noch kein Kalibrierverfahren veröffentlicht."
       },
       "connect": {
-        "hint": "Schließen Sie die Einheit mit ihrem USB-Kabel an und stellen Sie sicher, dass sie eingeschaltet ist. Wählen Sie dann Gerät verbinden, und der Browser listet die Ports dieses Computers auf. Wählen Sie in dieser Liste den Port der Einheit aus und klicken Sie dann auf die Schaltfläche Verbinden des Browsers.",
+        "hint": "Schließen Sie das Exemplar mit seinem USB-Kabel an und stellen Sie sicher, dass es eingeschaltet ist. Wählen Sie dann Gerät verbinden, und der Browser listet die Ports dieses Computers auf. Wählen Sie in dieser Liste den Port des Exemplars aus und klicken Sie dann auf die Schaltfläche Verbinden des Browsers.",
         "action": "Gerät verbinden",
         "connecting": "Wird verbunden…",
         "connected": "Verbunden mit {{name}}",
@@ -1316,12 +1316,12 @@
         "restartRetry": "Neu starten und erneut lesen",
         "unitNamed": "Meldet {{serial}}",
         "name": {
-          "missing": "Dieses Gerät hat in seinem Datensatz keinen Namen. Das Verfahren schreibt den Namen auf das Gerät, daher kann der Lauf erst starten, wenn es einen hat.",
-          "lineBreak": "Der Name dieses Geräts enthält einen Zeilenumbruch, der den Befehl an das Gerät vorzeitig beenden würde. Der Lauf kann erst starten, wenn der Name geändert ist.",
-          "notPrintable": "Der Name dieses Geräts enthält ein Zeichen außerhalb einfacher ASCII-Buchstaben, Ziffern, Satzzeichen und Leerzeichen. Das Gerät kann es nicht speichern, daher kann der Lauf erst starten, wenn der Name geändert ist.",
-          "comma": "Der Name dieses Geräts enthält ein Komma, das das Gerät als Beginn eines weiteren Befehls liest. Der Lauf kann erst starten, wenn der Name geändert ist.",
-          "edgeSpace": "Der Name dieses Geräts beginnt oder endet mit einem Leerzeichen, das das Gerät verwirft. Der Lauf kann erst starten, wenn der Name geändert ist.",
-          "tooLong": "Der Name dieses Geräts ist länger als die {{max}} Zeichen, die das Gerät behält. Der Lauf kann erst starten, wenn der Name gekürzt ist.",
+          "missing": "Dieses Gerät hat in seinem Datensatz keinen Namen. Das Verfahren schreibt den Namen auf das Exemplar, daher kann der Lauf erst starten, wenn es einen hat.",
+          "lineBreak": "Der Name dieses Geräts enthält einen Zeilenumbruch, der den Befehl an das Exemplar vorzeitig beenden würde. Der Lauf kann erst starten, wenn der Name geändert ist.",
+          "notPrintable": "Der Name dieses Geräts enthält ein Zeichen außerhalb einfacher ASCII-Buchstaben, Ziffern, Satzzeichen und Leerzeichen. Das Exemplar kann es nicht speichern, daher kann der Lauf erst starten, wenn der Name geändert ist.",
+          "comma": "Der Name dieses Geräts enthält ein Komma, das das Exemplar als Beginn eines weiteren Befehls liest. Der Lauf kann erst starten, wenn der Name geändert ist.",
+          "edgeSpace": "Der Name dieses Geräts beginnt oder endet mit einem Leerzeichen, das das Exemplar verwirft. Der Lauf kann erst starten, wenn der Name geändert ist.",
+          "tooLong": "Der Name dieses Geräts ist länger als die {{max}} Zeichen, die das Exemplar behält. Der Lauf kann erst starten, wenn der Name gekürzt ist.",
           "openDevice": "Namen auf der Geräteseite ändern"
         },
         "roleDeclare": "Instrument deklarieren",
@@ -1340,8 +1340,8 @@
         "roleNamedUnanswered": "Diese Kalibrierung nennt für diese Rolle {{name}}, Revision {{revision}}. Das Instrument an diesem Anschluss hat nicht als diese Revision geantwortet.",
         "roleNamedUnreadable": "Diese Kalibrierung nennt für diese Rolle Revision {{revision}} eines deklarierten Instruments, und diese Revision konnte nicht gelesen werden.",
         "roleRetry": "Erneut versuchen",
-        "runsVersion": "Diese Einheit verwendet Version {{version}}.",
-        "outsideVersion": "Diese Kalibrierung wurde mit Version {{version}} gemessen, die für Firmware {{range}} gilt. Diese Einheit meldet Firmware {{firmware}}, daher können die Koeffizienten nicht auf sie geschrieben werden.",
+        "runsVersion": "Dieses Exemplar verwendet Version {{version}}.",
+        "outsideVersion": "Diese Kalibrierung wurde mit Version {{version}} gemessen, die für Firmware {{range}} gilt. Dieses Exemplar meldet Firmware {{firmware}}, daher können die Koeffizienten nicht auf das Exemplar geschrieben werden.",
         "outsideDraft": "Dieser Entwurf gilt für Firmware {{range}}. Diese Einheit meldet Firmware {{firmware}}, daher kann der Entwurf nicht mit ihr ausprobiert werden.",
         "outsideDraftUnreported": "Dieser Entwurf gilt für Firmware {{range}}. Diese Einheit meldet keine Firmwareversion, daher kann der Entwurf nicht mit ihr ausprobiert werden.",
         "draftReleased": "Diese Kalibrierung wurde festgeschrieben, nachdem Sie diese Seite geöffnet haben, daher gibt es keinen Entwurf mehr zum Ausprobieren. Starten Sie einen neuen Lauf auf der Seite der Kalibrierung.",
@@ -1351,7 +1351,7 @@
       "declare": {
         "title": "Instrument deklarieren",
         "titleEdit": "{{name}} bearbeiten",
-        "description": "Fordern Sie das Instrument am Anschluss von {{role}} auf, sich zu melden, und legen Sie dann fest, was der Prüfstand ihm senden darf. Die Rolle verbindet sich damit, wenn seine Antwort {{handshake}} enthält.",
+        "description": "Fordern Sie das Instrument am Anschluss von {{role}} auf, sich zu melden, und legen Sie dann fest, was der Messplatz ihm senden darf. Die Rolle verbindet sich damit, wenn seine Antwort {{handshake}} enthält.",
         "baudRateLabel": "Baudrate",
         "lineEndingLabel": "Zeilenende",
         "lineEndings": {
@@ -1383,7 +1383,7 @@
           "name": "Name",
           "unit": "Einheit",
           "command": "Befehl",
-          "commandHint": "Schreiben Sie {value} an die Stelle der Zahl. Der Prüfstand lehnt einen Wert außerhalb der Grenzen ab, bevor etwas gesendet wird.",
+          "commandHint": "Schreiben Sie {value} an die Stelle der Zahl. Der Messplatz lehnt einen Wert außerhalb der Grenzen ab, bevor etwas gesendet wird.",
           "min": "Minimum",
           "max": "Maximum",
           "decimals": "Nachkommastellen"
@@ -1425,7 +1425,7 @@
         "confirmReadingAt": "Messwert bei {{stimulus}} übernehmen?",
         "keepReading": "Übernehmen",
         "retakeReading": "Erneut messen",
-        "confirmName": "Den Namen aus dem Datensatz auf das angeschlossene Gerät schreiben?",
+        "confirmName": "Den Namen dieses Geräts auf das Exemplar schreiben?",
         "nameCurrent": "Jetzt auf dem Gerät",
         "nameNew": "Aus dem Datensatz des Geräts",
         "nameNotReported": "Nicht gemeldet",
@@ -1515,11 +1515,11 @@
         "registeredAs": "Registriert als <serial>{{serial}}</serial>",
         "unitReports": "Das Gerät am Port meldet die Seriennummer <serial>{{serial}}</serial>.",
         "unitReportsNone": "Die Plattform kann die Seriennummer des Geräts am Port nicht lesen.",
-        "wrongUnit": "Das Gerät am Port meldet die Seriennummer {{reported}}, diese Koeffizienten gehören aber zu dem Gerät, das als {{expected}} registriert ist. Schließen Sie dieses Gerät an, um sie zu schreiben.",
+        "wrongUnit": "Das Exemplar am Port meldet die Seriennummer {{reported}}, diese Koeffizienten gehören aber zu dem Gerät, das als {{expected}} registriert ist. Schließen Sie dieses Gerät an, um sie zu schreiben.",
         "confirm": {
           "title": "Auf {{name}} schreiben?",
           "serial": "Seriennummer {{serial}}",
-          "body": "Damit werden die freigegebenen Koeffizienten auf das Gerät am Port geschrieben. Prüfen Sie vor dem Schreiben, ob es dieses Gerät ist.",
+          "body": "Damit werden die freigegebenen Koeffizienten auf das Exemplar am Port geschrieben. Prüfen Sie vor dem Schreiben, ob es dieses Gerät ist.",
           "unchecked": "Die Plattform kann die Seriennummer eines {{family}} noch nicht lesen und das Gerät am Port daher nicht prüfen.",
           "action": "Schreiben",
           "unanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet, daher kann die Plattform es nicht prüfen.",
@@ -1572,14 +1572,14 @@
       },
       "detail": {
         "rig": "Benötigter Aufbau",
-        "procedure": "Ablauf am Prüfstand",
+        "procedure": "Ablauf am Messplatz",
         "produces": "Ergebnis",
         "script": "Auswertung",
         "steps": "Aufnahme",
         "verify": "Prüfung nach dem Schreiben",
         "created": "Erstellt",
         "notWritable": "Für {{coefficients}} gibt es keinen Konsolenbefehl. Ein Lauf wird protokolliert, die Werte erreichen das Gerät aber nie.",
-        "describePlaceholder": "Beschreiben, was dieser Prüfstand misst und wogegen.",
+        "describePlaceholder": "Beschreiben, was dieser Messplatz misst und wogegen.",
         "readOnly": "Sie können diese Kalibrierung lesen, aber nicht ändern. Duplizieren Sie sie, um eine eigene Kopie zu erstellen, die Sie ändern können.",
         "released": "Diese Kalibrierung wurde am {{date}} von {{name}} festgeschrieben. Läufe stützen sich darauf, daher kann sie nicht mehr geändert werden. Wählen Sie Neue Version, um sie in einem Entwurf der nächsten Version zu ändern.",
         "draft": "Diese Kalibrierung ist ein Entwurf. Läufe am Messplatz sind Testläufe, und Sie können die Kalibrierung zwischen ihnen weiter bearbeiten. Schreiben Sie sie fest, sobald sie funktioniert, dann stützen sich spätere Läufe darauf.",
@@ -1761,8 +1761,8 @@
         "chooseHint": "Version {{version}} ist ein Entwurf. Probieren Sie sie als Testlauf aus, oder kalibrieren Sie mit einer festgeschriebenen Version.",
         "draftOption": "Der Entwurf, Version {{version}}",
         "draftOptionHint": "Ein Testlauf. Seine Anpassung wird angezeigt, kann aber nicht freigegeben oder auf das Gerät geschrieben werden.",
-        "releasedOption": "Die festgeschriebene Version, die zur Einheit passt",
-        "releasedOptionHint": "Version {{version}} oder eine frühere, je nach Firmware der Einheit. Ihre Läufe können freigegeben und geschrieben werden."
+        "releasedOption": "Die festgeschriebene Version, die zum Exemplar passt",
+        "releasedOptionHint": "Version {{version}} oder eine frühere, je nach Firmware des Exemplars. Ihre Läufe können freigegeben und geschrieben werden."
       },
       "produces": {
         "hint": "Ein Block wird als Einheit auf ein Gerät geschrieben und als Einheit geprüft. Die Namen, die die Plattform schreiben kann, werden hier angeboten; Min und Max sind die Werte, gegen die eine Anpassung bei der Prüfung geprüft wird.",
@@ -1819,7 +1819,7 @@
         "waitingValue": "{{duration}}",
         "waitingValueOperator": "{{duration}}, zuzüglich der Schritte des Bedieners",
         "newestFirmware": "Neueste Firmware",
-        "newestFirmwareHint": "Darüber wird ein Lauf abgelehnt. Neuere Firmware kann ihre Koeffizienten in einer anderen Einheit speichern."
+        "newestFirmwareHint": "Darüber wird ein Lauf abgelehnt. Neuere Firmware kann ihre Koeffizienten in einer anderen Skalierung speichern."
       },
       "seam": {
         "produces": "Die Aufnahme erfasst",
@@ -1854,24 +1854,24 @@
       },
       "sitting": {
         "recorded": "{{unit}} ist erfasst.",
-        "recordedHint": "Noch ist nichts entschieden. Arbeiten Sie erst die Einheiten ab und prüfen Sie das Gemessene danach gemeinsam.",
+        "recordedHint": "Noch ist nichts entschieden. Arbeiten Sie erst die Exemplare ab und prüfen Sie das Gemessene danach gemeinsam.",
         "fitFailed": "{{unit}} ist erfasst, aber der Fit ist fehlgeschlagen.",
         "fitFailedHint": "Führen Sie den Lauf erneut aus, solange diese Einheit noch an der Werkbank ist, oder nehmen Sie die nächste.",
-        "rigStaysBound": "Lampe und Referenzen bleiben verbunden. Nur der Port der Einheit wird freigegeben.",
-        "nextUnit": "Nächste Einheit",
+        "rigStaysBound": "Lampe und Referenzen bleiben verbunden. Nur der Port des Exemplars wird freigegeben.",
+        "nextUnit": "Nächstes Exemplar",
         "review_one": "1 Lauf prüfen",
         "review_other": "{{count}} Läufe prüfen",
         "thisSitting": "Diese Sitzung",
         "recordedOf": "{{recorded}} von {{total}} erfasst",
         "alreadyDone": "{{unit}} war in dieser Sitzung bereits an der Reihe.",
         "whichDevice": "Welches Gerät ist das?",
-        "whichDeviceHint": "Die Firmware dieser Einheit meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
+        "whichDeviceHint": "Die Firmware dieses Exemplars meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
         "whichDevicePartHint": "Dieses MultispeQ meldet nur {{reported}}, einen Teil seiner Bluetooth-Adresse, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
         "whichDeviceUncomparableHint_one": "Dieses Exemplar wurde nicht von selbst registriert, weil es {{device}} sein kann. Die dort registrierte Seriennummer ist keine Adresse und lässt sich daher nicht mit der vergleichen, die dieses Exemplar meldet. Ist es dieses Gerät, wählen Sie es hier aus. Andernfalls registrieren Sie es.",
         "whichDeviceUncomparableHint_other": "Dieses Exemplar wurde nicht von selbst registriert, weil es eines der Geräte unten sein kann. Ihre registrierten Seriennummern sind keine Adressen und lassen sich daher nicht mit der vergleichen, die dieses Exemplar meldet. Ist es eines davon, wählen Sie es hier aus. Andernfalls registrieren Sie es.",
         "unregistered": "Kein für Sie sichtbares Gerät ist mit der Seriennummer {{serial}} registriert. Registrieren Sie es hier, dann wird der Lauf ihm zugeordnet.",
-        "registerHint": "Nicht in der Liste? Registrieren Sie diese Einheit hier, dann wird der Lauf ihr zugeordnet.",
-        "register": "Diese Einheit registrieren",
+        "registerHint": "Nicht in der Liste? Registrieren Sie dieses Exemplar hier, dann wird der Lauf ihm zugeordnet.",
+        "register": "Dieses Exemplar registrieren",
         "step": {
           "registered": {
             "done": "Registriert",
@@ -1896,59 +1896,59 @@
             "failed": "Nicht geschrieben"
           }
         },
-        "notVerified": "Nicht jeder Block las sich so zurück, wie er geschrieben wurde.",
+        "notVerified": "Nicht jeder Block stimmte beim Zurücklesen mit dem Geschriebenen überein.",
         "prepare": {
-          "title": "Jede Einheit vorbereiten",
-          "description": "Eine Einheit, die noch niemand registriert hat, wird in der Organisation und unter dem Namen unten registriert. Eine Einheit, die ihre Seriennummer meldet, wird registriert, sobald sie angeschlossen ist; wählen Sie für jede andere Diese Einheit registrieren.",
-          "prefixLabel": "Neue Einheiten benennen",
-          "prefixHint": "Jede neue Einheit erhält diesen Namen mit ihrer Nummer in dieser Sitzung, etwa {{example}}.",
-          "prefixRequired": "Geben Sie an, wie neue Einheiten heißen.",
-          "nameLabel": "Name dieser Einheit",
-          "nameHint": "Leer lassen, um die Einheit als {{name}} zu registrieren.",
-          "nameRegistered": "Diese Einheit ist als {{name}} registriert.",
+          "title": "Jedes Exemplar vorbereiten",
+          "description": "Ein Exemplar, das noch niemand registriert hat, wird in der Organisation und unter dem Namen unten registriert. Ein Exemplar, das seine Seriennummer meldet, wird registriert, sobald es angeschlossen ist; wählen Sie für jedes andere Dieses Exemplar registrieren.",
+          "prefixLabel": "Neue Exemplare benennen",
+          "prefixHint": "Jedes neue Exemplar erhält diesen Namen mit seiner Nummer in dieser Sitzung, etwa {{example}}.",
+          "prefixRequired": "Geben Sie an, wie neue Exemplare heißen.",
+          "nameLabel": "Name dieses Exemplars",
+          "nameHint": "Leer lassen, um das Exemplar als {{name}} zu registrieren.",
+          "nameRegistered": "Dieses Exemplar ist als {{name}} registriert.",
           "nameTooLong": "{{name}} ist länger als die {{max}} Zeichen, die das Gerät behält. Diese Kalibrierung schreibt den Namen auf das Gerät.",
           "nameUnwritable": "Das Gerät kann {{name}} nicht speichern. Diese Kalibrierung schreibt den Namen auf das Gerät, verwenden Sie daher nur einfache ASCII-Buchstaben, Ziffern, Leerzeichen und Satzzeichen außer dem Komma.",
-          "chooseOrganization": "Wählen Sie die Organisation, in der neue Einheiten registriert werden.",
-          "organizationsFailed": "Ihre Organisationen konnten nicht geladen werden, daher warten neue Einheiten mit der Registrierung.",
+          "chooseOrganization": "Wählen Sie die Organisation, in der neue Exemplare registriert werden.",
+          "organizationsFailed": "Ihre Organisationen konnten nicht geladen werden, daher warten neue Exemplare mit der Registrierung.",
           "retryOrganizations": "Erneut laden",
           "flashTitle": "Vor dem Kalibrieren flashen",
           "flashHint": "Jede Einheit wird in ihrem Durchgang mit diesem Release geflasht, bevor sie kalibriert wird. Eine Einheit, die es bereits verwendet, wird nicht erneut geflasht. Ist kein Release gewählt, behält jede Einheit das Release, das sie ausführt, und wird damit kalibriert.",
           "noAmbytes": "Eine Sitzung bereitet keine Ambytes vor; das geschieht im Tab Werkbank einer Gruppe.",
           "groupLabel": "Gruppe für dieses Tray",
           "groupNone": "Keine Gruppe",
-          "groupHint": "Jede Einheit tritt in ihrem Durchgang dieser Gruppe bei. Neue Einheiten werden in der Organisation der Gruppe registriert.",
+          "groupHint": "Jedes Exemplar tritt in seinem Durchgang dieser Gruppe bei. Neue Exemplare werden in der Organisation der Gruppe registriert.",
           "groupsFailed": "Ihre Gruppen konnten nicht geladen werden, daher kann keine Gruppe gewählt werden.",
           "retryGroups": "Gruppen erneut laden",
           "newGroupLabel": "Neue Gruppe",
           "newGroupPlaceholder": "Neue Gruppe benennen",
           "newGroupRequired": "Geben Sie der neuen Gruppe einen Namen.",
           "createGroup": "Gruppe erstellen",
-          "createGroupWaits": "Wählen Sie zuerst die Organisation, in der neue Einheiten registriert werden; eine neue Gruppe wird darin angelegt.",
+          "createGroupWaits": "Wählen Sie zuerst die Organisation, in der neue Exemplare registriert werden; eine neue Gruppe wird darin angelegt.",
           "createGroupFailed": "Die Gruppe konnte nicht erstellt werden."
         },
         "registering": "{{serial}} wird als {{name}} registriert…",
         "registerFailed": "{{serial}} konnte nicht als {{name}} registriert werden.",
         "registerAgain": "Erneut registrieren",
         "registeredAs": "{{serial}} ist als {{name}} registriert.",
-        "awaitingPrepare": "Kein für Sie sichtbares Gerät ist mit der Seriennummer {{serial}} registriert. Schließen Sie oben Jede Einheit vorbereiten ab, und registrieren Sie es dann.",
+        "awaitingPrepare": "Kein für Sie sichtbares Gerät ist mit der Seriennummer {{serial}} registriert. Schließen Sie oben Jedes Exemplar vorbereiten ab, und registrieren Sie es dann.",
         "awaitingOrganizations": "{{serial}} wird registriert, sobald Ihre Organisationen geladen sind.",
         "flash": {
           "title": "Flashen",
           "start": "{{version}} flashen",
           "unchecked": "Das Gerät am Port konnte nicht geprüft werden: {{name}} ist als {{serial}} registriert, und das ist keine Adresse. Es wird als {{name}} geflasht, weil Sie dieses Gerät gewählt haben.",
-          "failedHint": "Diese Einheit wurde nicht geflasht und wird in dieser Sitzung daher nicht kalibriert. Nehmen Sie die nächste Einheit."
+          "failedHint": "Dieses Exemplar wurde nicht geflasht und wird in dieser Sitzung daher nicht kalibriert. Nehmen Sie das nächste Exemplar."
         },
         "boot": {
-          "silent": "Diese Einheit hat an ihrem Port nicht geantwortet und hat vielleicht keine Firmware. Lesen Sie ihren Chip im Bootloader aus, dann wird sie über ihre MAC registriert und geflasht.",
+          "silent": "Dieses Exemplar hat an seinem Port nicht geantwortet und hat vielleicht keine Firmware. Lesen Sie seinen Chip im Bootloader aus, dann wird es über seine MAC registriert und geflasht.",
           "read": "Im Bootloader auslesen",
-          "reading": "Die Einheit wird im Bootloader ausgelesen…",
-          "identified": "{{mac}} im Bootloader ausgelesen. Die Einheit wird darüber registriert und geflasht."
+          "reading": "Das Exemplar wird im Bootloader ausgelesen…",
+          "identified": "{{mac}} im Bootloader ausgelesen. Das Exemplar wird darüber registriert und geflasht."
         },
         "notJoined": {
           "title": "Nicht in {{group}}",
           "titleUnnamed": "Nicht in der Gruppe des Trays",
-          "hint": "Diese Einheiten konnten der Gruppe nicht beitreten. Fügen Sie sie über die Seite der Gruppe hinzu, sobald der Grund behoben ist.",
-          "listLabel": "Einheiten, die nicht in der Gruppe sind"
+          "hint": "Diese Exemplare konnten der Gruppe nicht beitreten. Fügen Sie sie über die Seite der Gruppe hinzu, sobald der Grund behoben ist.",
+          "listLabel": "Exemplare, die nicht in der Gruppe sind"
         }
       },
       "invalid": {
@@ -1962,7 +1962,7 @@
         "title": "Versionen",
         "released": "Am {{date}} von {{name}} festgeschrieben",
         "appliesTo": "Gilt für {{range}}",
-        "ranges": "Kalibrieren auf einem Gerät verwendet die neueste festgeschriebene Version, die zur Firmware der Einheit passt: {{ranges, list(type: unit)}}.",
+        "ranges": "Kalibrieren auf einem Gerät verwendet die neueste festgeschriebene Version, die zur Firmware des Exemplars passt: {{ranges, list(type: unit)}}.",
         "rangeOf": "Version {{version}} für {{range}}",
         "dialogTitle": "Version {{version}}",
         "readOnly": "Eine festgeschriebene Version ist schreibgeschützt. Die Läufe, die sie aufgezeichnet haben, stützen sich weiter darauf."

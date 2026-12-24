@@ -52,7 +52,7 @@
     "devices": {
       "tabLabel": "Devices",
       "title": "Devices",
-      "description": "Register and manage your hardware devices. Certificates are issued in a later step.",
+      "description": "Register and manage your hardware devices.",
       "register": "Register device",
       "searchPlaceholder": "Search by name or serial number",
       "loadError": "Failed to load devices.",
@@ -258,7 +258,7 @@
       },
       "empty": {
         "title": "No devices yet",
-        "description": "Register a device to create its record. A certificate is issued in a later step to activate it.",
+        "description": "Register a device to create its record. A device that connects to the broker itself gets its certificate in a later step.",
         "cta": "Register device"
       },
       "zeroResults": {
@@ -267,7 +267,7 @@
         "clear": "Clear filters"
       },
       "unitLookup": {
-        "failed": "The platform could not be asked which device this unit is.",
+        "failed": "openJII could not look up which device this unit is.",
         "retry": "Ask again",
         "mayBeRegistered_one": "No device you can see has the serial {{serial}}, but this unit may be {{devices}}. That registered serial is not an address, so it cannot be compared with this one. Register the unit only if it is another one.",
         "mayBeRegistered_other": "No device you can see has the serial {{serial}}, but this unit may be one of these: {{devices}}. Their registered serials are not addresses, so they cannot be compared with this one. Register the unit only if it is none of them.",
@@ -660,7 +660,7 @@
               },
               "clock": "Clock",
               "clockSet": "Set to {{utc}} UTC.",
-              "clockRefused": "The unit refused to set its clock, so the clock is not set. It keeps its build time until it reaches network time.",
+              "clockRefused": "The unit refused the time the bench gave it. It may still carry the time its settings were made, and it corrects its clock once it reaches the network.",
               "clockUnknown": "The unit did not say whether it set its clock.",
               "clockUnreachable": "The unit could not be reached to set its clock, so whether it is set is unknown.",
               "wifi": "Wi-Fi",
@@ -1025,11 +1025,11 @@
           },
           "refused": {
             "noPrompt": "This unit showed no Ambyte prompt within {{seconds}} seconds and answered no other probe, so it is matched to no member. Unplug it, plug it in again and connect it again.",
-            "identityUnsupported": "This Ambyte's firmware does not report its identity, so its MAC cannot be read and it is matched to no member.",
+            "identityUnsupported": "This Ambyte's firmware does not report its identity, so its MAC cannot be read and it is matched to no member. Flash it from its own device page first.",
             "identityFailed": "This Ambyte could not report its identity, so it is matched to no member.",
             "identityUnreadable": "This Ambyte's identity could not be read, so it is matched to no member. Unplug it, plug it in again and connect it again."
           },
-          "noSerial": "This unit reports no serial, so it is matched to no member.",
+          "noSerial": "This unit reports no serial, so it is matched to no member. Prepare it from its own device page.",
           "duplicate": "Another unit on this computer already reports {{serial}}, so this one is not matched.",
           "fits_one": "The four bytes {{reported}} fit this device. Confirm it is this unit.",
           "fits_other": "The four bytes {{reported}} fit {{count}} devices. Pick the one this unit is.",
@@ -1056,14 +1056,14 @@
           "releaseUnflashable": "No {{productName}} release can be flashed at a bench, so these devices are skipped.",
           "releasesLoadError": "The {{productName}} releases could not be loaded.",
           "devicesTitle": "Devices on this computer",
-          "devicesDescription": "Each member matched to a unit on this computer, and whether Flash reaches it.",
+          "devicesDescription": "Each member matched to a unit on this computer, and whether it will be flashed.",
           "devicesEmpty": "No member is on this computer yet. Connect a device above.",
-          "reaches": "Flash reaches it",
+          "reaches": "Will be flashed",
           "notFlashed": "Not flashed",
           "goesBack": "This unit goes back from {{running}} to {{version}}, if that keeps its measurements readable.",
           "checking": "Checking",
           "ineligible": {
-            "twoStageUpdater": "A MultispeQ waits for its firmware's two-stage updater, so it is not flashed here.",
+            "twoStageUpdater": "A MultispeQ cannot be flashed at the bench yet.",
             "noFirmware": "JII publishes no firmware for this device.",
             "notSwitchedOn": "Flashing a {{productName}} at the bench is not switched on yet.",
             "readingAccess": "Checking your access to this device",
@@ -1081,7 +1081,7 @@
           "row": {
             "waiting": "Waiting",
             "running": "Running",
-            "needsPerson": "Needs a person",
+            "needsPerson": "Needs your action",
             "succeeded": "Succeeded",
             "skipped": "Skipped",
             "failed": "Failed",
@@ -1096,8 +1096,8 @@
           "settingsDescription": "Asked once and written to every Ambyte in the run. The platform stores neither the network nor the time zone. The fields are empty again when the run ends, and the network's name stays in Results until you leave this page.",
           "releasesDescription": "Pick the release each family's devices get with their credentials, or keep the release each unit runs.",
           "keepRunning": "Keep the release each unit runs",
-          "devicesDescription": "Each member matched to a unit on this computer, and whether Credentials reaches it.",
-          "reaches": "Credentials reach it",
+          "devicesDescription": "Each member matched to a unit on this computer, and whether it gets credentials.",
+          "reaches": "Gets credentials",
           "notWritten": "Not written",
           "mayNotWrite": "You cannot write credentials to {{name}}: writing them needs Can edit access on the device. Ask an owner or admin of its organization to give it to you.",
           "releasesEmpty": "Credentials reach no member on this computer, so there is no release to pick.",
@@ -1229,7 +1229,7 @@
         "ambitSpectral": "Spectral calibration",
         "ambitSpectralNotReported": "Not reported by this firmware",
         "ambitSpectralUnread": "Could not be read",
-        "ambitNotPrinted": "Not printed",
+        "ambitNotPrinted": "Not reported",
         "writeTitle": "Written to the device",
         "writeNever": "These coefficients were approved on record and never written to the device.",
         "writtenAt": "Written {{date}}, every block verified",
@@ -1819,7 +1819,7 @@
         "waitingValue": "{{duration}}",
         "waitingValueOperator": "{{duration}}, plus the operator's steps",
         "newestFirmware": "Newest firmware",
-        "newestFirmwareHint": "A run is refused above this. Newer firmware may store its coefficients in another unit."
+        "newestFirmwareHint": "A run is refused above this. Newer firmware may store its coefficients on a different scale."
       },
       "seam": {
         "produces": "The capture records",

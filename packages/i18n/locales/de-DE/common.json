@@ -879,8 +879,8 @@
       "personalNote": "Dein persönlicher Arbeitsbereich gehört dir allein. Alle, die über die aktuelle Organisation Zugriff haben, verlieren ihn — nur direkt geteilte Personen behalten ihn.",
       "personalCaption": "Nur du. Keine Organisationsmitglieder kommen mit.",
       "deviceNote": "Das Gerät verlässt jedes Experiment und jede Gruppe der aktuellen Organisation sowie die Experimente und Gruppen, die ihre Mitglieder in ihren persönlichen Arbeitsbereichen angelegt haben. Wer es nur über diese Organisation erreicht hat, verliert den Zugriff. Seine Kalibrierläufe und sein Zertifikat ziehen mit um, aber die Läufe verweisen weiter auf die Kalibrierungen der aktuellen Organisation. Exportiere zuerst die Läufe, die du behalten möchtest: Öffne jeden unter Messbank-Sitzungen auf dem Tab Kalibrierung des Geräts und wähle Exportieren.",
-      "deviceExperimentsWarning_one": "Dieses Gerät ist mit {{count}} Experiment der aktuellen Organisation verknüpft. Eine installierte Ambyte sendet weiter daran, und das Experiment führt das Gerät weiter als sendet ohne Zuordnung, bis jemand die Einheit vor Ort aufsucht und das Experiment ändert, an das sie sendet.",
-      "deviceExperimentsWarning_other": "Dieses Gerät ist mit {{count}} Experimenten der aktuellen Organisation verknüpft. Eine installierte Ambyte sendet weiter daran, und die Experimente führen das Gerät weiter als sendet ohne Zuordnung, bis jemand die Einheit vor Ort aufsucht und die Experimente ändert, an die sie sendet.",
+      "deviceExperimentsWarning_one": "Dieses Gerät ist mit {{count}} Experiment der aktuellen Organisation verknüpft. Ein installiertes Ambyte sendet weiter daran, und das Experiment führt das Gerät weiter unter „Sendet ohne Zuordnung“, bis jemand das Exemplar vor Ort aufsucht und das Experiment ändert, an das es sendet.",
+      "deviceExperimentsWarning_other": "Dieses Gerät ist mit {{count}} Experimenten der aktuellen Organisation verknüpft. Ein installiertes Ambyte sendet weiter daran, und die Experimente führen das Gerät weiter unter „Sendet ohne Zuordnung“, bis jemand das Exemplar vor Ort aufsucht und die Experimente ändert, an die es sendet.",
       "devicePersonalNote": "Dein persönlicher Arbeitsbereich gehört dir allein. Alle, die dieses Gerät über die aktuelle Organisation erreichen, verlieren den Zugriff, auch Mitglieder, für die es direkt freigegeben ist. Nur Personen außerhalb dieser Organisation behalten eine direkte Freigabe."
     },
     "acceptInvitation": {
@@ -1170,7 +1170,7 @@
     },
     "reason": {
       "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}.",
-      "UNIT_NAME_MISMATCH": "Das Gerät meldete nach dem Schreiben den Namen {{unitName}}, registriert ist dieses Gerät aber als {{registeredName}}.",
+      "UNIT_NAME_MISMATCH": "Das Exemplar meldete nach dem Schreiben den Namen {{unitName}}, dieses Gerät ist aber als {{registeredName}} registriert.",
       "BENCH_REFERENCE": "Das Gerät {{deviceSerial}} ist als Referenzgerät markiert, daher kalibriert der Messplatz es nicht. Jemand mit „Kann bearbeiten“ für das Gerät kann die Markierung entfernen.",
       "NO_FIRMWARE_FOR_FAMILY": "JII veröffentlicht keine Firmware für die Familie {{family}}, daher kann dieses Gerät nicht geflasht werden.",
       "FLASH_ALREADY_FINISHED": "Dieser Flash-Vorgang hat bereits ein Ergebnis und kann nicht erneut abgeschlossen werden.",
@@ -1193,7 +1193,7 @@
       "FLASH_WRITE_FAILED": "Das Schreiben auf das Gerät wurde mittendrin abgebrochen. Schreiben Sie erneut auf das Gerät, bevor Sie es verwenden.",
       "FLASH_VERIFY_MISMATCH": "{{file}} liest sich anders zurück als geschrieben. Schreiben Sie erneut auf das Gerät, bevor Sie es verwenden.",
       "RESTART_TIMEOUT": "Das Gerät hat seine Firmware nicht innerhalb von {{seconds}} Sekunden nach dem Neustart gemeldet. Trennen Sie es und schließen Sie es wieder an: So startet ein Gerät, das in seinem Bootloader geblieben ist.",
-      "RESTART_VERSION_MISMATCH": "Das neu gestartete Gerät meldet Firmware {{reported}}, nicht {{expected}}.",
+      "RESTART_VERSION_MISMATCH": "Das neu gestartete Exemplar meldet Firmware {{reported}}, nicht {{expected}}. Flashen Sie das Release erneut, bevor Sie das Exemplar verwenden.",
       "ALREADY_ON_RELEASE": "Läuft bereits mit {{version}}.",
       "RELEASE_OLDER_THAN_UNIT": "{{version}} ist älter als {{running}}, das auf diesem Gerät läuft, daher wurde dieses Gerät übersprungen.",
       "NO_RELEASE_PICKED": "Für die {{productName}}-Geräte wurde kein Release gewählt, daher wurde dieses Gerät übersprungen.",
@@ -1224,7 +1224,7 @@
       "EXPERIMENT_ARCHIVED": "Das Experiment {{experimentName}} ist archiviert, daher kann ihm kein Gerät mehr zugeordnet werden.",
       "DEVICE_SERVES_HIDDEN_EXPERIMENTS": "Dieses Gerät bedient Experimente, auf die Sie keinen Zugriff haben, und die Zuordnung erfordert Zugriff auf alle davon.",
       "DEVICE_RETIRED": "Dieses Gerät ist außer Betrieb. Nehmen Sie es wieder in Betrieb, bevor es Zugangsdaten erhält.",
-      "THING_NAME_MISMATCH": "Das neu gestartete Gerät meldet den Thing-Namen {{reported}}, nicht {{expected}}, und verwendet die soeben geschriebenen Zugangsdaten daher nicht.",
+      "THING_NAME_MISMATCH": "Das neu gestartete Exemplar meldet den Thing-Namen {{reported}}, nicht {{expected}}, und verwendet die soeben geschriebenen Zugangsdaten daher nicht. Schreiben Sie sie erneut, bevor Sie es einsetzen.",
       "THING_NAME_UNREADABLE": "Das neu gestartete Gerät meldet keinen Thing-Namen, daher konnten die soeben geschriebenen Zugangsdaten nicht bestätigt werden.",
       "CREDENTIALS_WRITE_ALREADY_FINISHED": "Dieser Schreibvorgang der Zugangsdaten hat bereits ein Ergebnis und kann nicht erneut abgeschlossen werden.",
       "SETTINGS_IMAGE_NOT_BUILT": "Die Zugangsdaten wurden ausgestellt, aber es wurde kein Einstellungsabbild erstellt, daher hat das Gerät sie nicht.",
