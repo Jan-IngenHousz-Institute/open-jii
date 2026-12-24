@@ -111,7 +111,8 @@ export class BenchFlashSession {
 
   /** Notes the ports granted before the unit is reset, so its own is told apart after. */
   static async open(parts: BenchFlashSessionParts): Promise<BenchFlashSession> {
-    const restart = await SerialUnitRestart.watch(parts.port, parts.onRoute, parts.access);
+    const { target, port, onRoute, access } = parts;
+    const restart = await SerialUnitRestart.watch(port, onRoute, access, target);
     return new BenchFlashSession(parts, restart);
   }
 

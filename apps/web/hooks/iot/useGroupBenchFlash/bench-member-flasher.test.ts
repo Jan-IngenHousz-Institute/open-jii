@@ -385,6 +385,32 @@ describe("BenchMemberFlasher", () => {
     expect(requestPort).not.toHaveBeenCalled();
   });
 
+  it("does not take another unit on the release for the one it flashed", async () => {
+    const record = serveRecord();
+    const { report, needsPerson } = reporter();
+    const access: SerialAccess = {
+      ...fakeAccess(() => true),
+      read: () =>
+        Promise.resolve({ version: "1.4.0", serial: "94:a9:90:1c:2b:ff", printed: "Ready" }),
+    };
+
+    const { end } = await settled(
+      new BenchMemberFlasher(access).flash(target(fakePort()), { release: ambit }, report),
+    );
+
+    const mismatch = { deviceSerial: SERIAL, reportedSerial: "94:a9:90:1c:2b:ff" };
+    expect(end).toMatchObject({
+      kind: "failed",
+      reason: { code: "UNIT_MISMATCH", values: mismatch },
+      step: "restart",
+    });
+    expect(needsPerson).toContain(true);
+    expect(record.finish.body).toEqual({
+      outcome: "failed",
+      failure: { step: "restart", code: "UNIT_MISMATCH", values: mismatch },
+    });
+  });
+
   it("writes nothing when the record refuses the start", async () => {
     serveRecord(403);
     const port = fakePort();

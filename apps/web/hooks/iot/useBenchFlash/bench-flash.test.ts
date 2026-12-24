@@ -306,6 +306,18 @@ describe("BenchFlash", () => {
     });
   });
 
+  it("refuses another unit that answers in the flashed one's place, whatever release it runs", async () => {
+    const { result } = await flashOnce({
+      report: { printed: "", otherSerial: "94:a9:90:1c:2b:ff" },
+    });
+
+    expect(failureOf(result)).toEqual({
+      step: "restart",
+      code: "UNIT_MISMATCH",
+      values: { deviceSerial: DEVICE_SERIAL, reportedSerial: "94:a9:90:1c:2b:ff" },
+    });
+  });
+
   it("records no device message when the unit printed nothing", async () => {
     const { result } = await flashOnce({ report: { printed: "  " } });
 

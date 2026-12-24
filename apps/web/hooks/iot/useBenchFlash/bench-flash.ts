@@ -111,6 +111,8 @@ export interface RestartReport {
   printed: string;
   /** An Ambyte's `identity`, when that is how it reported its version. */
   identity?: AmbyteIdentity;
+  /** The MAC of another unit, when only that one answered. */
+  otherSerial?: string;
 }
 
 export interface UnitRestart {
@@ -388,13 +390,21 @@ export class BenchFlash {
   }
 
   private async awaitRestart(): Promise<RestartReport> {
-    const { restart, release, onStage, now = Date.now } = this.parts;
+    const { restart, release, deviceSerial, onStage, now = Date.now } = this.parts;
     const expected = "keeps" in release ? release.keeps : release.version;
 
     onStage("restarting");
     const report = await restart
       .awaitReport(now() + RESTART_WAIT_SECONDS * 1000)
       .catch((): RestartReport => ({ printed: "" }));
+
+    if (report.otherSerial !== undefined) {
+      throw new FlashStopped({
+        step: "restart",
+        code: "UNIT_MISMATCH",
+        values: { deviceSerial, reportedSerial: report.otherSerial },
+      });
+    }
 
     if (report.version === undefined) {
       throw new FlashStopped({

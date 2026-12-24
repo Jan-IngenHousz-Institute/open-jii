@@ -7,7 +7,6 @@ import type { BenchFlashFamily } from "@/util/firmware-family";
 import { unzipSync } from "fflate";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { FlashWritten } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { ReasonCodeDetails } from "@repo/api/shared/errors";
@@ -31,7 +30,7 @@ import { BenchFlashSession, flashRecord } from "./bench-flash-session";
 import type { BenchFlashSessionEnd, FlashTarget, SettingsWrite } from "./bench-flash-session";
 import { CheckedRelease } from "./checked-release";
 import type { BenchFlashRelease, ReleaseCheck } from "./checked-release";
-import { SerialUnitRestart } from "./serial-unit-restart";
+import { SerialUnitRestart, otherSerialOf } from "./serial-unit-restart";
 import type { PortReturnRoute, ResetPort } from "./serial-unit-restart";
 import { WebSerialAccess } from "./web-serial-access";
 import type { UnitReply, UnitStorage } from "./web-serial-access";
@@ -77,18 +76,16 @@ export type BenchFlashState =
   /** The write went through, but its result could not be recorded. */
   | { kind: "unrecorded" };
 
-/** A unit is judged by the MAC it names; one that names none is told apart by its bootloader. */
 function unitState(
-  { serialNumber, family }: FlashTarget,
+  target: FlashTarget,
   port: SerialPort,
   reply: UnitReply | undefined,
 ): BenchFlashState {
-  const serial = reply?.serial?.trim() ?? "";
-  const isOtherUnit = serial !== "" && !serialsMatch(serial, serialNumber, family);
-  if (isOtherUnit) {
+  const reportedSerial = reply && otherSerialOf(reply, target);
+  if (reportedSerial !== undefined) {
     return {
       kind: "otherUnit",
-      values: { deviceSerial: serialNumber, reportedSerial: serial },
+      values: { deviceSerial: target.serialNumber, reportedSerial },
     };
   }
 
