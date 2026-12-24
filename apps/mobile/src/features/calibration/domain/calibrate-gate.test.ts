@@ -46,6 +46,7 @@ function gate(patch: Partial<CalibrateGateInput> = {}) {
     calibratesOverTransport: true,
     canManage: true,
     isCalibrationOn: true,
+    isRunOpen: false,
     ...patch,
   });
 }
@@ -101,6 +102,12 @@ describe("calibrateGate", () => {
     const registration = mayBe(DEVICE);
     expect(gate({ registration })).toEqual({ kind: "open", device: DEVICE });
     expect(gate({ registration, canManage: false })).toEqual({ kind: "noEditAccess" });
+  });
+
+  it("offers no second run while one is open, and still says first what else stands in the way", () => {
+    expect(gate({ isRunOpen: true })).toEqual({ kind: "runOpen" });
+    expect(gate({ isRunOpen: true, canManage: false })).toEqual({ kind: "noEditAccess" });
+    expect(gate({ isRunOpen: true, registration: mayBe(null) })).toEqual({ kind: "hidden" });
   });
 
   it("offers nothing until the operator has said which device a sensor is", () => {

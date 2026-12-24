@@ -1,8 +1,10 @@
 import { ORPCError } from "@orpc/client";
 import { QueryClient, QueryClientProvider, skipToken } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { INITIAL_SESSION } from "~/features/calibration/domain/calibration-session";
+import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
 import type { SensorRegistration } from "~/features/connection/domain/sensor-registration";
 import type { Device } from "~/shared/types/device";
 
@@ -109,6 +111,7 @@ beforeEach(() => {
   mocks.probe.mockReset();
   mocks.probe.mockResolvedValue([]);
   mocks.online.current = true;
+  useCalibrationSessionStore.setState(INITIAL_SESSION);
 });
 
 describe("useCalibrateGate", () => {
@@ -138,6 +141,22 @@ describe("useCalibrateGate", () => {
 
     await waitFor(() => expect(result.current).toEqual({ kind: "open", device: older }));
     expect(mocks.detail).toHaveBeenCalledWith({ deviceId: older.id });
+  });
+
+  it("offers no run over the one that is open, whose session stays as it waits, until it closes", async () => {
+    mocks.detail.mockResolvedValue(detailWith(true));
+    const { open, writeUnsent, close } = useCalibrationSessionStore.getState();
+    open("run-1");
+    writeUnsent("run-1", { kind: "disconnected" });
+    const waiting = useCalibrationSessionStore.getState();
+    const { result } = renderGate();
+
+    await waitFor(() => expect(result.current).toEqual({ kind: "runOpen" }));
+    expect(useCalibrationSessionStore.getState()).toEqual(waiting);
+
+    act(() => close("run-1"));
+
+    expect(result.current).toEqual({ kind: "open", device: SENSOR });
   });
 
   it("waits for a calibration route to answer before it opens Calibrate", async () => {

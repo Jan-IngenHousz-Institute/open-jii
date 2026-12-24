@@ -16,6 +16,8 @@ export type CalibrateGate =
   | { kind: "ambiguous" }
   | { kind: "checkingAccess" }
   | { kind: "noEditAccess" }
+  /** Another run holds the one session, and starting over it would drop what that run waits for. */
+  | { kind: "runOpen" }
   | { kind: "open"; device: IotDevice };
 
 export interface CalibrateGateInput {
@@ -31,6 +33,8 @@ export interface CalibrateGateInput {
    * is switched on for it; unknown until one has.
    */
   isCalibrationOn: boolean | undefined;
+  /** Whether a run is on screen, under the Devices sheet it reconnects its sensor from. */
+  isRunOpen: boolean;
 }
 
 /**
@@ -44,6 +48,7 @@ export function calibrateGate({
   calibratesOverTransport,
   canManage,
   isCalibrationOn,
+  isRunOpen,
 }: CalibrateGateInput): CalibrateGate {
   if (!isSensor || isCalibrationOn === false) {
     return { kind: "hidden" };
@@ -68,5 +73,8 @@ export function calibrateGate({
   if (canManage === undefined) {
     return { kind: "checkingAccess" };
   }
-  return canManage ? { kind: "open", device: sensor } : { kind: "noEditAccess" };
+  if (!canManage) {
+    return { kind: "noEditAccess" };
+  }
+  return isRunOpen ? { kind: "runOpen" } : { kind: "open", device: sensor };
 }

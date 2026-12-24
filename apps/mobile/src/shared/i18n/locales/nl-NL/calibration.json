@@ -4,7 +4,8 @@
     "offline": "Je bent offline. openJII berekent de fit van een kalibratie, dus maak verbinding om deze sensor te kalibreren.",
     "simulated": "Dit apparaat is gesimuleerd. Alleen een echte sensor kan worden gekalibreerd.",
     "ambiguous": "Via de kabel meldt deze MultispeQ maar een deel van zijn adres, en dat past bij meer dan één geregistreerde MultispeQ. Verbind hem via Bluetooth om hem te kalibreren.",
-    "noEditAccess": "Voor het kalibreren van deze sensor heb je Kan bewerken nodig. Vraag wie hem registreerde, of een eigenaar of beheerder van zijn organisatie, om je die toegang te geven."
+    "noEditAccess": "Voor het kalibreren van deze sensor heb je Kan bewerken nodig. Vraag wie hem registreerde, of een eigenaar of beheerder van zijn organisatie, om je die toegang te geven.",
+    "runOpen": "Er staat nog een kalibratie open. Sluit dit venster om ermee verder te gaan, of sluit de kalibratie voordat je een nieuwe start."
   },
   "sheet": {
     "title": "{{name}} kalibreren",

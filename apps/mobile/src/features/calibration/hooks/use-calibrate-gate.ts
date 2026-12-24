@@ -2,6 +2,8 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { calibrateGate } from "~/features/calibration/domain/calibrate-gate";
 import type { CalibrateGate } from "~/features/calibration/domain/calibrate-gate";
 import { calibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
+import { isRunOpen } from "~/features/calibration/domain/calibration-session";
+import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
 import {
   deviceOfSensor,
   isRegisterableSensor,
@@ -60,5 +62,6 @@ export function useCalibrateGate(
     calibratesOverTransport: calibratesOver(device),
     canManage: detail.data?.capabilities.canManage,
     isCalibrationOn,
+    isRunOpen: useCalibrationSessionStore(isRunOpen),
   });
 }

@@ -60,6 +60,7 @@ const EXPLAINED: CalibrateGate[] = [
   { kind: "offline" },
   { kind: "simulated" },
   { kind: "ambiguous" },
+  { kind: "runOpen" },
 ];
 const SILENT: CalibrateGate[] = [{ kind: "hidden" }, { kind: "checkingAccess" }];
 
