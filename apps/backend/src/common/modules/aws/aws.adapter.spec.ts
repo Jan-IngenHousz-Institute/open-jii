@@ -549,18 +549,6 @@ describe("AwsAdapter", () => {
       expect(attachSpy).toHaveBeenCalledTimes(awsConfigService.iotPolicyNames.length + 1);
     });
 
-    it("skips the Jobs policy until an environment configures one", async () => {
-      const attachSpy = vi
-        .spyOn(awsIotService, "attachPolicy")
-        .mockResolvedValue(success(undefined));
-      vi.spyOn(awsConfigService, "iotJobsPolicyName", "get").mockReturnValue("");
-
-      const result = await awsAdapter.attachDevicePolicies("arn:cert");
-
-      assertSuccess(result);
-      expect(attachSpy).toHaveBeenCalledTimes(awsConfigService.iotPolicyNames.length);
-    });
-
     it("stops and propagates the first policy attachment failure", async () => {
       const error = AppError.internal(
         "attach failed",
@@ -573,6 +561,93 @@ describe("AwsAdapter", () => {
       assertFailure(result);
       expect(result.error.code).toBe(ErrorCodes.AWS_IOT_ATTACH_CERT_POLICY_FAILED);
       expect(attachSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("jobs policy", () => {
+    it("attaches the jobs policy alone", async () => {
+      const attachSpy = vi
+        .spyOn(awsIotService, "attachPolicy")
+        .mockResolvedValue(success(undefined));
+
+      const result = await awsAdapter.attachJobsPolicy("arn:cert");
+
+      assertSuccess(result);
+      expect(attachSpy).toHaveBeenCalledExactlyOnceWith(
+        awsConfigService.iotJobsPolicyName,
+        "arn:cert",
+      );
+    });
+
+    it("lists what carries the jobs policy", async () => {
+      const listSpy = vi
+        .spyOn(awsIotService, "listPolicyTargets")
+        .mockResolvedValue(success(["arn:cert"]));
+
+      const result = await awsAdapter.listJobsPolicyTargets();
+
+      assertSuccess(result);
+      expect(result.value).toEqual(["arn:cert"]);
+      expect(listSpy).toHaveBeenCalledExactlyOnceWith(awsConfigService.iotJobsPolicyName);
+    });
+  });
+
+  describe("device jobs", () => {
+    it("passes every job call on to AwsIotService", async () => {
+      const input = {
+        jobId: "j",
+        targets: ["arn:thing"],
+        document: { operation: "firmware-update" },
+        description: "d",
+        maximumPerMinute: 5,
+        abort: { failedPercentage: 25, minimumExecuted: 5 },
+        inProgressTimeoutMinutes: 60,
+      };
+      const error = AppError.internal("down", ErrorCodes.AWS_IOT_READ_JOB_FAILED);
+      const createJob = vi.spyOn(awsIotService, "createJob").mockResolvedValue(success(undefined));
+      const describeJob = vi.spyOn(awsIotService, "describeJob").mockResolvedValue(failure(error));
+      const listJobExecutions = vi
+        .spyOn(awsIotService, "listJobExecutions")
+        .mockResolvedValue(success([]));
+      const describeJobExecution = vi
+        .spyOn(awsIotService, "describeJobExecution")
+        .mockResolvedValue(failure(error));
+      const cancelJob = vi.spyOn(awsIotService, "cancelJob").mockResolvedValue(success(undefined));
+      const cancelJobExecution = vi
+        .spyOn(awsIotService, "cancelJobExecution")
+        .mockResolvedValue(success(undefined));
+
+      assertSuccess(await awsAdapter.createJob(input));
+      assertFailure(await awsAdapter.describeJob("j"));
+      assertSuccess(await awsAdapter.listJobExecutions("j"));
+      assertFailure(await awsAdapter.describeJobExecution("j", "thing"));
+      assertSuccess(await awsAdapter.cancelJob("j", "why"));
+      assertSuccess(await awsAdapter.cancelJobExecution("j", "thing"));
+
+      expect(createJob).toHaveBeenCalledExactlyOnceWith(input);
+      expect(describeJob).toHaveBeenCalledExactlyOnceWith("j");
+      expect(listJobExecutions).toHaveBeenCalledExactlyOnceWith("j");
+      expect(describeJobExecution).toHaveBeenCalledExactlyOnceWith("j", "thing");
+      expect(cancelJob).toHaveBeenCalledExactlyOnceWith("j", "why");
+      expect(cancelJobExecution).toHaveBeenCalledExactlyOnceWith("j", "thing");
+    });
+
+    it("passes a firmware image on to AwsS3Service", async () => {
+      const image = {
+        family: "ambyte" as const,
+        tag: "v2.25.1",
+        sha256: "a".repeat(64),
+        asset: "firmware.bin",
+        body: new Uint8Array(),
+      };
+      const stored = { key: "k", url: "https://s3.test/k" };
+      const putSpy = vi.spyOn(awsS3Service, "putFirmwareImage").mockResolvedValue(success(stored));
+
+      const result = await awsAdapter.putFirmwareImage(image);
+
+      assertSuccess(result);
+      expect(result.value).toEqual(stored);
+      expect(putSpy).toHaveBeenCalledExactlyOnceWith(image);
     });
   });
 

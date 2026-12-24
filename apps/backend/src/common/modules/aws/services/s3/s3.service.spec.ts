@@ -1,7 +1,8 @@
-import { GetObjectCommand, NoSuchKey, S3Client } from "@aws-sdk/client-s3";
-import type { PutObjectCommand } from "@aws-sdk/client-s3";
+import { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { Test } from "@nestjs/testing";
 import { mockClient } from "aws-sdk-client-mock";
+import nock from "nock";
+import { createHash } from "node:crypto";
 import { Readable } from "stream";
 
 import { assertFailure, assertSuccess } from "../../../../utils/fp-utils";
@@ -198,6 +199,142 @@ describe("AwsS3Service export objects", () => {
       assertFailure(result);
       expect(result.error.code).toBe("AWS_S3_READ_FAILED");
       expect(result.error.message).toBe("Access Denied");
+    });
+  });
+});
+
+describe("AwsS3Service firmware store", () => {
+  const LOCAL = "http://localhost:8930";
+  const body = new TextEncoder().encode("an Ambyte image");
+  const sha256 = createHash("sha256").update(body).digest("hex");
+  const image = { family: "ambyte" as const, tag: "v2.25.1", sha256, asset: "firmware.bin", body };
+  const key = `ambyte/v2.25.1/${sha256}/firmware.bin`;
+
+  async function firmwareService(firmwareStoreEndpoint: string): Promise<AwsS3Service> {
+    const module = await Test.createTestingModule({
+      providers: [
+        AwsS3Service,
+        {
+          provide: AwsConfigService,
+          useValue: {
+            region: "eu-central-1",
+            s3Config: { firmwareBucketName: "test-firmware-bucket", firmwareStoreEndpoint },
+          },
+        },
+      ],
+    }).compile();
+    return module.get(AwsS3Service);
+  }
+
+  describe("with the client mocked", () => {
+    beforeEach(() => {
+      s3Mock.reset();
+    });
+
+    it("writes the image under its family, tag and digest, with the digest as checksum", async () => {
+      s3Mock.on(PutObjectCommand).resolves({});
+      const service = await firmwareService("");
+
+      const result = await service.putFirmwareImage(image);
+
+      assertSuccess(result);
+      expect(result.value).toEqual({
+        key,
+        url: `https://s3.eu-central-1.amazonaws.com/test-firmware-bucket/${key}`,
+      });
+      expect(s3Mock.commandCalls(PutObjectCommand)[0].args[0].input).toEqual({
+        Bucket: "test-firmware-bucket",
+        Key: key,
+        Body: body,
+        ContentType: "application/octet-stream",
+        ChecksumSHA256: createHash("sha256").update(body).digest("base64"),
+      });
+    });
+
+    it.each([
+      ["a tag that climbs out", { tag: "../minipar" }],
+      ["a tag with a slash", { tag: "v1/v2" }],
+      ["an empty tag", { tag: "" }],
+      ["a file name with a slash", { asset: "a/firmware.bin" }],
+      ["a file name that starts with a dot", { asset: ".." }],
+      ["a digest that is no SHA-256", { sha256: "abc" }],
+      ["a digest in capitals", { sha256: sha256.toUpperCase() }],
+    ])("writes nothing for %s", async (_, change) => {
+      const service = await firmwareService("");
+
+      const result = await service.putFirmwareImage({ ...image, ...change });
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(400);
+      expect(s3Mock.commandCalls(PutObjectCommand)).toHaveLength(0);
+    });
+
+    it("says so when nothing listens on a local endpoint", async () => {
+      s3Mock.on(PutObjectCommand).rejects(Object.assign(new Error(""), { code: "ECONNREFUSED" }));
+      const service = await firmwareService(LOCAL);
+
+      const result = await service.putFirmwareImage(image);
+
+      assertFailure(result);
+      expect(result.error.message).toBe(
+        `Firmware store endpoint ${LOCAL} refused the connection; is the local rig running?`,
+      );
+      expect(result.error.code).toBe("AWS_S3_WRITE_FAILED");
+    });
+  });
+
+  describe("on the wire", () => {
+    const requests: Record<string, string | string[] | undefined>[] = [];
+
+    /** Answers as S3 does: it refuses a body that does not match the checksum sent with it. */
+    function storeAnswering(): void {
+      nock(LOCAL)
+        .put(`/test-firmware-bucket/${key}`)
+        .query(true)
+        .reply(function (_uri, requestBody) {
+          requests.push(this.req.headers);
+          const bytes = typeof requestBody === "string" ? requestBody : "";
+          const received = createHash("sha256").update(bytes).digest("base64");
+          const isIntact = [this.req.headers["x-amz-checksum-sha256"]].flat()[0] === received;
+          return isIntact
+            ? [200, ""]
+            : [400, "<Error><Code>BadDigest</Code><Message>The SHA256 differs</Message></Error>"];
+        });
+    }
+
+    beforeAll(() => {
+      s3Mock.restore();
+    });
+
+    beforeEach(() => {
+      requests.length = 0;
+      storeAnswering();
+    });
+
+    afterEach(() => {
+      nock.cleanAll();
+    });
+
+    it("sends the digest with the bytes, to the local endpoint, with placeholder credentials", async () => {
+      const service = await firmwareService(LOCAL);
+
+      assertSuccess(await service.putFirmwareImage(image));
+
+      expect(requests).toHaveLength(1);
+      expect(String(requests[0].authorization)).toContain("Credential=local/");
+    });
+
+    it("fails when the store refuses bytes that differ from the digest", async () => {
+      const service = await firmwareService(LOCAL);
+
+      const result = await service.putFirmwareImage({
+        ...image,
+        body: new TextEncoder().encode("another image"),
+      });
+
+      assertFailure(result);
+      expect(result.error.code).toBe("AWS_S3_WRITE_FAILED");
+      expect(result.error.message).toBe("The SHA256 differs");
     });
   });
 });

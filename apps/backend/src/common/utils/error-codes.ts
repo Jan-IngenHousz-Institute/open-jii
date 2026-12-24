@@ -58,8 +58,15 @@ export enum ErrorCodes {
   AWS_IOT_DESCRIBE_ENDPOINT_FAILED = "AWS_IOT_DESCRIBE_ENDPOINT_FAILED", // IoT DescribeEndpoint failed
   AWS_IOT_LIST_PRINCIPALS_FAILED = "AWS_IOT_LIST_PRINCIPALS_FAILED", // IoT ListThingPrincipals failed
   AWS_IOT_SEARCH_INDEX_FAILED = "AWS_IOT_SEARCH_INDEX_FAILED", // IoT fleet-index connectivity search failed
+  AWS_IOT_LIST_POLICY_TARGETS_FAILED = "AWS_IOT_LIST_POLICY_TARGETS_FAILED", // IoT ListTargetsForPolicy failed
+  AWS_IOT_CREATE_JOB_FAILED = "AWS_IOT_CREATE_JOB_FAILED", // IoT CreateJob failed
+  AWS_IOT_READ_JOB_FAILED = "AWS_IOT_READ_JOB_FAILED", // IoT DescribeJob or an execution read failed
+  AWS_IOT_CANCEL_JOB_FAILED = "AWS_IOT_CANCEL_JOB_FAILED", // IoT CancelJob or CancelJobExecution failed
+  AWS_IOT_JOB_ALREADY_EXISTS = "AWS_IOT_JOB_ALREADY_EXISTS", // CreateJob met a job id that is taken
+  AWS_IOT_JOBS_THROTTLED = "AWS_IOT_JOBS_THROTTLED", // IoT Jobs still throttled the call after the SDK's retries
   AWS_S3_PRESIGN_FAILED = "AWS_S3_PRESIGN_FAILED", // S3 pre-signed URL generation failed
   AWS_S3_READ_FAILED = "AWS_S3_READ_FAILED", // S3 object could not be read
+  AWS_S3_WRITE_FAILED = "AWS_S3_WRITE_FAILED", // S3 object could not be written
   AWS_CLOUDWATCH_READ_FAILED = "AWS_CLOUDWATCH_READ_FAILED", // CloudWatch GetMetricData failed
   AWS_CLOUDWATCH_PUBLISH_FAILED = "AWS_CLOUDWATCH_PUBLISH_FAILED", // CloudWatch PutMetricData failed
   AWS_RDS_DESCRIBE_FAILED = "AWS_RDS_DESCRIBE_FAILED", // RDS DescribeDBClusters failed
@@ -221,6 +228,9 @@ export enum ErrorCodes {
   // Location: src/notifications/application/services/
   NOTIFICATION_RETENTION_FAILED = "NOTIFICATION_RETENTION_FAILED", // Failed to delete expired notifications
   NOTIFICATION_UNSUBSCRIBE_LINK_INVALID = "NOTIFICATION_UNSUBSCRIBE_LINK_INVALID", // Unsubscribe token failed verification
+
+  // Location: src/iot/application/services/
+  DEVICE_MAINTENANCE_FAILED = "DEVICE_MAINTENANCE_FAILED", // A device maintenance step or its lease failed
 
   // Location: src/health/application/services/
   DEPENDENCY_HEALTH_PUBLISH_FAILED = "DEPENDENCY_HEALTH_PUBLISH_FAILED", // Dependency health metrics not published

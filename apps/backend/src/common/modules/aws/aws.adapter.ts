@@ -25,6 +25,10 @@ import type {
   CreatedThing,
   CertificateResult,
   CertificateStatus,
+  CreateDeviceJobInput,
+  DeviceJob,
+  DeviceJobExecution,
+  DeviceJobExecutionReport,
   ThingConnectivity,
 } from "./services/iot/iot.types";
 import { AwsLambdaService } from "./services/lambda/lambda.service";
@@ -32,7 +36,12 @@ import type { InvokeLambdaResponse } from "./services/lambda/lambda.types";
 import { AwsLocationService } from "./services/location/location.service";
 import { AwsRdsService } from "./services/rds/rds.service";
 import { AwsS3Service } from "./services/s3/s3.service";
-import type { IotUploadUrl, SignedDownloadUrl } from "./services/s3/s3.types";
+import type {
+  FirmwareImage,
+  IotUploadUrl,
+  SignedDownloadUrl,
+  StoredFirmwareImage,
+} from "./services/s3/s3.types";
 
 @Injectable()
 export class AwsAdapter implements IotAwsPort, LambdaPort, HealthAwsPort, NotificationMetricsPort {
@@ -218,19 +227,22 @@ export class AwsAdapter implements IotAwsPort, LambdaPort, HealthAwsPort, Notifi
    * ingest channel, so a device cert carries all of them.
    */
   async attachDevicePolicies(certificateArn: string): Promise<Result<void>> {
-    const jobsPolicyName = this.awsConfigService.iotJobsPolicyName;
-    const policyNames =
-      jobsPolicyName === ""
-        ? this.awsConfigService.iotPolicyNames
-        : [...this.awsConfigService.iotPolicyNames, jobsPolicyName];
-
-    for (const policyName of policyNames) {
+    for (const policyName of this.awsConfigService.iotPolicyNames) {
       const result = await this.awsIotService.attachPolicy(policyName, certificateArn);
       if (result.isFailure()) {
         return result;
       }
     }
-    return success(undefined);
+    return this.attachJobsPolicy(certificateArn);
+  }
+
+  async attachJobsPolicy(certificateArn: string): Promise<Result<void>> {
+    return this.awsIotService.attachPolicy(this.awsConfigService.iotJobsPolicyName, certificateArn);
+  }
+
+  /** The ARN of every certificate that carries the jobs policy. */
+  async listJobsPolicyTargets(): Promise<Result<string[]>> {
+    return this.awsIotService.listPolicyTargets(this.awsConfigService.iotJobsPolicyName);
   }
 
   async setCertificateStatus(
@@ -238,6 +250,37 @@ export class AwsAdapter implements IotAwsPort, LambdaPort, HealthAwsPort, Notifi
     status: CertificateStatus,
   ): Promise<Result<void>> {
     return this.awsIotService.updateCertificateStatus(certificateId, status);
+  }
+
+  async createJob(input: CreateDeviceJobInput): Promise<Result<void>> {
+    return this.awsIotService.createJob(input);
+  }
+
+  async describeJob(jobId: string): Promise<Result<DeviceJob>> {
+    return this.awsIotService.describeJob(jobId);
+  }
+
+  async listJobExecutions(jobId: string): Promise<Result<DeviceJobExecution[]>> {
+    return this.awsIotService.listJobExecutions(jobId);
+  }
+
+  async describeJobExecution(
+    jobId: string,
+    thingName: string,
+  ): Promise<Result<DeviceJobExecutionReport>> {
+    return this.awsIotService.describeJobExecution(jobId, thingName);
+  }
+
+  async cancelJob(jobId: string, comment: string): Promise<Result<void>> {
+    return this.awsIotService.cancelJob(jobId, comment);
+  }
+
+  async cancelJobExecution(jobId: string, thingName: string): Promise<Result<void>> {
+    return this.awsIotService.cancelJobExecution(jobId, thingName);
+  }
+
+  async putFirmwareImage(image: FirmwareImage): Promise<Result<StoredFirmwareImage>> {
+    return this.awsS3Service.putFirmwareImage(image);
   }
 
   /**

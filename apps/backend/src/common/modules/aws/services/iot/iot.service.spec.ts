@@ -11,7 +11,18 @@ import {
   DescribeEndpointCommand,
   ListThingPrincipalsCommand,
   SearchIndexCommand,
+  ListTargetsForPolicyCommand,
+  CreateJobCommand,
+  DescribeJobCommand,
+  ListJobExecutionsForJobCommand,
+  DescribeJobExecutionCommand,
+  CancelJobCommand,
+  CancelJobExecutionCommand,
   InvalidRequestException,
+  InvalidStateTransitionException,
+  IoTServiceException,
+  ResourceAlreadyExistsException,
+  ThrottlingException,
 } from "@aws-sdk/client-iot";
 import type { SearchIndexCommandInput } from "@aws-sdk/client-iot";
 import { mockClient } from "aws-sdk-client-mock";
@@ -19,6 +30,7 @@ import { mockClient } from "aws-sdk-client-mock";
 import { TestHarness } from "../../../../../test/test-harness";
 import { ErrorCodes } from "../../../../utils/error-codes";
 import { assertFailure, assertSuccess } from "../../../../utils/fp-utils";
+import type { Result } from "../../../../utils/fp-utils";
 import { AwsConfigService } from "../config/config.service";
 import { AwsIotService } from "./iot.service";
 
@@ -279,6 +291,338 @@ describe("AwsIotService", () => {
 
       assertFailure(result);
       expect(result.error.code).toBe(ErrorCodes.AWS_IOT_ATTACH_CERT_POLICY_FAILED);
+    });
+  });
+
+  describe("listPolicyTargets", () => {
+    it("follows the marker through every page", async () => {
+      iotMock
+        .on(ListTargetsForPolicyCommand)
+        .resolvesOnce({ targets: ["arn:cert/a", "arn:cert/b"], nextMarker: "page-2" })
+        .resolvesOnce({ targets: ["arn:cert/c"] });
+
+      const result = await service.listPolicyTargets("jobs-policy");
+
+      assertSuccess(result);
+      expect(result.value).toEqual(["arn:cert/a", "arn:cert/b", "arn:cert/c"]);
+      expect(
+        iotMock.commandCalls(ListTargetsForPolicyCommand).map(({ args }) => args[0].input),
+      ).toEqual([
+        { policyName: "jobs-policy", marker: undefined, pageSize: 250 },
+        { policyName: "jobs-policy", marker: "page-2", pageSize: 250 },
+      ]);
+    });
+
+    it("maps an SDK error", async () => {
+      iotMock.on(ListTargetsForPolicyCommand).rejects(new Error("no such policy"));
+
+      const result = await service.listPolicyTargets("jobs-policy");
+
+      assertFailure(result);
+      expect(result.error.code).toBe(ErrorCodes.AWS_IOT_LIST_POLICY_TARGETS_FAILED);
+    });
+  });
+
+  describe("jobs", () => {
+    const thingArn = "arn:aws:iot:eu-central-1:123456789012:thing/AMBYTE_A";
+    const input = {
+      jobId: "rollout-1-0",
+      targets: [thingArn],
+      document: { operation: "firmware-update", family: "ambyte", version: "v2.25.1" },
+      description: "Ambyte firmware v2.25.1",
+      maximumPerMinute: 5,
+      abort: { failedPercentage: 25, minimumExecuted: 5 },
+      inProgressTimeoutMinutes: 60,
+    };
+    const $metadata = {};
+
+    it("creates a job for a fixed set of things, with the presign role and the abort rule", async () => {
+      iotMock.on(CreateJobCommand).resolves({ jobId: input.jobId });
+
+      const result = await service.createJob(input);
+
+      assertSuccess(result);
+      expect(iotMock.commandCalls(CreateJobCommand)[0].args[0].input).toEqual({
+        jobId: "rollout-1-0",
+        targets: [thingArn],
+        document: '{"operation":"firmware-update","family":"ambyte","version":"v2.25.1"}',
+        description: "Ambyte firmware v2.25.1",
+        targetSelection: "SNAPSHOT",
+        presignedUrlConfig: { roleArn: awsConfig.iotJobsPresignRoleArn, expiresInSec: 3600 },
+        jobExecutionsRolloutConfig: { maximumPerMinute: 5 },
+        abortConfig: {
+          criteriaList: [
+            {
+              failureType: "FAILED",
+              action: "CANCEL",
+              thresholdPercentage: 25,
+              minNumberOfExecutedThings: 5,
+            },
+          ],
+        },
+        timeoutConfig: { inProgressTimeoutInMinutes: 60 },
+      });
+    });
+
+    it("tells a job id that is taken apart from any other failure", async () => {
+      iotMock
+        .on(CreateJobCommand)
+        .rejects(new ResourceAlreadyExistsException({ message: "job exists", $metadata }));
+
+      const result = await service.createJob(input);
+
+      assertFailure(result);
+      expect(result.error.code).toBe(ErrorCodes.AWS_IOT_JOB_ALREADY_EXISTS);
+      expect(result.error.statusCode).toBe(409);
+    });
+
+    it("reads a job with the targets it has yet to reach", async () => {
+      const createdAt = new Date("2026-12-24T10:00:00Z");
+      iotMock.on(DescribeJobCommand).resolves({
+        job: {
+          jobId: input.jobId,
+          status: "IN_PROGRESS",
+          targets: [thingArn, "arn:thing/B"],
+          description: input.description,
+          jobProcessDetails: { processingTargets: ["arn:thing/B"] },
+          createdAt,
+        },
+      });
+
+      const result = await service.describeJob(input.jobId);
+
+      assertSuccess(result);
+      expect(result.value).toEqual({
+        jobId: input.jobId,
+        status: "IN_PROGRESS",
+        description: input.description,
+        targets: [thingArn, "arn:thing/B"],
+        processingTargets: ["arn:thing/B"],
+        reasonCode: null,
+        comment: null,
+        createdAt,
+        completedAt: null,
+      });
+    });
+
+    it("fails when DescribeJob answers without a job", async () => {
+      iotMock.on(DescribeJobCommand).resolves({});
+
+      const result = await service.describeJob(input.jobId);
+
+      assertFailure(result);
+      expect(result.error.code).toBe(ErrorCodes.AWS_IOT_READ_JOB_FAILED);
+    });
+
+    it("lists every page of a job's executions", async () => {
+      const queuedAt = new Date("2026-12-24T10:00:00Z");
+      iotMock
+        .on(ListJobExecutionsForJobCommand)
+        .resolvesOnce({
+          executionSummaries: [{ thingArn, jobExecutionSummary: { status: "QUEUED", queuedAt } }],
+          nextToken: "page-2",
+        })
+        .resolvesOnce({
+          executionSummaries: [
+            { thingArn: "arn:thing/B", jobExecutionSummary: { status: "SUCCEEDED" } },
+          ],
+        });
+
+      const result = await service.listJobExecutions(input.jobId);
+
+      assertSuccess(result);
+      expect(result.value).toEqual([
+        { thingArn, status: "QUEUED", queuedAt, startedAt: null, lastUpdatedAt: null },
+        {
+          thingArn: "arn:thing/B",
+          status: "SUCCEEDED",
+          queuedAt: null,
+          startedAt: null,
+          lastUpdatedAt: null,
+        },
+      ]);
+      expect(iotMock.commandCalls(ListJobExecutionsForJobCommand)[1].args[0].input).toEqual({
+        jobId: input.jobId,
+        nextToken: "page-2",
+        maxResults: 250,
+      });
+    });
+
+    it("reads what a device reported about its execution", async () => {
+      iotMock.on(DescribeJobExecutionCommand).resolves({
+        execution: {
+          thingArn,
+          status: "FAILED",
+          statusDetails: {
+            detailsMap: { reason: "signature_invalid", runningVersion: "2.24.0" },
+          },
+        },
+      });
+
+      const result = await service.describeJobExecution(input.jobId, "AMBYTE_A");
+
+      assertSuccess(result);
+      expect(result.value).toMatchObject({
+        thingArn,
+        status: "FAILED",
+        statusDetails: { reason: "signature_invalid", runningVersion: "2.24.0" },
+      });
+      expect(iotMock.commandCalls(DescribeJobExecutionCommand)[0].args[0].input).toEqual({
+        jobId: input.jobId,
+        thingName: "AMBYTE_A",
+      });
+    });
+
+    it("fails when an execution answers without its thing or status", async () => {
+      iotMock.on(DescribeJobExecutionCommand).resolves({});
+
+      const result = await service.describeJobExecution(input.jobId, "AMBYTE_A");
+
+      assertFailure(result);
+      expect(result.error.code).toBe(ErrorCodes.AWS_IOT_READ_JOB_FAILED);
+    });
+
+    it("cancels a whole job without forcing the devices that already started", async () => {
+      iotMock.on(CancelJobCommand).resolves({});
+
+      const result = await service.cancelJob(input.jobId, "Cancelled in openJII");
+
+      assertSuccess(result);
+      expect(iotMock.commandCalls(CancelJobCommand)[0].args[0].input).toEqual({
+        jobId: input.jobId,
+        comment: "Cancelled in openJII",
+      });
+    });
+
+    it("cancels one device's execution, and fails when that device already started", async () => {
+      iotMock
+        .on(CancelJobExecutionCommand)
+        .resolvesOnce({})
+        .rejectsOnce(
+          new InvalidStateTransitionException({ message: "already in progress", $metadata }),
+        );
+
+      const queued = await service.cancelJobExecution(input.jobId, "AMBYTE_A");
+      const started = await service.cancelJobExecution(input.jobId, "AMBYTE_B");
+
+      assertSuccess(queued);
+      expect(iotMock.commandCalls(CancelJobExecutionCommand)[0].args[0].input).toEqual({
+        jobId: input.jobId,
+        thingName: "AMBYTE_A",
+      });
+      assertFailure(started);
+      expect(started.error.code).toBe(ErrorCodes.AWS_IOT_CANCEL_JOB_FAILED);
+    });
+
+    describe("every call", () => {
+      const calls: [string, () => Promise<Result<unknown>>, ErrorCodes][] = [
+        ["createJob", () => service.createJob(input), ErrorCodes.AWS_IOT_CREATE_JOB_FAILED],
+        ["describeJob", () => service.describeJob("j"), ErrorCodes.AWS_IOT_READ_JOB_FAILED],
+        [
+          "listJobExecutions",
+          () => service.listJobExecutions("j"),
+          ErrorCodes.AWS_IOT_READ_JOB_FAILED,
+        ],
+        [
+          "describeJobExecution",
+          () => service.describeJobExecution("j", "t"),
+          ErrorCodes.AWS_IOT_READ_JOB_FAILED,
+        ],
+        ["cancelJob", () => service.cancelJob("j", "c"), ErrorCodes.AWS_IOT_CANCEL_JOB_FAILED],
+        [
+          "cancelJobExecution",
+          () => service.cancelJobExecution("j", "t"),
+          ErrorCodes.AWS_IOT_CANCEL_JOB_FAILED,
+        ],
+      ];
+
+      it.each(calls)("%s tells throttling apart from a failure", async (_, call, code) => {
+        iotMock
+          .onAnyCommand()
+          .rejectsOnce(new ThrottlingException({ message: "Rate exceeded", $metadata }))
+          .rejectsOnce(
+            new IoTServiceException({
+              name: "TooManyRequestsException",
+              $fault: "client",
+              message: "Too many requests",
+              $metadata: { httpStatusCode: 429 },
+            }),
+          )
+          .rejects(new Error("socket hang up"));
+
+        const throttled = [await call(), await call()];
+        const failed = await call();
+
+        for (const result of throttled) {
+          assertFailure(result);
+          expect(result.error.code).toBe(ErrorCodes.AWS_IOT_JOBS_THROTTLED);
+          expect(result.error.statusCode).toBe(429);
+        }
+        assertFailure(failed);
+        expect(failed.error.code).toBe(code);
+      });
+    });
+
+    describe("local endpoint", () => {
+      const LOCAL = "http://localhost:8930";
+
+      function clientOf(call: { thisValue: unknown }): IoTClient {
+        if (!(call.thisValue instanceof IoTClient)) {
+          throw new Error("The command was not sent through an IoTClient");
+        }
+        return call.thisValue;
+      }
+
+      beforeEach(() => {
+        vi.spyOn(awsConfig, "iotJobsEndpoint", "get").mockReturnValue(LOCAL);
+        service = new AwsIotService(awsConfig);
+      });
+
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      it("sends job calls there with placeholder credentials, and certificate calls to AWS", async () => {
+        iotMock.on(DescribeJobCommand).resolves({ job: { status: "COMPLETED" } });
+        iotMock.on(AttachPolicyCommand).resolves({});
+
+        assertSuccess(await service.describeJob("j"));
+        assertSuccess(await service.attachPolicy("jobs-policy", "arn:cert/a"));
+
+        const jobsClient = clientOf(iotMock.commandCalls(DescribeJobCommand)[0]);
+        await expect(jobsClient.config.endpoint?.()).resolves.toEqual(
+          expect.objectContaining({ hostname: "localhost", port: 8930 }),
+        );
+        await expect(jobsClient.config.credentials()).resolves.toEqual(
+          expect.objectContaining({ accessKeyId: "local" }),
+        );
+
+        const certificateClient = clientOf(iotMock.commandCalls(AttachPolicyCommand)[0]);
+        expect(certificateClient).not.toBe(jobsClient);
+        expect(certificateClient.config.endpoint).toBeUndefined();
+      });
+
+      it("says so when nothing listens there", async () => {
+        iotMock
+          .on(DescribeJobCommand)
+          .rejects(Object.assign(new Error(""), { code: "ECONNREFUSED" }));
+
+        const result = await service.describeJob("j");
+
+        assertFailure(result);
+        expect(result.error.message).toBe(
+          `Device jobs endpoint ${LOCAL} refused the connection; is the local rig running?`,
+        );
+      });
+    });
+
+    it("sends job calls to AWS when no endpoint is set", async () => {
+      iotMock.on(DescribeJobCommand).resolves({ job: { status: "COMPLETED" } });
+
+      assertSuccess(await service.describeJob("j"));
+
+      const client: unknown = iotMock.commandCalls(DescribeJobCommand)[0].thisValue;
+      expect(client).toMatchObject({ config: { endpoint: undefined } });
     });
   });
 

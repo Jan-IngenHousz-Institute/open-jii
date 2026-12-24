@@ -10,9 +10,18 @@ import {
   UpdateCertificateCommand,
   DescribeEndpointCommand,
   ListThingPrincipalsCommand,
+  ListTargetsForPolicyCommand,
   SearchIndexCommand,
+  CreateJobCommand,
+  DescribeJobCommand,
+  ListJobExecutionsForJobCommand,
+  DescribeJobExecutionCommand,
+  CancelJobCommand,
+  CancelJobExecutionCommand,
+  IoTServiceException,
+  ResourceAlreadyExistsException,
 } from "@aws-sdk/client-iot";
-import type { ThingDocument } from "@aws-sdk/client-iot";
+import type { JobExecution, ThingDocument } from "@aws-sdk/client-iot";
 import { Injectable } from "@nestjs/common";
 
 import { ErrorCodes } from "../../../../utils/error-codes";
@@ -24,6 +33,10 @@ import type {
   CreatedThing,
   CertificateResult,
   CertificateStatus,
+  CreateDeviceJobInput,
+  DeviceJob,
+  DeviceJobExecution,
+  DeviceJobExecutionReport,
   ThingConnectivity,
 } from "./iot.types";
 
@@ -38,14 +51,37 @@ const SEARCH_INDEX_BATCH_TIMEOUT_MS = 10_000;
 // (InvalidQueryException), which would degrade every device to "unknown".
 const SEARCH_INDEX_TERM_OVERHEAD = 'thingName:""'.length + " OR ".length;
 
+// The most either listing returns in one page.
+const POLICY_TARGETS_PAGE_SIZE = 250;
+const JOB_EXECUTIONS_PAGE_SIZE = 250;
+
+// The longest AWS IoT presigns a job's download for.
+const JOB_DOWNLOAD_EXPIRY_SECONDS = 3600;
+
 @Injectable()
 export class AwsIotService {
   private readonly iotClient: IoTClient;
+  private readonly jobsClient: IoTClient;
   private readonly searchIndexLimiter = new ConcurrencyLimiter(SEARCH_INDEX_MAX_CONCURRENCY);
   private cachedDataEndpoint: string | null = null;
 
   constructor(private readonly awsConfig: AwsConfigService) {
     this.iotClient = new IoTClient({ region: this.awsConfig.region });
+    this.jobsClient = this.createJobsClient();
+  }
+
+  // Only job calls can go to a local stand-in: it knows no things or certificates. It gets
+  // placeholder credentials, because a real session token must never reach it.
+  private createJobsClient(): IoTClient {
+    const { region, iotJobsEndpoint: endpoint } = this.awsConfig;
+
+    return endpoint
+      ? new IoTClient({
+          region,
+          endpoint,
+          credentials: { accessKeyId: "local", secretAccessKey: "local" },
+        })
+      : new IoTClient({ region });
   }
 
   async createThing(input: CreateThingInput): Promise<Result<CreatedThing>> {
@@ -159,6 +195,180 @@ export class AwsIotService {
       },
       (error) => this.mapError(error, ErrorCodes.AWS_IOT_ATTACH_CERT_POLICY_FAILED),
     );
+  }
+
+  /** Every certificate, thing group and Cognito identity the policy is attached to. */
+  async listPolicyTargets(policyName: string): Promise<Result<string[]>> {
+    return tryCatch(
+      async () => {
+        const targets: string[] = [];
+        let marker: string | undefined;
+
+        do {
+          const response = await this.iotClient.send(
+            new ListTargetsForPolicyCommand({
+              policyName,
+              marker,
+              pageSize: POLICY_TARGETS_PAGE_SIZE,
+            }),
+          );
+          targets.push(...(response.targets ?? []));
+          marker = response.nextMarker;
+        } while (marker !== undefined);
+
+        return targets;
+      },
+      (error) => this.mapError(error, ErrorCodes.AWS_IOT_LIST_POLICY_TARGETS_FAILED),
+    );
+  }
+
+  /** Fails with AWS_IOT_JOB_ALREADY_EXISTS when the id is taken, whoever created that job. */
+  async createJob(input: CreateDeviceJobInput): Promise<Result<void>> {
+    return tryCatch(
+      async () => {
+        await this.jobsClient.send(
+          new CreateJobCommand({
+            jobId: input.jobId,
+            targets: input.targets,
+            document: JSON.stringify(input.document),
+            description: input.description,
+            targetSelection: "SNAPSHOT",
+            presignedUrlConfig: {
+              roleArn: this.awsConfig.iotJobsPresignRoleArn,
+              expiresInSec: JOB_DOWNLOAD_EXPIRY_SECONDS,
+            },
+            jobExecutionsRolloutConfig: { maximumPerMinute: input.maximumPerMinute },
+            abortConfig: {
+              criteriaList: [
+                {
+                  failureType: "FAILED",
+                  action: "CANCEL",
+                  thresholdPercentage: input.abort.failedPercentage,
+                  minNumberOfExecutedThings: input.abort.minimumExecuted,
+                },
+              ],
+            },
+            timeoutConfig: { inProgressTimeoutInMinutes: input.inProgressTimeoutMinutes },
+          }),
+        );
+      },
+      (error) => this.mapJobError(error, ErrorCodes.AWS_IOT_CREATE_JOB_FAILED),
+    );
+  }
+
+  async describeJob(jobId: string): Promise<Result<DeviceJob>> {
+    return tryCatch(
+      async () => {
+        const { job } = await this.jobsClient.send(new DescribeJobCommand({ jobId }));
+
+        if (!job?.status) {
+          throw AppError.internal(
+            "AWS IoT DescribeJob returned an incomplete response",
+            ErrorCodes.AWS_IOT_READ_JOB_FAILED,
+          );
+        }
+
+        return {
+          jobId,
+          status: job.status,
+          description: job.description ?? null,
+          targets: job.targets ?? [],
+          processingTargets: job.jobProcessDetails?.processingTargets ?? [],
+          reasonCode: job.reasonCode ?? null,
+          comment: job.comment ?? null,
+          createdAt: job.createdAt ?? null,
+          completedAt: job.completedAt ?? null,
+        };
+      },
+      (error) => this.mapJobError(error, ErrorCodes.AWS_IOT_READ_JOB_FAILED),
+    );
+  }
+
+  async listJobExecutions(jobId: string): Promise<Result<DeviceJobExecution[]>> {
+    return tryCatch(
+      async () => {
+        const executions: DeviceJobExecution[] = [];
+        let nextToken: string | undefined;
+
+        do {
+          const response = await this.jobsClient.send(
+            new ListJobExecutionsForJobCommand({
+              jobId,
+              nextToken,
+              maxResults: JOB_EXECUTIONS_PAGE_SIZE,
+            }),
+          );
+          for (const { thingArn, jobExecutionSummary } of response.executionSummaries ?? []) {
+            executions.push(this.toJobExecution({ thingArn, ...jobExecutionSummary }));
+          }
+          nextToken = response.nextToken;
+        } while (nextToken !== undefined);
+
+        return executions;
+      },
+      (error) => this.mapJobError(error, ErrorCodes.AWS_IOT_READ_JOB_FAILED),
+    );
+  }
+
+  async describeJobExecution(
+    jobId: string,
+    thingName: string,
+  ): Promise<Result<DeviceJobExecutionReport>> {
+    return tryCatch(
+      async () => {
+        const { execution } = await this.jobsClient.send(
+          new DescribeJobExecutionCommand({ jobId, thingName }),
+        );
+
+        return {
+          ...this.toJobExecution(execution ?? {}),
+          statusDetails: execution?.statusDetails?.detailsMap ?? {},
+        };
+      },
+      (error) => this.mapJobError(error, ErrorCodes.AWS_IOT_READ_JOB_FAILED),
+    );
+  }
+
+  /** Cancels what is still queued. A device that already started is left to finish. */
+  async cancelJob(jobId: string, comment: string): Promise<Result<void>> {
+    return tryCatch(
+      async () => {
+        await this.jobsClient.send(new CancelJobCommand({ jobId, comment }));
+      },
+      (error) => this.mapJobError(error, ErrorCodes.AWS_IOT_CANCEL_JOB_FAILED),
+    );
+  }
+
+  /** Fails for a device that already started, which is left to finish. */
+  async cancelJobExecution(jobId: string, thingName: string): Promise<Result<void>> {
+    return tryCatch(
+      async () => {
+        await this.jobsClient.send(new CancelJobExecutionCommand({ jobId, thingName }));
+      },
+      (error) => this.mapJobError(error, ErrorCodes.AWS_IOT_CANCEL_JOB_FAILED),
+    );
+  }
+
+  private toJobExecution(
+    execution: Pick<
+      JobExecution,
+      "thingArn" | "status" | "queuedAt" | "startedAt" | "lastUpdatedAt"
+    >,
+  ): DeviceJobExecution {
+    if (!execution.thingArn || !execution.status) {
+      throw AppError.internal(
+        "AWS IoT returned an incomplete job execution",
+        ErrorCodes.AWS_IOT_READ_JOB_FAILED,
+      );
+    }
+
+    return {
+      thingArn: execution.thingArn,
+      status: execution.status,
+      queuedAt: execution.queuedAt ?? null,
+      startedAt: execution.startedAt ?? null,
+      lastUpdatedAt: execution.lastUpdatedAt ?? null,
+    };
   }
 
   // The account's MQTT broker host. ATS is the endpoint devices must use with
@@ -323,6 +533,33 @@ export class AwsIotService {
       },
       (error) => this.mapError(error, ErrorCodes.AWS_IOT_UPDATE_CERT_FAILED),
     );
+  }
+
+  // The two answers a caller handles rather than reports: the job it is retrying already
+  // exists, and AWS asks it to come back later.
+  private mapJobError(error: unknown, code: ErrorCodes): AppError {
+    if (error instanceof ResourceAlreadyExistsException) {
+      return AppError.conflict(error.message, ErrorCodes.AWS_IOT_JOB_ALREADY_EXISTS);
+    }
+
+    const isThrottled =
+      error instanceof IoTServiceException &&
+      (error.name === "ThrottlingException" || error.$metadata.httpStatusCode === 429);
+    if (isThrottled) {
+      return AppError.tooManyRequests(error.message, ErrorCodes.AWS_IOT_JOBS_THROTTLED);
+    }
+
+    const endpoint = this.awsConfig.iotJobsEndpoint;
+    const refusedByLocalEndpoint =
+      endpoint !== "" && error instanceof Error && "code" in error && error.code === "ECONNREFUSED";
+    if (refusedByLocalEndpoint) {
+      return AppError.internal(
+        `Device jobs endpoint ${endpoint} refused the connection; is the local rig running?`,
+        code,
+      );
+    }
+
+    return this.mapError(error, code);
   }
 
   private mapError(error: unknown, code: ErrorCodes): AppError {
