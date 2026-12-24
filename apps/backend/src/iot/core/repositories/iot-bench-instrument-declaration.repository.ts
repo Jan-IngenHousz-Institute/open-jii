@@ -55,7 +55,8 @@ const DECLARATION_WITH_REVISION = {
  * A declaration's content lives in its revisions, which are only ever inserted: a run
  * points at the exact commands it sent. Membership of the owning organization is
  * checked by the use cases, not scoped here. A declaration whose organization was deleted
- * is kept for the rigs and runs that name it, and is read through findRigRevision alone.
+ * is kept for the rigs and runs that name it, and is read by its revisions alone, through
+ * findRigRevision and findRevisions.
  */
 @Injectable()
 export class IotBenchInstrumentDeclarationRepository {

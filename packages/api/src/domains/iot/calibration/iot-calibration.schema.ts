@@ -436,8 +436,8 @@ export const zRecordedBenchInstrumentList = z
 
 /**
  * A declared revision as a run is read back: what the revision calls its instrument, and whether
- * it declares it a reference. Both are null once the declaration is gone, as it is when its
- * organization was deleted.
+ * it declares it a reference. A declaration outlives its organization, so both are null only for
+ * a revision that is not stored.
  */
 export const zRunDeclaredInstrument = zRigDeclarationRef.extend({
   name: z.string().nullable(),
