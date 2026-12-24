@@ -402,6 +402,29 @@ describe("DeviceOverviewCards", () => {
     expect(screen.getByText("iot.devices.detail.cards.calibrationCaption")).toBeInTheDocument();
   });
 
+  // React warns of this nesting once per page load, so the log would miss it after another test.
+  it("keeps the firmware and calibration badges out of a paragraph, which cannot hold them", async () => {
+    server.mount(contract.iot.listDeviceExperiments, { body: [] });
+    server.mount(contract.iot.getDeviceFirmwareHistory, {
+      body: {
+        versions: [
+          { version: "1.3.0", firstSeen: "a", lastSeen: "2026-08-23T00:00:00.000Z", count: 9 },
+        ],
+      },
+    });
+    server.mount(contract.iot.listIotFirmwareReleases, { body: { releases: [firmwareRelease()] } });
+    server.mount(contract.iot.getActiveDeviceCalibration, {
+      body: createActiveDeviceCalibration(),
+    });
+
+    renderWithCalibration(makeDevice());
+
+    const firmwareBadge = await screen.findByText("iot.devices.firmware.upToDateShort");
+    const calibrationBadge = await screen.findByText("iot.calibration.active.notWritten");
+    expect(firmwareBadge.closest("p")).toBeNull();
+    expect(calibrationBadge.closest("p")).toBeNull();
+  });
+
   // The server refuses the read while calibration is flagged off, so it is not even asked.
   it("gives no calibration card, and asks nothing, while calibration is flagged off", async () => {
     server.mount(contract.iot.listDeviceExperiments, { body: [] });

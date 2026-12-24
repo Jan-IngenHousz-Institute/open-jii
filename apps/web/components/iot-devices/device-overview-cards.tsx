@@ -119,7 +119,7 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
   function renderFigure(value: React.ReactNode, caption: string) {
     return (
       <div>
-        <p className="text-2xl font-semibold tabular-nums">{value}</p>
+        <div className="text-2xl font-semibold tabular-nums">{value}</div>
         <p className="text-muted-foreground text-xs">{caption}</p>
       </div>
     );
