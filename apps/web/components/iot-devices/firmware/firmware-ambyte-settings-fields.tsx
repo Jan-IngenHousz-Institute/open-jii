@@ -56,7 +56,7 @@ export function FirmwareAmbyteSettingsFields({ form }: FirmwareAmbyteSettingsFie
     index: number,
   ) {
     return (
-      <div key={network.id} className="grid gap-3 sm:grid-cols-2">
+      <div key={network.id} className="grid items-start gap-3 sm:grid-cols-2">
         <FormField
           control={form.control}
           name={`networks.${index}.ssid`}
