@@ -1,0 +1,20 @@
+import type { AssistantAnswer } from "@repo/api/domains/assistant/assistant.schema";
+
+import { TextPart } from "./text-part";
+
+interface AnswerPartProps {
+  part: AssistantAnswer[number];
+  /** Whether more of this part is still to come. */
+  isGrowing: boolean;
+}
+
+/** One part of an answer, where it stands in it. Each kind has its own file beside this one. */
+export function AnswerPart({ part, isGrowing }: AnswerPartProps) {
+  switch (part.type) {
+    case "text":
+      return <TextPart text={part.text} isGrowing={isGrowing} />;
+    // A tab opened before a deploy can also hold a kind it does not know.
+    default:
+      return null;
+  }
+}

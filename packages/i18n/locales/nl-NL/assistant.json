@@ -1,0 +1,102 @@
+{
+  "title": "Ask openJII",
+  "close": "Ask openJII sluiten",
+  "newChat": "Nieuw gesprek",
+  "chat": "Gesprek",
+  "asked": "Je vroeg:",
+  "toEnd": "Naar het einde",
+  "loading": "Gesprek laden",
+  "loadFailed": {
+    "title": "Ask openJII is niet geladen",
+    "body": "Laad de pagina opnieuw om het nog eens te proberen."
+  },
+  "chatFailed": "Dit gesprek is niet geladen",
+  "unavailable": "Ask openJII is niet meer beschikbaar voor je account",
+  "firstOpen": {
+    "title": "Wat wil je weten?",
+    "reads": "Ask openJII leest wat je in openJII kunt openen, de documentatie en artikelen die JII heeft goedgekeurd.",
+    "caution": "Antwoorden komen van een AI-model en kunnen fout zijn. Controleer wat belangrijk is voordat je erop vertrouwt."
+  },
+  "composer": {
+    "label": "Vraag",
+    "placeholder": "Vraag iets over je werk of de documentatie",
+    "send": "Vraag versturen",
+    "stop": "Antwoord stoppen",
+    "left_one": "Vandaag nog {{count}} vraag",
+    "left_other": "Vandaag nog {{count}} vragen",
+    "tooLong": "Je vraag heeft {{count}} tekens. Het maximum is {{max}}."
+  },
+  "answer": {
+    "heading": "Antwoord",
+    "started": "Het antwoord komt binnen",
+    "working": "Bezig met het antwoord",
+    "finished": "Het antwoord is compleet",
+    "stopped": "Je hebt dit antwoord gestopt",
+    "table": "Tabel",
+    "code": "Code",
+    "notStopped": {
+      "title": "Het antwoord is niet gestopt",
+      "body": "Misschien loopt het nog. Probeer het opnieuw."
+    }
+  },
+  "failed": {
+    "retry": "Opnieuw proberen",
+    "notCounted": "De vraag telt niet mee.",
+    "provider_error": {
+      "title": "Het AI-model reageerde niet",
+      "body": "De fout ligt bij ons."
+    },
+    "provider_refused": {
+      "title": "Het AI-model weigerde deze vraag",
+      "body": "Stel de vraag anders."
+    },
+    "time_limit": {
+      "title": "Het antwoord duurde te lang",
+      "body": "Vraag minder tegelijk, bijvoorbeeld over één experiment."
+    },
+    "interrupted": {
+      "title": "Het antwoord werd onderbroken",
+      "body": "openJII stopte ermee voordat het compleet was."
+    },
+    "answer_too_long": {
+      "title": "Het antwoord werd te lang",
+      "body": "Vraag minder tegelijk, bijvoorbeeld over één experiment."
+    },
+    "unknown": {
+      "title": "Het antwoord is mislukt",
+      "body": "Stel de vraag opnieuw, of anders."
+    }
+  },
+  "refused": {
+    "paused": {
+      "title": "Ask openJII is gepauzeerd",
+      "body": "Het neemt nu geen nieuwe vragen aan. Je gesprekken blijven leesbaar en je tekst blijft hier staan."
+    },
+    "limit": {
+      "title_one": "Je hebt de vraag van vandaag gesteld",
+      "title_other": "Je hebt de {{count}} vragen van vandaag gesteld",
+      "body": "Vanaf {{time}} kun je weer vragen stellen. Je gesprekken blijven leesbaar en zoeken werkt nog.",
+      "search": "Zoeken in openJII"
+    },
+    "gone": {
+      "title": "Dit gesprek bestaat niet meer",
+      "body": "Verstuur je vraag om een nieuw gesprek te beginnen."
+    },
+    "running": {
+      "title": "In dit gesprek loopt nog een antwoord",
+      "body": "Wacht tot het compleet is of stop het, en verstuur dan je vraag."
+    },
+    "tooLong": {
+      "title": "Je vraag is te lang",
+      "body": "Maak de vraag korter en verstuur die opnieuw."
+    },
+    "noAccess": {
+      "title": "Je hebt hier geen toegang meer",
+      "body": "Kopieer je vraag en laad daarna de pagina opnieuw."
+    },
+    "other": {
+      "title": "Je vraag is niet verstuurd",
+      "body": "Controleer je verbinding en verstuur de vraag opnieuw."
+    }
+  }
+}

@@ -144,92 +144,96 @@ const { mockRouter } = vi.hoisted(() => ({
 vi.mock("@repo/i18n", () => ({
   useTranslation: (namespace = "common") => ({
     t: (key: string, options?: Record<string, unknown>) =>
-      (key === "signInMethods.passkeysCount" ||
-        key === "sharing.collaboratorCount" ||
-        key === "workbooks.publishVersionUsedBy") &&
-      typeof options?.count === "number"
-        ? `${key}:${options.count}`
-        : (key === "workbooks.publishVersionConfirmTitle" ||
-              key === "workbooks.versionPublished") &&
-            typeof options?.version === "number"
-          ? `${key}:${options.version}`
-          : namespace === "navigation" &&
-              key === "commandPalette.result.inParent" &&
-              typeof options?.title === "string"
-            ? `in ${options.title}`
-            : namespace !== "common" && key === "organizations.types.research_institute"
-              ? `${namespace}:${key}`
-              : key === "joinCode.redeemed" && typeof options?.joined === "number"
-                ? `${key}:${options.joined}`
-                : key === "common.filterChip" &&
-                    typeof options?.filter === "string" &&
-                    typeof options.value === "string"
-                  ? `${key}:${options.filter}:${options.value}`
-                  : key === "workbooks.duplicateName" && typeof options?.name === "string"
-                    ? `Fork of ${options.name}`
-                    : (key === "unsubscribe.done.body" || key === "unsubscribe.undone.body") &&
-                        typeof options?.category === "string"
-                      ? `${key}:${options.category}`
-                      : key.startsWith("signInMethods.") && options
-                        ? [
-                            key,
-                            ...["email", "login", "orcidId", "provider"].flatMap((name) =>
-                              typeof options[name] === "string" ? [options[name]] : [],
-                            ),
-                          ].join(":")
-                        : key === "editor.inspector.openChartCopyNamed"
-                          ? `${key}:${String(options?.name)}`
-                          : key === "errors.missingColumn"
-                            ? `${key}:${String(options?.column)}`
-                            : key.startsWith("settings.ProfileInformationCard.") && options
-                              ? [
-                                  key,
-                                  ...["interest", "label", "number", "max", "count"].flatMap(
-                                    (name) => {
-                                      const value = options[name];
-                                      return typeof value === "string" || typeof value === "number"
-                                        ? [String(value)]
-                                        : [];
-                                    },
-                                  ),
-                                ].join(":")
-                              : (key.startsWith("settings.OrcidImport.") ||
-                                    key.startsWith("settings.OrcidIdCard.")) &&
-                                  options
+      namespace === "assistant" && options
+        ? [key, ...Object.values(options).map(String)].join(":")
+        : (key === "signInMethods.passkeysCount" ||
+              key === "sharing.collaboratorCount" ||
+              key === "workbooks.publishVersionUsedBy") &&
+            typeof options?.count === "number"
+          ? `${key}:${options.count}`
+          : (key === "workbooks.publishVersionConfirmTitle" ||
+                key === "workbooks.versionPublished") &&
+              typeof options?.version === "number"
+            ? `${key}:${options.version}`
+            : namespace === "navigation" &&
+                key === "commandPalette.result.inParent" &&
+                typeof options?.title === "string"
+              ? `in ${options.title}`
+              : namespace !== "common" && key === "organizations.types.research_institute"
+                ? `${namespace}:${key}`
+                : key === "joinCode.redeemed" && typeof options?.joined === "number"
+                  ? `${key}:${options.joined}`
+                  : key === "common.filterChip" &&
+                      typeof options?.filter === "string" &&
+                      typeof options.value === "string"
+                    ? `${key}:${options.filter}:${options.value}`
+                    : key === "workbooks.duplicateName" && typeof options?.name === "string"
+                      ? `Fork of ${options.name}`
+                      : (key === "unsubscribe.done.body" || key === "unsubscribe.undone.body") &&
+                          typeof options?.category === "string"
+                        ? `${key}:${options.category}`
+                        : key.startsWith("signInMethods.") && options
+                          ? [
+                              key,
+                              ...["email", "login", "orcidId", "provider"].flatMap((name) =>
+                                typeof options[name] === "string" ? [options[name]] : [],
+                              ),
+                            ].join(":")
+                          : key === "editor.inspector.openChartCopyNamed"
+                            ? `${key}:${String(options?.name)}`
+                            : key === "errors.missingColumn"
+                              ? `${key}:${String(options?.column)}`
+                              : key.startsWith("settings.ProfileInformationCard.") && options
                                 ? [
                                     key,
-                                    ...[
-                                      "count",
-                                      "field",
-                                      "max",
-                                      "country",
-                                      "labels",
-                                      "items",
-                                      "date",
-                                      "name",
-                                    ].flatMap((name) => {
-                                      const value = options[name];
-                                      return typeof value === "string" || typeof value === "number"
-                                        ? [String(value)]
-                                        : [];
-                                    }),
+                                    ...["interest", "label", "number", "max", "count"].flatMap(
+                                      (name) => {
+                                        const value = options[name];
+                                        return typeof value === "string" ||
+                                          typeof value === "number"
+                                          ? [String(value)]
+                                          : [];
+                                      },
+                                    ),
                                   ].join(":")
-                                : key.startsWith("organizations.ror.") && options
+                                : (key.startsWith("settings.OrcidImport.") ||
+                                      key.startsWith("settings.OrcidIdCard.")) &&
+                                    options
                                   ? [
                                       key,
-                                      ...["count", "name", "organization", "field"].flatMap(
-                                        (name) => {
-                                          const value = options[name];
-                                          return typeof value === "string" ||
-                                            typeof value === "number"
-                                            ? [String(value)]
-                                            : [];
-                                        },
-                                      ),
+                                      ...[
+                                        "count",
+                                        "field",
+                                        "max",
+                                        "country",
+                                        "labels",
+                                        "items",
+                                        "date",
+                                        "name",
+                                      ].flatMap((name) => {
+                                        const value = options[name];
+                                        return typeof value === "string" ||
+                                          typeof value === "number"
+                                          ? [String(value)]
+                                          : [];
+                                      }),
                                     ].join(":")
-                                  : key.startsWith("errors.reason.") && options
-                                    ? [key, ...Object.values(options).map(String)].join(":")
-                                    : key,
+                                  : key.startsWith("organizations.ror.") && options
+                                    ? [
+                                        key,
+                                        ...["count", "name", "organization", "field"].flatMap(
+                                          (name) => {
+                                            const value = options[name];
+                                            return typeof value === "string" ||
+                                              typeof value === "number"
+                                              ? [String(value)]
+                                              : [];
+                                          },
+                                        ),
+                                      ].join(":")
+                                    : key.startsWith("errors.reason.") && options
+                                      ? [key, ...Object.values(options).map(String)].join(":")
+                                      : key,
     i18n: { language: "en-US", changeLanguage: vi.fn() },
   }),
   useCurrentLocale: () => "en-US",

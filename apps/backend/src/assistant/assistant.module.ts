@@ -1,4 +1,6 @@
 import { Module } from "@nestjs/common";
+import type { MiddlewareConsumer, NestModule } from "@nestjs/common";
+import type { NextFunction, Request, Response } from "express";
 
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
@@ -113,4 +115,14 @@ import { AssistantController } from "./presentation/assistant.controller";
     DeleteMemoryUseCase,
   ],
 })
-export class AssistantModule {}
+export class AssistantModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    // Before the guards, so a refusal says it too.
+    consumer
+      .apply((_request: Request, response: Response, next: NextFunction) => {
+        response.setHeader("Cache-Control", "no-store");
+        next();
+      })
+      .forRoutes(AssistantController);
+  }
+}

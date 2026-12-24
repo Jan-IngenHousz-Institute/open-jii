@@ -174,6 +174,19 @@ describe("AssistantController", () => {
       expect(await storedThread(id)).toEqual(before);
       expect(await app.database.select().from(assistantPreferences)).toEqual([]);
     });
+
+    it.each(routes)("%s keeps its answer and its refusal out of every cache", async (name) => {
+      const id = await createFinishedThread(userId);
+      await createChange(id, name === "rejectChange" ? "waiting" : "done");
+
+      const answer = await as(userId, name, id);
+      cohort.delete(userId);
+      const refusal = await as(userId, name, id).expect(403);
+
+      expect(answer.ok).toBe(true);
+      expect(answer.headers["cache-control"]).toBe("no-store");
+      expect(refusal.headers["cache-control"]).toBe("no-store");
+    });
   });
 
   describe("threads", () => {
