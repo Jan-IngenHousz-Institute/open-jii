@@ -675,7 +675,7 @@ function attachMiniPar(readings: number[], deviceId?: string, firmwareVersion?: 
   const connections = mountConnections({
     connections: [
       {
-        id: "conn-1",
+        id: crypto.randomUUID(),
         label: "MiniPAR",
         family: "minipar",
         identity: { family: "minipar", deviceId, firmwareVersion, raw: {} },
@@ -2365,6 +2365,33 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       await userEvent.click(await screen.findByRole("radio"));
       await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+
+      expect(await screen.findByText("iot.calibration.connect.wrongUnit")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+    });
+
+    it("refuses another unit plugged in for one pulled during its capture", async () => {
+      const wizard = () => (
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="minipar"
+          serialNumber={SERIAL}
+          onClose={vi.fn()}
+        />
+      );
+      attachMiniPar([420], "a4cf12aa93b0");
+      const { rerender } = render(wizard());
+      await userEvent.click(await screen.findByRole("radio"));
+      await pressNext();
+      await pressNext();
+      await screen.findByRole("button", { name: "iot.calibration.capture.stop" });
+      mountConnections();
+      rerender(wizard());
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.capture.stop" }));
+      await screen.findByRole("button", { name: "iot.calibration.write.reconnect" });
+
+      attachMiniPar([420], "A4:CF:12:AA:93:B1");
+      rerender(wizard());
 
       expect(await screen.findByText("iot.calibration.connect.wrongUnit")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
@@ -5410,24 +5437,124 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(createRun.called).toBe(false);
       });
 
-      it("names a unit that was pulled during its capture on its row", async () => {
-        attachMiniPar([420], "a4cf12aa93b0");
-        const view = render(<CalibrationWizard family="minipar" onClose={vi.fn()} />);
-        await chooseProcedure();
-        await pressNext();
-        await screen.findByRole("button", { name: "iot.calibration.capture.stop" });
+      describe("whose cable was pulled during the capture", () => {
+        const NEXT = createIotDevice({
+          deviceType: "minipar",
+          serialNumber: "A4:CF:12:6B:3E:01",
+          name: "Next MiniPAR",
+        });
 
-        mountConnections();
-        view.rerender(<CalibrationWizard family="minipar" onClose={vi.fn()} />);
-        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.capture.stop" }));
-        await userEvent.click(
-          await screen.findByRole("button", { name: "iot.calibration.sitting.nextUnit" }),
-        );
+        beforeEach(() => {
+          server.mount(contract.iot.lookupIotDevice, {
+            body: (call: SpyCall) => ({
+              device:
+                [REGISTERED, NEXT].find(({ serialNumber }) =>
+                  serialsMatch(call.query.serialNumber, serialNumber, "minipar"),
+                ) ?? null,
+            }),
+          });
+        });
 
-        expect(
-          await screen.findByText("iot.calibration.sitting.step.recorded.failed"),
-        ).toBeInTheDocument();
-        expect(screen.getByText("Bench MiniPAR")).toBeInTheDocument();
+        /** Leaves the capture step with its unit off the port, and plugs in what a test puts back. */
+        async function pullDuringCapture(serial?: string) {
+          attachMiniPar([420, 150, 8.33], serial);
+          const onClose = vi.fn();
+          const { rerender } = render(<CalibrationWizard family="minipar" onClose={onClose} />);
+          await chooseProcedure();
+          if (serial === undefined) {
+            await userEvent.click(await screen.findByRole("radio", { name: /Bench MiniPAR/ }));
+          }
+          await pressNext();
+          await screen.findByRole("button", { name: "iot.calibration.capture.stop" });
+
+          const connections = mountConnections();
+          rerender(<CalibrationWizard family="minipar" onClose={onClose} />);
+          await userEvent.click(
+            screen.getByRole("button", { name: "iot.calibration.capture.stop" }),
+          );
+          const reconnect = await screen.findByRole("button", {
+            name: "iot.calibration.write.reconnect",
+          });
+
+          function plugIn(backSerial?: string) {
+            attachMiniPar([420, 150, 8.33], backSerial);
+            rerender(<CalibrationWizard family="minipar" onClose={onClose} />);
+          }
+          return { connections, reconnect, plugIn };
+        }
+
+        it("names the unit on its row when the sitting goes on to the next one", async () => {
+          await pullDuringCapture("a4cf12aa93b0");
+          await userEvent.click(
+            screen.getByRole("button", { name: "iot.calibration.sitting.nextUnit" }),
+          );
+
+          expect(
+            await screen.findByText("iot.calibration.sitting.step.recorded.failed"),
+          ).toBeInTheDocument();
+          expect(screen.getByText("Bench MiniPAR")).toBeInTheDocument();
+        });
+
+        it("offers Reconnect, and Run again once the same unit answers", async () => {
+          const { connections, reconnect, plugIn } = await pullDuringCapture("a4cf12aa93b0");
+          expect(
+            screen.queryByRole("button", { name: "iot.calibration.capture.retry" }),
+          ).toBeNull();
+          await userEvent.click(reconnect);
+          expect(connections.connect).toHaveBeenCalledWith("serial");
+
+          plugIn("a4cf12aa93b0");
+          await waitFor(() => {
+            expect(
+              screen.getByRole("button", { name: "iot.calibration.capture.retry" }),
+            ).toBeEnabled();
+          });
+          expect(
+            screen.queryByRole("button", { name: "iot.calibration.write.reconnect" }),
+          ).toBeNull();
+          await pressRetry();
+          await answerThreePoints();
+
+          expect(await screen.findByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
+          expect(
+            screen.getByText("iot.calibration.sitting.step.recorded.done"),
+          ).toBeInTheDocument();
+          expect(screen.queryByText("iot.calibration.sitting.step.recorded.failed")).toBeNull();
+        });
+
+        it("gives another unit a turn of its own from the Connect step, and keeps the first one's failure", async () => {
+          const createRun = server.mount(contract.iot.createCalibrationRun, {
+            status: 201,
+            body: createCalibrationRun({ deviceId: NEXT.id, definitionId: DEFINITION_ID }),
+          });
+          const { plugIn } = await pullDuringCapture("a4cf12aa93b0");
+          plugIn("a4cf126b3e01");
+
+          expect(await screen.findByText("iot.calibration.connect.connected")).toBeInTheDocument();
+          expect(
+            await screen.findByText("iot.calibration.sitting.step.recorded.failed"),
+          ).toBeInTheDocument();
+          expect(screen.getByText("iot.calibration.capture.stopped")).toBeInTheDocument();
+          await pressNext();
+          await answerThreePoints();
+
+          expect(await screen.findByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
+          expect(createRun.params.deviceId).toBe(NEXT.id);
+          expect(
+            screen.getByText("iot.calibration.sitting.step.recorded.failed"),
+          ).toBeInTheDocument();
+          expect(
+            screen.getByText("iot.calibration.sitting.step.recorded.done"),
+          ).toBeInTheDocument();
+        });
+
+        it("asks again which device a unit is that reports no serial", async () => {
+          const { plugIn } = await pullDuringCapture();
+          plugIn();
+
+          expect(await screen.findByRole("radio", { name: /Bench MiniPAR/ })).not.toBeChecked();
+          expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+        });
       });
 
       it("reviews a run beside its own device's coefficients, not those of the unit on the port by then", async () => {
@@ -6165,7 +6292,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       function mountRegistration(uncomparable?: IotDevice[]) {
         let registered: typeof NEW_DEVICE | null = null;
-        server.mount(contract.iot.lookupIotDevice, {
+        const lookup = server.mount(contract.iot.lookupIotDevice, {
           body: (call: SpyCall) => ({
             device:
               registered !== null &&
@@ -6188,7 +6315,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           status: 201,
           body: createCalibrationRun({ deviceId: NEW_DEVICE.id, definitionId: DEFINITION_ID }),
         });
-        return { register, createRun };
+        return { register, createRun, lookup };
       }
 
       const REFUSED = {
@@ -6347,9 +6474,11 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
 
       /** A sitting whose port the test changes, as an operator swapping units by hand. */
-      function renderSwappableSitting() {
+      function renderSwappableSitting(queryClient = createTestQueryClient()) {
         const onClose = vi.fn();
-        const { rerender } = render(<CalibrationWizard family="minipar" onClose={onClose} />);
+        const { rerender } = render(<CalibrationWizard family="minipar" onClose={onClose} />, {
+          queryClient,
+        });
         return (serial: string | null) => {
           if (serial === null) mountConnections();
           else attachMiniPar([420, 150, 8.33], serial);
@@ -6399,6 +6528,62 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
         await screen.findByText("iot.calibration.sitting.registerFailed");
         expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+      });
+
+      it("takes a new unit plugged in for one pulled during its capture as the next turn's", async () => {
+        attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
+        const { register } = mountRegistration();
+        const plug = renderSwappableSitting();
+        await openConnect();
+        await pressNext();
+        await screen.findByRole("button", { name: "iot.calibration.capture.stop" });
+        plug(null);
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.capture.stop" }));
+        await screen.findByRole("button", { name: "iot.calibration.write.reconnect" });
+
+        plug("112233445566");
+
+        await waitFor(() => {
+          expect(register.body).toMatchObject({
+            serialNumber: "112233445566",
+            name: "MiniPAR 02",
+          });
+        });
+        expect(await screen.findByText("iot.calibration.connect.connected")).toBeInTheDocument();
+        expect(
+          screen.getByText("iot.calibration.sitting.step.recorded.failed"),
+        ).toBeInTheDocument();
+        expect(screen.getByText("MiniPAR 01")).toBeInTheDocument();
+      });
+
+      it("registers no unit plugged in while another one's coefficients wait to be written", async () => {
+        attachMiniPar([420, 150, 8.33], "ffeeddccbbaa");
+        const { register, lookup } = mountRegistration();
+        server.mount(contract.iot.approveCalibrationRun, {
+          status: 201,
+          body: createDeviceCalibration({ deviceId: NEW_DEVICE.id }),
+        });
+        const queryClient = createTestQueryClient();
+        const plug = renderSwappableSitting(queryClient);
+        await openConnect();
+        await pressNext();
+        await answerThreePoints();
+        await userEvent.click(
+          await screen.findByRole("button", { name: "iot.calibration.sitting.review:1" }),
+        );
+        await userEvent.click(
+          await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+        );
+        await screen.findByRole("button", { name: "iot.calibration.write.action" });
+
+        plug("112233445566");
+
+        expect(await screen.findByText("iot.calibration.write.wrongUnit")).toBeInTheDocument();
+        await waitFor(() => {
+          expect(lookup.calls.at(-1)?.query).toMatchObject({ serialNumber: "112233445566" });
+          expect(queryClient.isFetching()).toBe(0);
+        });
+        expect(register.callCount).toBe(1);
       });
 
       it("registers a unit once, however often it is plugged back in", async () => {

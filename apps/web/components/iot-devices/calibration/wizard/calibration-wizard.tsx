@@ -140,7 +140,7 @@ import { admitUnit, refuseWrite } from "./unit-admission";
 import type { AnsweredUnit, DeviceRead, UnitRefusal } from "./unit-admission";
 import { mayBeUncomparableDevice } from "./unit-on-port";
 import { INITIAL_UNIT_RUN, NOTHING_WRITTEN } from "./unit-run";
-import type { CapturedRun, RunnableCalibration, UnitRunState } from "./unit-run";
+import type { CapturedRun, RunnableCalibration, UnitAfterCapture, UnitRunState } from "./unit-run";
 
 type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "write" | "done";
 
@@ -556,7 +556,11 @@ export function CalibrationWizard({
   const isRunComputed = run?.status === "computed";
   // Nothing was sent, so the whole procedure is what another pass repeats.
   const canRetryCapture =
-    capture.failure !== null && !capture.isRunning && !isSubmitting && submitFailure === null;
+    capture.failure !== null &&
+    capturedUnit !== null &&
+    !capture.isRunning &&
+    !isSubmitting &&
+    submitFailure === null;
   // A test run tried a draft; its fit is shown, but only a released calibration's run is approved.
   const isTestRun = run?.definitionVersionId === null;
   const isWritten = writeResults !== null;
@@ -604,6 +608,9 @@ export function CalibrationWizard({
   const isUnitUnchecked = writeUnit?.kind === "unnamed";
   const isUnitUncomparable = writeUnit?.kind === "uncomparable";
   const connectRefusal = connectRefusalOf();
+
+  const isUnitUnsettled =
+    step === "capture" && canRetryCapture && !isMovingOn && unitAfterCapture() === "unsettled";
 
   function updateUnitRun(changes: Partial<UnitRunState>) {
     setUnitRun((current) => ({ ...current, ...changes }));
@@ -706,7 +713,7 @@ export function CalibrationWizard({
   // registers it, so a prefix half typed never names a device. A unit swapped in after another
   // took this turn starts the next one, so each keeps its own row and name.
   const meetUnit = useEffectEvent((serial: string) => {
-    if (registration?.serial === serial) return;
+    if (step !== "connect" || registration?.serial === serial) return;
 
     updateUnitRun({ chosenDevice: null });
     const isTurnTaken = turnRow !== undefined || registration?.status === "registering";
@@ -726,7 +733,7 @@ export function CalibrationWizard({
 
   useEffect(() => {
     if (spotSerial !== null && !isOrganizationsLoading) meetUnit(spotSerial);
-  }, [spotSerial, isOrganizationsLoading]);
+  }, [step, spotSerial, isOrganizationsLoading]);
 
   /**
    * A unit named by hand counts like one its port named. It keeps the serial it reported, when
@@ -850,7 +857,7 @@ export function CalibrationWizard({
       continueToCapture();
     }
 
-    updateUnitRun({ started: next, captured: null });
+    updateUnitRun({ started: next, captured: null, capturedUnit: null });
     setStep("capture");
     setStarts((count) => count + 1);
   }
@@ -897,7 +904,9 @@ export function CalibrationWizard({
   async function startCapture() {
     const subject = runSubject();
     const facts = unitFacts();
-    updateUnitRun({ capturedUnit: { turn, facts } });
+    updateUnitRun({
+      capturedUnit: { turn, facts, connectionId: connection?.id, reportedSerial },
+    });
     const result = await capture.capture({ name: recordName });
     if (result.kind !== "captured" || subject === null) return;
 
@@ -1237,7 +1246,7 @@ export function CalibrationWizard({
   }
 
   /** Another pass over the bench, which a draft that may no longer run does not get. */
-  function renderRetryActions(leave: ReactNode) {
+  function renderRetryActions(leave: ReactNode, isUnitReading = false) {
     if (draftRefusal !== null) return renderUnitOver();
     return (
       <CalibrationWizardActions
@@ -1246,9 +1255,11 @@ export function CalibrationWizard({
           <Button
             type="button"
             onClick={() => void beginProcedure()}
-            disabled={isAskingDraft || isMovingOn}
+            disabled={isAskingDraft || isMovingOn || isUnitReading}
           >
-            {isAskingDraft && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
+            {(isAskingDraft || isUnitReading) && (
+              <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />
+            )}
             {t("iot.calibration.capture.retry")}
           </Button>
         }
@@ -1431,7 +1442,7 @@ export function CalibrationWizard({
 
   useEffect(() => {
     if (runDeviceId !== null) meetDevice(runDeviceId);
-  }, [runDeviceId]);
+  }, [step, runDeviceId]);
 
   /** The unit is not measured in this sitting, and its row in the tray keeps why. */
   function noteRefusal(refusal: UnitRefusal) {
@@ -1967,7 +1978,16 @@ export function CalibrationWizard({
         />
       );
     }
-    return canRetryCapture ? renderRetryActions(renderFailureExits()) : null;
+    if (!canRetryCapture) return null;
+
+    const unit = unitAfterCapture();
+    // Its port is let go on the way to the next unit, which is no cable to plug back in.
+    const isUnplugged = unit === "gone" && !isMovingOn && draftRefusal === null;
+    return isUnplugged ? (
+      <CalibrationWizardActions secondary={renderFailureExits()} primary={renderReconnect()} />
+    ) : (
+      renderRetryActions(renderFailureExits(), unit === "reading")
+    );
   }
 
   /** What the run on record holds: its fit, or why there is none. */
@@ -2365,6 +2385,21 @@ export function CalibrationWizard({
     setIsMovingOn(false);
   }
 
+  function unitAfterCapture(): UnitAfterCapture {
+    if (connection === undefined) return "gone";
+    if (connection.id === capturedUnit?.connectionId) return "same";
+
+    const isSameSerial =
+      reportedSerial !== undefined && reportedSerial === capturedUnit?.reportedSerial;
+    if (!isSameSerial) return "unsettled";
+    if (admission.kind === "admitted" && !isConfigurationUnread) return "same";
+
+    const isLookedUp = !isSitting || onPort.kind !== "unchecked";
+    const isReading =
+      !isLookedUp || admission.kind === "reading" || configurationRead.kind === "reading";
+    return isReading ? "reading" : "unsettled";
+  }
+
   /** On the row of the unit that was measured, whatever its port says of it by now. */
   function noteCaptureFailure() {
     const failure = describeFailure();
@@ -2374,6 +2409,18 @@ export function CalibrationWizard({
 
     noteFailure(capturedUnit.facts, { source: "bench", ...failure });
   }
+
+  // The Connect step tells which unit it is and whether it may be measured, and gives a tray's
+  // other unit a turn of its own.
+  const settleOnConnect = useEffectEvent(() => {
+    noteCaptureFailure();
+    forgetUnit();
+    setStep("connect");
+  });
+
+  useEffect(() => {
+    if (isUnitUnsettled) settleOnConnect();
+  }, [isUnitUnsettled]);
 
   /** A unit that failed its turn keeps its row and reason; the sitting goes on to the next one. */
   function moveOn() {

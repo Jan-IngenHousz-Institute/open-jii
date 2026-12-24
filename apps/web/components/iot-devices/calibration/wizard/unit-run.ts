@@ -41,7 +41,19 @@ export interface CapturedUnit {
   turn: number;
   /** What the unit's row in the tray says of it. */
   facts: UnitFacts;
+  /** A unit plugged in again comes on a connection of its own. */
+  connectionId: string | undefined;
+  reportedSerial: string | undefined;
 }
+
+/** What is on the port after a capture broke off, held against the unit it was measuring. */
+export type UnitAfterCapture =
+  | "gone"
+  /** It reports the same serial, and what a run of it needs is still being read. */
+  | "reading"
+  | "same"
+  /** Another unit, one that does not say, or one that may not be measured as it is now. */
+  | "unsettled";
 
 /** Why the readings are not on record yet, and whether sending the same ones again can help. */
 export interface SubmitFailure {
