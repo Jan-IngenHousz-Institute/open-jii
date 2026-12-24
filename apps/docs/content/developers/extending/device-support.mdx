@@ -44,7 +44,7 @@ A device that wants push support must implement the `SET_CONFIG` frame documente
 | Web host       | `executeProtocolWithDriver` in `apps/web/hooks/iot/useIotProtocolExecution/useIotProtocolExecution.ts` | How protocol cells run per family: direct JSON or the `SET_CONFIG`/`RUN`/`GET_DATA` sequence.                    |
 | Web host       | `DOWNLOAD_ONLY_NOTE_KEYS` in `apps/web/components/iot-devices/device-config-delivery.tsx`              | The reason copy shown when push is unavailable, resolved through `@repo/i18n`.                                   |
 
-`@repo/iot` stays dependency-free, so `SENSOR_FAMILIES` is duplicated by hand from `zSensorFamily` rather than imported; the two lists differ deliberately when a family has no local identification handshake (Ambyte today).
+`@repo/iot` stays dependency-free, so `SENSOR_FAMILIES` is duplicated by hand from `zSensorFamily` rather than imported; the two lists differ deliberately when a family has no local identification handshake (`mobile` today). An Ambyte is recognised by its console prompt and its `identity` reply, and only by a host that passes `recogniseAmbyte` to `identifyDevice`; the device group's **Bench** tab does.
 
 Two things intentionally do **not** change per family:
 
@@ -53,14 +53,14 @@ Two things intentionally do **not** change per family:
 
 ## Current families
 
-| Family      | Product   | Local transports              | Config push | Protocol cells over a direct connection         | Driver                |
-| ----------- | --------- | ----------------------------- | ----------- | ----------------------------------------------- | --------------------- |
-| `multispeq` | MultispeQ | serial (BT Classic on native) | no          | yes, protocol JSON sent directly                | `MultispeqDriver`     |
-| `ambit`     | Ambit     | serial                        | no          | yes, protocol JSON sent directly                | `AmbitDriver`         |
-| `minipar`   | MiniPAR   | serial                        | no          | yes, protocol JSON sent directly                | `MiniParDriver`       |
-| `ambyte`    | Ambyte    | serial                        | no          | generic compatibility path for protocol testing | `GenericDeviceDriver` |
-| `generic`   | none      | serial, BLE                   | yes         | `SET_CONFIG` / `RUN` / `GET_DATA` sequence      | `GenericDeviceDriver` |
-| `mobile`    | none      | none                          | no          | n/a, the phone runs the app itself              | none                  |
+| Family      | Product   | Local transports              | Config push | Protocol cells over a direct connection         | Driver                                                                |
+| ----------- | --------- | ----------------------------- | ----------- | ----------------------------------------------- | --------------------------------------------------------------------- |
+| `multispeq` | MultispeQ | serial (BT Classic on native) | no          | yes, protocol JSON sent directly                | `MultispeqDriver`                                                     |
+| `ambit`     | Ambit     | serial                        | no          | yes, protocol JSON sent directly                | `AmbitDriver`                                                         |
+| `minipar`   | MiniPAR   | serial                        | no          | yes, protocol JSON sent directly                | `MiniParDriver`                                                       |
+| `ambyte`    | Ambyte    | serial                        | no          | generic compatibility path for protocol testing | `AmbyteDriver` at the bench, `GenericDeviceDriver` for protocol cells |
+| `generic`   | none      | serial, BLE                   | yes         | `SET_CONFIG` / `RUN` / `GET_DATA` sequence      | `GenericDeviceDriver`                                                 |
+| `mobile`    | none      | none                          | no          | n/a, the phone runs the app itself              | none                                                                  |
 
 The `mobile` family is special: phones register themselves silently when someone signs into the mobile app (one Thing per install, Cognito-authenticated, no certificate lifecycle), so it never appears in the manual registration dialog, has no credentials or onboarding surface, and cannot be selected as a protocol family.
 
