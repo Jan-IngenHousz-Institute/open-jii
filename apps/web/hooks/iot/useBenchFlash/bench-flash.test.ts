@@ -65,6 +65,17 @@ const AMBIT_RELEASE = {
   version: "1.4.0",
 } as const;
 
+const serialPort = (): SerialPort => ({
+  readable: null,
+  writable: null,
+  open: () => Promise.resolve(),
+  close: () => Promise.resolve(),
+  getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }),
+  setSignals: () => Promise.resolve(),
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+});
+
 interface Session {
   bootloader?: FakeAmbitBootloader;
   deviceSerial?: string;
@@ -388,16 +399,6 @@ describe("BenchFlash", () => {
   });
 
   it("never finishes the row on the answer of another Ambit granted before the flash", async () => {
-    const serialPort = (): SerialPort => ({
-      readable: null,
-      writable: null,
-      open: () => Promise.resolve(),
-      close: () => Promise.resolve(),
-      getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }),
-      setSignals: () => Promise.resolve(),
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    });
     const flashed = serialPort();
     const other = serialPort();
     let clock = 0;
@@ -444,6 +445,32 @@ describe("BenchFlash", () => {
       step: "restart",
       code: "UNIT_SWAPPED",
       values: { expectedSerial: UNIT_MAC, reportedSerial: "94:a9:90:1c:2b:ff" },
+    });
+  });
+
+  it("keeps what the unit printed before its port went as the message of a restart that timed out", async () => {
+    const flashed = serialPort();
+    let clock = 0;
+    const restart = new SerialUnitRestart(flashed, [flashed], () => undefined, {
+      read: (_port, onLost) => {
+        onLost?.("Guru Meditation Error: Core 0 panic'ed");
+        return Promise.resolve(undefined);
+      },
+      grantedPorts: () => Promise.resolve([]),
+      pause: (ms) => {
+        clock += ms;
+        return Promise.resolve();
+      },
+      now: () => clock,
+    });
+
+    const { result } = await flashOnce({ restart });
+
+    expect(failureOf(result)).toEqual({
+      step: "restart",
+      code: "RESTART_TIMEOUT",
+      values: { seconds: RESTART_WAIT_SECONDS },
+      deviceMessage: "Guru Meditation Error: Core 0 panic'ed",
     });
   });
 

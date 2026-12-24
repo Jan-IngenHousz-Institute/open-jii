@@ -17,12 +17,17 @@ const port = (usbProductId = 0x1001): SerialPort => ({
   removeEventListener: () => undefined,
 });
 
+/** A port that goes while its unit is asked, after the unit printed this. */
+interface Lost {
+  lost: string;
+}
+
 interface FakeSerial {
   opens: Set<SerialPort>;
   /** When the ports in `opens` are back on the bus. */
   backAt?: number;
   granted: SerialPort[];
-  replies: UnitReply[];
+  replies: (UnitReply | Lost)[];
   asked?: SerialPort[];
   /** Called after each answer, with how many are left. */
   onAnswered?: (left: number) => void;
@@ -40,7 +45,7 @@ function fakeAccess({
   let clock = 0;
 
   return {
-    read: (candidate) => {
+    read: (candidate, onLost) => {
       const isBack = clock >= backAt && opens.has(candidate);
       if (!isBack) {
         return Promise.resolve(undefined);
@@ -49,6 +54,10 @@ function fakeAccess({
       asked.push(candidate);
       const reply = replies.shift() ?? { printed: "" };
       onAnswered?.(replies.length);
+      if ("lost" in reply) {
+        onLost?.(reply.lost);
+        return Promise.resolve(undefined);
+      }
       return Promise.resolve(reply);
     },
     grantedPorts: () => Promise.resolve(granted),
@@ -189,6 +198,19 @@ describe("SerialUnitRestart", () => {
 
     expect(report).toEqual({ printed: "waiting for download" });
     expect(routes.length).toBe(4);
+  });
+
+  it("keeps what a unit printed before its port went, and still counts the port as lost", async () => {
+    const flashed = port();
+    const { restart, routes } = check(flashed, {
+      opens: new Set([flashed]),
+      granted: [],
+      replies: [{ lost: "Guru Meditation Error" }, { lost: "" }],
+    });
+
+    expect(await restart.awaitReport(6_000)).toEqual({ printed: "Guru Meditation Error" });
+    expect(restart.answeredOn).toBeUndefined();
+    expect(routes).toEqual(["choose-again", "choose-again"]);
   });
 
   it("keeps saying the port must be chosen again while none comes back", async () => {

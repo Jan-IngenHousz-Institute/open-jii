@@ -61,6 +61,8 @@ export class SerialUnitRestart implements UnitRestart {
   private offered: SerialPort | undefined;
   private answered: SerialPort | undefined;
   private otherSerial: string | undefined;
+  /** What the unit printed last, also when its port went before it answered. */
+  private printed = "";
   private wasResetAgain = false;
 
   constructor(
@@ -107,7 +109,7 @@ export class SerialUnitRestart implements UnitRestart {
     const { expected } = this;
     const unit = expected && { ...expected, serialNumber: chipMac ?? expected.serialNumber };
     const answer = await this.search(deadline, unit);
-    return answer?.reply ?? { printed: "", otherSerial: this.otherSerial };
+    return answer?.reply ?? { printed: this.printed, otherSerial: this.otherSerial };
   }
 
   /**
@@ -138,7 +140,7 @@ export class SerialUnitRestart implements UnitRestart {
   }
 
   private async search(deadline: number, expected?: ExpectedUnit): Promise<UnitAnswer | undefined> {
-    let last: UnitAnswer | undefined;
+    let last: (Pick<UnitAnswer, "port"> & Pick<UnitReply, "storage">) | undefined;
     await this.access.pause(BOOT_WAIT_MS);
 
     while (this.access.now() < deadline) {
@@ -166,14 +168,22 @@ export class SerialUnitRestart implements UnitRestart {
           return { port: answer.port, reply: answer.reply };
         }
 
-        const printed = answer.reply.printed || (last?.reply.printed ?? "");
-        last = { port: answer.port, reply: { printed, storage: answer.reply.storage } };
+        this.keepPrinted(answer.reply.printed);
+        last = { port: answer.port, storage: answer.reply.storage };
       }
 
       await this.access.pause(RETRY_MS);
     }
 
-    return last;
+    return last && { port: last.port, reply: { printed: this.printed, storage: last.storage } };
+  }
+
+  private read(port: SerialPort): Promise<UnitReply | undefined> {
+    return this.access.read(port, (printed) => this.keepPrinted(printed));
+  }
+
+  private keepPrinted(printed: string): void {
+    this.printed = printed || this.printed;
   }
 
   private async resetOnceMore(port: SerialPort): Promise<void> {
@@ -189,18 +199,18 @@ export class SerialUnitRestart implements UnitRestart {
   // A port a person chose is gone too once its unit is unplugged, so the other routes stay open.
   private async reopen(): Promise<(UnitAnswer & { route: PortReturnRoute }) | undefined> {
     const offered = this.offered;
-    const chosen = offered === undefined ? undefined : await this.access.read(offered);
+    const chosen = offered === undefined ? undefined : await this.read(offered);
     if (offered !== undefined && chosen !== undefined) {
       return { port: offered, reply: chosen, route: "choose-again" };
     }
 
-    const same = await this.access.read(this.port);
+    const same = await this.read(this.port);
     if (same !== undefined) {
       return { port: this.port, reply: same, route: "same-port" };
     }
 
     const granted = await this.grantedTwin();
-    const reply = granted === undefined ? undefined : await this.access.read(granted);
+    const reply = granted === undefined ? undefined : await this.read(granted);
 
     return granted === undefined || reply === undefined
       ? undefined
