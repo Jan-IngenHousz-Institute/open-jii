@@ -124,7 +124,9 @@ vi.mock("@/hooks/iot/useGroupBenchFlash/bench-member-flasher", () => ({
 }));
 
 const boots = vi.hoisted(() => {
-  const state: { identity?: BenchIdentity; ports: unknown[] } = { ports: [] };
+  const state: { identity?: BenchIdentity | Promise<BenchIdentity>; ports: unknown[] } = {
+    ports: [],
+  };
   return state;
 });
 
@@ -649,7 +651,7 @@ function attachMiniPar(readings: number[], deviceId?: string, firmwareVersion?: 
   const console = miniparConsole(readings);
   const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
   driver.initialize(console.transport);
-  mountConnections({
+  const connections = mountConnections({
     connections: [
       {
         id: "conn-1",
@@ -660,7 +662,7 @@ function attachMiniPar(readings: number[], deviceId?: string, firmwareVersion?: 
       },
     ],
   });
-  return { ...console, driver };
+  return { ...console, driver, connections };
 }
 
 function renderWizard(onClose = vi.fn()) {
@@ -5097,6 +5099,25 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(await screen.findByText("iot.calibration.sitting.thisSitting")).toBeInTheDocument();
     });
 
+    it("takes one turn for a double click on Next unit, and names the unit until its port has closed", async () => {
+      const { connections } = attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+      const closed = Promise.withResolvers<void>();
+      vi.mocked(connections.disconnectAll).mockReturnValue(closed.promise);
+      renderSitting();
+      await captureThreePoints();
+      await screen.findByText("iot.calibration.sitting.recorded");
+
+      const next = screen.getByRole("button", { name: "iot.calibration.sitting.nextUnit" });
+      await userEvent.dblClick(next);
+
+      expect(connections.disconnectAll).toHaveBeenCalledTimes(1);
+      expect(next).toBeDisabled();
+      expect(screen.getByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
+      closed.resolve();
+
+      expect(await screen.findByPlaceholderText("MiniPAR 02")).toBeInTheDocument();
+    });
+
     it("measures the next unit as it did the first", async () => {
       const console = attachMiniPar([420, 150, 8.33, 410, 140, 8.1], "a4cf12aa93b0");
       renderSitting();
@@ -6601,6 +6622,86 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
         });
 
+        it("holds Connect while a unit is flashed, and leaves the instruments' buttons live", async () => {
+          Object.defineProperty(navigator, "serial", { value: {}, configurable: true });
+          mountProcedure(AUTOMATED_DEFINITION);
+          const connections = plugMiniPar("a4cf12aa93b0", "1.3.0");
+          vi.mocked(connections.disconnectAll).mockImplementation(() => {
+            mountConnections({ connect: connections.connect });
+            return Promise.resolve();
+          });
+          const flashed = Promise.withResolvers<MemberFlashed>();
+          flashes.script = () => flashed.promise;
+          renderSitting();
+          await openConnect();
+          await userEvent.click(
+            await screen.findByRole("button", {
+              name: "iot.calibration.sitting.flash.start:v1.4.0",
+            }),
+          );
+
+          const connect = await screen.findByRole("button", {
+            name: "iot.calibration.connect.action",
+          });
+          expect(connect).toBeDisabled();
+          for (const role of screen.getAllByRole("button", {
+            name: "iot.calibration.connect.roleAction",
+          })) {
+            expect(role).toBeEnabled();
+          }
+
+          flashed.resolve({
+            end: { kind: "succeeded", version: "1.4.0" },
+            unitReturn: Promise.resolve<UnitReturn>({ kind: "lost" }),
+          });
+          await waitFor(() => {
+            expect(connect).toBeEnabled();
+          });
+          Reflect.deleteProperty(navigator, "serial");
+        });
+
+        it("puts a flash's result on the unit that was flashed, whatever is plugged in meanwhile", async () => {
+          const OTHER = createIotDevice({
+            deviceType: "minipar",
+            serialNumber: "A4:CF:12:AA:93:B1",
+            name: "Bench MiniPAR 2",
+          });
+          server.mount(contract.iot.lookupIotDevice, {
+            body: (call: SpyCall) => ({
+              device:
+                [REGISTERED, OTHER].find((device) =>
+                  serialsMatch(call.query.serialNumber, device.serialNumber, "minipar"),
+                ) ?? null,
+            }),
+          });
+          plugMiniPar("a4cf12aa93b0", "1.3.0");
+          const flashed = Promise.withResolvers<MemberFlashed>();
+          flashes.script = () => flashed.promise;
+          const onClose = vi.fn();
+          const { rerender } = render(<CalibrationWizard family="minipar" onClose={onClose} />);
+          await openConnect();
+          await userEvent.click(
+            await screen.findByRole("button", {
+              name: "iot.calibration.sitting.flash.start:v1.4.0",
+            }),
+          );
+
+          plugMiniPar("a4cf12aa93b1", "1.3.0");
+          rerender(<CalibrationWizard family="minipar" onClose={onClose} />);
+          expect(await screen.findByPlaceholderText("MiniPAR 02")).toBeInTheDocument();
+          flashed.resolve({
+            end: { kind: "succeeded", version: "1.4.0" },
+            unitReturn: Promise.resolve<UnitReturn>({ kind: "source" }),
+          });
+
+          const outcome = await screen.findByText("iot.calibration.sitting.step.flashed.done");
+          const row = outcome.closest("ul")?.closest("li");
+          expect(row).toHaveTextContent("Bench MiniPAR");
+          expect(row).not.toHaveTextContent("Bench MiniPAR 2");
+          const flash = screen.getByRole("list", { name: "iot.calibration.sitting.flash.title" });
+          expect(within(flash).getByText("Bench MiniPAR")).toBeInTheDocument();
+        });
+
         it("does not flash a unit already on the picked release, and says so on its row", async () => {
           plugMiniPar("a4cf12aa93b0", "1.4.0");
           renderSitting();
@@ -7079,6 +7180,42 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
             },
           ]);
           expect(connections.connect).toHaveBeenCalledWith("serial", returned);
+        });
+
+        it("holds Connect while a unit is read in its bootloader, and leaves the instruments' buttons live", async () => {
+          Object.defineProperty(navigator, "serial", { value: {}, configurable: true });
+          mountProcedure(AUTOMATED_DEFINITION);
+          const connections = plugSilentUnit();
+          vi.mocked(connections.disconnectAll).mockImplementation(() => {
+            mountConnections({ connect: connections.connect });
+            return Promise.resolve();
+          });
+          const answered = Promise.withResolvers<BenchIdentity>();
+          boots.identity = answered.promise;
+          renderSitting();
+          await openConnect();
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.sitting.boot.read" }),
+          );
+
+          const connect = await screen.findByRole("button", {
+            name: "iot.calibration.connect.action",
+          });
+          expect(connect).toBeDisabled();
+          for (const role of screen.getAllByRole("button", {
+            name: "iot.calibration.connect.roleAction",
+          })) {
+            expect(role).toBeEnabled();
+          }
+
+          answered.resolve({
+            outcome: "refused",
+            refusal: { code: "BOOTLOADER_NO_ANSWER", values: {} },
+          });
+          await waitFor(() => {
+            expect(connect).toBeEnabled();
+          });
+          Reflect.deleteProperty(navigator, "serial");
         });
 
         it("says why its bootloader did not answer, and offers the next unit", async () => {

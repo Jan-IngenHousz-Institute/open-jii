@@ -102,6 +102,24 @@ function benchRows() {
   return within(bench).getAllByRole("listitem");
 }
 
+/** The unit's own port is out with the flasher or the bootloader read. */
+function renderHeld(connection?: typeof CONNECTION) {
+  render(
+    <CalibrationConnectStep
+      family="minipar"
+      connection={connection && { ...connection }}
+      unit={undefined}
+      refusal={null}
+      isConnecting={false}
+      isUnitPortHeld
+      error={null}
+      rig={stubRig([role()])}
+      onConnect={vi.fn()}
+      onDisconnect={vi.fn()}
+    />,
+  );
+}
+
 describe("CalibrationConnectStep", () => {
   beforeEach(() => {
     Object.defineProperty(navigator, "serial", { value: {}, configurable: true });
@@ -126,6 +144,26 @@ describe("CalibrationConnectStep", () => {
     renderStep(stubRig([]));
 
     expect(screen.queryByText("iot.calibration.connect.roleHeading")).toBeNull();
+  });
+
+  it("holds Connect while the unit's port is out, and leaves the instruments' buttons live", () => {
+    renderHeld();
+
+    expect(screen.getByRole("button", { name: "iot.calibration.connect.action" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "iot.calibration.connect.roleAction" }),
+    ).toBeEnabled();
+  });
+
+  it("holds Disconnect while the unit's port is out, and leaves the instruments' buttons live", () => {
+    renderHeld(CONNECTION);
+
+    expect(
+      screen.getByRole("button", { name: "iot.calibration.connect.disconnect" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "iot.calibration.connect.roleAction" }),
+    ).toBeEnabled();
   });
 
   it("connects only the role whose own button was pressed", async () => {

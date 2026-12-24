@@ -232,6 +232,7 @@ export function CalibrationWizard({
     chosenDevice,
     isFlashedAsChosen,
     bootRead,
+    flashTarget,
     started,
     startHold,
     captureTurn,
@@ -258,6 +259,7 @@ export function CalibrationWizard({
   const [units, setUnits] = useState<SessionUnit[]>([]);
   // The unit in hand's place in the tray, which its row is kept under.
   const [turn, setTurn] = useState(1);
+  const [isMovingOn, setIsMovingOn] = useState(false);
   // What the version was last asked for. A unit taken off the port leaves it, so a sitting
   // keeps its rig from one unit to the next on the same firmware.
   const [askedFirmware, setAskedFirmware] = useState<UnitFirmware>(undefined);
@@ -410,6 +412,8 @@ export function CalibrationWizard({
     capture.connection.port !== undefined;
   const isBootReadInView = isUnitSilent || bootRead !== null;
   const isBootRefused = bootRead?.status === "refused";
+  // Another unit connected now would be taken for the one whose port is out.
+  const isUnitPortHeld = sittingFlash.isFlashing || bootRead?.status === "reading" || isMovingOn;
   const registerUnit = useRegisterIotDevice();
   const repeated = unitDevice === undefined ? undefined : unitAlreadyDone(units, unitDevice.id);
   // From the record the run is kept against, never from what the unit calls itself.
@@ -1116,7 +1120,11 @@ export function CalibrationWizard({
       <CalibrationWizardActions
         secondary={leave}
         primary={
-          <Button type="button" onClick={() => void beginProcedure()} disabled={isAskingDraft}>
+          <Button
+            type="button"
+            onClick={() => void beginProcedure()}
+            disabled={isAskingDraft || isMovingOn}
+          >
             {isAskingDraft && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
             {t("iot.calibration.capture.retry")}
           </Button>
@@ -1340,7 +1348,10 @@ export function CalibrationWizard({
     if (member === null) return;
 
     const unitTurn = turn;
-    updateUnitRun({ isFlashedAsChosen: device.id === chosenDevice?.id });
+    updateUnitRun({ isFlashedAsChosen: device.id === chosenDevice?.id, flashTarget: device });
+    // On its row before its port goes out, so a unit met meanwhile takes a turn of its own.
+    const facts = unitFacts();
+    setUnits((done) => withSteps(done, unitTurn, facts, {}));
     void joinGroup(device, unitTurn);
     const handOver: BenchHandOver = {
       isConnected: (unitId) => unitId === source.unitId,
@@ -1359,18 +1370,7 @@ export function CalibrationWizard({
     const ended = await sittingFlash.flash(member, handOver);
     if (ended === null) return;
 
-    setUnits((done) =>
-      withSteps(
-        done,
-        unitTurn,
-        {
-          serial: "serial" in onPort ? onPort.serial : device.serialNumber,
-          deviceId: device.id,
-          deviceName: device.name,
-        },
-        { flashed: flashOutcome(ended) },
-      ),
-    );
+    setUnits((done) => withSteps(done, unitTurn, facts, { flashed: flashOutcome(ended) }));
   }
 
   /** The unit as the flash takes it, or null while no release is picked for it. */
@@ -1526,9 +1526,8 @@ export function CalibrationWizard({
 
   function renderFlash() {
     const row = sittingFlash.row;
-    if (row === null) return null;
+    if (row === null || flashTarget === null) return null;
 
-    const label = unitDevice?.name ?? unitDevice?.serialNumber ?? turnName;
     return (
       <div className="space-y-2">
         <ul
@@ -1536,7 +1535,7 @@ export function CalibrationWizard({
           className="rounded-lg border px-4"
         >
           <GroupBenchFlashResultRow
-            label={label}
+            label={flashTarget.name ?? flashTarget.serialNumber}
             row={row}
             isNotOnUnit={false}
             onChooseAgain={chooseFlashPortAgain}
@@ -1594,6 +1593,7 @@ export function CalibrationWizard({
           refusal={connectRefusal}
           isWriteOnly={isWriteOnly}
           isConnecting={capture.isConnecting}
+          isUnitPortHeld={isUnitPortHeld}
           error={capture.connectError}
           rig={rig}
           onConnect={connectNewUnit}
@@ -1830,7 +1830,7 @@ export function CalibrationWizard({
         <CalibrationWizardActions
           secondary={renderFailureExits()}
           primary={
-            <Button type="button" onClick={retrySubmit}>
+            <Button type="button" onClick={retrySubmit} disabled={isMovingOn}>
               {t("iot.calibration.capture.retrySubmit")}
             </Button>
           }
@@ -2202,14 +2202,20 @@ export function CalibrationWizard({
     prepare.resetField("name");
   }
 
-  /** The rig stays bound; only the hardware in the operator's hands changes. */
+  /**
+   * The rig stays bound; only the hardware in the operator's hands changes. The turn stays with
+   * its unit until the port has closed, so the step goes on naming it.
+   */
   async function nextUnit() {
-    forgetUnit();
-    setTurn((current) => current + 1);
+    setIsMovingOn(true);
     // The next unit on the same firmware is the same question, which nothing else would ask again.
     if (isPickedByRoute) void fitting.refetch();
     await capture.releaseUnit();
+
+    forgetUnit();
+    setTurn((current) => current + 1);
     setStep("connect");
+    setIsMovingOn(false);
   }
 
   /** A unit that failed its turn keeps its row and reason; the sitting goes on to the next one. */
@@ -2227,7 +2233,7 @@ export function CalibrationWizard({
 
   function renderMoveOn() {
     return (
-      <Button type="button" variant="outline" onClick={moveOn}>
+      <Button type="button" variant="outline" onClick={moveOn} disabled={isMovingOn}>
         {t("iot.calibration.sitting.nextUnit")}
       </Button>
     );
@@ -2235,7 +2241,12 @@ export function CalibrationWizard({
 
   function renderOpenReview() {
     return (
-      <Button type="button" variant="outline" onClick={() => setStep("review")}>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => setStep("review")}
+        disabled={isMovingOn}
+      >
         {t("iot.calibration.sitting.review", { count: recordedCount })}
       </Button>
     );
@@ -2255,7 +2266,7 @@ export function CalibrationWizard({
       <CalibrationWizardActions
         secondary={renderOpenReview()}
         primary={
-          <Button type="button" onClick={() => void nextUnit()}>
+          <Button type="button" onClick={() => void nextUnit()} disabled={isMovingOn}>
             {t("iot.calibration.sitting.nextUnit")}
           </Button>
         }

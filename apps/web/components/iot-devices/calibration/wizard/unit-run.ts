@@ -69,6 +69,8 @@ export interface UnitRunState extends UnitWriteState {
    */
   isFlashedAsChosen: boolean;
   bootRead: BootRead | null;
+  /** The unit handed to the flasher, which its result names whatever is on the port by then. */
+  flashTarget: IotDevice | null;
   /**
    * What the bench started on, kept until the next start. A release or an edit the page learns of
    * meanwhile changes neither the steps, the rig nor the version on record.
@@ -105,6 +107,7 @@ export const INITIAL_UNIT_RUN: UnitRunState = {
   chosenDevice: null,
   isFlashedAsChosen: false,
   bootRead: null,
+  flashTarget: null,
   started: null,
   startHold: null,
   captureTurn: null,
