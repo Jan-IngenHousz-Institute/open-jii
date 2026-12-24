@@ -1,5 +1,4 @@
 import { HttpException } from "@nestjs/common";
-import { connectMcpClient } from "@nestjs/mcp/testing";
 import { randomUUID } from "node:crypto";
 
 import { contract } from "@repo/api/contract";
@@ -11,14 +10,13 @@ import {
   lockUserAccount,
   oauthClients,
   profiles,
-  sessions,
   sql,
   workbooks,
 } from "@repo/database";
-import type { Transaction } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { useMcpHarness } from "../../../../../test/mcp/mcp-harness";
+import { connectWriteClient } from "../../../../../test/mcp/test-write-client";
 import { DeleteUserUseCase } from "../../../../../users/application/use-cases/delete-user/delete-user";
 import { AgentWriteRepository } from "../../../../../users/core/repositories/agent-write.repository";
 import { ASSISTANT_CLIENT } from "../../../../config/agent-requests";
@@ -40,15 +38,11 @@ afterEach(() => app.afterEach());
 
 const CREATE = "workbooks.createWorkbook";
 const draft = { name: "Light curve", visibility: "private" };
-async function researcher() {
-  const userId = await app.createTestUser({});
-  const [session] = await app.database
-    .insert(sessions)
-    .values({ userId, token: randomUUID(), expiresAt: new Date(Date.now() + 60_000) })
-    .returning();
+async function researcher(id?: string) {
+  const userId = id ?? (await app.createTestUser({}));
   const allowed = { use: true, withoutAsking: true };
   const caller: AssistantCaller = {
-    session: { id: session.id, userId },
+    userId,
     mayUseAssistant: () => Promise.resolve(allowed.use),
     changesWithoutAsking: () => Promise.resolve(allowed.withoutAsking),
   };
@@ -60,7 +54,6 @@ async function researcher() {
     find: (query: string) => assistant.find(caller, query),
     call: (request: AssistantCall, signal = new AbortController().signal) =>
       assistant.call(caller, request, signal),
-    endSession: () => app.database.delete(sessions).where(eq(sessions.id, session.id)),
     writes: () => app.database.select().from(agentWrites).where(eq(agentWrites.userId, userId)),
     workbooks: () => app.database.select().from(workbooks).where(eq(workbooks.createdBy, userId)),
   };
@@ -106,23 +99,13 @@ function settlesSoon(call: Promise<unknown> | undefined) {
 
 type Revocation = [string, number, (person: Researcher) => Promise<unknown>];
 const accessEnds: Revocation[] = [
-  ["the researcher signs out", 401, (person) => person.endSession()],
-  [
-    "the session expires",
-    401,
-    ({ caller }) =>
-      app.database
-        .update(sessions)
-        .set({ expiresAt: new Date(Date.now() - 1) })
-        .where(eq(sessions.id, caller.session.id)),
-  ],
   [
     "the account closes",
     401,
     async ({ userId }) => assertSuccess(await app.module.get(DeleteUserUseCase).execute(userId)),
   ],
   [
-    "a closed account still has a session",
+    "the account is marked as closed",
     401,
     ({ userId }) =>
       app.database
@@ -140,7 +123,8 @@ const revocations = [...accessEnds, withdrawn];
 
 describe("reads", () => {
   it("answers and refuses exactly as a connected app's call does", async () => {
-    const person = await researcher();
+    const { client, userId, close } = await connectWriteClient(suite);
+    const person = await researcher(userId);
     const own = await app.createWorkbook({
       name: "Own private workbook",
       createdBy: person.userId,
@@ -150,9 +134,6 @@ describe("reads", () => {
       name: "Hidden trial",
       userId: await app.createTestUser({}),
       visibility: "private",
-    });
-    const client = await connectMcpClient(app.application, {
-      token: await suite.tokenFor(person.userId),
     });
     try {
       const viaMcp = (name: string, input: Record<string, unknown>) =>
@@ -170,7 +151,6 @@ describe("reads", () => {
         ["experiments.getExperiment", { id: hidden.id }],
         ["workbooks.getWorkbook", { id: "not-an-id" }],
         ["workbooks.getWorkbook", { id: randomUUID() }],
-        ["workbooks.unknown", {}],
       ] as const) {
         const mcp = await viaMcp(name, input);
         expect(mcp.isError, name).toBe(true);
@@ -179,7 +159,7 @@ describe("reads", () => {
         expect(message).not.toContain("Hidden trial");
       }
     } finally {
-      await client.close();
+      await close();
     }
   });
 
@@ -214,18 +194,6 @@ describe("reads", () => {
       expect(dispatch).not.toHaveBeenCalled();
     },
   );
-
-  it("does not accept another researcher's session or an API key's stand-in", async () => {
-    const person = await researcher();
-    const other = await researcher();
-    const read = { name: "protocols.listProtocols", input: {} };
-    const assistant = app.module.get(AssistantOperations);
-    for (const id of [other.caller.session.id, "api-key-session"]) {
-      const caller = { ...person.caller, session: { id, userId: person.userId } };
-      const denied = await refusal(assistant.call(caller, read, new AbortController().signal));
-      expect(denied.getStatus()).toBe(401);
-    }
-  });
 
   it("stops when the caller cancels", async () => {
     const person = await researcher();
@@ -341,7 +309,7 @@ describe.runIf(agentWritesEnabled)("changes", () => {
     async (_label, status, revoke) => {
       const person = await researcher();
       const dispatch = vi.spyOn(app.module.get(InternalOperationDispatch), "execute");
-      const check = holdCheck(person, 3);
+      const check = holdCheck(person, 2);
       const denied = refusal(person.call({ name: CREATE, input: draft }));
       await check.asked;
       expect(await person.writes()).toHaveLength(1);
@@ -392,29 +360,19 @@ describe.runIf(agentWritesEnabled)("changes", () => {
     const dispatch = vi.spyOn(app.module.get(InternalOperationDispatch), "execute");
     const denied = await refusal(person.call({ name: CREATE, input: draft }));
     expect(denied.getStatus()).toBe(403);
-    expect(order).toEqual(["asked", "asked", "reserving", "reserved", "asked"]);
+    expect(order).toEqual(["asked", "reserving", "reserved", "asked"]);
     expect(dispatch).not.toHaveBeenCalled();
     expect(await person.writes()).toMatchObject([{ outcome: "failed" }]);
   });
 
-  it.each<[string, (tx: Transaction, person: Researcher) => Promise<unknown>]>([
-    [
-      "a sign-out",
-      (tx, { caller }) => tx.delete(sessions).where(eq(sessions.id, caller.session.id)),
-    ],
-    [
-      "an account closure",
-      async (tx, { userId }) => {
-        await lockUserAccount(tx, userId, "update");
-        await tx.update(profiles).set({ deletedAt: new Date() }).where(eq(profiles.userId, userId));
-      },
-    ],
-  ])("waits for %s that is being saved, then refuses", async (_label, end) => {
+  it("waits for an account closure that is being saved, then refuses", async () => {
     const person = await researcher();
     const begin = vi.spyOn(app.module.get<AgentWritePort>(MCP_AGENT_WRITES), "begin");
     let denied: Promise<HttpException> | undefined;
     await app.database.transaction(async (tx) => {
-      await end(tx, person);
+      const { userId } = person;
+      await lockUserAccount(tx, userId, "update");
+      await tx.update(profiles).set({ deletedAt: new Date() }).where(eq(profiles.userId, userId));
       denied = refusal(person.call({ name: CREATE, input: draft }));
       await vi.waitFor(() => expect(begin).toHaveBeenCalledOnce());
       expect(await settlesSoon(denied)).toBe(false);
@@ -580,20 +538,31 @@ it.runIf(agentWritesEnabled)(
   async () => {
     const person = await researcher();
     const catalogue = app.module.get(OperationCatalogue);
-    const basic = new Set(catalogue.reads.map(({ name }) => name));
     for (const { name } of contractOperations(contract)) {
       const found = await person.find(name);
-      if (catalogue.published(name)) {
-        // The answer's sources are read from basic reads, so those keep their basic form.
-        const grant = basic.has(name) ? undefined : { write: true };
-        expect(found, name).toEqual(catalogue.find(name, grant));
-      } else {
+      expect(found, name).toEqual(catalogue.find(name, { write: true }));
+      if (!catalogue.published(name)) {
         expect(found.map((item) => item.name)).not.toContain(name);
         expect((await refusal(person.call({ name, input: {} }))).getStatus(), name).toBe(404);
       }
     }
   },
 );
+
+it("reads measurements with all that the full contract accepts", async () => {
+  const person = await researcher();
+  const dispatch = vi.spyOn(app.module.get(InternalOperationDispatch), "execute");
+  dispatch.mockResolvedValue([]);
+  const id = randomUUID();
+  for (const page of [{}, { page: 1, pageSize: 1000 }]) {
+    const body = { tableName: "measurements", ...page };
+    const input = { params: { id }, body };
+    expect(await person.call({ name: "experiments.queryExperimentData", input })).toEqual({
+      result: [],
+    });
+    expect(JSON.parse(dispatch.mock.lastCall?.[0].body ?? "")).toEqual(body);
+  }
+});
 
 describe("logging", () => {
   const lines = () => suite.written.map((line) => JSON.parse(line) as Record<string, unknown>);

@@ -13,7 +13,7 @@ const zAssistantTurn = z.object({
   state: z.enum(["running", "succeeded", "stopped", "failed"]),
   /** Set on a failed turn only. */
   failureReason: z
-    .enum(["provider_error", "time_limit", "session_ended", "interrupted", "answer_too_long"])
+    .enum(["provider_error", "time_limit", "interrupted", "answer_too_long"])
     .nullable(),
   answer: zAssistantAnswer,
   createdAt: z.iso.datetime(),
