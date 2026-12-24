@@ -148,6 +148,7 @@ vi.mock("@repo/i18n", () => ({
         key === "sharing.collaboratorCount" ||
         key === "workbooks.publishVersionUsedBy" ||
         key === "iot.calibration.detail.releaseHint" ||
+        key === "iot.calibration.sitting.review" ||
         key === "organizations.transfer.deviceExperimentsWarning") &&
       typeof options?.count === "number"
         ? `${key}:${options.count}`

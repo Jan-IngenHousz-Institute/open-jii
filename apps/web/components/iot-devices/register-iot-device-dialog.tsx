@@ -111,6 +111,7 @@ interface RegisterIotDeviceDialogProps {
   defaultDeviceType?: RegisterIotDeviceFormValues["deviceType"];
   /** Fixes the device type, for a caller that already knows the unit's family. */
   deviceType?: RegisterIotDeviceFormValues["deviceType"];
+  defaultName?: string;
   /** The four bytes of its address a MultispeQ reported, which the typed address has to hold. */
   reportedAddressPart?: string;
   /** Fixes the organization the device lands in, for a caller that already knows it. */
@@ -129,6 +130,7 @@ export function RegisterIotDeviceDialog({
   defaultSerialNumber,
   defaultDeviceType,
   deviceType,
+  defaultName,
   reportedAddressPart,
   organizationId,
   defaultOrganizationId,
@@ -155,7 +157,7 @@ export function RegisterIotDeviceDialog({
     defaultValues: {
       serialNumber: defaultSerialNumber ?? "",
       deviceType: deviceType ?? defaultDeviceType,
-      name: "",
+      name: defaultName ?? "",
       organizationId: organizationId ?? defaultOrganizationId,
     },
   });

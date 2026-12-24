@@ -858,7 +858,8 @@
       "label": "Eigenaar-organisatie",
       "personal": "Persoonlijke werkruimte",
       "hint": "Leden van de gekozen organisatie kunnen lezen wat je erin aanmaakt.",
-      "personalCaption": "Alleen jij. Geen organisatieleden krijgen toegang."
+      "personalCaption": "Alleen jij. Geen organisatieleden krijgen toegang.",
+      "choose": "Kies een organisatie"
     },
     "transfer": {
       "label": "Eigenaar-organisatie",

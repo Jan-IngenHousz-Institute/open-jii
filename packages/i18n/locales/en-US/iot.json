@@ -1627,7 +1627,45 @@
         "whichDeviceUncomparableHint": "If this unit is one registered before the platform could read its serial, name it here. Otherwise register it.",
         "unregistered": "No device you can see is registered with serial {{serial}}. Register it here, and the run is recorded against it.",
         "registerHint": "Not in the list? Register this unit here, and the run is recorded against it.",
-        "register": "Register this unit"
+        "register": "Register this unit",
+        "step": {
+          "registered": {
+            "done": "Registered",
+            "already": "Already registered",
+            "failed": "Not registered"
+          },
+          "recorded": {
+            "done": "Recorded",
+            "already": "Already recorded",
+            "failed": "Not recorded"
+          },
+          "written": {
+            "done": "Written",
+            "already": "Already written",
+            "failed": "Not written"
+          }
+        },
+        "notVerified": "Not every block read back as it was written.",
+        "writeFailed": "The write to the unit broke off.",
+        "prepare": {
+          "title": "Prepare each unit",
+          "description": "A unit nobody registered is registered in the organization and under the name below. One that reports its serial is registered as soon as it is plugged in; for one that does not, select Register this unit.",
+          "prefixLabel": "Name new units",
+          "prefixHint": "Each new unit is named with this and its turn in this sitting, such as {{example}}.",
+          "prefixRequired": "Say what to name new units.",
+          "nameLabel": "Name for this unit",
+          "nameHint": "Leave it empty to register the unit as {{name}}.",
+          "nameRegistered": "This unit is registered as {{name}}.",
+          "chooseOrganization": "Choose the organization new units are registered in.",
+          "organizationsFailed": "Your organizations could not be loaded, so new units wait to be registered.",
+          "retryOrganizations": "Load again"
+        },
+        "registering": "Registering {{serial}} as {{name}}…",
+        "registerFailed": "{{serial}} could not be registered as {{name}}.",
+        "registerAgain": "Register again",
+        "registeredAs": "{{serial}} is registered as {{name}}.",
+        "awaitingPrepare": "No device you can see is registered with serial {{serial}}. Finish Prepare each unit above, then register it.",
+        "awaitingOrganizations": "{{serial}} is registered once your organizations have loaded."
       },
       "invalid": {
         "number": "Must be a number.",

@@ -98,23 +98,42 @@ A unit you have just connected can be registered without leaving what you were d
 
 At the bench, the [calibration wizard](/guide/devices-protocols/calibration#calibrate-a-device)
 started from a procedure's page looks up the serial the unit reports among the devices
-you can see, ignoring case and separators such as colons. When nothing matches, the
-**Connect** step says so and offers **Register this unit**. The dialog opens with the
-family and serial filled in; once you register, the run is recorded against the new
-device, and you carry on to **Capture** without connecting again. A unit that matches a
-device you can see is never offered **Register this unit**. The dialog's **Owning
-organization** starts on the calibration's organization when you belong to it, and on
-your personal workspace otherwise; you can choose another either way.
+you can see, ignoring case and separators such as colons. Its **Connect** step opens with
+**Prepare each unit**, which you fill in once for the whole sitting:
+
+- **Name new units** names each new unit with its turn in the sitting, so the first is
+  `MiniPAR 01` by default, the next `MiniPAR 02`. **Name for this unit** overrides the name
+  for the unit on the port until it is registered; from then on the field shows the name
+  the unit took.
+- **Owning organization** starts on the calibration's organization when you belong to it.
+  If you do not but belong to another organization, nothing is chosen, and new units wait
+  until you choose one. Only when your personal workspace is all you have do new units go
+  there without asking. You can choose another organization at any time. If your
+  organizations cannot be loaded, the card says so and new units wait until **Load again**
+  brings them.
+
+When nothing matches the serial a unit reports, the wizard registers the unit there,
+with no dialog, says the name it registered the unit under, and you carry on to
+**Capture** without connecting again. A unit plugged in before **Prepare each unit** has a
+name for new units and an organization waits for you to complete it and select **Register
+this unit**. When the platform refuses the registration, the step says why and offers
+**Register again**, or **Next unit** to go on without it; the sitting keeps the unit in
+its list with the reason. A unit that matches a device you can see is never registered
+again, and a unit you unplug and plug back in is not registered twice. If you swap in
+another unit before **Next unit**, the new one takes the next turn and its own name, and
+the one you took off keeps its own row.
 
 **Flash a unit** on this page identifies an Ambit plugged into the computer, offers
 **Register this unit** when no device matches it, and flashes it, as
 [Flash a unit](/guide/devices-protocols/firmware#flash-a-unit) describes.
 
 A MiniPAR on firmware from mid-June 2026 reports its MAC and is looked up like any unit.
-On older firmware it reports no serial, so the wizard asks **Which device is this?** and
-offers to register it with the serial left for you to type. When a MAC matches nothing,
-the wizard also lists the MiniPARs registered under a typed serial before they reported
-their MAC, and writing to one warns that the unit could not be checked.
+On older firmware it reports no serial, so the wizard asks **Which device is this?** and,
+under the list, offers to register it with the family and its turn's name filled in and
+the serial left for you to type. When a MAC matches nothing while you can see MiniPARs
+registered under a typed serial before they reported their MAC, the wizard registers
+nothing by itself: it lists those MiniPARs beside **Register this unit**, and writing to
+one warns that the unit could not be checked.
 
 A MultispeQ reports four bytes of its address, which are not enough to name it on
 their own. The wizard lists the MultispeQs whose address starts or ends with those four
@@ -134,7 +153,7 @@ the panel cannot tell whether it is registered.
 If the platform cannot be asked which device a unit is, the wizard and the panel say so
 and offer **Ask again**, and neither offers to register the unit until it answers.
 
-{/* MEDIA: SHOT (needs a unit nobody registered on a serial port and an account with calibration switched on) the calibration wizard's Connect step offering Register this unit, and the Register device dialog opened from it with the family and serial filled in. */}
+{/* MEDIA: SHOT (needs a unit nobody registered on a serial port and an account with calibration switched on) the calibration wizard's Connect step with Prepare each unit filled in and a unit just registered under its turn's name, and the same step after a refused registration, with Register again and Next unit. */}
 
 ## Status
 

@@ -1627,7 +1627,45 @@
         "whichDeviceUncomparableHint": "Is dit exemplaar geregistreerd voordat het platform zijn serienummer kon lezen, wijs het dan hier aan. Registreer het anders.",
         "unregistered": "Geen apparaat dat je kunt zien is geregistreerd met serienummer {{serial}}. Registreer het hier, dan wordt de meting erop vastgelegd.",
         "registerHint": "Staat het er niet tussen? Registreer deze unit hier, dan wordt de meting erop vastgelegd.",
-        "register": "Deze unit registreren"
+        "register": "Deze unit registreren",
+        "step": {
+          "registered": {
+            "done": "Geregistreerd",
+            "already": "Al geregistreerd",
+            "failed": "Niet geregistreerd"
+          },
+          "recorded": {
+            "done": "Vastgelegd",
+            "already": "Al vastgelegd",
+            "failed": "Niet vastgelegd"
+          },
+          "written": {
+            "done": "Geschreven",
+            "already": "Al geschreven",
+            "failed": "Niet geschreven"
+          }
+        },
+        "notVerified": "Niet elk blok las terug zoals het geschreven werd.",
+        "writeFailed": "Het schrijven naar de unit brak af.",
+        "prepare": {
+          "title": "Elke unit voorbereiden",
+          "description": "Een unit die nog niemand registreerde, wordt geregistreerd in de organisatie en onder de naam hieronder. Een unit die zijn serienummer meldt, wordt geregistreerd zodra hij is aangesloten; kies voor een andere unit Deze unit registreren.",
+          "prefixLabel": "Nieuwe units noemen",
+          "prefixHint": "Elke nieuwe unit krijgt deze naam met zijn volgnummer in deze sessie, zoals {{example}}.",
+          "prefixRequired": "Geef aan hoe nieuwe units heten.",
+          "nameLabel": "Naam voor deze unit",
+          "nameHint": "Laat dit leeg om de unit te registreren als {{name}}.",
+          "nameRegistered": "Deze unit is geregistreerd als {{name}}.",
+          "chooseOrganization": "Kies de organisatie waarin nieuwe units worden geregistreerd.",
+          "organizationsFailed": "Je organisaties konden niet worden geladen, dus nieuwe units wachten met registreren.",
+          "retryOrganizations": "Opnieuw laden"
+        },
+        "registering": "{{serial}} wordt geregistreerd als {{name}}…",
+        "registerFailed": "{{serial}} kon niet worden geregistreerd als {{name}}.",
+        "registerAgain": "Opnieuw registreren",
+        "registeredAs": "{{serial}} is geregistreerd als {{name}}.",
+        "awaitingPrepare": "Geen apparaat dat je kunt zien is geregistreerd met serienummer {{serial}}. Rond Elke unit voorbereiden hierboven af en registreer het dan.",
+        "awaitingOrganizations": "{{serial}} wordt geregistreerd zodra je organisaties zijn geladen."
       },
       "invalid": {
         "number": "Moet een getal zijn.",

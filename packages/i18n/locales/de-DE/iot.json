@@ -1627,7 +1627,45 @@
         "whichDeviceUncomparableHint": "Wurde diese Einheit registriert, bevor die Plattform ihre Seriennummer lesen konnte, wählen Sie sie hier aus. Andernfalls registrieren Sie sie.",
         "unregistered": "Kein für Sie sichtbares Gerät ist mit der Seriennummer {{serial}} registriert. Registrieren Sie es hier, dann wird der Lauf ihm zugeordnet.",
         "registerHint": "Nicht in der Liste? Registrieren Sie diese Einheit hier, dann wird der Lauf ihr zugeordnet.",
-        "register": "Diese Einheit registrieren"
+        "register": "Diese Einheit registrieren",
+        "step": {
+          "registered": {
+            "done": "Registriert",
+            "already": "Bereits registriert",
+            "failed": "Nicht registriert"
+          },
+          "recorded": {
+            "done": "Erfasst",
+            "already": "Bereits erfasst",
+            "failed": "Nicht erfasst"
+          },
+          "written": {
+            "done": "Geschrieben",
+            "already": "Bereits geschrieben",
+            "failed": "Nicht geschrieben"
+          }
+        },
+        "notVerified": "Nicht jeder Block las sich so zurück, wie er geschrieben wurde.",
+        "writeFailed": "Das Schreiben auf die Einheit brach ab.",
+        "prepare": {
+          "title": "Jede Einheit vorbereiten",
+          "description": "Eine Einheit, die noch niemand registriert hat, wird in der Organisation und unter dem Namen unten registriert. Eine Einheit, die ihre Seriennummer meldet, wird registriert, sobald sie angeschlossen ist; wählen Sie für jede andere Diese Einheit registrieren.",
+          "prefixLabel": "Neue Einheiten benennen",
+          "prefixHint": "Jede neue Einheit erhält diesen Namen mit ihrer Nummer in dieser Sitzung, etwa {{example}}.",
+          "prefixRequired": "Geben Sie an, wie neue Einheiten heißen.",
+          "nameLabel": "Name dieser Einheit",
+          "nameHint": "Leer lassen, um die Einheit als {{name}} zu registrieren.",
+          "nameRegistered": "Diese Einheit ist als {{name}} registriert.",
+          "chooseOrganization": "Wählen Sie die Organisation, in der neue Einheiten registriert werden.",
+          "organizationsFailed": "Ihre Organisationen konnten nicht geladen werden, daher warten neue Einheiten mit der Registrierung.",
+          "retryOrganizations": "Erneut laden"
+        },
+        "registering": "{{serial}} wird als {{name}} registriert…",
+        "registerFailed": "{{serial}} konnte nicht als {{name}} registriert werden.",
+        "registerAgain": "Erneut registrieren",
+        "registeredAs": "{{serial}} ist als {{name}} registriert.",
+        "awaitingPrepare": "Kein für Sie sichtbares Gerät ist mit der Seriennummer {{serial}} registriert. Schließen Sie oben Jede Einheit vorbereiten ab, und registrieren Sie es dann.",
+        "awaitingOrganizations": "{{serial}} wird registriert, sobald Ihre Organisationen geladen sind."
       },
       "invalid": {
         "number": "Muss eine Zahl sein.",

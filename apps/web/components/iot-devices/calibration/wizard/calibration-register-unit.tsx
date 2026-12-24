@@ -16,8 +16,10 @@ import type { UnitOnPort } from "./unit-on-port";
 interface CalibrationRegisterUnitProps {
   family: CalibrationFamily;
   unit: UnitOnPort;
-  /** The calibration's organization, where the unit lands when the operator belongs to it. */
+  /** Where the sitting registers new units, which the dialog starts on when the operator belongs to it. */
   organizationId: string | null;
+  /** The name the sitting gives this turn's unit, which the dialog starts with. */
+  name: string;
   onRegistered: (device: IotDevice) => void;
 }
 
@@ -26,6 +28,7 @@ export function CalibrationRegisterUnit({
   family,
   unit,
   organizationId,
+  name,
   onRegistered,
 }: CalibrationRegisterUnitProps) {
   const { t } = useTranslation("iot");
@@ -59,11 +62,12 @@ export function CalibrationRegisterUnit({
       </Button>
       {/* Keyed by what the form starts from: it takes its defaults when it mounts. */}
       <RegisterIotDeviceDialog
-        key={`${prefill.serialNumber}|${prefill.reportedAddressPart ?? ""}|${memberOrganizationId ?? ""}`}
+        key={`${prefill.serialNumber}|${prefill.reportedAddressPart ?? ""}|${memberOrganizationId ?? ""}|${name}`}
         open={isOpen}
         onOpenChange={setIsOpen}
         defaultSerialNumber={prefill.serialNumber}
         defaultDeviceType={family}
+        defaultName={name}
         reportedAddressPart={prefill.reportedAddressPart}
         defaultOrganizationId={memberOrganizationId}
         onRegistered={onRegistered}
