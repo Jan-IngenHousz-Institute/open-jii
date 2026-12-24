@@ -18,11 +18,12 @@ import {
 import type { Transaction } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
+import { ReadAgentExperimentDataUseCase } from "../../../../../experiments/application/use-cases/experiment-data/read-agent-experiment-data";
 import { useMcpHarness } from "../../../../../test/mcp/mcp-harness";
 import { DeleteUserUseCase } from "../../../../../users/application/use-cases/delete-user/delete-user";
 import { AgentWriteRepository } from "../../../../../users/core/repositories/agent-write.repository";
 import { ASSISTANT_CLIENT } from "../../../../config/agent-requests";
-import { assertSuccess } from "../../../../utils/fp-utils";
+import { assertSuccess, success } from "../../../../utils/fp-utils";
 import type { AssistantCaller } from "../auth/session-authority";
 import { MCP_CALL_MESSAGE } from "../calls/call-log";
 import { contractOperations } from "../catalogue/contract-operations";
@@ -30,7 +31,7 @@ import { OperationCatalogue } from "../catalogue/operation-catalogue";
 import { MCP_AGENT_WRITES } from "./agent-write.port";
 import type { AgentWritePort } from "./agent-write.port";
 import { ApprovalRequired, AssistantOperations } from "./assistant-operations";
-import type { AssistantCall } from "./assistant-operations";
+import type { AssistantCall, AssistantToolName } from "./assistant-operations";
 import { digest } from "./digest";
 import { InternalOperationDispatch } from "./internal-operation-dispatch";
 
@@ -58,6 +59,8 @@ async function researcher() {
     allowed,
     caller,
     find: (query: string) => assistant.find(caller, query),
+    use: (tool: AssistantToolName, input: unknown) =>
+      assistant.use(caller, tool, input, new AbortController().signal),
     call: (request: AssistantCall, signal = new AbortController().signal) =>
       assistant.call(caller, request, signal),
     endSession: () => app.database.delete(sessions).where(eq(sessions.id, session.id)),
@@ -139,6 +142,74 @@ const withdrawn: Revocation = [
 const revocations = [...accessEnds, withdrawn];
 
 describe("reads", () => {
+  it("gives every tool as a connected app has it, with the same results and refusals", async () => {
+    const person = await researcher();
+    person.allowed.withoutAsking = false;
+    const { experiment } = await app.createExperiment({
+      name: "Shade trial",
+      userId: person.userId,
+    });
+    const { experiment: hidden } = await app.createExperiment({
+      name: "Hidden trial",
+      userId: await app.createTestUser({}),
+      visibility: "private",
+    });
+    const protocol = await app.createProtocol({ name: "Shade", createdBy: person.userId });
+    const data = app.module.get(ReadAgentExperimentDataUseCase);
+    const page = { page: 1, pageSize: 2, totalRows: 40, totalPages: 20 };
+    const rows = [{ plot: "7" }, { plot: null }];
+    vi.spyOn(data, "readRows").mockImplementation(async (_input, resolveUser) => {
+      await resolveUser();
+      return success({ ...page, columns: [], rows, totalsSource: "separateQuery", nextPage: 2 });
+    });
+    const client = await connectMcpClient(app.application, {
+      token: await suite.tokenFor(person.userId),
+    });
+    try {
+      const { tools } = await client.listTools();
+      const withoutDialect = ({ $schema: _, ...schema }: Record<string, unknown>) => schema;
+      const own = app.module.get(AssistantOperations).tools();
+      expect(own).toHaveLength(7);
+      for (const { name, description, inputSchema } of own) {
+        const listed = tools.find((tool) => tool.name === name);
+        expect(description).toBe(listed?.description);
+        expect(withoutDialect(inputSchema)).toEqual(withoutDialect(listed?.inputSchema ?? {}));
+      }
+
+      const reads: [AssistantToolName, Record<string, unknown>][] = [
+        ["search", { query: "Shade" }],
+        ["fetch", { id: protocol.id }],
+        ["fetch", { id: experiment.id, type: "experiment" }],
+        ["list_experiments", { scope: "related" }],
+        ["read_experiment_rows", { id: experiment.id, tableName: "raw_data", pageSize: 2 }],
+        ["find_operation", { query: "protocols.getProtocol" }],
+        ["call_operation", { name: "protocols.getProtocol", input: { id: protocol.id } }],
+      ];
+      for (const [name, args] of reads) {
+        const mcp = await client.callTool({ name, arguments: args });
+        expect(mcp.isError, name).not.toBe(true);
+        expect(await person.use(name, args), name).toEqual(mcp.structuredContent);
+      }
+      const refused: [AssistantToolName, Record<string, unknown>][] = [
+        ["fetch", { id: hidden.id }],
+        ["fetch", { id: randomUUID() }],
+        ["list_experiment_tables", { id: hidden.id }],
+        ["call_operation", { name: "workbooks.createWorkbook", input: draft }],
+      ];
+      for (const [name, args] of refused) {
+        const mcp = await client.callTool({ name, arguments: args });
+        const { message } = await refusal(person.use(name, args));
+        expect(mcp.isError, name).toBe(true);
+        if (name !== "call_operation") {
+          expect(mcp.content, name).toEqual([{ type: "text", text: message }]);
+        }
+        expect(message).not.toContain("Hidden trial");
+      }
+    } finally {
+      await client.close();
+    }
+  });
+
   it("answers and refuses exactly as a connected app's call does", async () => {
     const person = await researcher();
     const own = await app.createWorkbook({
@@ -639,7 +710,7 @@ describe("logging", () => {
     suite.written.length = 0;
     person.caller.mayUseAssistant = () => Promise.reject(new Error("private flag detail"));
     const failed = await refusal(person.call({ name: "protocols.listProtocols", input: {} }));
-    expect([failed.getStatus(), failed.message]).toEqual([500, "Internal Server Error"]);
+    expect([failed.getStatus(), failed.message]).toEqual([500, "Internal server error"]);
     expect(records()).toMatchObject([{ outcome: "failed", reason: "error" }]);
     expect(lines().find(({ msg }) => msg === "MCP request failed")).not.toHaveProperty("route");
     expect(suite.written.join("\n")).not.toContain("private flag detail");

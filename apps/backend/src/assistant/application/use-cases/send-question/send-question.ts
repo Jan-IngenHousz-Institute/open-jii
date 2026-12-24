@@ -92,7 +92,7 @@ export class SendQuestionUseCase {
       session: { id: sessionId, userId: id },
       mayUseAssistant: () =>
         this.analytics.isFeatureFlagEnabled(FEATURE_FLAGS.RESEARCH_ASSISTANT, { id, email }),
-      mayChange: () => Promise.resolve(false),
+      changesWithoutAsking: () => Promise.resolve(false),
     };
   }
 }

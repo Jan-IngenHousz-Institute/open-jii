@@ -1,5 +1,5 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
-import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
+import { ForbiddenException, HttpException, UnauthorizedException } from "@nestjs/common";
 
 import { agentWritesEnabled } from "@repo/auth/mcp";
 import { and, eq, isLivingUser, lockUserAccount, sessions } from "@repo/database";
@@ -19,6 +19,9 @@ export interface AssistantCaller {
   /** Whether a change may run without a yes to it. Read again for every change. */
   changesWithoutAsking(): Promise<boolean>;
 }
+
+/** The researcher may no longer use the assistant at all, so more than this one call has to end. */
+export class AssistantAccessEnded extends HttpException {}
 
 /** A researcher using the assistant in their own web session. */
 export class SessionAuthority implements OperationAuthority {
@@ -42,10 +45,9 @@ export class SessionAuthority implements OperationAuthority {
   // first because it is the slowest. The session comes last because both a sign-out and an account
   // closure delete it.
   async resolve() {
-    if (!(await this.caller.mayUseAssistant())) throw new ForbiddenException();
-    const principal = await this.identity.resolve({ authInfo: this.agent });
+    const principal = await this.openAccount();
     if (!(await this.hasLiveSession(this.db)))
-      throw new UnauthorizedException("Your session has ended. Sign in again.");
+      throw new AssistantAccessEnded("Your session has ended. Sign in again.", 401);
     return principal;
   }
 
@@ -64,6 +66,17 @@ export class SessionAuthority implements OperationAuthority {
       authorize: (tx) => this.holdForWrite(tx),
     };
     return grant;
+  }
+
+  private async openAccount() {
+    if (!(await this.caller.mayUseAssistant())) throw new AssistantAccessEnded("Forbidden", 403);
+    try {
+      return await this.identity.resolve({ authInfo: this.agent });
+    } catch (error) {
+      if (error instanceof UnauthorizedException)
+        throw new AssistantAccessEnded(error.message, 401);
+      throw error;
+    }
   }
 
   // Account closure locks the user before deleting sessions, so take the locks in that order.
