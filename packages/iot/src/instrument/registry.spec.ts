@@ -5,6 +5,7 @@ import { createMockTransport } from "../driver/testing/mock-transport.ts";
 import type { IReopenableTransportAdapter, SerialPortSettings } from "../transport/interface.ts";
 import { DECLARED_MODEL_PREFIX } from "./declared/declaration.ts";
 import type { BenchInstrumentDeclaration } from "./declared/declaration.ts";
+import { handshakeMatches } from "./interface.ts";
 import { KIPRIM_COMMANDS } from "./kiprim/commands.ts";
 import {
   BENCH_INSTRUMENTS,
@@ -14,6 +15,7 @@ import {
   declarationsForHandshake,
   identifyBenchInstrument,
   identifyDeclaredInstrument,
+  suggestedIdentityText,
 } from "./registry.ts";
 import type {
   BenchIdentification,
@@ -331,6 +333,39 @@ describe("bench instrument registry", () => {
       expect(declarationsForHandshake([LAMP, REFERENCE], "RIGOL DP832 unit 2")).toEqual([]);
     });
 
+    it("connects each of two instruments of one model to its own declaration, whichever was declared last", async () => {
+      const first = { ...LAMP, identityText: "RIGOL TECHNOLOGIES,DP832,DP8B123,00.01.14" };
+      const model = {
+        ...LAMP,
+        declarationId: "5b0f6c2e-0d5c-4f3e-9a51-3f3a2b1c0d02",
+        identityText: "RIGOL TECHNOLOGIES,DP832,",
+      };
+      const connectedAs = async (reply: string, declared: (typeof LAMP)[]) => {
+        const port = reopenablePort((payload) =>
+          payload === "\r\n*IDN?\r\n" ? `${reply}\r\n` : "\r\n",
+        );
+        const identification = identifiedDeclared(
+          await identifyDeclaredInstrument(
+            port.transport,
+            declarationsForHandshake(declared, "DP832"),
+          ),
+        );
+        return identification.declaration.declarationId;
+      };
+
+      for (const declared of [
+        [model, first],
+        [first, model],
+      ]) {
+        expect(await connectedAs("RIGOL TECHNOLOGIES,DP832,DP8B123,00.01.14", declared)).toBe(
+          first.declarationId,
+        );
+        expect(await connectedAs("RIGOL TECHNOLOGIES,DP832,DP8B777,00.01.16", declared)).toBe(
+          model.declarationId,
+        );
+      }
+    });
+
     it("reopens the port at the declaration's baud rate and line ending and identifies it", async () => {
       const port = reopenablePort((payload, settings) =>
         payload === "\r\n*IDN?\r\n" && settings.baudRate === 9600
@@ -458,6 +493,41 @@ describe("bench instrument registry", () => {
           expect(port.openings.flatMap(({ sent }) => sent)).toEqual(["\r\n*IDN?\r\n"]);
         },
       );
+    });
+  });
+
+  describe("the identity text suggested from a reply", () => {
+    it.each([
+      ["KIPRIM,DC310S,25011669,FV:V5.2.0", "KIPRIM", "KIPRIM,DC310S,"],
+      ["RIGOL TECHNOLOGIES,DP711,DP7A0000001,00.01.05", "DP711", "RIGOL TECHNOLOGIES,DP711,"],
+      ["ACME,LS-100,SN0007,1.04", "acme", "ACME,LS-100,"],
+    ])("keeps the make and model of %s", (line, handshake, suggested) => {
+      expect(suggestedIdentityText(line, handshake)).toBe(suggested);
+    });
+
+    it("matches another unit of the model, and not a model whose name starts the same", () => {
+      const suggested = suggestedIdentityText("RIGOL TECHNOLOGIES,DP832,DP8B123,00.01.14", "DP832");
+
+      expect(handshakeMatches("RIGOL TECHNOLOGIES,DP832,DP8B777,00.01.16", suggested)).toBe(true);
+      expect(handshakeMatches("RIGOL TECHNOLOGIES,DP832A,DP8C001,00.01.16", suggested)).toBe(false);
+    });
+
+    it("keeps as many fields as the role's handshake needs", () => {
+      expect(suggestedIdentityText("ACME,LS-100,SN0007,1.04", "SN0007")).toBe(
+        "ACME,LS-100,SN0007,",
+      );
+      expect(suggestedIdentityText("ACME,LS-100,SN0007,1.04", "1.04")).toBe(
+        "ACME,LS-100,SN0007,1.04",
+      );
+    });
+
+    it.each([
+      "CaliTool",
+      "Par_REF",
+      "RIGOL TECHNOLOGIES,DP832",
+      "MicroPython v1.22.2 on 2024-02-22",
+    ])("keeps the whole of %s, which names no serial", (line) => {
+      expect(suggestedIdentityText(line, line)).toBe(line);
     });
   });
 });
