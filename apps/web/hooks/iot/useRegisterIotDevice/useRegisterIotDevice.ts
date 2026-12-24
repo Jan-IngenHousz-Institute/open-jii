@@ -8,8 +8,9 @@ interface RegisterIotDeviceProps {
 }
 
 /**
- * A refusal is shown where the serial was typed, so the app-wide toast stays quiet. Lookups are
- * refetched, so a unit found by its serial reads as the device it now is.
+ * A refusal is shown where the serial was typed, so the app-wide toast stays quiet. The answer is
+ * the new unit's lookup, so it reads as its device at once; every list and lookup is read again
+ * behind it, and nobody waits for one.
  */
 export const useRegisterIotDevice = (props: RegisterIotDeviceProps = {}) => {
   const queryClient = useQueryClient();
@@ -17,14 +18,16 @@ export const useRegisterIotDevice = (props: RegisterIotDeviceProps = {}) => {
   return useMutation(
     orpc.iot.registerIotDevice.mutationOptions({
       meta: { errorToast: false },
-      onSettled: async () => {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDevices.key() }),
-          queryClient.invalidateQueries({ queryKey: orpc.iot.lookupIotDevice.key() }),
-        ]);
+      onSettled: () => {
+        void queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDevices.key() });
+        void queryClient.invalidateQueries({ queryKey: orpc.iot.lookupIotDevice.key() });
       },
-      onSuccess: (data) => {
-        props.onSuccess?.(data);
+      onSuccess: (device, { deviceType, serialNumber }) => {
+        queryClient.setQueryData(
+          orpc.iot.lookupIotDevice.queryKey({ input: { deviceType, serialNumber } }),
+          { device },
+        );
+        props.onSuccess?.(device);
       },
     }),
   );

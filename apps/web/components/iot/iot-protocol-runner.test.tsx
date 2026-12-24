@@ -768,10 +768,7 @@ describe("IotProtocolRunner", () => {
         const user = userEvent.setup();
         mockIsConnected = true;
         mockDeviceInfo = { device_id: "A4:CF:12:6B:3E:01" };
-        server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
-        server.mount(contract.iot.listIotDevices, {
-          body: [createIotDevice({ deviceType: "minipar", serialNumber: "11:22:33:44:55:66" })],
-        });
+        server.mount(contract.iot.lookupIotDevice, { body: { device: null, uncomparable: [] } });
 
         render(<IotProtocolRunner {...defaultProps} sensorFamily="minipar" />);
         await user.click(await screen.findByRole("button", REGISTER));
@@ -785,17 +782,19 @@ describe("IotProtocolRunner", () => {
       it("offers nothing while a MiniPAR is registered under a serial that is not a MAC", async () => {
         mockIsConnected = true;
         mockDeviceInfo = { device_id: "A4:CF:12:6B:3E:01" };
-        server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
-        const list = server.mount(contract.iot.listIotDevices, {
-          body: [createIotDevice({ deviceType: "minipar", serialNumber: "MP-07" })],
+        const lookup = server.mount(contract.iot.lookupIotDevice, {
+          body: {
+            device: null,
+            uncomparable: [createIotDevice({ deviceType: "minipar", serialNumber: "MP-07" })],
+          },
         });
 
         render(<IotProtocolRunner {...defaultProps} sensorFamily="minipar" />);
 
         await waitFor(() => {
-          expect(list.called).toBe(true);
+          expect(lookup.called).toBe(true);
         });
-        // Register would follow the device list within a few ticks, so it gets the time to.
+        // Register would follow the answer within a few ticks, so it gets the time to.
         await expect(screen.findByRole("button", REGISTER, { timeout: 200 })).rejects.toThrow();
         expect(
           screen.queryByRole("button", { name: "iot.protocolRunner.registerUnnamed" }),
@@ -809,9 +808,7 @@ describe("IotProtocolRunner", () => {
         const user = userEvent.setup();
         mockIsConnected = true;
         mockDeviceInfo = { device_id: "aa:bb:cc:dd" };
-        server.mount(contract.iot.listIotDevices, {
-          body: [createIotDevice({ deviceType: "multispeq", serialNumber: "11:22:33:44:55:66" })],
-        });
+        server.mount(contract.iot.lookupIotDevice, { body: { device: null, fits: [] } });
 
         render(<IotProtocolRunner {...defaultProps} />);
         await user.click(await screen.findByRole("button", REGISTER));
@@ -823,8 +820,11 @@ describe("IotProtocolRunner", () => {
       it("stays quiet when a device's address ends with them", async () => {
         mockIsConnected = true;
         mockDeviceInfo = { device_id: "cc:dd:ee:ff" };
-        const spy = server.mount(contract.iot.listIotDevices, {
-          body: [createIotDevice({ deviceType: "multispeq", serialNumber: "AA:BB:CC:DD:EE:FF" })],
+        const spy = server.mount(contract.iot.lookupIotDevice, {
+          body: {
+            device: null,
+            fits: [createIotDevice({ deviceType: "multispeq", serialNumber: "AA:BB:CC:DD:EE:FF" })],
+          },
         });
 
         render(<IotProtocolRunner {...defaultProps} />);

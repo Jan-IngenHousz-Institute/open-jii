@@ -209,6 +209,40 @@ describe("LookupIotDeviceUseCase", () => {
       expect(result.value).toEqual({ device: null, fits: [] });
     });
 
+    it("leaves out a retired MultispeQ", async () => {
+      await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "multispeq",
+        serialNumber: "A0:B1:C2:D3:E4:F5",
+        status: "retired",
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "multispeq", serialNumber: "a0:b1:c2:d3" },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ device: null, fits: [] });
+    });
+
+    it("still answers a retired MultispeQ asked by its whole address", async () => {
+      const retired = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "multispeq",
+        serialNumber: "A0:B1:C2:D3:E4:F5",
+        status: "retired",
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "multispeq", serialNumber: "A0:B1:C2:D3:E4:F5" },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value.device?.id).toBe(retired.id);
+    });
+
     it("still answers a whole address with the device alone", async () => {
       const device = await testApp.createIotDevice({
         createdBy: userId,

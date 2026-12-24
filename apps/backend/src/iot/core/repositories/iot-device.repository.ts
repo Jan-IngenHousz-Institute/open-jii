@@ -315,7 +315,8 @@ export class IotDeviceRepository {
   /**
    * The MultispeQs the caller can see whose registered address holds the four bytes a unit
    * reports over USB at one end, oldest first. Held through `multispeqAddressHolds`, so the rule
-   * lives in one place.
+   * lives in one place. A retired device is out of service, so the unit someone just connected is
+   * not it.
    */
   async findVisibleMultispeqsHoldingAddressPart(
     userId: string,
@@ -325,15 +326,21 @@ export class IotDeviceRepository {
       const multispeqs = await this.database
         .select(deviceColumns)
         .from(iotDevices)
-        .where(and(eq(iotDevices.deviceType, "multispeq"), this.visibleCondition(userId)))
+        .where(
+          and(
+            eq(iotDevices.deviceType, "multispeq"),
+            ne(iotDevices.status, "retired"),
+            this.visibleCondition(userId),
+          ),
+        )
         .orderBy(asc(iotDevices.createdAt));
       return multispeqs.filter((device) => multispeqAddressHolds(device.serialNumber, addressPart));
     });
   }
 
   /**
-   * The family's devices the user can see under a serial its units cannot be held against. A
-   * retired device is out of service, so the unit someone just connected is not it.
+   * The family's devices the user can see under a serial its units cannot be held against, without
+   * the retired ones.
    */
   async findVisibleUncomparableOfFamily(
     userId: string,
