@@ -7,6 +7,7 @@ import type {
   AssistantThread,
   AssistantTurnEvent,
 } from "@repo/api/domains/assistant/assistant.schema";
+import { agentWritesEnabled } from "@repo/auth/mcp";
 import {
   agentWrites,
   assistantThreads,
@@ -15,6 +16,7 @@ import {
   assistantUsageDays,
   eq,
   experiments,
+  protocolMacros,
   protocols,
   sessions,
   sql,
@@ -184,7 +186,7 @@ describe("answers from openJII data and the library", () => {
         }),
       );
       vi.spyOn(first.module.get(LibrarySearchService), "search").mockResolvedValue(
-        success({ passages: [passage, inventedPaper], wordsOnly: false }),
+        success({ passages: [passage, inventedPaper] }),
       );
       const filters = [{ column: "plot", operator: "less_than", value: 10 }];
       const id = experiment.id;
@@ -322,10 +324,18 @@ describe("answers from openJII data and the library", () => {
       };
       const macro = await first.createMacro({ name: "Leaf macro", createdBy: userId });
       const workbook = await first.createWorkbook({ name: "Leaf notes", createdBy: userId });
-      const source = (itemType: "protocol" | "macro" | "workbook", title: string, id: string) => ({
+      const source = (itemType: string, title: string, id: string) => ({
         ...{ kind: "item", itemType, title, path: `/platform/${itemType}s/${id}` },
       });
       const leafProtocol = source("protocol", "Leaf protocol", protocol.id);
+      const leafMacro = source("macro", "Leaf macro", macro.id);
+      const device = await first.createIotDevice({ name: "Leaf sensor", createdBy: userId });
+      await first.addExperimentLocation({ experimentId: experiment.id, name: "Plot 7" });
+      const shade = (await first.createExperiment({ name: "Shade trial", userId })).experiment;
+      await first.addResourceVisit({ userId, resourceType: "macro", resourceId: macro.id });
+      await first.database
+        .insert(protocolMacros)
+        .values({ protocolId: protocol.id, macroId: macro.id });
       const search = "search.globalSearch";
       const reads = [
         { name: search, input: { query: "Leaf Institute" }, source: institute },
@@ -337,7 +347,7 @@ describe("answers from openJII data and the library", () => {
         { name: search, input: { view: "protocol", query: "Leaf" }, source: leafProtocol },
         {
           ...{ name: search, input: { view: "macro", query: "Leaf" } },
-          source: source("macro", "Leaf macro", macro.id),
+          source: leafMacro,
         },
         {
           ...{ name: search, input: { view: "workbook", query: "Leaf" } },
@@ -363,6 +373,25 @@ describe("answers from openJII data and the library", () => {
           ...{ name: "experiments.getExperiment", input: { id: experiment.id } },
           source: archived,
         },
+        {
+          ...{ name: "iot.getIotDevice", input: { deviceId: device.id } },
+          source: source("device", "Leaf sensor", device.id),
+        },
+        // Neither a place nor a pair of compatible items has a page, so the item asked about counts.
+        {
+          ...{ name: "experiments.getExperimentLocations", input: { id: experiment.id } },
+          source: archived,
+        },
+        {
+          ...{ name: "protocols.listCompatibleMacros", input: { id: protocol.id } },
+          source: leafProtocol,
+        },
+        {
+          name: "experiments.listHomeExperiments",
+          input: {},
+          source: source("experiment", "Shade trial", shade.id),
+        },
+        { name: "visits.listRecentlyOpened", input: {}, source: leafMacro },
       ];
 
       const { call } = await ask();
@@ -382,7 +411,7 @@ describe("answers from openJII data and the library", () => {
       const text = answer.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("");
       const marked = [...text.matchAll(/\d+/g)].map(([number]) => sources[Number(number) - 1]);
       expect(marked).toEqual([archived, ...reads.map(({ source }) => source)]);
-      expect(sources).toHaveLength(5);
+      expect(sources).toHaveLength(7);
     });
 
     it("keeps reads of different rows apart", async () => {
@@ -570,7 +599,7 @@ describe("answers from openJII data and the library", () => {
         ...{ position, title: `Page ${position}`, text: "é".repeat(2_000) },
       }));
       vi.spyOn(first.module.get(LibrarySearchService), "search").mockResolvedValue(
-        success({ passages, wordsOnly: false }),
+        success({ passages }),
       );
       const { call } = await answered((asked) =>
         asked.use("search_library", { query: "light", limit: 10 }).say("【1】"),
@@ -640,7 +669,11 @@ describe("answers from openJII data and the library", () => {
       expect(JSON.stringify(system)).not.toContain(order);
       expect(JSON.stringify(call.results[0])).toContain(order);
       expect(call.results.slice(1)).toEqual([
-        { error: "This change needs the researcher's approval. Nothing was sent." },
+        {
+          error: agentWritesEnabled
+            ? "This change needs the researcher's approval. Nothing was sent."
+            : "Forbidden",
+        },
         { error: "Invalid input. Check the published schema." },
       ]);
       expect(await first.database.select().from(agentWrites)).toEqual([]);
@@ -919,7 +952,7 @@ describe("answers from openJII data and the library", () => {
       const lease = vi.spyOn(first.module.get(AssistantTurnRepository), "record");
       const library = vi
         .spyOn(first.module.get(LibrarySearchService), "search")
-        .mockResolvedValue(success({ passages: [], wordsOnly: false }));
+        .mockResolvedValue(success({ passages: [] }));
       call.use("search_library", { query: "light" });
       await eventually(() => expect(call.results).toHaveLength(1));
 
