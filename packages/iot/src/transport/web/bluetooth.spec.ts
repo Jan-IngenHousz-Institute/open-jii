@@ -98,8 +98,13 @@ function createMockGATT(
 
 type BluetoothDevice = Parameters<typeof WebBluetoothAdapter.connect>[0];
 
-function asMockBluetooth(): { requestDevice: ReturnType<typeof vi.fn> } {
-  return navigator.bluetooth as unknown as { requestDevice: ReturnType<typeof vi.fn> };
+interface MockBluetooth {
+  requestDevice: ReturnType<typeof vi.fn>;
+  getAvailability: ReturnType<typeof vi.fn>;
+}
+
+function asMockBluetooth(): MockBluetooth {
+  return navigator.bluetooth as unknown as MockBluetooth;
 }
 
 // --- Tests ---
@@ -113,6 +118,7 @@ describe("WebBluetoothAdapter", () => {
       value: {
         bluetooth: {
           requestDevice: vi.fn(),
+          getAvailability: vi.fn().mockResolvedValue(true),
         },
       },
       writable: true,
@@ -463,6 +469,29 @@ describe("WebBluetoothAdapter", () => {
         ChooserClosedError,
       );
       await expect(WebBluetoothAdapter.requestAndConnect(DEFAULT_CONFIG)).rejects.toBe(noService);
+    });
+
+    it("gives the browser's reason when there was no adapter to list devices with", async () => {
+      const noAdapter = new DOMException("Bluetooth adapter not available.", "NotFoundError");
+      asMockBluetooth().requestDevice.mockRejectedValue(noAdapter);
+      asMockBluetooth().getAvailability.mockResolvedValue(false);
+
+      await expect(WebBluetoothAdapter.requestDevice(DEFAULT_CONFIG)).rejects.toBe(noAdapter);
+    });
+
+    it("takes the list as closed in a browser that cannot say whether it has Bluetooth", async () => {
+      const requestDevice = vi
+        .fn()
+        .mockRejectedValue(new DOMException("User cancelled the chooser.", "NotFoundError"));
+      Object.defineProperty(globalThis, "navigator", {
+        value: { bluetooth: { requestDevice } },
+        writable: true,
+        configurable: true,
+      });
+
+      await expect(WebBluetoothAdapter.requestDevice(DEFAULT_CONFIG)).rejects.toBeInstanceOf(
+        ChooserClosedError,
+      );
     });
 
     it("should connect when device is selected", async () => {

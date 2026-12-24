@@ -2,7 +2,7 @@ import { PortFlashingError, RunningFlashes } from "@/hooks/iot/useBenchFlash/run
 import { act, renderHook, waitFor } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ChooserClosedError, WebSerialAdapter } from "@repo/iot/transport/web";
+import { ChooserClosedError, WebBluetoothAdapter, WebSerialAdapter } from "@repo/iot/transport/web";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import {
@@ -221,6 +221,21 @@ describe("useIotCommunication", () => {
 
       expect(result.current.error).toBeNull();
       expect(result.current.isConnected).toBe(false);
+      expect(result.current.isConnecting).toBe(false);
+    });
+
+    it("gives the browser's reason when the computer has no Bluetooth", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {
+        // no-op
+      });
+      vi.mocked(WebBluetoothAdapter.requestAndConnect).mockRejectedValueOnce(
+        new Error("Bluetooth adapter not available."),
+      );
+      const { result } = renderHook(() => useIotCommunication("generic", "bluetooth"));
+
+      await act(() => result.current.connect());
+
+      expect(result.current.error).toBe("Bluetooth adapter not available.");
       expect(result.current.isConnecting).toBe(false);
     });
 

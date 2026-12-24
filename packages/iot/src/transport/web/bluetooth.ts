@@ -18,6 +18,7 @@ declare global {
 
 interface Bluetooth {
   requestDevice(options: RequestDeviceOptions): Promise<BluetoothDevice>;
+  getAvailability?(): Promise<boolean>;
 }
 
 interface RequestDeviceOptions {
@@ -238,8 +239,14 @@ export class WebBluetoothAdapter implements ITransportAdapter {
         filters: [{ services: [config.serviceUUID] }],
         optionalServices: [config.serviceUUID],
       })
-      .catch((error: unknown) => {
-        throw ChooserClosedError.from(error);
+      .catch(async (error: unknown) => {
+        const rejection = ChooserClosedError.from(error);
+        // Without an adapter, or with Bluetooth blocked, the list never opened, yet the browser
+        // rejects with the same name.
+        const isUnavailable =
+          rejection instanceof ChooserClosedError &&
+          (await navigator.bluetooth?.getAvailability?.()) === false;
+        throw isUnavailable ? error : rejection;
       });
 
     if (!device) {
