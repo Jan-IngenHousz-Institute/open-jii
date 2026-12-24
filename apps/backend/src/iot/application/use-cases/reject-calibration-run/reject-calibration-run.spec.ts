@@ -148,6 +148,69 @@ describe("RejectCalibrationRunUseCase", () => {
     expect(result.error.message).toContain("Only a computed or failed run can be rejected");
   });
 
+  describe("a run that was already reviewed", () => {
+    it("answers the same reviewer with the run they rejected, as it stands", async () => {
+      const runId = await seedComputedRun();
+      const first = await useCase.execute(runId, userId);
+      assertSuccess(first);
+
+      const second = await useCase.execute(runId, userId);
+
+      assertSuccess(second);
+      expect(second.value).toEqual(first.value);
+    });
+
+    it("answers both of one reviewer's rejections that arrive at once", async () => {
+      const runId = await seedComputedRun();
+
+      const [first, second] = await Promise.all([
+        useCase.execute(runId, userId),
+        useCase.execute(runId, userId),
+      ]);
+
+      assertSuccess(first);
+      assertSuccess(second);
+      expect(second.value.reviewedAt).toEqual(first.value.reviewedAt);
+    });
+
+    it("refuses another reviewer", async () => {
+      const runId = await seedComputedRun();
+      const otherReviewer = await testApp.createTestUser({ name: "Second Reviewer" });
+      await testApp.addResourceGrant({
+        resourceType: "device",
+        resourceId: deviceId,
+        granteeType: "user",
+        granteeId: otherReviewer,
+        role: "admin",
+      });
+      assertSuccess(await useCase.execute(runId, userId));
+
+      const result = await useCase.execute(runId, otherReviewer);
+
+      assertFailure(result);
+      expect(result.error.message).toContain("Only a computed or failed run can be rejected");
+    });
+
+    it("refuses to reject a run the same reviewer approved, whose calibration stays in force", async () => {
+      const runId = await seedComputedRun();
+      const approved = await runRepository.approve(
+        runId,
+        deviceId,
+        { par: { coefficients: { spec: 1.19 } } },
+        userId,
+      );
+      assertSuccess(approved);
+
+      const result = await useCase.execute(runId, userId);
+
+      assertFailure(result);
+      expect(result.error.message).toContain("Only a computed or failed run can be rejected");
+      const active = await runRepository.findActiveByDevice(deviceId);
+      assertSuccess(active);
+      expect(active.value?.id).toBe(approved.value.id);
+    });
+  });
+
   it("reports a missing run as not found", async () => {
     const result = await useCase.execute(crypto.randomUUID(), userId);
 
@@ -241,6 +304,22 @@ describe("RejectCalibrationRunUseCase", () => {
         );
       },
     );
+
+    it("tells the requester once when the reviewer rejects the run twice", async () => {
+      const runId = await seedRunBy(audience.requester);
+
+      assertSuccess(await useCase.execute(runId, audience.manager));
+      const heardOnce = await calibrationNotifications(testApp, audience);
+      assertSuccess(await useCase.execute(runId, audience.manager));
+
+      expect(await calibrationNotifications(testApp, audience)).toEqual(heardOnce);
+      expect(await calibrationDeliveries(testApp, audience)).toEqual(
+        heardBy(audience, ["requester"], () => ({
+          type: "calibration_run_rejected",
+          status: "pending",
+        })),
+      );
+    });
 
     it("tells nobody when the reviewer rejects a run they requested", async () => {
       assertSuccess(await useCase.execute(await seedRunBy(audience.manager), audience.manager));
