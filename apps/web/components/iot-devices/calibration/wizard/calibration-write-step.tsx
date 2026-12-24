@@ -30,8 +30,10 @@ interface CalibrationWriteStepProps {
   applied: DeviceCalibration;
   canWrite: boolean;
   results: CalibrationWriteResults | null;
-  /** Nothing is rolled back, so the unit may hold part of the last write until one is verified. */
+  /** The unit may hold a block in part until a write of it has been verified. */
   mayHoldPart: boolean;
+  /** Another write may get further, whether or not the last one left anything on the unit. */
+  canWriteAgain: boolean;
   error: string | null;
   /** The write reached the device; recording it did not. The two are separate failures. */
   reportError: ApiErrorText | null;
@@ -60,6 +62,7 @@ export function CalibrationWriteStep({
   canWrite,
   results,
   mayHoldPart,
+  canWriteAgain,
   error,
   reportError,
   replacedSince = null,
@@ -82,7 +85,7 @@ export function CalibrationWriteStep({
     (name) => applied.blockSupersededAt[name] !== null,
   );
   // A unit that can be written again is still named, so the operator sees where the next one goes.
-  const isWriteInView = results === null || mayHoldPart;
+  const isWriteInView = results === null || canWriteAgain;
   const hasVerification = verification !== null && Object.keys(verification).length > 0;
   const missingSerial = isSerialUnanswered
     ? t("iot.calibration.write.serialUnanswered")

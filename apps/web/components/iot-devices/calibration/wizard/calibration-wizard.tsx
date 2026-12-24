@@ -79,8 +79,11 @@ import {
   deviceNameIssue,
   FLASH_FAMILY_SPECS,
   isSensorFamily,
+  isWorthWritingAgain,
+  mayBeOnDevice,
   mayHoldPartOfWrite,
   readsSerialOnIdentify,
+  standingWrites,
   writeCalibrationBlocks,
   writeReach,
   writesDeviceName,
@@ -208,17 +211,24 @@ function readingsOf(result: PhaseResult): CalibrationRunPayload {
   return "partial" in result ? result.partial : {};
 }
 
-/** The blocks a write sent anything for, which the unit may hold whether or not they were verified. */
-function sentBlocks(results: CalibrationWriteResults): string[] {
-  return Object.keys(results).filter((name) => results[name].exchanges.length > 0);
+/** The blocks the unit may hold in part or in full, whether or not they were verified. */
+function blocksOnUnit(standing: CalibrationWriteResults): string[] {
+  return Object.keys(standing).filter((name) => mayBeOnDevice(standing[name]));
 }
 
-function sentAndReplaced(
-  results: CalibrationWriteResults,
+function replacedOnUnit(
+  standing: CalibrationWriteResults,
   calibration: DeviceCalibration,
 ): string[] {
   const inForce = blocksInForce(calibration);
-  return sentBlocks(results).filter((name) => !(name in inForce));
+  return blocksOnUnit(standing).filter((name) => !(name in inForce));
+}
+
+function withoutBlocks(
+  standing: CalibrationWriteResults,
+  names: string[],
+): CalibrationWriteResults {
+  return Object.fromEntries(Object.entries(standing).filter(([name]) => !names.includes(name)));
 }
 
 function isSupersededRefusal(refusal: ApiErrorText): boolean {
@@ -268,6 +278,7 @@ export function CalibrationWizard({
     applied,
     isConfirmOpen,
     isWriting,
+    standing,
     replacedBlocks,
     writeResults,
     writeId,
@@ -541,8 +552,11 @@ export function CalibrationWizard({
   // A test run tried a draft; its fit is shown, but only a released calibration's run is approved.
   const isTestRun = run?.definitionVersionId === null;
   const isWritten = writeResults !== null;
-  const isWriteConfirmed = Object.values(writeResults ?? {}).every((result) => result.verified);
-  const mayHoldPart = writeResults !== null && mayHoldPartOfWrite(writeReach(writeResults));
+  // A block a later approval replaced is told apart, and no write puts it back in force.
+  const standingInForce = withoutBlocks(standing ?? {}, replacedBlocks);
+  const isWriteConfirmed = Object.values(standingInForce).every((result) => result.verified);
+  const mayHoldPart = mayHoldPartOfWrite(writeReach(standingInForce));
+  const canWriteAgain = isWorthWritingAgain(standingInForce);
   // A later approval replaced the calibration, so the same report is refused however often it is sent.
   const isReportRefusedForGood = reportError !== null && isSupersededRefusal(reportError);
   const writableBlocks = applied === null ? {} : blocksInForce(applied);
@@ -946,14 +960,14 @@ export function CalibrationWizard({
     });
   }
 
-  function writtenOutcome(results: CalibrationWriteResults, replaced: string[]): StepOutcome {
+  function writtenOutcome(left: CalibrationWriteResults, replaced: string[]): StepOutcome {
     if (replaced.length > 0) {
       return {
         status: "failed",
         reason: { source: "bench", headline: replacedInWords(replaced) },
       };
     }
-    const isConfirmed = Object.values(results).every((result) => result.verified);
+    const isConfirmed = Object.values(left).every((result) => result.verified);
     return isConfirmed
       ? { status: "done" }
       : {
@@ -972,7 +986,8 @@ export function CalibrationWizard({
   ): Promise<boolean> {
     if (!applied) return false;
 
-    updateUnitRun({ reportError: null });
+    const left = standingWrites(standing, results);
+    updateUnitRun({ reportError: null, standing: left });
     try {
       // Matched or not: the backend holds the serial against the device and refuses another unit's.
       const answer = await reportWrite.mutateAsync({
@@ -984,14 +999,14 @@ export function CalibrationWizard({
         reportedSerial: serial,
       });
       updateUnitRun({ isReported: true });
-      const replaced = sentAndReplaced(results, answer);
+      const replaced = replacedOnUnit(left, answer);
       noteReplaced(replaced);
-      noteWritten(writtenOutcome(results, replaced));
+      noteWritten(writtenOutcome(left, replaced));
       return true;
     } catch (error) {
       const refusal = describeApiError(error, t, locale);
       updateUnitRun({ reportError: refusal });
-      if (isSupersededRefusal(refusal)) noteReplaced(sentBlocks(results));
+      if (isSupersededRefusal(refusal)) noteReplaced(blocksOnUnit(left));
       noteWritten({ status: "failed", reason: { source: "platform", error: refusal } });
       return false;
     }
@@ -1017,7 +1032,7 @@ export function CalibrationWizard({
       if (hasLeft) return;
 
       updateUnitRun({ applied: current });
-      noteReplaced(sentAndReplaced(writeResults ?? {}, current));
+      noteReplaced(replacedOnUnit(standing ?? {}, current));
       if (current.supersededAt !== null) {
         setStep("done");
         return;
@@ -2022,6 +2037,7 @@ export function CalibrationWizard({
           canWrite={canWrite}
           results={writeResults}
           mayHoldPart={mayHoldPart}
+          canWriteAgain={canWriteAgain}
           error={writeError}
           reportError={reportError}
           replacedSince={replacedBlocks.length > 0 ? replacedInWords(replacedBlocks) : null}
@@ -2096,7 +2112,7 @@ export function CalibrationWizard({
     );
   }
 
-  /** The unit may hold part of the calibration, so the same coefficients can be sent again. */
+  /** Sends the same coefficients again, to the same unit once it answers. */
   function renderWriteAgain() {
     if (connection === undefined) return renderReconnect();
     if (writeRefusal !== null) return renderSwapUnit();
@@ -2187,7 +2203,7 @@ export function CalibrationWizard({
     const isRecording = isWriting || reportWrite.isPending;
     return (
       <CalibrationWizardActions
-        secondary={mayHoldPart && !isRecording && renderWriteAgain()}
+        secondary={canWriteAgain && !isRecording && renderWriteAgain()}
         primary={
           <Button type="button" onClick={() => setStep("done")} disabled={isRecording}>
             {t("iot.calibration.done.close")}
@@ -2270,7 +2286,7 @@ export function CalibrationWizard({
         <CalibrationDoneSummary
           payload={payload}
           applied={applied}
-          results={writeResults}
+          results={standing}
           isReported={isReported}
         />
       </div>

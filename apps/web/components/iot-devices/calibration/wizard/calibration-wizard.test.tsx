@@ -4566,6 +4566,69 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(writeIdOf.parse(reportSpy.body).writeId).not.toBe(cutId);
     });
 
+    /** Fails the commands that start with any of these, as a unit that stops answering them. */
+    function refuseCommands(console: { transport: ITransportAdapter }) {
+      const refused: string[] = [];
+      const { send } = console.transport;
+      console.transport.send = (payload) =>
+        refused.some((command) => payload.startsWith(command))
+          ? Promise.reject(new Error("The device stopped answering"))
+          : send(payload);
+      return refused;
+    }
+
+    async function pressWriteAgain() {
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.write.again" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.write.confirm.action" }),
+      );
+    }
+
+    it("offers another write, with no warning, when the first got no further than reading the unit", async () => {
+      const console = attachMiniPar([420, 150, 8.33]);
+      const { reportSpy } = mountWrite();
+      renderWizard();
+      await approveCapture();
+      const refused = refuseCommands(console);
+      refused.push("get_cal_par");
+      await writeToDevice();
+
+      expect(
+        await screen.findByRole("button", { name: "iot.calibration.write.again" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.partial")).toBeNull();
+
+      refused.length = 0;
+      await pressWriteAgain();
+      expect(await screen.findByText("iot.calibration.write.verified")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(reportSpy.callCount).toBe(2);
+      });
+    });
+
+    it("still warns of what the first write left when the second got no further than reading the unit", async () => {
+      const console = attachMiniPar([420, 150, 8.33]);
+      const { reportSpy } = mountWrite();
+      renderWizard();
+      await approveCapture();
+      const refused = refuseCommands(console);
+      refused.push("cal_par_intercept");
+      await writeToDevice();
+      expect(await screen.findByText("iot.calibration.write.partial")).toBeInTheDocument();
+
+      refused.push("get_cal_par");
+      await pressWriteAgain();
+      await waitFor(() => {
+        expect(reportSpy.callCount).toBe(2);
+      });
+      const again = await screen.findByRole("button", { name: "iot.calibration.write.again" });
+
+      expect(again).toBeEnabled();
+      expect(screen.getByText("iot.calibration.write.partial")).toBeInTheDocument();
+    });
+
     // Sent again, the block without a writer would still not go, and the verified one would twice.
     it("offers no second write when all that is left unverified is a block it cannot write", async () => {
       attachMiniPar([420, 150, 8.33], SERIAL);
