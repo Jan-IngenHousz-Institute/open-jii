@@ -12,7 +12,9 @@
         "$TURBO_ROOT$/packages/database/docker-compose.yml",
         "$TURBO_ROOT$/packages/database/clickhouse/**",
         "$TURBO_ROOT$/packages/database/test-store/**",
-        "$TURBO_ROOT$/infrastructure/modules/serving-store/**"
+        "$TURBO_ROOT$/infrastructure/modules/serving-store/**",
+        "$TURBO_ROOT$/infrastructure/env/dev/locals.tf",
+        "$TURBO_ROOT$/infrastructure/env/prod/locals.tf"
       ]
     },
     "test:coverage": {
@@ -25,7 +27,9 @@
         "$TURBO_ROOT$/packages/database/docker-compose.yml",
         "$TURBO_ROOT$/packages/database/clickhouse/**",
         "$TURBO_ROOT$/packages/database/test-store/**",
-        "$TURBO_ROOT$/infrastructure/modules/serving-store/**"
+        "$TURBO_ROOT$/infrastructure/modules/serving-store/**",
+        "$TURBO_ROOT$/infrastructure/env/dev/locals.tf",
+        "$TURBO_ROOT$/infrastructure/env/prod/locals.tf"
       ]
     }
   }

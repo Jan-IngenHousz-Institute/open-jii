@@ -24,7 +24,8 @@ the two together. CI runs that test only when `apps/data` changes, so after edit
 
 ```sql
 SELECT u.billing_origin_product AS product,
-       coalesce(u.usage_metadata.dlt_pipeline_id, u.usage_metadata.warehouse_id) AS billed_under,
+       coalesce(u.usage_metadata.dlt_pipeline_id, u.usage_metadata.warehouse_id,
+                u.usage_metadata.ai_gateway.endpoint_name) AS billed_under,
        round(sum(u.usage_quantity * p.pricing.effective_list.default), 2) AS usd
 FROM system.billing.usage u
 JOIN system.billing.list_prices p
@@ -37,7 +38,8 @@ GROUP BY ALL
 ORDER BY usd DESC
 ```
 
-`billed_under` is a pipeline id for `DLT` rows and a warehouse id for `SQL` rows.
+`billed_under` is a pipeline id for `DLT` rows, a warehouse id for `SQL` rows and the model's name for
+models called through the gateway, which Ask openJII does.
 `databricks pipelines list-pipelines -p <profile>` and `databricks warehouses list -p <profile>`
 name them: Centrum, the macro pipeline and the metrics pipeline among the pipelines, the backend's
 and the Investigations warehouse among the warehouses. Rows with no id are job runs (`JOBS`) and

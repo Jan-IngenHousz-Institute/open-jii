@@ -29,13 +29,21 @@ locals {
   node_service_principal_application_id        = nonsensitive(data.terraform_remote_state.foundation.outputs.node_service_principal_application_id)
   github_cicd_service_principal_application_id = nonsensitive(data.terraform_remote_state.foundation.outputs.github_cicd_service_principal_application_id)
 
-  databricks_cost_components = {
+  # The models Ask openJII calls, by the component their spend counts as. An operator can choose
+  # another chat model in the assistant-answers flag; until it is listed here, its spend counts as
+  # other.
+  assistant_models = {
+    assistant        = "system.ai.gpt-6-1-terra"
+    assistant_search = "system.ai.qwen3-embedding-0-6b"
+  }
+
+  databricks_cost_components = merge({
     centrum        = { dlt_pipeline_id = module.centrum_pipeline.pipeline_id }
     macro          = { dlt_pipeline_id = module.macro_execution_pipeline.pipeline_id }
     metrics        = { dlt_pipeline_id = module.metrics_pipeline.pipeline_id }
     warehouse      = { warehouse_id = var.backend_databricks_warehouse_id }
     investigations = { warehouse_id = module.investigations_warehouse.warehouse_id }
-  }
+  }, { for component, model in local.assistant_models : component => { "ai_gateway.endpoint_name" = model } })
 
   # The gold version each feed sink starts at when its checkpoint is new. Gold keeps old versions'
   # files for seven days, so read these on the day the feed first ships, and again before any

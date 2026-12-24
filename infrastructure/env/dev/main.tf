@@ -1394,6 +1394,24 @@ resource "databricks_grant" "node_system_billing" {
   privileges = ["USE_SCHEMA", "SELECT"]
 }
 
+# Databricks lets every account user call every model in system.ai by default. These keep Ask
+# openJII answering if that default is ever removed.
+resource "databricks_grant" "node_system_ai" {
+  provider   = databricks.workspace
+  schema     = "system.ai"
+  principal  = local.node_service_principal_application_id
+  privileges = ["USE_SCHEMA"]
+}
+
+resource "databricks_grant" "node_assistant_models" {
+  for_each = toset(values(local.assistant_models))
+
+  provider      = databricks.workspace
+  model_service = each.value
+  principal     = local.node_service_principal_application_id
+  privileges    = ["EXECUTE"]
+}
+
 # Backups are kept apart from the metastore bucket that holds the data they copy.
 module "lakehouse_backup_s3" {
   source      = "../../modules/s3"
@@ -3225,6 +3243,10 @@ module "backend_ecs" {
       value = "open-jii-${var.environment}-db-cluster"
     },
     {
+      name  = "DOCS_LIBRARY_URL"
+      value = "https://${module.route53.docs_domain}/library.json"
+    },
+    {
       name  = "AWS_LOCATION_PLACE_INDEX_NAME"
       value = module.location_service.place_index_name
     },
@@ -3381,6 +3403,37 @@ resource "aws_cloudwatch_log_metric_filter" "mcp_calls_failed" {
 
   metric_transformation {
     name          = "McpCallsFailed"
+    namespace     = "OpenJII/Backend"
+    value         = "1"
+    default_value = "0"
+    unit          = "Count"
+  }
+}
+
+# The backend writes one "Answer ended" line for every answer of Ask openJII. Catalog entry 154's
+# rule divides the failed ones by all of them over 15 minutes. An answer the researcher stopped, or
+# that ended because they signed out or lost access, is in neither count.
+resource "aws_cloudwatch_log_metric_filter" "assistant_answers" {
+  name           = "assistant-answers-${var.environment}"
+  log_group_name = module.backend_ecs.cloudwatch_log_group_name
+  pattern        = "{ ($.msg = \"Answer ended\") && (($.state = \"succeeded\") || (($.state = \"failed\") && ($.failureReason != \"session_ended\"))) }"
+
+  metric_transformation {
+    name          = "AssistantAnswers"
+    namespace     = "OpenJII/Backend"
+    value         = "1"
+    default_value = "0"
+    unit          = "Count"
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "assistant_answers_failed" {
+  name           = "assistant-answers-failed-${var.environment}"
+  log_group_name = module.backend_ecs.cloudwatch_log_group_name
+  pattern        = "{ ($.msg = \"Answer ended\") && ($.state = \"failed\") && ($.failureReason != \"session_ended\") }"
+
+  metric_transformation {
+    name          = "AssistantAnswersFailed"
     namespace     = "OpenJII/Backend"
     value         = "1"
     default_value = "0"

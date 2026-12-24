@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -31,7 +32,8 @@ _USAGE = f"""
     SELECT workspace_id, 'SKU' AS sku_name, 'AWS' AS cloud, 'DBU' AS usage_unit,
            CAST(usage_date AS TIMESTAMP) + INTERVAL 1 HOUR AS usage_end_time,
            usage_date, usage_quantity,
-           named_struct('dlt_pipeline_id', pipeline, 'warehouse_id', warehouse, 'job_id', job) AS usage_metadata,
+           named_struct('dlt_pipeline_id', pipeline, 'warehouse_id', warehouse, 'job_id', job,
+                        'ai_gateway', named_struct('endpoint_name', CAST(NULL AS STRING))) AS usage_metadata,
            product AS billing_origin_product
     FROM VALUES
       ('w1', DATE'2026-10-26', 10.0D, '{CENTRUM}', NULL, NULL, 'DLT'),
@@ -80,15 +82,21 @@ def billing(spark: SparkSession) -> Iterator[tuple[str, str]]:
 
 _RUNBOOK = Path(__file__).parents[4] / "docs/runbooks/procedures/monthly-cost.md"
 
-# Centrum on the days either side of October, so a month's query that strays past its edges counts them.
+# Centrum on the days either side of October, so a month's query that strays past its edges counts them,
+# and a model called through the gateway within it.
 _MONTH_EDGES = f"""
     SELECT 'w1' AS workspace_id, 'SKU' AS sku_name, 'AWS' AS cloud, 'DBU' AS usage_unit,
            CAST(usage_date AS TIMESTAMP) + INTERVAL 1 HOUR AS usage_end_time,
-           usage_date, 1000.0D AS usage_quantity,
-           named_struct('dlt_pipeline_id', '{CENTRUM}', 'warehouse_id', CAST(NULL AS STRING),
-                        'job_id', CAST(NULL AS STRING)) AS usage_metadata,
-           'DLT' AS billing_origin_product
-    FROM VALUES (DATE'2026-09-30'), (DATE'2026-11-01') AS t(usage_date)
+           usage_date, usage_quantity,
+           named_struct('dlt_pipeline_id', pipeline, 'warehouse_id', CAST(NULL AS STRING),
+                        'job_id', CAST(NULL AS STRING),
+                        'ai_gateway', named_struct('endpoint_name', service)) AS usage_metadata,
+           product AS billing_origin_product
+    FROM VALUES
+      (DATE'2026-09-30', 1000.0D, '{CENTRUM}', NULL, 'DLT'),
+      (DATE'2026-11-01', 1000.0D, '{CENTRUM}', NULL, 'DLT'),
+      (DATE'2026-10-05', 14.0D, NULL, 'system.ai.gpt-6-1-terra', 'MODEL_SERVING')
+    AS t(usage_date, usage_quantity, pipeline, service, product)
 """
 
 
@@ -128,6 +136,7 @@ def test_the_runbooks_monthly_query_prices_a_month_as_the_heartbeat_does(
     assert {(row["product"], row["billed_under"], row["usd"]) for row in runbook} == {
         ("DLT", CENTRUM, 57.0),
         ("SQL", WAREHOUSE, 1.0),
+        ("MODEL_SERVING", "system.ai.gpt-6-1-terra", 7.0),
     }
     assert (heartbeat["centrum"], heartbeat["warehouse"]) == (57.0, 1.0)
 
@@ -206,6 +215,51 @@ def test_keeps_job_spend_when_no_named_component_billed_in_the_window(
         ("jobs", date(2026, 9, 15), 3.0),
         ("other", date(2026, 9, 28), 4.0),
     }
+
+
+# The two models Ask openJII calls, as Unity Gateway bills them: the service's full name in the nested
+# field, and nothing in the endpoint name Model Serving uses.
+_GATEWAY_USAGE = """
+    SELECT 'w1' AS workspace_id, 'SKU' AS sku_name, 'AWS' AS cloud, 'DBU' AS usage_unit,
+           TIMESTAMP'2026-10-26 01:00:00' AS usage_end_time, DATE'2026-10-26' AS usage_date, usage_quantity,
+           named_struct('endpoint_name', CAST(NULL AS STRING),
+                        'ai_gateway', named_struct('endpoint_name', service)) AS usage_metadata,
+           'MODEL_SERVING' AS billing_origin_product
+    FROM VALUES
+      (110.0D, 'system.ai.gpt-6-1-terra'),
+      (24.0D, 'system.ai.qwen3-embedding-0-6b'),
+      (6.0D, 'system.ai.another-model'),
+      (2.0D, NULL)
+    AS t(usage_quantity, service)
+"""
+
+
+@pytest.mark.spark
+@pytest.mark.parametrize("env", ["dev", "prod"])
+def test_prices_the_assistants_models_apart_from_other_model_usage(
+    spark: SparkSession, billing: tuple[str, str], env: str
+):
+    _, prices = billing
+    env_locals = (Path(__file__).parents[4] / f"infrastructure/env/{env}/locals.tf").read_text()
+    models = re.search(r"assistant_models = \{(.*?)\}", env_locals, re.DOTALL)
+    field = re.search(r'local\.assistant_models : component => \{ "?([\w.]+)"? = model \}', env_locals)
+    assert models is not None and field is not None
+    named = {
+        component: {field[1]: model} for component, model in re.findall(r'(\w+)\s*= "([^"]+)"', models[1])
+    }
+    spark.sql(_GATEWAY_USAGE).createOrReplaceTempView("gateway_usage")
+
+    try:
+        daily = spark.sql(daily_cost_sql(named, "w1", cost_windows(RUN), "gateway_usage", prices)).collect()
+        windows = spark.sql(
+            cost_windows_sql(named, "w1", cost_windows(RUN), "gateway_usage", prices)
+        ).collect()
+    finally:
+        spark.catalog.dropTempView("gateway_usage")
+
+    expected = {"assistant": 55.0, "assistant_search": 12.0, "other": 4.0}
+    assert {row["component"]: float(row["usd"]) for row in daily} == expected
+    assert {row["component"]: row["day_usd"] for row in windows} == expected
 
 
 def test_sets_each_limit_at_twice_the_usual_day():

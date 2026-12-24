@@ -167,6 +167,9 @@ passes:
   - date: 2026-12-11
     range: [153, 153]
     note: the share of external agents' tool calls and address reads that fail on our side, since a researcher whose agent gets an error may never tell us
+  - date: 2026-12-24
+    range: [154, 154]
+    note: the share of Ask openJII's answers that fail, whether the model, the time limit or a restart ended them
 
 metrics:
   # Ingest path
@@ -2951,3 +2954,31 @@ metrics:
       rule adds up an hour and needs ten calls and reads, so the board's five-minute share can turn
       red on one failure out of a few while the rule stays quiet. Calls and reads by agent, tool or
       address and outcome are in the Platform dashboard's collapsed External agents row.
+
+  - num: 154
+    id: assistant-answers-failing
+    name: Ask openJII answers that failed
+    family: observability
+    area: api
+    source: aws
+    phase: P3
+    active: true
+    slots: [alert]
+    severity: warning
+    signal:
+      search: SEARCH('{OpenJII/Backend} MetricName="AssistantAnswersFailed"', 'Sum') / SUM(SEARCH('{OpenJII/Backend} MetricName="AssistantAnswers"', 'Sum'))
+      stat: Average
+      unit: ratio
+    baseline:
+      method: threshold
+      max: 0.2
+      min_calls: 10
+      window_seconds: 900
+    runbook: docs/runbooks/assistant-answers-failing.md
+    notes: >-
+      The share of Ask openJII's answers that failed. The backend writes one "Answer ended" line per
+      answer with its state and the reason it failed, and two metric filters on its log group count
+      all of them and the failed ones. An answer the researcher stopped, or that ended because they
+      signed out or lost access, is in neither. The rule adds up 15 minutes and needs ten answers,
+      so the board's five-minute share can turn red on one failure out of a few while the rule stays
+      quiet. The reasons are in the Platform dashboard's collapsed Ask openJII row.

@@ -68,6 +68,10 @@ Automated alerts notify your team when issues are detected:
 - **Database High CPU**: Fires when RDS CPU usage exceeds 80% for 5 minutes
 - **Database High Connections**: Fires when connection count exceeds 80 for 5 minutes
 
+#### Ask openJII Alerts
+
+- **Ask openJII Answers Failing**: Fires when more than a fifth of the answers in 15 minutes failed, out of at least ten
+
 #### Notification Email Alerts
 
 - **Notification Emails Waiting**: Fires when the oldest email in the outbox has waited over 15 minutes, for 5 minutes, or when the backend has stopped reporting the outbox for about 20 minutes
