@@ -345,6 +345,18 @@ describe("reason code sentences", () => {
   });
 });
 
+describe("sentences for a write that must be done again", () => {
+  it.each(["FLASH_WRITE_FAILED", "FLASH_VERIFY_MISMATCH"] as const)(
+    "tells a German reader to write to the unit in %s, not to describe it",
+    (code) => {
+      const sentence = deCommon.errors.reason[code];
+
+      expect(sentence).toContain("Schreiben Sie erneut auf das Gerät, bevor Sie es verwenden.");
+      expect(sentence).not.toContain("Beschreiben Sie");
+    },
+  );
+});
+
 describe("sentences for a value the fit could not compute", () => {
   const bundles = { "en-US": enCommon, "nl-NL": nlCommon, "de-DE": deCommon };
 
