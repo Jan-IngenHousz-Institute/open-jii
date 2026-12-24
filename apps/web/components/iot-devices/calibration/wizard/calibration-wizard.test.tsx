@@ -350,6 +350,11 @@ const PAR_AND_SPEC = {
   par: { coefficients: { slope: 0.96, intercept: -1.08 } },
   spec: { coefficients: { channel_coefficients: [0.0078, 0.0081] } },
 };
+/** The bench has no command that writes a MiniPAR's led block. */
+const PAR_AND_LED = {
+  par: { coefficients: { slope: 0.96, intercept: -1.08 } },
+  led: { coefficients: { actinic: 1.2 } },
+};
 
 /** The boot dump in the firmware's shape, carrying what the unit holds by then. */
 function ambitBootDump(stored: { spec: number; act: number; name: string }): string {
@@ -5014,6 +5019,55 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
     });
 
+    it("says at the end that the unit holds nothing of the calibration when the write sent nothing", async () => {
+      const console = attachMiniPar([420, 150, 8.33]);
+      mountWrite();
+      renderWizard();
+      await approveCapture();
+      refuseCommands(console).push("get_cal_par");
+      await writeToDevice();
+      await screen.findByRole("button", { name: "iot.calibration.write.again" });
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.done.close" }));
+
+      expect(await screen.findByText("iot.calibration.done.notWrittenHint")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.done.unconfirmedHint")).toBeNull();
+    });
+
+    it("says at the end that the unit holds nothing of a block that was never sent", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      mountWrite(PAR_AND_LED);
+      renderWizard();
+      await approveCapture();
+      await writeToDevice();
+      await screen.findByText("iot.calibration.write.verified");
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.done.close" }),
+      );
+
+      expect(await screen.findByText("iot.calibration.done.partlySentHint")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.done.unconfirmedHint")).toBeNull();
+    });
+
+    it("does not say that the unit holds nothing of a calibration whose replaced block is on it", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      const { applied } = mountWrite(PAR_AND_LED);
+      server.mount(contract.iot.reportDeviceCalibrationWrite, {
+        body: { ...applied, blockSupersededAt: { par: REPLACED_AT, led: null } },
+      });
+      renderWizard();
+      await approveCapture();
+      await writeToDevice();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.done.close" }),
+      );
+
+      expect(
+        await screen.findByText("iot.calibration.write.replacedSince:1:par"),
+      ).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.done.unconfirmedHint")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.done.notWrittenHint")).toBeNull();
+    });
+
     it("says that it writes from the click on, for a second write as for the first", async () => {
       const console = attachMiniPar([420, 150, 8.33]);
       const { applied } = mountWrite();
@@ -5077,10 +5131,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     // Sent again, the block without a writer would still not go, and the verified one would twice.
     it("offers no second write when all that is left unverified is a block it cannot write", async () => {
       attachMiniPar([420, 150, 8.33], SERIAL);
-      const { reportSpy } = mountWrite({
-        par: { coefficients: { slope: 0.96, intercept: -1.08 } },
-        led: { coefficients: { actinic: 1.2 } },
-      });
+      const { reportSpy } = mountWrite(PAR_AND_LED);
       renderWizard();
       await approveCapture();
       await writeToDevice();
@@ -5485,7 +5536,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           ).toBeInTheDocument();
           expect(screen.queryByText("slope: division by zero")).toBeNull();
           expect(
-            screen.getByRole("button", { name: "iot.calibration.sitting.review:1" }),
+            screen.getByRole("button", { name: "iot.calibration.sitting.review" }),
           ).toBeInTheDocument();
         });
 
@@ -5501,7 +5552,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           await pressNext();
           await answerThreePoints();
           await userEvent.click(
-            await screen.findByRole("button", { name: "iot.calibration.sitting.review:1" }),
+            await screen.findByRole("button", { name: "iot.calibration.sitting.review" }),
           );
 
           await screen.findByRole("button", { name: "iot.calibration.review.approve" });
@@ -5723,7 +5774,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           expect(lookup.calls.at(-1)?.query).toMatchObject({ serialNumber: "a4cf126b3e01" });
         });
         await userEvent.click(
-          screen.getByRole("button", { name: "iot.calibration.sitting.review:1" }),
+          screen.getByRole("button", { name: "iot.calibration.sitting.review" }),
         );
 
         expect(await screen.findByText("0.91")).toBeInTheDocument();
@@ -5741,7 +5792,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
         await captureThreePoints();
         await userEvent.click(
-          await screen.findByRole("button", { name: "iot.calibration.sitting.review:1" }),
+          await screen.findByRole("button", { name: "iot.calibration.sitting.review" }),
         );
         await userEvent.click(
           await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
@@ -5762,7 +5813,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
         await captureThreePoints();
         await userEvent.click(
-          await screen.findByRole("button", { name: "iot.calibration.sitting.review:1" }),
+          await screen.findByRole("button", { name: "iot.calibration.sitting.review" }),
         );
         await userEvent.click(
           await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
@@ -5891,7 +5942,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         await answerThreePoints();
 
         expect(
-          await screen.findByRole("button", { name: "iot.calibration.sitting.review:1" }),
+          await screen.findByRole("button", { name: "iot.calibration.sitting.review" }),
         ).toBeInTheDocument();
       });
 
@@ -6069,7 +6120,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       await captureThreePoints();
       await userEvent.click(
-        await screen.findByRole("button", { name: "iot.calibration.sitting.review:1" }),
+        await screen.findByRole("button", { name: "iot.calibration.sitting.review" }),
       );
 
       expect(
@@ -6087,7 +6138,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       await captureThreePoints();
       await userEvent.click(
-        await screen.findByRole("button", { name: "iot.calibration.sitting.review:1" }),
+        await screen.findByRole("button", { name: "iot.calibration.sitting.review" }),
       );
       await userEvent.click(
         await screen.findByRole("button", { name: "iot.calibration.review.reject" }),
@@ -6111,7 +6162,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       await captureThreePoints();
       await userEvent.click(
-        await screen.findByRole("button", { name: "iot.calibration.sitting.review:1" }),
+        await screen.findByRole("button", { name: "iot.calibration.sitting.review" }),
       );
       await userEvent.click(
         await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
@@ -6701,7 +6752,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         await pressNext();
         await answerThreePoints();
         await userEvent.click(
-          await screen.findByRole("button", { name: "iot.calibration.sitting.review:1" }),
+          await screen.findByRole("button", { name: "iot.calibration.sitting.review" }),
         );
         await userEvent.click(
           await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
@@ -7435,7 +7486,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
             expect(members.called).toBe(true);
           });
           await userEvent.click(
-            await screen.findByRole("button", { name: "iot.calibration.sitting.review:1" }),
+            await screen.findByRole("button", { name: "iot.calibration.sitting.review" }),
           );
 
           const notJoined = await screen.findByRole("list", {

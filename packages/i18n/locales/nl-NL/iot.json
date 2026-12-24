@@ -1538,10 +1538,10 @@
         "close": "Sluiten",
         "rejectedHint": "De run is afgewezen. De diagnose blijft bewaard; er is niets toegepast.",
         "writtenHint": "De kalibratie geldt en is op het apparaat geverifieerd.",
-        "notWrittenHint": "De kalibratie geldt in het record. Er is niets naar het apparaat geschreven.",
+        "notWrittenHint": "Er staat niets van deze kalibratie op het exemplaar, dus ze geldt alleen in het record. Er staat nog op wat er eerder op stond, dus een waarschuwing die je kreeg over een eerdere schrijfactie geldt nog steeds.",
         "unconfirmedHint": "De kalibratie geldt in het record. Sommige blokken zijn niet op het apparaat geverifieerd; controleer de schrijfresultaten.",
         "recordOnlyHint": "De kalibratie geldt in het record. Het platform kan deze coëfficiënten niet naar het apparaat schrijven.",
-        "supersededHint": "De run is goedgekeurd, maar een latere goedkeuring op dit apparaat heeft de coëfficiënten al vervangen. Er is niets naar het apparaat geschreven.",
+        "supersededHint": "De run is goedgekeurd, maar een latere goedkeuring op dit apparaat heeft de coëfficiënten al vervangen. Er staat niets van op het exemplaar.",
         "notRecordedHint": "De coëfficiënten staan op het apparaat, maar het platform kon het schrijven niet vastleggen. Open deze sessie vanuit de lijst en leg het vast.",
         "measured": "Gemeten",
         "measuredValue": "{{readings}} in {{series}}",
@@ -1557,7 +1557,8 @@
         "onDeviceValue_other": "{{confirmed}} van {{count}} blokken geverifieerd",
         "onDeviceUnrecorded": "{{confirmed}} geverifieerd, nog niet vastgelegd",
         "keptOnDevice": "Deze run wordt bewaard in het dossier van het apparaat.",
-        "openDevice": "Open het tabblad Kalibratie"
+        "openDevice": "Open het tabblad Kalibratie",
+        "partlySentHint": "Sommige blokken zijn naar het exemplaar geschreven en geverifieerd. Van de andere staat niets op het exemplaar, dus die gelden alleen in het record."
       },
       "library": {
         "title": "Kalibraties",
@@ -1864,13 +1865,11 @@
       },
       "sitting": {
         "recorded": "{{unit}} is vastgelegd.",
-        "recordedHint": "Er is nog niets besloten. Werk eerst de exemplaren af en beoordeel daarna samen wat je hebt gemeten.",
+        "recordedHint": "Er is nog niets besloten. Neem het volgende exemplaar of beoordeel dit. De run van elk ander exemplaar wacht op goedkeuring op het tabblad Kalibratie van zijn apparaat.",
         "fitFailed": "{{unit}} is vastgelegd, maar de fit is mislukt.",
         "fitFailedHint": "Voer de run opnieuw uit zolang deze unit nog op de werkbank staat, of neem de volgende.",
         "rigStaysBound": "De lamp en de referenties blijven verbonden. Alleen de poort van het exemplaar wordt vrijgegeven.",
         "nextUnit": "Volgend exemplaar",
-        "review_one": "1 meting beoordelen",
-        "review_other": "{{count}} metingen beoordelen",
         "thisSitting": "Deze sessie",
         "recordedOf": "{{recorded}} van {{total}} vastgelegd",
         "alreadyDone": "{{unit}} is in deze sessie al aan de beurt geweest.",
@@ -1959,7 +1958,8 @@
           "titleUnnamed": "Niet in de groep van de tray",
           "hint": "Deze exemplaren konden niet aan de groep worden toegevoegd. Voeg ze toe vanaf de pagina van de groep zodra de reden is opgelost.",
           "listLabel": "Exemplaren die niet in de groep zitten"
-        }
+        },
+        "review": "Run van het laatste exemplaar beoordelen"
       },
       "invalid": {
         "number": "Moet een getal zijn.",

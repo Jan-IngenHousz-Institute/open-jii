@@ -55,6 +55,7 @@ const WRITE_STATE_KEYS = [
   "write.partial",
   "done.writtenHint",
   "done.unconfirmedHint",
+  "done.partlySentHint",
   "done.onDeviceValue_one",
   "done.onDeviceValue_other",
   "done.onDeviceUnrecorded",

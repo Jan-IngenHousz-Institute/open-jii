@@ -571,7 +571,8 @@ export function CalibrationWizard({
   const replacedSince = replacedBlocks.length > 0 ? replacedInWords(replacedBlocks) : null;
   const standingInForce = withoutBlocks(standing ?? {}, supersededBlocks);
   const isWriteConfirmed = Object.values(standingInForce).every((result) => result.verified);
-  const mayHoldPart = mayHoldPartOfWrite(writeReach(standingInForce));
+  const reach = writeReach(standingInForce);
+  const mayHoldPart = mayHoldPartOfWrite(reach);
   const canWriteAgain = isWorthWritingAgain(standingInForce);
   const writableBlocks = applied === null ? {} : blocksInForce(applied);
   // What a write left stays in view, whether or not anything in force could be written now.
@@ -2251,7 +2252,11 @@ export function CalibrationWizard({
     if (isSuperseded && replacedSince === null) return "superseded";
     if (!isWritten) return canWrite ? "notWritten" : "recordOnly";
     if (!isReported) return "unrecorded";
-    if (!isWriteConfirmed) return "unconfirmed";
+    if (!isWriteConfirmed) {
+      // A replaced block on the unit is part of this calibration, so nothing below may deny it.
+      const holdsNoOther = reach === "notWritten" || reach === "partlySent";
+      return holdsNoOther && replacedSince === null ? reach : "unconfirmed";
+    }
     return replacedSince === null ? "confirmed" : "replaced";
   }
 
@@ -2284,6 +2289,7 @@ export function CalibrationWizard({
       superseded: t("iot.calibration.done.supersededHint"),
       recordOnly: t("iot.calibration.done.recordOnlyHint"),
       notWritten: t("iot.calibration.done.notWrittenHint"),
+      partlySent: t("iot.calibration.done.partlySentHint"),
       unrecorded: isReportRefusedForGood
         ? t("iot.calibration.write.reportFailed")
         : t("iot.calibration.done.notRecordedHint"),
@@ -2296,6 +2302,7 @@ export function CalibrationWizard({
       superseded: CircleDashed,
       recordOnly: CircleDashed,
       notWritten: CircleDashed,
+      partlySent: CircleDashed,
       unrecorded: TriangleAlert,
       confirmed: CheckCircle2,
       unconfirmed: TriangleAlert,
@@ -2440,7 +2447,7 @@ export function CalibrationWizard({
         onClick={() => setStep("review")}
         disabled={isMovingOn}
       >
-        {t("iot.calibration.sitting.review", { count: recordedCount })}
+        {t("iot.calibration.sitting.review")}
       </Button>
     );
   }

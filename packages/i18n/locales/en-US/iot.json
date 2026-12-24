@@ -1538,10 +1538,10 @@
         "close": "Close",
         "rejectedHint": "The run was rejected. Its diagnostics stay on record; nothing was applied.",
         "writtenHint": "The calibration is in force and verified on the device.",
-        "notWrittenHint": "The calibration is in force on record. Nothing was written to the device.",
+        "notWrittenHint": "The unit holds nothing of this calibration, so it is in force on record only. It still holds what it held before, so a warning about an earlier write to it still stands.",
         "unconfirmedHint": "The calibration is in force on record. Some blocks were not verified on the device; check the write results.",
         "recordOnlyHint": "The calibration is in force on record. The platform cannot write these coefficients to the device.",
-        "supersededHint": "The run is approved, but a later approval on this device has already replaced its coefficients. Nothing was written to the device.",
+        "supersededHint": "The run is approved, but a later approval on this device has already replaced its coefficients. The unit holds nothing of them.",
         "notRecordedHint": "The coefficients are on the device, but the platform could not record the write. Open this session from the list and record it.",
         "measured": "Measured",
         "measuredValue": "{{readings}} across {{series}}",
@@ -1557,7 +1557,8 @@
         "onDeviceValue_other": "{{confirmed}} of {{count}} blocks verified",
         "onDeviceUnrecorded": "{{confirmed}} verified, not yet recorded",
         "keptOnDevice": "This run is kept on the device's record.",
-        "openDevice": "Open its Calibration tab"
+        "openDevice": "Open its Calibration tab",
+        "partlySentHint": "Some blocks are written and verified on the unit. It holds nothing of the others, so they are in force on record only."
       },
       "library": {
         "title": "Calibrations",
@@ -1864,13 +1865,11 @@
       },
       "sitting": {
         "recorded": "{{unit}} is recorded.",
-        "recordedHint": "Nothing is decided yet. Work through the units first and review what you measured together.",
+        "recordedHint": "Nothing is decided yet. Take the next unit, or review this one. Every other unit's run waits for approval on its device's Calibration tab.",
         "fitFailed": "{{unit}} is on record, but its fit failed.",
         "fitFailedHint": "Run this unit again while it is still on the bench, or take the next one.",
         "rigStaysBound": "The lamp and the references stay connected. Only the unit's own port is released.",
         "nextUnit": "Next unit",
-        "review_one": "Review 1 run",
-        "review_other": "Review {{count}} runs",
         "thisSitting": "This sitting",
         "recordedOf": "{{recorded}} of {{total}} recorded",
         "alreadyDone": "{{unit}} has already had its turn in this sitting.",
@@ -1959,7 +1958,8 @@
           "titleUnnamed": "Not in the tray's group",
           "hint": "These units could not join the group. Add them from the group's page once the reason is dealt with.",
           "listLabel": "Units not in the group"
-        }
+        },
+        "review": "Review the last unit's run"
       },
       "invalid": {
         "number": "Must be a number.",

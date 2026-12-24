@@ -1538,10 +1538,10 @@
         "close": "Schließen",
         "rejectedHint": "Der Lauf wurde abgelehnt. Seine Diagnose bleibt gespeichert; nichts wurde übernommen.",
         "writtenHint": "Die Kalibrierung ist gültig und auf dem Gerät verifiziert.",
-        "notWrittenHint": "Die Kalibrierung ist im Datensatz gültig. Auf das Gerät wurde nichts geschrieben.",
+        "notWrittenHint": "Auf dem Exemplar ist nichts von dieser Kalibrierung, sie ist daher nur im Datensatz gültig. Es enthält noch, was es vorher enthielt, daher gilt eine Warnung zu einem früheren Schreibvorgang weiterhin.",
         "unconfirmedHint": "Die Kalibrierung ist im Datensatz gültig. Einige Blöcke wurden auf dem Gerät nicht verifiziert; prüfen Sie die Schreibergebnisse.",
         "recordOnlyHint": "Die Kalibrierung ist im Datensatz gültig. Die Plattform kann diese Koeffizienten nicht auf das Gerät schreiben.",
-        "supersededHint": "Der Lauf ist freigegeben, aber eine spätere Freigabe auf diesem Gerät hat seine Koeffizienten bereits ersetzt. Auf das Gerät wurde nichts geschrieben.",
+        "supersededHint": "Der Lauf ist freigegeben, aber eine spätere Freigabe auf diesem Gerät hat seine Koeffizienten bereits ersetzt. Auf dem Exemplar ist nichts davon.",
         "notRecordedHint": "Die Koeffizienten sind auf dem Gerät, aber die Plattform konnte den Schreibvorgang nicht aufzeichnen. Öffnen Sie diese Sitzung aus der Liste und zeichnen Sie ihn auf.",
         "measured": "Gemessen",
         "measuredValue": "{{readings}} in {{series}}",
@@ -1557,7 +1557,8 @@
         "onDeviceValue_other": "{{confirmed}} von {{count}} Blöcken verifiziert",
         "onDeviceUnrecorded": "{{confirmed}} verifiziert, noch nicht aufgezeichnet",
         "keptOnDevice": "Dieser Lauf wird im Datensatz des Geräts aufbewahrt.",
-        "openDevice": "Dessen Tab „Kalibrierung“ öffnen"
+        "openDevice": "Dessen Tab „Kalibrierung“ öffnen",
+        "partlySentHint": "Einige Blöcke sind auf das Exemplar geschrieben und verifiziert. Von den anderen ist nichts auf dem Exemplar, sie sind daher nur im Datensatz gültig."
       },
       "library": {
         "title": "Kalibrierungen",
@@ -1864,13 +1865,11 @@
       },
       "sitting": {
         "recorded": "{{unit}} ist erfasst.",
-        "recordedHint": "Noch ist nichts entschieden. Arbeiten Sie erst die Exemplare ab und prüfen Sie das Gemessene danach gemeinsam.",
+        "recordedHint": "Noch ist nichts entschieden. Nehmen Sie das nächste Exemplar oder prüfen Sie dieses. Der Lauf jedes anderen Exemplars wartet im Tab Kalibrierung seines Geräts auf die Freigabe.",
         "fitFailed": "{{unit}} ist erfasst, aber der Fit ist fehlgeschlagen.",
         "fitFailedHint": "Führen Sie den Lauf erneut aus, solange diese Einheit noch an der Werkbank ist, oder nehmen Sie die nächste.",
         "rigStaysBound": "Lampe und Referenzen bleiben verbunden. Nur der Port des Exemplars wird freigegeben.",
         "nextUnit": "Nächstes Exemplar",
-        "review_one": "1 Lauf prüfen",
-        "review_other": "{{count}} Läufe prüfen",
         "thisSitting": "Diese Sitzung",
         "recordedOf": "{{recorded}} von {{total}} erfasst",
         "alreadyDone": "{{unit}} war in dieser Sitzung bereits an der Reihe.",
@@ -1959,7 +1958,8 @@
           "titleUnnamed": "Nicht in der Gruppe des Trays",
           "hint": "Diese Exemplare konnten der Gruppe nicht beitreten. Fügen Sie sie über die Seite der Gruppe hinzu, sobald der Grund behoben ist.",
           "listLabel": "Exemplare, die nicht in der Gruppe sind"
-        }
+        },
+        "review": "Lauf des letzten Exemplars prüfen"
       },
       "invalid": {
         "number": "Muss eine Zahl sein.",
