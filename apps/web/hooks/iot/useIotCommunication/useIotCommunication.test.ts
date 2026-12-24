@@ -101,6 +101,8 @@ const PORT: SerialPort = {
   close: () => Promise.resolve(),
   getInfo: () => ({}),
   setSignals: () => Promise.resolve(),
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
 };
 
 describe("useIotCommunication", () => {

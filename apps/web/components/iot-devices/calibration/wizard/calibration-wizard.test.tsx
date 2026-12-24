@@ -124,7 +124,7 @@ vi.mock("@/hooks/iot/useGroupBenchFlash/bench-member-flasher", () => ({
 }));
 
 const boots = vi.hoisted(() => {
-  const state: { identity?: BenchIdentity; ports: unknown[] } = { ports: [] };
+  const state: { identity?: BenchIdentity; ports: unknown[]; held?: Promise<void> } = { ports: [] };
   return state;
 });
 
@@ -140,9 +140,10 @@ vi.mock("@/hooks/iot/useBenchIdentification/bench-identification", () => ({
     constructor(bootloader: { port: unknown }) {
       boots.ports.push(bootloader.port);
     }
-    run() {
+    async run() {
       if (boots.identity === undefined) throw new Error("no bootloader script");
-      return Promise.resolve(boots.identity);
+      await boots.held;
+      return boots.identity;
     }
   },
 }));
@@ -6862,6 +6863,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         afterEach(() => {
           boots.identity = undefined;
           boots.ports = [];
+          boots.held = undefined;
         });
 
         /** What a unit with no firmware leaves: a connection no family's probe recognised. */
@@ -7028,6 +7030,47 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           await waitFor(() => {
             expect(lookup.calls.at(-1)?.query).toMatchObject({ serialNumber: "11:22:33:44:55:66" });
           });
+          Reflect.deleteProperty(navigator, "serial");
+        });
+
+        it("drops a read that ends after another unit was connected", async () => {
+          Object.defineProperty(navigator, "serial", {
+            value: { getPorts: () => Promise.resolve([]) },
+            configurable: true,
+          });
+          const connections = plugSilentUnit();
+          vi.mocked(connections.disconnectAll).mockImplementation(() => {
+            mountConnections({
+              connect: vi.fn(() => {
+                plugSilentUnit("conn-2");
+                return Promise.resolve();
+              }),
+            });
+            return Promise.resolve();
+          });
+          server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+          const held = Promise.withResolvers<void>();
+          boots.held = held.promise;
+          boots.identity = { outcome: "identified", mac: "FF:EE:DD:CC:BB:AA" };
+          renderSitting();
+          await openConnect();
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.sitting.boot.read" }),
+          );
+          await screen.findByText("iot.calibration.sitting.boot.reading");
+
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.connect.action" }),
+          );
+          await act(async () => {
+            held.resolve();
+            await held.promise;
+          });
+
+          expect(
+            await screen.findByRole("button", { name: "iot.calibration.sitting.boot.read" }),
+          ).toBeInTheDocument();
+          expect(screen.queryByText(/iot\.calibration\.sitting\.boot\.identified/)).toBeNull();
           Reflect.deleteProperty(navigator, "serial");
         });
 

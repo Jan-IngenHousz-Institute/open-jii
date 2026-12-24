@@ -1,56 +1,45 @@
+import type { BootRead } from "@/components/iot-devices/calibration/wizard/calibration-sitting-boot-read";
 import { SerialUnitRestart } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
-import type { ResetPort } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
+import type { UnitAnswer } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import { HANDED_READ_SECONDS, SERIAL_ACCESS } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { BenchIdentification } from "@/hooks/iot/useBenchIdentification/bench-identification";
-import type { BenchIdentity } from "@/hooks/iot/useBenchIdentification/bench-identification";
-import type { GroupFlashMember } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 
 import { FLASH_FAMILY_SPECS } from "@repo/iot";
 import { EsptoolBootloader } from "@repo/iot/flash/web/esptool-bootloader";
 import type { SerialPort } from "@repo/iot/transport/web";
 
-/** Reads the unit of a sitting that answered nothing: its chip, then what it runs and keeps. */
+/** Reads the unit of a sitting that answered nothing: its chip, then what an Ambyte runs and keeps. */
 export class SittingUnitRead {
-  private reset: ResetPort | undefined;
+  constructor(
+    private readonly family: BenchFlashFamily,
+    private readonly port: SerialPort,
+  ) {}
 
-  /**
-   * The unit's chip, from its ROM bootloader. The read resets the unit, which can come back on
-   * another port, so the ports granted before it are noted.
-   */
-  async identify(family: BenchFlashFamily, port: SerialPort): Promise<BenchIdentity> {
-    this.reset = { port, grantedBefore: await SERIAL_ACCESS[family].grantedPorts() };
-
+  /** The read resets the unit, which can come back on another port than it left. */
+  async run(): Promise<BootRead> {
+    const { family, port } = this;
+    const grantedBefore = await SERIAL_ACCESS[family].grantedPorts();
     const spec = FLASH_FAMILY_SPECS[family];
-    return new BenchIdentification(new EsptoolBootloader(port, spec), spec).run();
+    const identity = await new BenchIdentification(new EsptoolBootloader(port, spec), spec).run();
+    if (identity.outcome === "refused") {
+      return { status: "refused", port, refusal: identity.refusal };
+    }
+
+    const answer = family === "ambyte" ? await this.askAmbyte(grantedBefore) : undefined;
+    return {
+      status: "read",
+      mac: identity.mac,
+      port: answer?.port ?? port,
+      reported: answer?.reply.version,
+      storage: answer?.reply.storage ?? { kind: "unknown" },
+    };
   }
 
-  /**
-   * An Ambyte's release is checked against what the unit keeps, and no connection of a sitting
-   * asks one, so it is asked here, on its closed port. Any other member goes on as it is.
-   */
-  async asked(member: GroupFlashMember): Promise<GroupFlashMember> {
-    const isUnasked = member.family === "ambyte" && member.storage.kind === "unknown";
-    if (!isUnasked || member.source.kind !== "serial") {
-      return member;
-    }
-
-    const { port } = member.source;
+  /** No connection of a sitting recognises an Ambyte, and its release is checked against its storage. */
+  private askAmbyte(grantedBefore: readonly SerialPort[]): Promise<UnitAnswer | undefined> {
     const access = SERIAL_ACCESS.ambyte;
-    const grantedBefore =
-      this.reset?.port === port ? this.reset.grantedBefore : await access.grantedPorts();
-    const restart = new SerialUnitRestart(port, grantedBefore, () => undefined, access);
-    const answer = await restart.awaitUnit(access.now() + HANDED_READ_SECONDS * 1000);
-    if (answer === undefined) {
-      return member;
-    }
-
-    const { version, storage = member.storage } = answer.reply;
-    return {
-      ...member,
-      source: { kind: "serial", port: answer.port },
-      reported: version,
-      storage,
-    };
+    const restart = new SerialUnitRestart(this.port, grantedBefore, () => undefined, access);
+    return restart.awaitUnit(access.now() + HANDED_READ_SECONDS * 1000);
   }
 }

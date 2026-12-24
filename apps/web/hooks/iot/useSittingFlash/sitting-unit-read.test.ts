@@ -17,6 +17,7 @@ import type { BootloaderUnit, FlashPlan, FlashProgress } from "@repo/iot";
 import { AppImageSigner, buildAppImage } from "@repo/iot/flash/testing/signed-app-image";
 import type { SerialPort } from "@repo/iot/transport/web";
 
+import { SittingUnitRead } from "./sitting-unit-read";
 import { useSittingFlash } from "./useSittingFlash";
 
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
@@ -36,10 +37,11 @@ const bench = vi.hoisted(() => {
     /** The port the unit is on; its reset moves it to `returnsOn`. */
     port?: unknown;
     returnsOn?: unknown;
+    chip: string;
     partitionTable: Uint8Array;
     writes: number;
     clock: number;
-  } = { partitionTable: new Uint8Array(), writes: 0, clock: 0 };
+  } = { chip: "ESP32-S3", partitionTable: new Uint8Array(), writes: 0, clock: 0 };
   return state;
 });
 
@@ -49,7 +51,7 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", async () => {
 
   return {
     EsptoolBootloader: class extends FakeAmbitBootloader {
-      unit: BootloaderUnit = { chip: "ESP32-S3", mac: MAC };
+      unit: BootloaderUnit = { chip: bench.chip, mac: MAC };
 
       constructor(port: unknown) {
         super(bench.partitionTable);
@@ -110,16 +112,20 @@ function plug(port: SerialPort, granted: SerialPort[], says: () => UnitReply) {
     .mockImplementation((asked) => Promise.resolve(asked === bench.port ? says() : undefined));
 }
 
-function memberOn(port: SerialPort): GroupFlashMember {
+/** Reads the unit as the tray does, and gives it to the flash as its device. */
+async function readMember(port: SerialPort): Promise<GroupFlashMember> {
+  const read = await new SittingUnitRead("ambyte", port).run();
+  if (read.status !== "read") throw new Error(`The unit is ${read.status}`);
+
   return {
     deviceId: DEVICE_ID,
-    serialNumber: MAC,
+    serialNumber: read.mac,
     family: "ambyte",
     unitId: "bootloader",
-    source: { kind: "serial", port },
+    source: { kind: "serial", port: read.port },
     release: { kind: "picked", release: V140, isDefault: true },
-    reported: undefined,
-    storage: { kind: "unknown" },
+    reported: read.reported,
+    storage: read.storage,
   };
 }
 
@@ -158,6 +164,7 @@ afterAll(() => {
 describe("an Ambyte of a sitting that answered nothing", () => {
   beforeEach(async () => {
     bench.returnsOn = undefined;
+    bench.chip = "ESP32-S3";
     bench.partitionTable = new Uint8Array();
     bench.writes = 0;
     bench.clock = 0;
@@ -202,10 +209,10 @@ describe("an Ambyte of a sitting that answered nothing", () => {
     const { hands, reopen } = handOver();
     const sitting = await openSitting();
 
-    const identity = await act(() => sitting.current.readInBootloader("ambyte", port));
-    const ended = await act(() => sitting.current.flash(memberOn(port), hands));
+    const member = await readMember(port);
+    const ended = await act(() => sitting.current.flash(member, hands));
 
-    expect(identity).toEqual({ outcome: "identified", mac: MAC });
+    expect(member.serialNumber).toBe(MAC);
     expect(ended).toEqual({ kind: "succeeded", version: "1.4.0" });
     expect(bench.writes).toBe(1);
     expect(finish.body).toEqual({ outcome: "succeeded" });
@@ -218,8 +225,8 @@ describe("an Ambyte of a sitting that answered nothing", () => {
     plug(port, [port], () => ({ printed: "", storage: { kind: "unknown" }, isSilent: true }));
     const sitting = await openSitting();
 
-    await act(() => sitting.current.readInBootloader("ambyte", port));
-    const ended = await act(() => sitting.current.flash(memberOn(port), handOver().hands));
+    const member = await readMember(port);
+    const ended = await act(() => sitting.current.flash(member, handOver().hands));
 
     expect(ended).toMatchObject({ kind: "failed", reason: { code: "UNIT_STORAGE_UNKNOWN" } });
     expect(finish.body).toMatchObject({ failure: { code: "UNIT_STORAGE_UNKNOWN" } });
@@ -233,14 +240,32 @@ describe("an Ambyte of a sitting that answered nothing", () => {
     plug(port, [port], () => ({ printed: ERASED, storage: { kind: "blank" } }));
     const sitting = await openSitting();
 
-    await act(() => sitting.current.readInBootloader("ambyte", port));
-    const ended = await act(() => sitting.current.flash(memberOn(port), handOver().hands));
+    const member = await readMember(port);
+    const ended = await act(() => sitting.current.flash(member, handOver().hands));
 
     expect(ended).toMatchObject({ kind: "failed", step: "check_storage" });
     expect(bench.writes).toBe(0);
   });
 
-  it("is left alone when it names the picked release once it is asked", async () => {
+  it("is not asked what it runs when it is of another family", async () => {
+    const port = fakePort();
+    bench.port = port;
+    bench.chip = "ESP32-C3";
+    const read = vi.spyOn(SERIAL_ACCESS.minipar, "read");
+
+    const unit = await new SittingUnitRead("minipar", port).run();
+
+    expect(unit).toEqual({
+      status: "read",
+      mac: MAC,
+      port,
+      reported: undefined,
+      storage: { kind: "unknown" },
+    });
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("is left alone when it names the picked release once it is back from its reset", async () => {
     const port = fakePort();
     plug(port, [port], () => ({
       version: "1.4.0",
@@ -249,7 +274,8 @@ describe("an Ambyte of a sitting that answered nothing", () => {
     }));
     const sitting = await openSitting();
 
-    const ended = await act(() => sitting.current.flash(memberOn(port), handOver().hands));
+    const member = await readMember(port);
+    const ended = await act(() => sitting.current.flash(member, handOver().hands));
 
     expect(ended).toMatchObject({ kind: "skipped", reason: { code: "ALREADY_ON_RELEASE" } });
     expect(bench.writes).toBe(0);

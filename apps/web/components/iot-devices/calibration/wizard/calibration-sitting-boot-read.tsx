@@ -1,5 +1,6 @@
 "use client";
 
+import type { UnitStorage } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { IdentificationRefusal } from "@/hooks/iot/useBenchIdentification/bench-identification";
 import { useLocale } from "@/hooks/useLocale";
 import { describeReason } from "@/util/apiError";
@@ -12,7 +13,14 @@ import { Button } from "@repo/ui/components/button";
 /** A unit that answered nothing on its port, as its read in the bootloader went. */
 export type BootRead =
   | { status: "reading" }
-  | { status: "read"; port: SerialPort; mac: string }
+  | {
+      status: "read";
+      port: SerialPort;
+      mac: string;
+      /** The version it named once it was reset, which only an Ambyte is asked for. */
+      reported: string | undefined;
+      storage: UnitStorage;
+    }
   | { status: "refused"; port: SerialPort; refusal: IdentificationRefusal };
 
 interface CalibrationSittingBootReadProps {

@@ -29,6 +29,7 @@ import { useIotDevice } from "@/hooks/iot/useIotDevice/useIotDevice";
 import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
 import { useRegisterIotDevice } from "@/hooks/iot/useRegisterIotDevice/useRegisterIotDevice";
 import { useReportDeviceCalibrationWrite } from "@/hooks/iot/useReportDeviceCalibrationWrite/useReportDeviceCalibrationWrite";
+import { SittingUnitRead } from "@/hooks/iot/useSittingFlash/sitting-unit-read";
 import { useSittingFlash } from "@/hooks/iot/useSittingFlash/useSittingFlash";
 import { useSittingGroup } from "@/hooks/iot/useSittingGroup/useSittingGroup";
 import { useUnitCoefficients } from "@/hooks/iot/useUnitCoefficients/useUnitCoefficients";
@@ -1431,8 +1432,8 @@ export function CalibrationWizard({
       };
     }
     if (bootRead?.status === "read") {
-      const { port } = bootRead;
-      return { unitId: BOOT_READ_UNIT, port, reported: undefined, storage: { kind: "unknown" } };
+      const { port, reported, storage } = bootRead;
+      return { unitId: BOOT_READ_UNIT, port, reported, storage };
     }
     return null;
   }
@@ -1450,15 +1451,13 @@ export function CalibrationWizard({
       capture.connection?.port ?? (bootRead?.status === "refused" ? bootRead.port : undefined);
     if (flashFamily === undefined || port === undefined) return;
 
-    setBootRead({ status: "reading" });
+    const reading: BootRead = { status: "reading" };
+    setBootRead(reading);
     await capture.releaseUnit();
 
-    const identity = await sittingFlash.readInBootloader(flashFamily, port);
-    setBootRead(
-      identity.outcome === "identified"
-        ? { status: "read", port, mac: identity.mac }
-        : { status: "refused", port, refusal: identity.refusal },
-    );
+    const read = await new SittingUnitRead(flashFamily, port).run();
+    // A unit connected meanwhile is another one, which this read says nothing about.
+    setBootRead((current) => (current === reading ? read : current));
   }
 
   function handleBootRead() {

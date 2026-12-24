@@ -25,9 +25,6 @@ import { useCallback, useState } from "react";
 
 import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
-import type { SerialPort } from "@repo/iot/transport/web";
-
-import { SittingUnitRead } from "./sitting-unit-read";
 
 /**
  * A sitting's flash: the release its family's units are flashed with, picked as the group flash
@@ -62,7 +59,6 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
 
   const [flasher] = useState<MemberFlasher>(() => new BenchMemberFlasher());
   const [files] = useState(() => new FirmwareFiles());
-  const [unitRead] = useState(() => new SittingUnitRead());
   const [row, setRow] = useState<GroupFlashRow | null>(null);
   // A row ends before the unit's port is handed back, so the run is what counts.
   const [isFlashing, setIsFlashing] = useState(false);
@@ -80,21 +76,21 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
     async (member: GroupFlashMember, bench: BenchHandOver): Promise<GroupFlashEndRow | null> => {
       // Read after the run, so held in an object the type checker does not narrow.
       const ended: { row: GroupFlashRow } = { row: { kind: "waiting" } };
-      setRow({ kind: "running", stage: "connecting", needsPerson: null });
+      const run = new GroupBenchFlashRun({
+        action: { kind: "flash" },
+        members: [member],
+        flasher,
+        bench,
+        files,
+        onRow: (_deviceId, next) => {
+          ended.row = next;
+          setRow(next);
+        },
+      });
+      setRow({ kind: "waiting" });
       setIsFlashing(true);
 
       try {
-        const run = new GroupBenchFlashRun({
-          action: { kind: "flash" },
-          members: [await unitRead.asked(member)],
-          flasher,
-          bench,
-          files,
-          onRow: (_deviceId, next) => {
-            ended.row = next;
-            setRow(next);
-          },
-        });
         await run.run();
       } finally {
         await refreshDeviceActions();
@@ -102,13 +98,7 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
       }
       return GroupBenchFlashRun.isEnd(ended.row) ? ended.row : null;
     },
-    [files, flasher, refreshDeviceActions, unitRead],
-  );
-
-  /** Reads the chip of a unit that answered nothing, in its bootloader. */
-  const readInBootloader = useCallback(
-    (readFamily: BenchFlashFamily, port: SerialPort) => unitRead.identify(readFamily, port),
-    [unitRead],
+    [files, flasher, refreshDeviceActions],
   );
 
   /** The one place a flash opens the port chooser: a person answering Needs a person. */
@@ -138,7 +128,6 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
     row,
     isFlashing,
     flash,
-    readInBootloader,
     chooseAgain,
     forget,
   };
