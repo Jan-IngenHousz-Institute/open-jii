@@ -7,7 +7,6 @@ import type { ApiErrorText } from "@/util/apiError";
 
 import type {
   CalibrationRunPayload,
-  CalibrationWriteResults,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { blocksInForce } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -22,6 +21,7 @@ import { CalibrationSeriesTable } from "../result/calibration-series-table";
 import { CalibrationCaptureProgress } from "./calibration-capture-progress";
 import { CalibrationUnitRefusal } from "./calibration-unit-refusal";
 import { CalibrationWriteBlock } from "./calibration-write-block";
+import type { WriteResult } from "./calibration-write-block";
 import type { UnitRefusal } from "./unit-admission";
 
 type SerialLineKey = "iot.calibration.write.registeredAs" | "iot.calibration.write.unitReports";
@@ -29,7 +29,7 @@ type SerialLineKey = "iot.calibration.write.registeredAs" | "iot.calibration.wri
 interface CalibrationWriteStepProps {
   applied: DeviceCalibration;
   canWrite: boolean;
-  results: CalibrationWriteResults | null;
+  results: Record<string, WriteResult> | null;
   /** The unit may hold a block in part until a write of it has been verified. */
   mayHoldPart: boolean;
   /** Another write may get further, whether or not the last one left anything on the unit. */

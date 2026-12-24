@@ -1528,7 +1528,11 @@
         },
         "serialUnanswered": "The unit on the port did not report its serial.",
         "ambitSerialFirmware": "Ambit firmware 1.3.0 or later reports it.",
-        "uncomparable": "This device's registered serial is not an address, so the unit on the port cannot be checked against it."
+        "uncomparable": "This device's registered serial is not an address, so the unit on the port cannot be checked against it.",
+        "earlierValues": {
+          "putBack": "The earlier values were put back and checked.",
+          "notPutBack": "The earlier values could not be put back. Calibrate this unit again before you use it."
+        }
       },
       "done": {
         "close": "Close",

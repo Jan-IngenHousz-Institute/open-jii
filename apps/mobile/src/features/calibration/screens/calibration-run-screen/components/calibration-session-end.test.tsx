@@ -143,9 +143,20 @@ describe("CalibrationSessionEnd", () => {
     expect(screen.getByText("end.partlyWritten")).toBeTruthy();
     expect(screen.getByText("end.writeAgain")).toBeTruthy();
     expect(screen.getByText('end.blockVerified {"block":"par"}')).toBeTruthy();
-    expect(screen.getByText('end.blockNotVerified {"block":"spec"}: read back 0.9')).toBeTruthy();
+    expect(screen.getByText('end.blockNotVerified {"block":"spec"}')).toBeTruthy();
+    expect(screen.getByText("read back 0.9")).toBeTruthy();
     expect(screen.queryByText("end.written")).toBeNull();
   });
+
+  it.each(["putBack", "notPutBack"] as const)(
+    "says that a failed block's earlier values were %s",
+    (earlierValues) => {
+      const failed = { ...PARTLY, spec: { ...PARTLY.spec, earlierValues } };
+      renderEnd(endedWith({ kind: "partlyWritten" }, writtenOn(CALIBRATION, failed)));
+
+      expect(screen.getByText(`end.earlierValues.${earlierValues}`)).toBeTruthy();
+    },
+  );
 
   it("lists what all writes together left, as the end does, when the last one could not read a block", () => {
     const unread = {

@@ -79,10 +79,19 @@ export function CalibrationSessionEnd({
 
   function renderBlock([block, result]: [string, CoefficientWriteResult]) {
     return (
-      <Text key={block} className="text-muted-body text-[13px]">
-        {t(result.verified ? "end.blockVerified" : "end.blockNotVerified", { block })}
-        {result.error === undefined ? "" : `: ${result.error}`}
-      </Text>
+      <View key={block}>
+        <Text className="text-muted-body text-[13px]">
+          {t(result.verified ? "end.blockVerified" : "end.blockNotVerified", { block })}
+        </Text>
+        {result.earlierValues === undefined ? null : (
+          <Text className="text-on-surface text-[13px]">
+            {t(`end.earlierValues.${result.earlierValues}`)}
+          </Text>
+        )}
+        {result.error === undefined ? null : (
+          <Text className="text-muted-body text-[13px]">{result.error}</Text>
+        )}
+      </View>
     );
   }
 

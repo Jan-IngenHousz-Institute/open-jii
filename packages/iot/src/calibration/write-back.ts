@@ -47,6 +47,11 @@ export interface CoefficientWriteResult {
    */
   isUnchanged?: boolean;
   /**
+   * What became of the values the device held, for a block that failed and has them written back.
+   * Values it could be given back only in part count as not put back.
+   */
+  earlierValues?: "putBack" | "notPutBack";
+  /**
    * Every command sent for the block and its reply, in order, up to where the block stopped,
    * writing back what the device held before included.
    */
@@ -731,6 +736,7 @@ export async function writeCalibrationBlocks(
       verified: outcome.verified,
       ...(outcome.error !== undefined && { error: storable(outcome.error) }),
       ...(isUnchanged && { isUnchanged }),
+      ...(outcome.earlierValues !== undefined && { earlierValues: outcome.earlierValues }),
       exchanges: recording.exchanges,
     };
   }
@@ -868,7 +874,12 @@ async function writeBlock(
     const { isRestored, account } = await restorePrevious(driver, block, restore, pacer, sleep);
     // The gain an Ambit's PAR block can carry is not among what is read first and written back.
     const isUnchanged = isRestored && sent.every((name) => name in previous);
-    return { verified: false, error: `${failure}; ${account}`, isUnchanged };
+    return {
+      verified: false,
+      error: `${failure}; ${account}`,
+      isUnchanged,
+      earlierValues: isUnchanged ? "putBack" : "notPutBack",
+    };
   };
 
   for (const { name, label, writer, value } of resolved) {

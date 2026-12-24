@@ -1528,7 +1528,11 @@
         },
         "serialUnanswered": "Het exemplaar op de poort meldde zijn serienummer niet.",
         "ambitSerialFirmware": "Ambit-firmware 1.3.0 of nieuwer meldt het wel.",
-        "uncomparable": "Het geregistreerde serienummer van dit apparaat is geen adres, dus het exemplaar op de poort kan er niet mee worden vergeleken."
+        "uncomparable": "Het geregistreerde serienummer van dit apparaat is geen adres, dus het exemplaar op de poort kan er niet mee worden vergeleken.",
+        "earlierValues": {
+          "putBack": "De eerdere waarden zijn teruggezet en gecontroleerd.",
+          "notPutBack": "De eerdere waarden konden niet worden teruggezet. Kalibreer dit exemplaar opnieuw voordat je het gebruikt."
+        }
       },
       "done": {
         "close": "Sluiten",

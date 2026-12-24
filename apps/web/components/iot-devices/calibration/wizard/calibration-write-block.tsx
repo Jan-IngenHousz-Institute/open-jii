@@ -7,12 +7,15 @@ import type {
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
+import type { CoefficientWriteResult } from "@repo/iot";
 import { cn } from "@repo/ui/lib/utils";
 
 import { formatCoefficientValue } from "../result/format-coefficient-value";
 
 type AppliedBlock = DeviceCalibration["blocks"][string];
-type WriteResult = CalibrationWriteResults[string];
+/** What the platform records of a block's write, with what became of the values before it. */
+export type WriteResult = CalibrationWriteResults[string] &
+  Pick<CoefficientWriteResult, "earlierValues">;
 
 interface CalibrationWriteBlockProps {
   name: string;
@@ -76,6 +79,11 @@ export function CalibrationWriteBlock({ name, block, result }: CalibrationWriteB
         {renderOutcome()}
       </div>
       <dl className="space-y-2">{coefficients.map(renderCoefficient)}</dl>
+      {result?.earlierValues !== undefined && (
+        <p className="text-sm">
+          {t(`iot.calibration.write.earlierValues.${result.earlierValues}`)}
+        </p>
+      )}
       {result?.error !== undefined && (
         <p className="text-destructive font-mono text-xs">{result.error}</p>
       )}

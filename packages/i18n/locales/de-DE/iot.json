@@ -1528,7 +1528,11 @@
         },
         "serialUnanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet.",
         "ambitSerialFirmware": "Ambit-Firmware ab Version 1.3.0 meldet sie.",
-        "uncomparable": "Die registrierte Seriennummer dieses Geräts ist keine Adresse, daher lässt sich das Exemplar am Port nicht damit abgleichen."
+        "uncomparable": "Die registrierte Seriennummer dieses Geräts ist keine Adresse, daher lässt sich das Exemplar am Port nicht damit abgleichen.",
+        "earlierValues": {
+          "putBack": "Die früheren Werte wurden zurückgeschrieben und geprüft.",
+          "notPutBack": "Die früheren Werte konnten nicht zurückgeschrieben werden. Kalibrieren Sie dieses Exemplar erneut, bevor Sie es verwenden."
+        }
       },
       "done": {
         "close": "Schließen",

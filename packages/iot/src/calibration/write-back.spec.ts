@@ -433,6 +433,15 @@ describe("writeCalibrationBlocks", () => {
     expect(results.par.error).toMatch(/did not confirm "par.intercept"/);
   });
 
+  it("says nothing of earlier values on a block whose writes all took", async () => {
+    driver.initialize(miniparConsole());
+
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+
+    expect(results.par).toMatchObject({ verified: true });
+    expect(results.par.earlierValues).toBeUndefined();
+  });
+
   // A new slope against the old offset is a calibration nobody made.
   it("writes the previous pair back when the second command fails, and keeps every exchange", async () => {
     const transport = miniparConsole({
@@ -447,6 +456,7 @@ describe("writeCalibrationBlocks", () => {
     expect(results.par.error).toBe(
       'MiniPAR replied error:out_of_range; what the device held before ("par.slope" 1, "par.intercept" 0) was written back and read back',
     );
+    expect(results.par.earlierValues).toBe("putBack");
     expect(results.par.exchanges).toEqual([
       { command: "get_cal_par", reply: "slope=1.000000,intercept=0.000000" },
       { command: "cal_par_slope,0.96", reply: "0.96" },
@@ -560,6 +570,7 @@ describe("writeCalibrationBlocks", () => {
     expect(results.par.error).toBe(
       "MiniPAR replied error:out_of_range; writing back what the device held before failed: MiniPAR replied error:unknown_command",
     );
+    expect(results.par.earlierValues).toBe("notPutBack");
     expect(writeReach(results)).toBe("unverified");
   });
 
@@ -1339,6 +1350,7 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
       verified: false,
       error:
         'Device holds 1.06 for "par.slope" after writing 1.052300; what the device held before ("par.slope" 1.000000, "par.intercept" 0.000000) was written back and read back',
+      earlierValues: "putBack",
     });
     expect(transport.sent).toEqual([
       "get_spec_cal",
@@ -1385,6 +1397,7 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
     );
 
     expect(results.par.error).toMatch(/was written back and read back$/);
+    expect(results.par.earlierValues).toBe("notPutBack");
     expect(writeReach(results)).toBe("unverified");
   });
 

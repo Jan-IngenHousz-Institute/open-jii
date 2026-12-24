@@ -131,7 +131,11 @@
     "unsubmitted": "The readings are kept, but openJII did not record the run.",
     "retrySubmit": "Send the readings again",
     "blockVerified": "{{block}}: written and verified",
-    "blockNotVerified": "{{block}}: not verified"
+    "blockNotVerified": "{{block}}: not verified",
+    "earlierValues": {
+      "putBack": "The earlier values were put back and checked.",
+      "notPutBack": "The earlier values could not be put back. Calibrate this sensor again before you use it."
+    }
   },
   "refusal": {
     "UNIT_MISMATCH": "The connected sensor reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}. Connect the right sensor.",

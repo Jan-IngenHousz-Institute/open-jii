@@ -131,7 +131,11 @@
     "unsubmitted": "De metingen zijn bewaard, maar openJII heeft de run niet vastgelegd.",
     "retrySubmit": "De metingen opnieuw versturen",
     "blockVerified": "{{block}}: geschreven en geverifieerd",
-    "blockNotVerified": "{{block}}: niet geverifieerd"
+    "blockNotVerified": "{{block}}: niet geverifieerd",
+    "earlierValues": {
+      "putBack": "De eerdere waarden zijn teruggezet en gecontroleerd.",
+      "notPutBack": "De eerdere waarden konden niet worden teruggezet. Kalibreer deze sensor opnieuw voordat je hem gebruikt."
+    }
   },
   "refusal": {
     "UNIT_MISMATCH": "De verbonden sensor meldt serienummer {{reportedSerial}}, maar dit apparaat is geregistreerd als {{deviceSerial}}. Verbind de juiste sensor.",

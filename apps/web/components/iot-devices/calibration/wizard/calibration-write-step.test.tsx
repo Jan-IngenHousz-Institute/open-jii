@@ -54,6 +54,18 @@ describe("CalibrationWriteStep", () => {
     expect(screen.getByText(/did not confirm "par.intercept"/)).toBeInTheDocument();
   });
 
+  it.each(["putBack", "notPutBack"] as const)(
+    "says above the driver's text that the earlier values were %s",
+    (earlierValues) => {
+      renderStep({
+        results: { par: { verified: false, error: "readback disagreed", earlierValues } },
+      });
+
+      const sentence = screen.getByText(`iot.calibration.write.earlierValues.${earlierValues}`);
+      expect(sentence.nextElementSibling).toHaveTextContent("readback disagreed");
+    },
+  );
+
   // Nothing is rolled back, so an unconfirmed block may be half on the device.
   it("warns that an unconfirmed block may be partly written", () => {
     renderStep({
