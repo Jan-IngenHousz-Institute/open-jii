@@ -1,9 +1,16 @@
+import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import type { AmbyteClockOutcome } from "@/hooks/iot/useBenchFlash/ambyte-unit-check";
 import type { BenchFlashFailure, BenchFlashResult } from "@/hooks/iot/useBenchFlash/bench-flash";
 import { useBenchFlash } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { BenchFlashState, SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
-import { createFirmwareRelease, createFlashAction, createIotDeviceDetail } from "@/test/factories";
+import {
+  createActiveCalibrationBlock,
+  createActiveDeviceCalibration,
+  createFirmwareRelease,
+  createFlashAction,
+  createIotDeviceDetail,
+} from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
@@ -270,6 +277,56 @@ describe("FirmwareFlashPanel", () => {
 
     expect(screen.queryByText(/olderRefused/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /flash\.update:v1\.3\.0/ })).toBeEnabled();
+  });
+
+  describe("on a device with a calibration made up to 1.3.0", () => {
+    function renderCalibrated() {
+      server.mount(contract.iot.getActiveDeviceCalibration, {
+        body: createActiveDeviceCalibration({
+          blocks: {
+            par: createActiveCalibrationBlock({
+              firmwareRange: { minFirmwareVersion: null, maxFirmwareVersion: "1.3.0" },
+            }),
+          },
+        }),
+      });
+      return render(
+        <CalibrationFlagProvider isEnabled>
+          <FirmwareFlashPanel
+            family="ambit"
+            device={DEVICE}
+            releases={RELEASES}
+            reportedVersion={null}
+          />
+        </CalibrationFlagProvider>,
+      );
+    }
+
+    it("warns before a release leaves the range, and still flashes it", async () => {
+      withUnitReporting("1.3.0");
+      renderCalibrated();
+
+      expect(
+        await screen.findByText(/recalibration\.afterFlash:par:.*:v1\.4\.0/),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /flash\.update:v1\.4\.0/ })).toBeEnabled();
+
+      await pick("v1.3.0");
+
+      expect(screen.queryByText(/recalibration\.afterFlash/)).not.toBeInTheDocument();
+    });
+
+    it("leaves the warning out for a release that is refused anyway", async () => {
+      withUnitReporting("1.5.0");
+      renderCalibrated();
+
+      await pick("v1.5.0-rc.1 · iot.devices.firmware.prerelease");
+      expect(await screen.findByText(/recalibration\.afterFlash/)).toBeInTheDocument();
+
+      await pick("v1.4.0");
+      expect(screen.getByText(/olderRefused/)).toBeInTheDocument();
+      expect(screen.queryByText(/recalibration\.afterFlash/)).not.toBeInTheDocument();
+    });
   });
 
   it("lets the person choose another port once the unit was read", async () => {

@@ -3,6 +3,7 @@
 import { FirmwareDeliveryGuide } from "@/components/iot-devices/firmware/firmware-delivery-guide";
 import { FirmwareFlashList } from "@/components/iot-devices/firmware/firmware-flash-list";
 import { FirmwareFlashPanel } from "@/components/iot-devices/firmware/firmware-flash-panel";
+import { FirmwareRecalibrationNotice } from "@/components/iot-devices/firmware/firmware-recalibration-notice";
 import { FirmwareReleaseList } from "@/components/iot-devices/firmware/firmware-release-list";
 import { resolveMonitoringPreset } from "@/components/iot-devices/monitoring/monitoring-range";
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
@@ -198,7 +199,12 @@ export default function DeviceFirmwarePage() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="space-y-6">
-          <PanelCard title={t("iot.devices.firmware.currentTitle")}>{renderStatus()}</PanelCard>
+          <PanelCard title={t("iot.devices.firmware.currentTitle")}>
+            <div className="space-y-4">
+              {renderStatus()}
+              <FirmwareRecalibrationNotice device={device} />
+            </div>
+          </PanelCard>
 
           {mayFlash && (
             <FirmwareFlashPanel
