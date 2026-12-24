@@ -224,6 +224,11 @@ function replacedOnUnit(
   return blocksOnUnit(standing).filter((name) => !(name in inForce));
 }
 
+function supersededBlocksOf(calibration: DeviceCalibration): string[] {
+  const inForce = blocksInForce(calibration);
+  return Object.keys(calibration.blocks).filter((name) => !(name in inForce));
+}
+
 function withoutBlocks(
   standing: CalibrationWriteResults,
   names: string[],
@@ -2028,6 +2033,7 @@ export function CalibrationWizard({
 
   function renderWrite() {
     if (!applied) return null;
+    const leftOut = supersededBlocksOf(applied).filter((name) => !replacedBlocks.includes(name));
     const isCheckFailure = verifyOutcome !== null && verifyOutcome.kind !== "captured";
     return (
       <div className="space-y-6">
@@ -2041,6 +2047,7 @@ export function CalibrationWizard({
           error={writeError}
           reportError={reportError}
           replacedSince={replacedBlocks.length > 0 ? replacedInWords(replacedBlocks) : null}
+          leftOut={leftOut}
           isDisconnected={connection === undefined}
           registeredSerial={targetSerial}
           unit={writeUnit}

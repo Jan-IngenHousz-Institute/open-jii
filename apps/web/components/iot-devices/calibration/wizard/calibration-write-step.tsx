@@ -39,6 +39,8 @@ interface CalibrationWriteStepProps {
   reportError: ApiErrorText | null;
   /** What became of blocks the session wrote and a later approval replaced, already in words. */
   replacedSince?: string | null;
+  /** Blocks a later approval replaced with nothing of them on the unit, so none is written. */
+  leftOut: string[];
   isDisconnected: boolean;
   /** The serial the calibration's device is registered as. */
   registeredSerial: string | undefined;
@@ -66,6 +68,7 @@ export function CalibrationWriteStep({
   error,
   reportError,
   replacedSince = null,
+  leftOut,
   isDisconnected,
   registeredSerial,
   unit,
@@ -81,9 +84,6 @@ export function CalibrationWriteStep({
   const locale = useLocale();
 
   const blocks = Object.entries(blocksInForce(applied));
-  const replaced = Object.keys(applied.blocks).filter(
-    (name) => applied.blockSupersededAt[name] !== null,
-  );
   // A unit that can be written again is still named, so the operator sees where the next one goes.
   const isWriteInView = results === null || canWriteAgain;
   const hasVerification = verification !== null && Object.keys(verification).length > 0;
@@ -200,11 +200,11 @@ export function CalibrationWriteStep({
         </Alert>
       )}
       <div className="grid gap-3 md:grid-cols-2">{blocks.map(renderBlock)}</div>
-      {replaced.length > 0 && (
+      {leftOut.length > 0 && (
         <p className="text-muted-foreground text-sm">
           {t("iot.calibration.write.replaced", {
-            count: replaced.length,
-            blocks: formatList(locale, replaced),
+            count: leftOut.length,
+            blocks: formatList(locale, leftOut),
           })}
         </p>
       )}

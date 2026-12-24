@@ -219,14 +219,22 @@ function miniparConsole(
   const sent: string[] = [];
   const firstSentAt = new Map<string, number>();
   const queue = [...readings];
-  const stored = { slope: 1, intercept: 0, name: storedName };
+  const stored = {
+    slope: 1,
+    intercept: 0,
+    name: storedName,
+    channels: new Map([
+      [0, 1],
+      [1, 1],
+    ]),
+  };
   let deliver: ((data: string) => void) | undefined;
 
   function reply(line: string): string {
     if (line === JSON.stringify(MINIPAR_SERIAL_PROTOCOL) && mac !== undefined) {
       return `{"device_name":"MiniPAR","device_version":"1.1","device_id":"${mac}","device_battery":"NaN","device_firmware":1.05,"sample":[{"protocol_id":"NaN","set":[{"device":"MiniPAR","version":"1.1"}]}]}7A1E3AA1\n`;
     }
-    const [command, value] = line.split(",");
+    const [command, value, channelValue] = line.split(",");
     switch (command) {
       case "set_name":
         stored.name = keepName(line.slice(line.indexOf(",") + 1));
@@ -243,6 +251,11 @@ function miniparConsole(
         return `\n${value}\n`;
       case "get_cal_par":
         return `\nslope=${stored.slope.toFixed(6)},intercept=${stored.intercept.toFixed(6)}\n`;
+      case "set_spec_coeff":
+        stored.channels.set(Number(value), Number(channelValue));
+        return `{"spectrometer_coeff":{"channel":${value},"value":${Number(channelValue).toFixed(6)}}}\n`;
+      case "get_spec_coeff":
+        return `\n${[...stored.channels.values()].map((held) => held.toFixed(6)).join(",")}\n`;
       case "hello":
         return "\nMiniPAR,1.03\n";
       case "get_name":
@@ -4010,6 +4023,26 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       );
     }
 
+    /** Fails the commands that start with any of these, as a unit that stops answering them. */
+    function refuseCommands(console: { transport: ITransportAdapter }) {
+      const refused: string[] = [];
+      const { send } = console.transport;
+      console.transport.send = (payload) =>
+        refused.some((command) => payload.startsWith(command))
+          ? Promise.reject(new Error("The device stopped answering"))
+          : send(payload);
+      return refused;
+    }
+
+    async function pressWriteAgain() {
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.write.again" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.write.confirm.action" }),
+      );
+    }
+
     it("names the device and asks before it writes, and writes only on Write", async () => {
       const console = attachMiniPar([420, 150, 8.33]);
       const { reportSpy } = mountWrite();
@@ -4070,6 +4103,10 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       const PAR_AND_LED = {
         par: { coefficients: { slope: 0.96, intercept: -1.08 } },
         led: { coefficients: { gain: 0.8 } },
+      };
+      const PAR_AND_SPEC = {
+        par: { coefficients: { slope: 0.96, intercept: -1.08 } },
+        spec: { coefficients: { channel_coefficients: [0.0078, 0.0081] } },
       };
 
       it("writes nothing when a later approval has replaced the calibration, and says so", async () => {
@@ -4183,6 +4220,32 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(screen.queryByText("iot.calibration.done.supersededHint")).toBeNull();
         expect(console.sent).toHaveLength(sentBefore);
         expect(reportSpy.callCount).toBe(1);
+      });
+
+      it("does not say of a block it wrote that a later approval kept it from being written", async () => {
+        const console = attachMiniPar([420, 150, 8.33]);
+        const { applied, reportSpy } = mountWrite(PAR_AND_SPEC);
+        renderWizard();
+        await approveCapture();
+        const refused = refuseCommands(console);
+        refused.push("set_spec_coeff,1");
+        await writeToDevice();
+        await screen.findByText("iot.calibration.write.partial");
+
+        const parReplaced = { ...applied, blockSupersededAt: { par: REPLACED_AT, spec: null } };
+        server.mount(contract.iot.listDeviceCalibrations, { body: [parReplaced] });
+        server.mount(contract.iot.reportDeviceCalibrationWrite, { body: parReplaced });
+        refused.length = 0;
+        await pressWriteAgain();
+
+        expect(
+          await screen.findByText("iot.calibration.write.replacedSince:1:par"),
+        ).toBeInTheDocument();
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.done.close" })).toBeEnabled();
+        });
+        expect(reportSpy.callCount).toBe(1);
+        expect(screen.queryByText("iot.calibration.write.replaced")).toBeNull();
       });
     });
 
@@ -4599,26 +4662,6 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
       expect(writeIdOf.parse(reportSpy.body).writeId).not.toBe(cutId);
     });
-
-    /** Fails the commands that start with any of these, as a unit that stops answering them. */
-    function refuseCommands(console: { transport: ITransportAdapter }) {
-      const refused: string[] = [];
-      const { send } = console.transport;
-      console.transport.send = (payload) =>
-        refused.some((command) => payload.startsWith(command))
-          ? Promise.reject(new Error("The device stopped answering"))
-          : send(payload);
-      return refused;
-    }
-
-    async function pressWriteAgain() {
-      await userEvent.click(
-        await screen.findByRole("button", { name: "iot.calibration.write.again" }),
-      );
-      await userEvent.click(
-        await screen.findByRole("button", { name: "iot.calibration.write.confirm.action" }),
-      );
-    }
 
     it("offers another write, with no warning, when the first got no further than reading the unit", async () => {
       const console = attachMiniPar([420, 150, 8.33]);

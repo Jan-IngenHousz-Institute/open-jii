@@ -13,6 +13,7 @@ function renderStep(overrides: Partial<Parameters<typeof CalibrationWriteStep>[0
     canWriteAgain: false,
     error: null,
     reportError: null,
+    leftOut: [],
     isDisconnected: false,
     registeredSerial: "A4:CF:12:AA:93:B0",
     unit: undefined,
@@ -80,6 +81,7 @@ describe("CalibrationWriteStep", () => {
         blocks: { par: { coefficients: { slope: 0.96 } }, led: { coefficients: { act: 1 } } },
         blockSupersededAt: { par: null, led: "2026-09-02T08:00:00.000Z" },
       }),
+      leftOut: ["led"],
     });
 
     expect(screen.getByText("par")).toBeInTheDocument();
