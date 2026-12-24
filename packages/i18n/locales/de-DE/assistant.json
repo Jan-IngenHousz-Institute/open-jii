@@ -3,6 +3,40 @@
   "close": "Ask openJII schließen",
   "newChat": "Neue Unterhaltung",
   "chat": "Unterhaltung",
+  "lists": {
+    "back": "Zurück zur Unterhaltung",
+    "open": "Unterhaltungen: {{title}}",
+    "chats": "Unterhaltungen"
+  },
+  "chats": {
+    "loading": "Ihre Unterhaltungen werden geladen",
+    "failed": "Ihre Unterhaltungen wurden nicht geladen",
+    "empty": {
+      "title": "Noch keine Unterhaltungen",
+      "body": "Gehen Sie zurück und stellen Sie eine Frage, um eine zu beginnen."
+    },
+    "more": "Weitere Unterhaltungen anzeigen",
+    "moreFailed": "Weitere Unterhaltungen wurden nicht geladen. Versuchen Sie es noch einmal.",
+    "actions": "Weitere Aktionen für {{title}}",
+    "rename": "Umbenennen",
+    "renameTitle": "Unterhaltung umbenennen",
+    "renameFailed": "Der neue Name wurde nicht gespeichert. Versuchen Sie es noch einmal.",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "deleteTitle": "Diese Unterhaltung löschen?",
+    "deleteBody": "„{{title}}“ und die Antworten darin werden endgültig gelöscht.",
+    "deleteFailed": "Die Unterhaltung wurde nicht gelöscht. Versuchen Sie es noch einmal."
+  },
+  "feedback": {
+    "question": "War die letzte Unterhaltung hilfreich?",
+    "yes": "Ja",
+    "no": "Nein",
+    "skip": "Überspringen",
+    "missing": "Was hat gefehlt?",
+    "send": "Senden",
+    "notSaved": "Ihre Antwort wurde nicht gespeichert"
+  },
   "asked": "Sie haben gefragt:",
   "toEnd": "Zum Ende",
   "loading": "Unterhaltung wird geladen",

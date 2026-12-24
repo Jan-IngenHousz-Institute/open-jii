@@ -3,6 +3,7 @@ import { orpc } from "@/lib/orpc";
 import { shouldRetryQuery } from "@/util/query-retry";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 
 import type { AssistantThread, AssistantTurn } from "@repo/api/domains/assistant/assistant.schema";
 import { getOpenAPIError } from "@repo/api/shared/openapi-error";
@@ -61,21 +62,29 @@ export function updateRunningTurn(
 
 /**
  * A chat, with the answer that is running as far as it is known. Pass null while there is none, and
- * `isSending` while a question is on its way, since that may be what creates the chat.
+ * `isSending` while a question is on its way, since that may be what creates the chat. A chat that
+ * was out of sight, as `isShown` tells, is always read anew once it is back.
  */
 export function useAssistantThread(
   threadId: string | null,
   userId: string,
-  { isSending }: { isSending: boolean },
+  { isSending, isShown }: { isSending: boolean; isShown: boolean },
 ) {
   const queryClient = useQueryClient();
   const queryKey = assistantThreadKey(threadId ?? "", userId);
+
+  // Otherwise the way back would wait for a read that knows nothing of what happened since, such as
+  // a question that was accepted or a chat that was renamed or deleted.
+  useEffect(() => {
+    if (isShown || !threadId) return;
+    void queryClient.cancelQueries({ queryKey: assistantThreadKey(threadId, userId) });
+  }, [isShown, threadId, userId, queryClient]);
 
   return useQuery(
     orpc.assistant.getThread.queryOptions({
       input: threadId ? { id: threadId } : skipToken,
       queryKey,
-      enabled: ({ state }) => !isSending || state.data !== undefined,
+      enabled: ({ state }) => isShown && (!isSending || state.data !== undefined),
       // Another tab can have changed or deleted it.
       staleTime: 0,
       // After a reload the first question can still be on its way.
