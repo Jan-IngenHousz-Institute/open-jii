@@ -3,7 +3,7 @@ import { z } from "zod";
 // Series, role, and column names become payload keys, python dict keys, and
 // DataFrame columns; one shared shape keeps them safe in all three.
 const IDENTIFIER_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
-const zIdentifier = z
+export const zIdentifier = z
   .string()
   .regex(IDENTIFIER_PATTERN, "Must be a lowercase identifier (a-z, 0-9, _)");
 
@@ -19,6 +19,14 @@ const zDutInstrument = z
   })
   .strict();
 
+/** One revision of a lab's declared instrument, which a later change to the declaration leaves in place. */
+export const zRigDeclarationRef = z
+  .object({
+    id: z.string().guid(),
+    revision: z.number().int().positive(),
+  })
+  .strict();
+
 // Discovered over serial by its identity handshake, e.g. "KIPRIM".
 const zAuxiliaryInstrument = z
   .object({
@@ -31,6 +39,8 @@ const zAuxiliaryInstrument = z
      * here. Absent means any instrument whose identity reply carries the handshake.
      */
     model: z.string().min(1).max(64).optional(),
+    /** A declared instrument in place of a built-in model, at the revision whose commands a run sends. */
+    declaration: zRigDeclarationRef.optional(),
   })
   .strict();
 
@@ -41,6 +51,10 @@ export const zRigInstrument = z.union([zDutInstrument, zAuxiliaryInstrument]);
 // interpreter in packages/iot/src/procedure/interpreter.ts.
 const SETPOINT_PLACEHOLDER = /\{value(?:\.[a-zA-Z0-9_]+)?\}/;
 const KEYED_SETPOINT_PLACEHOLDER = /\{value\.[a-zA-Z0-9_]+\}/;
+
+// A capture read step's command to the device under test may carry the name its record
+// holds; the same interpreter resolves it.
+const DEVICE_NAME_PLACEHOLDER = "{device.name}";
 
 const zSetpointValue = z.union([
   z.number().finite(),
@@ -67,7 +81,9 @@ const zOperatorStimulus = z
 export const zStimulus = z.union([zInstrumentStimulus, zOperatorStimulus]);
 
 // Sent to the device whole; checked here only by name against the procedure's declarations.
-const zMeasurementProtocol = z.record(z.string(), z.unknown());
+// A MultispeQ runs only what reaches it as a list of protocols, so a protocol may be that list.
+const zProtocolObject = z.record(z.string(), z.unknown());
+const zMeasurementProtocol = z.union([zProtocolObject, z.array(zProtocolObject).min(1)]);
 const MAX_PROTOCOLS = 16;
 // Definitions are read on every bench session, so the map is bounded like the
 // script (1 MB) and the device info records (16 KB) are.
@@ -211,6 +227,18 @@ export const zCaptureProcedure = z
           path: ["instruments", index, "handshake"],
         });
       }
+
+      const namesBoth =
+        "declaration" in instrument &&
+        instrument.declaration !== undefined &&
+        instrument.model !== undefined;
+      if (namesBoth) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Instrument "${instrument.role}" names both a built-in model and a declared instrument`,
+          path: ["instruments", index, "declaration"],
+        });
+      }
     });
     if (!roles.has(DUT_ROLE)) {
       ctx.addIssue({
@@ -330,6 +358,18 @@ export const zCaptureProcedure = z
               });
             }
 
+            // Written once, before any measuring, and recorded with the run: a sweep would
+            // write it at every setpoint, the verify phase runs after the run is recorded,
+            // and a bench instrument is bound to its role by the name it reports.
+            const isNameWritable = phase === "steps" && !isSweep && read.instrument === DUT_ROLE;
+            if (!isNameWritable && read.command?.includes(DEVICE_NAME_PLACEHOLDER)) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: `${DEVICE_NAME_PLACEHOLDER} can only be sent by a read step of the capture, in a command to the "${DUT_ROLE}" instrument`,
+                path: [phase, stepIndex, "read", readIndex, "command"],
+              });
+            }
+
             // Bench instruments answer named readings, not protocols. Refused
             // here so a definition cannot publish a step the bench would abort on.
             if (read.protocol !== undefined && read.instrument !== DUT_ROLE) {
@@ -374,6 +414,29 @@ export const zCaptureProcedure = z
     checkSteps(procedure.steps, "steps");
     checkSteps(procedure.verify ?? [], "verify");
   });
+
+/** The declared instrument revisions a procedure's rig names, one per role that names one. */
+export function rigDeclarationRefs(
+  procedure: CaptureProcedure,
+): { role: string; declaration: RigDeclarationRef }[] {
+  return procedure.instruments.flatMap((instrument) =>
+    "declaration" in instrument && instrument.declaration !== undefined
+      ? [{ role: instrument.role, declaration: instrument.declaration }]
+      : [],
+  );
+}
+
+/** Whether the capture writes the device's name onto the unit. */
+export function captureWritesDeviceName(procedure: CaptureProcedure): boolean {
+  return procedure.steps.some(
+    (step) =>
+      step.kind === "read" &&
+      step.read.some(
+        (read) =>
+          isInstrumentRead(read) && read.command?.includes(DEVICE_NAME_PLACEHOLDER) === true,
+      ),
+  );
+}
 
 /** Every series a procedure can produce; the run payload may carry no others. */
 /**
@@ -507,6 +570,7 @@ function payloadColumnIssue(
   return null;
 }
 
+export type RigDeclarationRef = z.infer<typeof zRigDeclarationRef>;
 export type RigInstrument = z.infer<typeof zRigInstrument>;
 export type MeasurementProtocol = z.infer<typeof zMeasurementProtocol>;
 export type Stimulus = z.infer<typeof zStimulus>;

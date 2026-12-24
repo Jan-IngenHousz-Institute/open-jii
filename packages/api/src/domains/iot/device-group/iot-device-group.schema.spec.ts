@@ -70,11 +70,28 @@ describe("zIotDeviceGroupMember", () => {
         deviceType: "ambyte",
         status: "active",
         boundExperimentCount: 0,
+        credentialsNotOnUnit: false,
         connected: null,
         lastSeenAt: null,
         addedAt: new Date().toISOString(),
       }).success,
     ).toBe(true);
+  });
+
+  it("requires whether the member's credentials are on its unit", () => {
+    expect(
+      zIotDeviceGroupMember.safeParse({
+        deviceId: DEVICE_ID,
+        name: null,
+        serialNumber: "E8:F6:0A",
+        deviceType: "ambyte",
+        status: "active",
+        boundExperimentCount: 0,
+        connected: null,
+        lastSeenAt: null,
+        addedAt: new Date().toISOString(),
+      }).success,
+    ).toBe(false);
   });
 
   it("requires the last-seen alongside the connected flag", () => {
@@ -86,6 +103,7 @@ describe("zIotDeviceGroupMember", () => {
         deviceType: "ambyte",
         status: "active",
         boundExperimentCount: 0,
+        credentialsNotOnUnit: false,
         connected: false,
         addedAt: new Date().toISOString(),
       }).success,
@@ -125,6 +143,7 @@ describe("zIotDeviceGroupCredentialRow", () => {
           privateKey: "KEY",
         },
         error: null,
+        reason: null,
       }).success,
     ).toBe(true);
     expect(
@@ -133,6 +152,22 @@ describe("zIotDeviceGroupCredentialRow", () => {
         thingName: null,
         credentials: null,
         error: "Not a member of this group",
+        reason: null,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("carries a row error's reason code and its values", () => {
+    expect(
+      zIotDeviceGroupCredentialRow.safeParse({
+        deviceId: DEVICE_ID,
+        thingName: "minipar_A4-CF",
+        credentials: null,
+        error: "A MiniPAR never connects to the broker",
+        reason: {
+          code: "FAMILY_NEVER_CONNECTS",
+          details: { productName: "MiniPAR" },
+        },
       }).success,
     ).toBe(true);
   });

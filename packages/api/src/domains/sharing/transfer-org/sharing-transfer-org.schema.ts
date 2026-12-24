@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 /**
- * Devices are absent on purpose: one owns a live AWS IoT Thing and certificate
- * provisioned against its organization, so moving the row would leave the cloud
- * side behind. They are removed and re-created instead.
+ * Device groups are absent on purpose: a group gathers devices that each keep their own
+ * organization, so moving the group alone would strand its members. A device moves with its
+ * certificate and Thing, which name no organization.
  */
 export const zTransferableResourceType = z.enum([
   "experiment",
@@ -11,6 +11,7 @@ export const zTransferableResourceType = z.enum([
   "protocol",
   "workbook",
   "calibration_definition",
+  "device",
 ]);
 
 export const zTransferResourcePathParams = z.object({
@@ -27,7 +28,8 @@ export const zTransferResourceBody = z.object({
 
 /**
  * The resource's new home. Team grants and the target organization's own grant are
- * dropped; everything else survives the move, so there is nothing else to report back.
+ * dropped. A device also leaves the old organization's experiments and groups, and the
+ * grants its members held on it go. Everything else survives the move.
  */
 export const zTransferResourceResponse = z.object({
   resourceType: zTransferableResourceType,

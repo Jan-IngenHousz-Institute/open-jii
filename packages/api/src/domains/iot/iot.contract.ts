@@ -25,11 +25,16 @@ import {
   zEnsureMobileDeviceBody,
   zIotUploadUrlRequest,
   zIssueIotCredentialsResponse,
+  zIssueIotSettingsImageBody,
+  zIotSettingsImage,
+  zLookupIotDeviceQuery,
+  zLookupIotDeviceResponse,
   zOnboardDeviceBody,
   zBulkRegisterIotDevicesBody,
   zBulkRegisterIotDevicesResult,
   zRegisterIotDeviceBody,
   zRegisterIotDeviceResponse,
+  zUpdateIotDeviceBody,
 } from "./iot.schema.ts";
 
 export const iotContract = {
@@ -69,6 +74,12 @@ export const iotContract = {
     .meta(openapi({ method: "GET", path: "/api/v1/devices/monitoring", successStatus: 200 }))
     .input(zIotFleetMonitoringQuery)
     .output(zIotFleetMonitoring),
+  // A unit by the family and serial it reports. Registered before GET /devices/{deviceId}
+  // for the same reason as monitoring.
+  lookupIotDevice: oc
+    .meta(openapi({ method: "GET", path: "/api/v1/devices/lookup", successStatus: 200 }))
+    .input(zLookupIotDeviceQuery)
+    .output(zLookupIotDeviceResponse),
   registerIotDevice: oc
     .meta(openapi({ method: "POST", path: "/api/v1/devices", successStatus: 201 }))
     .input(zRegisterIotDeviceBody)
@@ -115,6 +126,10 @@ export const iotContract = {
     )
     .input(zMonitoringRangeQuery)
     .output(zDeviceMonitoring),
+  updateIotDevice: oc
+    .meta(openapi({ method: "PATCH", path: "/api/v1/devices/{deviceId}", successStatus: 200 }))
+    .input(zIotDevicePathParam.merge(zUpdateIotDeviceBody))
+    .output(zIotDevice),
   deleteIotDevice: oc
     .meta(openapi({ method: "DELETE", path: "/api/v1/devices/{deviceId}", successStatus: 204 }))
     .input(zIotDevicePathParam)
@@ -166,6 +181,26 @@ export const iotContract = {
     )
     .input(zIotDevicePathParam)
     .output(zIotDevice),
+  markIotDeviceBenchReference: oc
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/devices/{deviceId}/bench-reference",
+        successStatus: 200,
+      }),
+    )
+    .input(zIotDevicePathParam)
+    .output(zIotDevice),
+  unmarkIotDeviceBenchReference: oc
+    .meta(
+      openapi({
+        method: "DELETE",
+        path: "/api/v1/devices/{deviceId}/bench-reference",
+        successStatus: 200,
+      }),
+    )
+    .input(zIotDevicePathParam)
+    .output(zIotDevice),
 
   // Onboarding: bind the device to experiments and return the config to hand
   // to the hardware. An empty body re-issues the config without new bindings.
@@ -175,6 +210,19 @@ export const iotContract = {
     )
     .input(zIotDevicePathParam.merge(zOnboardDeviceBody))
     .output(zDeviceOnboardingConfig),
+  // An Ambyte's bench flash: issues the device's credentials, or rotates them when it holds a
+  // certificate, onboards it to one experiment and answers with the settings image to write.
+  // The image holds the private key and the Wi-Fi passwords, so it exists only in this answer.
+  issueIotSettingsImage: nonDelegable
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/devices/{deviceId}/settings-image",
+        successStatus: 201,
+      }),
+    )
+    .input(zIotDevicePathParam.merge(zIssueIotSettingsImageBody))
+    .output(zIotSettingsImage),
   listDeviceExperiments: basicRead(
     "Find experiments linked to a device by deviceId, with their status and when each link was added.",
   )

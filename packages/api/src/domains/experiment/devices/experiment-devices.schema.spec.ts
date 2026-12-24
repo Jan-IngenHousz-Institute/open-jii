@@ -5,6 +5,7 @@ import {
   zExperimentDeviceSeriesQuery,
   zExperimentDevicePathParam,
   zExperimentDevicesOverview,
+  zExperimentDevicesQuery,
 } from "./experiment-devices.schema.ts";
 
 const validEntry = {
@@ -101,6 +102,19 @@ describe("zExperimentDevicesOverview", () => {
         pipelineUnavailable: false,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("zExperimentDevicesQuery", () => {
+  it("keeps the registry filters but drops the bench reference mark", () => {
+    const query = zExperimentDevicesQuery.parse({
+      id: "11111111-1111-4111-8111-111111111111",
+      family: "ambyte",
+      benchReference: "marked",
+    });
+
+    expect(query.family).toEqual(["ambyte"]);
+    expect(query).not.toHaveProperty("benchReference");
   });
 });
 

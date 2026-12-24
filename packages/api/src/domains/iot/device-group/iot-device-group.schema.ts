@@ -1,7 +1,13 @@
 import { z } from "zod";
 
+import { zReasonRefusal } from "../../../shared/errors.ts";
 import { zListFilter, zListSort, zPageInfo, zPaginationQuery } from "../../../shared/listing.ts";
 import { zResourceCapabilities } from "../../authorization/capabilities.schema.ts";
+import {
+  zCredentialsAction,
+  zFlashAction,
+  zFlashWritten,
+} from "../device-action/iot-device-action.schema.ts";
 import {
   zDeviceOnboardingConfig,
   zIotDeviceStatus,
@@ -47,6 +53,9 @@ export const zIotDeviceGroupMember = z.object({
   deviceType: zDeviceType,
   status: zIotDeviceStatus,
   boundExperimentCount: z.number().int().nonnegative(),
+  credentialsNotOnUnit: z
+    .boolean()
+    .describe("The device's latest credentials write at a bench has not succeeded"),
   // Fleet-index connectivity; null when the index is unavailable, never a guess.
   connected: z.boolean().nullable(),
   // Rides along with it: without the last-seen the roster cannot tell an offline
@@ -56,6 +65,25 @@ export const zIotDeviceGroupMember = z.object({
 });
 
 export const zIotDeviceGroupMemberList = z.array(zIotDeviceGroupMember);
+
+const LATEST_ACTION_FIELDS = {
+  deviceId: true,
+  kind: true,
+  outcome: true,
+  failure: true,
+  startedAt: true,
+} as const;
+
+/** A member's latest action as a list of the group shows it. The device's own list has the rest. */
+export const zIotDeviceGroupLatestAction = z.discriminatedUnion("kind", [
+  zFlashAction
+    .pick(LATEST_ACTION_FIELDS)
+    .extend({ written: zFlashWritten.pick({ version: true }) }),
+  zCredentialsAction.pick(LATEST_ACTION_FIELDS),
+]);
+
+/** One entry for each member that has an action and whose device the caller may read. */
+export const zIotDeviceGroupLatestActionList = z.array(zIotDeviceGroupLatestAction);
 
 /**
  * Health facts for one member. Verdicts (silent, X-of-Y rollups) are computed
@@ -208,6 +236,8 @@ export const zIotDeviceGroupCredentialRow = z.object({
   thingName: z.string().nullable(),
   credentials: zIssueIotCredentialsResponse.nullable(),
   error: z.string().nullable(),
+  // Set when the row's error is a refusal under a listed reason code.
+  reason: zReasonRefusal.nullable(),
 });
 
 export const zIotDeviceGroupCredentialsResult = z.object({
@@ -245,6 +275,7 @@ export type IotDeviceGroup = z.infer<typeof zIotDeviceGroup>;
 export type IotDeviceGroupListItem = z.infer<typeof zIotDeviceGroupListItem>;
 export type IotDeviceGroupDetail = z.infer<typeof zIotDeviceGroupDetail>;
 export type IotDeviceGroupMember = z.infer<typeof zIotDeviceGroupMember>;
+export type IotDeviceGroupLatestAction = z.infer<typeof zIotDeviceGroupLatestAction>;
 export type OnboardIotDeviceGroupBody = z.infer<typeof zOnboardIotDeviceGroupBody>;
 export type IotDeviceGroupOnboardRow = z.infer<typeof zIotDeviceGroupOnboardRow>;
 export type IotDeviceGroupOnboardResult = z.infer<typeof zIotDeviceGroupOnboardResult>;

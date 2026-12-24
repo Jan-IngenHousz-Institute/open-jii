@@ -1,8 +1,10 @@
 import { z } from "zod";
 
+import { zReasonRefusal } from "../../shared/errors.ts";
 import { zListFilter, zListSort, zPaginated, zPaginationQuery } from "../../shared/listing.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zCommandFormat, zExperiment } from "../experiment/experiment.schema.ts";
+import type { SensorFamily } from "../protocol/protocol.schema.ts";
 import { zProtocolFamily, zSensorFamily } from "../protocol/protocol.schema.ts";
 
 // --- Iot Credentials ---
@@ -47,10 +49,14 @@ export const zDeviceType = zSensorFamily;
 // contract, not in a use case.
 export const zRegisterableDeviceType = zDeviceType.exclude(["mobile"]);
 
+// Families that never connect to the broker themselves, so they hold no credentials.
+export const zBrokerlessDeviceType = zDeviceType.extract(["minipar", "ambit", "multispeq"]);
+
 export const zIotDevice = z.object({
   id: z.string().guid(),
   thingName: z.string(),
-  thingArn: z.string(),
+  // Null until credentials are first issued, which creates the thing under `thingName`.
+  thingArn: z.string().nullable(),
   serialNumber: z.string(),
   name: z.string().nullable(),
   deviceType: zDeviceType,
@@ -60,6 +66,9 @@ export const zIotDevice = z.object({
   createdBy: z.string().guid(),
   organizationId: z.string().guid().nullable(),
   visibility: z.enum(["private", "public"]),
+  /** When the device was marked as a unit the lab calibrates others against; null when unmarked. */
+  benchReferenceAt: z.string().datetime().nullable(),
+  benchReferenceBy: z.string().guid().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -81,17 +90,22 @@ export const zIotDeviceWithConnectivity = zIotDevice.extend({
   connectivity: zDeviceConnectivity.nullable(),
   /** Experiments the device is bound to; with `status` it decides Provisioned versus Onboarded. */
   boundExperimentCount: z.number().int().nonnegative(),
+  /** Absent for a personal workspace, which is not a name anyone should be shown. */
+  organizationName: z.string().nullish(),
 });
 
 export const zIotDeviceList = z.array(zIotDeviceWithConnectivity);
 
 export const zIotDeviceSort = zListSort(z.enum(["name", "status", "family", "registered"]));
 
+export const zBenchReferenceMark = z.enum(["marked", "unmarked"]);
+
 export const zIotDeviceFilterQuery = z
   .object({
     search: z.string().optional(),
     status: zListFilter(zIotDeviceRung).optional(),
     family: zListFilter(zSensorFamily).optional(),
+    benchReference: zListFilter(zBenchReferenceMark).optional(),
     sort: zIotDeviceSort.optional(),
   })
   .merge(zPaginationQuery);
@@ -105,6 +119,7 @@ export const zIotDevicePaginatedList = zPaginated(zIotDeviceWithConnectivity).ex
 export const zIotDeviceListResponse = z.union([zIotDeviceList, zIotDevicePaginatedList]);
 
 export type IotDeviceSort = z.infer<typeof zIotDeviceSort>;
+export type BenchReferenceMark = z.infer<typeof zBenchReferenceMark>;
 export type IotDeviceFilterQuery = z.infer<typeof zIotDeviceFilterQuery>;
 export type IotDevicePaginatedList = z.infer<typeof zIotDevicePaginatedList>;
 export type IotDeviceListResponse = z.infer<typeof zIotDeviceListResponse>;
@@ -120,6 +135,10 @@ export type IotDeviceListResponse = z.infer<typeof zIotDeviceListResponse>;
  */
 export const zIotDeviceDetail = zIotDeviceWithConnectivity.extend({
   capabilities: zResourceCapabilities,
+  credentialsNotOnUnit: z
+    .boolean()
+    .describe("The device's latest credentials write at a bench has not succeeded"),
+  benchReferenceByName: z.string().optional(),
 });
 
 /**
@@ -138,7 +157,162 @@ export const zDeviceSerialNumber = z
     message: "Only letters, numbers, and _ . , @ / : # = [ ] - are allowed",
   });
 
-export const zRegisterIotDeviceBody = z.object({
+/** A serial as the registry compares it: letters and digits only, case ignored. */
+export function normalizedSerial(serial: string): string {
+  return serial.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/** Six bytes, compared without separators or letter case, as serials are. */
+function isSixBytes(serial: string): boolean {
+  return /^[0-9a-f]{12}$/.test(normalizedSerial(serial));
+}
+
+export function isMultispeqAddress(serial: string): boolean {
+  return isSixBytes(serial);
+}
+
+/**
+ * The normalized serials that all name one unit, the given spelling first. An Ambit prints its
+ * address in its boot dump with the bytes in the opposite order from `INFO`, and may be
+ * registered from either.
+ */
+export function serialSpellings(serial: string, family: SensorFamily): string[] {
+  const normalized = normalizedSerial(serial);
+  if (family !== "ambit" || !isSixBytes(serial)) {
+    return [normalized];
+  }
+
+  const bytes = normalized.match(/../g) ?? [];
+  return [normalized, bytes.reverse().join("")];
+}
+
+const REPORTS_ITS_ADDRESS: readonly SensorFamily[] = ["minipar", "ambit", "ambyte"];
+
+/**
+ * Whether a family's devices may be registered under a serial its units cannot be held against:
+ * its units report their address, and a device may be registered under anything else.
+ */
+export function mayHoldUncomparableSerial(family: SensorFamily): boolean {
+  return REPORTS_ITS_ADDRESS.includes(family);
+}
+
+/** Whether a registered serial can be held against the one a unit reports. */
+export function isComparableSerial(registered: string, family: SensorFamily): boolean {
+  return !mayHoldUncomparableSerial(family) || isSixBytes(registered);
+}
+
+/** The four bytes of its address a MultispeQ reports over USB, never a registration key. */
+export function isAddressPart(serial: string, family: SensorFamily): boolean {
+  return family === "multispeq" && /^[0-9a-f]{8}$/.test(normalizedSerial(serial));
+}
+
+/**
+ * Whether the four bytes a MultispeQ reports over USB are the first or the last four bytes of
+ * a full address. Its firmware does not say which end they come from.
+ */
+export function multispeqAddressHolds(address: string, reported: string): boolean {
+  const full = normalizedSerial(address);
+  const part = normalizedSerial(reported);
+  const holds = full.startsWith(part) || full.endsWith(part);
+  return isAddressPart(reported, "multispeq") && holds;
+}
+
+/**
+ * Whether the identifier a unit announced is the platform device's serial number. A MAC is
+ * printed with or without separators and in either case, so both sides are reduced to
+ * their alphanumerics before comparing. A MultispeQ over USB reports only four bytes of the
+ * Bluetooth address it is registered under, which match at its first or last four bytes, and an
+ * Ambit's address matches in either byte order.
+ */
+export function serialsMatch(reported: string, registered: string, family: SensorFamily): boolean {
+  const held = normalizedSerial(registered);
+  const isSameSerial = held.length > 0 && serialSpellings(reported, family).includes(held);
+  const isHeldPart = family === "multispeq" && multispeqAddressHolds(registered, reported);
+  return isSameSerial || isHeldPart;
+}
+
+/** A family whose firmware announces no identifier leaves the question open, rather than implying a match. */
+export type UnitIdentity =
+  | { kind: "unnamed" }
+  /** It said who it is, and there was no expectation to hold it against. */
+  | { kind: "reported"; serial: string }
+  | { kind: "match"; serial: string }
+  | { kind: "mismatch"; reported: string; expected: string }
+  /** It said who it is, but its device was registered under a serial nothing it says can match. */
+  | { kind: "uncomparable"; serial: string; expected: string };
+
+export function identifyUnit(
+  reported: string | undefined,
+  expected: string | null,
+  family: SensorFamily,
+): UnitIdentity {
+  if (reported === undefined || reported.trim() === "") {
+    return { kind: "unnamed" };
+  }
+  // A bench takes whatever is put on it and works out afterwards which device that is, so
+  // there is nothing for the unit to contradict.
+  if (expected === null) {
+    return { kind: "reported", serial: reported };
+  }
+  if (!isComparableSerial(expected, family)) {
+    return { kind: "uncomparable", serial: reported, expected };
+  }
+  return serialsMatch(reported, expected, family)
+    ? { kind: "match", serial: reported }
+    : { kind: "mismatch", reported, expected };
+}
+
+/** What the unit called itself, whether or not that matched; nothing for a unit that named none. */
+export function reportedSerialOf(unit: UnitIdentity | undefined): string | undefined {
+  switch (unit?.kind) {
+    case "reported":
+    case "match":
+    case "uncomparable":
+      return unit.serial;
+    case "mismatch":
+      return unit.reported;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Order two firmware versions, or null when either is not one. Devices report only the
+ * numeric core, so a release suffix is not compared and a missing patch is zero.
+ */
+export function compareFirmwareVersions(a: string, b: string): number | null {
+  const left = parseFirmwareVersion(a);
+  const right = parseFirmwareVersion(b);
+  if (!left || !right) {
+    return null;
+  }
+
+  for (let index = 0; index < 3; index++) {
+    if (left[index] !== right[index]) {
+      return left[index] - right[index];
+    }
+  }
+  return 0;
+}
+
+/**
+ * Deliberately looser than the anchored version an author declares as a floor: this one reads
+ * what a device reports, and a device may append a release suffix the numeric core does not carry.
+ */
+export function parseFirmwareVersion(value: string): [number, number, number] | null {
+  const match = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(value.trim());
+  if (!match) {
+    return null;
+  }
+  const [, major, minor, patch = "0"] = match;
+  return [Number(major), Number(minor), Number(patch)];
+}
+
+const MULTISPEQ_ADDRESS_MESSAGE =
+  "A MultispeQ registers under its full Bluetooth address, six bytes such as A0:B1:C2:D3:E4:F5";
+
+/** The register body's fields, for a form that words the MultispeQ refusal itself. */
+export const zRegisterIotDeviceFields = z.object({
   serialNumber: zDeviceSerialNumber.describe("Physical device identifier, e.g. MAC address"),
   name: z.string().min(1).max(255).optional(),
   deviceType: zRegisterableDeviceType.describe(
@@ -149,34 +323,88 @@ export const zRegisterIotDeviceBody = z.object({
   organizationId: z.string().guid().optional(),
 });
 
+// A MultispeQ reports only four bytes of its address over USB, and four bytes are never a
+// registration key.
+export const zRegisterIotDeviceBody = zRegisterIotDeviceFields.superRefine((body, ctx) => {
+  if (body.deviceType === "multispeq" && !isMultispeqAddress(body.serialNumber)) {
+    ctx.addIssue({ code: "custom", path: ["serialNumber"], message: MULTISPEQ_ADDRESS_MESSAGE });
+  }
+});
+
 export const zRegisterIotDeviceResponse = zIotDevice;
+
+// A rename takes the name registration takes, required rather than optional.
+export const zUpdateIotDeviceBody = zRegisterIotDeviceFields.pick({ name: true }).required();
+
+// A unit as it reports itself. Serials compare without separators or letter case, so one
+// without a letter or digit would match nothing.
+export const zLookupIotDeviceQuery = z.object({
+  deviceType: zDeviceType,
+  serialNumber: zDeviceSerialNumber.regex(/[a-zA-Z0-9]/, {
+    message: "A serial number needs at least one letter or number",
+  }),
+});
+
+/** The device with that family and serial when the caller can see it, otherwise null. */
+export const zLookupIotDeviceResponse = z.object({
+  device: zIotDevice.nullable(),
+  fits: z
+    .array(zIotDevice)
+    .optional()
+    .describe(
+      "Only for a MultispeQ asked by the four bytes it reports over USB, which never name one device: the MultispeQs the caller can see whose address holds them at one end. `device` is then null.",
+    ),
+  uncomparable: z
+    .array(zIotDevice)
+    .optional()
+    .describe(
+      "Only when no device matches and the family may hold a serial its units cannot be held against, such as a MiniPAR, an Ambit or an Ambyte registered under anything but its MAC: the devices of that family the caller can see under such a serial, without the retired ones. Any of them may be the unit asked about.",
+    ),
+});
 
 // Bulk registration: one hardware batch (single family), many serials. Grouping
 // is optional and either joins an existing group or creates one around the batch.
-export const zBulkRegisterIotDevicesBody = z.object({
-  devices: z
-    .array(zRegisterIotDeviceBody.pick({ serialNumber: true, name: true }))
-    .min(1)
-    .max(100)
-    .refine(
-      (devices) => new Set(devices.map((device) => device.serialNumber)).size === devices.length,
-      { message: "Serial numbers must be unique within the batch" },
-    ),
-  deviceType: zRegisterableDeviceType,
-  organizationId: z.string().guid().optional(),
-  group: z
-    .union([
-      z.object({ groupId: z.string().guid() }),
-      z.object({ name: z.string().trim().min(1).max(255) }),
-    ])
-    .optional(),
-});
+export const zBulkRegisterIotDevicesBody = z
+  .object({
+    devices: z
+      .array(zRegisterIotDeviceFields.pick({ serialNumber: true, name: true }))
+      .min(1)
+      .max(100)
+      .refine(
+        (devices) => new Set(devices.map((device) => device.serialNumber)).size === devices.length,
+        { message: "Serial numbers must be unique within the batch" },
+      ),
+    deviceType: zRegisterableDeviceType,
+    organizationId: z.string().guid().optional(),
+    group: z
+      .union([
+        z.object({ groupId: z.string().guid() }),
+        z.object({ name: z.string().trim().min(1).max(255) }),
+      ])
+      .optional(),
+  })
+  .superRefine((body, ctx) => {
+    if (body.deviceType !== "multispeq") {
+      return;
+    }
+    body.devices.forEach((device, index) => {
+      if (!isMultispeqAddress(device.serialNumber)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["devices", index, "serialNumber"],
+          message: MULTISPEQ_ADDRESS_MESSAGE,
+        });
+      }
+    });
+  });
 
 /** Per-serial outcome; the batch itself succeeds even when single rows fail. */
 export const zBulkRegisteredIotDevice = z.object({
   serialNumber: z.string(),
   device: zIotDevice.nullable(),
   error: z.string().nullable(),
+  // Set when the row's error is a refusal under a listed reason code.
+  reason: zReasonRefusal.nullable(),
 });
 
 export const zBulkRegisterIotDevicesResult = z.object({
@@ -290,9 +518,47 @@ export const zDeviceOnboardingConfig = z.object({
   experiments: z.array(zDeviceOnboardingExperiment),
 });
 
+// --- Settings image ---
+// The limits are the firmware's buffers: 32 bytes of network name, and a WPA passphrase of 8 to
+// 63 printable characters or a 64-digit hex key. An empty password is an open network.
+export const zWifiNetwork = z.object({
+  ssid: z
+    .string()
+    .regex(/^\P{Cc}+$/u, { message: "A network name has no control characters" })
+    .refine((ssid) => new TextEncoder().encode(ssid).length <= 32, {
+      message: "A network name is at most 32 bytes",
+    }),
+  password: z.string().regex(/^(?:|[\x20-\x7e]{8,63}|[0-9a-fA-F]{64})$/, {
+    message: "A password is empty, 8 to 63 printable characters, or 64 hex digits",
+  }),
+});
+
+export const zIssueIotSettingsImageBody = z.object({
+  experimentId: z.string().guid().describe("The experiment the device is onboarded to"),
+  network: zWifiNetwork.describe("The Wi-Fi network the unit joins. Never stored."),
+  timezone: z.string().min(1).max(47).describe("IANA time zone the unit keeps its clock in"),
+  firmwareVersion: z
+    .string()
+    .regex(/^[\x21-\x7e]{1,63}$/)
+    .describe("The release written with the image, or the running one when the image goes alone"),
+});
+
+// Returned once: the image holds the device's private key and Wi-Fi password, and the platform
+// keeps neither.
+export const zIotSettingsImage = z.object({
+  thingName: z.string(),
+  endpoint: z.string().describe("MQTT broker host the image points the device at"),
+  offset: z.number().int().nonnegative().describe("Flash address the image is written at"),
+  image: z.string().describe("The settings partition, base64"),
+  credentialsWriteId: z
+    .string()
+    .guid()
+    .describe("The credentials write this image starts, finished once it is on the unit"),
+});
+
 // The experiments a device serves, for the device-detail view.
 export const zDeviceExperiment = zExperiment
-  .pick({ id: true, name: true, status: true })
+  .pick({ id: true, name: true, status: true, organizationId: true })
   .extend({ addedAt: z.string().datetime() });
 
 export const zDeviceExperimentList = z.array(zDeviceExperiment);
@@ -515,6 +781,9 @@ export type DeviceProcedure = z.infer<typeof zDeviceProcedure>;
 export type DeviceAnswer = z.infer<typeof zDeviceAnswer>;
 export type DeviceOnboardingExperiment = z.infer<typeof zDeviceOnboardingExperiment>;
 export type DeviceOnboardingConfig = z.infer<typeof zDeviceOnboardingConfig>;
+export type WifiNetwork = z.infer<typeof zWifiNetwork>;
+export type IssueIotSettingsImageBody = z.infer<typeof zIssueIotSettingsImageBody>;
+export type IotSettingsImage = z.infer<typeof zIotSettingsImage>;
 export type DeviceExperiment = z.infer<typeof zDeviceExperiment>;
 export type DeviceExperimentList = z.infer<typeof zDeviceExperimentList>;
 export type IotCredentials = z.infer<typeof zIotCredentials>;
@@ -546,6 +815,9 @@ export type IotDeviceActivity = z.infer<typeof zIotDeviceActivity>;
 export type IotDeviceDetail = z.infer<typeof zIotDeviceDetail>;
 export type IotDeviceList = z.infer<typeof zIotDeviceList>;
 export type RegisterIotDeviceBody = z.infer<typeof zRegisterIotDeviceBody>;
+export type LookupIotDeviceQuery = z.infer<typeof zLookupIotDeviceQuery>;
+export type LookupIotDeviceResponse = z.infer<typeof zLookupIotDeviceResponse>;
+export type UpdateIotDeviceBody = z.infer<typeof zUpdateIotDeviceBody>;
 export type BulkRegisterIotDevicesBody = z.infer<typeof zBulkRegisterIotDevicesBody>;
 export type BulkRegisteredIotDevice = z.infer<typeof zBulkRegisteredIotDevice>;
 export type BulkRegisterIotDevicesResult = z.infer<typeof zBulkRegisterIotDevicesResult>;

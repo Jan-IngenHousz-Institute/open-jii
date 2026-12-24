@@ -35,7 +35,20 @@ export const zFirmwareFamilyPathParam = z.object({
   family: zFirmwareFamily,
 });
 
+/** A tag and an asset name as GitHub writes them, so neither can leave the release's path. */
+const zReleasePathSegment = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/)
+  .max(128);
+
+export const zFirmwareAssetPathParam = z.object({
+  family: zFirmwareFamily,
+  version: zReleasePathSegment.describe("Release tag, e.g. v1.4.0"),
+  asset: zReleasePathSegment.describe("Asset name, e.g. manifest.json"),
+});
+
 export type FirmwareFamily = z.infer<typeof zFirmwareFamily>;
 export type FirmwareRelease = z.infer<typeof zFirmwareRelease>;
 export type FirmwareReleaseAsset = z.infer<typeof zFirmwareReleaseAsset>;
 export type FirmwareReleaseList = z.infer<typeof zFirmwareReleaseList>;
+export type FirmwareAssetPathParam = z.infer<typeof zFirmwareAssetPathParam>;

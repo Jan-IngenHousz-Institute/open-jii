@@ -18,6 +18,7 @@ import { experimentVisualizationsContract } from "./domains/experiment/visualiza
 import { experimentWorkbooksContract } from "./domains/experiment/workbooks/experiment-workbooks.contract.ts";
 import { healthContract } from "./domains/health/health.contract.ts";
 import { iotCalibrationContract } from "./domains/iot/calibration/iot-calibration.contract.ts";
+import { iotDeviceActionContract } from "./domains/iot/device-action/iot-device-action.contract.ts";
 import { iotDeviceGroupContract } from "./domains/iot/device-group/iot-device-group.contract.ts";
 import { iotFirmwareContract } from "./domains/iot/firmware/iot-firmware.contract.ts";
 import { iotContract } from "./domains/iot/iot.contract.ts";
@@ -66,6 +67,7 @@ export const contract = {
     ...iotDeviceGroupContract,
     ...iotFirmwareContract,
     ...iotCalibrationContract,
+    ...iotDeviceActionContract,
   },
   macros: macroContract,
   metrics: metricsContract,

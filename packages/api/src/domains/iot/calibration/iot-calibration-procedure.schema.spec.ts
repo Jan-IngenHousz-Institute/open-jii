@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  captureWritesDeviceName,
   payloadSeriesIssue,
   procedureSeriesNames,
   requiredProcedureSeriesNames,
+  rigDeclarationRefs,
   acceptedSeriesNames,
   acceptedVerificationSeriesNames,
   verificationSeriesIssue,
@@ -483,6 +485,51 @@ describe("zCaptureProcedure", () => {
       expect(result.success).toBe(true);
     });
 
+    describe("a role that names a declared instrument", () => {
+      const declaration = { id: "6f1f6c2e-0d5c-4f3e-9a51-3f3a2b1c0d9e", revision: 2 };
+
+      it("accepts a role that names a declaration and its revision", () => {
+        const result = zCaptureProcedure.safeParse({
+          ...manualMiniparProcedure,
+          instruments: [{ role: "dut" }, { role: "par_ref", handshake: "Par_REF", declaration }],
+        });
+
+        expect(result.success).toBe(true);
+        expect(result.data && rigDeclarationRefs(result.data)).toEqual([
+          { role: "par_ref", declaration },
+        ]);
+      });
+
+      it("refuses a role that names a built-in model and a declaration at once", () => {
+        const result = zCaptureProcedure.safeParse({
+          ...manualMiniparProcedure,
+          instruments: [
+            { role: "dut" },
+            { role: "par_ref", handshake: "Par_REF", model: "minipar-reference", declaration },
+          ],
+        });
+
+        expect(result.success).toBe(false);
+        expect(result.error?.issues[0].path).toEqual(["instruments", 1, "declaration"]);
+      });
+
+      it.each([
+        ["no revision", { id: declaration.id }],
+        ["a revision of zero", { ...declaration, revision: 0 }],
+        ["an id that is not one", { ...declaration, id: "lamp" }],
+      ])("refuses a declaration with %s", (_case, ref) => {
+        const result = zCaptureProcedure.safeParse({
+          ...manualMiniparProcedure,
+          instruments: [
+            { role: "dut" },
+            { role: "par_ref", handshake: "Par_REF", declaration: ref },
+          ],
+        });
+
+        expect(result.success).toBe(false);
+      });
+    });
+
     it("rejects an auxiliary instrument claiming the dut role", () => {
       const result = zCaptureProcedure.safeParse({
         ...manualMiniparProcedure,
@@ -594,6 +641,22 @@ describe("zCaptureProcedure", () => {
       const result = zCaptureProcedure.safeParse({
         ...multispeqColorcalProcedure,
         protocols: { detector_scan: { pulses: Array.from({ length: 40_000 }, () => 20) } },
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("accepts a protocol declared as the list of protocols a MultispeQ takes", () => {
+      const result = zCaptureProcedure.safeParse({
+        ...multispeqColorcalProcedure,
+        protocols: { detector_scan: [{ label: "scan", pulses: [20] }] },
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it("rejects an empty protocol list", () => {
+      const result = zCaptureProcedure.safeParse({
+        ...multispeqColorcalProcedure,
+        protocols: { detector_scan: [] },
       });
       expect(result.success).toBe(false);
     });
@@ -713,6 +776,87 @@ describe("zCaptureProcedure", () => {
         1,
         "operator",
       ]);
+    });
+
+    it("accepts the device's name in a command to the device under test", () => {
+      const result = zCaptureProcedure.safeParse({
+        instruments: [{ role: "dut" }],
+        steps: [
+          {
+            kind: "read",
+            series: "unit_name",
+            read: [{ instrument: "dut", command: "set_name,{device.name}", as: "name" }],
+          },
+        ],
+      });
+      expect(result.success, result.success ? "" : JSON.stringify(result.error.issues)).toBe(true);
+      expect(result.data && captureWritesDeviceName(result.data)).toBe(true);
+    });
+
+    it("tells a capture that leaves the device's name alone", () => {
+      const result = zCaptureProcedure.safeParse(manualMiniparProcedure);
+      expect(result.data && captureWritesDeviceName(result.data)).toBe(false);
+    });
+
+    const NAME_REFUSAL =
+      '{device.name} can only be sent by a read step of the capture, in a command to the "dut" instrument';
+
+    function nameIssues(procedure: unknown) {
+      const result = zCaptureProcedure.safeParse(procedure);
+      return result.success
+        ? []
+        : result.error.issues.map((issue) => ({ path: issue.path, message: issue.message }));
+    }
+
+    const READ_NAME = { instrument: "dut", command: "set_name,{device.name}", as: "name" };
+    const AIM_LAMP = { kind: "operator", prompt: "Aim the lamp at the reference" };
+
+    // A bench instrument is bound to its role by the name it reports.
+    it.each([
+      ["a read step", "steps"],
+      ["the verify phase", "verify"],
+    ])("rejects the device's name in a command to a bench instrument in %s", (_case, phase) => {
+      const naming = {
+        kind: "read",
+        series: "ref_name",
+        read: [{ ...READ_NAME, instrument: "par_ref" }],
+      };
+
+      expect(
+        nameIssues({
+          instruments: [{ role: "dut" }, { role: "par_ref", handshake: "Par_REF" }],
+          steps: phase === "steps" ? [naming] : [AIM_LAMP],
+          ...(phase === "verify" ? { verify: [naming] } : {}),
+        }),
+      ).toContainEqual({ path: [phase, 0, "read", 0, "command"], message: NAME_REFUSAL });
+    });
+
+    // The verify phase runs after the run is recorded, so its write would go unrecorded.
+    it("rejects the device's name in the verify phase, even to the device under test", () => {
+      expect(
+        nameIssues({
+          instruments: [{ role: "dut" }],
+          steps: [AIM_LAMP],
+          verify: [{ kind: "read", series: "unit_name", read: [READ_NAME] }],
+        }),
+      ).toContainEqual({ path: ["verify", 0, "read", 0, "command"], message: NAME_REFUSAL });
+    });
+
+    // A sweep reads at every setpoint, so it would confirm and write the name again each time.
+    it("rejects the device's name in a sweep, even to the device under test", () => {
+      expect(
+        nameIssues({
+          instruments: [{ role: "dut" }, { role: "lamp", handshake: "KIPRIM" }],
+          steps: [
+            {
+              kind: "sweep",
+              series: "par_sweep",
+              stimulus: { instrument: "lamp", set: "current_a", values: [0.8, 2.4] },
+              read: [READ_NAME],
+            },
+          ],
+        }),
+      ).toContainEqual({ path: ["steps", 0, "read", 0, "command"], message: NAME_REFUSAL });
     });
 
     // Outside a sweep there is no setpoint, so the device would be sent the braces themselves.
