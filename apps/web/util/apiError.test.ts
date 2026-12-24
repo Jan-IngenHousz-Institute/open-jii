@@ -357,6 +357,22 @@ describe("sentences for a write that must be done again", () => {
   );
 });
 
+describe("sentences for a release worth downloading again", () => {
+  // "Start over" is the button that discards a held settings image.
+  it.each([
+    ["en-US", enCommon, "Try again to download", /start (again|over)/i],
+    ["nl-NL", nlCommon, "Probeer het opnieuw om", /begin opnieuw/i],
+    ["de-DE", deCommon, "Versuchen Sie es erneut", /starten sie erneut|neu beginnen/i],
+  ] as const)("asks to try again, not to start over, in %s", (_, bundle, tryAgain, startOver) => {
+    for (const code of ["RELEASE_IMAGE_DAMAGED", "RELEASE_SIGNATURE_INVALID"] as const) {
+      const sentence = bundle.errors.reason[code];
+
+      expect(sentence).toContain(tryAgain);
+      expect(sentence).not.toMatch(startOver);
+    }
+  });
+});
+
 describe("sentences for a value the fit could not compute", () => {
   const bundles = { "en-US": enCommon, "nl-NL": nlCommon, "de-DE": deCommon };
 
