@@ -19,7 +19,7 @@ it("keeps every browser route, operation id and success status aligned with the 
       if (!route?.path || !route.method) throw new Error(`Missing HTTP route for ${id}`);
       const method = route.method.toLowerCase();
       const item = document.paths?.[route.path];
-      if (group === contract.agentWrites) {
+      if (group === contract.agentWrites || group === contract.assistant) {
         expect(item ?? {}, id).not.toHaveProperty(method);
         continue;
       }

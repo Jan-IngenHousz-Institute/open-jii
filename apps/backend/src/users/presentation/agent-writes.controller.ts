@@ -6,10 +6,10 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { agentWriteContract } from "@repo/api/domains/agent-write/agent-write.contract";
 
+import { InteractiveSessionGuard } from "../../common/guards/interactive-session.guard";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { ListAgentWritesUseCase } from "../application/use-cases/list-agent-writes/list-agent-writes";
 import { ListDisconnectedAppsUseCase } from "../application/use-cases/list-disconnected-apps/list-disconnected-apps";
-import { InteractiveSessionGuard } from "./interactive-session.guard";
 
 @Controller()
 @UseGuards(InteractiveSessionGuard)

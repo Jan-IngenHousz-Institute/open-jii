@@ -9,7 +9,6 @@ import { ListDisconnectedAppsUseCase } from "./application/use-cases/list-discon
 import { AgentWriteRepository } from "./core/repositories/agent-write.repository";
 import { AgentWriteAdapter } from "./presentation/agent-write.adapter";
 import { AgentWritesController } from "./presentation/agent-writes.controller";
-import { InteractiveSessionGuard } from "./presentation/interactive-session.guard";
 
 @Global()
 @Module({
@@ -17,7 +16,6 @@ import { InteractiveSessionGuard } from "./presentation/interactive-session.guar
   providers: [
     AgentWriteRepository,
     AgentWriteAdapter,
-    InteractiveSessionGuard,
     AgentWriteRetentionService,
     BeginAgentWriteUseCase,
     FinishAgentWriteUseCase,

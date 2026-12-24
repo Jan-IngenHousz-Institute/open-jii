@@ -1786,3 +1786,79 @@ export const agentCreateRequests = pgTable(
     unique("agent_create_requests_write").on(t.writeId),
   ],
 );
+
+// Closing an account keeps the user row, so the closure deletes these rows itself.
+export const assistantThreads = pgTable(
+  "assistant_threads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 120 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }).defaultNow().notNull(),
+    feedback: text("feedback", { enum: ["yes", "no", "dismissed"] }),
+    feedbackImprovement: varchar("feedback_improvement", { length: 1000 }),
+    feedbackAt: timestamp("feedback_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("assistant_threads_by_last_use").on(t.userId, t.lastUsedAt, t.id),
+    check("assistant_threads_feedback", sql`${t.feedback} IN ('yes', 'no', 'dismissed')`),
+    check(
+      "assistant_threads_feedback_at",
+      sql`(${t.feedback} IS NULL) = (${t.feedbackAt} IS NULL)`,
+    ),
+    check(
+      "assistant_threads_feedback_improvement",
+      sql`${t.feedbackImprovement} IS NULL OR (${t.feedback} IS NOT NULL AND ${t.feedback} <> 'dismissed')`,
+    ),
+  ],
+);
+
+export const assistantTurns = pgTable(
+  "assistant_turns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    threadId: uuid("thread_id")
+      .notNull()
+      .references(() => assistantThreads.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    question: text("question").notNull(),
+    state: text("state", { enum: ["running", "succeeded", "stopped", "failed"] })
+      .default("running")
+      .notNull(),
+    failureReason: text("failure_reason", {
+      enum: ["provider_error", "time_limit", "session_ended", "interrupted", "answer_too_long"],
+    }),
+    // The ordered parts that zAssistantAnswer in @repo/api describes.
+    answer: jsonb("answer").default([]).notNull(),
+    model: text("model").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("assistant_turns_position").on(t.threadId, t.position),
+    check(
+      "assistant_turns_state",
+      sql`${t.state} IN ('running', 'succeeded', 'stopped', 'failed')`,
+    ),
+    check(
+      "assistant_turns_failure_reason",
+      sql`${t.failureReason} IN ('provider_error', 'time_limit', 'session_ended', 'interrupted', 'answer_too_long')`,
+    ),
+    check(
+      "assistant_turns_failed_with_reason",
+      sql`(${t.state} = 'failed') = (${t.failureReason} IS NOT NULL)`,
+    ),
+    check("assistant_turns_finished_at", sql`(${t.state} = 'running') = (${t.finishedAt} IS NULL)`),
+  ],
+);
+
+// No row means every setting is at its default.
+export const assistantPreferences = pgTable("assistant_preferences", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  allowChanges: boolean("allow_changes").default(false).notNull(),
+});
