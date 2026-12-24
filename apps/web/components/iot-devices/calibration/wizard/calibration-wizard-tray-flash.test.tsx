@@ -1,4 +1,6 @@
-import { manifestImages, manifestJson } from "@/test/bench-release";
+import { SERIAL_ACCESS } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import type { UnitReply } from "@/hooks/iot/useBenchFlash/web-serial-access";
+import { ambyteBundle, ambyteImages, manifestImages, manifestJson } from "@/test/bench-release";
 import { stubBlobReading } from "@/test/blob-reading";
 import {
   createCalibrationDefinition,
@@ -16,8 +18,11 @@ import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type * as IotModule from "@repo/iot";
 import { MINIPAR_SERIAL_PROTOCOL } from "@repo/iot";
 import type { BootloaderUnit, FlashPlan, FlashProgress } from "@repo/iot";
+import { AppImageSigner, buildAppImage } from "@repo/iot/flash/testing/signed-app-image";
 
 import { CalibrationWizard } from "./calibration-wizard";
 
@@ -25,7 +30,19 @@ const MAC = "a4:cf:12:6b:3e:01";
 const DEFINITION_ID = "22222222-2222-4222-8222-222222222222";
 const FLASH_ID = "33333333-3333-4333-8333-333333333333";
 
-const bench = vi.hoisted(() => ({ version: "1.3.0", partitionTable: new Uint8Array() }));
+const trusted = vi.hoisted((): string[] => []);
+
+vi.mock("@repo/iot", async (importOriginal) => ({
+  ...(await importOriginal<typeof IotModule>()),
+  AMBYTE_RELEASE_KEY_DIGESTS: trusted,
+}));
+
+const bench = vi.hoisted(() => ({
+  chip: "ESP32-C3",
+  version: "1.3.0",
+  partitionTable: new Uint8Array(),
+  clock: 0,
+}));
 
 /** The unit's ROM bootloader; a write leaves it running the release. */
 vi.mock("@repo/iot/flash/web/esptool-bootloader", async () => {
@@ -33,7 +50,7 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", async () => {
 
   return {
     EsptoolBootloader: class extends FakeAmbitBootloader {
-      unit: BootloaderUnit = { chip: "ESP32-C3", mac: MAC };
+      unit: BootloaderUnit = { chip: bench.chip, mac: MAC };
 
       constructor() {
         super(bench.partitionTable);
@@ -81,20 +98,104 @@ function octetStream(data: Uint8Array) {
   });
 }
 
+const ASSET_HEADERS = {
+  "content-type": "application/octet-stream",
+  "content-disposition": 'attachment; filename="asset"',
+};
+
 async function serveRelease() {
   const manifest = new TextEncoder().encode(JSON.stringify(await manifestJson(IMAGES, "1.4.0")));
 
   server.mount(contract.iot.listIotFirmwareReleases, { body: { releases: [V140] } });
   server.mount(contract.iot.downloadIotFirmwareAsset, {
-    headers: {
-      "content-type": "application/octet-stream",
-      "content-disposition": 'attachment; filename="asset"',
-    },
+    headers: ASSET_HEADERS,
     body: ({ params }: SpyCall) => {
       const image = new Map(Object.entries(IMAGES)).get(String(params.asset))?.data;
       return octetStream(image ?? manifest);
     },
   });
+}
+
+const AMBYTE_BUNDLE = "ambyte-iot-v1.4.0.zip";
+const NEW_AMBYTE = createIotDevice({ deviceType: "ambyte", serialNumber: MAC, name: "Ambyte 1" });
+
+/** A tray of Ambytes, with a release signed by a trusted key and one device under the chip's MAC. */
+async function serveAmbytes() {
+  const signer = await AppImageSigner.create();
+  trusted.push(signer.keyDigest);
+  const app = await signer.sign(await buildAppImage({ version: "1.4.0" }));
+  const bundle = ambyteBundle(ambyteImages(app));
+
+  serveDefinition("ambyte");
+  server.mount(contract.iot.getIotDevice, { body: createIotDeviceDetail(NEW_AMBYTE) });
+  server.mount(contract.iot.lookupIotDevice, { body: { device: NEW_AMBYTE } });
+  server.mount(contract.iot.listIotFirmwareReleases, {
+    body: {
+      releases: [
+        createFirmwareRelease({
+          version: "v1.4.0",
+          assets: [
+            {
+              name: AMBYTE_BUNDLE,
+              sizeBytes: bundle.length,
+              downloadUrl: `https://example.org/${AMBYTE_BUNDLE}`,
+            },
+          ],
+        }),
+      ],
+    },
+  });
+  server.mount(contract.iot.downloadIotFirmwareAsset, {
+    headers: ASSET_HEADERS,
+    body: () => octetStream(bundle),
+  });
+}
+
+/** What the Ambyte prints to whoever opens its port, on a clock that moves only when waited on. */
+function ambyteSays(reply: () => UnitReply) {
+  const access = SERIAL_ACCESS.ambyte;
+  vi.spyOn(access, "read").mockImplementation(() => Promise.resolve(reply()));
+  vi.spyOn(access, "now").mockImplementation(() => bench.clock);
+  vi.spyOn(access, "pause").mockImplementation((ms) => {
+    bench.clock += ms;
+    return Promise.resolve();
+  });
+}
+
+function serveDefinition(family: CalibrationFamily) {
+  const definition = createCalibrationDefinition({ id: DEFINITION_ID, family });
+  server.mount(contract.iot.getCalibrationDefinition, { body: definition });
+  server.mount(contract.iot.getCalibrationVersionForFirmware, {
+    body: createCalibrationDefinitionVersion({
+      definitionId: DEFINITION_ID,
+      captureProcedure: definition.captureProcedure,
+    }),
+  });
+}
+
+function serveRecord(deviceId: string) {
+  const row = createFlashAction({ id: FLASH_ID, deviceId, outcome: "started" });
+  return {
+    start: server.mount(contract.iot.startDeviceFlash, { body: row }),
+    finish: server.mount(contract.iot.finishDeviceFlash, { body: row }),
+  };
+}
+
+async function openTray(family: CalibrationFamily) {
+  render(
+    <CalibrationWizard family={family} presetDefinitionId={DEFINITION_ID} onClose={vi.fn()} />,
+  );
+  await userEvent.click(
+    await screen.findByRole("button", { name: "iot.calibration.connect.action" }),
+  );
+}
+
+async function pressFlash() {
+  const flash = await screen.findByRole("button", {
+    name: "iot.calibration.sitting.flash.start:v1.4.0",
+  });
+  await waitFor(() => expect(flash).toBeEnabled());
+  await userEvent.click(flash);
 }
 
 let restoreBlobReading: () => void;
@@ -109,6 +210,8 @@ afterAll(() => {
 
 describe("a tray that flashes with the bench's own flasher", { timeout: 40_000 }, () => {
   beforeEach(async () => {
+    bench.chip = "ESP32-C3";
+    bench.clock = 0;
     bench.version = "1.3.0";
     bench.partitionTable = IMAGES["partitions.bin"].data;
     Object.defineProperty(navigator, "serial", {
@@ -116,14 +219,7 @@ describe("a tray that flashes with the bench's own flasher", { timeout: 40_000 }
       configurable: true,
     });
 
-    const definition = createCalibrationDefinition({ id: DEFINITION_ID, family: "minipar" });
-    server.mount(contract.iot.getCalibrationDefinition, { body: definition });
-    server.mount(contract.iot.getCalibrationVersionForFirmware, {
-      body: createCalibrationDefinitionVersion({
-        definitionId: DEFINITION_ID,
-        captureProcedure: definition.captureProcedure,
-      }),
-    });
+    serveDefinition("minipar");
     server.mount(contract.iot.listMyBenchInstrumentDeclarations, { body: [] });
     server.mount(contract.iot.listCalibrationDefinitions, { body: [] });
     server.mount(contract.iot.getActiveDeviceCalibration, { body: null });
@@ -142,16 +238,9 @@ describe("a tray that flashes with the bench's own flasher", { timeout: 40_000 }
   });
 
   it("flashes a unit named by hand as a device registered under a typed serial, and keeps it that device", async () => {
-    const row = createFlashAction({ id: FLASH_ID, deviceId: LABELLED.id, outcome: "started" });
-    const start = server.mount(contract.iot.startDeviceFlash, { body: row });
-    const finish = server.mount(contract.iot.finishDeviceFlash, { body: row });
+    const { start, finish } = serveRecord(LABELLED.id);
     const register = server.mount(contract.iot.registerIotDevice, { status: 500 });
-    render(
-      <CalibrationWizard family="minipar" presetDefinitionId={DEFINITION_ID} onClose={vi.fn()} />,
-    );
-    await userEvent.click(
-      await screen.findByRole("button", { name: "iot.calibration.connect.action" }),
-    );
+    await openTray("minipar");
 
     await userEvent.click(
       await screen.findByRole("radio", { name: /MiniPAR 7/ }, { timeout: 10_000 }),
@@ -160,11 +249,7 @@ describe("a tray that flashes with the bench's own flasher", { timeout: 40_000 }
     expect(
       await screen.findByText("iot.calibration.sitting.flash.unchecked:MiniPAR 7:MP-07"),
     ).toBeInTheDocument();
-    const flash = await screen.findByRole("button", {
-      name: "iot.calibration.sitting.flash.start:v1.4.0",
-    });
-    await waitFor(() => expect(flash).toBeEnabled());
-    await userEvent.click(flash);
+    await pressFlash();
 
     await waitFor(() => expect(finish.body).toEqual({ outcome: "succeeded" }), {
       timeout: 20_000,
@@ -176,5 +261,55 @@ describe("a tray that flashes with the bench's own flasher", { timeout: 40_000 }
     );
     expect(screen.queryByText("iot.calibration.sitting.whichDevice")).toBeNull();
     expect(register.called).toBe(false);
+  });
+
+  describe("over an Ambyte that answers nothing", () => {
+    beforeEach(async () => {
+      bench.chip = "ESP32-S3";
+      const serial = new SimulatedSerial(() => "");
+      serial.isSilent = true;
+      Object.defineProperty(navigator, "serial", { value: serial, configurable: true });
+      await serveAmbytes();
+    });
+
+    async function readInBootloader() {
+      await openTray("ambyte");
+      await userEvent.click(
+        await screen.findByRole(
+          "button",
+          { name: "iot.calibration.sitting.boot.read" },
+          { timeout: 20_000 },
+        ),
+      );
+      await screen.findByText(`iot.calibration.sitting.boot.identified:${MAC}`);
+    }
+
+    it("flashes a new board, whose boot ROM and partition table say its flash is erased", async () => {
+      bench.partitionTable = new Uint8Array();
+      ambyteSays(() =>
+        bench.version === "1.4.0"
+          ? { version: "1.4.0", printed: "" }
+          : { printed: "invalid header: 0xffffffff", storage: { kind: "blank" } },
+      );
+      const { start, finish } = serveRecord(NEW_AMBYTE.id);
+
+      await readInBootloader();
+      await pressFlash();
+
+      await waitFor(() => expect(finish.body).toEqual({ outcome: "succeeded" }));
+      expect(start.params).toMatchObject({ deviceId: NEW_AMBYTE.id });
+    });
+
+    it("refuses one that only stays silent", async () => {
+      ambyteSays(() => ({ printed: "", storage: { kind: "unknown" }, isSilent: true }));
+      const { finish } = serveRecord(NEW_AMBYTE.id);
+
+      await readInBootloader();
+      await pressFlash();
+
+      expect(await screen.findAllByText(/errors\.reason\.UNIT_STORAGE_UNKNOWN/)).not.toEqual([]);
+      expect(finish.body).toMatchObject({ failure: { code: "UNIT_STORAGE_UNKNOWN" } });
+      expect(bench.version).toBe("1.3.0");
+    });
   });
 });
