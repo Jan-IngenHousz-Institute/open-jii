@@ -131,6 +131,11 @@ the one you took off keeps its own row.
 the computer, offers **Register this unit** when no device matches it, and flashes it, as
 [Flash a unit](/guide/devices-protocols/firmware#flash-a-unit) describes.
 
+An Ambit names its serial when the wizard asks it, which firmware 1.3.0 and later
+answers, so a new one is registered like any other unit that reports its serial. One
+registered with the bytes of its address in the opposite order is matched to its device.
+On older firmware it reports no serial and is registered by hand.
+
 A MiniPAR on firmware from mid-June 2026 reports its MAC and is looked up like any unit.
 On older firmware it reports no serial, so the wizard asks **Which device is this?** and,
 under the list, offers to register it with the family and its turn's name filled in and
