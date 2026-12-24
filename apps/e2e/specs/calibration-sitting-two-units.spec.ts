@@ -5,13 +5,14 @@ import type { MiniParTruth } from "../serial-bench/bench-model.ts";
 import { CalibrationApi } from "../serial-bench/calibration-api.ts";
 import { CalibrationWizardPage } from "../serial-bench/calibration-wizard-page.ts";
 import { MiniParConsole } from "../serial-bench/minipar-console.ts";
-import { MINIPAR_PAR_PROCEDURE } from "../serial-bench/seeded-procedures.ts";
+import { MINIPAR_PAR_PROCEDURE, SEEDED_MINIPAR_MAC } from "../serial-bench/seeded-procedures.ts";
 
 test.skip(process.env.E2E_CALIBRATION !== "1", "Calibration specs run when E2E_CALIBRATION=1");
 test.use({ video: "on" });
 test.setTimeout(180_000);
 
 const TRUTH: MiniParTruth = {
+  mac: SEEDED_MINIPAR_MAC,
   slope: 1.0412,
   intercept: -2.3307,
   channelCoefficients: [
@@ -25,7 +26,7 @@ const LIGHT_AT = new Map([
   ["darkness", 0],
 ]);
 
-// A MiniPAR reports no serial, so the operator names each unit; the seed holds one MiniPAR.
+// Both units report the seeded MiniPAR's MAC, so the sitting looks each up as that device.
 const DEVICE_NAME = "[Seed] MiniPAR Sensor 01";
 
 test("measures a second unit after Next unit, in the same sitting as the first", async ({
@@ -44,7 +45,6 @@ test("measures a second unit after Next unit, in the same sitting as the first",
 
   async function measure(unitId: string): Promise<void> {
     await wizard.connectDevice(serialBench, unitId);
-    await page.getByRole("radio", { name: DEVICE_NAME }).check();
     await wizard.continue();
     await wizard.acknowledge(/Place the MiniPAR next to the reference PAR sensor/);
     for (const [setup, par] of LIGHT_AT) {
