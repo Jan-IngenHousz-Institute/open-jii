@@ -464,6 +464,7 @@ const IDENTITY_FAILURE: BenchFlashFailure = {
 function serveSettingsImage() {
   server.mount(contract.experiments.listExperiments, { body: [EXPERIMENT] });
   const issue = server.mount(contract.iot.issueIotSettingsImage, {
+  server.mount(contract.experiments.getExperimentLocations, { body: [] });
     body: {
       thingName: THING_NAME,
       endpoint: "example-ats.iot.eu-central-1.amazonaws.com",
@@ -511,6 +512,7 @@ async function fillSettings() {
   await user.type(screen.getByLabelText("iot.devices.firmware.flash.ambyte.ssid"), "JII-Field");
   await user.type(screen.getByLabelText("iot.devices.firmware.flash.ambyte.password"), PASSWORD);
   await user.click(
+  await screen.findByText("iot.devices.firmware.flash.ambyte.timezoneFrom.noSite");
     screen.getByRole("checkbox", { name: "iot.devices.firmware.flash.ambyte.timezoneConfirm" }),
   );
 

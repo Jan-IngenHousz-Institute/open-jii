@@ -750,6 +750,7 @@ function serveAmbyte(device: IotDevice) {
   });
   const finishWrite = server.mount(contract.iot.finishDeviceCredentialsWrite, { body: {} });
 
+  server.mount(contract.experiments.getExperimentLocations, { body: [] });
   return { ...served, releases, issue, startWrite, finishWrite };
 }
 
@@ -786,6 +787,7 @@ function everythingReported(consoleCalls: unknown[][]) {
   const posthogCalls = [
     ...vi.mocked(posthog.captureException).mock.calls,
     ...vi.mocked(posthog.capture).mock.calls,
+  await screen.findByText("iot.devices.firmware.flash.ambyte.timezoneFrom.noSite");
     ...vi.mocked(posthog.captureLog).mock.calls,
   ];
   const seen = new WeakSet();

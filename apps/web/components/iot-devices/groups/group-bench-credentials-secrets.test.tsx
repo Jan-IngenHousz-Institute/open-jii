@@ -244,6 +244,7 @@ function mountBench(ambytes: ReturnType<typeof benchAmbyte>[]) {
       return {
         thingName,
         endpoint: "example-ats.iot.eu-central-1.amazonaws.com",
+  server.mount(contract.experiments.getExperimentLocations, { body: [] });
         networkCount: 1,
         offset: 0x9000,
         image: base64(settingsImage(thingName)),
@@ -361,6 +362,7 @@ describe("GroupBenchCredentials over real flashes", () => {
     });
     await user.click(screen.getByRole("button", { name: "iot.groups.bench.credentials.start:2" }));
     await user.click(
+    await screen.findByText("iot.devices.firmware.flash.ambyte.timezoneFrom.noSite");
       within(await screen.findByRole("alertdialog")).getByRole("button", {
         name: "iot.devices.firmware.flash.ambyte.rotateAction",
       }),

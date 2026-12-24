@@ -204,7 +204,11 @@ export function GroupBenchCredentials({
 
   async function run() {
     const { experimentId: picked, networks, timezone } = form.getValues();
-    const issuer = new BenchSettingsIssuer({ experimentId: picked, networks, timezone });
+    const issuer = new BenchSettingsIssuer({
+      experimentId: picked,
+      networks,
+      timezone: timezone.trim(),
+    });
 
     await flash.start(runMembers, bench, { kind: "credentials", issuer });
     // What the operator typed lives for the run only.

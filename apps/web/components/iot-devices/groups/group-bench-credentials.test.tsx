@@ -24,6 +24,7 @@ import { contract } from "@repo/api/contract";
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
 import type { DeviceAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
+import type { ExperimentLocation } from "@repo/api/domains/experiment/locations/experiment-locations.schema";
 import { GenericDeviceDriver, isSensorFamily } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
@@ -192,6 +193,8 @@ interface Bench {
 }
 
 /** The members whose latest credentials write the record holds as not on the unit. */
+  /** The sites of whichever experiment is picked. */
+  locations?: ExperimentLocation[];
 const notOnUnit = new Set<string>();
 
 function mountBench({
@@ -203,6 +206,7 @@ function mountBench({
 }: Bench) {
   bench.units = units;
   server.mount(contract.iot.getIotDeviceGroup, { body: createDeviceGroupDetail({ id: GROUP_ID }) });
+  locations = [],
   const memberReads = server.mount(contract.iot.listIotDeviceGroupMembers, {
     body: () =>
       members.map((member) => ({
@@ -228,6 +232,7 @@ function mountBench({
   server.mount(contract.iot.listDeviceExperiments, {
     body: (call: SpyCall) =>
       (bindings.get(String(call.params.deviceId)) ?? []).map((experiment) => ({
+  server.mount(contract.experiments.getExperimentLocations, { body: locations });
         ...experiment,
         status: "active",
         addedAt: "2026-12-01T10:00:00.000Z",
@@ -280,7 +285,7 @@ async function chooseCredentials() {
   await screen.findByText("iot.groups.bench.credentials.settingsTitle");
 }
 
-async function fillSettings() {
+async function fillExperimentAndNetwork() {
   const user = userEvent.setup();
 
   await user.click(
@@ -295,6 +300,14 @@ async function fillSettings() {
   await user.click(
     screen.getByRole("checkbox", { name: "iot.devices.firmware.flash.ambyte.timezoneConfirm" }),
   );
+}
+
+/** The settings of an experiment without a site, whose browser zone a person confirms. */
+async function fillSettings() {
+  const user = userEvent.setup();
+
+  await fillExperimentAndNetwork();
+  await screen.findByText("iot.devices.firmware.flash.ambyte.timezoneFrom.noSite");
 }
 
 const requestPort = vi.fn<() => Promise<SerialPort>>();

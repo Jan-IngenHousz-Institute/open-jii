@@ -6,56 +6,74 @@ import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { AMBYTE_ZONES } from "@repo/api/domains/iot/ambyte-zone-table";
 import { zWifiNetwork } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { Form } from "@repo/ui/components/form";
 
 import { FirmwareAmbyteSettingsFields } from "./firmware-ambyte-settings-fields";
+import { browserTimezone } from "./firmware-ambyte-timezone-fields";
 
 type Translate = ReturnType<typeof useTranslation>["t"];
 
 /** The firmware's settings hold one network so far; the image takes up to three. */
 const AMBYTE_NETWORK_CAPACITY = 1;
 
+/** Where the time zone in the field comes from. Only a site's own needs no confirmation. */
+const zTimezoneSource = z.enum(["browser", "site", "operator"]);
+
 // The contract's network rules, with sentences the form can show.
 export function ambyteSettingsFormSchema(t: Translate) {
-  return z.object({
-    experimentId: z.string().min(1, t("iot.devices.firmware.flash.ambyte.experimentRequired")),
-    networks: z
-      .array(
-        z.object({
-          ssid: z.string().refine((ssid) => zWifiNetwork.shape.ssid.safeParse(ssid).success, {
-            message: t("iot.devices.firmware.flash.ambyte.ssidInvalid"),
-          }),
-          password: z
-            .string()
-            .refine((password) => zWifiNetwork.shape.password.safeParse(password).success, {
-              message: t("iot.devices.firmware.flash.ambyte.passwordInvalid"),
+  return z
+    .object({
+      experimentId: z.string().min(1, t("iot.devices.firmware.flash.ambyte.experimentRequired")),
+      networks: z
+        .array(
+          z.object({
+            ssid: z.string().refine((ssid) => zWifiNetwork.shape.ssid.safeParse(ssid).success, {
+              message: t("iot.devices.firmware.flash.ambyte.ssidInvalid"),
             }),
+            password: z
+              .string()
+              .refine((password) => zWifiNetwork.shape.password.safeParse(password).success, {
+                message: t("iot.devices.firmware.flash.ambyte.passwordInvalid"),
+              }),
+          }),
+        )
+        .min(1)
+        .max(AMBYTE_NETWORK_CAPACITY),
+      siteId: z.string(),
+      timezone: z
+        .string()
+        .trim()
+        .min(1, t("iot.devices.firmware.flash.ambyte.timezoneInvalid"))
+        .refine((timezone) => AMBYTE_ZONES.has(timezone), {
+          message: t("iot.devices.firmware.flash.ambyte.timezoneUnknown"),
         }),
-      )
-      .min(1)
-      .max(AMBYTE_NETWORK_CAPACITY),
-    timezone: z
-      .string()
-      .trim()
-      .min(1, t("iot.devices.firmware.flash.ambyte.timezoneInvalid"))
-      .max(47, t("iot.devices.firmware.flash.ambyte.timezoneInvalid")),
-    timezoneConfirmed: z.boolean().refine((confirmed) => confirmed, {
-      message: t("iot.devices.firmware.flash.ambyte.timezoneUnconfirmed"),
-    }),
-  });
+      timezoneSource: zTimezoneSource,
+      timezoneConfirmed: z.boolean(),
+    })
+    .refine(
+      ({ timezone, timezoneSource, timezoneConfirmed }) =>
+        timezone === "" || timezoneSource === "site" || timezoneConfirmed,
+      {
+        path: ["timezoneConfirmed"],
+        message: t("iot.devices.firmware.flash.ambyte.timezoneUnconfirmed"),
+      },
+    );
 }
 
 export type AmbyteSettingsValues = z.infer<ReturnType<typeof ambyteSettingsFormSchema>>;
 
-/** Empty fields, with the browser's time zone, which a person still has to confirm. */
+/** Empty fields, with the browser's time zone until the picked experiment's site names one. */
 export function ambyteSettingsDefaults(): AmbyteSettingsValues {
   return {
     experimentId: "",
     networks: [{ ssid: "", password: "" }],
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    siteId: "",
+    timezone: browserTimezone(),
+    timezoneSource: "browser",
     timezoneConfirmed: false,
   };
 }
