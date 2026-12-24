@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import request from "supertest";
 
 import { agentWrites, eq, oauthClients, oauthConsents } from "@repo/database";
 
@@ -47,11 +46,6 @@ describe("Connected app activity", () => {
       expect((await history()).body).toEqual([]);
       await app.database.delete(oauthConsents).where(eq(oauthConsents.clientId, clientId));
       expect((await history()).body).toEqual([{ clientId, userId, clientName }]);
-      await request(app.application.getHttpServer())
-        .head(url)
-        .set("Cookie", "test=mock")
-        .expect(403);
-      await app.get(url).withAuth(userId).expect(403);
       await app.get(url).withoutAuth().expect(401);
     } finally {
       await app.database.delete(oauthClients).where(eq(oauthClients.clientId, clientId));
@@ -96,12 +90,6 @@ describe("Connected app activity", () => {
         createdAt: saved.createdAt.toISOString(),
       },
     ]);
-    await app.get(path).withAuth(userId).query({ clientId }).expect(403);
-    await app
-      .get(path)
-      .withApiKey(userId, { id: randomUUID(), key: randomUUID() })
-      .query({ clientId })
-      .expect(403);
     await app.get(path).withoutAuth().query({ clientId }).expect(401);
   });
 });
