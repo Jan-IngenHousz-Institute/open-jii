@@ -1,6 +1,7 @@
-import { createCalibrationDefinition } from "@/test/factories";
+import { orpc } from "@/lib/orpc";
+import { createCalibrationDefinition, createCalibrationDefinitionDetail } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { renderHook, waitFor } from "@/test/test-utils";
+import { createTestQueryClient, renderHook, waitFor } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -21,6 +22,28 @@ describe("useCalibrationDefinition", () => {
       expect(result.current.data?.captureProcedure.steps).toHaveLength(1);
     });
     expect(spy.params.definitionId).toBe(DEFINITION_ID);
+  });
+
+  it("asks again on mount when told to, however new the copy it holds", async () => {
+    const held = createCalibrationDefinitionDetail({ id: DEFINITION_ID, isDraft: true });
+    const queryKey = orpc.iot.getCalibrationDefinition.queryKey({
+      input: { definitionId: DEFINITION_ID },
+    });
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryDefaults(queryKey, { staleTime: Infinity, gcTime: Infinity });
+    queryClient.setQueryData(queryKey, held);
+    server.mount(contract.iot.getCalibrationDefinition, { body: { ...held, isDraft: false } });
+
+    const { result } = renderHook(
+      () => useCalibrationDefinition(DEFINITION_ID, { freshOnMount: true }),
+      { queryClient },
+    );
+
+    expect(result.current.isFetchedAfterMount).toBe(false);
+    await waitFor(() => {
+      expect(result.current.data?.isDraft).toBe(false);
+    });
+    expect(result.current.isFetchedAfterMount).toBe(true);
   });
 
   it("stays put with no definition chosen", async () => {

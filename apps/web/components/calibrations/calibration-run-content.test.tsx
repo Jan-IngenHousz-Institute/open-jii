@@ -1,3 +1,4 @@
+import { orpc } from "@/lib/orpc";
 import {
   createCalibrationDefinitionDetail,
   createCalibrationDefinitionVersion,
@@ -10,10 +11,15 @@ import { useParams } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { CalibrationDefinitionDetail } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
 import { CalibrationRunContent } from "./calibration-run-content";
 
 const definition = createCalibrationDefinitionDetail({ name: "PAR bench", family: "minipar" });
+
+const DEFINITION_KEY = orpc.iot.getCalibrationDefinition.queryKey({
+  input: { definitionId: definition.id },
+});
 
 const devices = [
   createIotDevice({ name: "Bench MiniPAR", deviceType: "minipar" }),
@@ -73,6 +79,53 @@ describe("CalibrationRunContent", () => {
 
       expect(await screen.findByText("iot.calibration.connect.draftReleased")).toBeInTheDocument();
       expect(versionSpy.called).toBe(false);
+    });
+
+    describe("when the page before left an older copy behind", () => {
+      function renderOver(cached: CalibrationDefinitionDetail) {
+        const queryClient = createTestQueryClient();
+        queryClient.setQueryDefaults(DEFINITION_KEY, { staleTime: Infinity, gcTime: Infinity });
+        queryClient.setQueryData(DEFINITION_KEY, cached);
+        render(<CalibrationRunContent />, { queryClient });
+      }
+
+      it("asks which to run when a draft was opened since", async () => {
+        server.mount(contract.iot.getCalibrationDefinition, {
+          body: { ...definition, version: 2, isDraft: true, latestReleasedVersion: 1 },
+        });
+        const versionSpy = mountVersionRoute();
+        renderOver({ ...definition, isDraft: false, latestReleasedVersion: 1 });
+
+        expect(screen.queryByText("iot.calibration.connect.hint")).toBeNull();
+        expect(await screen.findByText("iot.calibration.trial.chooseTitle")).toBeInTheDocument();
+        expect(versionSpy.called).toBe(false);
+      });
+
+      it("runs the released version when the draft was released since", async () => {
+        server.mount(contract.iot.getCalibrationDefinition, {
+          body: { ...definition, isDraft: false, latestReleasedVersion: 1 },
+        });
+        const versionSpy = mountVersionRoute();
+        renderOver(definition);
+
+        expect(await screen.findByText("iot.calibration.connect.hint")).toBeInTheDocument();
+        expect(screen.queryByText("iot.calibration.connect.draftReleased")).toBeNull();
+        await waitFor(() => {
+          expect(versionSpy.called).toBe(true);
+        });
+      });
+    });
+
+    it("keeps the bench when the page fails to ask again later", async () => {
+      const queryClient = createTestQueryClient();
+      render(<CalibrationRunContent />, { queryClient });
+      await screen.findByText("iot.calibration.connect.hint");
+
+      server.mount(contract.iot.getCalibrationDefinition, { status: 503 });
+      await act(() => queryClient.invalidateQueries());
+
+      expect(screen.getByText("iot.calibration.connect.hint")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.loadError")).toBeNull();
     });
 
     it("runs a released calibration through the version route without asking", async () => {

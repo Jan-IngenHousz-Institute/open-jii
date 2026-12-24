@@ -22,13 +22,20 @@ export function CalibrationRunContent() {
   const definitionId = params.definitionId;
   const [chosen, setChosen] = useState<CalibrationRunTarget | null>(null);
 
-  const { data: definition, isLoading, isError } = useCalibrationDefinition(definitionId);
+  const {
+    data: definition,
+    isError,
+    isFetchedAfterMount,
+  } = useCalibrationDefinition(definitionId, { freshOnMount: true });
 
-  if (isLoading) {
-    return <Skeleton className="h-96 w-full" />;
-  }
-  if (isError || definition === undefined) {
+  // The copy the page before left behind may predate a release or a new draft, so what to run is
+  // settled on an answer of this page's own. Once settled, nothing learned later takes the bench away.
+  const isSettled = chosen !== null;
+  if (isError && !isSettled) {
     return <EmptyState variant="error" description={t("iot.calibration.loadError")} />;
+  }
+  if (definition === undefined || (!isFetchedAfterMount && !isSettled)) {
+    return <Skeleton className="h-96 w-full" />;
   }
 
   function leave() {
