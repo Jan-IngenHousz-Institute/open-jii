@@ -939,12 +939,6 @@ export function outdatedCalibrationBlocks(
   firmware: string,
   seenAt?: string,
 ): OutdatedCalibrationBlock[] {
-  // A later approval supersedes the ones before it, and only the newest can still be written.
-  const [newestApproval] = Object.values(calibration.blocks)
-    .map(({ validFrom }) => validFrom)
-    .sort()
-    .reverse();
-
   return Object.entries(calibration.blocks).flatMap(([name, block]): OutdatedCalibrationBlock[] => {
     const { runId, firmwareRange: inForce } = block;
     const lastVerified = block.onDevice?.firmwareRange ?? null;
@@ -955,7 +949,7 @@ export function outdatedCalibrationBlocks(
     }
 
     if (lastVerified !== null && calibrationFits(lastVerified, firmware, seenAt) === false) {
-      const isWriteEnough = inForceFits === true && block.validFrom === newestApproval;
+      const isWriteEnough = inForceFits === true;
       return [{ name, runId, madeFor: lastVerified, isLastVerified: true, isWriteEnough }];
     }
 

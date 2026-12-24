@@ -348,6 +348,26 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
       expect(await needed()).toEqual([]);
     });
 
+    it("offers the write of a block an approval of another block left in force, and takes it", async () => {
+      const seenAt = "2026-12-04T10:00:00.000Z";
+      const needed = async () =>
+        outdatedCalibrationBlocks(formatDates(await readActive()), "1.06", seenAt);
+      const ranAt = new Date("2026-12-01T10:00:00.000Z");
+
+      const old = { versionId: await releaseFor(2, TO_1_05), firmwareVersion: "1.05", ranAt };
+      await markVerified(await approveRun(PAR, old));
+      const current = { versionId: await releaseFor(3, FROM_1_06), firmwareVersion: "1.06", ranAt };
+      const waiting = await approveRun(PAR, current);
+      await approveRun({ led: { coefficients: { gain: 0.8 } } }, current);
+
+      expect(await needed()).toMatchObject([
+        { name: "par", isLastVerified: true, isWriteEnough: true },
+      ]);
+
+      await markVerified(waiting);
+      expect(await needed()).toEqual([]);
+    });
+
     it("reads a device with many calibrations in two queries", async () => {
       const versionId = await releaseFor(2, TO_1_05);
       for (let count = 0; count < 5; count++) {

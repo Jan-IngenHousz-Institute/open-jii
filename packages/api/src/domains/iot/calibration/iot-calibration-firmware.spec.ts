@@ -291,14 +291,14 @@ describe("outdatedCalibrationBlocks", () => {
     expect(outdatedCalibrationBlocks(unknown, "1.06")).toMatchObject([{ isWriteEnough: false }]);
   });
 
-  it("does not offer the write of an approval a later one superseded", () => {
+  it("offers the write of a block still in force from before a later approval of another block", () => {
     const calibration = deviceWith({
       par: waitingToBeWritten(FROM_1_06),
       spec: { ...written(FROM_1_06), validFrom: "2026-09-02T10:05:00.000Z" },
     });
 
-    expect(outdatedCalibrationBlocks(calibration, "1.06")).toMatchObject([
-      { name: "par", isWriteEnough: false },
+    expect(outdatedCalibrationBlocks(calibration, "1.06")).toEqual([
+      { name: "par", runId: RUN, madeFor: TO_1_05, isLastVerified: true, isWriteEnough: true },
     ]);
   });
 
