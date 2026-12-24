@@ -182,7 +182,8 @@ Opening a session that is still waiting for a decision gives you **Approve** and
 **Reject**, or only **Reject** for a test run. A session that was approved but never
 written offers **Write to device**, so you can write it later from the bench. The
 write is checked with the version the session ran, and a unit whose firmware that
-version does not apply to is not written.
+version does not apply to is not written. A unit that reports no firmware is let
+through, because nothing it says contradicts the session it already has.
 
 When a session of a released procedure computes, the owners of the organization that owns the device and
 everyone given **Can edit** on it directly get a notification in the bell that
