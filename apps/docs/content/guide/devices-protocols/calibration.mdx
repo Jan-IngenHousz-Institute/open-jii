@@ -1,6 +1,6 @@
 ---
 title: "Calibration"
-description: "Calibrate a device at the bench, review and approve the fit, write the coefficients to the device, and see what is in force."
+description: "Calibrate a device at the bench or from the phone, review and approve the fit, write the coefficients to the device, and see what is in force."
 ---
 
 {/* verified: code@51111b3da 2026-10-12 */}
@@ -8,9 +8,11 @@ description: "Calibrate a device at the bench, review and approve the fit, write
 Calibration in openJII is done at a bench: the device is connected to your
 computer, the browser runs a calibration procedure against it and any reference
 instruments, a script fits coefficients from the readings, and you decide whether
-to apply them. Completed captures are kept on the device's record, so you can see
-which coefficients are in force and where they came from. Stopping a capture before
-it finishes leaves no run on record.
+to apply them. A calibration whose only instrument is the device itself can also
+run from the openJII app on an Android phone, as
+[Calibrate from the phone](#calibrate-from-the-phone) describes. Completed captures
+are kept on the device's record, so you can see which coefficients are in force and
+where they came from. Stopping a capture before it finishes leaves no run on record.
 
 <Callout type="info">
   Calibration is currently in internal testing and available only to accounts with calibration
@@ -29,6 +31,7 @@ it finishes leaves no run on record.
   | --------------------------------------------------- | ------------------------------------------------------- |
   | See the bench sessions and the calibration in force | **Can view**                                            |
   | Calibrate the device at the bench                   | **Can edit**, and you can see the calibration procedure |
+  | Calibrate the device from the phone                 | **Can edit**, and you can see the calibration procedure |
   | Approve or reject a session                         | **Can edit**                                            |
   | Write approved coefficients to the device           | **Can edit**, and you can see the calibration procedure |
 
@@ -141,6 +144,136 @@ procedure's page with **Run at the bench**. The wizard has six steps.
 MiniPAR and Ambit coefficients can be written to the device, and so can a
 MultispeQ's SPAD coefficients. For anything else, the write step says the
 calibration is approved on record only.
+
+## Calibrate from the phone
+
+The openJII app calibrates a registered device from its row in **Devices**, with
+no computer. The phone is the whole bench, so it runs only calibrations whose one
+instrument is the device under test, such as the MiniPAR manual bench calibrations
+and the MultispeQ SPAD calibration.
+A calibration that drives a lamp, reads a reference instrument or writes the
+device's name onto the unit runs on the web bench. A MiniPAR connects over a USB cable, and a MultispeQ over Bluetooth or a USB
+cable.
+
+openJII records the run and computes its fit, so the phone must be online. The
+device's row shows **Calibrate** only once openJII has answered that calibration is
+switched on for your account. While the phone is offline, the row says so and
+offers nothing. It also explains, before any run starts, when the device cannot be
+calibrated from the phone: a simulated device, a device marked as a
+bench reference, a MultispeQ on a USB cable whose four address bytes fit
+more than one registered MultispeQ (connect it over Bluetooth instead), or a device
+you do not have **Can edit** on. Whoever registered the device, or an owner or
+admin of its organization, can give you **Can edit**. A MiniPAR or an Ambit that
+may be one registered under a typed serial shows **Calibrate** once you have
+[said which device it is](/guide/devices-protocols/continuous-sensors#register-an-ambit-or-minipar-from-the-phone).
+The phone runs one calibration at a time: while one is open, a device's row says so
+in place of **Calibrate**, and you can still reconnect the device there. When the phone could not check whether you may calibrate a
+device, its row says that too, with **Try again**.
+
+1. Open **Devices**, connect the device and wait for its row to show
+   **Calibrate**. Select it.
+2. Pick a calibration. The list holds the released calibrations for the device's
+   family, each at the released version whose firmware range holds the firmware
+   the device reports. A calibration released after you installed the app appears
+   here without an app update. A calibration with no released version for that
+   firmware is listed with the reason, and cannot be picked. The run keeps the
+   version you start it with, also when a newer one is released before you finish.
+3. Select **Start** and answer what the phone asks, as at the bench: **Continue**,
+   a token to type, a value to **Record**, or **Keep** and **Take it again** for a
+   reading. Type a value's decimals after the separator your phone's language and
+   region use, a comma or a full stop: the phone refuses the other one rather than
+   guess what it means. **I can't do this step** skips a step the procedure marks as
+   optional, and ends the run at any other step. The screen stays on during the run.
+   **Stop**, or closing the screen, ends the run, also during its last reading, and a
+   stopped run is not a calibration.
+   When a run stops or ends, the phone switches off the light it drove on the
+   device. If that fails, for example because the connection dropped, the screen
+   says the light may still be on: switch it off by hand. A run you close stays on
+   its last screen then, so you can read this before you close it again. When the
+   screen goes away by itself, for example because you were signed out, a message
+   says it instead.
+4. Wait while openJII records the run and computes its fit, which can take up to a
+   minute. Then review it. Each block shows its coefficients next to the ones in
+   force now, once the phone has read those, and the quality verdict where the
+   script gives one, with each failed check in the app's language. Select **Approve
+   and write**, or **Reject** to keep the run on record with nothing applied.
+5. Confirm the device. The phone names the device and the serial it is registered
+   as, and the serial the connected device reports. A device that reports another
+   serial cannot be written: connect the right one. Select **Write**, or **Not now**
+   to leave the calibration approved on record only. If the device has disconnected,
+   **Open Devices** lets you connect it again without losing the run. A write that
+   could not start, because the device was gone or did not answer, brings you back to
+   this confirmation with the reason, and the calibration keeps waiting. A calibration
+   the phone cannot write to that device says it is approved on record only, and
+   **Done** ends the run.
+6. The phone asks openJII which blocks are still in force, writes those and reads each
+   one back. If you close the screen meanwhile, it closes once the write has ended and
+   openJII has it on record, and stays open when the write did not end as written, so
+   you can read why. If the device disconnects during that wait, the screen closes with
+   a message that the device may hold part of the calibration. Where the procedure has a check
+   after the write, the phone runs it next and records what it read, even when you
+   stop the check early.
+
+Only a run whose every block was written and verified reads as done. If a write
+stops partway, for example because the cable came out, the phone says that it could
+not be verified, or that only part of it was. The device may hold part of the new
+calibration, so do not measure with it until a write has been verified. **Write
+again** takes you back to the confirmation, where you can reconnect the device and
+write once more. If you select **Not now** there, the warning stays. The write that
+was cut off is on record too, with the command it stopped at.
+
+If you select **Not now** before any write, the phone says that the sensor holds
+nothing of this calibration. The device holds what it held before, and the calibration
+is in force on record only. The phone says the same when a write ended before any
+value was sent, or when the device was given its earlier values back and they were
+read back. A warning you got about an earlier write to the device still stands then.
+**Write again** is there too when the phone had reached the device.
+
+A block whose write failed says whether the earlier values were put back, when the
+phone tried to. If they could not be, do not use the device until a write has been
+verified.
+
+A device that disconnects while the phone is still reading it ends the run, and
+nothing is recorded for a capture that did not finish.
+
+If the phone lost its connection, or openJII failed, before a finished capture was
+recorded, **Send the readings again** sends the same readings without a new
+capture. If the phone wrote to the device but could not record the write,
+**Record the write again** records it, with the check and the device's state after
+the write, without writing again. When that write could not be verified, **Write
+again** is there too, and the phone tries once more to record the earlier write
+before it starts the new one. If openJII then answers that later approvals replaced
+every block of the calibration, the phone writes nothing more. If no answer to your approval or rejection came back,
+the review stays open. Select the same button again: if openJII already has your
+decision, it answers with it and records nothing twice.
+
+If somebody approved another calibration for the device after yours, the phone names
+the blocks that one replaced and writes only the others. When it replaced every
+block of yours, the phone writes nothing and says so. The phone checks this again when
+you select **Write**, so a confirmation you left open does not write a block that was
+replaced meanwhile. If a block is replaced while the phone writes it, the run does not
+read as done: the phone names the block and tells you to write the calibration that
+replaced it from the web bench. Do not measure with the device until then.
+
+When openJII refuses a run or a write, sending it again would be refused again, so
+the phone gives the reason and offers no resend. It explains the common refusals,
+such as a device that reports another serial or firmware no released version
+covers, in the app's language, English or Dutch. A refusal your version of the app
+does not know yet is shown in openJII's own English words.
+
+**Calibration history**, below the list, shows the calibration in force on the
+device, with when each block reached it, and every run, newest first. When the last
+write of a block was not verified, the block says that instead. A run of a
+draft is marked **Test run**. The phone asks openJII again each time you open the
+history or a report. Offline it shows what it last read, or says that you are
+offline when it has nothing to show. When openJII could not be read, **Try again** asks
+once more. Select a run
+to read its report: whether it was approved, rejected, failed or still waits for
+review, the calibration and version it ran, the firmware, who ran and reviewed it,
+how many readings it took and its fit, and every write with the serial the device
+reported.
+
+{/* MEDIA: SHOT (Android phone with a MiniPAR on USB and an account with calibration switched on) the Devices row with Calibrate, the calibrate sheet, and the write confirmation. */}
 
 ## What is in force
 
