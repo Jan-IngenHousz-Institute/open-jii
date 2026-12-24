@@ -1510,6 +1510,8 @@
         "pending": "not written yet",
         "replaced_one": "A later approval on this device replaced the block {{blocks}}, so it is not written.",
         "replaced_other": "Later approvals on this device replaced the blocks {{blocks}}, so they are not written.",
+        "replacedSince_one": "A later approval replaced the block {{blocks}}, which this session wrote to the device. Write the calibration that replaced it, and do not measure with the device until then.",
+        "replacedSince_other": "Later approvals replaced the blocks {{blocks}}, which this session wrote to the device. Write the calibrations that replaced them, and do not measure with the device until then.",
         "registeredAs": "Registered as <serial>{{serial}}</serial>",
         "unitReports": "The unit on the port reports serial <serial>{{serial}}</serial>.",
         "unitReportsNone": "The platform cannot read the serial of the unit on the port.",
@@ -1853,6 +1855,8 @@
       "sitting": {
         "recorded": "{{unit}} is recorded.",
         "recordedHint": "Nothing is decided yet. Work through the units first and review what you measured together.",
+        "fitFailed": "{{unit}} is on record, but its fit failed.",
+        "fitFailedHint": "Run this unit again while it is still on the bench, or take the next one.",
         "rigStaysBound": "The lamp and the references stay connected. Only the unit's own port is released.",
         "nextUnit": "Next unit",
         "review_one": "Review 1 run",
@@ -1863,7 +1867,8 @@
         "whichDevice": "Which device is this?",
         "whichDeviceHint": "This unit's firmware does not report an identifier over the console, so the run has to be recorded against a device you name.",
         "whichDevicePartHint": "This MultispeQ reports only {{reported}}, part of its Bluetooth address, so the run has to be recorded against a device you name.",
-        "whichDeviceUncomparableHint": "The registered serials of these devices are not addresses, so this unit cannot be checked against them. If it is one of them, name it here. Otherwise register it.",
+        "whichDeviceUncomparableHint_one": "This unit was not registered by itself, because it may be {{device}}. That registered serial is not an address, so it cannot be compared with the one this unit reports. If it is that device, name it here. Otherwise register it.",
+        "whichDeviceUncomparableHint_other": "This unit was not registered by itself, because it may be one of the devices below. Their registered serials are not addresses, so they cannot be compared with the one this unit reports. If it is one of them, name it here. Otherwise register it.",
         "unregistered": "No device you can see is registered with serial {{serial}}. Register it here, and the run is recorded against it.",
         "registerHint": "Not in the list? Register this unit here, and the run is recorded against it.",
         "register": "Register this unit",
@@ -1882,7 +1887,8 @@
           "recorded": {
             "done": "Recorded",
             "already": "Already recorded",
-            "failed": "Not recorded"
+            "failed": "Not recorded",
+            "fitFailed": "Fit failed"
           },
           "written": {
             "done": "Written",
@@ -1900,11 +1906,13 @@
           "nameLabel": "Name for this unit",
           "nameHint": "Leave it empty to register the unit as {{name}}.",
           "nameRegistered": "This unit is registered as {{name}}.",
+          "nameTooLong": "{{name}} is longer than the {{max}} characters the unit keeps. This calibration writes the name onto the unit.",
+          "nameUnwritable": "The unit cannot store {{name}}. This calibration writes the name onto the unit, so use only plain ASCII letters, digits, spaces and punctuation other than a comma.",
           "chooseOrganization": "Choose the organization new units are registered in.",
           "organizationsFailed": "Your organizations could not be loaded, so new units wait to be registered.",
           "retryOrganizations": "Load again",
           "flashTitle": "Flash before calibrating",
-          "flashHint": "Each unit is flashed with this release in its turn, before it is calibrated. A unit already on it is not flashed again.",
+          "flashHint": "Each unit is flashed with this release in its turn, before it is calibrated. A unit already on it is not flashed again. With no release picked, each unit keeps the one it runs and is calibrated on it.",
           "noAmbytes": "A sitting prepares no Ambytes; a group's Bench tab does.",
           "groupLabel": "Group for this tray",
           "groupNone": "No group",

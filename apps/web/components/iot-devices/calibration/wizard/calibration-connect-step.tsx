@@ -37,6 +37,8 @@ interface CalibrationConnectStepProps {
   refusal: UnitRefusal | null;
   isWriteOnly?: boolean;
   isConnecting: boolean;
+  /** The unit's port is in other hands for now; the instruments' ports are not. */
+  isUnitPortHeld?: boolean;
   error: string | null;
   rig: CalibrationRig;
   onConnect: () => void;
@@ -71,6 +73,7 @@ export function CalibrationConnectStep({
   refusal,
   isWriteOnly = false,
   isConnecting,
+  isUnitPortHeld = false,
   error,
   rig,
   onConnect,
@@ -119,13 +122,13 @@ export function CalibrationConnectStep({
     );
   }
 
-  function renderReleaseButton(onClick: () => void) {
+  function renderReleaseButton(onClick: () => void, isWaiting = false) {
     return (
       <Button
         type="button"
         variant="ghost"
         size="sm"
-        disabled={isPortActionBlocked}
+        disabled={isPortActionBlocked || isWaiting}
         onClick={onClick}
       >
         {t("iot.calibration.connect.disconnect")}
@@ -192,13 +195,14 @@ export function CalibrationConnectStep({
           }
           action={
             isConnected
-              ? renderReleaseButton(onDisconnect)
+              ? renderReleaseButton(onDisconnect, isUnitPortHeld)
               : renderPortButton(
                   isConnecting
                     ? t("iot.calibration.connect.connecting")
                     : t("iot.calibration.connect.action"),
                   isConnecting,
                   onConnect,
+                  isUnitPortHeld,
                 )
           }
         >

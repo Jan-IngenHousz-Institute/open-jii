@@ -1,10 +1,15 @@
-import { createCalibrationDefinitionRunPage, createCalibrationRun } from "@/test/factories";
+import {
+  createCalibrationDefinitionRunChart,
+  createCalibrationDefinitionRunPage,
+  createCalibrationRun,
+} from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
 
+import { useCalibrationDefinitionRunChart } from "../useCalibrationDefinitionRunChart/useCalibrationDefinitionRunChart";
 import { useCalibrationDefinitionRuns } from "../useCalibrationDefinitionRuns/useCalibrationDefinitionRuns";
 import { useRunDeviceCalibration } from "../useRunDeviceCalibration/useRunDeviceCalibration";
 import { useRejectCalibrationRun } from "./useRejectCalibrationRun";
@@ -29,22 +34,28 @@ describe("useRejectCalibrationRun", () => {
   });
 
   // The Runs tab of the calibration shows each run's outcome and whether it was written.
-  it("refreshes the runs of the calibration", async () => {
+  it("refreshes the runs of the calibration and their chart", async () => {
     server.mount(contract.iot.rejectCalibrationRun, { body: createCalibrationRun() });
     const runs = server.mount(contract.iot.listCalibrationDefinitionRuns, {
       body: createCalibrationDefinitionRunPage(),
     });
+    const chart = server.mount(contract.iot.getCalibrationDefinitionRunChart, {
+      body: createCalibrationDefinitionRunChart(),
+    });
 
     const { result } = renderHook(() => ({
       runs: useCalibrationDefinitionRuns(DEFINITION_ID, { page: 1, showTestRuns: false }),
+      chart: useCalibrationDefinitionRunChart(DEFINITION_ID, { showTestRuns: false }),
       change: useRejectCalibrationRun(),
     }));
     await waitFor(() => {
       expect(result.current.runs.isSuccess).toBe(true);
+      expect(result.current.chart.isSuccess).toBe(true);
     });
     await result.current.change.mutateAsync({ runId: RUN_ID });
 
     expect(runs.callCount).toBe(2);
+    expect(chart.callCount).toBe(2);
   });
 
   it("refreshes the calibration the run applied, which another reviewer may have approved", async () => {

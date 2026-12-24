@@ -16,6 +16,9 @@ export const useReportDeviceCalibrationWrite = () => {
           queryClient.invalidateQueries({ queryKey: orpc.iot.getActiveDeviceCalibration.key() }),
           queryClient.invalidateQueries({ queryKey: orpc.iot.getRunDeviceCalibration.key() }),
           queryClient.invalidateQueries({ queryKey: orpc.iot.listCalibrationDefinitionRuns.key() }),
+          queryClient.invalidateQueries({
+            queryKey: orpc.iot.getCalibrationDefinitionRunChart.key(),
+          }),
         ]);
       },
     }),

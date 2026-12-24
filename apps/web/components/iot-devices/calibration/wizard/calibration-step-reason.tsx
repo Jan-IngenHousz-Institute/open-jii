@@ -53,5 +53,14 @@ export function CalibrationStepReason({ reason }: { reason: StepReason }) {
           <CalibrationUnitRefusalText refusal={reason.refusal} />
         </p>
       );
+    case "fit":
+      return (
+        <p className="text-muted-foreground break-words text-xs">
+          {t("iot.calibration.review.computeFailed")}
+          {reason.message !== null && (
+            <ApiErrorDetail error={{ kind: "message", text: reason.message }} />
+          )}
+        </p>
+      );
   }
 }

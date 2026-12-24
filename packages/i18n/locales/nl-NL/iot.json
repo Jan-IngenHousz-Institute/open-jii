@@ -1510,6 +1510,8 @@
         "pending": "nog niet geschreven",
         "replaced_one": "Een latere goedkeuring op dit apparaat heeft het blok {{blocks}} vervangen, dus het wordt niet geschreven.",
         "replaced_other": "Latere goedkeuringen op dit apparaat hebben de blokken {{blocks}} vervangen, dus ze worden niet geschreven.",
+        "replacedSince_one": "Een latere goedkeuring heeft het blok {{blocks}} vervangen dat deze sessie naar het apparaat schreef. Schrijf de kalibratie die het verving, en meet tot dan niet met het apparaat.",
+        "replacedSince_other": "Latere goedkeuringen hebben de blokken {{blocks}} vervangen die deze sessie naar het apparaat schreef. Schrijf de kalibraties die ze vervingen, en meet tot dan niet met het apparaat.",
         "registeredAs": "Geregistreerd als <serial>{{serial}}</serial>",
         "unitReports": "Het exemplaar op de poort meldt serienummer <serial>{{serial}}</serial>.",
         "unitReportsNone": "Het platform kan het serienummer van het exemplaar op de poort niet lezen.",
@@ -1853,6 +1855,8 @@
       "sitting": {
         "recorded": "{{unit}} is vastgelegd.",
         "recordedHint": "Er is nog niets besloten. Werk eerst de units af en beoordeel daarna samen wat je hebt gemeten.",
+        "fitFailed": "{{unit}} is vastgelegd, maar de fit is mislukt.",
+        "fitFailedHint": "Voer de run opnieuw uit zolang deze unit nog op de werkbank staat, of neem de volgende.",
         "rigStaysBound": "De lamp en de referenties blijven verbonden. Alleen de poort van de unit wordt vrijgegeven.",
         "nextUnit": "Volgende unit",
         "review_one": "1 meting beoordelen",
@@ -1863,7 +1867,8 @@
         "whichDevice": "Welk apparaat is dit?",
         "whichDeviceHint": "De firmware van deze unit meldt geen identificatie via de console, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst.",
         "whichDevicePartHint": "Deze MultispeQ meldt alleen {{reported}}, een deel van zijn Bluetooth-adres, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst.",
-        "whichDeviceUncomparableHint": "De geregistreerde serienummers van deze apparaten zijn geen adressen, dus dit exemplaar is er niet mee te vergelijken. Is het een van deze, wijs het dan hier aan. Registreer het anders.",
+        "whichDeviceUncomparableHint_one": "Dit exemplaar is niet vanzelf geregistreerd, omdat het {{device}} kan zijn. Dat geregistreerde serienummer is geen adres, dus het is niet te vergelijken met het serienummer dat dit exemplaar meldt. Is het dat apparaat, wijs het dan hier aan. Registreer het anders.",
+        "whichDeviceUncomparableHint_other": "Dit exemplaar is niet vanzelf geregistreerd, omdat het een van de apparaten hieronder kan zijn. Hun geregistreerde serienummers zijn geen adressen, dus ze zijn niet te vergelijken met het serienummer dat dit exemplaar meldt. Is het een van deze, wijs het dan hier aan. Registreer het anders.",
         "unregistered": "Geen apparaat dat je kunt zien is geregistreerd met serienummer {{serial}}. Registreer het hier, dan wordt de meting erop vastgelegd.",
         "registerHint": "Staat het er niet tussen? Registreer deze unit hier, dan wordt de meting erop vastgelegd.",
         "register": "Deze unit registreren",
@@ -1882,7 +1887,8 @@
           "recorded": {
             "done": "Vastgelegd",
             "already": "Al vastgelegd",
-            "failed": "Niet vastgelegd"
+            "failed": "Niet vastgelegd",
+            "fitFailed": "Fit mislukt"
           },
           "written": {
             "done": "Geschreven",
@@ -1900,11 +1906,13 @@
           "nameLabel": "Naam voor deze unit",
           "nameHint": "Laat dit leeg om de unit te registreren als {{name}}.",
           "nameRegistered": "Deze unit is geregistreerd als {{name}}.",
+          "nameTooLong": "{{name}} is langer dan de {{max}} tekens die het exemplaar bewaart. Deze kalibratie schrijft de naam naar het exemplaar.",
+          "nameUnwritable": "Het exemplaar kan {{name}} niet opslaan. Deze kalibratie schrijft de naam naar het exemplaar, dus gebruik alleen gewone ASCII-letters, cijfers, spaties en leestekens behalve een komma.",
           "chooseOrganization": "Kies de organisatie waarin nieuwe units worden geregistreerd.",
           "organizationsFailed": "Je organisaties konden niet worden geladen, dus nieuwe units wachten met registreren.",
           "retryOrganizations": "Opnieuw laden",
           "flashTitle": "Flashen voor het kalibreren",
-          "flashHint": "Elke unit wordt op zijn beurt met deze release geflasht, voordat hij wordt gekalibreerd. Een unit die er al op draait, wordt niet opnieuw geflasht.",
+          "flashHint": "Elke unit wordt op zijn beurt met deze release geflasht, voordat hij wordt gekalibreerd. Een unit die er al op draait, wordt niet opnieuw geflasht. Is er geen release gekozen, dan houdt elke unit de release die hij draait en wordt hij daarop gekalibreerd.",
           "noAmbytes": "Een sessie bereidt geen Ambytes voor; dat gebeurt op het tabblad Werkbank van een groep.",
           "groupLabel": "Groep voor deze tray",
           "groupNone": "Geen groep",

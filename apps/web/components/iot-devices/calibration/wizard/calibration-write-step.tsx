@@ -30,11 +30,17 @@ interface CalibrationWriteStepProps {
   applied: DeviceCalibration;
   canWrite: boolean;
   results: CalibrationWriteResults | null;
-  /** Nothing is rolled back, so the unit may hold part of the last write until one is verified. */
+  /** The unit may hold a block in part until a write of it has been verified. */
   mayHoldPart: boolean;
+  /** Another write may get further, whether or not the last one left anything on the unit. */
+  canWriteAgain: boolean;
   error: string | null;
   /** The write reached the device; recording it did not. The two are separate failures. */
   reportError: ApiErrorText | null;
+  /** What became of blocks the session wrote and a later approval replaced, already in words. */
+  replacedSince?: string | null;
+  /** Blocks a later approval replaced with nothing of them on the unit, so none is written. */
+  leftOut: string[];
   isDisconnected: boolean;
   /** The serial the calibration's device is registered as. */
   registeredSerial: string | undefined;
@@ -58,8 +64,11 @@ export function CalibrationWriteStep({
   canWrite,
   results,
   mayHoldPart,
+  canWriteAgain,
   error,
   reportError,
+  replacedSince = null,
+  leftOut,
   isDisconnected,
   registeredSerial,
   unit,
@@ -74,12 +83,13 @@ export function CalibrationWriteStep({
   const { t } = useTranslation("iot");
   const locale = useLocale();
 
-  const blocks = Object.entries(blocksInForce(applied));
-  const replaced = Object.keys(applied.blocks).filter(
-    (name) => applied.blockSupersededAt[name] !== null,
+  const inForce = blocksInForce(applied);
+  // A block replaced since its write keeps the result that write had.
+  const blocks = Object.entries(applied.blocks).filter(
+    ([name]) => name in inForce || name in (results ?? {}),
   );
   // A unit that can be written again is still named, so the operator sees where the next one goes.
-  const isWriteInView = results === null || mayHoldPart;
+  const isWriteInView = results === null || canWriteAgain;
   const hasVerification = verification !== null && Object.keys(verification).length > 0;
   const missingSerial = isSerialUnanswered
     ? t("iot.calibration.write.serialUnanswered")
@@ -188,12 +198,17 @@ export function CalibrationWriteStep({
           </AlertDescription>
         </Alert>
       )}
+      {replacedSince !== null && (
+        <Alert variant="destructive">
+          <AlertDescription>{replacedSince}</AlertDescription>
+        </Alert>
+      )}
       <div className="grid gap-3 md:grid-cols-2">{blocks.map(renderBlock)}</div>
-      {replaced.length > 0 && (
+      {leftOut.length > 0 && (
         <p className="text-muted-foreground text-sm">
           {t("iot.calibration.write.replaced", {
-            count: replaced.length,
-            blocks: formatList(locale, replaced),
+            count: leftOut.length,
+            blocks: formatList(locale, leftOut),
           })}
         </p>
       )}

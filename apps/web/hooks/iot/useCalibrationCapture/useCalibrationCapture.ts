@@ -162,7 +162,7 @@ export function useCalibrationCapture(
       setFailure(null);
       setEvents([]);
 
-      const attempt = (async (): Promise<PhaseResult> => {
+      const measure = async (): Promise<PhaseResult> => {
         try {
           const result = await run(procedure, {
             rig: rigRef.current.bindings,
@@ -187,13 +187,24 @@ export function useCalibrationCapture(
             : { kind: "failed", message: messageOf(caught), partial, reason: reasonOf(caught) };
           setFailure(outcome);
           return outcome;
-        } finally {
-          // A lamp left driven after an aborted sweep is what a bench must never see.
-          await rigRef.current.rest();
-          controllerRef.current = null;
-          inFlightRef.current = null;
-          setIsRunning(false);
         }
+      };
+
+      const attempt = (async (): Promise<PhaseResult> => {
+        const outcome = await measure();
+        // A lamp left driven after an aborted sweep is what a bench must never see.
+        await rigRef.current.rest();
+        controllerRef.current = null;
+        inFlightRef.current = null;
+        setIsRunning(false);
+
+        // The last reading was in and the bench was being put to rest when the operator stopped.
+        if (outcome.kind === "captured" && controller.signal.aborted) {
+          const stopped: PhaseFailure = { kind: "stopped", partial: outcome.payload };
+          setFailure(stopped);
+          return stopped;
+        }
+        return outcome;
       })();
 
       inFlightRef.current = attempt;

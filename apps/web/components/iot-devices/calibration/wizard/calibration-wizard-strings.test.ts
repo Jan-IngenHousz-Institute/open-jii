@@ -21,9 +21,12 @@ const WIZARD_STEPS = ["choose", "connect", "capture", "recorded", "review", "wri
 
 const DONE_COUNTS = ["readingCount", "seriesCount", "appliedValue", "onDeviceValue"];
 
-const SITTING_OUTCOMES = SESSION_STEPS.flatMap((step) =>
-  ["done", "already", "failed"].map((status) => `${step}.${status}`),
-);
+const SITTING_OUTCOMES = [
+  ...SESSION_STEPS.flatMap((step) =>
+    ["done", "already", "failed"].map((status) => `${step}.${status}`),
+  ),
+  "recorded.fitFailed",
+];
 
 describe.each(BUNDLES)("calibration wizard strings in %s", (locale, bundle) => {
   const steps: Record<string, string | undefined> = bundle.iot.calibration.steps;

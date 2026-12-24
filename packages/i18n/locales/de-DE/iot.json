@@ -1510,6 +1510,8 @@
         "pending": "noch nicht geschrieben",
         "replaced_one": "Eine spätere Freigabe auf diesem Gerät hat den Block {{blocks}} ersetzt, daher wird er nicht geschrieben.",
         "replaced_other": "Spätere Freigaben auf diesem Gerät haben die Blöcke {{blocks}} ersetzt, daher werden sie nicht geschrieben.",
+        "replacedSince_one": "Eine spätere Freigabe hat den Block {{blocks}} ersetzt, den diese Sitzung auf das Gerät geschrieben hat. Schreiben Sie die Kalibrierung, die ihn ersetzt hat, und messen Sie bis dahin nicht mit dem Gerät.",
+        "replacedSince_other": "Spätere Freigaben haben die Blöcke {{blocks}} ersetzt, die diese Sitzung auf das Gerät geschrieben hat. Schreiben Sie die Kalibrierungen, die sie ersetzt haben, und messen Sie bis dahin nicht mit dem Gerät.",
         "registeredAs": "Registriert als <serial>{{serial}}</serial>",
         "unitReports": "Das Gerät am Port meldet die Seriennummer <serial>{{serial}}</serial>.",
         "unitReportsNone": "Die Plattform kann die Seriennummer des Geräts am Port nicht lesen.",
@@ -1853,6 +1855,8 @@
       "sitting": {
         "recorded": "{{unit}} ist erfasst.",
         "recordedHint": "Noch ist nichts entschieden. Arbeiten Sie erst die Einheiten ab und prüfen Sie das Gemessene danach gemeinsam.",
+        "fitFailed": "{{unit}} ist erfasst, aber der Fit ist fehlgeschlagen.",
+        "fitFailedHint": "Führen Sie den Lauf erneut aus, solange diese Einheit noch an der Werkbank ist, oder nehmen Sie die nächste.",
         "rigStaysBound": "Lampe und Referenzen bleiben verbunden. Nur der Port der Einheit wird freigegeben.",
         "nextUnit": "Nächste Einheit",
         "review_one": "1 Lauf prüfen",
@@ -1863,7 +1867,8 @@
         "whichDevice": "Welches Gerät ist das?",
         "whichDeviceHint": "Die Firmware dieser Einheit meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
         "whichDevicePartHint": "Dieses MultispeQ meldet nur {{reported}}, einen Teil seiner Bluetooth-Adresse, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
-        "whichDeviceUncomparableHint": "Die registrierten Seriennummern dieser Geräte sind keine Adressen, daher lässt sich dieses Exemplar nicht damit abgleichen. Ist es eines davon, wählen Sie es hier aus. Andernfalls registrieren Sie es.",
+        "whichDeviceUncomparableHint_one": "Dieses Exemplar wurde nicht von selbst registriert, weil es {{device}} sein kann. Die dort registrierte Seriennummer ist keine Adresse und lässt sich daher nicht mit der vergleichen, die dieses Exemplar meldet. Ist es dieses Gerät, wählen Sie es hier aus. Andernfalls registrieren Sie es.",
+        "whichDeviceUncomparableHint_other": "Dieses Exemplar wurde nicht von selbst registriert, weil es eines der Geräte unten sein kann. Ihre registrierten Seriennummern sind keine Adressen und lassen sich daher nicht mit der vergleichen, die dieses Exemplar meldet. Ist es eines davon, wählen Sie es hier aus. Andernfalls registrieren Sie es.",
         "unregistered": "Kein für Sie sichtbares Gerät ist mit der Seriennummer {{serial}} registriert. Registrieren Sie es hier, dann wird der Lauf ihm zugeordnet.",
         "registerHint": "Nicht in der Liste? Registrieren Sie diese Einheit hier, dann wird der Lauf ihr zugeordnet.",
         "register": "Diese Einheit registrieren",
@@ -1882,7 +1887,8 @@
           "recorded": {
             "done": "Erfasst",
             "already": "Bereits erfasst",
-            "failed": "Nicht erfasst"
+            "failed": "Nicht erfasst",
+            "fitFailed": "Fit fehlgeschlagen"
           },
           "written": {
             "done": "Geschrieben",
@@ -1900,11 +1906,13 @@
           "nameLabel": "Name dieser Einheit",
           "nameHint": "Leer lassen, um die Einheit als {{name}} zu registrieren.",
           "nameRegistered": "Diese Einheit ist als {{name}} registriert.",
+          "nameTooLong": "{{name}} ist länger als die {{max}} Zeichen, die das Gerät behält. Diese Kalibrierung schreibt den Namen auf das Gerät.",
+          "nameUnwritable": "Das Gerät kann {{name}} nicht speichern. Diese Kalibrierung schreibt den Namen auf das Gerät, verwenden Sie daher nur einfache ASCII-Buchstaben, Ziffern, Leerzeichen und Satzzeichen außer dem Komma.",
           "chooseOrganization": "Wählen Sie die Organisation, in der neue Einheiten registriert werden.",
           "organizationsFailed": "Ihre Organisationen konnten nicht geladen werden, daher warten neue Einheiten mit der Registrierung.",
           "retryOrganizations": "Erneut laden",
           "flashTitle": "Vor dem Kalibrieren flashen",
-          "flashHint": "Jede Einheit wird in ihrem Durchgang mit diesem Release geflasht, bevor sie kalibriert wird. Eine Einheit, die es bereits verwendet, wird nicht erneut geflasht.",
+          "flashHint": "Jede Einheit wird in ihrem Durchgang mit diesem Release geflasht, bevor sie kalibriert wird. Eine Einheit, die es bereits verwendet, wird nicht erneut geflasht. Ist kein Release gewählt, behält jede Einheit das Release, das sie ausführt, und wird damit kalibriert.",
           "noAmbytes": "Eine Sitzung bereitet keine Ambytes vor; das geschieht im Tab Werkbank einer Gruppe.",
           "groupLabel": "Gruppe für dieses Tray",
           "groupNone": "Keine Gruppe",

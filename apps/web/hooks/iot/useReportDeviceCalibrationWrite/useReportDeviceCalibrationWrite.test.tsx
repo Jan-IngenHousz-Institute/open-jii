@@ -1,4 +1,8 @@
-import { createCalibrationDefinitionRunPage, createDeviceCalibration } from "@/test/factories";
+import {
+  createCalibrationDefinitionRunChart,
+  createCalibrationDefinitionRunPage,
+  createDeviceCalibration,
+} from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor } from "@/test/test-utils";
 import { renderHook as renderHookWithoutProviders } from "@testing-library/react";
@@ -8,6 +12,7 @@ import { QueryProvider } from "~/providers/QueryProvider";
 import { contract } from "@repo/api/contract";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { useCalibrationDefinitionRunChart } from "../useCalibrationDefinitionRunChart/useCalibrationDefinitionRunChart";
 import { useCalibrationDefinitionRuns } from "../useCalibrationDefinitionRuns/useCalibrationDefinitionRuns";
 import { useRunDeviceCalibration } from "../useRunDeviceCalibration/useRunDeviceCalibration";
 import { useReportDeviceCalibrationWrite } from "./useReportDeviceCalibrationWrite";
@@ -61,18 +66,23 @@ describe("useReportDeviceCalibrationWrite", () => {
   });
 
   // The Runs tab of the calibration shows each run's outcome and whether it was written.
-  it("refreshes the runs of the calibration", async () => {
+  it("refreshes the runs of the calibration and their chart", async () => {
     server.mount(contract.iot.reportDeviceCalibrationWrite, { body: createDeviceCalibration() });
     const runs = server.mount(contract.iot.listCalibrationDefinitionRuns, {
       body: createCalibrationDefinitionRunPage(),
     });
+    const chart = server.mount(contract.iot.getCalibrationDefinitionRunChart, {
+      body: createCalibrationDefinitionRunChart(),
+    });
 
     const { result } = renderHook(() => ({
       runs: useCalibrationDefinitionRuns(DEFINITION_ID, { page: 1, showTestRuns: false }),
+      chart: useCalibrationDefinitionRunChart(DEFINITION_ID, { showTestRuns: false }),
       change: useReportDeviceCalibrationWrite(),
     }));
     await waitFor(() => {
       expect(result.current.runs.isSuccess).toBe(true);
+      expect(result.current.chart.isSuccess).toBe(true);
     });
     await result.current.change.mutateAsync({
       calibrationId: CALIBRATION_ID,
@@ -82,6 +92,7 @@ describe("useReportDeviceCalibrationWrite", () => {
     });
 
     expect(runs.callCount).toBe(2);
+    expect(chart.callCount).toBe(2);
   });
 
   it("refreshes the calibration of the run that was written", async () => {
