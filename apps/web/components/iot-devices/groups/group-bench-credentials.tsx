@@ -43,6 +43,7 @@ import { GroupBenchReleasesCard } from "./group-bench-releases-card";
 import { GroupBenchResultsCard } from "./group-bench-results-card";
 
 interface GroupBenchCredentialsProps {
+  groupId: string;
   members: IotDeviceGroupMember[];
   /** The unit each member is on this computer through. */
   unitByMember: ReadonlyMap<string, BenchUnit>;
@@ -58,6 +59,7 @@ interface GroupBenchCredentialsProps {
  * network's name also stays in the results, in what each unit reported.
  */
 export function GroupBenchCredentials({
+  groupId,
   members,
   unitByMember,
   bench,
@@ -242,6 +244,7 @@ export function GroupBenchCredentials({
 
       <GroupBenchResultsCard
         action="credentials"
+        groupId={groupId}
         members={members}
         rows={flash.rows}
         runAction={flash.runAction}

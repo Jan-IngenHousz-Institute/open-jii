@@ -1054,6 +1054,7 @@
           "connectPaused": "Verbinden is gepauzeerd zolang Flashen loopt, zodat niets anders een poort opent die een flash gebruikt of verwacht.",
           "resultsTitle": "Resultaten",
           "resultsEmpty": "De uitkomst van elk apparaat verschijnt hier zodra Flashen loopt. Zonder run zie je van elk lid de laatste flash of de laatste keer dat inloggegevens zijn geschreven.",
+          "resultsLoadError": "De laatste flashes en geschreven inloggegevens van de apparaten konden niet worden geladen.",
           "row": {
             "waiting": "Wacht",
             "running": "Bezig",

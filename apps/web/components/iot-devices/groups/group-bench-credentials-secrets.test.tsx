@@ -236,9 +236,7 @@ function mountBench(ambytes: ReturnType<typeof benchAmbyte>[]) {
     },
     body: () => octetStream(bundle),
   });
-  server.mount(contract.iot.listDeviceActions, {
-    body: { items: [], page: 1, pageSize: 10, totalPages: 1, totalCount: 0 },
-  });
+  server.mount(contract.iot.listIotDeviceGroupLatestActions, { body: [] });
   server.mount(contract.experiments.listExperiments, { body: [EXPERIMENT] });
   server.mount(contract.experiments.getExperimentLocations, { body: [] });
   const row = createFlashAction({ outcome: "started" });

@@ -1054,6 +1054,7 @@
           "connectPaused": "Verbinden ist pausiert, solange Flashen läuft, damit nichts anderes einen Port öffnet, den ein Flash belegt oder erwartet.",
           "resultsTitle": "Ergebnisse",
           "resultsEmpty": "Das Ergebnis jedes Geräts erscheint hier, sobald Flashen läuft. Ohne Lauf sehen Sie von jedem Mitglied den letzten Flash-Vorgang oder das letzte Schreiben von Zugangsdaten.",
+          "resultsLoadError": "Die letzten Flash-Vorgänge und geschriebenen Zugangsdaten der Geräte konnten nicht geladen werden.",
           "row": {
             "waiting": "Wartet",
             "running": "Läuft",

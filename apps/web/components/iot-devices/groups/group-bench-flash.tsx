@@ -19,6 +19,7 @@ import { GroupBenchReleasesCard } from "./group-bench-releases-card";
 import { GroupBenchResultsCard } from "./group-bench-results-card";
 
 interface GroupBenchFlashProps {
+  groupId: string;
   members: IotDeviceGroupMember[];
   /** The unit each member is on this computer through. */
   unitByMember: ReadonlyMap<string, BenchUnit>;
@@ -33,6 +34,7 @@ interface GroupBenchFlashProps {
  * family, each member's reason when Flash does not reach it, and each member's own outcome.
  */
 export function GroupBenchFlash({
+  groupId,
   members,
   unitByMember,
   bench,
@@ -115,6 +117,7 @@ export function GroupBenchFlash({
 
       <GroupBenchResultsCard
         action="flash"
+        groupId={groupId}
         members={members}
         rows={flash.rows}
         runAction={flash.runAction}

@@ -5,12 +5,12 @@ import { FirmwareFlashOutcomeBadge } from "@/components/iot-devices/firmware/fir
 import { useLocale } from "@/hooks/useLocale";
 import { formatDateTimeWithYear } from "@/util/date";
 
-import type { DeviceAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import type { IotDeviceGroupLatestAction } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 import { useTranslation } from "@repo/i18n";
 
 interface GroupBenchFlashLatestRowProps {
   label: string;
-  action: DeviceAction;
+  action: IotDeviceGroupLatestAction;
 }
 
 /** A member's latest flash or credentials write in the device action record. */

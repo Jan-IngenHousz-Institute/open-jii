@@ -1,9 +1,9 @@
 "use client";
 
-import { orpc, orpcClient } from "@/lib/orpc";
+import { useRefreshDeviceActions } from "@/hooks/iot/useRefreshDeviceActions/useRefreshDeviceActions";
+import { orpcClient } from "@/lib/orpc";
 import { bareFirmwareVersion } from "@/util/firmware-family";
 import type { BenchFlashFamily } from "@/util/firmware-family";
-import { useQueryClient } from "@tanstack/react-query";
 import { unzipSync } from "fflate";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -231,7 +231,7 @@ function endState(
  * on whichever port it came back on, without the chooser.
  */
 export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
-  const queryClient = useQueryClient();
+  const refreshRecord = useRefreshDeviceActions();
   const [state, setState] = useState<BenchFlashState>(
     handed === undefined ? { kind: "idle" } : { kind: "readingUnit" },
   );
@@ -248,11 +248,6 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
   const setStage = useCallback((stage: BenchFlashStage) => {
     setState({ kind: "running", stage });
   }, []);
-
-  const refreshRecord = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceActions.key() }),
-    [queryClient],
-  );
 
   // The rows are finished before the unit is asked about its network.
   const handleStage = useCallback(

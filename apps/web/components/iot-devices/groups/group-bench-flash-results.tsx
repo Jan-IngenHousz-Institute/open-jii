@@ -2,8 +2,10 @@
 
 import type { GroupFlashRows } from "@/hooks/iot/useGroupBenchFlash/useGroupBenchFlash";
 
-import type { DeviceAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
-import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
+import type {
+  IotDeviceGroupLatestAction,
+  IotDeviceGroupMember,
+} from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 import { useTranslation } from "@repo/i18n";
 
 import type { GroupBenchAction } from "./group-bench-action-card";
@@ -15,7 +17,7 @@ interface GroupBenchFlashResultsProps {
   members: IotDeviceGroupMember[];
   rows: GroupFlashRows;
   runAction: GroupBenchAction;
-  latestByMember: ReadonlyMap<string, DeviceAction>;
+  latestByMember: ReadonlyMap<string, IotDeviceGroupLatestAction>;
   labelByDeviceId: ReadonlyMap<string, string>;
   onChooseAgain: () => void;
 }

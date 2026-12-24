@@ -14,10 +14,11 @@ import type {
   MemberFlasher,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { iotDeviceQuery } from "@/hooks/iot/useIotDevice/iot-device-query";
+import { useRefreshDeviceActions } from "@/hooks/iot/useRefreshDeviceActions/useRefreshDeviceActions";
 import { orpc } from "@/lib/orpc";
 import { FLASHABLE_RELEASE, defaultRelease } from "@/util/firmware-family";
 import type { BenchFlashFamily } from "@/util/firmware-family";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
 import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -32,7 +33,7 @@ export function useSittingFlash(
   family: CalibrationFamily,
   options: { enabled: boolean; deviceId: string | null },
 ) {
-  const queryClient = useQueryClient();
+  const refreshDeviceActions = useRefreshDeviceActions();
   const eligibility = familyFlashEligibility(family);
   const isFamilyFlashed = options.enabled && eligibility.kind === "eligible";
   const device = useQuery({
@@ -101,12 +102,12 @@ export function useSittingFlash(
       try {
         await run.run();
       } finally {
-        await queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceActions.key() });
+        await refreshDeviceActions();
         setIsFlashing(false);
       }
       return GroupBenchFlashRun.isEnd(ended.row) ? ended.row : null;
     },
-    [flasher, queryClient],
+    [flasher, refreshDeviceActions],
   );
 
   /** The one place a flash opens the port chooser: a person answering Needs a person. */

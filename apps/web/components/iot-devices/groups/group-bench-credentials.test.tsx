@@ -228,12 +228,8 @@ function mountBench({
     },
   });
   server.mount(contract.iot.listIotFirmwareReleases, { body: { releases: [AMBYTE_V140] } });
-  server.mount(contract.iot.listDeviceActions, {
-    body: (call: SpyCall) => {
-      const action = latest.get(String(call.params.deviceId));
-      const items = action === undefined ? [] : [action];
-      return { items, page: 1, pageSize: 10, totalPages: 1, totalCount: items.length };
-    },
+  const latestReads = server.mount(contract.iot.listIotDeviceGroupLatestActions, {
+    body: [...latest.values()],
   });
   server.mount(contract.experiments.listExperiments, { body: [EXPERIMENT, OTHER_EXPERIMENT] });
   server.mount(contract.experiments.getExperimentLocations, { body: locations });
@@ -256,7 +252,7 @@ function mountBench({
   });
   const finishWrite = server.mount(contract.iot.finishDeviceCredentialsWrite, { body: {} });
 
-  return { issue, finishWrite, memberReads };
+  return { issue, finishWrite, memberReads, latestReads };
 }
 
 function issuedFor(issue: { calls: SpyCall[] }) {
@@ -655,6 +651,31 @@ describe("GroupBenchCredentials", () => {
     expect(
       within(await resultsRow("Byte 2")).getByText("iot.groups.bench.flash.row.waiting"),
     ).toBeVisible();
+  });
+
+  it("reads the member list and the record again once when a run ends, however many it wrote to", async () => {
+    const bytes = [ambyte("Byte 1", 1), ambyte("Byte 2", 2), ambyte("Byte 3", 3)];
+    const { memberReads, latestReads } = mountBench({
+      members: bytes,
+      units: bytes.map((member) => unitFor(member, "1.3.0")),
+    });
+    for (const member of bytes) flasher.scripts.set(member.deviceId, succeeds);
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+    await chooseCredentials();
+    await fillSettings();
+    const before = { members: memberReads.calls.length, latest: latestReads.calls.length };
+    const start = { name: "iot.groups.bench.credentials.start:3" };
+    await user.click(screen.getByRole("button", start));
+
+    await waitFor(() => {
+      expect(latestReads.calls).toHaveLength(before.latest + 1);
+    });
+    expect(await screen.findByRole("button", start)).toBeEnabled();
+    expect(events.filter((event) => event.startsWith("flash "))).toHaveLength(3);
+    expect(memberReads.calls).toHaveLength(before.members + 1);
+    expect(latestReads.calls).toHaveLength(before.latest + 1);
   });
 
   it("counts only the Ambytes the run writes to in the rotate warning", async () => {

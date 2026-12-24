@@ -1,5 +1,6 @@
 "use client";
 
+import { useRefreshDeviceActions } from "@/hooks/iot/useRefreshDeviceActions/useRefreshDeviceActions";
 import { orpc } from "@/lib/orpc";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -26,6 +27,7 @@ export type GroupFlashRows = ReadonlyMap<string, GroupFlashRow>;
  */
 export function useGroupBenchFlash() {
   const queryClient = useQueryClient();
+  const refreshDeviceActions = useRefreshDeviceActions();
   const [flasher] = useState<MemberFlasher>(() => new BenchMemberFlasher());
   const [rows, setRows] = useState<GroupFlashRows>(new Map());
   const [isRunning, setIsRunning] = useState(false);
@@ -45,27 +47,17 @@ export function useGroupBenchFlash() {
     setRows((previous) => new Map(previous).set(deviceId, row));
   }, []);
 
-  // A credentials write that ended changes whether the member's credentials are on its unit.
-  const setCredentialsRow = useCallback(
-    (deviceId: string, row: GroupFlashRow) => {
-      setRow(deviceId, row);
-
-      // Recorded before the unit is asked about its network, and again once the row ends.
-      const isRecorded =
-        row.kind === "succeeded" ||
-        row.kind === "failed" ||
-        (row.kind === "running" && row.stage === "joining");
-      if (isRecorded) {
-        void queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDeviceGroupMembers.key() });
-      }
-    },
-    [queryClient, setRow],
-  );
+  // A credentials write also changes whether each member's credentials are on its unit.
+  const refreshGroup = useCallback(async () => {
+    await Promise.all([
+      refreshDeviceActions(),
+      queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDeviceGroupMembers.key() }),
+    ]);
+  }, [queryClient, refreshDeviceActions]);
 
   const start = useCallback(
     async (members: GroupFlashMember[], bench: BenchHandOver, action: GroupRunAction) => {
-      const onRow = action.kind === "credentials" ? setCredentialsRow : setRow;
-      const run = new GroupBenchFlashRun({ action, members, flasher, bench, onRow });
+      const run = new GroupBenchFlashRun({ action, members, flasher, bench, onRow: setRow });
       runRef.current = run;
       setRunAction(action.kind);
       setRows(
@@ -80,10 +72,10 @@ export function useGroupBenchFlash() {
         runRef.current = null;
         setIsRunning(false);
         setIsStopping(false);
-        await queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceActions.key() });
+        await refreshGroup();
       }
     },
-    [flasher, queryClient, setCredentialsRow, setRow],
+    [flasher, refreshGroup, setRow],
   );
 
   const stop = useCallback(() => {

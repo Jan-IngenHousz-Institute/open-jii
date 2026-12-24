@@ -259,6 +259,7 @@ export function GroupBenchContent() {
 
       {action === "flash" ? (
         <GroupBenchFlash
+          groupId={groupId}
           members={members}
           unitByMember={roster.unitByMember}
           bench={bench}
@@ -267,6 +268,7 @@ export function GroupBenchContent() {
         />
       ) : (
         <GroupBenchCredentials
+          groupId={groupId}
           members={members}
           unitByMember={roster.unitByMember}
           bench={bench}

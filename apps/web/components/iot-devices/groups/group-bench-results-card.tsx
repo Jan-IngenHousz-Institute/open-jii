@@ -1,14 +1,14 @@
 "use client";
 
 import type { GroupFlashRows } from "@/hooks/iot/useGroupBenchFlash/useGroupBenchFlash";
-import { orpc } from "@/lib/orpc";
-import { useQueries } from "@tanstack/react-query";
+import { useIotDeviceGroupLatestActions } from "@/hooks/iot/useIotDeviceGroupLatestActions/useIotDeviceGroupLatestActions";
 
-import type { DeviceAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 import { useTranslation } from "@repo/i18n";
 import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
+import { EmptyState } from "@repo/ui/components/empty-state";
 
 import type { GroupBenchAction } from "./group-bench-action-card";
 import { GroupBenchFlashResults } from "./group-bench-flash-results";
@@ -16,6 +16,7 @@ import { GroupBenchFlashResults } from "./group-bench-flash-results";
 interface GroupBenchResultsCardProps {
   /** The action that is picked. */
   action: GroupBenchAction;
+  groupId: string;
   members: IotDeviceGroupMember[];
   rows: GroupFlashRows;
   /** The action of the run the rows belong to. */
@@ -28,6 +29,7 @@ interface GroupBenchResultsCardProps {
 /** Each member's outcome in this visit's run, else its latest row in the device action record. */
 export function GroupBenchResultsCard({
   action,
+  groupId,
   members,
   rows,
   runAction,
@@ -36,17 +38,14 @@ export function GroupBenchResultsCard({
   onChooseAgain,
 }: GroupBenchResultsCardProps) {
   const { t } = useTranslation("iot");
-  const latestReads = useQueries({
-    queries: members.map((member) =>
-      orpc.iot.listDeviceActions.queryOptions({ input: { deviceId: member.deviceId, page: 1 } }),
-    ),
-  });
-  const latestByMember = new Map(
-    members.flatMap((member, index): [string, DeviceAction][] => {
-      const latest = latestReads.at(index)?.data?.items.at(0);
-      return latest === undefined ? [] : [[member.deviceId, latest]];
-    }),
-  );
+  const { data: latest, isError, refetch } = useIotDeviceGroupLatestActions(groupId);
+  const latestByMember = new Map((latest ?? []).map((entry) => [entry.deviceId, entry]));
+  const hasNothingRead = isError && latest === undefined;
+  const showsLoadError = hasNothingRead && rows.size === 0;
+
+  function handleRetry() {
+    void refetch();
+  }
 
   return (
     <div className="lg:sticky lg:top-20 lg:self-start">
@@ -60,15 +59,28 @@ export function GroupBenchResultsCard({
           )}
         </CardHeader>
         <CardContent>
-          <GroupBenchFlashResults
-            action={action}
-            members={members}
-            rows={rows}
-            runAction={runAction}
-            latestByMember={latestByMember}
-            labelByDeviceId={labelByDeviceId}
-            onChooseAgain={onChooseAgain}
-          />
+          {showsLoadError ? (
+            <EmptyState
+              size="inline"
+              variant="error"
+              description={t("iot.groups.bench.flash.resultsLoadError")}
+              action={
+                <Button variant="outline" size="sm" onClick={handleRetry}>
+                  {t("iot.onboarding.retry")}
+                </Button>
+              }
+            />
+          ) : (
+            <GroupBenchFlashResults
+              action={action}
+              members={members}
+              rows={rows}
+              runAction={runAction}
+              latestByMember={latestByMember}
+              labelByDeviceId={labelByDeviceId}
+              onChooseAgain={onChooseAgain}
+            />
+          )}
         </CardContent>
       </Card>
     </div>
