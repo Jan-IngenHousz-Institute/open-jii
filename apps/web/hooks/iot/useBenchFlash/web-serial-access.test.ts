@@ -257,4 +257,12 @@ describe("WebSerialAccess on an Ambyte", () => {
     expect(seconds).toBeLessThan(6);
     expect(count.opens).toBe(1);
   });
+
+  it("takes a port that went while the unit was naming itself for gone, though it had printed", async () => {
+    const { port } = unitOnPort({ answer: ambyteConsole(""), logAtMs: 100, goneAtMs: 5_000 });
+
+    const { reply } = await read("ambyte", port);
+
+    expect(reply).toBeUndefined();
+  });
 });

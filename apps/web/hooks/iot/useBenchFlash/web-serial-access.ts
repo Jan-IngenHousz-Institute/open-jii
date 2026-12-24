@@ -40,7 +40,10 @@ export interface UnitReply {
 }
 
 export interface SerialAccess {
-  /** Asks the unit on a port which firmware it runs and closes the port; undefined when it does not open. */
+  /**
+   * Asks the unit on a port which firmware it runs and closes the port; undefined when the port does
+   * not open, or goes while the unit is asked.
+   */
   read(port: SerialPort): Promise<UnitReply | undefined>;
   grantedPorts(): Promise<SerialPort[]>;
   pause(ms: number): Promise<void>;
@@ -79,6 +82,10 @@ export class WebSerialAccess implements SerialAccess {
     try {
       return this.family === "ambyte" ? await this.identifyAmbyte(unit) : await this.identify(unit);
     } catch (error) {
+      if (!unit.isConnected()) {
+        return undefined;
+      }
+
       const { printed } = unit;
       return { printed, storage: WebSerialAccess.storageWithoutIdentity(error, printed) };
     } finally {
