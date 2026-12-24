@@ -264,10 +264,9 @@ the ones after it stay **Waiting** and no credentials are issued for them.
 After each write the run waits for that unit to
 [join its Wi-Fi](/guide/devices-protocols/firmware#whether-the-unit-joined-its-wi-fi) before
 it goes on to the next. The wait ends as soon as the unit says it joined. One that does not
-join takes the full minute, so a run at a bench out of range of the network takes at least a
-minute longer for each unit. On a computer where opening the port restarts the unit, that
-restart adds about half a minute to each. A unit that did not join still counts as
-**Succeeded**, with a warning on its row.
+join takes up to about a minute and a half, because the unit restarts when its port opens,
+so a run at a bench out of range of the network takes that much longer for each unit. A unit
+that did not join still counts as **Succeeded**, with a warning on its row.
 
 When the platform refuses to issue an Ambyte's credentials, or its write fails, its row
 reads **Failed** with the step and the reason, and the run goes on with the next Ambyte.

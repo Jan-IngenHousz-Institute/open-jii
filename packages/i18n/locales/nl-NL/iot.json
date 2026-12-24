@@ -555,7 +555,7 @@
             "writing": "{{image}} schrijven",
             "verifying": "De geschreven images teruglezen",
             "restarting": "Wachten tot het exemplaar herstart en zijn firmware meldt",
-            "joining": "De schrijfactie is vastgelegd. Maximaal een minuut wachten tot het exemplaar verbinding maakt met zijn wifi-netwerk"
+            "joining": "De schrijfactie is vastgelegd. Wachten tot het exemplaar verbinding maakt met zijn wifi-netwerk. Dit duurt maximaal ongeveer anderhalve minuut, omdat het exemplaar herstart wanneer zijn poort opengaat"
           },
           "chooseAgain": "De poort van het exemplaar kwam niet vanzelf terug. Kies hem opnieuw zodat het exemplaar zijn firmware kan melden.",
           "done": "Het exemplaar draait {{version}}. De flash staat onder Flashes.",

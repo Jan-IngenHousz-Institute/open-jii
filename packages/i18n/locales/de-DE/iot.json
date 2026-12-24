@@ -555,7 +555,7 @@
             "writing": "{{image}} wird geschrieben",
             "verifying": "Die geschriebenen Images werden zurückgelesen",
             "restarting": "Warten, bis das Gerät neu startet und seine Firmware meldet",
-            "joining": "Der Schreibvorgang ist erfasst. Bis zu eine Minute warten, bis sich das Gerät mit seinem WLAN-Netz verbindet"
+            "joining": "Der Schreibvorgang ist erfasst. Warten, bis sich das Gerät mit seinem WLAN-Netz verbindet. Das dauert bis zu etwa anderthalb Minuten, weil das Gerät neu startet, wenn sein Port geöffnet wird"
           },
           "chooseAgain": "Der Port des Geräts ist nicht von selbst zurückgekommen. Wählen Sie ihn erneut, damit das Gerät seine Firmware melden kann.",
           "done": "Auf dem Gerät läuft {{version}}. Der Flash-Vorgang ist unter Flash-Vorgänge erfasst.",

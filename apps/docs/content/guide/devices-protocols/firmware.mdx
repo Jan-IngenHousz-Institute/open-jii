@@ -105,8 +105,9 @@ network it joins.
    If the unit refuses, the write still succeeds and the panel says the clock is
    not set. If the outcome is unknown or the unit cannot be reached, the panel
    says that instead of calling it a refusal.
-8. The page records the write, then waits up to a minute for the unit to
-   [join its Wi-Fi network](#whether-the-unit-joined-its-wi-fi).
+8. The page records the write, then waits for the unit to
+   [join its Wi-Fi network](#whether-the-unit-joined-its-wi-fi). This takes up
+   to about a minute and a half, because the unit restarts when its port opens.
 9. The panel shows what the unit reported: its firmware, the schedule it loaded,
    its clock, and whether it joined the network.
 
@@ -151,8 +152,10 @@ is not on it.
 
 #### Whether the unit joined its Wi-Fi
 
-After the restart the page asks the unit whether it is on its network, for up to
-60 seconds. The write has succeeded by then, whatever the answer is.
+Once the write is recorded, the page opens the unit's port again and asks it for
+up to 60 seconds whether it is on its network. The wait takes up to about a
+minute and a half, because the unit restarts when its port opens. The write has
+succeeded by then, whatever the answer is.
 
 - **Joined** means the unit got an address on the network you named.
 - **Not joined** means it did not within 60 seconds. If the network is in range

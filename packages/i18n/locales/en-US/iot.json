@@ -555,7 +555,7 @@
             "writing": "Writing {{image}}",
             "verifying": "Reading the written images back",
             "restarting": "Waiting for the unit to restart and report its firmware",
-            "joining": "The write is recorded. Waiting up to a minute for the unit to join its Wi-Fi network"
+            "joining": "The write is recorded. Waiting for the unit to join its Wi-Fi network. This takes up to about a minute and a half, because the unit restarts when its port opens"
           },
           "chooseAgain": "The unit's port did not come back on its own. Choose it again so the unit can report its firmware.",
           "done": "The unit runs {{version}}. The flash is recorded under Flashes.",
