@@ -78,7 +78,7 @@ test("runs the seeded manual MiniPAR PAR calibration from Connect to Done, writi
     new MiniParConsole("minipar-02", model.miniParSensor({ ...TRUTH, mac: OTHER_MAC })),
   );
   await serialBench.unplug("minipar-01");
-  await wizard.reconnectForWrite(serialBench, "minipar-02");
+  await wizard.reconnect(serialBench, "minipar-02");
   await expect(
     page.getByText(
       `The unit on the port reports serial ${OTHER_MAC}, but these coefficients belong to the device registered as ${SEEDED_MINIPAR_MAC}.`,
@@ -90,7 +90,7 @@ test("runs the seeded manual MiniPAR PAR calibration from Connect to Done, writi
 
   await serialBench.unplug("minipar-02");
   serialBench.plug(unit);
-  await wizard.reconnectForWrite(serialBench, "minipar-01");
+  await wizard.reconnect(serialBench, "minipar-01");
   await wizard.expectUnitSerial(SEEDED_MINIPAR_MAC, SEEDED_MINIPAR_MAC);
   await wizard.write(1);
   await wizard.waitForPrompt("Keep both sensors in the same light for the check reading.");

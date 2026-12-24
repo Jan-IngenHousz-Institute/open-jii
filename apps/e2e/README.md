@@ -53,7 +53,7 @@ each simulated instrument, written from the instrument's firmware. These specs s
 - `calibration-minipar-par.spec.ts` runs the manual MiniPAR PAR calibration from Connect to Done.
 - `calibration-minipar-spectral.spec.ts` runs the manual spectral calibration to its rejection at
   Review.
-- `calibration-minipar-unplug.spec.ts` pulls the MiniPAR in the middle of a run.
+- `calibration-minipar-unplug.spec.ts` pulls the MiniPAR in the middle of a run and plugs it back in.
 - `calibration-ambit-connect.spec.ts` covers the Connect step of the Ambit factory calibration: the
   simulated Ambit connects as the device under test, and two simulated reference MiniPARs, named
   `Par_REF` and `Emit_LED`, connect in the `par_ref` and `emit_ref` roles. The lamp supply has no

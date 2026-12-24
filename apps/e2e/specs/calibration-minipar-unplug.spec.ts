@@ -25,12 +25,13 @@ const TRUTH: MiniParTruth = {
   mac: SEEDED_MINIPAR_MAC,
 };
 
-test("unplugging the MiniPAR in the middle of a run stops it and says why", async ({
+test("unplugging the MiniPAR in the middle of a run stops it, says why and offers the run again once the unit is back", async ({
   page,
   serialBench,
 }) => {
   const model = new BenchModel(2881);
-  serialBench.plug(new MiniParConsole("minipar-01", model.miniParSensor(TRUTH)));
+  const unit = new MiniParConsole("minipar-01", model.miniParSensor(TRUTH));
+  serialBench.plug(unit);
   const wizard = new CalibrationWizardPage(page);
 
   await wizard.openCalibrationTab("[Seed] MiniPAR Sensor 01");
@@ -53,5 +54,11 @@ test("unplugging the MiniPAR in the middle of a run stops it and says why", asyn
     .filter({ hasText: "The procedure stopped before completing." });
   await expect(stopped).toContainText("The device has been lost.", { timeout: 30_000 });
   await expect(page.getByText("Not connected yet")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Run again" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reconnect the device" })).toBeEnabled();
+  const runAgain = page.getByRole("button", { name: "Run again", exact: true });
+  await expect(runAgain).toHaveCount(0);
+
+  serialBench.plug(unit);
+  await wizard.reconnect(serialBench, "minipar-01");
+  await expect(runAgain).toBeEnabled({ timeout: 15_000 });
 });

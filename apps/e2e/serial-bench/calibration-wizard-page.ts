@@ -203,8 +203,8 @@ export class CalibrationWizardPage {
     ).toBeVisible();
   }
 
-  /** Reconnect on the Write step, picking the unit in the port chooser. */
-  async reconnectForWrite(bench: SerialBench, unitId: string): Promise<void> {
+  /** Reconnect on the capture or the Write step, picking the unit in the port chooser. */
+  async reconnect(bench: SerialBench, unitId: string): Promise<void> {
     bench.choose(unitId);
     await this.page.getByRole("button", { name: "Reconnect the device" }).click();
   }
