@@ -1043,7 +1043,7 @@
           "action": "Zugangsdaten",
           "hint": "Stellt die Zugangsdaten jedes Ambyte für das gewählte Experiment aus und schreibt sie mit dem WLAN-Netz des Standorts über das Kabel, mit dem gewählten Release oder allein über das laufende Release des Geräts.",
           "settingsTitle": "Experiment und Standort",
-          "settingsDescription": "Einmal abgefragt und auf jedes Ambyte des Durchlaufs geschrieben. Nichts davon wird gespeichert, und es ist weg, sobald der Durchlauf endet.",
+          "settingsDescription": "Einmal abgefragt und auf jedes Ambyte des Durchlaufs geschrieben. Die Plattform speichert weder das Netz noch die Zeitzone. Die Felder sind wieder leer, sobald der Durchlauf endet, und der Name des Netzes bleibt unter Ergebnisse stehen, bis Sie diese Seite verlassen.",
           "releasesDescription": "Wählen Sie das Release, das die Geräte jeder Familie mit ihren Zugangsdaten erhalten, oder behalten Sie das Release, das jedes Gerät ausführt.",
           "keepRunning": "Das Release behalten, das jedes Gerät ausführt",
           "devicesDescription": "Jedes Mitglied, das einem Gerät an diesem Computer zugeordnet ist, und ob Zugangsdaten es erreicht.",

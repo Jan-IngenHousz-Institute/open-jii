@@ -1043,7 +1043,7 @@
           "action": "Credentials",
           "hint": "Issues each Ambyte's credentials for the picked experiment and writes them with the site's Wi-Fi network over its cable, with the picked release or alone over the release it runs.",
           "settingsTitle": "Experiment and site",
-          "settingsDescription": "Asked once and written to every Ambyte in the run. Nothing here is stored, and it is gone when the run ends.",
+          "settingsDescription": "Asked once and written to every Ambyte in the run. The platform stores neither the network nor the time zone. The fields are empty again when the run ends, and the network's name stays in Results until you leave this page.",
           "releasesDescription": "Pick the release each family's devices get with their credentials, or keep the release each unit runs.",
           "keepRunning": "Keep the release each unit runs",
           "devicesDescription": "Each member matched to a unit on this computer, and whether Credentials reaches it.",

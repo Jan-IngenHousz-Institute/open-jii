@@ -63,11 +63,11 @@ export function FirmwareAmbyteReport({ unit }: { unit: AmbyteUnitReport }) {
     );
   }
 
-  function renderEntry(label: string, value: string) {
+  function renderEntry(label: string, value: string, valueClassName?: string) {
     return (
       <div className="grid gap-1 sm:grid-cols-[8rem_minmax(0,1fr)]">
         <dt className="text-muted-foreground">{label}</dt>
-        <dd>{value}</dd>
+        <dd className={valueClassName}>{value}</dd>
       </div>
     );
   }
@@ -82,7 +82,12 @@ export function FirmwareAmbyteReport({ unit }: { unit: AmbyteUnitReport }) {
         )}
         {renderEntry(t("iot.devices.firmware.flash.ambyte.report.schedule"), scheduleText)}
         {renderEntry(t("iot.devices.firmware.flash.ambyte.report.clock"), clockText())}
-        {renderEntry(t("iot.devices.firmware.flash.ambyte.report.wifi"), wifiText())}
+        {/* It names the lab's network, so replay masks it. */}
+        {renderEntry(
+          t("iot.devices.firmware.flash.ambyte.report.wifi"),
+          wifiText(),
+          "ph-no-capture",
+        )}
         {renderEntry(
           t("iot.devices.firmware.flash.ambyte.report.broker"),
           t("iot.devices.firmware.flash.ambyte.report.brokerNotChecked"),
@@ -91,7 +96,7 @@ export function FirmwareAmbyteReport({ unit }: { unit: AmbyteUnitReport }) {
       {wifi.outcome === "notJoined" && (
         <p
           role="alert"
-          className="bg-status-stale text-status-stale-foreground rounded-md px-3 py-2 text-sm"
+          className="ph-no-capture bg-status-stale text-status-stale-foreground rounded-md px-3 py-2 text-sm"
         >
           {t("iot.devices.firmware.flash.ambyte.report.wifiNotJoinedNext", {
             networks: wifi.networks.join(", "),

@@ -494,6 +494,14 @@ function renderAmbyte(device = createIotDeviceDetail({ serialNumber: SERIAL })) 
   );
 }
 
+/** The page's text without what session replay masks. */
+function textReplayKeeps(container: HTMLElement) {
+  const copy = document.createElement("div");
+  copy.innerHTML = container.innerHTML;
+  copy.querySelectorAll(".ph-no-capture").forEach((masked) => masked.remove());
+  return copy.textContent;
+}
+
 /** Runs the held image's credentials row as a bench session would, ending as `result`. */
 function sessionEnding(result: BenchFlashResult) {
   return async (_port: SerialPort, _release: unknown, settings?: SettingsWrite) => {
@@ -785,7 +793,7 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     const networks = ["JII-Field"];
 
     withState(report({ outcome: "joined", networks }));
-    const { unmount } = renderAmbyte();
+    const { container, unmount } = renderAmbyte();
 
     expect(
       screen.getByText("iot.devices.firmware.flash.ambyte.report.wifiJoined:JII-Field"),
@@ -794,10 +802,11 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     expect(
       screen.getByText("iot.devices.firmware.flash.ambyte.report.brokerNotChecked"),
     ).toBeInTheDocument();
+    expect(textReplayKeeps(container)).not.toContain("JII-Field");
     unmount();
 
     withState(report({ outcome: "notJoined", networks, seconds: 60 }));
-    renderAmbyte();
+    const notJoined = renderAmbyte();
 
     expect(screen.getByText("iot.devices.firmware.flash.ambyte.done:2.3.0")).toBeInTheDocument();
     expect(
@@ -809,6 +818,7 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     expect(
       screen.getByText("iot.devices.firmware.flash.ambyte.report.brokerNotChecked"),
     ).toBeInTheDocument();
+    expect(textReplayKeeps(notJoined.container)).not.toContain("JII-Field");
   });
 
   it("shows what the unit answered to status as the device's when it refused it", () => {

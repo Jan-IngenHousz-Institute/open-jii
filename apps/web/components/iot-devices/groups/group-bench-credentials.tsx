@@ -68,7 +68,8 @@ function isDefined<T>(value: T | undefined): value is T {
 /**
  * The Bench tab's Credentials: each Ambyte on this computer gets its credentials for one
  * experiment and the site's Wi-Fi network, asked once, with a release per family or alone over
- * the release each unit runs. What the operator types lives in this form for the run only.
+ * the release each unit runs. What the operator types lives in this form for the run only; the
+ * network's name also stays in the results, in what each unit reported.
  */
 export function GroupBenchCredentials({
   members,
