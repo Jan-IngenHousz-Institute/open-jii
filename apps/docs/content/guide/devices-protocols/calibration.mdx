@@ -236,6 +236,8 @@ you do not have **Can edit** on. Whoever registered the device, or an owner or
 admin of its organization, can give you **Can edit**. A MiniPAR that may be one
 registered before openJII could read its serial shows **Calibrate** once you have
 [said which device it is](/guide/devices-protocols/continuous-sensors#register-an-ambit-or-minipar-from-the-phone).
+The phone runs one calibration at a time: while one is open, a device's row says so
+in place of **Calibrate**, and you can still reconnect the device there.
 
 1. Open **Devices**, connect the device and wait for its row to show
    **Calibrate**. Select it.
@@ -259,7 +261,9 @@ registered before openJII could read its serial shows **Calibrate** once you hav
    as, and the serial the connected device reports. A device that reports another
    serial cannot be written: connect the right one. Select **Write**, or **Not now**
    to leave the calibration approved on record only. If the device has disconnected,
-   **Open Devices** lets you connect it again without losing the run. A calibration
+   **Open Devices** lets you connect it again without losing the run. A write that
+   could not start, because the device was gone or did not answer, brings you back to
+   this confirmation with the reason, and the calibration keeps waiting. A calibration
    the phone cannot write to that device says it is approved on record only, and
    **Done** ends the run.
 6. The phone writes each block and reads it back. Where the procedure has a check
@@ -267,25 +271,31 @@ registered before openJII could read its serial shows **Calibrate** once you hav
    stop the check early.
 
 Only a run whose every block was written and verified reads as done. If a write
-stops partway, for example because the cable came out, the phone tells you which
-of two things happened:
+stops partway, for example because the cable came out, the phone says that it could
+not be verified, or that only part of it was. The device may hold part of the new
+calibration, so do not measure with it until a write has been verified. **Write
+again** takes you back to the confirmation, where you can reconnect the device and
+write once more. If you select **Not now** there, the warning stays.
 
-- **Nothing was sent to the sensor.** The device holds what it held before, and the
-  calibration is in force on record only.
-- **The write could not be verified**, or only part of it was. The device may hold
-  part of the new calibration, so do not measure with it until a write has been
-  verified. **Write again** takes you back to the confirmation, where you can
-  reconnect the device and write once more.
+If you select **Not now** before any write, the phone says that nothing was sent to
+the sensor. The device holds what it held before, and the calibration is in force on
+record only.
 
 A device that disconnects while the phone is still reading it ends the run, and
 nothing is recorded for a capture that did not finish.
 
 If the phone lost its connection, or openJII failed, before a finished capture was
 recorded, **Send the readings again** sends the same readings without a new
-capture. If the phone wrote the coefficients but could not record the write,
+capture. If the phone wrote to the device but could not record the write,
 **Record the write again** records it, with the check and the device's state after
-the write, without writing again. If an approval or a rejection did not arrive, the
-review stays open so you can select it again.
+the write, without writing again. When that write could not be verified, **Write
+again** is there too, and the phone tries once more to record the earlier write
+before it starts the new one. If no answer to your approval or rejection came back,
+the review stays open. Select the same button again: if openJII already has your
+decision, it answers with it and records nothing twice.
+
+If somebody approved another calibration for the device after yours, openJII answers
+that yours was replaced. From then on the phone does not offer to write it.
 
 When openJII refuses a run or a write, sending it again would be refused again, so
 the phone gives the reason and offers no resend. It explains the common refusals,
@@ -295,9 +305,10 @@ does not know yet is shown in openJII's own English words.
 
 **Calibration history**, below the list, shows the calibration in force on the
 device, with when each block reached it, and every run, newest first. Select a run
-to read its report: the calibration and version it ran, the firmware, who ran and
-reviewed it, how many readings it took and its fit, and every write with the
-serial the device reported.
+to read its report: whether it was approved, rejected, failed or still waits for
+review, the calibration and version it ran, the firmware, who ran and reviewed it,
+how many readings it took and its fit, and every write with the serial the device
+reported.
 
 {/* MEDIA: SHOT (Android phone with a MiniPAR on USB and an account with calibration switched on) the Devices row with Calibrate, the calibrate sheet, and the write confirmation. */}
 
