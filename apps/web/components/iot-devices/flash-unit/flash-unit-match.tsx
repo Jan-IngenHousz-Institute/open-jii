@@ -11,16 +11,25 @@ import { useTranslation } from "@repo/i18n";
 
 import { UnitLookupFailed } from "../unit-lookup-failed";
 import { FlashUnitDevice } from "./flash-unit-device";
+import { FlashUnitNextPort } from "./flash-unit-next-port";
 import { FlashUnitRegister } from "./flash-unit-register";
 
 interface FlashUnitMatchProps {
   family: BenchFlashFamily;
   port: ResetPort;
   mac: string;
+  onChoosePort: () => void;
+  onHeldChange: (holdsImage: boolean) => void;
 }
 
 /** The device the identified unit is registered as, found by its family and MAC. */
-export function FlashUnitMatch({ family, port, mac }: FlashUnitMatchProps) {
+export function FlashUnitMatch({
+  family,
+  port,
+  mac,
+  onChoosePort,
+  onHeldChange,
+}: FlashUnitMatchProps) {
   const { t } = useTranslation("iot");
   const { unit, retry } = useUnitOnPort(mac, family);
   const [registered, setRegistered] = useState<IotDevice | null>(null);
@@ -30,12 +39,20 @@ export function FlashUnitMatch({ family, port, mac }: FlashUnitMatchProps) {
 
   function renderLookup() {
     if (unit.kind === "failed") {
-      return <UnitLookupFailed onRetry={retry} />;
+      return (
+        <div className="space-y-4">
+          <UnitLookupFailed onRetry={retry} />
+          <FlashUnitNextPort onChoosePort={onChoosePort} />
+        </div>
+      );
     }
 
     if (unit.kind === "unregistered") {
       return (
-        <FlashUnitRegister family={family} serial={unit.serial} onRegistered={setRegistered} />
+        <div className="space-y-4">
+          <FlashUnitRegister family={family} serial={unit.serial} onRegistered={setRegistered} />
+          <FlashUnitNextPort onChoosePort={onChoosePort} />
+        </div>
       );
     }
 
@@ -48,7 +65,15 @@ export function FlashUnitMatch({ family, port, mac }: FlashUnitMatchProps) {
   }
 
   if (device !== null) {
-    return <FlashUnitDevice family={family} device={device} port={port} />;
+    return (
+      <FlashUnitDevice
+        family={family}
+        device={device}
+        port={port}
+        onChoosePort={onChoosePort}
+        onHeldChange={onHeldChange}
+      />
+    );
   }
 
   return renderLookup();

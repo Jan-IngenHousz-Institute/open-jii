@@ -354,6 +354,23 @@ describe("useBenchFlash", () => {
     await waitFor(() => expect(result.current.state).toEqual(otherUnit));
   });
 
+  it("reads the unit again on another port handed in for the same device", async () => {
+    const first = { port, grantedBefore: [port] };
+    const second = { port: { ...port }, grantedBefore: [] };
+    const { result, rerender } = renderHook(({ handed }) => useCheckedFlash(AMBIT, handed), {
+      initialProps: { handed: first },
+    });
+    await waitFor(() => expect(result.current.state).toEqual(readyUnit()));
+
+    unit.version = "1.4.0";
+    rerender({ handed: second });
+
+    expect(result.current.state).toEqual({ kind: "readingUnit" });
+    await waitFor(() =>
+      expect(result.current.state).toEqual({ ...readyUnit("1.4.0"), port: second.port }),
+    );
+  });
+
   it("finishes the row as failed when the unit on the port is another one", async () => {
     await serveRelease();
     const record = serveRecord();

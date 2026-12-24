@@ -20,6 +20,7 @@ import DevicesLayout from "~/app/[locale]/platform/devices/layout";
 
 import { contract } from "@repo/api/contract";
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
+import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
   FlashAction,
   FlashWritten,
@@ -451,6 +452,9 @@ describe("FlashUnitContent", () => {
     expect(screen.queryByText("iot.devices.firmware.flash.title")).not.toBeInTheDocument();
     expect(start.called).toBe(false);
     expect(hasWrittenAnything()).toBe(false);
+    expect(
+      screen.getByRole("button", { name: "iot.devices.firmware.flash.chooseOtherPort" }),
+    ).toBeEnabled();
   });
 
   it("says the device could not be read, with Retry, instead of waiting for it", async () => {
@@ -699,6 +703,117 @@ describe("FlashUnitContent", () => {
     expect(screen.getByRole("button", FLASH_BUTTON)).toBeEnabled();
     expect(bench.clock).toBeGreaterThanOrEqual(30_000);
     expect(hasWrittenAnything()).toBe(false);
+  });
+});
+
+const NEXT_ID = "88888888-8888-4888-8888-888888888888";
+const NEXT_MAC = "94:a9:90:1c:2b:ff";
+
+const unitDone = "iot.devices.firmware.flash.done:1.4.0";
+
+/** Answers for two registered units, each by its own MAC and device id. */
+function serveTwoUnits(first: IotDevice, second: IotDevice | null) {
+  const known = second === null ? [first] : [first, second];
+  server.mount(contract.iot.getIotDevice, {
+    body: (call: SpyCall) =>
+      createIotDeviceDetail({
+        ...known.find((device) => device.id === call.params.deviceId),
+        capabilities: createCapabilities(),
+      }),
+  });
+  server.mount(contract.iot.lookupIotDevice, {
+    body: (call: SpyCall) => ({
+      device:
+        known.find((device) =>
+          serialsMatch(call.query.serialNumber, device.serialNumber, device.deviceType),
+        ) ?? null,
+    }),
+  });
+}
+
+/** Puts the next unit on the port, running the given version. */
+function plugInNext(version: string) {
+  bench.unit = { ...bench.unit, mac: NEXT_MAC };
+  bench.app.version = version;
+}
+
+describe("FlashUnitContent for the next unit", () => {
+  const nextAmbit = () =>
+    createIotDevice({
+      id: NEXT_ID,
+      name: "Bench Ambit 8",
+      serialNumber: "94A9901C2BFF",
+      deviceType: "ambit",
+    });
+
+  async function flashFirst() {
+    await serveRelease();
+    stubSerial();
+    render(<FlashUnitContent />);
+    await chooseThePort();
+    await userEvent.setup().click(await screen.findByRole("button", FLASH_BUTTON));
+    expect(await screen.findByText(unitDone)).toBeInTheDocument();
+  }
+
+  it("shows another unit's own device and firmware after a flash, with nothing left of the first", async () => {
+    const { start } = serveDevice(benchAmbit());
+    serveTwoUnits(benchAmbit(), nextAmbit());
+    await flashFirst();
+    expect(screen.getByText("iot.devices.flashUnit.plugInNext")).toBeInTheDocument();
+
+    plugInNext("1.3.0");
+    await chooseThePort();
+
+    expect(
+      await screen.findByText("iot.devices.flashUnit.matched:Bench Ambit 8"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(`iot.devices.flashUnit.identified:${NEXT_MAC}`)).toBeInTheDocument();
+    expect(
+      await screen.findByText("iot.devices.firmware.flash.unitRuns:1.3.0"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(unitDone)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Bench Ambit 7/)).not.toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole("button", FLASH_BUTTON));
+
+    expect(await screen.findByText(unitDone)).toBeInTheDocument();
+    expect(start.calls.map((call) => call.params.deviceId)).toEqual([DEVICE_ID, NEXT_ID]);
+  });
+
+  it("reads the same unit afresh when its port is chosen again", async () => {
+    serveDevice(benchAmbit());
+    serveTwoUnits(benchAmbit(), null);
+    await flashFirst();
+
+    await chooseThePort();
+
+    expect(
+      await screen.findByText("iot.devices.firmware.flash.unitRuns:1.4.0"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(unitDone)).not.toBeInTheDocument();
+  });
+
+  it("offers Register for a next unit nobody registered, and another port from there", async () => {
+    serveDevice(benchAmbit());
+    serveTwoUnits(benchAmbit(), null);
+    await flashFirst();
+
+    plugInNext("1.3.0");
+    await chooseThePort();
+
+    expect(
+      await screen.findByText(`iot.devices.flashUnit.unregistered:${NEXT_MAC}`),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "iot.devices.flashUnit.register" })).toBeEnabled();
+
+    bench.unit = { ...bench.unit, mac: MAC };
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "iot.devices.firmware.flash.chooseOtherPort" }));
+
+    expect(
+      await screen.findByText("iot.devices.flashUnit.matched:Bench Ambit 7"),
+    ).toBeInTheDocument();
   });
 });
 
@@ -1178,5 +1293,90 @@ describe("FlashUnitContent for an Ambyte", () => {
     expect(reported).not.toContain(WIFI_PASSWORD);
     expect(reported).not.toContain(PRIVATE_KEY);
     expect(reported).not.toContain(btoa(String.fromCharCode(...SETTINGS_IMAGE)));
+  });
+
+  describe("with a settings image held", () => {
+    const RETRY = { name: "iot.devices.firmware.flash.ambyte.retryRelease:v1.4.0" };
+    const GO_ON = { name: "iot.devices.flashUnit.loseImageAction" };
+
+    const nextAmbyte = () =>
+      benchAmbyte({ id: NEXT_ID, name: "Bench Ambyte 4", serialNumber: NEXT_MAC });
+
+    /** The first unit's write fails, and the next unit is put on its port. */
+    async function holdImageAndChooseNext() {
+      const { issue } = serveAmbyte(benchAmbyte(), await signedApp());
+      serveTwoUnits(benchAmbyte(), nextAmbyte());
+      const rightIdentity = bench.identity;
+      bench.identity = rightIdentity && { ...rightIdentity, thingName: "ambyte_other" };
+      stubSerial();
+      render(<FlashUnitContent />);
+      await chooseAmbyte();
+      await chooseThePort();
+      await fillAmbyteSettings();
+      await screen.findByText(/errors\.reason\.THING_NAME_MISMATCH/);
+
+      bench.identity = rightIdentity;
+      plugInNext("1.3.0");
+      await chooseThePort();
+      expect(
+        await screen.findByText(`iot.devices.flashUnit.loseImage:${MAC}:${NEXT_MAC}`),
+      ).toBeInTheDocument();
+
+      return { issue };
+    }
+
+    it("says the image would be lost before it goes on, then keeps nothing of the first unit", async () => {
+      const { issue } = await holdImageAndChooseNext();
+
+      await userEvent.setup().click(screen.getByRole("button", GO_ON));
+
+      expect(
+        await screen.findByText("iot.devices.flashUnit.matched:Bench Ambyte 4"),
+      ).toBeInTheDocument();
+      expect(await screen.findByLabelText("iot.devices.firmware.flash.ambyte.ssid")).toHaveValue(
+        "",
+      );
+      expect(screen.queryByRole("button", RETRY)).not.toBeInTheDocument();
+      expect(
+        screen.queryByText("iot.devices.firmware.flash.ambyte.heldNote"),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("combobox", { name: "iot.devices.flashUnit.family" })).toBeEnabled();
+      expect(issue.calls).toHaveLength(1);
+    });
+
+    it("keeps the image when the operator stays, and writes it once its own unit is back", async () => {
+      const { issue } = await holdImageAndChooseNext();
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole("button", { name: "common.cancel" }));
+
+      expect(screen.getByRole("button", RETRY)).toBeDisabled();
+      expect(screen.getByRole("combobox", { name: "iot.devices.flashUnit.family" })).toBeDisabled();
+      expect(screen.getByText("iot.devices.flashUnit.familyHeld")).toBeInTheDocument();
+
+      bench.unit = { ...bench.unit, mac: MAC };
+      await chooseThePort();
+      await waitFor(() => expect(screen.getByRole("button", RETRY)).toBeEnabled());
+      await user.click(screen.getByRole("button", RETRY));
+
+      expect(
+        await screen.findByText("iot.devices.firmware.flash.ambyte.done:1.4.0"),
+      ).toBeInTheDocument();
+      expect(issue.calls).toHaveLength(1);
+      expect(screen.getByRole("combobox", { name: "iot.devices.flashUnit.family" })).toBeEnabled();
+    });
+
+    it("keeps the image when the next port's unit does not answer", async () => {
+      await holdImageAndChooseNext();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "common.cancel" }));
+
+      bench.isSilent = true;
+      await chooseThePort();
+
+      expect(await screen.findByText("errors.reason.BOOTLOADER_NO_ANSWER")).toBeInTheDocument();
+      expect(screen.getByRole("button", RETRY)).toBeDisabled();
+      expect(screen.getByText("iot.devices.firmware.flash.ambyte.heldNote")).toBeInTheDocument();
+    });
   });
 });

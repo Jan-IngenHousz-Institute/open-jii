@@ -15,11 +15,13 @@ import {
 
 interface FlashUnitFamilySelectProps {
   value: BenchFlashFamily;
+  /** A settings image held for a unit of this family would be lost with another. */
+  isHeld: boolean;
   onChange: (family: BenchFlashFamily) => void;
 }
 
 /** Families can share a chip, so the operator names the family rather than the unit telling it. */
-export function FlashUnitFamilySelect({ value, onChange }: FlashUnitFamilySelectProps) {
+export function FlashUnitFamilySelect({ value, isHeld, onChange }: FlashUnitFamilySelectProps) {
   const { t } = useTranslation("iot");
 
   function handleChange(next: string) {
@@ -39,12 +41,15 @@ export function FlashUnitFamilySelect({ value, onChange }: FlashUnitFamilySelect
   return (
     <div className="max-w-xs space-y-2">
       <p className="text-sm font-medium">{t("iot.devices.flashUnit.family")}</p>
-      <Select value={value} onValueChange={handleChange}>
+      <Select value={value} onValueChange={handleChange} disabled={isHeld}>
         <SelectTrigger aria-label={t("iot.devices.flashUnit.family")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>{BENCH_FLASH_FAMILIES.map(renderOption)}</SelectContent>
       </Select>
+      {isHeld && (
+        <p className="text-muted-foreground text-xs">{t("iot.devices.flashUnit.familyHeld")}</p>
+      )}
     </div>
   );
 }

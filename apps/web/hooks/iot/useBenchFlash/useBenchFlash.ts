@@ -235,8 +235,15 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
   const [state, setState] = useState<BenchFlashState>(
     handed === undefined ? { kind: "idle" } : { kind: "readingUnit" },
   );
+  const [readsFor, setReadsFor] = useState(handed);
   const waitingRef = useRef<Pick<SerialUnitRestart, "offer"> | null>(null);
   const readHandedRef = useRef<ResetPort | null>(null);
+
+  // Another port handed in for the same device: what the last one came to is over.
+  if (handed !== undefined && handed !== readsFor) {
+    setReadsFor(handed);
+    setState({ kind: "readingUnit" });
+  }
 
   const setStage = useCallback((stage: BenchFlashStage) => {
     setState({ kind: "running", stage });
@@ -309,6 +316,10 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     // Without a port answering by the deadline, the panel offers its own chooser.
     const deadline = serialAccess.now() + HANDED_READ_SECONDS * 1000;
     void restart.awaitUnit(deadline).then((answer) => {
+      if (readHandedRef.current !== handed) {
+        return;
+      }
+
       waitingRef.current = null;
       setState(
         answer === undefined ? { kind: "idle" } : unitState(target, answer.port, answer.reply),

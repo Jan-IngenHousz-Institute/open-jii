@@ -13,6 +13,7 @@ import { FlashUnitIdentify } from "./flash-unit-identify";
 export function FlashUnitContent() {
   const { t } = useTranslation("iot");
   const [family, setFamily] = useState<BenchFlashFamily>("ambit");
+  const [holdsImage, setHoldsImage] = useState(false);
 
   return (
     <div className="max-w-3xl">
@@ -22,9 +23,14 @@ export function FlashUnitContent() {
       />
 
       <div className="space-y-6">
-        <FlashUnitFamilySelect value={family} onChange={setFamily} />
+        <FlashUnitFamilySelect value={family} isHeld={holdsImage} onChange={setFamily} />
         {/* Another family starts over: a unit identified for one is not one of another's. */}
-        <FlashUnitIdentify key={family} family={family} />
+        <FlashUnitIdentify
+          key={family}
+          family={family}
+          holdsImage={holdsImage}
+          onHeldChange={setHoldsImage}
+        />
       </div>
     </div>
   );
