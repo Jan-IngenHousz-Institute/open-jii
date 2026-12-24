@@ -268,7 +268,7 @@ describe("useIotCommunication", () => {
   });
 
   describe("device disconnect", () => {
-    it("resets state when device disconnects via transport status change", async () => {
+    it("resets state and closes the port when device disconnects via transport status change", async () => {
       // The hook logs the disconnect via console.debug; expected here.
       vi.spyOn(console, "debug").mockImplementation(() => {
         // no-op
@@ -296,6 +296,14 @@ describe("useIotCommunication", () => {
         expect(result.current.isConnected).toBe(true);
       });
 
+      // Closing the port reports the unit gone a second time, as the real adapter does.
+      const lost = result.current.driver;
+      const destroy = vi.fn(() => {
+        statusCallback?.(false);
+        return Promise.resolve();
+      });
+      if (lost) lost.destroy = destroy;
+
       // Simulate device disconnect
       statusCallback?.(false, new Error("Device removed"));
 
@@ -304,6 +312,7 @@ describe("useIotCommunication", () => {
         expect(result.current.driver).toBe(null);
         expect(result.current.error).toBe("Device removed");
       });
+      expect(destroy).toHaveBeenCalledOnce();
     });
   });
 

@@ -156,6 +156,8 @@ export function useIotCommunication(
           setError(err ? err.message : "Device disconnected");
           driverRef.current = null;
           adapterRef.current = null;
+          // A port reported lost can still be open, and could not be chosen again.
+          newDriver.destroy().catch((cause: unknown) => console.error("Disconnect error:", cause));
         }
       });
 
