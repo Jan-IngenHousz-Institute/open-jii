@@ -130,7 +130,7 @@ export class BenchFlashSession {
   }
 
   async run(): Promise<BenchFlashSessionEnd> {
-    const { target, port, release, settings, onStage, onProgress } = this.parts;
+    const { target, port, release, settings, access, onStage, onProgress } = this.parts;
     const spec = FLASH_FAMILY_SPECS[target.family];
     const records = this.records();
 
@@ -139,12 +139,14 @@ export class BenchFlashSession {
       deviceSerial: target.serialNumber,
       release,
       settings: settings?.held.image,
+      networkName: settings?.held.networkName,
       bootloader: new EsptoolBootloader(port, spec),
       records,
       restart: this.restart,
       ...this.ambyteChecks(),
       onStage,
       onProgress,
+      now: () => access.now(),
     });
 
     const result = await flash.run().catch(() => undefined);

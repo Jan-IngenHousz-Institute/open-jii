@@ -617,6 +617,21 @@ describe("BenchMemberFlasher for an Ambyte", () => {
     });
   });
 
+  it("records what a silent unit printed without the network's name", async () => {
+    const record = serveRecord();
+    const access: SerialAccess = {
+      ...fakeAccess(() => true),
+      read: () => Promise.resolve({ printed: "wifi: joining JII-Field" }),
+    };
+
+    await flashAmbyte(fakePort(), { release: ambyte, settings: issuedSettings() }, access);
+
+    expect(record.finish.body).toMatchObject({
+      outcome: "failed",
+      failure: { code: "RESTART_TIMEOUT", deviceMessage: "wifi: joining [SSID]" },
+    });
+  });
+
   it("fails the credentials row when the restarted unit names another thing", async () => {
     unit.thingName = "ambyte_other";
     serveRecord();

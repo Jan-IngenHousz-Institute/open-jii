@@ -8,7 +8,10 @@ import { createFlashAction } from "@/test/factories";
 import { FakeAmbitBootloader } from "@/test/fake-ambit-bootloader";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { zReportedDeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import {
+  MAX_DEVICE_MESSAGE_LENGTH,
+  zReportedDeviceActionFailure,
+} from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type * as IotModule from "@repo/iot";
 import type { FlashImage } from "@repo/iot";
 import { FLASH_FAMILY_SPECS } from "@repo/iot";
@@ -351,6 +354,7 @@ interface AmbyteSession {
   wifi?: AmbyteWifiOutcome;
   /** The partition table on the unit. */
   table?: Uint8Array;
+  networkName?: string;
 }
 
 async function flashAmbyte({
@@ -359,6 +363,7 @@ async function flashAmbyte({
   check,
   wifi,
   table = PARTITION_TABLE,
+  networkName,
 }: AmbyteSession = {}) {
   const unit = new FakeAmbitBootloader(table);
   unit.unit = { chip: "ESP32-S3", mac: AMBYTE_MAC };
@@ -376,6 +381,7 @@ async function flashAmbyte({
     deviceSerial: DEVICE_SERIAL,
     release,
     settings: SETTINGS,
+    networkName,
     bootloader: unit,
     records: [rowOf("credentials", rows), rowOf("flash", rows)],
     restart: { awaitReport: () => Promise.resolve(report) },
@@ -460,6 +466,48 @@ describe("BenchFlash for an Ambyte", () => {
       code: "RESTART_VERSION_MISMATCH",
       values: { expected: "2.2.0", reported: "2.3.0" },
     });
+  });
+
+  it("keeps what the unit printed without the name of the network it was given", async () => {
+    const networkName = "Lab (2.4) $& 1";
+    const printed = (name: string) =>
+      `wifi:connected with ${name}, aid = 1\nE (912) wifi: ${name} rejected, not Lab`;
+
+    const silent = await flashAmbyte({ networkName, report: { printed: printed(networkName) } });
+    const older = await flashAmbyte({
+      networkName,
+      report: { version: "2.2.0", printed: printed(networkName) },
+    });
+
+    expect(failureOf(silent.result)).toMatchObject({
+      code: "RESTART_TIMEOUT",
+      deviceMessage: printed("[SSID]"),
+    });
+    expect(failureOf(older.result)).toMatchObject({
+      code: "RESTART_VERSION_MISMATCH",
+      deviceMessage: printed("[SSID]"),
+    });
+  });
+
+  it("finds a network's name whose last space was trimmed off with the message", async () => {
+    const { result } = await flashAmbyte({
+      networkName: "JII Field ",
+      report: { printed: "wifi: joining JII Field" },
+    });
+
+    expect(failureOf(result)?.deviceMessage).toBe("wifi: joining [SSID]");
+  });
+
+  it("leaves no part of the network's name where a long message is cut", async () => {
+    const networkName = "JII-Field";
+    const padding = "x".repeat(MAX_DEVICE_MESSAGE_LENGTH - 4);
+
+    const { result } = await flashAmbyte({
+      networkName,
+      report: { printed: `${padding}${networkName}` },
+    });
+
+    expect(failureOf(result)?.deviceMessage).toBe(`${padding}[SSI`);
   });
 
   it("fails the rows already started when a later start is refused, and writes nothing", async () => {

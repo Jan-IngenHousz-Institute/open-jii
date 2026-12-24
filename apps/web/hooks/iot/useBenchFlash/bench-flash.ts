@@ -136,6 +136,8 @@ export interface BenchFlashParts {
   release: CheckedRelease | KeptRelease;
   /** A per-unit image written in the same session, such as an Ambyte's settings image. */
   settings?: FlashImage;
+  /** The network the settings image names, which a row's readers may not all know. */
+  networkName?: string;
   bootloader: FlashBootloader;
   /** Every row this session finishes, such as the flash and the credentials write. */
   records: readonly BenchFlashRecord[];
@@ -165,10 +167,7 @@ const RECORD_REFUSED: BenchFlashResult = {
   failure: { step: "record", code: "RECORD_REFUSED", values: {} },
 };
 
-const asDeviceMessage = (printed: string) => {
-  const message = printed.trim().slice(0, MAX_DEVICE_MESSAGE_LENGTH);
-  return message === "" ? {} : { deviceMessage: message };
-};
+const NETWORK_NAME_MASK = "[SSID]";
 
 /**
  * One flash of one checked release onto one registered unit at a bench, with any per-unit image,
@@ -375,7 +374,7 @@ export class BenchFlash {
         step: "restart",
         code: "RESTART_TIMEOUT",
         values: { seconds: RESTART_WAIT_SECONDS },
-        ...asDeviceMessage(report.printed),
+        ...this.deviceMessage(report.printed),
       });
     }
 
@@ -384,11 +383,21 @@ export class BenchFlash {
         step: "restart",
         code: "RESTART_VERSION_MISMATCH",
         values: { expected, reported: report.version },
-        ...asDeviceMessage(report.printed),
+        ...this.deviceMessage(report.printed),
       });
     }
 
     return report;
+  }
+
+  /** The name goes before the message is cut, so no part of it is left at the end. */
+  private deviceMessage(printed: string): Pick<BenchFlashFailure, "deviceMessage"> {
+    const networkName = this.parts.networkName?.trim() ?? "";
+    const masked =
+      networkName === "" ? printed : printed.replaceAll(networkName, NETWORK_NAME_MASK);
+
+    const message = masked.trim().slice(0, MAX_DEVICE_MESSAGE_LENGTH);
+    return message === "" ? {} : { deviceMessage: message };
   }
 
   private async checkUnit(report: RestartReport): Promise<BenchFlashResult> {
