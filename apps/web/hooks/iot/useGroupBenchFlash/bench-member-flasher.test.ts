@@ -1,3 +1,4 @@
+import type { AmbyteWifi } from "@/hooks/iot/useBenchFlash/ambyte-wifi-check";
 import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { SERIAL_ACCESS } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { SerialAccess, UnitReply } from "@/hooks/iot/useBenchFlash/web-serial-access";
@@ -497,6 +498,7 @@ function issuedSettings(): SettingsWrite & { calls: string[] } {
       thingName: "ambyte_bench_1",
       issuedWriteId: "55555555-5555-4555-8555-555555555555",
       networkCount: 1,
+      networkNames: ["JII-Field"],
       image: { name: "settings", offset: 0x9000, data: SETTINGS_IMAGE },
     },
     record: {
@@ -517,6 +519,20 @@ const setClock = () => ({
   set: (epochSeconds: number) => Promise.resolve({ epochSeconds, utc: "2026-12-22 20:00:00" }),
 });
 
+/** The unit's Wi-Fi, which it joins by the given question, or never. */
+function wifiJoining(atQuestion?: number) {
+  const asked: number[] = [];
+  const wifi: AmbyteWifi = {
+    during: (work) =>
+      work(() => {
+        asked.push(asked.length + 1);
+        const hasJoined = atQuestion !== undefined && asked.length >= atQuestion;
+        return Promise.resolve({ connected: hasJoined, provisioned: true });
+      }),
+  };
+  return { asked, wifiOn: () => wifi };
+}
+
 function ambyteTarget(port: SerialPort): GroupFlashMember {
   return {
     ...target(port),
@@ -525,9 +541,15 @@ function ambyteTarget(port: SerialPort): GroupFlashMember {
   };
 }
 
-function flashAmbyte(port: SerialPort, write: MemberWrite, access?: SerialAccess) {
+function flashAmbyte(
+  port: SerialPort,
+  write: MemberWrite,
+  access?: SerialAccess,
+  { wifiOn } = wifiJoining(1),
+  { report } = reporter(),
+) {
   return settled(
-    new BenchMemberFlasher(access, setClock).flash(ambyteTarget(port), write, reporter().report),
+    new BenchMemberFlasher(access, setClock, wifiOn).flash(ambyteTarget(port), write, report),
   );
 }
 
@@ -581,7 +603,7 @@ describe("BenchMemberFlasher for an Ambyte", () => {
         firmware: "1.4.0",
         schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
         clock: { outcome: "set", utc: "2026-12-22 20:00:00" },
-        connection: "notChecked",
+        wifi: { outcome: "joined", networks: ["JII-Field"] },
       },
     });
     expect(unit.plans).toEqual(["0,8000,9000,f000,20000"]);
@@ -607,6 +629,39 @@ describe("BenchMemberFlasher for an Ambyte", () => {
     expect(settings.calls).toEqual(["start", "succeeded"]);
     expect(assets.called).toBe(false);
     expect(record.start.called).toBe(false);
+  });
+
+  it("records both rows before it waits for the Wi-Fi, and warns of a network not joined", async () => {
+    unit.thingName = "ambyte_bench_1";
+    serveAmbyteRelease();
+    const record = serveRecord();
+    const settings = issuedSettings();
+    const bench = reporter();
+    const recordedAtJoining: unknown[] = [];
+    const onStage = bench.report.onStage;
+    bench.report.onStage = (stage) => {
+      onStage(stage);
+      if (stage === "joining") {
+        recordedAtJoining.push(record.finish.body, ...settings.calls);
+      }
+    };
+    const wifi = wifiJoining();
+
+    const flashed = await flashAmbyte(
+      fakePort(),
+      { release: AMBYTE_V140, settings },
+      fakeAccess(() => true),
+      wifi,
+      bench,
+    );
+
+    expect(recordedAtJoining).toEqual([{ outcome: "succeeded" }, "start", "succeeded"]);
+    expect(bench.stages.at(-1)).toBe("joining");
+    expect(wifi.asked.length).toBeGreaterThan(1);
+    expect(flashed.end).toMatchObject({
+      kind: "succeeded",
+      unit: { wifi: { outcome: "notJoined", networks: ["JII-Field"], seconds: 60 } },
+    });
   });
 
   it("fails the credentials row when the restarted unit names another thing", async () => {

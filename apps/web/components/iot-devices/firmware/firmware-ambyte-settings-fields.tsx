@@ -9,7 +9,6 @@ import { listQueries } from "~/hooks/resource-list-queries";
 import type { Experiment } from "@repo/api/domains/experiment/experiment.schema";
 import { listItems } from "@repo/api/shared/listing";
 import { useTranslation } from "@repo/i18n";
-import { Checkbox } from "@repo/ui/components/checkbox";
 import {
   FormControl,
   FormDescription,
@@ -28,12 +27,13 @@ import {
 } from "@repo/ui/components/select";
 
 import type { AmbyteSettingsValues } from "./firmware-ambyte-settings-form";
+import { FirmwareAmbyteTimezoneFields } from "./firmware-ambyte-timezone-fields";
 
 interface FirmwareAmbyteSettingsFieldsProps {
   form: UseFormReturn<AmbyteSettingsValues>;
 }
 
-/** The experiment, the Wi-Fi network and the confirmed time zone an Ambyte's settings image needs. */
+/** The experiment, the Wi-Fi network and the time zone an Ambyte's settings image needs. */
 export function FirmwareAmbyteSettingsFields({ form }: FirmwareAmbyteSettingsFieldsProps) {
   const { t } = useTranslation("iot");
   const { fields } = useFieldArray({ control: form.control, name: "networks" });
@@ -56,7 +56,7 @@ export function FirmwareAmbyteSettingsFields({ form }: FirmwareAmbyteSettingsFie
     index: number,
   ) {
     return (
-      <div key={network.id} className="grid gap-3 sm:grid-cols-2">
+      <div key={network.id} className="grid items-start gap-3 sm:grid-cols-2">
         <FormField
           control={form.control}
           name={`networks.${index}.ssid`}
@@ -100,7 +100,10 @@ export function FirmwareAmbyteSettingsFields({ form }: FirmwareAmbyteSettingsFie
             <FormLabel>{t("iot.devices.firmware.flash.ambyte.experiment")}</FormLabel>
             <Select value={field.value} onValueChange={field.onChange}>
               <FormControl>
-                <SelectTrigger aria-label={t("iot.devices.firmware.flash.ambyte.experiment")}>
+                <SelectTrigger
+                  className="min-w-0"
+                  aria-label={t("iot.devices.firmware.flash.ambyte.experiment")}
+                >
                   <SelectValue
                     placeholder={t("iot.devices.firmware.flash.ambyte.experimentPlaceholder")}
                   />
@@ -128,42 +131,7 @@ export function FirmwareAmbyteSettingsFields({ form }: FirmwareAmbyteSettingsFie
         {fields.map(renderNetwork)}
       </fieldset>
 
-      <FormField
-        control={form.control}
-        name="timezone"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{t("iot.devices.firmware.flash.ambyte.timezone")}</FormLabel>
-            <FormControl>
-              <Input {...field} />
-            </FormControl>
-            <FormDescription>{t("iot.devices.firmware.flash.ambyte.timezoneHint")}</FormDescription>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={form.control}
-        name="timezoneConfirmed"
-        render={({ field }) => (
-          <FormItem>
-            <div className="flex items-center gap-2">
-              <FormControl>
-                <Checkbox
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  onBlur={field.onBlur}
-                  ref={field.ref}
-                />
-              </FormControl>
-              <FormLabel className="font-normal">
-                {t("iot.devices.firmware.flash.ambyte.timezoneConfirm")}
-              </FormLabel>
-            </div>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
+      <FirmwareAmbyteTimezoneFields form={form} />
     </>
   );
 }

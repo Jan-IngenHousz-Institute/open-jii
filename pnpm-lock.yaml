@@ -1330,6 +1330,9 @@ importers:
       '@orpc/tanstack-query':
         specifier: catalog:orpc
         version: 2.0.0-beta.55(@tanstack/query-core@5.108.7)
+      '@photostructure/tz-lookup':
+        specifier: ^10.0.0
+        version: 10.0.0
       '@repo/analytics':
         specifier: workspace:*
         version: link:../../packages/analytics

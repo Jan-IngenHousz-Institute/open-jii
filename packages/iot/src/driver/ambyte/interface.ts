@@ -40,6 +40,14 @@ export interface AmbyteClockReading {
   utc: string;
 }
 
+/** The Wi-Fi line of `status`. The unit does not name the network, nor say why it is not joined. */
+export interface AmbyteWifiReading {
+  /** The unit holds an address on the network, which is more than being associated with it. */
+  connected: boolean;
+  /** The unit's settings mark it as set up for Wi-Fi. */
+  provisioned: boolean;
+}
+
 /** `svc.version`, service v1. */
 export interface AmbyteServiceVersion {
   /** 16 lowercase hex digits naming the unit's service store instance. */

@@ -22,6 +22,7 @@ import type { SerialPort } from "@repo/iot/transport/web";
 
 import { AmbyteUnitCheck } from "./ambyte-unit-check";
 import type { AmbyteUnitReport } from "./ambyte-unit-check";
+import { AmbyteWifiCheck } from "./ambyte-wifi-check";
 import { BenchFlash } from "./bench-flash";
 import type {
   BenchFlashFailure,
@@ -33,6 +34,7 @@ import type {
   KeptRelease,
 } from "./bench-flash";
 import { SerialAmbyteClock } from "./serial-ambyte-clock";
+import { SerialAmbyteWifi } from "./serial-ambyte-wifi";
 import { SerialUnitRestart } from "./serial-unit-restart";
 import type { PortReturnRoute, ResetPort } from "./serial-unit-restart";
 import { WebSerialAccess } from "./web-serial-access";
@@ -186,6 +188,22 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     setState({ kind: "running", stage });
   }, []);
 
+  const refreshRecord = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceActions.key() }),
+    [queryClient],
+  );
+
+  // The rows are finished before the unit is asked about its network.
+  const handleStage = useCallback(
+    (stage: BenchFlashStage) => {
+      setStage(stage);
+      if (stage === "joining") {
+        void refreshRecord();
+      }
+    },
+    [refreshRecord, setStage],
+  );
+
   const setProgress = useCallback((progress: FlashProgress) => {
     setState({ kind: "running", stage: "writing", progress });
   }, []);
@@ -272,6 +290,14 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
               settings.held.thingName,
               new SerialAmbyteClock(() => restart.answeredOn),
             );
+      const network =
+        settings === undefined
+          ? undefined
+          : new AmbyteWifiCheck(
+              settings.held.networkNames,
+              new SerialAmbyteWifi(() => restart.answeredOn),
+              serialAccess,
+            );
 
       const benchFlash = new BenchFlash({
         spec,
@@ -282,7 +308,8 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
         records: session.records,
         restart,
         check,
-        onStage: setStage,
+        network,
+        onStage: handleStage,
         onProgress: setProgress,
       });
 
@@ -308,10 +335,10 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
         return undefined;
       } finally {
         restartRef.current = null;
-        await queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceActions.key() });
+        await refreshRecord();
       }
     },
-    [family, queryClient, serialAccess, setProgress, setRoute, setStage, target.serialNumber],
+    [family, handleStage, refreshRecord, serialAccess, setProgress, setRoute, target.serialNumber],
   );
 
   /** Writes a release, with the settings image in the same session when one is held. */

@@ -1,4 +1,5 @@
 import type { AmbyteClockOutcome } from "@/hooks/iot/useBenchFlash/ambyte-unit-check";
+import type { AmbyteWifiOutcome } from "@/hooks/iot/useBenchFlash/ambyte-wifi-check";
 import type { BenchFlashFailure, BenchFlashResult } from "@/hooks/iot/useBenchFlash/bench-flash";
 import { useBenchFlash } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { BenchFlashState, SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
@@ -463,6 +464,7 @@ const IDENTITY_FAILURE: BenchFlashFailure = {
 
 function serveSettingsImage() {
   server.mount(contract.experiments.listExperiments, { body: [EXPERIMENT] });
+  server.mount(contract.experiments.getExperimentLocations, { body: [] });
   const issue = server.mount(contract.iot.issueIotSettingsImage, {
     body: {
       thingName: THING_NAME,
@@ -492,6 +494,14 @@ function renderAmbyte(device = createIotDeviceDetail({ serialNumber: SERIAL })) 
   );
 }
 
+/** The page's text without what session replay masks. */
+function textReplayKeeps(container: HTMLElement) {
+  const copy = document.createElement("div");
+  copy.innerHTML = container.innerHTML;
+  copy.querySelectorAll(".ph-no-capture").forEach((masked) => masked.remove());
+  return copy.textContent;
+}
+
 /** Runs the held image's credentials row as a bench session would, ending as `result`. */
 function sessionEnding(result: BenchFlashResult) {
   return async (_port: SerialPort, _release: unknown, settings?: SettingsWrite) => {
@@ -510,6 +520,7 @@ async function fillSettings() {
   await user.click(await screen.findByRole("option", { name: EXPERIMENT.name }));
   await user.type(screen.getByLabelText("iot.devices.firmware.flash.ambyte.ssid"), "JII-Field");
   await user.type(screen.getByLabelText("iot.devices.firmware.flash.ambyte.password"), PASSWORD);
+  await screen.findByText("iot.devices.firmware.flash.ambyte.timezoneFrom.noSite");
   await user.click(
     screen.getByRole("checkbox", { name: "iot.devices.firmware.flash.ambyte.timezoneConfirm" }),
   );
@@ -728,7 +739,7 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     expect(flash).not.toHaveBeenCalled();
   });
 
-  it("shows what the unit reported after a write: firmware, schedule, clock and an unchecked connection", () => {
+  it("shows what the unit reported after a write: firmware, schedule, clock, and a network it was not asked about", () => {
     withState({
       kind: "done",
       version: "2.3.0",
@@ -742,7 +753,7 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
           scriptVersion: "4",
         },
         clock: { outcome: "refused", unitMessage: "E: RTC busy" },
-        connection: "notChecked",
+        wifi: { outcome: "notChecked" },
       },
     });
 
@@ -760,8 +771,102 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     expect(screen.getByText("iot.devices.firmware.flashes.deviceMessage")).toBeInTheDocument();
     expect(screen.getByText("E: RTC busy")).toBeInTheDocument();
     expect(
-      screen.getByText("iot.devices.firmware.flash.ambyte.report.connectionNotChecked"),
+      screen.getByText("iot.devices.firmware.flash.ambyte.report.wifiNotChecked"),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText("iot.devices.firmware.flash.ambyte.report.brokerNotChecked"),
+    ).toBeInTheDocument();
+  });
+
+  it("names the network a unit joined, or did not join with what to check, and never claims the broker", () => {
+    const report = (wifi: AmbyteWifiOutcome): BenchFlashState => ({
+      kind: "done",
+      version: "2.3.0",
+      written: "release",
+      unit: {
+        firmware: "2.3.0",
+        schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
+        clock: { outcome: "set", utc: "2026-12-22 20:00:00" },
+        wifi,
+      },
+    });
+    const networks = ["JII-Field"];
+
+    withState(report({ outcome: "joined", networks }));
+    const { container, unmount } = renderAmbyte();
+
+    expect(
+      screen.getByText("iot.devices.firmware.flash.ambyte.report.wifiJoined:JII-Field"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("iot.devices.firmware.flash.ambyte.report.brokerNotChecked"),
+    ).toBeInTheDocument();
+    expect(textReplayKeeps(container)).not.toContain("JII-Field");
+    unmount();
+
+    withState(report({ outcome: "notJoined", networks, seconds: 60 }));
+    const notJoined = renderAmbyte();
+
+    expect(screen.getByText("iot.devices.firmware.flash.ambyte.done:2.3.0")).toBeInTheDocument();
+    expect(
+      screen.getByText("iot.devices.firmware.flash.ambyte.report.wifiNotJoined:JII-Field:60"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "iot.devices.firmware.flash.ambyte.report.wifiNotJoinedNext:JII-Field",
+    );
+    expect(
+      screen.getByText("iot.devices.firmware.flash.ambyte.report.brokerNotChecked"),
+    ).toBeInTheDocument();
+    expect(textReplayKeeps(notJoined.container)).not.toContain("JII-Field");
+  });
+
+  it("shows what the unit answered to status as the device's when it refused it", () => {
+    withState({
+      kind: "done",
+      version: "2.3.0",
+      written: "release",
+      unit: {
+        firmware: "2.3.0",
+        schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
+        clock: { outcome: "set", utc: "2026-12-22 20:00:00" },
+        wifi: { outcome: "notChecked", unitMessage: "Unrecognized command" },
+      },
+    });
+
+    renderAmbyte();
+
+    expect(screen.getByText("iot.devices.firmware.flashes.deviceMessage")).toBeInTheDocument();
+    expect(screen.getByText("Unrecognized command")).toBeInTheDocument();
+  });
+
+  it("shows the wait for the unit's network, and no image to retry once the unit took it", async () => {
+    withUnitReporting("2.2.0");
+    serveSettingsImage();
+    flash.mockImplementation(() => new Promise(() => undefined));
+    const { rerender } = renderAmbyte();
+    const user = await fillSettings();
+    await user.click(
+      screen.getByRole("button", {
+        name: "iot.devices.firmware.flash.ambyte.flashWithSettings:v2.3.0",
+      }),
+    );
+    await screen.findByText("iot.devices.firmware.flash.ambyte.heldNote");
+
+    withState({ kind: "running", stage: "joining" });
+    rerender(
+      <FirmwareFlashPanel
+        family="ambyte"
+        device={createIotDeviceDetail({ serialNumber: SERIAL })}
+        releases={AMBYTE_RELEASES}
+        reportedVersion={null}
+      />,
+    );
+
+    expect(screen.getByText("iot.devices.firmware.flash.stage.joining")).toBeInTheDocument();
+    expect(
+      screen.queryByText("iot.devices.firmware.flash.ambyte.heldNote"),
+    ).not.toBeInTheDocument();
   });
 
   it.each<[AmbyteClockOutcome, string]>([
@@ -777,7 +882,7 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
         firmware: null,
         schedule: { source: null, sha256: null, workbookVersionId: null, scriptVersion: null },
         clock,
-        connection: "notChecked",
+        wifi: { outcome: "notChecked" },
       },
     });
 

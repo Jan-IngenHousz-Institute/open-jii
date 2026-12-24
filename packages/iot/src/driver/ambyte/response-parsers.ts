@@ -9,6 +9,7 @@ import type {
   AmbyteIdentity,
   AmbyteScheduleSource,
   AmbyteServiceVersion,
+  AmbyteWifiReading,
 } from "./interface.ts";
 import {
   AMBYTE_SERVICE_REQUIRED_ACTIONS,
@@ -23,6 +24,7 @@ const SHA256 = /^[0-9a-fA-F]{64}$/;
 const HEX16 = /^[0-9a-f]{16}$/;
 const RTC_READING = /RTC:\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s*\((\d+)\)/;
 const RTC_SET_CONFIRMATION = "RTC set";
+const WIFI_LINE = /^ - Wi-Fi: (connected|disconnected) \(provisioned: (yes|no)\)$/;
 const SCHEDULE_SOURCES: readonly AmbyteScheduleSource[] = [
   "NONE",
   "INSTALLED",
@@ -118,6 +120,21 @@ export function readRtcSetReply(reply: AmbyteConsoleReply): AmbyteClockReading {
 
   const [, utc = "", epoch = ""] = reading;
   return { epochSeconds: Number.parseInt(epoch, 10), utc };
+}
+
+/**
+ * ` - Wi-Fi: connected (provisioned: yes)`, one line among those `status` prints. A log line can
+ * cut it in two, so a reply without it says nothing about the network.
+ */
+export function readStatusWifi(reply: AmbyteConsoleReply): AmbyteWifiReading | null {
+  for (const line of reply.unitLines) {
+    const reading = WIFI_LINE.exec(line);
+    if (reading === null) continue;
+
+    const [, link, provisioned] = reading;
+    return { connected: link === "connected", provisioned: provisioned === "yes" };
+  }
+  return null;
 }
 
 export function readServiceVersion(response: Record<string, unknown>): AmbyteServiceVersion {

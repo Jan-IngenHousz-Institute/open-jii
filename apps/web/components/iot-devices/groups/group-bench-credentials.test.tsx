@@ -1,3 +1,4 @@
+import type { BenchFlashStage } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type {
   MemberFlashReport,
   MemberFlashed,
@@ -11,6 +12,7 @@ import {
   createDeviceGroupMember,
   createFirmwareRelease,
   createIotDeviceDetail,
+  createLocation,
   readOnlyCapabilities,
 } from "@/test/factories";
 import type { SpyCall } from "@/test/msw/mount";
@@ -22,6 +24,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
+import type { ExperimentLocation } from "@repo/api/domains/experiment/locations/experiment-locations.schema";
 import type { DeviceAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 import { GenericDeviceDriver, isSensorFamily } from "@repo/iot";
@@ -170,11 +173,12 @@ const namesAnotherThing: Script = (report) => {
   });
 };
 
-/** A flash that runs until the test lets it finish. */
-function held() {
+/** A flash that runs until the test lets it finish, at the given stage when there is one. */
+function held(at?: BenchFlashStage) {
   let finish: () => void = () => undefined;
   const script: Script = (report) =>
     new Promise((resolve) => {
+      if (at !== undefined) report.onStage(at);
       finish = () => {
         resolve(succeeds(report));
       };
@@ -189,6 +193,8 @@ interface Bench {
   latest?: ReadonlyMap<string, DeviceAction>;
   /** The experiments each device is bound to, by device. */
   bindings?: ReadonlyMap<string, (typeof EXPERIMENT)[]>;
+  /** The sites of whichever experiment is picked. */
+  locations?: ExperimentLocation[];
 }
 
 /** The members whose latest credentials write the record holds as not on the unit. */
@@ -200,6 +206,7 @@ function mountBench({
   access = new Map(),
   latest = new Map(),
   bindings = new Map(),
+  locations = [],
 }: Bench) {
   bench.units = units;
   server.mount(contract.iot.getIotDeviceGroup, { body: createDeviceGroupDetail({ id: GROUP_ID }) });
@@ -225,6 +232,7 @@ function mountBench({
     },
   });
   server.mount(contract.experiments.listExperiments, { body: [EXPERIMENT, OTHER_EXPERIMENT] });
+  server.mount(contract.experiments.getExperimentLocations, { body: locations });
   server.mount(contract.iot.listDeviceExperiments, {
     body: (call: SpyCall) =>
       (bindings.get(String(call.params.deviceId)) ?? []).map((experiment) => ({
@@ -280,7 +288,7 @@ async function chooseCredentials() {
   await screen.findByText("iot.groups.bench.credentials.settingsTitle");
 }
 
-async function fillSettings() {
+async function fillExperimentAndNetwork() {
   const user = userEvent.setup();
 
   await user.click(
@@ -292,6 +300,14 @@ async function fillSettings() {
     screen.getByLabelText("iot.devices.firmware.flash.ambyte.password"),
     WIFI_PASSWORD,
   );
+}
+
+/** The settings of an experiment without a site, whose browser zone a person confirms. */
+async function fillSettings() {
+  const user = userEvent.setup();
+
+  await fillExperimentAndNetwork();
+  await screen.findByText("iot.devices.firmware.flash.ambyte.timezoneFrom.noSite");
   await user.click(
     screen.getByRole("checkbox", { name: "iot.devices.firmware.flash.ambyte.timezoneConfirm" }),
   );
@@ -533,7 +549,7 @@ describe("GroupBenchCredentials", () => {
               scriptVersion: null,
             },
             clock: { outcome: "refused", unitMessage },
-            connection: "notChecked",
+            wifi: { outcome: "notJoined", networks: ["JII-Field"], seconds: 60 },
           },
         },
         unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: fakePort() }),
@@ -557,6 +573,68 @@ describe("GroupBenchCredentials", () => {
     expect(printed.closest("figure")).toHaveTextContent(
       "iot.devices.firmware.flashes.deviceMessage",
     );
+    expect(within(row).getByRole("alert")).toHaveTextContent(
+      "iot.devices.firmware.flash.ambyte.report.wifiNotJoinedNext:JII-Field",
+    );
+  });
+
+  it("issues with the zone of the experiment's site, which nobody has to confirm", async () => {
+    const byte = ambyte("Byte 1", 1);
+    const { issue } = mountBench({
+      members: [byte],
+      units: [unitFor(byte, "1.3.0")],
+      locations: [createLocation({ name: "Chamwe", latitude: -15.4, longitude: 28.3 })],
+    });
+    flasher.scripts.set(byte.deviceId, succeeds);
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+    await chooseCredentials();
+    await fillExperimentAndNetwork();
+    await screen.findByText("iot.devices.firmware.flash.ambyte.timezoneFrom.site:Chamwe");
+    await user.click(screen.getByRole("button", { name: "iot.groups.bench.credentials.start:1" }));
+
+    await waitFor(() => {
+      expect(issue.body).toMatchObject({ timezone: "Africa/Lusaka" });
+    });
+  });
+
+  it("lets an Ambyte waiting for its Wi-Fi finish on Stop, and starts no other", async () => {
+    const first = ambyte("Byte 1", 1);
+    const second = ambyte("Byte 2", 2);
+    const { issue } = mountBench({
+      members: [first, second],
+      units: [unitFor(first, "1.3.0"), unitFor(second, "1.3.0")],
+    });
+    const joining = held("joining");
+    flasher.scripts.set(first.deviceId, joining.script);
+    flasher.scripts.set(second.deviceId, succeeds);
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+    await chooseCredentials();
+    await fillSettings();
+    await user.click(screen.getByRole("button", { name: "iot.groups.bench.credentials.start:2" }));
+    await waitFor(async () => {
+      expect(await resultsRow("Byte 1")).toHaveTextContent(
+        "iot.devices.firmware.flash.stage.joining",
+      );
+    });
+    await user.click(screen.getByRole("button", { name: "iot.groups.bench.flash.stop" }));
+    joining.finish();
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "iot.groups.bench.credentials.start:2" }),
+      ).toBeEnabled();
+    });
+    expect(issue.calls).toHaveLength(1);
+    expect(
+      within(await resultsRow("Byte 1")).getByText("iot.groups.bench.flash.row.succeeded"),
+    ).toBeVisible();
+    expect(
+      within(await resultsRow("Byte 2")).getByText("iot.groups.bench.flash.row.waiting"),
+    ).toBeVisible();
   });
 
   it("counts only the Ambytes the run writes to in the rotate warning", async () => {

@@ -15,6 +15,8 @@ export interface HeldSettingsImage {
   issuedWriteId: string;
   /** How many of the typed networks the image holds. */
   networkCount: number;
+  /** The names of those networks, without their passwords. */
+  networkNames: string[];
   image: FlashImage;
 }
 
@@ -50,6 +52,7 @@ export function useAmbyteSettingsImage(deviceId: string) {
           thingName: answer.thingName,
           issuedWriteId: answer.credentialsWriteId,
           networkCount: answer.networkCount,
+          networkNames: body.networks.slice(0, answer.networkCount).map(({ ssid }) => ssid),
           image: {
             name: SETTINGS_IMAGE_NAME,
             offset: answer.offset,

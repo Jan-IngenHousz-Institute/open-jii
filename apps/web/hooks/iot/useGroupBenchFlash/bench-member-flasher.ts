@@ -1,5 +1,7 @@
 import { AmbyteUnitCheck } from "@/hooks/iot/useBenchFlash/ambyte-unit-check";
 import type { AmbyteClock } from "@/hooks/iot/useBenchFlash/ambyte-unit-check";
+import { AmbyteWifiCheck } from "@/hooks/iot/useBenchFlash/ambyte-wifi-check";
+import type { AmbyteWifi } from "@/hooks/iot/useBenchFlash/ambyte-wifi-check";
 import { BenchFlash } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type {
   BenchFlashRecord,
@@ -9,6 +11,7 @@ import type {
   KeptRelease,
 } from "@/hooks/iot/useBenchFlash/bench-flash";
 import { SerialAmbyteClock } from "@/hooks/iot/useBenchFlash/serial-ambyte-clock";
+import { SerialAmbyteWifi } from "@/hooks/iot/useBenchFlash/serial-ambyte-wifi";
 import { SerialUnitRestart } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import { SERIAL_ACCESS, flashRecord, readRelease } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { SerialAccess } from "@/hooks/iot/useBenchFlash/web-serial-access";
@@ -63,6 +66,11 @@ type ClockOn = (portOf: () => SerialPort | undefined) => AmbyteClock;
 
 const serialClock: ClockOn = (portOf) => new SerialAmbyteClock(portOf);
 
+/** The Wi-Fi an Ambyte is asked about, on the same port. */
+type WifiOn = (portOf: () => SerialPort | undefined) => AmbyteWifi;
+
+const serialWifi: WifiOn = (portOf) => new SerialAmbyteWifi(portOf);
+
 /**
  * The Firmware tab's bench flash for one member of a group, on the port the group's connection
  * held, with a settings image when one was issued for it. A mock unit walks the same stages and
@@ -75,6 +83,7 @@ export class BenchMemberFlasher implements MemberFlasher {
   constructor(
     private readonly access?: SerialAccess,
     private readonly clockOn: ClockOn = serialClock,
+    private readonly wifiOn: WifiOn = serialWifi,
   ) {}
 
   offer(port: SerialPort): void {
@@ -169,6 +178,14 @@ export class BenchMemberFlasher implements MemberFlasher {
             settings.held.thingName,
             this.clockOn(() => restart.answeredOn),
           );
+    const network =
+      settings === undefined
+        ? undefined
+        : new AmbyteWifiCheck(
+            settings.held.networkNames,
+            this.wifiOn(() => restart.answeredOn),
+            access,
+          );
     const benchFlash = new BenchFlash({
       spec,
       deviceSerial: member.serialNumber,
@@ -178,6 +195,7 @@ export class BenchMemberFlasher implements MemberFlasher {
       records: tracked,
       restart,
       check,
+      network,
       onStage,
       onProgress: () => undefined,
     });

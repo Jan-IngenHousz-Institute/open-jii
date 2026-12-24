@@ -1,12 +1,14 @@
+import { orpc } from "@/lib/orpc";
 import { stubBlobReading } from "@/test/blob-reading";
 import { createFirmwareRelease, createFlashAction } from "@/test/factories";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { act, renderHook, waitFor } from "@/test/test-utils";
+import { useQuery } from "@tanstack/react-query";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import type { BootloaderUnit, FlashPlan } from "@repo/iot";
+import type { AmbyteWifiReading, BootloaderUnit, FlashPlan } from "@repo/iot";
 import { Md5 } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
@@ -19,6 +21,7 @@ const HELD = {
   thingName: "ambyte_bench_1",
   issuedWriteId: "55555555-5555-4555-8555-555555555555",
   networkCount: 1,
+  networkNames: ["JII-Field"],
   image: { name: "settings", offset: 0x9000, data: new Uint8Array([0x4e, 0x56, 0x53]) },
 };
 
@@ -30,11 +33,14 @@ const unit = vi.hoisted(() => {
     /** The thing name an Ambyte's `identity` names, absent for an Ambit. */
     thingName?: string;
     memory: Map<number, Uint8Array>;
+    /** Holds the unit's answer about its Wi-Fi back until it resolves. */
+    joining: Promise<void>;
   } = {
     chip: "ESP32-C3",
     mac: "94:a9:90:1c:2b:3d",
     version: "1.3.0",
     memory: new Map(),
+    joining: Promise.resolve(),
   };
   return state;
 });
@@ -98,6 +104,18 @@ vi.mock("./serial-ambyte-clock", () => ({
   SerialAmbyteClock: class {
     set(epochSeconds: number) {
       return Promise.resolve({ epochSeconds, utc: "2026-12-22 20:00:00" });
+    }
+  },
+}));
+
+/** The same console, asked whether the unit joined its Wi-Fi. */
+vi.mock("./serial-ambyte-wifi", () => ({
+  SerialAmbyteWifi: class {
+    during<T>(work: (ask: () => Promise<AmbyteWifiReading>) => Promise<T>) {
+      return work(async () => {
+        await unit.joining;
+        return { connected: true, provisioned: true };
+      });
     }
   },
 }));
@@ -193,6 +211,7 @@ beforeEach(() => {
   unit.version = "1.3.0";
   unit.memory.clear();
   unit.memory.set(0x8000, PARTITION_TABLE);
+  unit.joining = Promise.resolve();
 });
 
 afterEach(() => {
@@ -427,7 +446,7 @@ describe("useBenchFlash", () => {
         firmware: "2.2.0",
         schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
         clock: { outcome: "set", utc: "2026-12-22 20:00:00" },
-        connection: "notChecked",
+        wifi: { outcome: "joined", networks: ["JII-Field"] },
       },
     });
     expect(Array.from(unit.memory.get(0x9000) ?? [])).toEqual([0x4e, 0x56, 0x53]);
@@ -437,5 +456,45 @@ describe("useBenchFlash", () => {
     );
     expect(record.start.called).toBe(false);
     expect(assets.called).toBe(false);
+  });
+
+  it("reads the device's record again once the write is on it, while the unit is still joining", async () => {
+    unit.chip = "ESP32-S3";
+    unit.version = "2.2.0";
+    unit.thingName = "ambyte_bench_1";
+    let join: () => void = () => undefined;
+    unit.joining = new Promise((resolve) => {
+      join = resolve;
+    });
+    const actions = server.mount(contract.iot.listDeviceActions, {
+      body: { items: [], page: 1, pageSize: 10, totalPages: 1, totalCount: 0 },
+    });
+    const credentials = {
+      start: vi.fn(() => Promise.resolve()),
+      finish: vi.fn(() => Promise.resolve()),
+    };
+    const { result } = renderHook(() => {
+      useQuery(orpc.iot.listDeviceActions.queryOptions({ input: { deviceId: DEVICE_ID } }));
+      return useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambyte" });
+    });
+    await waitFor(() => {
+      expect(actions.calls).toHaveLength(1);
+    });
+
+    let writing: Promise<unknown> = Promise.resolve();
+    act(() => {
+      writing = result.current.writeSettings(port, "2.2.0", { held: HELD, record: credentials });
+    });
+
+    await waitFor(() => {
+      expect(actions.calls).toHaveLength(2);
+    });
+    expect(result.current.state).toEqual({ kind: "running", stage: "joining" });
+    expect(credentials.finish).toHaveBeenCalledTimes(1);
+
+    join();
+    await act(() => writing);
+
+    expect(result.current.state).toMatchObject({ kind: "done" });
   });
 });

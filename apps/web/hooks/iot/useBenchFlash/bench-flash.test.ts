@@ -7,6 +7,7 @@ import { AmbitManifest, AmbyteFlashBundle, FLASH_FAMILY_SPECS } from "@repo/iot"
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import type { AmbyteUnitReport } from "./ambyte-unit-check";
+import type { AmbyteWifiOutcome } from "./ambyte-wifi-check";
 import { BenchFlash, RESTART_WAIT_SECONDS } from "./bench-flash";
 import type {
   BenchFlashFailure,
@@ -17,6 +18,7 @@ import type {
   KeptRelease,
   RestartReport,
   UnitCheck,
+  UnitNetworkCheck,
   UnitRestart,
 } from "./bench-flash";
 import { SerialUnitRestart } from "./serial-unit-restart";
@@ -382,16 +384,26 @@ interface AmbyteSession {
   release?: BenchFlashRelease | KeptRelease;
   report?: RestartReport;
   check?: UnitCheck;
+  /** What the unit's network check ends with; asked of no unit when absent. */
+  wifi?: AmbyteWifiOutcome;
 }
 
 async function flashAmbyte({
   release = ambyteRelease(),
   report = { version: "2.3.0", printed: "" },
   check,
+  wifi,
 }: AmbyteSession = {}) {
   const unit = new FakeAmbitBootloader(AMBYTE_TABLE);
   unit.unit = { chip: "ESP32-S3", mac: AMBYTE_MAC };
   const rows: string[] = [];
+  const stages: BenchFlashStage[] = [];
+  const network: UnitNetworkCheck | undefined = wifi && {
+    run: () => {
+      rows.push("network asked");
+      return Promise.resolve(wifi);
+    },
+  };
 
   const result = await new BenchFlash({
     spec: FLASH_FAMILY_SPECS.ambyte,
@@ -402,13 +414,34 @@ async function flashAmbyte({
     records: [rowOf("credentials", rows), rowOf("flash", rows)],
     restart: { awaitReport: () => Promise.resolve(report) },
     check,
-    onStage: () => undefined,
+    network,
+    onStage: (stage) => stages.push(stage),
     onProgress: () => undefined,
     now: () => 1_000,
   }).run();
 
-  return { result, rows, unit };
+  return { result, rows, stages, unit };
 }
+
+const UNIT_REPORT: AmbyteUnitReport = {
+  firmware: "2.3.0",
+  schedule: { source: null, sha256: null, workbookVersionId: null, scriptVersion: null },
+  clock: { outcome: "unknown" },
+  wifi: { outcome: "notChecked" },
+};
+
+const OTHER_THING: BenchFlashFailure = {
+  step: "check_identity",
+  code: "THING_NAME_MISMATCH",
+  values: { expected: "ambyte-A", reported: "ambyte-B" },
+};
+
+const passingCheck: UnitCheck = {
+  run: () => Promise.resolve({ outcome: "passed", unit: UNIT_REPORT }),
+};
+const failingCheck: UnitCheck = {
+  run: () => Promise.resolve({ outcome: "failed", failure: OTHER_THING }),
+};
 
 describe("BenchFlash for an Ambyte", () => {
   it("writes the release and the settings image in one session, and finishes every row", async () => {
@@ -484,32 +517,43 @@ describe("BenchFlash for an Ambyte", () => {
   });
 
   it("fails every row with the unit check's failure, and succeeds them with what it reported", async () => {
-    const failure: BenchFlashFailure = {
-      step: "check_identity",
-      code: "THING_NAME_MISMATCH",
-      values: { expected: "ambyte-A", reported: "ambyte-B" },
-    };
-    const unitReport: AmbyteUnitReport = {
-      firmware: "2.3.0",
-      schedule: { source: null, sha256: null, workbookVersionId: null, scriptVersion: null },
-      clock: { outcome: "unknown" },
-      connection: "notChecked",
-    };
+    const failed = await flashAmbyte({ check: failingCheck });
+    const passed = await flashAmbyte({ check: passingCheck });
 
-    const failed = await flashAmbyte({
-      check: { run: () => Promise.resolve({ outcome: "failed", failure }) },
-    });
-    const passed = await flashAmbyte({
-      check: { run: () => Promise.resolve({ outcome: "passed", unit: unitReport }) },
-    });
-
-    expect(failed.result).toEqual({ outcome: "failed", failure });
+    expect(failed.result).toEqual({ outcome: "failed", failure: OTHER_THING });
     expect(failed.rows).toEqual([
       "credentials start",
       "flash start",
       "credentials failed",
       "flash failed",
     ]);
-    expect(passed.result).toEqual({ outcome: "succeeded", unit: unitReport });
+    expect(passed.result).toEqual({ outcome: "succeeded", unit: UNIT_REPORT });
+  });
+
+  it("asks about the network once every row succeeded, and a network not joined fails nothing", async () => {
+    const wifi: AmbyteWifiOutcome = { outcome: "notJoined", networks: ["JII-Field"], seconds: 60 };
+
+    const { result, rows, stages } = await flashAmbyte({ check: passingCheck, wifi });
+
+    expect(rows).toEqual([
+      "credentials start",
+      "flash start",
+      "credentials succeeded",
+      "flash succeeded",
+      "network asked",
+    ]);
+    expect(stages.slice(-2)).toEqual(["restarting", "joining"]);
+    expect(result).toEqual({ outcome: "succeeded", unit: { ...UNIT_REPORT, wifi } });
+  });
+
+  it("asks nothing about the network of a unit whose check failed", async () => {
+    const { result, rows, stages } = await flashAmbyte({
+      check: failingCheck,
+      wifi: { outcome: "joined", networks: ["JII-Field"] },
+    });
+
+    expect(result).toEqual({ outcome: "failed", failure: OTHER_THING });
+    expect(rows).not.toContain("network asked");
+    expect(stages).not.toContain("joining");
   });
 });
