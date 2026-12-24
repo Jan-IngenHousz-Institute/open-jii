@@ -62,13 +62,14 @@ function renderConfirm(
   reportedSerial: string | undefined,
   isConnected = true,
   calibration: DeviceCalibration = CALIBRATION,
+  sensor: IotDevice = SENSOR,
 ) {
   const onWrite = vi.fn();
   const onNotNow = vi.fn();
   render(
     <CalibrationWriteConfirm
       calibration={calibration}
-      sensor={SENSOR}
+      sensor={sensor}
       family="minipar"
       reportedSerial={reportedSerial}
       isConnected={isConnected}
@@ -129,6 +130,14 @@ describe("CalibrationWriteConfirm", () => {
     renderConfirm(undefined);
 
     expect(screen.getByText("confirm.unnamed")).toBeTruthy();
+    expect(isWriteDisabled()).toBe(false);
+  });
+
+  it("says it cannot check a MiniPAR registered under a typed serial, and leaves the write to the operator", () => {
+    renderConfirm("A4:CF:12:6B:3E:01", true, CALIBRATION, { ...SENSOR, serialNumber: "MP-0042" });
+
+    expect(screen.getByText('confirm.registeredAs {"serial":"MP-0042"}')).toBeTruthy();
+    expect(screen.getByText(/^confirm\.uncomparable/)).toBeTruthy();
     expect(isWriteDisabled()).toBe(false);
   });
 
