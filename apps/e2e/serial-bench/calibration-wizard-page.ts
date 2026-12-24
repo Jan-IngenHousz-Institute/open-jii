@@ -91,7 +91,7 @@ export class CalibrationWizardPage {
    */
   async closeOnRecord(): Promise<void> {
     await this.page.getByRole("button", { name: "Close", exact: true }).click();
-    await expect(this.page.getByRole("button", { name: "Calibrate" })).toBeVisible({
+    await expect(this.page.getByRole("button", { name: "Calibrate", exact: true })).toBeVisible({
       timeout: PROMPT_TIMEOUT_MS,
     });
   }
@@ -105,7 +105,7 @@ export class CalibrationWizardPage {
 
   /** Opens the wizard from the Calibration tab and picks the procedure. */
   async start(procedure: RegExp): Promise<void> {
-    await this.page.getByRole("button", { name: "Calibrate" }).click();
+    await this.page.getByRole("button", { name: "Calibrate", exact: true }).click();
     await this.page.getByRole("radio", { name: procedure }).check();
     await this.continue();
   }
