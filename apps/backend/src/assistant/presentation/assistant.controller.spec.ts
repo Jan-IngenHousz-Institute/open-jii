@@ -11,7 +11,6 @@ import type {
 } from "@repo/api/domains/assistant/assistant.schema";
 import type { PaginatedList } from "@repo/api/shared/listing";
 import {
-  assistantMemories,
   assistantPreferences,
   assistantThreads,
   assistantTurns,
@@ -20,6 +19,7 @@ import {
   eq,
   sql,
 } from "@repo/database";
+import type { Transaction } from "@repo/database";
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { assertSuccess } from "../../common/utils/fp-utils";
@@ -27,7 +27,6 @@ import { useScriptedModel } from "../../test/assistant/scripted-model";
 import { barrier } from "../../test/barrier";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
-import { waitForLocks, whileBlocked } from "../../test/while-blocked";
 import { UserRepository } from "../../users/core/repositories/user.repository";
 import { AssistantPreferencesRepository } from "../core/repositories/assistant-preferences.repository";
 import { AssistantTurnRepository } from "../core/repositories/assistant-turn.repository";
@@ -49,9 +48,6 @@ const bodies: Record<RouteName, object | undefined> = {
   watchTurn: undefined,
   stopTurn: undefined,
   getStatus: undefined,
-  listMemories: undefined,
-  deleteMemory: undefined,
-  deleteAllMemories: undefined,
 };
 const routes = z
   .array(z.enum(Object.keys(bodies) as RouteName[]))
@@ -59,8 +55,7 @@ const routes = z
 const threadRoutes = routes.filter(
   (name) =>
     // A question sent to a thread that does not exist starts it.
-    name !== "sendQuestion" &&
-    getOpenAPIMeta(contract.assistant[name])?.path?.includes("/threads/{id}"),
+    name !== "sendQuestion" && getOpenAPIMeta(contract.assistant[name])?.path?.includes("{id}"),
 );
 
 describe("AssistantController", () => {
@@ -132,6 +127,46 @@ describe("AssistantController", () => {
 
   const storedThread = async (id: string) =>
     (await app.database.select().from(assistantThreads).where(eq(assistantThreads.id, id))).at(0);
+
+  /** Runs `start` against what `hold` locked, and commits `hold` once `start` is waiting. */
+  async function whileBlocked<T>(
+    hold: (tx: Transaction) => Promise<unknown>,
+    start: () => Promise<T>,
+    waiting: number,
+  ): Promise<T> {
+    const blocker = createSecondaryDatabase();
+    const held = barrier();
+    const release = barrier();
+    const holding = blocker.database.transaction(async (tx) => {
+      await hold(tx);
+      held.release();
+      await release.wait;
+    });
+    try {
+      await held.wait;
+      const started = start();
+      await waitForLocks(waiting).finally(release.release);
+      return await started;
+    } finally {
+      release.release();
+      await holding;
+      await blocker.close();
+    }
+  }
+
+  /** At least that many, because an answer that an earlier test started can still be saving. */
+  async function waitForLocks(expected: number) {
+    await vi.waitFor(
+      async () => {
+        const [{ waiting }] = await app.database.execute<{ waiting: number }>(
+          sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        expect(waiting).toBeGreaterThanOrEqual(expected);
+      },
+      { timeout: 5000, interval: 20 },
+    );
+  }
 
   describe("access", () => {
     it.each(routes)("%s answers a researcher in the cohort", async (name) => {
@@ -432,10 +467,9 @@ describe("AssistantController", () => {
       threads: await app.database.select().from(assistantThreads),
       turns: await app.database.select().from(assistantTurns),
       preferences: await app.database.select().from(assistantPreferences),
-      memories: await app.database.select().from(assistantMemories),
       days: await app.database.select().from(assistantUsageDays),
     });
-    const nothing = { threads: [], turns: [], preferences: [], memories: [], days: [] };
+    const nothing = { threads: [], turns: [], preferences: [], days: [] };
 
     it("removes the closed account's assistant data and keeps everyone else's", async () => {
       const id = await createFinishedThread(userId);
@@ -443,22 +477,16 @@ describe("AssistantController", () => {
       await as(userId, "updatePreferences").expect(200);
       const kept = await createFinishedThread(otherId);
       await as(otherId, "updatePreferences").expect(200);
-      const remembered = { kind: "habit", text: "I export CSV" } as const;
-      await app.database.insert(assistantMemories).values([
-        { userId, ...remembered },
-        { userId: otherId, ...remembered },
-      ]);
 
       await app
         .delete(app.resolveOrpcPath(contract.users.deleteUser, { id: userId }))
         .withAuth(userId)
         .expect(204);
 
-      const { threads, turns, preferences, memories, days } = await left();
+      const { threads, turns, preferences, days } = await left();
       expect(threads.map((thread) => thread.id)).toEqual([kept]);
       expect(turns.map((turn) => turn.threadId)).toEqual([kept]);
       expect(preferences.map((row) => row.userId)).toEqual([otherId]);
-      expect(memories.map((row) => row.userId)).toEqual([otherId]);
       expect(days.map((row) => row.userId)).toEqual([otherId]);
     });
 
