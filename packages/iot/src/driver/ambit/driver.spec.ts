@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { DEFAULT_MAX_BUFFER_SIZE } from "../driver-base.ts";
+import {
+  LIT_POINT,
+  SATURATED_POINT,
+  specRawPayload,
+  specRawReplyFrame,
+} from "../testing/ambit-spec-raw-frame.ts";
 import type { MockTransport } from "../testing/mock-transport.ts";
 import { createMockTransport } from "../testing/mock-transport.ts";
 import { AMBIT_BASELINE_SAVED } from "./commands.ts";
@@ -826,5 +832,121 @@ describe("AmbitDriver sensor_id", () => {
     const result = await driver.execute<{ device_id?: string }>(protocol);
 
     expect(result.data?.device_id).toBe("FW-SET");
+  });
+});
+
+describe("AmbitDriver cmd 35", () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+  });
+
+  const SPEC_RAW_REQUEST = [0xa0, 35, 0, 0, 0, 0, 0, 0, 0];
+
+  /** Text replies from the table; each binary frame sent gets the next chunk list. */
+  function binaryTransport(
+    table: Partial<Record<string, string>>,
+    binaryReplies: Uint8Array[][],
+  ): MockTransport {
+    const transport = tableTransport(table);
+    vi.mocked(transport.sendBytes).mockImplementation(() => {
+      const chunks = binaryReplies.shift() ?? [];
+      chunks.forEach((chunk, index) => {
+        setTimeout(() => transport.simulateBytes(chunk), index * 5);
+      });
+      return Promise.resolve();
+    });
+    return transport;
+  }
+
+  it("sends the binary frame and decodes the reading on the text session", async () => {
+    const frame = specRawReplyFrame(specRawPayload(LIT_POINT));
+    const transport = binaryTransport({ "hello\n": HELLO_REPLY }, [[frame]]);
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    const result = await driver.execute<{ par_tier2: number; raw: number[] }>("get_spec_raw");
+
+    expect(result.success).toBe(true);
+    expect(result.data?.par_tier2).toBe(398.25);
+    expect(result.data?.raw).toEqual(LIT_POINT.raw);
+    expect([...vi.mocked(transport.sendBytes).mock.calls[0][0]]).toEqual(SPEC_RAW_REQUEST);
+  });
+
+  it("joins a reading split across chunks and skips the text printed ahead of it", async () => {
+    const frame = specRawReplyFrame(specRawPayload(SATURATED_POINT));
+    const log = new TextEncoder().encode("I (412) as7341: measured\n");
+    const transport = binaryTransport({ "hello\n": HELLO_REPLY }, [
+      [log, frame.subarray(0, 7), frame.subarray(7, 50), frame.subarray(50)],
+    ]);
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    const result = await driver.execute<{ sat_mask: number; flags: number }>("get_spec_raw");
+
+    expect(result.data).toMatchObject({ sat_mask: 1 << 9, flags: 1 });
+  });
+
+  it("leaves no byte of the reading for the next text command to read as its reply", async () => {
+    // Bytes of a float that happen to be printable, the way a payload can decode as text. The
+    // frame's end byte opens a UTF-8 sequence, so the decoder hands it out as U+FFFD at the
+    // head of the next reply.
+    const frame = specRawReplyFrame(
+      specRawPayload({ ...LIT_POINT, par: 1.8371863922478115e25, parTier2: 3.2e-4 }),
+    );
+    const transport = binaryTransport({ "hello\n": HELLO_REPLY }, [[frame]]);
+    vi.mocked(transport.send).mockImplementation((payload: string) => {
+      const reply = payload === "temp\n" ? "23.10\t22.80\t23.05\n" : HELLO_REPLY;
+      setTimeout(() => transport.simulateBytes(new TextEncoder().encode(reply)), 0);
+      return Promise.resolve();
+    });
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    await driver.execute("get_spec_raw");
+    const result = await driver.execute("temp");
+
+    expect(result.data).toEqual({ objectC: 23.1, ambientC: 22.8, objectRawC: 23.05 });
+  });
+
+  it("refuses the 32-byte answer of firmware from before the three-tier rewrite", async () => {
+    const legacy = new Uint8Array(32);
+    legacy[0] = 1;
+    const transport = binaryTransport({ "hello\n": HELLO_REPLY }, [[specRawReplyFrame(legacy)]]);
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    const result = await driver.execute("get_spec_raw");
+
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toContain("predates the three-tier rewrite");
+  });
+
+  it("fails when the unit answers nothing, as firmware without cmd 35 does", async () => {
+    const transport = binaryTransport({ "hello\n": HELLO_REPLY }, [[]]);
+    const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 80 });
+    await driver.initialize(transport);
+
+    const result = await driver.execute("get_spec_raw");
+
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe("The Ambit did not answer cmd 35 in time");
+  });
+
+  it("refuses cmd 35 on a connection that carries only text", async () => {
+    const {
+      sendBytes: _sendBytes,
+      onBytesReceived: _onBytes,
+      ...textOnly
+    } = tableTransport({
+      "hello\n": HELLO_REPLY,
+    });
+    const driver = fastDriver();
+    await driver.initialize(textOnly);
+
+    const result = await driver.execute("get_spec_raw");
+
+    expect(result.error?.message).toBe(
+      "This connection carries only text, so the Ambit's cmd 35 cannot be read",
+    );
   });
 });

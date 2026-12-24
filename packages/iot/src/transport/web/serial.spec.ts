@@ -99,6 +99,8 @@ function streamPort() {
     writable: null,
     open,
     close,
+    getInfo: () => ({}),
+    setSignals: () => Promise.resolve(),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   };
@@ -194,6 +196,61 @@ describe("WebSerialAdapter", () => {
       const adapter = new WebSerialAdapter(port as unknown as SerialPort);
 
       await expect(adapter.send("test")).rejects.toThrow("Writer not initialized");
+    });
+  });
+
+  describe("bytes", () => {
+    /** A port over real streams: what the adapter writes is kept, and chunks arrive when pushed. */
+    function pushablePort() {
+      const written: Uint8Array[] = [];
+      let push: (chunk: Uint8Array) => void = () => undefined;
+      const port: SerialPort = {
+        readable: new ReadableStream<Uint8Array>({
+          start(controller) {
+            push = (chunk) => controller.enqueue(chunk);
+          },
+        }),
+        writable: new WritableStream<Uint8Array>({
+          write(chunk) {
+            written.push(chunk);
+          },
+        }),
+        open: () => Promise.resolve(),
+        close: () => Promise.resolve(),
+        getInfo: () => ({}),
+        setSignals: () => Promise.resolve(),
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      };
+      return { port, written, push: (chunk: Uint8Array) => push(chunk) };
+    }
+
+    it("writes bytes above 127 as they are, where text would encode them as two", async () => {
+      const { port, written } = pushablePort();
+      const adapter = await WebSerialAdapter.connect(port);
+
+      const frame = new Uint8Array([0xa0, 35, 0, 0, 0, 0, 0, 0, 0]);
+      await adapter.sendBytes(frame);
+
+      expect(written).toEqual([frame]);
+      await adapter.disconnect();
+    });
+
+    it("hands each chunk over as bytes before it is decoded as text", async () => {
+      const { port, push } = pushablePort();
+      const adapter = await WebSerialAdapter.connect(port);
+      const bytes: Uint8Array[] = [];
+      const text: string[] = [];
+      adapter.onBytesReceived((chunk) => bytes.push(chunk));
+      adapter.onDataReceived((chunk) => text.push(chunk));
+
+      const chunk = new Uint8Array([0xa1, 0x01, 0xff, 0xf0]);
+      push(chunk);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(bytes).toEqual([chunk]);
+      expect(text.join("")).not.toContain("\u00a1");
+      await adapter.disconnect();
     });
   });
 

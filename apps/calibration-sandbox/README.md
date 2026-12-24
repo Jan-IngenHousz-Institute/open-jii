@@ -71,8 +71,9 @@ pnpm --filter calibration-sandbox invoke  # send test/event.json to it
 
 `test` skips itself when Docker is unavailable. `test:run` mounts `tests/` into
 a freshly built image and runs them against the handler, wrapper and gates as
-they are actually shipped. It also mounts the seeded MultispeQ SPAD script from
-`packages/database/scripts/seed/`, so its tests run the script the seed stores.
+they are actually shipped. It also mounts `packages/database/scripts/seed/`, so
+the seeded MultispeQ SPAD script and the seeded Ambit factory calibration are
+tested with the script and bounds the seed stores.
 
 `test/event.json` runs the automated MiniPAR fit over synthetic readings placed
 on the line the manual bench really fitted, so a healthy container answers a

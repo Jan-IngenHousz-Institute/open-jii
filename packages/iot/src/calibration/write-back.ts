@@ -4,10 +4,19 @@
  * can read back is checked against what it holds afterwards.
  */
 import type { SensorFamily } from "../core/families.ts";
-import { AMBIT_BASELINE_SAVED, AMBIT_COMMANDS } from "../driver/ambit/commands.ts";
+import {
+  AMBIT_BASELINE_SAVED,
+  AMBIT_COMMANDS,
+  AMBIT_PAR_INTERCEPT_SAVED,
+  AMBIT_PAR_SLOPE_SAVED,
+} from "../driver/ambit/commands.ts";
 import { parseAmbitBootDump } from "../driver/ambit/device-info.ts";
 import type { AmbitDeviceInfo } from "../driver/ambit/device-info.ts";
-import { BASELINE_CHANNELS, BASELINE_MAX_COUNT } from "../driver/ambit/response-parsers.ts";
+import {
+  BASELINE_CHANNELS,
+  BASELINE_MAX_COUNT,
+  parseSpecCalReply,
+} from "../driver/ambit/response-parsers.ts";
 import type { CommandResult, ExecuteOptions, IDeviceDriver } from "../driver/driver-base.ts";
 import { MINIPAR_COMMANDS } from "../driver/minipar/commands.ts";
 import { MULTISPEQ_COMMANDS } from "../driver/multispeq/commands.ts";
@@ -31,7 +40,10 @@ export interface DeviceExchange {
 export interface CoefficientWriteResult {
   verified: boolean;
   error?: string;
-  /** Every command sent for the block and its reply, in order, up to where the block stopped. */
+  /**
+   * Every command sent for the block and its reply, in order, up to where the block stopped,
+   * writing back what the device held before included.
+   */
   exchanges: DeviceExchange[];
 }
 
@@ -55,6 +67,8 @@ export type CoefficientWriter =
       verify: (reply: unknown, value: number) => boolean;
       /** False for a setter the console answers nothing to, so the write does not wait for one. */
       expectReply?: false;
+      /** Why the firmware would refuse this value, checked before anything of the block is sent. */
+      refuse?: (value: number) => string | null;
     }
   | {
       kind: "array";
@@ -73,6 +87,8 @@ export type CoefficientWriter =
 export interface ReadbackTolerance {
   relative: number;
   absolute: number;
+  /** The relative part is taken of at least this magnitude, so a value near zero is not held to nothing. */
+  minimumScale?: number;
 }
 
 /** Six significant digits, or the six decimals a console prints small values with. */
@@ -86,6 +102,13 @@ const AMBIT_READBACK_TOLERANCE: ReadbackTolerance = { relative: 1e-4, absolute: 
  * reads back within half the last printed digit plus the float's own rounding.
  */
 const MULTISPEQ_READBACK_TOLERANCE: ReadbackTolerance = { relative: 1e-7, absolute: 5e-4 };
+
+/** A PAR slope or intercept reads back within 1e-4 of the value written, or of 1 below that. */
+const AMBIT_TIER3_READBACK_TOLERANCE: ReadbackTolerance = {
+  relative: 1e-4,
+  absolute: 0,
+  minimumScale: 1,
+};
 
 /** What the device reports holding, keyed like the block's coefficients. */
 export interface BlockReadback {
@@ -105,6 +128,13 @@ export interface BlockReadback {
    * carried, or the message reads as a device fault when it is only rounding.
    */
   describeWritten?: (value: number) => string;
+  /** The coefficients this reply reports. Absent: every coefficient of the block. */
+  coefficients?: readonly string[];
+  /**
+   * Also read before the writes, and on any failure after them the values it held then are
+   * written back, since the device keeps no record of what it held before.
+   */
+  restoresOnFailure?: boolean;
 }
 
 /** A command the block sends once every coefficient is written, before its readback. */
@@ -117,7 +147,8 @@ export interface BlockFinish {
 export interface BlockWriters {
   coefficients: Partial<Record<string, CoefficientWriter>>;
   finish?: BlockFinish;
-  readback?: BlockReadback;
+  /** Each checks the written coefficients it reports. */
+  readbacks?: readonly BlockReadback[];
 }
 
 export interface FamilyCalibrationWriters {
@@ -148,7 +179,8 @@ function matchesWritten(
   value: number,
   tolerance = DEFAULT_READBACK_TOLERANCE,
 ): boolean {
-  return Math.abs(reported - value) <= Math.abs(value) * tolerance.relative + tolerance.absolute;
+  const scale = Math.max(Math.abs(value), tolerance.minimumScale ?? 0);
+  return Math.abs(reported - value) <= scale * tolerance.relative + tolerance.absolute;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -285,15 +317,17 @@ function parseMultispeqSpad(reply: unknown): Partial<Record<string, CoefficientV
 }
 
 /**
- * The boot dump is the only thing Ambit reads its stored coefficients back from, so
+ * The boot dump is the only thing Ambit reads its stored gains and baseline back from, so
  * every block takes its own values out of one dump.
  */
 function ambitBootDumpReadback(
   select: (info: AmbitDeviceInfo) => Partial<Record<string, CoefficientValue>>,
+  coefficients: readonly string[],
 ): BlockReadback {
   return {
     command: AMBIT_COMMANDS.REBOOT,
     shared: true,
+    coefficients,
     tolerance: AMBIT_READBACK_TOLERANCE,
     describeWritten: ambitGainOnTheWire,
     parse: (reply) => {
@@ -310,6 +344,61 @@ function ambitBootDumpReadback(
   };
 }
 
+/** Six decimals on the wire: `set_par_slope,1.052300`. */
+const ambitTier3OnTheWire = (value: number): string => value.toFixed(6);
+
+/** The firmware's bounds, applied to the value the wire will carry rather than the one behind it. */
+const AMBIT_PAR_SLOPE_MAX = 100;
+const AMBIT_PAR_INTERCEPT_ABS_MAX = 500;
+
+function refuseParSlope(value: number): string | null {
+  const wire = Number(ambitTier3OnTheWire(value));
+  const isWithinBounds = Number.isFinite(wire) && wire > 0 && wire <= AMBIT_PAR_SLOPE_MAX;
+  return isWithinBounds
+    ? null
+    : `goes on the wire as ${ambitTier3OnTheWire(value)}; an Ambit takes a PAR slope in (0, ${String(AMBIT_PAR_SLOPE_MAX)}]`;
+}
+
+function refuseParIntercept(value: number): string | null {
+  const wire = Number(ambitTier3OnTheWire(value));
+  const isWithinBounds = Number.isFinite(wire) && Math.abs(wire) <= AMBIT_PAR_INTERCEPT_ABS_MAX;
+  return isWithinBounds
+    ? null
+    : `goes on the wire as ${ambitTier3OnTheWire(value)}; an Ambit takes a PAR intercept within ±${String(AMBIT_PAR_INTERCEPT_ABS_MAX)}`;
+}
+
+/** Only the line saying the store was verified counts: `rejected` and `save failed` do not. */
+function ambitTier3Writer(
+  command: string,
+  saved: string,
+  refuse: (value: number) => string | null,
+): CoefficientWriter {
+  return {
+    kind: "scalar",
+    command: (value) => `${command},${ambitTier3OnTheWire(value)}`,
+    verify: (reply) =>
+      replyText(reply)
+        .split("\n")
+        .some((line) => line.trim() === saved),
+    refuse,
+  };
+}
+
+/** `get_spec_cal`, which reports the pair apart from the boot dump, keyed as the block names them. */
+const AMBIT_TIER3_READBACK: BlockReadback = {
+  command: AMBIT_COMMANDS.GET_SPEC_CAL,
+  coefficients: ["slope", "intercept"],
+  restoresOnFailure: true,
+  tolerance: AMBIT_TIER3_READBACK_TOLERANCE,
+  describeWritten: ambitTier3OnTheWire,
+  parse: (reply) => {
+    const calibration = parseSpecCalReply(replyText(reply));
+    return calibration
+      ? { slope: calibration.par_slope, intercept: calibration.par_intercept }
+      : null;
+  },
+};
+
 /** A family absent here cannot receive coefficients yet. */
 export const CALIBRATION_WRITERS: Partial<Record<SensorFamily, FamilyCalibrationWriters>> = {
   minipar: {
@@ -321,7 +410,7 @@ export const CALIBRATION_WRITERS: Partial<Record<SensorFamily, FamilyCalibration
           slope: miniparScalarWriter(MINIPAR_COMMANDS.CAL_PAR_SLOPE),
           intercept: miniparScalarWriter(MINIPAR_COMMANDS.CAL_PAR_INTERCEPT),
         },
-        readback: { command: MINIPAR_COMMANDS.GET_CAL_PAR, parse: parseKeyValues },
+        readbacks: [{ command: MINIPAR_COMMANDS.GET_CAL_PAR, parse: parseKeyValues }],
       },
       spec: {
         coefficients: {
@@ -333,13 +422,15 @@ export const CALIBRATION_WRITERS: Partial<Record<SensorFamily, FamilyCalibration
             pauseBetweenEntriesMs: 100,
           },
         },
-        readback: {
-          command: MINIPAR_COMMANDS.GET_SPEC_COEFF,
-          parse: (reply) => {
-            const channels = parseCsvNumbers(reply);
-            return channels ? { channel_coefficients: channels } : null;
+        readbacks: [
+          {
+            command: MINIPAR_COMMANDS.GET_SPEC_COEFF,
+            parse: (reply) => {
+              const channels = parseCsvNumbers(reply);
+              return channels ? { channel_coefficients: channels } : null;
+            },
           },
-        },
+        ],
       },
     },
   },
@@ -347,13 +438,29 @@ export const CALIBRATION_WRITERS: Partial<Record<SensorFamily, FamilyCalibration
     // The driver settles and re-verifies after every silent writer, which already spaces the console.
     pauseBetweenWritesMs: 0,
     blocks: {
+      // The gain is what an Ambit before 1.2.0 computes PAR with; from 1.2.0 it is the pair.
       par: {
-        coefficients: { spec: ambitGainWriter(AMBIT_COMMANDS.SET_SPEC) },
-        readback: ambitBootDumpReadback((info) => ({ spec: info.lightSlope })),
+        coefficients: {
+          spec: ambitGainWriter(AMBIT_COMMANDS.SET_SPEC),
+          slope: ambitTier3Writer(
+            AMBIT_COMMANDS.SET_PAR_SLOPE,
+            AMBIT_PAR_SLOPE_SAVED,
+            refuseParSlope,
+          ),
+          intercept: ambitTier3Writer(
+            AMBIT_COMMANDS.SET_PAR_ICEPT,
+            AMBIT_PAR_INTERCEPT_SAVED,
+            refuseParIntercept,
+          ),
+        },
+        readbacks: [
+          ambitBootDumpReadback((info) => ({ spec: info.lightSlope }), ["spec"]),
+          AMBIT_TIER3_READBACK,
+        ],
       },
       led: {
         coefficients: { act: ambitGainWriter(AMBIT_COMMANDS.SET_ACT) },
-        readback: ambitBootDumpReadback((info) => ({ act: info.actLedCoeff })),
+        readbacks: [ambitBootDumpReadback((info) => ({ act: info.actLedCoeff }), ["act"])],
       },
       baseline: {
         coefficients: {
@@ -364,7 +471,9 @@ export const CALIBRATION_WRITERS: Partial<Record<SensorFamily, FamilyCalibration
             entries: { count: BASELINE_CHANNELS, min: 0, max: BASELINE_MAX_COUNT },
           },
         },
-        readback: ambitBootDumpReadback((info) => ({ channels: info.adpdCalibration })),
+        readbacks: [
+          ambitBootDumpReadback((info) => ({ channels: info.adpdCalibration }), ["channels"]),
+        ],
       },
     },
   },
@@ -382,13 +491,15 @@ export const CALIBRATION_WRITERS: Partial<Record<SensorFamily, FamilyCalibration
           command: `${MULTISPEQ_COMMANDS.SET_CAL_TIME}+${MULTISPEQ_SPAD_CAL_TIME_SLOT}+`,
           expectReply: false,
         },
-        readback: {
-          command: MULTISPEQ_COMMANDS.PRINT_MEMORY,
-          parse: parseMultispeqSpad,
-          tolerance: MULTISPEQ_READBACK_TOLERANCE,
-          onTheWire: multispeqSpadOnTheWire,
-          describeWritten: (sent) => sent.toString(),
-        },
+        readbacks: [
+          {
+            command: MULTISPEQ_COMMANDS.PRINT_MEMORY,
+            parse: parseMultispeqSpad,
+            tolerance: MULTISPEQ_READBACK_TOLERANCE,
+            onTheWire: multispeqSpadOnTheWire,
+            describeWritten: (sent) => sent.toString(),
+          },
+        ],
       },
     },
   },
@@ -437,7 +548,7 @@ class RecordingDriver {
     return result;
   }
 
-  /** What the unit holds after the writes. */
+  /** What the unit holds, before the writes or after them. */
   async readBack(command: string): Promise<CommandResult<unknown>> {
     const result = await this.driver.execute(command);
     this.recordReadback(command, result);
@@ -528,6 +639,27 @@ export async function writeCalibrationBlocks(
   return results;
 }
 
+/** One coefficient with the writer that sends it. */
+interface ResolvedWrite {
+  name: string;
+  label: string;
+  writer: CoefficientWriter;
+  value: CoefficientValue;
+}
+
+/** A readback and the written coefficients it reports. */
+interface CoveredReadback {
+  readback: BlockReadback;
+  written: Record<string, CoefficientValue>;
+}
+
+/** What to write back, and to read back again, when a block that can be restored fails. */
+interface Restore {
+  readback: BlockReadback;
+  previous: Record<string, CoefficientValue>;
+  writes: ResolvedWrite[];
+}
+
 async function writeBlock(
   driver: RecordingDriver,
   family: FamilyCalibrationWriters,
@@ -542,49 +674,152 @@ async function writeBlock(
     return { verified: false, error: `No writers for block "${block}"` };
   }
 
-  // Every writer is resolved before anything is sent: a block with one uncovered
-  // coefficient is refused whole, not left half on the device.
-  const resolved: { label: string; writer: CoefficientWriter; value: CoefficientValue }[] = [];
+  // Every writer is resolved and every value checked before anything is sent: a block
+  // with one uncovered or out-of-bounds coefficient is refused whole, not left half on
+  // the device.
+  const resolved: ResolvedWrite[] = [];
   for (const [name, value] of Object.entries(coefficients)) {
     const writer = writers.coefficients[name];
     const label = `${block}.${name}`;
     if (!writer) {
       return { verified: false, error: `No writer for coefficient "${label}"` };
     }
-    resolved.push({ label, writer, value });
+
+    const refusal =
+      writer.kind === "scalar" && typeof value === "number" ? writer.refuse?.(value) : null;
+    if (refusal) {
+      return { verified: false, error: `Coefficient "${label}" ${refusal}` };
+    }
+    resolved.push({ name, label, writer, value });
   }
+
+  const readbacks = coveredReadbacks(writers, coefficients);
+
+  const restorable = readbacks.find(({ readback }) => readback.restoresOnFailure);
+  let restore: Restore | undefined;
+  if (restorable) {
+    const held = await readHeld(driver, restorable, block, pacer);
+    if ("error" in held) {
+      return { verified: false, error: held.error };
+    }
+    restore = {
+      readback: restorable.readback,
+      previous: held.values,
+      writes: resolved
+        .filter(({ name }) => name in held.values)
+        .map((write) => ({ ...write, value: held.values[write.name] })),
+    };
+  }
+
+  const failWith = async (failure: string): Promise<Omit<CoefficientWriteResult, "exchanges">> => ({
+    verified: false,
+    error: restore
+      ? `${failure}; ${await restorePrevious(driver, block, restore, pacer, sleep)}`
+      : failure,
+  });
 
   for (const { label, writer, value } of resolved) {
     const failure = await writeCoefficient(driver, writer, label, value, pacer, sleep);
     if (failure) {
-      return { verified: false, error: failure };
+      return failWith(failure);
     }
   }
 
   if (writers.finish) {
     const failure = await sendFinish(driver, writers.finish, block, pacer);
     if (failure) {
-      return { verified: false, error: failure };
+      return failWith(failure);
     }
   }
 
-  const readback = writers.readback;
-  if (readback?.shared) {
-    // The shared reply is read once the whole session is written; it downgrades this there.
-    pending.push({ block, readback, written: coefficients, recorder: driver });
-    return { verified: true };
-  }
+  for (const { readback, written } of readbacks) {
+    if (readback.shared) {
+      // The shared reply is read once the whole session is written; it downgrades this there.
+      pending.push({ block, readback, written, recorder: driver });
+      continue;
+    }
 
-  if (readback) {
     await pacer.next();
     const result = await driver.readBack(readback.command);
-    const disagreement = checkReadback(result, readback, block, coefficients);
+    const disagreement = checkReadback(result, readback, block, written);
     if (disagreement) {
-      return { verified: false, error: disagreement };
+      return failWith(disagreement);
     }
   }
 
   return { verified: true };
+}
+
+function coveredReadbacks(
+  writers: BlockWriters,
+  coefficients: Record<string, CoefficientValue>,
+): CoveredReadback[] {
+  return (writers.readbacks ?? []).flatMap((readback) => {
+    const written = Object.fromEntries(
+      Object.entries(coefficients).filter(
+        ([name]) => readback.coefficients?.includes(name) ?? true,
+      ),
+    );
+    return Object.keys(written).length > 0 ? [{ readback, written }] : [];
+  });
+}
+
+/** What the device holds for the coefficients about to be written, read before any of them. */
+async function readHeld(
+  driver: RecordingDriver,
+  { readback, written }: CoveredReadback,
+  block: string,
+  pacer: WritePacer,
+): Promise<{ values: Record<string, CoefficientValue> } | { error: string }> {
+  await pacer.next();
+  const result = await driver.readBack(readback.command);
+  const reported = result.success ? readback.parse(result.data) : null;
+
+  const values: Record<string, CoefficientValue> = {};
+  for (const name of Object.keys(written)) {
+    const held = reported?.[name];
+    if (held === undefined) {
+      const answer = result.error?.message ?? JSON.stringify(result.data);
+      return {
+        error: `Could not read what the device holds for "${block}" before writing, so nothing was written: ${answer}`,
+      };
+    }
+    values[name] = held;
+  }
+
+  return { values };
+}
+
+/** Writes back what the device held before the block, reads it back, and says how that went. */
+async function restorePrevious(
+  driver: RecordingDriver,
+  block: string,
+  restore: Restore,
+  pacer: WritePacer,
+  sleep: (ms: number) => Promise<void>,
+): Promise<string> {
+  for (const { label, writer, value } of restore.writes) {
+    const failure = await writeCoefficient(driver, writer, label, value, pacer, sleep);
+    if (failure) {
+      return `writing back what the device held before failed: ${failure}`;
+    }
+  }
+
+  await pacer.next();
+  const result = await driver.readBack(restore.readback.command);
+  const disagreement = checkReadback(result, restore.readback, block, restore.previous);
+  if (disagreement) {
+    return `writing back what the device held before failed: ${disagreement}`;
+  }
+
+  const describe = restore.readback.describeWritten ?? formatCoefficient;
+  const previous = restore.writes
+    .map(
+      ({ label, value }) =>
+        `"${label}" ${typeof value === "number" ? describe(value) : JSON.stringify(value)}`,
+    )
+    .join(", ");
+  return `what the device held before (${previous}) was written back and read back`;
 }
 
 function writeCoefficient(

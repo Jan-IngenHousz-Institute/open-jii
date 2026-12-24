@@ -155,108 +155,20 @@ else:
     },
   };
 
-  const ambitFactoryScript = `import json
-import math
+  // Kept as files so the tests run the script and bounds stored here.
+  const ambitFactoryScript = readFileSync(
+    resolve(import.meta.dirname, "ambit_factory_calibration.py"),
+    "utf-8",
+  );
 
-from qc import assess_origin_fit
-
-# The PAR console answers its reading and its spectral channels together.
-def par_reading(reply):
-    return float(json.loads(str(reply))["par"])
-
-
-par_points = inputs["par_sweep"]
-par_readings = [par_reading(reply) for reply in par_points["par"]]
-par_fit = assess_origin_fit(
-    par_readings,
-    par_points["par_ref"],
-    par_points["stimulus"],
-    coefficient_min=0.05,
-    coefficient_max=100.0,
-)
-
-# The pairs each gain was drawn through. The sensor's own PAR arrives inside a structured
-# reply, so nothing downstream could recover them from the captured rows alone.
-par_fit["chart"] = {
-    "x": "par",
-    "y": "par_ref",
-    "points": [[x, y] for x, y in zip(par_readings, par_points["par_ref"])],
-}
-
-# The actinic curve is fitted the other way round: the reference reads the light the
-# LED made, and the coefficient turns that light back into the setting behind it.
-led_points = inputs["led_sweep"]
-led_fit = assess_origin_fit(
-    led_points["emit_ref"],
-    led_points["stimulus"],
-    led_points["stimulus"],
-    coefficient_min=0.01,
-    coefficient_max=1.0,
-)
-led_fit["chart"] = {
-    "x": "emit_ref",
-    "y": "stimulus",
-    "points": [[x, y] for x, y in zip(led_points["emit_ref"], led_points["stimulus"])],
-}
-
-# The device takes an actinic gain strictly above 0.01 where the fit's gate is inclusive,
-# so a coefficient on that edge is flagged: approved, it would be refused at the write.
-ACTINIC_MIN_EXCLUSIVE = 0.01
-if math.isfinite(led_fit["coefficient"]) and led_fit["coefficient"] <= ACTINIC_MIN_EXCLUSIVE:
-    led_fit["passed"] = False
-    led_fit["reasons"] = led_fit["reasons"] + [
-        f"the device refuses an actinic coefficient at or below {ACTINIC_MIN_EXCLUSIVE}"
-    ]
-
-CHANNEL_0_DARK_MAX = 400
-channels = [int(value) for value in inputs["adpd_baseline"]["channels"][0]]
-is_dark = channels[0] <= CHANNEL_0_DARK_MAX
-
-
-def gain_block(fit, name):
-    if math.isfinite(fit["coefficient"]) and fit["passed"]:
-        return {
-            "status": "computed",
-            "coefficients": {name: fit["coefficient"]},
-            "quality": fit,
-        }
-    return {"status": "rejected", "reason": "; ".join(fit["reasons"]), "quality": fit}
-
-
-# A baseline that never went dark is rejected with its record kept, as the bench tool
-# keeps the existing one; the firmware refuses such a vector at the write in any case.
-baseline_quality = {
-    "passed": is_dark,
-    "reasons": [] if is_dark else ["the first channel is too bright for a dark baseline"],
-    "channel_0": channels[0],
-    "thresholds": {"channel_0_max": CHANNEL_0_DARK_MAX},
-}
-baseline_block = (
-    {"status": "computed", "coefficients": {"channels": channels}, "quality": baseline_quality}
-    if is_dark
-    else {
-        "status": "rejected",
-        "reason": "; ".join(baseline_quality["reasons"]),
-        "quality": baseline_quality,
-    }
-)
-
-submit(
-    {
-        "par": gain_block(par_fit, "spec"),
-        "led": gain_block(led_fit, "act"),
-        "baseline": baseline_block,
-    }
-)
-`;
-
-  const ambitOutputSchema = {
-    blocks: {
-      par: { spec: { type: "number", min: 0.05, max: 100 } },
-      led: { act: { type: "number", min: 0.01, max: 1 } },
-      baseline: { channels: { type: "integer_array", length: 6, min: 0, max: 16777215 } },
-    },
-  };
+  // A minimum is inclusive and the unit refuses a slope of 0, so the slope's minimum is the
+  // smallest value six decimals on the wire carry.
+  const ambitOutputSchema: unknown = JSON.parse(
+    readFileSync(
+      resolve(import.meta.dirname, "ambit_factory_calibration_output_schema.json"),
+      "utf-8",
+    ),
+  );
 
   // Which spectrometer channel sees each LED best, and where its usable range starts.
   const multispeqLedChannels = [
@@ -504,11 +416,11 @@ submit(blocks)
     {
       family: "ambit",
       name: "[Seed] Ambit factory calibration",
-      // The release the factory bench flashes: the first console with set_baseline and the
-      // gain validators. Older units write gains unchecked and answer set_baseline BAD COMMAND.
-      minFirmwareVersion: "1.1.3",
+      // The first release that computes PAR from a slope and intercept and takes them over
+      // set_par_slope and set_par_icept. An older unit keeps the PAR gain, which this does not fit.
+      minFirmwareVersion: "1.2.0",
       description:
-        "The factory bench in one procedure: a lamp sweep against a PAR reference fits the sensor's PAR gain, an actinic sweep against a second reference fits its LED gain, and a covered sensor measures the dark baseline of its six detector channels.",
+        "The factory bench in one procedure: a lamp sweep against a PAR reference fits the sensor's PAR slope and intercept against its tier-2 PAR, an actinic sweep against a second reference fits its LED gain, and a covered sensor measures the dark baseline of its six detector channels.",
       captureProcedure: {
         instruments: [
           { role: "dut" },
@@ -529,6 +441,12 @@ submit(blocks)
             prompt:
               "Aim the lamp at the sensor and the PAR reference, and place the emission reference over the sensor's own LED.",
           },
+          // The vectors the unit sums its tier-2 PAR with, so the fit can redo that sum.
+          {
+            kind: "read",
+            series: "spec_cal",
+            read: [{ instrument: "dut", command: "get_spec_cal", as: "spec_cal" }],
+          },
           { kind: "set", instrument: "lamp", set: "current_a", value: 0 },
           { kind: "set", instrument: "lamp", set: "voltage_v", value: 25 },
           {
@@ -537,12 +455,16 @@ submit(blocks)
             stimulus: {
               instrument: "lamp",
               set: "current_a",
-              values: [0.8, 2.4, 3.0, 4.0, 6.6, 0],
+              values: [0.4, 0.8, 2.4, 3.0, 4.0, 6.6, 0],
             },
             settleMs: 1000,
+            // Reference first and the spectral read straight after, so both see the same lamp.
+            // The ADPD trace comes last: zeroing the pulse LEDs changes what the sensor sees.
             read: [
-              { instrument: "dut", command: "get_par", as: "par" },
               { instrument: "par_ref", command: "par", as: "par_ref" },
+              { instrument: "dut", command: "get_spec_raw", as: "spec_raw" },
+              { instrument: "dut", command: "set_currents,0,0,0,", as: "pulse_leds" },
+              { instrument: "dut", command: "arrun2,1,0,2,0,0,5,0,10,0,1,\n,", as: "adpd" },
             ],
           },
           {
@@ -568,16 +490,17 @@ submit(blocks)
             read: [{ instrument: "dut", command: "baseline,0", as: "channels", timeoutMs: 25000 }],
           },
         ],
-        // The calibrated reading beside the reference at one lamp current, then the lamp off.
+        // The PAR the unit now reports beside the reference at three lamp currents, then the
+        // lamp off. Only cmd 35 reports PAR through the slope and intercept; `PAR` keeps the gain.
         verify: [
-          { kind: "set", instrument: "lamp", set: "current_a", value: 0.8 },
-          { kind: "settle", ms: 1000 },
           {
-            kind: "read",
+            kind: "sweep",
             series: "par_check",
+            stimulus: { instrument: "lamp", set: "current_a", values: [0.8, 3.0, 6.6] },
+            settleMs: 1000,
             read: [
-              { instrument: "dut", command: "PAR", as: "par" },
               { instrument: "par_ref", command: "par", as: "par_ref" },
+              { instrument: "dut", command: "get_spec_raw", as: "spec_raw" },
             ],
           },
           { kind: "set", instrument: "lamp", set: "current_a", value: 0 },

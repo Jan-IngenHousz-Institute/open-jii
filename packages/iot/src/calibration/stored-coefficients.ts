@@ -12,8 +12,8 @@ export const STORED_READ_TIMEOUT_MS = 1_000;
 export type StoredCoefficients = Record<string, Record<string, CoefficientValue>>;
 
 /**
- * The blocks a unit reports its stored values for without a side effect. An Ambit's are only
- * in its boot dump, which costs a reboot, so that family reads nothing here.
+ * The blocks a unit reports its stored values for without a side effect. An Ambit's gains and
+ * baseline are only in its boot dump, which costs a reboot, so that family reads nothing here.
  */
 const REPORTED_BLOCKS: Partial<Record<SensorFamily, readonly string[]>> = {
   minipar: ["par"],
@@ -30,18 +30,19 @@ export async function readStoredCoefficients(
   const stored: StoredCoefficients = {};
 
   for (const block of REPORTED_BLOCKS[family] ?? []) {
-    const readback = CALIBRATION_WRITERS[family]?.blocks[block]?.readback;
-    if (readback === undefined) continue;
+    const readbacks = CALIBRATION_WRITERS[family]?.blocks[block]?.readbacks ?? [];
 
-    const result = await driver.execute(readback.command, { timeoutMs: STORED_READ_TIMEOUT_MS });
-    const parsed = result.success ? readback.parse(result.data) : null;
-    if (parsed === null) continue;
+    for (const readback of readbacks) {
+      const result = await driver.execute(readback.command, { timeoutMs: STORED_READ_TIMEOUT_MS });
+      const parsed = result.success ? readback.parse(result.data) : null;
+      if (parsed === null) continue;
 
-    const coefficients: Record<string, CoefficientValue> = {};
-    for (const [name, value] of Object.entries(parsed)) {
-      if (value !== undefined) coefficients[name] = value;
+      const coefficients: Record<string, CoefficientValue> = { ...stored[block] };
+      for (const [name, value] of Object.entries(parsed)) {
+        if (value !== undefined) coefficients[name] = value;
+      }
+      stored[block] = coefficients;
     }
-    stored[block] = coefficients;
   }
 
   return stored;
