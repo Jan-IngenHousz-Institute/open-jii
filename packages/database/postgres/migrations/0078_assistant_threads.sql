@@ -30,7 +30,7 @@ CREATE TABLE "assistant_turns" (
 	"finished_at" timestamp with time zone,
 	CONSTRAINT "assistant_turns_position" UNIQUE("thread_id","position"),
 	CONSTRAINT "assistant_turns_state" CHECK ("assistant_turns"."state" IN ('running', 'succeeded', 'stopped', 'failed')),
-	CONSTRAINT "assistant_turns_failure_reason" CHECK ("assistant_turns"."failure_reason" IN ('provider_error', 'time_limit', 'session_ended', 'interrupted', 'answer_too_long')),
+	CONSTRAINT "assistant_turns_failure_reason" CHECK ("assistant_turns"."failure_reason" IN ('provider_error', 'time_limit', 'interrupted', 'answer_too_long')),
 	CONSTRAINT "assistant_turns_failed_with_reason" CHECK (("assistant_turns"."state" = 'failed') = ("assistant_turns"."failure_reason" IS NOT NULL)),
 	CONSTRAINT "assistant_turns_finished_at" CHECK (("assistant_turns"."state" = 'running') = ("assistant_turns"."finished_at" IS NULL))
 );

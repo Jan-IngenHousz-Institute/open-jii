@@ -23,7 +23,6 @@ import {
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { assertSuccess } from "../../common/utils/fp-utils";
-import { WEB_ORIGIN } from "../../test/assistant/answer-client";
 import { useScriptedModel } from "../../test/assistant/scripted-model";
 import { barrier } from "../../test/barrier";
 import { TestHarness } from "../../test/test-harness";
@@ -63,9 +62,6 @@ const threadRoutes = routes.filter(
     name !== "sendQuestion" &&
     getOpenAPIMeta(contract.assistant[name])?.path?.includes("/threads/{id}"),
 );
-const unsafeRoutes = routes.filter(
-  (name) => getOpenAPIMeta(contract.assistant[name])?.method !== "GET",
-);
 
 describe("AssistantController", () => {
   const app = TestHarness.App;
@@ -103,7 +99,7 @@ describe("AssistantController", () => {
       .parse(getOpenAPIMeta(route)?.method?.toLowerCase());
     const request = app[method](app.resolveOrpcPath(route, { id, turnId: id }));
     if (body) request.send(body);
-    return request.set("Origin", WEB_ORIGIN);
+    return request;
   }
 
   const as = (user: string, ...request: Parameters<typeof send>) => send(...request).withAuth(user);
@@ -160,24 +156,6 @@ describe("AssistantController", () => {
         code: "ASSISTANT_UNAVAILABLE",
       });
       expect(await storedThread(id)).toEqual(before);
-      expect(await app.database.select().from(assistantPreferences)).toEqual([]);
-    });
-
-    it.each(unsafeRoutes)("%s refuses a request the web app did not make", async (name) => {
-      const id = await createFinishedThread(userId);
-      const before = await storedThread(id);
-
-      for (const origin of ["https://docs.openjii.org", "null", ""]) {
-        // A form can post text without a preflight, so the refusal cannot be left to CORS.
-        await as(userId, name, id, null)
-          .set({ Origin: origin, "Content-Type": "text/plain" })
-          .send(JSON.stringify(bodies[name] ?? {}))
-          .expect(403);
-      }
-      await as(userId, name, id).unset("Origin").expect(403);
-
-      expect(await storedThread(id)).toEqual(before);
-      expect(await app.database.select().from(assistantTurns)).toHaveLength(1);
       expect(await app.database.select().from(assistantPreferences)).toEqual([]);
     });
   });

@@ -10,12 +10,14 @@ import { AppError, failure, success } from "../../../../utils/fp-utils";
 import type { Result } from "../../../../utils/fp-utils";
 import { DatabricksAuthService } from "../auth/auth.service";
 import { DatabricksConfigService } from "../config/config.service";
-import { embeddingsResponseSchema } from "./gateway.types";
+import { embeddingsResponseSchema, isRefusal, tagHeader } from "./gateway.types";
+import type { RequestTags } from "./gateway.types";
 
-interface RequestLimits {
+interface RequestOptions {
   timeoutMs?: number;
   /** Ends the request once nobody needs the result any more. */
   signal?: AbortSignal;
+  tags?: RequestTags;
 }
 
 @Injectable()
@@ -43,7 +45,11 @@ export class DatabricksGatewayService {
   /** One embedding per text, in the order of the texts. */
   async embed(
     texts: string[],
-    { timeoutMs = DatabricksConfigService.DEFAULT_REQUEST_TIMEOUT, signal }: RequestLimits = {},
+    {
+      timeoutMs = DatabricksConfigService.DEFAULT_REQUEST_TIMEOUT,
+      signal,
+      tags,
+    }: RequestOptions = {},
   ): Promise<Result<number[][]>> {
     const embeddings: number[][] = [];
     for (
@@ -56,7 +62,7 @@ export class DatabricksGatewayService {
         "/embeddings",
         { model: DatabricksGatewayService.EMBEDDING_MODEL, input },
         embeddingsResponseSchema,
-        { timeoutMs, signal },
+        { timeoutMs, signal, tags },
       );
       if (answer.isFailure()) return answer;
 
@@ -76,7 +82,7 @@ export class DatabricksGatewayService {
     path: string,
     body: object,
     schema: z.ZodType<T>,
-    { timeoutMs, signal }: RequestLimits & { timeoutMs: number },
+    { timeoutMs, signal, tags }: RequestOptions & { timeoutMs: number },
   ): Promise<Result<T>> {
     for (let attempt = 1; ; attempt++) {
       const token = await this.authService.getAccessToken();
@@ -89,7 +95,7 @@ export class DatabricksGatewayService {
           body,
           {
             ...limits,
-            headers: { Authorization: `Bearer ${token.value}` },
+            headers: { Authorization: `Bearer ${token.value}`, ...(tags && tagHeader(tags)) },
             signal: signal ? AbortSignal.any([limits.signal, signal]) : limits.signal,
           },
         );
@@ -114,7 +120,7 @@ export class DatabricksGatewayService {
           reason: isAxiosError(error) ? error.code : "invalid answer",
         });
         return failure(
-          status === 400 || status === 413 || status === 422
+          isRefusal(status)
             ? AppError.badRequest("The gateway refused the input")
             : AppError.unavailable("The gateway did not answer"),
         );

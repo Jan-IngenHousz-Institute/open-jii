@@ -1,7 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Tool } from "@nestjs/mcp";
-import type { McpContext } from "@nestjs/mcp";
 import type { z } from "zod";
 
 import { experimentPath } from "@repo/api/domains/experiment/experiment-path";
@@ -12,6 +11,7 @@ import {
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { McpCaller, throwMcpFailure } from "../../authorization/mcp-caller";
+import type { BasicToolContext } from "../../common/modules/mcp/services/auth/mcp-tokens";
 import { toPage } from "../../common/utils/pagination";
 import { ExperimentRepository } from "../core/repositories/experiment.repository";
 
@@ -28,7 +28,10 @@ export class ExperimentTools {
     inputSchema: zListExperimentsToolInput,
     outputSchema: zListExperimentsToolOutput,
   })
-  async listExperiments(input: z.infer<typeof zListExperimentsToolInput>, context: McpContext) {
+  async listExperiments(
+    input: z.infer<typeof zListExperimentsToolInput>,
+    context: BasicToolContext,
+  ) {
     const user = await this.caller.resolve(context);
     const { page, pageSize, scope, search } = input;
     const result = await this.experiments.findPage(page, pageSize, {

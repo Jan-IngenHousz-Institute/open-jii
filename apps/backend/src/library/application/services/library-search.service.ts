@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 
 import { DatabricksGatewayService } from "../../../common/modules/databricks/services/gateway/gateway.service";
+import type { RequestTags } from "../../../common/modules/databricks/services/gateway/gateway.types";
 import { success } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import type { FoundPassage, LibraryKind } from "../../core/models/library.model";
@@ -15,6 +16,12 @@ const RANK_OFFSET = 60;
 const MAX_PER_DOCUMENT = 2;
 // A researcher waits for this one, so it gets far less time than the sync does.
 const QUESTION_TIMEOUT_MS = 5000;
+
+export interface LibrarySearchResult {
+  passages: FoundPassage[];
+  /** True when the question could not be embedded, so only matching words were searched. */
+  wordsOnly: boolean;
+}
 
 /** Merges rankings by reciprocal rank, so their scores never have to be comparable. */
 function fuse(rankings: FoundPassage[][]): FoundPassage[] {
@@ -44,12 +51,13 @@ export class LibrarySearchService {
    */
   async search(
     question: string,
-    options: { limit: number; kind?: LibraryKind; signal?: AbortSignal },
-  ): Promise<Result<{ passages: FoundPassage[] }>> {
+    options: { limit: number; kind?: LibraryKind; signal?: AbortSignal; tags?: RequestTags },
+  ): Promise<Result<LibrarySearchResult>> {
     // Postgres refuses a NUL character.
     const text = question.replaceAll("\0", " ");
+    const { signal, tags } = options;
     const embedding = this.gateway.isConfigured()
-      ? await this.gateway.embed([text], { timeoutMs: QUESTION_TIMEOUT_MS, signal: options.signal })
+      ? await this.gateway.embed([text], { timeoutMs: QUESTION_TIMEOUT_MS, signal, tags })
       : null;
     const vector = embedding?.isSuccess() ? embedding.value[0] : null;
 
@@ -71,6 +79,6 @@ export class LibrarySearchService {
         return count <= MAX_PER_DOCUMENT;
       })
       .slice(0, options.limit);
-    return success({ passages });
+    return success({ passages, wordsOnly: vector === null });
   }
 }

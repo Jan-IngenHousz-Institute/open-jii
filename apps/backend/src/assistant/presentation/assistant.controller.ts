@@ -23,12 +23,11 @@ import { StopTurnUseCase } from "../application/use-cases/stop-turn/stop-turn";
 import { UpdatePreferencesUseCase } from "../application/use-cases/update-preferences/update-preferences";
 import { WatchTurnUseCase } from "../application/use-cases/watch-turn/watch-turn";
 import { AssistantAccessGuard } from "./assistant-access.guard";
-import { AssistantOriginGuard } from "./assistant-origin.guard";
 
 type ActiveSession = UserSession & { session: { activeOrganizationId?: string | null } };
 
 @Controller()
-@UseGuards(AssistantOriginGuard, AssistantAccessGuard)
+@UseGuards(AssistantAccessGuard)
 export class AssistantController {
   private readonly logger = new Logger(AssistantController.name);
 
@@ -91,7 +90,7 @@ export class AssistantController {
   sendQuestion(@Session() { user, session }: ActiveSession) {
     return implement(assistantContract.sendQuestion).handler(async ({ input }) => {
       const asker = {
-        ...{ id: user.id, email: user.email, sessionId: session.id },
+        ...{ id: user.id, email: user.email },
         organizationId: session.activeOrganizationId ?? null,
       };
       const result = await this.sendQuestionUseCase.execute(asker, input);

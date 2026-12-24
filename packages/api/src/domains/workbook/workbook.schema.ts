@@ -7,12 +7,7 @@ import {
   zPaginationQuery,
   zResourceScope,
 } from "../../shared/listing.ts";
-import {
-  changeRequired,
-  hasChanges,
-  zExpectedRevision,
-  zRowRevision,
-} from "../../shared/revision.ts";
+import { requireChange, zExpectedRevision, zRowRevision } from "../../shared/revision.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zResourceSeries } from "../metrics/metrics.schema.ts";
 import { zVisibility } from "../visibility/visibility.schema.ts";
@@ -112,8 +107,8 @@ export const zCreateWorkbookRequestBody = z.object({
   visibility: zVisibility.optional(),
 });
 
-export const zUpdateWorkbookRequestBody = z
-  .object({
+export const zUpdateWorkbookRequestBody = requireChange(
+  z.object({
     expectedRevision: zExpectedRevision,
     name: z
       .string()
@@ -124,8 +119,8 @@ export const zUpdateWorkbookRequestBody = z
     description: z.string().optional(),
     cells: zWorkbookCellArrayInput.optional(),
     metadata: z.record(z.string(), z.unknown()).optional(),
-  })
-  .refine(hasChanges, changeRequired);
+  }),
+);
 
 export const zWorkbookErrorResponse = z.object({
   message: z.string(),

@@ -1801,6 +1801,21 @@ export const agentCreateRequests = pgTable(
   ],
 );
 
+const isOneOf = (column: AnyPgColumn, values: readonly string[]) =>
+  sql`${column} IN (${sql.raw(values.map((value) => `'${value}'`).join(", "))})`;
+
+const assistantFeedbackAnswers = ["yes", "no", "dismissed"] as const;
+// The page a question is about.
+const assistantPageTypes = ["experiment", "protocol", "macro", "workbook", "dashboard"] as const;
+const assistantTurnStates = ["running", "succeeded", "stopped", "failed"] as const;
+const assistantFailureReasons = [
+  "provider_error",
+  "provider_refused",
+  "time_limit",
+  "interrupted",
+  "answer_too_long",
+] as const;
+
 const assistantUsage = {
   // Includes the cached ones.
   inputTokens: integer("input_tokens").default(0).notNull(),
@@ -1821,13 +1836,13 @@ export const assistantThreads = pgTable(
     title: varchar("title", { length: 120 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }).defaultNow().notNull(),
-    feedback: text("feedback", { enum: ["yes", "no", "dismissed"] }),
+    feedback: text("feedback", { enum: assistantFeedbackAnswers }),
     feedbackImprovement: varchar("feedback_improvement", { length: 1000 }),
     feedbackAt: timestamp("feedback_at", { withTimezone: true }),
   },
   (t) => [
     index("assistant_threads_by_last_use").on(t.userId, t.lastUsedAt, t.id),
-    check("assistant_threads_feedback", sql`${t.feedback} IN ('yes', 'no', 'dismissed')`),
+    check("assistant_threads_feedback", isOneOf(t.feedback, assistantFeedbackAnswers)),
     check(
       "assistant_threads_feedback_at",
       sql`(${t.feedback} IS NULL) = (${t.feedbackAt} IS NULL)`,
@@ -1848,24 +1863,10 @@ export const assistantTurns = pgTable(
       .references(() => assistantThreads.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
     question: text("question").notNull(),
-    // The page the question is about. Its kinds are those of zAssistantPage in @repo/api.
-    pageType: text("page_type", {
-      enum: ["experiment", "protocol", "macro", "workbook", "dashboard"],
-    }),
+    pageType: text("page_type", { enum: assistantPageTypes }),
     pageId: uuid("page_id"),
-    state: text("state", { enum: ["running", "succeeded", "stopped", "failed"] })
-      .default("running")
-      .notNull(),
-    failureReason: text("failure_reason", {
-      enum: [
-        "provider_error",
-        "provider_refused",
-        "time_limit",
-        "session_ended",
-        "interrupted",
-        "answer_too_long",
-      ],
-    }),
+    state: text("state", { enum: assistantTurnStates }).default("running").notNull(),
+    failureReason: text("failure_reason", { enum: assistantFailureReasons }),
     // The ordered parts that zAssistantAnswer in @repo/api describes.
     answer: jsonb("answer").default([]).notNull(),
     model: text("model").notNull(),
@@ -1883,21 +1884,15 @@ export const assistantTurns = pgTable(
   },
   (t) => [
     unique("assistant_turns_position").on(t.threadId, t.position),
+    check("assistant_turns_state", isOneOf(t.state, assistantTurnStates)),
+    check("assistant_turns_failure_reason", isOneOf(t.failureReason, assistantFailureReasons)),
     uniqueIndex("assistant_turns_one_running")
       .on(t.threadId)
       .where(sql`state = 'running'`),
     index("assistant_turns_by_finish").on(t.finishedAt),
     check(
-      "assistant_turns_state",
-      sql`${t.state} IN ('running', 'succeeded', 'stopped', 'failed')`,
-    ),
-    check(
-      "assistant_turns_failure_reason",
-      sql`${t.failureReason} IN ('provider_error', 'provider_refused', 'time_limit', 'session_ended', 'interrupted', 'answer_too_long')`,
-    ),
-    check(
       "assistant_turns_page",
-      sql`num_nonnulls(${t.pageType}, ${t.pageId}) IN (0, 2) AND ${t.pageType} IN ('experiment', 'protocol', 'macro', 'workbook', 'dashboard')`,
+      sql`num_nonnulls(${t.pageType}, ${t.pageId}) IN (0, 2) AND ${isOneOf(t.pageType, assistantPageTypes)}`,
     ),
     check(
       "assistant_turns_failed_with_reason",
@@ -1986,12 +1981,14 @@ export interface LibraryCitation {
   licenceUrl: string;
 }
 
+const libraryKinds = ["docs", "paper"] as const;
+
 /** Docs pages and approved papers the assistant may quote. No researcher content belongs here. */
 export const libraryDocuments = pgTable(
   "library_documents",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    kind: text("kind", { enum: ["docs", "paper"] }).notNull(),
+    kind: text("kind", { enum: libraryKinds }).notNull(),
     // The path of a docs page, or the PMC id of a paper.
     key: text("key").notNull(),
     title: text("title").notNull(),
@@ -2005,7 +2002,7 @@ export const libraryDocuments = pgTable(
   },
   (t) => [
     unique("library_documents_key").on(t.kind, t.key),
-    check("library_documents_kind", sql`${t.kind} IN ('docs', 'paper')`),
+    check("library_documents_kind", isOneOf(t.kind, libraryKinds)),
     check("library_documents_citation", sql`(${t.kind} = 'paper') = (${t.citation} IS NOT NULL)`),
   ],
 );
