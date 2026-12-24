@@ -178,18 +178,6 @@ button:not(:disabled),
   cursor: pointer;
 }
 
-/* Fumadocs leaves some headings, such as the endpoint titles, without a weight. */
-@layer base {
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-weight: 600;
-  }
-}
-
 /* Desktop captures publish on one 1920x1200 frame; see apps/e2e/docs-media/frames.ts.
    Reserving the ratio stops the article reflowing as they decode. The
    /img/guide/web/ selector is excluded until its last pre-refresh capture is
