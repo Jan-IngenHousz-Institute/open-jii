@@ -27,6 +27,7 @@ export const REASON_CODES = {
   ASSISTANT_ANSWER_RUNNING: z.object({}),
   ASSISTANT_QUESTION_TOO_LONG: z.object({ maxLength: z.number() }),
   ASSISTANT_PAGE_UNAVAILABLE: z.object({}),
+  ASSISTANT_CHANGE_CLOSED: z.object({}),
 } satisfies Record<string, z.ZodObject>;
 
 export type ReasonCode = keyof typeof REASON_CODES;

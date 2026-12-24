@@ -1,7 +1,6 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 
-import { FEATURE_FLAGS } from "@repo/analytics";
 import type { FlagUser } from "@repo/analytics";
 import { ASSISTANT_QUESTION_MAX_LENGTH } from "@repo/api/domains/assistant/assistant.schema";
 import type {
@@ -9,15 +8,13 @@ import type {
   SendAssistantQuestionInput,
 } from "@repo/api/domains/assistant/assistant.schema";
 
-import type { AssistantCaller } from "../../../../common/modules/mcp/services/auth/session-authority";
 import { AppError, failure, success } from "../../../../common/utils/fp-utils";
 import type { Result } from "../../../../common/utils/fp-utils";
-import { ANALYTICS_PORT } from "../../../core/ports/analytics.port";
-import type { AnalyticsPort } from "../../../core/ports/analytics.port";
 import { AssistantTurnRepository } from "../../../core/repositories/assistant-turn.repository";
 import { threadTitle } from "../../../core/thread-title";
 import { AnswerRunnerService } from "../../services/answer-runner.service";
 import { AnswerSettingsService } from "../../services/answer-settings.service";
+import { AssistantCallersService } from "../../services/assistant-callers.service";
 import { PageReaderService } from "../../services/page-reader.service";
 
 export interface Asker extends FlagUser {
@@ -27,7 +24,7 @@ export interface Asker extends FlagUser {
 @Injectable()
 export class SendQuestionUseCase {
   constructor(
-    @Inject(ANALYTICS_PORT) private readonly analytics: AnalyticsPort,
+    private readonly callers: AssistantCallersService,
     private readonly pages: PageReaderService,
     private readonly settings: AnswerSettingsService,
     private readonly turns: AssistantTurnRepository,
@@ -52,13 +49,13 @@ export class SendQuestionUseCase {
     const wasSent = await this.turns.wasSent({ threadId, turnId, userId: user.id });
     if (wasSent.isFailure()) return wasSent;
 
-    const caller = this.callerFor(user);
+    const leaseId = randomUUID();
+    const caller = this.callers.forAnswer(user, { turnId, leaseId });
     const page =
       input.page && !wasSent.value ? await this.pages.read(caller, input.page) : success(null);
     if (page.isFailure()) return page;
 
     const settings = await this.settings.read();
-    const leaseId = randomUUID();
     const claimed = await this.turns.claim(
       user.id,
       input,
@@ -83,15 +80,5 @@ export class SendQuestionUseCase {
       });
     }
     return success(claimed.value.turn);
-  }
-
-  /** Asked again before every step, so what is revoked meanwhile ends the answer. */
-  private callerFor({ id, email }: Asker): AssistantCaller {
-    return {
-      userId: id,
-      mayUseAssistant: () =>
-        this.analytics.isFeatureFlagEnabled(FEATURE_FLAGS.RESEARCH_ASSISTANT, { id, email }),
-      changesWithoutAsking: () => Promise.resolve(false),
-    };
   }
 }

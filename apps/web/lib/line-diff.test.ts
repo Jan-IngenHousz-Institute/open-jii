@@ -36,6 +36,25 @@ describe("lineDiff", () => {
     ]);
   });
 
+  it("keeps a line that both ends could claim", () => {
+    expect(
+      lineDiff("a\na", "a\na\na")
+        .map(({ type }) => type)
+        .toSorted(),
+    ).toEqual(["add", "same", "same"]);
+  });
+
+  it("finds one changed line in a very long text", () => {
+    const text = Array.from({ length: 50_000 }, (_, line) => `line ${line}`).join("\n");
+    const changed = lineDiff(text, text.replace("line 20000", "other")).filter(
+      ({ type }) => type !== "same",
+    );
+    expect(changed).toEqual([
+      { type: "del", text: "line 20000" },
+      { type: "add", text: "other" },
+    ]);
+  });
+
   it("treats empty text as zero lines", () => {
     expect(lineDiff("", "a")).toEqual([{ type: "add", text: "a" }]);
     expect(lineDiff("a", "")).toEqual([{ type: "del", text: "a" }]);

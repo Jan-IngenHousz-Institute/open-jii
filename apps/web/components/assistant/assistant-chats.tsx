@@ -78,13 +78,15 @@ export function AssistantChats({
                 onClick={() => onOpen(chat.id)}
               >
                 <span className="wrap-anywhere line-clamp-2">{chat.title}</span>
-                <time
-                  className="text-muted-foreground text-xs font-normal"
-                  dateTime={chat.lastUsedAt}
-                  title={formatDateTime(chat.lastUsedAt, locale)}
-                >
-                  {formatRelativeTime(chat.lastUsedAt, locale)}
-                </time>
+                <span className="text-muted-foreground text-xs font-normal">
+                  <time dateTime={chat.lastUsedAt} title={formatDateTime(chat.lastUsedAt, locale)}>
+                    {formatRelativeTime(chat.lastUsedAt, locale)}
+                  </time>
+                  {chat.isWaitingForYes && ` · ${t("chats.waiting")}`}
+                  {chat.didLastAnswerFail && (
+                    <span className="text-destructive"> · {t("chats.lastFailed")}</span>
+                  )}
+                </span>
               </Button>
               <AssistantChatActions
                 userId={userId}

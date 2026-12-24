@@ -30,13 +30,22 @@ import { tryCatch } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import { toPage } from "../../../common/utils/pagination";
 import { toAssistantTurn } from "../assistant-turn";
+import { isWaitingForYes } from "./assistant-change.repository";
 import { AssistantTurnRepository } from "./assistant-turn.repository";
 
-const summaryColumns = {
+// Nested, because Drizzle drops the table names from an outer statement that selects from one table.
+const didLastAnswerFail = sql<boolean>`${sql`coalesce((
+  SELECT ${assistantTurns.state} = 'failed' FROM ${assistantTurns}
+  WHERE ${assistantTurns.threadId} = ${assistantThreads.id}
+  ORDER BY ${assistantTurns.position} DESC LIMIT 1), false)`}`;
+
+const summaryColumns = (database: DatabaseInstance, userId: string) => ({
   id: assistantThreads.id,
   title: assistantThreads.title,
   lastUsedAt: assistantThreads.lastUsedAt,
-};
+  isWaitingForYes: isWaitingForYes(database, userId),
+  didLastAnswerFail,
+});
 
 const ownThread = (id: string, userId: string) =>
   and(eq(assistantThreads.id, id), eq(assistantThreads.userId, userId));
@@ -68,7 +77,7 @@ export class AssistantThreadRepository {
         .from(assistantThreads)
         .where(where);
       const items = await this.database
-        .select(summaryColumns)
+        .select(summaryColumns(this.database, userId))
         .from(assistantThreads)
         .where(where)
         .orderBy(desc(assistantThreads.lastUsedAt), desc(assistantThreads.id))
@@ -82,18 +91,26 @@ export class AssistantThreadRepository {
     return tryCatch(async () => {
       // One statement, so a delete in between cannot leave a thread without its turns.
       const rows = await this.database
-        .select({ thread: assistantThreads, turn: assistantTurns })
+        .select({
+          thread: assistantThreads,
+          turn: assistantTurns,
+          // With the id, so it is asked once and not for every turn.
+          isWaitingForYes: isWaitingForYes(this.database, userId, id),
+        })
         .from(assistantThreads)
         .innerJoin(assistantTurns, eq(assistantTurns.threadId, assistantThreads.id))
         .where(ownThread(id, userId))
         .orderBy(asc(assistantTurns.position));
-      const thread = rows.at(0)?.thread;
-      if (!thread) return null;
+      const last = rows.at(-1);
+      if (!last) return null;
+      const { thread } = last;
 
       return {
         id: thread.id,
         title: thread.title,
         lastUsedAt: thread.lastUsedAt.toISOString(),
+        isWaitingForYes: last.isWaitingForYes,
+        didLastAnswerFail: last.turn.state === "failed",
         feedback: toFeedback(thread),
         turns: rows.map(({ turn }) => toAssistantTurn(turn)),
       };
@@ -110,7 +127,7 @@ export class AssistantThreadRepository {
         .update(assistantThreads)
         .set({ title })
         .where(ownThread(id, userId))
-        .returning(summaryColumns);
+        .returning(summaryColumns(this.database, userId));
       const thread = renamed.at(0);
       return thread ? formatDates(thread) : null;
     });

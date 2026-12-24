@@ -37,6 +37,7 @@ export E2E_STAND_INS_PORT=3050
 export POSTHOG_KEY=phc_e2e POSTHOG_HOST=http://127.0.0.1:3050
 export NEXT_PUBLIC_POSTHOG_KEY=phc_e2e NEXT_PUBLIC_POSTHOG_HOST=http://127.0.0.1:3050
 export DATABRICKS_HOST=http://127.0.0.1:3050
+export AGENT_WRITES_ENABLED=true
 pnpm --filter @repo/e2e assistant-stand-ins
 ```
 
@@ -49,7 +50,8 @@ page before authentication starts.
 
 - `specs/chrome-refresh.spec.ts` covers the authenticated application shell and experiment chrome.
 - `specs/workbook-search.spec.ts` covers server-side workbook search and attachment.
-- `specs/assistant.spec.ts` covers asking, watching, reloading and stopping in the assistant's panel.
+- `specs/assistant.spec.ts` covers asking, watching, reloading, stopping and
+  changing an experiment in the assistant's panel.
 - `specs/registration.spec.ts` covers a new account registering and landing on home.
 - `scripts/assistant-stand-ins.ts` answers for the feature flags and the AI model during that spec.
 - `scripts/record-maintenance.ts` records maintenance-mode screenshots and video but is not a test.

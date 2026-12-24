@@ -27,7 +27,9 @@
     "delete": "Löschen",
     "deleteTitle": "Diese Unterhaltung löschen?",
     "deleteBody": "„{{title}}“ und die Antworten darin werden endgültig gelöscht.",
-    "deleteFailed": "Die Unterhaltung wurde nicht gelöscht. Versuchen Sie es noch einmal."
+    "deleteFailed": "Die Unterhaltung wurde nicht gelöscht. Versuchen Sie es noch einmal.",
+    "waiting": "wartet auf Ihre Zustimmung",
+    "lastFailed": "letzte Antwort fehlgeschlagen"
   },
   "feedback": {
     "question": "War die letzte Unterhaltung hilfreich?",
@@ -82,7 +84,9 @@
   "firstOpen": {
     "title": "Was möchten Sie wissen?",
     "reads": "Ask openJII liest, was Sie in openJII öffnen können, die Dokumentation und von JII freigegebene Fachartikel.",
-    "caution": "Die Antworten stammen von einem KI-Modell und können falsch sein. Prüfen Sie Wichtiges, bevor Sie sich darauf verlassen."
+    "caution": "Die Antworten stammen von einem KI-Modell und können falsch sein. Prüfen Sie Wichtiges, bevor Sie sich darauf verlassen.",
+    "changes": "Es kann auch Änderungen vornehmen. Mit „Auto“ wird eine Änderung, um die Sie bitten, sofort ausgeführt. Mit „Erst fragen“ stimmen Sie jeder Änderung selbst zu.",
+    "onlyReads": "Es kann nichts ändern."
   },
   "prompts": {
     "anywhere": {
@@ -359,6 +363,104 @@
     "other": {
       "title": "Ihre Frage wurde nicht gesendet",
       "body": "Prüfen Sie Ihre Verbindung und senden Sie sie noch einmal."
+    }
+  },
+  "mode": {
+    "failed": "Modus wurde nicht geladen. Noch einmal versuchen.",
+    "label": "Änderungen: {{mode}}",
+    "ask": {
+      "name": "Erst fragen",
+      "about": "Sie sehen jede Änderung auf einer Karte und stimmen zu, bevor sie gemacht wird."
+    },
+    "auto": {
+      "name": "Auto",
+      "about": "Änderungen, um die Sie bitten, werden sofort gemacht. Das gilt auch für Teilen, Veröffentlichen und Löschen. Eine Änderung, um die Sie nicht gebeten haben, wird angehalten und wartet auf Ihre Zustimmung."
+    },
+    "saving": "Wird gespeichert",
+    "notSaved": "Ihre Auswahl wurde nicht gespeichert. Versuchen Sie es noch einmal."
+  },
+  "change": {
+    "loading": "Die Änderung wird geladen",
+    "notLoaded": "Diese Änderung wurde nicht geladen",
+    "states": {
+      "waiting": "Wartet auf Ihre Zustimmung",
+      "stopped": "Vor dem Ausführen angehalten",
+      "running": "Wird gemacht",
+      "done": "Gespeichert",
+      "partial": "Teilweise gespeichert",
+      "unknown": "Nicht bestätigt",
+      "rejected": "Abgelehnt",
+      "expired": "Abgelaufen",
+      "failed": "Nicht gespeichert",
+      "undone": "Rückgängig gemacht"
+    },
+    "about": {
+      "partial": "Davon wurde nur ein Teil gespeichert. Öffnen Sie das Element, um zu sehen, welcher.",
+      "unknown": "openJII konnte nicht bestätigen, ob dies gespeichert wurde. Sehen Sie sich das Element an, bevor Sie noch einmal darum bitten.",
+      "rejected": "Sie haben abgelehnt, daher wurde nichts geändert.",
+      "expired": "Innerhalb von 24 Stunden hat niemand zugestimmt, daher wurde nichts geändert. Fragen Sie noch einmal, wenn Sie das weiterhin möchten.",
+      "failed": "Dies wurde nicht gespeichert und nichts wurde geändert. Fragen Sie noch einmal, wenn Sie das weiterhin möchten.",
+      "undone": "Die früheren Werte sind wieder da."
+    },
+    "problems": {
+      "changed_since": "Das Element wurde geändert, nachdem dies vorbereitet war, daher wurde dies nicht gespeichert. Fragen Sie noch einmal, um vom jetzigen Stand auszugehen.",
+      "no_access": "Das Element gibt es nicht mehr oder Sie haben keinen Zugriff mehr darauf, daher wurde nichts geändert.",
+      "refused": "openJII hat diese Änderung nicht angenommen, daher wurde nichts geändert.",
+      "asked_again": "Sie haben noch einmal darum gebeten. Die neuere Karte zeigt, was daraus geworden ist."
+    },
+    "stops": {
+      "not_asked": "Sie haben im Chat nicht darum gebeten. Stimmen Sie nur zu, wenn Sie das möchten.",
+      "other_item": "Das betrifft ein anderes Element als das, um das es Ihnen ging.",
+      "other_value": "Das speichert etwas anderes, als Sie verlangt haben.",
+      "more_than_asked": "Das geht über Ihre Bitte hinaus.",
+      "unclear": "Es ist nicht klar, ob Sie darum gebeten haben.",
+      "unchecked": "openJII konnte diese Änderung nicht mit Ihrer Frage vergleichen. Deshalb wartet sie auf Ihre Zustimmung."
+    },
+    "acts": {
+      "public": "Öffentlich machen",
+      "private": "Privat machen",
+      "share": "{{grantee}} Zugriff geben"
+    },
+    "fields": {
+      "granteeId": "Person oder Gruppe",
+      "granteeType": "Art",
+      "embargoUntil": "Privat bis",
+      "organizationId": "Organisation",
+      "code": "Code",
+      "cells": "Inhalt",
+      "name": "Name",
+      "description": "Beschreibung",
+      "visibility": "Sichtbarkeit",
+      "role": "Rolle"
+    },
+    "proposed": "Vorgeschlagen",
+    "noUndo": "Dies kann nicht rückgängig gemacht werden.",
+    "reject": "Ablehnen",
+    "openUntil": "Offen bis {{time}}",
+    "notSent": "Es kam keine Antwort zurück. Sie können noch einmal wählen, es wird höchstens einmal gemacht.",
+    "notAllowed": "openJII nimmt diese Antwort gerade nicht von Ihnen an. Laden Sie die Seite neu und versuchen Sie es noch einmal.",
+    "opens": "Wird öffentlich",
+    "opensAt": "von selbst am {{time}}",
+    "empty": "leer",
+    "yes": "Ja",
+    "no": "Nein",
+    "from": "Von",
+    "to": "zu",
+    "was": "War",
+    "now": "jetzt",
+    "show": "Inhalt anzeigen",
+    "compare": "Alt und neu vergleichen",
+    "undo": "Rückgängig machen",
+    "undoAll": "Alle rückgängig machen",
+    "allUndone": "Alle Änderungen dieser Antwort sind rückgängig gemacht.",
+    "someStay": "Nicht alles konnte rückgängig gemacht werden:",
+    "notUndone": "Es kam keine Antwort zurück. Sie können es noch einmal rückgängig machen, es geschieht höchstens einmal.",
+    "stays": {
+      "changed_since": "Das Element wurde danach noch einmal geändert, daher lässt openJII es, wie es ist. Öffnen Sie das Element, um es selbst zu ändern.",
+      "no_access": "Dies kann nicht rückgängig gemacht werden, weil es das Element nicht mehr gibt oder Sie keinen Zugriff mehr darauf haben.",
+      "new_item": "Hier ist etwas Neues entstanden, daher gibt es keinen früheren Stand. Wenn Sie es nicht möchten, löschen Sie es auf seiner eigenen Seite.",
+      "name_taken": "Ein anderes Element hat jetzt den früheren Namen, daher wurde dies nicht rückgängig gemacht. Benennen Sie zuerst das andere Element um.",
+      "cannot_undo": "openJII kann diese Änderung nicht rückgängig machen. Öffnen Sie das Element, um es selbst zu ändern."
     }
   }
 }

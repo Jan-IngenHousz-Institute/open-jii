@@ -53,6 +53,7 @@ const createMockVisualizationDto = (
 ): ExperimentVisualizationDto => ({
   id: faker.string.uuid(),
   experimentId,
+  revision: "1",
   name: "Test Visualization",
   description: "Test Description",
   chartFamily: "basic",

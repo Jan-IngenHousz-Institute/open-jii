@@ -2,8 +2,13 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 
 import { basicRead } from "../../../shared/basic-read.ts";
+import { staleSourceError, withoutUnsupportedWriteOptions } from "../../../shared/revision.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
-import { zExperimentFlow, zExperimentUpsertFlowBody } from "./experiment-flows.schema.ts";
+import {
+  zExperimentFlow,
+  zExperimentUpsertFlowBody,
+  zUpdateExperimentFlowBody,
+} from "./experiment-flows.schema.ts";
 
 export const experimentFlowsContract = {
   getFlow: basicRead(
@@ -14,10 +19,19 @@ export const experimentFlowsContract = {
     .output(zExperimentFlow),
   createFlow: oc
     .meta(openapi({ method: "POST", path: "/api/v1/experiments/{id}/flow", successStatus: 201 }))
-    .input(zExperimentIdPathParam.and(zExperimentUpsertFlowBody))
+    .input(
+      withoutUnsupportedWriteOptions(
+        zExperimentUpsertFlowBody.safeExtend(zExperimentIdPathParam.shape),
+      ),
+    )
     .output(zExperimentFlow),
   updateFlow: oc
+    .errors(staleSourceError)
     .meta(openapi({ method: "PUT", path: "/api/v1/experiments/{id}/flow", successStatus: 200 }))
-    .input(zExperimentIdPathParam.and(zExperimentUpsertFlowBody))
+    .input(
+      withoutUnsupportedWriteOptions(
+        zUpdateExperimentFlowBody.safeExtend(zExperimentIdPathParam.shape),
+      ),
+    )
     .output(zExperimentFlow),
 };

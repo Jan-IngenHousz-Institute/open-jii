@@ -4,6 +4,12 @@ import { z } from "zod";
 
 import { basicRead } from "../../shared/basic-read.ts";
 import { nameConflict } from "../../shared/errors.ts";
+import {
+  editError,
+  requireEdit,
+  staleSourceError,
+  withoutUnsupportedWriteOptions,
+} from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
   zCreateExperimentBody,
@@ -27,7 +33,7 @@ export const experimentContract = {
       },
     })
     .meta(openapi({ method: "POST", path: "/api/v1/experiments", successStatus: 201 }))
-    .input(zCreateExperimentBody)
+    .input(withoutUnsupportedWriteOptions(zCreateExperimentBody))
     .output(zExperiment),
   listExperiments: oc
     .meta(
@@ -61,7 +67,7 @@ export const experimentContract = {
     .input(zExperimentIdPathParam)
     .output(zExperimentAccess),
   updateExperiment: oc
-    .errors(nameConflict)
+    .errors({ ...editError, ...nameConflict, ...staleSourceError })
     .meta(
       openapi({
         method: "PATCH",
@@ -69,9 +75,14 @@ export const experimentContract = {
         successStatus: 200,
         description:
           "Update experiment details. To replace locations, use PUT /api/v1/experiments/{id}/locations with manage access.",
+        spec: requireEdit,
       }),
     )
-    .input(zExperimentIdPathParam.and(zUpdateExperimentBody))
+    .input(
+      withoutUnsupportedWriteOptions(
+        zUpdateExperimentBody.safeExtend(zExperimentIdPathParam.shape),
+      ),
+    )
     .output(zExperiment),
   // Publish (monotonic private→public, gated on `manage`). Separate from the
   // general update so it can be a deliberate, one-way action.

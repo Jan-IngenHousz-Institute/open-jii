@@ -103,7 +103,7 @@ beforeEach(() => {
     createUseSessionResult({ data: createSession({ user: { id: USER_ID } }) }),
   );
   server.mount(routes.getStatus, {
-    body: createAssistantStatus(),
+    body: createAssistantStatus({ canMakeChanges: false }),
   });
   server.mount(routes.listThreads, {
     body: { items: [], page: 1, pageSize: 20, totalPages: 0, totalCount: 0 },

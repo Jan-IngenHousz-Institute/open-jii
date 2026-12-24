@@ -17,6 +17,7 @@ export class UpdateFlowUseCase {
     experimentId: string,
     userId: string,
     graph: FlowGraphDto,
+    expectedRevision?: string,
   ): Promise<Result<FlowDto>> {
     const experimentResult = await this.experimentRepository.findOne(experimentId);
 
@@ -35,8 +36,7 @@ export class UpdateFlowUseCase {
         if (!flow) {
           return failure(AppError.notFound("Flow not found"));
         }
-        const written = await this.flowRepository.update(experimentId, graph);
-        return written;
+        return this.flowRepository.update(experimentId, graph, expectedRevision);
       });
     });
   }

@@ -25,6 +25,7 @@ describe("EmbargoProcessorService", () => {
 
   const mockExperiment: ExperimentDto = {
     id: "experiment-1",
+    revision: "1",
     name: "Test Experiment",
     description: "A test experiment",
     status: "active",

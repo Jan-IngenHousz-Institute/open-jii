@@ -4,7 +4,8 @@ import { zUpdateExperimentBody } from "@repo/api/domains/experiment/experiment.s
 import { zUpdateMacroRequestBody } from "@repo/api/domains/macro/macro.schema";
 import { zUpdateProtocolRequestBody } from "@repo/api/domains/protocol/protocol.schema";
 
-export const editExperimentFormSchema = zUpdateExperimentBody
+export const editExperimentFormSchema = z
+  .object(zUpdateExperimentBody.shape)
   .required({
     name: true,
   })

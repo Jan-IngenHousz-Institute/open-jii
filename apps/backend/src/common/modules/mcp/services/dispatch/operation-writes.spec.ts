@@ -297,14 +297,14 @@ describe("direct MCP writes through the HTTP guards", () => {
     expect(save).not.toHaveBeenCalled();
     expect(finish).toHaveBeenCalledWith(writeId, { outcome: "failed" });
   });
-  it("does not mistake the handler's identical 403 for a guard refusal", async () => {
+  it("records the handler's own 403 as failed, without its text", async () => {
     save.mockImplementationOnce(() => {
       throw new HttpException("You cannot create resources in this organization", 403);
     });
     const error = await call(...cases[2]);
-    expect(JSON.stringify(error.content)).toContain("outcome unknown");
+    expect(error.content).toMatchObject([{ text: "Forbidden. The change was refused." }]);
     expect(save).toHaveBeenCalledOnce();
-    expect(finish).not.toHaveBeenCalled();
+    expect(finish).toHaveBeenCalledExactlyOnceWith(writeId, { outcome: "failed" });
   });
 
   it("rechecks authorization after reservation and before dispatch", async () => {

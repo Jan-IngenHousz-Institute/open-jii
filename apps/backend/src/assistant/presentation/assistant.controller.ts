@@ -9,17 +9,22 @@ import type { Request } from "express";
 import { assistantContract } from "@repo/api/domains/assistant/assistant.contract";
 
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
+import { ApplyChangeUseCase } from "../application/use-cases/apply-change/apply-change";
 import { DeleteMemoryUseCase } from "../application/use-cases/delete-memory/delete-memory";
 import { DeleteThreadUseCase } from "../application/use-cases/delete-thread/delete-thread";
+import { GetChangeUseCase } from "../application/use-cases/get-change/get-change";
 import { GetPreferencesUseCase } from "../application/use-cases/get-preferences/get-preferences";
 import { GetStatusUseCase } from "../application/use-cases/get-status/get-status";
 import { GetThreadUseCase } from "../application/use-cases/get-thread/get-thread";
 import { ListMemoriesUseCase } from "../application/use-cases/list-memories/list-memories";
 import { ListThreadsUseCase } from "../application/use-cases/list-threads/list-threads";
 import { RecordFeedbackUseCase } from "../application/use-cases/record-feedback/record-feedback";
+import { RejectChangeUseCase } from "../application/use-cases/reject-change/reject-change";
 import { RenameThreadUseCase } from "../application/use-cases/rename-thread/rename-thread";
 import { SendQuestionUseCase } from "../application/use-cases/send-question/send-question";
 import { StopTurnUseCase } from "../application/use-cases/stop-turn/stop-turn";
+import { UndoChangeUseCase } from "../application/use-cases/undo-change/undo-change";
+import { UndoTurnUseCase } from "../application/use-cases/undo-turn/undo-turn";
 import { UpdatePreferencesUseCase } from "../application/use-cases/update-preferences/update-preferences";
 import { WatchTurnUseCase } from "../application/use-cases/watch-turn/watch-turn";
 import { AssistantAccessGuard } from "./assistant-access.guard";
@@ -39,6 +44,11 @@ export class AssistantController {
     private readonly sendQuestionUseCase: SendQuestionUseCase,
     private readonly watchTurnUseCase: WatchTurnUseCase,
     private readonly stopTurnUseCase: StopTurnUseCase,
+    private readonly getChangeUseCase: GetChangeUseCase,
+    private readonly applyChangeUseCase: ApplyChangeUseCase,
+    private readonly rejectChangeUseCase: RejectChangeUseCase,
+    private readonly undoChangeUseCase: UndoChangeUseCase,
+    private readonly undoTurnUseCase: UndoTurnUseCase,
     private readonly getStatusUseCase: GetStatusUseCase,
     private readonly recordFeedbackUseCase: RecordFeedbackUseCase,
     private readonly getPreferencesUseCase: GetPreferencesUseCase,
@@ -123,6 +133,63 @@ export class AssistantController {
     return implement(assistantContract.stopTurn).handler(async ({ input }) => {
       const result = await this.stopTurnUseCase.execute(input.id, input.turnId, session.user.id);
       return result.isSuccess() ? result.value : throwOrpcFailure(result, this.logger, "stopTurn");
+    });
+  }
+
+  @Implement(assistantContract.getChange)
+  getChange(@Session() session: UserSession) {
+    return implement(assistantContract.getChange).handler(async ({ input }) => {
+      const { id: threadId, changeId } = input;
+      const asked = { threadId, changeId, userId: session.user.id };
+      const result = await this.getChangeUseCase.execute(asked);
+      return result.isSuccess() ? result.value : throwOrpcFailure(result, this.logger, "getChange");
+    });
+  }
+
+  @Implement(assistantContract.applyChange)
+  applyChange(@Session() { user }: UserSession) {
+    return implement(assistantContract.applyChange).handler(async ({ input }) => {
+      const { id: threadId, changeId, inputDigest } = input;
+      const researcher = { id: user.id, email: user.email };
+      const asked = { threadId, changeId };
+      const result = await this.applyChangeUseCase.execute(researcher, asked, inputDigest);
+      return result.isSuccess()
+        ? result.value
+        : throwOrpcFailure(result, this.logger, "applyChange");
+    });
+  }
+
+  @Implement(assistantContract.rejectChange)
+  rejectChange(@Session() session: UserSession) {
+    return implement(assistantContract.rejectChange).handler(async ({ input }) => {
+      const { id: threadId, changeId } = input;
+      const asked = { threadId, changeId, userId: session.user.id };
+      const result = await this.rejectChangeUseCase.execute(asked);
+      return result.isSuccess()
+        ? result.value
+        : throwOrpcFailure(result, this.logger, "rejectChange");
+    });
+  }
+
+  @Implement(assistantContract.undoChange)
+  undoChange(@Session() session: UserSession) {
+    return implement(assistantContract.undoChange).handler(async ({ input }) => {
+      const { id: threadId, changeId } = input;
+      const asked = { threadId, changeId, userId: session.user.id };
+      const result = await this.undoChangeUseCase.execute(asked);
+      return result.isSuccess()
+        ? result.value
+        : throwOrpcFailure(result, this.logger, "undoChange");
+    });
+  }
+
+  @Implement(assistantContract.undoTurn)
+  undoTurn(@Session() session: UserSession) {
+    return implement(assistantContract.undoTurn).handler(async ({ input }) => {
+      const { id: threadId, turnId } = input;
+      const asked = { threadId, turnId, userId: session.user.id };
+      const result = await this.undoTurnUseCase.execute(asked);
+      return result.isSuccess() ? result.value : throwOrpcFailure(result, this.logger, "undoTurn");
     });
   }
 

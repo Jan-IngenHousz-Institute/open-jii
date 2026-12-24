@@ -93,6 +93,7 @@ export class UpdateExperimentDashboardUseCase {
 
         return updateResult.chain((updatedDashboards: ExperimentDashboardDto[]) => {
           if (updatedDashboards.length === 0) {
+            if (data.expectedRevision !== undefined) return failure(AppError.staleSource());
             this.logger.error({
               msg: "Failed to update dashboard",
               errorCode: ErrorCodes.EXPERIMENT_DASHBOARDS_UPDATE_FAILED,

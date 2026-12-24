@@ -290,7 +290,7 @@ describe("UpdateExperimentLocationsUseCase", () => {
     expect(exp2Result.value[0].name).toBe("Experiment 2 Location");
   });
 
-  it("should handle repository errors when replacing locations fails", async () => {
+  it("does not call it a refusal when the database fails", async () => {
     // Arrange
     const { experiment } = await testApp.createExperiment({
       name: "Test Experiment",
@@ -319,7 +319,6 @@ describe("UpdateExperimentLocationsUseCase", () => {
     // Assert
     expect(result.isFailure()).toBe(true);
     assertFailure(result);
-    expect(result.error.message).toContain("Failed to update locations");
-    expect(result.error.message).toContain("Database transaction failed");
+    expect(result.error.statusCode).toBe(500);
   });
 });
