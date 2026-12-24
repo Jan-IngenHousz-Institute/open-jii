@@ -554,7 +554,8 @@
             "writingRelease": "Writing the release",
             "writing": "Writing {{image}}",
             "verifying": "Reading the written images back",
-            "restarting": "Waiting for the unit to restart and report its firmware"
+            "restarting": "Waiting for the unit to restart and report its firmware",
+            "joining": "The write is recorded. Waiting up to a minute for the unit to join its Wi-Fi network"
           },
           "chooseAgain": "The unit's port did not come back on its own. Choose it again so the unit can report its firmware.",
           "done": "The unit runs {{version}}. The flash is recorded under Flashes.",
@@ -574,10 +575,10 @@
             "passwordHint": "Leave it empty for an open network.",
             "ssidInvalid": "A network name is 1 to 32 bytes, without control characters.",
             "passwordInvalid": "A password is empty, 8 to 63 printable characters, or 64 hex digits.",
-            "timezone": "Time zone",
             "site": "Site",
             "sitePlaceholder": "Choose a site",
             "siteOption": "{{site}} ({{timezone}})",
+            "timezone": "Time zone",
             "timezoneFrom": {
               "noExperiment": "Taken from this browser until you choose an experiment. The unit keeps its clock in this zone.",
               "reading": "Reading where the experiment's sites are.",
@@ -591,8 +592,8 @@
               "operatorOverSite": "Typed here. {{site}}, a site of this experiment, is in {{timezone}}."
             },
             "timezoneInvalid": "Type the unit's time zone, such as Europe/Amsterdam.",
-            "timezoneConfirm": "The unit measures in this time zone",
             "timezoneUnknown": "The unit's firmware does not know this time zone. Type a standard one, such as Europe/Amsterdam.",
+            "timezoneConfirm": "The unit measures in this time zone",
             "timezoneUnconfirmed": "Confirm the unit's time zone.",
             "flashWithSettings": "Flash {{version}} with these settings",
             "writeSettingsOnly": "Write the settings only",
@@ -625,8 +626,13 @@
               "clockRefused": "The unit refused to set its clock, so the clock is not set. It keeps its build time until it reaches network time.",
               "clockUnknown": "The unit did not say whether it set its clock.",
               "clockUnreachable": "The unit could not be reached to set its clock, so whether it is set is unknown.",
-              "connection": "Connection",
-              "connectionNotChecked": "Not checked. The bench does not read the unit's connection, so check that the device connects once it is deployed."
+              "wifi": "Wi-Fi",
+              "wifiJoined": "Joined {{networks}}.",
+              "wifiNotJoined": "Not joined. The unit did not join {{networks}} within {{seconds}} seconds.",
+              "wifiNotJoinedNext": "The settings are on the unit, and it keeps trying to join. If {{networks}} is in range of this bench, check that the password is right and that the network is on 2.4 GHz, the only band the unit uses. If it is not in range here, check the unit once it is at its site.",
+              "wifiNotChecked": "Not checked. The unit did not say whether it joined its network.",
+              "broker": "Broker",
+              "brokerNotChecked": "Not checked. The unit does not say whether it reached the broker, so check that the device connects once it is deployed."
             },
             "releaseUnreadable": "The release could not be read, so nothing was written, and the unit does not hold the credentials issued for it.",
             "recordRefused": "The write could not be recorded, so nothing was written, and the unit does not hold the credentials issued for it."

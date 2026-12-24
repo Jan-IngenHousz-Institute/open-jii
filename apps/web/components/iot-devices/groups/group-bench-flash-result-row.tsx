@@ -36,6 +36,7 @@ const STAGE_KEY = {
   writing: "writingRelease",
   verifying: "verifying",
   restarting: "restarting",
+  joining: "joining",
 } as const satisfies Record<BenchFlashStage, string>;
 
 type FailedRow = Extract<GroupFlashRow, { kind: "failed" }>;

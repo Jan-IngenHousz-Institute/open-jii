@@ -22,6 +22,7 @@ import type { SerialPort } from "@repo/iot/transport/web";
 
 import { AmbyteUnitCheck } from "./ambyte-unit-check";
 import type { AmbyteUnitReport } from "./ambyte-unit-check";
+import { AmbyteWifiCheck } from "./ambyte-wifi-check";
 import { BenchFlash } from "./bench-flash";
 import type {
   BenchFlashFailure,
@@ -33,6 +34,7 @@ import type {
   KeptRelease,
 } from "./bench-flash";
 import { SerialAmbyteClock } from "./serial-ambyte-clock";
+import { SerialAmbyteWifi } from "./serial-ambyte-wifi";
 import { SerialUnitRestart } from "./serial-unit-restart";
 import type { PortReturnRoute, ResetPort } from "./serial-unit-restart";
 import { WebSerialAccess } from "./web-serial-access";
@@ -272,6 +274,14 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
               settings.held.thingName,
               new SerialAmbyteClock(() => restart.answeredOn),
             );
+      const network =
+        settings === undefined
+          ? undefined
+          : new AmbyteWifiCheck(
+              settings.held.networkNames,
+              new SerialAmbyteWifi(() => restart.answeredOn),
+              serialAccess,
+            );
 
       const benchFlash = new BenchFlash({
         spec,
@@ -282,6 +292,7 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
         records: session.records,
         restart,
         check,
+        network,
         onStage: setStage,
         onProgress: setProgress,
       });

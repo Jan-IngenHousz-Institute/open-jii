@@ -13,6 +13,7 @@ import type {
 import { FlashPlan, FlashRefusedError, Md5 } from "@repo/iot";
 
 import type { AmbyteUnitReport } from "./ambyte-unit-check";
+import type { AmbyteWifiOutcome } from "./ambyte-wifi-check";
 
 /** Where a flash stopped, as the device action record keeps it. */
 export const BENCH_FLASH_STEPS = [
@@ -30,7 +31,14 @@ export const BENCH_FLASH_STEPS = [
 
 export type BenchFlashStep = (typeof BENCH_FLASH_STEPS)[number];
 
-export type BenchFlashStage = "downloading" | "connecting" | "writing" | "verifying" | "restarting";
+export type BenchFlashStage =
+  | "downloading"
+  | "connecting"
+  | "writing"
+  | "verifying"
+  | "restarting"
+  /** Every row is finished; the unit has yet to join its network. */
+  | "joining";
 
 export type BenchFlashFailure = {
   [Code in ReasonCode]: {
@@ -90,6 +98,11 @@ export interface UnitCheck {
   run(report: RestartReport): Promise<UnitCheckResult>;
 }
 
+/** Whether a unit whose write is recorded joined its network. It never throws. */
+export interface UnitNetworkCheck {
+  run(): Promise<AmbyteWifiOutcome>;
+}
+
 export interface BenchFlashParts {
   spec: FlashFamilySpec;
   deviceSerial: string;
@@ -101,6 +114,8 @@ export interface BenchFlashParts {
   records: readonly BenchFlashRecord[];
   restart: UnitRestart;
   check?: UnitCheck;
+  /** Asked only of a unit whose check passed. */
+  network?: UnitNetworkCheck;
   onStage: (stage: BenchFlashStage) => void;
   onProgress: (progress: FlashProgress) => void;
   now?: () => number;
@@ -155,7 +170,20 @@ export class BenchFlash {
     for (const record of this.parts.records) {
       await record.finish(result);
     }
-    return result;
+    return this.withNetwork(result);
+  }
+
+  // The release and settings are on the unit whatever its network does, and a page closed during
+  // the wait must not leave a row started.
+  private async withNetwork(result: BenchFlashResult): Promise<BenchFlashResult> {
+    const { network, onStage } = this.parts;
+    const unit = result.outcome === "succeeded" ? result.unit : undefined;
+    if (network === undefined || unit === undefined) {
+      return result;
+    }
+
+    onStage("joining");
+    return { outcome: "succeeded", unit: { ...unit, wifi: await network.run() } };
   }
 
   // A start the platform refuses ends the rows already started, and nothing is written.

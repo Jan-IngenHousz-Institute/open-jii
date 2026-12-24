@@ -1,6 +1,7 @@
 import type { AmbyteClockReading, AmbyteScheduleState } from "@repo/iot";
 import { AmbyteRefusal, AmbyteTransportError, AmbyteUnknownOutcome } from "@repo/iot";
 
+import type { AmbyteWifiOutcome } from "./ambyte-wifi-check";
 import type { RestartReport, UnitCheck, UnitCheckResult } from "./bench-flash";
 
 /**
@@ -13,19 +14,13 @@ export type AmbyteClockOutcome =
   | { outcome: "unknown" }
   | { outcome: "unreachable" };
 
-/**
- * The firmware says whether it joined Wi-Fi only through `status`, outside console contract v1
- * (usb-maintenance.md, "Reboot and verify"), and never whether it reached the broker, so the
- * connection is not checked.
- */
-export type AmbyteConnectionCheck = "notChecked";
-
 /** What the restarted Ambyte reported once it named this device's thing name. */
 export interface AmbyteUnitReport {
   firmware: string | null;
   schedule: AmbyteScheduleState;
   clock: AmbyteClockOutcome;
-  connection: AmbyteConnectionCheck;
+  /** Not checked until the network check asks, which it does once the write is recorded. */
+  wifi: AmbyteWifiOutcome;
 }
 
 export interface AmbyteClock {
@@ -71,7 +66,7 @@ export class AmbyteUnitCheck implements UnitCheck {
         firmware: identity.firmware,
         schedule: identity.schedule,
         clock: await this.setClock(),
-        connection: "notChecked",
+        wifi: { outcome: "notChecked" },
       },
     };
   }

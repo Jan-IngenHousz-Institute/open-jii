@@ -58,7 +58,7 @@ describe("AmbyteUnitCheck", () => {
         firmware: "2.3.0",
         schedule: identity().schedule,
         clock: { outcome: "set", utc: "2025-12-22 10:40:00" },
-        connection: "notChecked",
+        wifi: { outcome: "notChecked" },
       },
     });
   });

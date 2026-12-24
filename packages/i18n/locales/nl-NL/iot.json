@@ -554,7 +554,8 @@
             "writingRelease": "De release schrijven",
             "writing": "{{image}} schrijven",
             "verifying": "De geschreven images teruglezen",
-            "restarting": "Wachten tot het exemplaar herstart en zijn firmware meldt"
+            "restarting": "Wachten tot het exemplaar herstart en zijn firmware meldt",
+            "joining": "De schrijfactie is vastgelegd. Maximaal een minuut wachten tot het exemplaar verbinding maakt met zijn wifi-netwerk"
           },
           "chooseAgain": "De poort van het exemplaar kwam niet vanzelf terug. Kies hem opnieuw zodat het exemplaar zijn firmware kan melden.",
           "done": "Het exemplaar draait {{version}}. De flash staat onder Flashes.",
@@ -574,10 +575,10 @@
             "passwordHint": "Laat het leeg voor een open netwerk.",
             "ssidInvalid": "Een netwerknaam is 1 tot 32 bytes, zonder stuurtekens.",
             "passwordInvalid": "Een wachtwoord is leeg, 8 tot 63 afdrukbare tekens, of 64 hexadecimale cijfers.",
-            "timezone": "Tijdzone",
             "site": "Locatie",
             "sitePlaceholder": "Kies een locatie",
             "siteOption": "{{site}} ({{timezone}})",
+            "timezone": "Tijdzone",
             "timezoneFrom": {
               "noExperiment": "Overgenomen van deze browser totdat je een experiment kiest. Het exemplaar houdt zijn klok bij in deze zone.",
               "reading": "De locaties van het experiment worden opgezocht.",
@@ -591,8 +592,8 @@
               "operatorOverSite": "Hier getypt. {{site}}, een locatie van dit experiment, ligt in {{timezone}}."
             },
             "timezoneInvalid": "Typ de tijdzone van het exemplaar, zoals Europe/Amsterdam.",
-            "timezoneConfirm": "Het exemplaar meet in deze tijdzone",
             "timezoneUnknown": "De firmware van het exemplaar kent deze tijdzone niet. Typ een standaardzone, zoals Europe/Amsterdam.",
+            "timezoneConfirm": "Het exemplaar meet in deze tijdzone",
             "timezoneUnconfirmed": "Bevestig de tijdzone van het exemplaar.",
             "flashWithSettings": "{{version}} flashen met deze instellingen",
             "writeSettingsOnly": "Alleen de instellingen schrijven",
@@ -625,8 +626,13 @@
               "clockRefused": "Het exemplaar weigerde zijn klok te zetten, dus de klok staat niet gelijk. Hij houdt zijn bouwtijd aan totdat hij netwerktijd ontvangt.",
               "clockUnknown": "Het exemplaar meldde niet of het zijn klok heeft gezet.",
               "clockUnreachable": "Het exemplaar was niet bereikbaar om zijn klok te zetten, dus het is onbekend of die gelijk staat.",
-              "connection": "Verbinding",
-              "connectionNotChecked": "Niet gecontroleerd. De werkbank leest de verbinding van het exemplaar niet uit, dus controleer of het apparaat verbinding maakt zodra het is uitgezet."
+              "wifi": "Wifi",
+              "wifiJoined": "Verbonden met {{networks}}.",
+              "wifiNotJoined": "Niet verbonden. Het exemplaar maakte binnen {{seconds}} seconden geen verbinding met {{networks}}.",
+              "wifiNotJoinedNext": "De instellingen staan op het exemplaar en het blijft proberen verbinding te maken. Is {{networks}} binnen bereik van deze werkbank, controleer dan of het wachtwoord klopt en of het netwerk op 2,4 GHz zit, de enige band die het exemplaar gebruikt. Is het netwerk hier niet binnen bereik, controleer het exemplaar dan zodra het op zijn locatie staat.",
+              "wifiNotChecked": "Niet gecontroleerd. Het exemplaar meldde niet of het verbinding heeft met zijn netwerk.",
+              "broker": "Broker",
+              "brokerNotChecked": "Niet gecontroleerd. Het exemplaar meldt niet of het de broker heeft bereikt, dus controleer of het apparaat verbinding maakt zodra het is uitgezet."
             },
             "releaseUnreadable": "De release kon niet worden gelezen, dus er is niets geschreven, en het exemplaar heeft de inloggegevens die ervoor zijn uitgegeven niet.",
             "recordRefused": "De schrijfactie kon niet worden vastgelegd, dus er is niets geschreven, en het exemplaar heeft de inloggegevens die ervoor zijn uitgegeven niet."

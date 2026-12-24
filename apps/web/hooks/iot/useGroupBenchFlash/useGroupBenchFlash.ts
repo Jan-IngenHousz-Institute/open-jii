@@ -50,8 +50,12 @@ export function useGroupBenchFlash() {
     (deviceId: string, row: GroupFlashRow) => {
       setRow(deviceId, row);
 
-      const hasEnded = row.kind === "succeeded" || row.kind === "failed";
-      if (hasEnded) {
+      // Recorded before the unit is asked about its network, and again once the row ends.
+      const isRecorded =
+        row.kind === "succeeded" ||
+        row.kind === "failed" ||
+        (row.kind === "running" && row.stage === "joining");
+      if (isRecorded) {
         void queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDeviceGroupMembers.key() });
       }
     },

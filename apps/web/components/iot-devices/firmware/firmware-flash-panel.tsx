@@ -109,6 +109,8 @@ export function FirmwareFlashPanel({
   const showsPortStep = state.kind !== "ready" && state.kind !== "running" && !isReadingHandedPort;
   // A device with a certificate loses it the moment a settings image is issued.
   const rotatesCertificate = device.status === "active";
+  // The unit has the image by then, and the page only waits for its Wi-Fi.
+  const isAwaitingNetwork = state.kind === "running" && state.stage === "joining";
   const isConnected = device.connectivity?.connected === true;
   const issueError =
     settingsImage.issueError === null
@@ -321,7 +323,7 @@ export function FirmwareFlashPanel({
   }
 
   function renderHeldImage() {
-    if (settingsImage.held === null || heldFor === null) {
+    if (settingsImage.held === null || heldFor === null || isAwaitingNetwork) {
       return null;
     }
 

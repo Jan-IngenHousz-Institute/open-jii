@@ -47,6 +47,9 @@ export class BenchSettingsIssuer implements MemberSettingsIssuer {
           thingName: answer.thingName,
           issuedWriteId: answer.credentialsWriteId,
           networkCount: answer.networkCount,
+          networkNames: this.settings.networks
+            .slice(0, answer.networkCount)
+            .map(({ ssid }) => ssid),
           image: {
             name: SETTINGS_IMAGE_NAME,
             offset: answer.offset,

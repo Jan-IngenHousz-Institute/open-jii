@@ -21,7 +21,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { contract } from "@repo/api/contract";
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 import { GenericDeviceDriver } from "@repo/iot";
-import type { FlashPlan, FlashProgress } from "@repo/iot";
+import type { AmbyteWifiReading, FlashPlan, FlashProgress } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { toast } from "@repo/ui/hooks/use-toast";
 
@@ -107,6 +107,15 @@ vi.mock("@/hooks/iot/useBenchFlash/serial-ambyte-clock", () => ({
   SerialAmbyteClock: class {
     set(epochSeconds: number) {
       return Promise.resolve({ epochSeconds, utc: "2026-12-22 20:00:00" });
+    }
+  },
+}));
+
+/** The same console, asked whether the unit joined its Wi-Fi. */
+vi.mock("@/hooks/iot/useBenchFlash/serial-ambyte-wifi", () => ({
+  SerialAmbyteWifi: class {
+    during<T>(work: (ask: () => Promise<AmbyteWifiReading>) => Promise<T>) {
+      return work(() => Promise.resolve({ connected: true, provisioned: true }));
     }
   },
 }));
@@ -235,6 +244,7 @@ function mountBench(ambytes: ReturnType<typeof benchAmbyte>[]) {
     body: { items: [], page: 1, pageSize: 10, totalPages: 1, totalCount: 0 },
   });
   server.mount(contract.experiments.listExperiments, { body: [EXPERIMENT] });
+  server.mount(contract.experiments.getExperimentLocations, { body: [] });
   const row = createFlashAction({ outcome: "started" });
   server.mount(contract.iot.startDeviceFlash, { body: row });
   server.mount(contract.iot.finishDeviceFlash, { body: row });
@@ -244,7 +254,6 @@ function mountBench(ambytes: ReturnType<typeof benchAmbyte>[]) {
       return {
         thingName,
         endpoint: "example-ats.iot.eu-central-1.amazonaws.com",
-  server.mount(contract.experiments.getExperimentLocations, { body: [] });
         networkCount: 1,
         offset: 0x9000,
         image: base64(settingsImage(thingName)),
@@ -288,6 +297,7 @@ function everythingReported(consoleCalls: unknown[][], cached: unknown[]) {
     ...posthogCalls,
     cached,
     [Object.values(localStorage), Object.values(sessionStorage)],
+    [document.body.textContent],
   ]
     .map(text)
     .join("\n");
@@ -352,6 +362,7 @@ describe("GroupBenchCredentials over real flashes", () => {
       screen.getByLabelText("iot.devices.firmware.flash.ambyte.password"),
       WIFI_PASSWORD,
     );
+    await screen.findByText("iot.devices.firmware.flash.ambyte.timezoneFrom.noSite");
     await user.click(
       screen.getByRole("checkbox", { name: "iot.devices.firmware.flash.ambyte.timezoneConfirm" }),
     );
@@ -362,7 +373,6 @@ describe("GroupBenchCredentials over real flashes", () => {
     });
     await user.click(screen.getByRole("button", { name: "iot.groups.bench.credentials.start:2" }));
     await user.click(
-    await screen.findByText("iot.devices.firmware.flash.ambyte.timezoneFrom.noSite");
       within(await screen.findByRole("alertdialog")).getByRole("button", {
         name: "iot.devices.firmware.flash.ambyte.rotateAction",
       }),
@@ -374,6 +384,9 @@ describe("GroupBenchCredentials over real flashes", () => {
       },
       { timeout: 5000 },
     );
+    expect(
+      await screen.findByText("iot.devices.firmware.flash.ambyte.report.wifiJoined:JII-Field"),
+    ).toBeInTheDocument();
     expect(issue.calls).toHaveLength(2);
     expect(finishWrite.calls.map((call) => call.body)).toEqual([
       {

@@ -6,7 +6,7 @@ import { act, renderHook, waitFor } from "@/test/test-utils";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import type { BootloaderUnit, FlashPlan } from "@repo/iot";
+import type { AmbyteWifiReading, BootloaderUnit, FlashPlan } from "@repo/iot";
 import { Md5 } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
@@ -19,6 +19,7 @@ const HELD = {
   thingName: "ambyte_bench_1",
   issuedWriteId: "55555555-5555-4555-8555-555555555555",
   networkCount: 1,
+  networkNames: ["JII-Field"],
   image: { name: "settings", offset: 0x9000, data: new Uint8Array([0x4e, 0x56, 0x53]) },
 };
 
@@ -98,6 +99,15 @@ vi.mock("./serial-ambyte-clock", () => ({
   SerialAmbyteClock: class {
     set(epochSeconds: number) {
       return Promise.resolve({ epochSeconds, utc: "2026-12-22 20:00:00" });
+    }
+  },
+}));
+
+/** The same console, asked whether the unit joined its Wi-Fi. */
+vi.mock("./serial-ambyte-wifi", () => ({
+  SerialAmbyteWifi: class {
+    during<T>(work: (ask: () => Promise<AmbyteWifiReading>) => Promise<T>) {
+      return work(() => Promise.resolve({ connected: true, provisioned: true }));
     }
   },
 }));
@@ -427,7 +437,7 @@ describe("useBenchFlash", () => {
         firmware: "2.2.0",
         schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
         clock: { outcome: "set", utc: "2026-12-22 20:00:00" },
-        connection: "notChecked",
+        wifi: { outcome: "joined", networks: ["JII-Field"] },
       },
     });
     expect(Array.from(unit.memory.get(0x9000) ?? [])).toEqual([0x4e, 0x56, 0x53]);

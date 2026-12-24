@@ -21,7 +21,13 @@ import DevicesLayout from "~/app/[locale]/platform/devices/layout";
 import { contract } from "@repo/api/contract";
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
-import type { AmbyteIdentity, BootloaderUnit, FlashPlan, FlashProgress } from "@repo/iot";
+import type {
+  AmbyteIdentity,
+  AmbyteWifiReading,
+  BootloaderUnit,
+  FlashPlan,
+  FlashProgress,
+} from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { SidebarProvider } from "@repo/ui/components/sidebar";
 import { toast } from "@repo/ui/hooks/use-toast";
@@ -140,6 +146,15 @@ vi.mock("@/hooks/iot/useBenchFlash/serial-ambyte-clock", () => ({
     set(epochSeconds: number) {
       bench.clockSetTo.push(epochSeconds);
       return Promise.resolve({ epochSeconds, utc: "2026-12-22 20:00:00" });
+    }
+  },
+}));
+
+/** The same console, asked whether the unit joined its Wi-Fi. */
+vi.mock("@/hooks/iot/useBenchFlash/serial-ambyte-wifi", () => ({
+  SerialAmbyteWifi: class {
+    during<T>(work: (ask: () => Promise<AmbyteWifiReading>) => Promise<T>) {
+      return work(() => Promise.resolve({ connected: true, provisioned: true }));
     }
   },
 }));
@@ -735,6 +750,7 @@ function serveAmbyte(device: IotDevice) {
     body: () => octetStream(bundle),
   });
   server.mount(contract.experiments.listExperiments, { body: [EXPERIMENT] });
+  server.mount(contract.experiments.getExperimentLocations, { body: [] });
   const issue = server.mount(contract.iot.issueIotSettingsImage, {
     body: {
       thingName: AMBYTE_THING,
@@ -750,7 +766,6 @@ function serveAmbyte(device: IotDevice) {
   });
   const finishWrite = server.mount(contract.iot.finishDeviceCredentialsWrite, { body: {} });
 
-  server.mount(contract.experiments.getExperimentLocations, { body: [] });
   return { ...served, releases, issue, startWrite, finishWrite };
 }
 
@@ -772,6 +787,7 @@ async function fillAmbyteSettings() {
     screen.getByLabelText("iot.devices.firmware.flash.ambyte.password"),
     WIFI_PASSWORD,
   );
+  await screen.findByText("iot.devices.firmware.flash.ambyte.timezoneFrom.noSite");
   await user.click(
     screen.getByRole("checkbox", { name: "iot.devices.firmware.flash.ambyte.timezoneConfirm" }),
   );
@@ -787,7 +803,6 @@ function everythingReported(consoleCalls: unknown[][]) {
   const posthogCalls = [
     ...vi.mocked(posthog.captureException).mock.calls,
     ...vi.mocked(posthog.capture).mock.calls,
-  await screen.findByText("iot.devices.firmware.flash.ambyte.timezoneFrom.noSite");
     ...vi.mocked(posthog.captureLog).mock.calls,
   ];
   const seen = new WeakSet();
@@ -813,6 +828,7 @@ function everythingReported(consoleCalls: unknown[][]) {
     ...vi.mocked(toast).mock.calls,
     ...posthogCalls,
     [Object.values(localStorage), Object.values(sessionStorage)],
+    [document.body.textContent],
   ]
     .map(text)
     .join("\n");
