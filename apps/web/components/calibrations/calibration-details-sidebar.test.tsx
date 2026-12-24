@@ -115,10 +115,12 @@ describe("CalibrationDetailsSidebar", () => {
     expect(updateSpy.body).toMatchObject({ minFirmwareVersion: null });
   });
 
-  // The server refuses every edit once a run points at the definition, so a field that
-  // looked editable would only end in an error.
-  it("reads the family and the firmware floor as text once runs have closed it", () => {
-    renderSidebar(createCalibrationDefinitionDetail({ runCount: 3, minFirmwareVersion: "1.03" }));
+  // The server refuses every edit once the definition is released, so a field that looked
+  // editable would only end in an error.
+  it("reads the family and the firmware floor as text once it is released", () => {
+    renderSidebar(
+      createCalibrationDefinitionDetail({ isDraft: false, minFirmwareVersion: "1.03" }),
+    );
 
     expect(screen.queryByRole("combobox", { name: "iot.calibration.sidebar.family" })).toBeNull();
     expect(screen.queryByDisplayValue("1.03")).toBeNull();

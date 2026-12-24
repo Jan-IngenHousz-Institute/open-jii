@@ -48,7 +48,8 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
 
   function renderBody() {
     const writtenAt = applied.writtenToDeviceAt;
-    if (writtenAt === null) {
+    const isNeverSent = writtenAt === null && results.length === 0;
+    if (isNeverSent) {
       return (
         <p className="text-muted-foreground flex items-center gap-2 text-sm">
           <CircleDashed className="size-4 shrink-0" aria-hidden />
@@ -60,9 +61,11 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
     return (
       <div className="space-y-4">
         <p className="text-muted-foreground text-sm">
-          {t("iot.calibration.run.writtenAt", {
-            date: new Date(writtenAt).toLocaleString(locale),
-          })}
+          {writtenAt === null
+            ? t("iot.calibration.write.partial")
+            : t("iot.calibration.run.writtenAt", {
+                date: new Date(writtenAt).toLocaleString(locale),
+              })}
         </p>
         {results.length > 0 && <ul className="space-y-1">{results.map(renderResult)}</ul>}
         {verification.length > 0 && (

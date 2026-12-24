@@ -797,7 +797,8 @@
       "runs": {
         "title": "Bench sessions",
         "empty": "No calibration has been run on this device yet.",
-        "definition": "v{{version}}"
+        "definition": "v{{version}}",
+        "testRun": "Test run"
       },
       "run": {
         "back": "All sessions",
@@ -914,6 +915,7 @@
         "reject": "Reject",
         "approveFailed": "Could not approve this run.",
         "rejectFailed": "Could not reject this run.",
+        "testRun": "A test run cannot be approved. Release the calibration first.",
         "previousUnknown": "nothing in force before",
         "previousLabel": "was",
         "unchanged": "unchanged",
@@ -1006,17 +1008,24 @@
         "notWritable": "The platform has no console command for {{coefficients}}. A run producing these is recorded, but they never reach the device.",
         "describePlaceholder": "Say what this bench measures and against what.",
         "readOnly": "You can read this calibration but not change it. Duplicate it to make a copy of your own that you can change.",
-        "frozen_one": "One run has recorded this calibration, so it can no longer be edited or deleted. Duplicate it to take the procedure into a new one.",
-        "frozen_other": "{{count}} runs have recorded this calibration, so it can no longer be edited or deleted. Duplicate it to take the procedure into a new one.",
+        "released": "This calibration was released on {{date}}. Runs rely on it, so it can no longer be edited. Duplicate it to take the procedure into a new one.",
         "verifyOptional": "optional",
         "duplicate": "Duplicate",
         "delete": "Delete",
         "deleteTitle": "Delete this calibration?",
         "deleteHint": "\"{{name}}\" will be deleted. No run has recorded it, so nothing else is affected.",
         "deleteSuccess": "Calibration deleted",
+        "release": "Release",
+        "releaseTitle": "Release this calibration?",
+        "releaseHint_zero": "It has no test runs. Runs from now on rely on it, so this version can no longer be edited. This cannot be undone.",
+        "releaseHint_one": "It has 1 test run. Runs from now on rely on it, so this version can no longer be edited. This cannot be undone.",
+        "releaseHint_other": "It has {{count}} test runs. Runs from now on rely on it, so this version can no longer be edited. This cannot be undone.",
+        "releaseSuccess": "Calibration released",
         "notSaving_one": "Not saving: 1 problem. The values marked in red say why.",
         "notSaving_other": "Not saving: {{count}} problems. The values marked in red say why.",
-        "problemStep": "step {{position}}"
+        "problemStep": "step {{position}}",
+        "releaseHintUncounted": "It has test runs. Runs from now on rely on it, so this version can no longer be edited. This cannot be undone.",
+        "releaseError": "Could not release the calibration"
       },
       "rig": {
         "hint": "Each instrument takes a serial port of its own at the bench. Renaming a role renames it in every step that uses it.",

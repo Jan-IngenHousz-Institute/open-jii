@@ -30,6 +30,21 @@ describe("CalibrationRunsList", () => {
     expect(onSelectRun).toHaveBeenCalledWith(RUN_ID);
   });
 
+  it("marks a session that tried a draft, which has no version", () => {
+    render(
+      <CalibrationRunsList
+        runs={[createCalibrationRun({ definitionVersion: null, definitionVersionId: null })]}
+        definitionNames={NO_NAMES}
+        isLoading={false}
+        isError={false}
+        onSelectRun={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("iot.calibration.runs.testRun")).toBeInTheDocument();
+    expect(screen.queryByText(/iot\.calibration\.runs\.definition/)).toBeNull();
+  });
+
   // A session is the record of one procedure; the row says which, and admits one whose
   // procedure is no longer listed.
   it("names each session's procedure, or says it is unknown", () => {

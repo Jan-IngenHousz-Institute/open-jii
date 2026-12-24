@@ -39,6 +39,39 @@ describe("RegisterIotDeviceDialog", () => {
     );
   });
 
+  it("says why the platform refused, and stays open", async () => {
+    const onOpenChange = vi.fn();
+    server.mount(contract.iot.registerIotDevice, {
+      status: 400,
+      body: {
+        defined: false,
+        code: "BAD_REQUEST",
+        status: 400,
+        message: "A MultispeQ is registered under its full address",
+      },
+    });
+    const user = userEvent.setup();
+
+    render(<RegisterIotDeviceDialog open onOpenChange={onOpenChange} />);
+    await user.type(
+      screen.getByPlaceholderText("iot.devices.dialog.serialPlaceholder"),
+      "1a2b3c4d",
+    );
+    await user.click(screen.getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: "MultispeQ" }));
+    await user.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "iot.devices.dialog.createError",
+          description: "A MultispeQ is registered under its full address",
+        }),
+      ),
+    );
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it("does not offer the mobile family, phones register themselves via the app", async () => {
     const user = userEvent.setup();
 

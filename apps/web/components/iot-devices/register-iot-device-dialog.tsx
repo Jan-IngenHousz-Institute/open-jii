@@ -2,6 +2,7 @@
 
 import { useRegisterIotDevice } from "@/hooks/iot/useRegisterIotDevice/useRegisterIotDevice";
 import { useLocale } from "@/hooks/useLocale";
+import { describeApiError } from "@/util/apiError";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus } from "lucide-react";
@@ -104,8 +105,12 @@ export function RegisterIotDeviceDialog({
         organizationId: values.organizationId,
       },
       {
-        onError: () => {
-          toast({ title: t("iot.devices.dialog.createError"), variant: "destructive" });
+        onError: (error) => {
+          toast({
+            title: t("iot.devices.dialog.createError"),
+            description: describeApiError(error, t, locale).text,
+            variant: "destructive",
+          });
         },
       },
     );

@@ -144,7 +144,8 @@ export function CalibrationWizard({
   // by the operator rather than by the port.
   const [chosenDeviceId, setChosenDeviceId] = useState<string | null>(null);
 
-  const definitions = useCalibrationDefinitions(family);
+  // A draft is never offered on a device; it runs as a test run from its own page.
+  const definitions = useCalibrationDefinitions(family, { releasedOnly: true });
   const definition = useCalibrationDefinition(definitionId);
   const capture = useCalibrationCapture(
     definition.data?.captureProcedure,
@@ -191,6 +192,8 @@ export function CalibrationWizard({
   const runningStep = capture.events.findLast((event) => event.kind === "step");
   const activeStep = capture.isRunning && runningStep?.kind === "step" ? runningStep.index : null;
   const isRunComputed = run?.status === "computed";
+  // A test run tried a draft; its fit is shown, but only a released calibration's run is approved.
+  const isTestRun = run?.definitionVersionId === null;
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isWritten = writeResults !== null;
   const canWrite =
@@ -305,8 +308,12 @@ export function CalibrationWizard({
       const calibration = await approveRun.mutateAsync({ runId: run.id });
       setApplied(calibration);
       setStep("write");
-    } catch {
-      toast({ title: t("iot.calibration.review.approveFailed"), variant: "destructive" });
+    } catch (error) {
+      toast({
+        title: t("iot.calibration.review.approveFailed"),
+        description: <ApiErrorDetail error={describeApiError(error, t, locale)} />,
+        variant: "destructive",
+      });
     }
   }
 
@@ -448,7 +455,7 @@ export function CalibrationWizard({
       case "recorded":
         return t("iot.calibration.sitting.recordedHint");
       case "review":
-        return isRunComputed ? t("iot.calibration.review.hint") : undefined;
+        return isRunComputed && !isTestRun ? t("iot.calibration.review.hint") : undefined;
       case "write":
         return canWrite ? t("iot.calibration.write.hint") : undefined;
       case "done":
@@ -730,13 +737,20 @@ export function CalibrationWizard({
             {t("iot.calibration.review.reject")}
           </Button>
         }
-        primary={
-          <Button type="button" onClick={() => void approve()} disabled={isDeciding}>
-            {approveRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
-            {t("iot.calibration.review.approve")}
-          </Button>
-        }
+        primary={renderApprove()}
       />
+    );
+  }
+
+  function renderApprove() {
+    if (isTestRun) {
+      return <p className="text-muted-foreground text-sm">{t("iot.calibration.review.testRun")}</p>;
+    }
+    return (
+      <Button type="button" onClick={() => void approve()} disabled={isDeciding}>
+        {approveRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
+        {t("iot.calibration.review.approve")}
+      </Button>
     );
   }
 

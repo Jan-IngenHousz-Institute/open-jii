@@ -44,7 +44,9 @@ export function CalibrationRunsList({
             <span className="block truncate text-sm font-medium">
               {definitionNames.get(run.definitionId) ?? t("iot.calibration.run.definitionUnknown")}
               <span className="text-muted-foreground ml-2 text-xs font-normal">
-                {t("iot.calibration.runs.definition", { version: run.definitionVersion })}
+                {run.definitionVersionId === null
+                  ? t("iot.calibration.runs.testRun")
+                  : t("iot.calibration.runs.definition", { version: run.definitionVersion })}
               </span>
             </span>
             {run.errorMessage !== null && (

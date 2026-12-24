@@ -59,11 +59,10 @@ heading to sort it.
 
 **New calibration** creates a procedure straight away, named "Untitled
 calibration" and set up for a MiniPAR, and opens it so you can edit it. It
-starts **Private**, in your personal workspace. Once a run has recorded a
-procedure, it can no longer be edited or deleted; use **Duplicate** to start a
-new one from it. **Duplicate** is also how you change a procedure someone else
-owns: the copy is yours, and it starts private too, even when the original is
-public. A procedure no run has recorded can be removed with **Delete**.
+starts **Private**, in your personal workspace. **Duplicate** starts a new one from
+any procedure, and is also how you change a procedure someone else owns: the copy
+is yours, and it starts private too, even when the original is public. A procedure
+no run has recorded can be removed with **Delete**.
 
 <Callout type="warn">
   A procedure made with **New calibration** or **Duplicate** starts **private**: only you can find
@@ -79,12 +78,32 @@ that owns the device. Approving and rejecting a run do not need it. Without it, 
 run's page offers no **Write to device**, and a session opened only to write
 says why and writes nothing.
 
+## Drafts, test runs and releasing
+
+A new or duplicated procedure is a draft. Run it at the bench from its own page with
+**Run at the bench**: each run of a draft is a test run, which shows its fit but can
+never be approved or written to a device, so nobody is asked to approve it. Its review
+offers only **Reject**, to close it, with a note that the procedure has to be released
+first. You can keep editing a draft between test runs, as often as you like.
+
+When the procedure works, select **Release** on its page. The confirmation says how
+many test runs the draft has; releasing does not need any. Once released, the
+procedure can no longer be edited, its page says when it was released, and runs from
+then on rely on it: they can be approved and written as usual. Releasing cannot be
+undone, so use **Duplicate** to change a released procedure. Only people who can edit
+a draft can release it.
+
+Releasing is not publishing. Publishing, in the details beside the procedure, changes
+who can see it; releasing freezes it for runs. **Calibrate** on a device offers only
+released procedures.
+
 ## Calibrate a device
 
 Start from the device's **Calibration** tab with **Calibrate**, or from a
 procedure's page with **Run at the bench**. The wizard has six steps.
 
-1. **Procedure.** Pick the procedure for this device.
+1. **Procedure.** Pick the procedure for this device. Only released procedures
+   are listed.
 2. **Connect.** Plug the unit in with its USB cable and switch it on, then
    select **Connect device**. In the list of ports the browser shows, select the
    unit's port, then click the browser's **Connect** button. After that,
@@ -109,7 +128,8 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    applies the computed coefficients to the device's record, replacing any
    earlier ones for the same block.
    **Reject** applies nothing and keeps the run on record. Only a run that
-   produced coefficients can be approved. Approving does not touch the hardware.
+   produced coefficients can be approved, and a test run of a draft offers only
+   **Reject**. Approving does not touch the hardware.
 5. **Write.** **Write to device** writes each approved block and confirms it by
    reading it back. A block that is not confirmed may have reached the device in
    part, so run the calibration again before trusting the device. **Finish
@@ -134,15 +154,15 @@ Each bench session keeps its status (Running, Computed, Compute failed, Error,
 Approved or Rejected), what the bench measured, the **Run settings** it was
 started with (a lamp's certified output, for example), the review and any write.
 Opening a session that is still waiting for a decision gives you **Approve** and
-**Reject**. A session that was approved but never written offers **Write to
-device**, so you can write it later from the bench.
+**Reject**, or only **Reject** for a test run. A session that was approved but never
+written offers **Write to device**, so you can write it later from the bench.
 
-When a session computes, the owners of the organization that owns the device and
-everyone given **Can edit** on it directly get a notification in the bell that
-it is waiting for approval, and the person who ran it gets one when it is
-approved or rejected. Each notification opens this tab. Both also reach you by
-email while **Devices and calibration** is on under Account → Notifications.
-Nobody is told about their own action.
+When a session of a released procedure computes, the owners of the organization
+that owns the device and everyone given **Can edit** on it directly get a
+notification in the bell that it is waiting for approval, and the person who
+ran it gets one when it is approved or rejected. Each notification opens this
+tab. Both also reach you by email while **Devices and calibration** is on under
+Account → Notifications. Nobody is told about their own action.
 
 {/* MEDIA: SHOT (needs a calibration rig and an account with calibration switched on) the device Calibration tab with the In force card, and the wizard's Review step. */}
 

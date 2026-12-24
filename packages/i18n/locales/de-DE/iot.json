@@ -797,7 +797,8 @@
       "runs": {
         "title": "Messbank-Sitzungen",
         "empty": "Auf diesem Gerät wurde noch keine Kalibrierung ausgeführt.",
-        "definition": "v{{version}}"
+        "definition": "v{{version}}",
+        "testRun": "Testlauf"
       },
       "run": {
         "back": "Alle Sitzungen",
@@ -914,6 +915,7 @@
         "reject": "Ablehnen",
         "approveFailed": "Dieser Lauf konnte nicht freigegeben werden.",
         "rejectFailed": "Dieser Lauf konnte nicht abgelehnt werden.",
+        "testRun": "Ein Testlauf kann nicht freigegeben werden. Schreiben Sie zuerst die Kalibrierung fest.",
         "previousUnknown": "vorher nichts in Kraft",
         "previousLabel": "vorher",
         "unchanged": "unverändert",
@@ -1006,17 +1008,24 @@
         "notWritable": "Für {{coefficients}} gibt es keinen Konsolenbefehl. Ein Lauf wird protokolliert, die Werte erreichen das Gerät aber nie.",
         "describePlaceholder": "Beschreiben, was dieser Prüfstand misst und wogegen.",
         "readOnly": "Sie können diese Kalibrierung lesen, aber nicht ändern. Duplizieren Sie sie, um eine eigene Kopie zu erstellen, die Sie ändern können.",
-        "frozen_one": "Ein Lauf hat diese Kalibrierung protokolliert, daher kann sie nicht mehr geändert oder gelöscht werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
-        "frozen_other": "{{count}} Läufe haben diese Kalibrierung protokolliert, daher kann sie nicht mehr geändert oder gelöscht werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
+        "released": "Diese Kalibrierung wurde am {{date}} festgeschrieben. Läufe stützen sich darauf, daher kann sie nicht mehr geändert werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
         "verifyOptional": "optional",
         "duplicate": "Duplizieren",
         "delete": "Löschen",
         "deleteTitle": "Diese Kalibrierung löschen?",
         "deleteHint": "„{{name}}“ wird gelöscht. Kein Lauf hat sie protokolliert, daher ist sonst nichts betroffen.",
         "deleteSuccess": "Kalibrierung gelöscht",
+        "release": "Festschreiben",
+        "releaseTitle": "Diese Kalibrierung festschreiben?",
+        "releaseHint_zero": "Sie hat keine Testläufe. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
+        "releaseHint_one": "Sie hat 1 Testlauf. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
+        "releaseHint_other": "Sie hat {{count}} Testläufe. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
+        "releaseSuccess": "Kalibrierung festgeschrieben",
         "notSaving_one": "Wird nicht gespeichert: 1 Problem. Die rot markierten Werte sagen, warum.",
         "notSaving_other": "Wird nicht gespeichert: {{count}} Probleme. Die rot markierten Werte sagen, warum.",
-        "problemStep": "Schritt {{position}}"
+        "problemStep": "Schritt {{position}}",
+        "releaseHintUncounted": "Sie hat Testläufe. Ab jetzt stützen sich Läufe darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
+        "releaseError": "Die Kalibrierung konnte nicht festgeschrieben werden"
       },
       "rig": {
         "hint": "Jedes Instrument belegt am Messplatz einen eigenen seriellen Anschluss. Eine Rolle umzubenennen benennt sie in jedem Schritt um, der sie verwendet.",

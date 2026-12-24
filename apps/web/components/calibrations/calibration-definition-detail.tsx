@@ -5,6 +5,7 @@ import { InlineEditableDescription } from "@/components/shared/inline-editable-d
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
 import { useUpdateCalibrationDefinition } from "@/hooks/iot/useUpdateCalibrationDefinition/useUpdateCalibrationDefinition";
 import { useAutosave } from "@/hooks/useAutosave";
+import { useLocale } from "@/hooks/useLocale";
 import { Lock } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useCallback, useState } from "react";
@@ -98,6 +99,7 @@ function locateIssue(path: PropertyKey[], draft: DefinitionDraft, t: Translate):
 /** Autosaves as one document, so a rename reaching into the steps cannot half-save. */
 export function CalibrationDefinitionDetail() {
   const { t } = useTranslation("iot");
+  const locale = useLocale();
   const params = useParams<{ definitionId: string }>();
   const definitionId = params.definitionId;
 
@@ -106,10 +108,14 @@ export function CalibrationDefinitionDetail() {
 
   const [draft, setDraft] = useState<DefinitionDraft>();
   const edited = definition === undefined ? undefined : (draft ?? toDraft(definition));
-  // A run records which definition it ran rather than a copy, so the server refuses the
-  // edit. The page has to refuse it too, or every field invites a change that never lands.
-  const isFrozen = (definition?.runCount ?? 0) > 0;
+  // Runs rely on a released version, so the server refuses the edit. The page has to refuse
+  // it too, or every field invites a change that never lands.
+  const isFrozen = definition?.isDraft === false;
   const canEdit = (definition?.capabilities.canUpdate ?? false) && !isFrozen;
+  const releasedOn =
+    definition?.releasedAt == null
+      ? null
+      : new Date(definition.releasedAt).toLocaleDateString(locale);
 
   const save = useCallback(
     async (value: DefinitionDraft | undefined) => {
@@ -212,7 +218,7 @@ export function CalibrationDefinitionDetail() {
             <Lock className="size-4" aria-hidden />
             <AlertDescription>
               {isFrozen
-                ? t("iot.calibration.detail.frozen", { count: definition.runCount })
+                ? t("iot.calibration.detail.released", { date: releasedOn })
                 : t("iot.calibration.detail.readOnly")}
             </AlertDescription>
           </Alert>

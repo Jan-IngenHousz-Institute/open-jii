@@ -36,6 +36,12 @@ const definition = createCalibrationDefinitionDetail({
   },
 });
 
+const RELEASED = {
+  isDraft: false,
+  releasedAt: "2026-12-20T10:00:00.000Z",
+  releasedBy: definition.createdBy,
+};
+
 function mountDefinition() {
   server.mount(contract.iot.getCalibrationDefinition, { body: definition });
   return server.mount(contract.iot.updateCalibrationDefinition, { body: definition });
@@ -204,14 +210,14 @@ describe("CalibrationDefinitionDetail", () => {
 
   // The server refuses the save outright. Offering every field and then failing once, at
   // the save, is how an author loses an afternoon's edits.
-  it("closes a definition a run already points at", async () => {
+  it("closes a released definition with a notice that it was released", async () => {
     server.mount(contract.iot.getCalibrationDefinition, {
-      body: { ...definition, runCount: 2 },
+      body: { ...definition, ...RELEASED },
     });
 
     renderDetail();
 
-    expect(await screen.findByText("iot.calibration.detail.frozen")).toBeInTheDocument();
+    expect(await screen.findByText(/^iot\.calibration\.detail\.released:/)).toBeInTheDocument();
     expect(screen.queryByText("iot.calibration.detail.readOnly")).toBeNull();
 
     expect(screen.queryByRole("button", { name: "iot.calibration.rig.handshake" })).toBeNull();
@@ -221,12 +227,12 @@ describe("CalibrationDefinitionDetail", () => {
   // A closed procedure is read, so it is the sentences and nothing to click.
   it("reads a closed procedure as its steps, with nothing to change", async () => {
     server.mount(contract.iot.getCalibrationDefinition, {
-      body: { ...definition, runCount: 2 },
+      body: { ...definition, ...RELEASED },
     });
 
     renderDetail();
 
-    await screen.findByText("iot.calibration.detail.frozen");
+    await screen.findByText(/^iot\.calibration\.detail\.released:/);
     expect(screen.getAllByRole("listitem").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "iot.calibration.procedure.addStep" })).toBeNull();
     expect(screen.queryByRole("button", { name: "iot.calibration.procedure.values" })).toBeNull();

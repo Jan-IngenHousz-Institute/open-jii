@@ -548,6 +548,45 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  describe("the review of a computed run", () => {
+    it("offers Approve on a run of a released calibration", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+
+      expect(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      ).toBeEnabled();
+      expect(screen.getByText("iot.calibration.review.hint")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.review.testRun")).toBeNull();
+    });
+
+    it("offers only Reject on a test run, and says why", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({
+          deviceId: DEVICE_ID,
+          definitionId: DEFINITION_ID,
+          definitionVersionId: null,
+        }),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+
+      expect(await screen.findByText("iot.calibration.review.testRun")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.review.reject" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "iot.calibration.review.approve" })).toBeNull();
+      expect(screen.queryByText("iot.calibration.review.hint")).toBeNull();
+    });
+  });
+
   it("stays on the review and says so when approval fails", async () => {
     attachMiniPar([420, 150, 8.33]);
     server.mount(contract.iot.createCalibrationRun, {
@@ -563,10 +602,12 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     );
 
     await waitFor(() => {
-      expect(vi.mocked(toast)).toHaveBeenCalledWith({
-        title: "iot.calibration.review.approveFailed",
-        variant: "destructive",
-      });
+      expect(vi.mocked(toast)).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "iot.calibration.review.approveFailed",
+          variant: "destructive",
+        }),
+      );
     });
     expect(screen.getByRole("button", { name: "iot.calibration.review.approve" })).toBeEnabled();
   });
@@ -1057,6 +1098,34 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     function refusal(code: string, message: string, details?: unknown) {
       return { defined: false, code: "BAD_REQUEST", status: 400, message, data: { code, details } };
     }
+
+    // The platform stays the guard; its refusal reads as the sentence written for its code.
+    it("says why the platform refused an approval", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 400,
+        body: refusal("TEST_RUN_NOT_APPROVABLE", "Test run", { definitionName: "MiniPAR bench" }),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(toast).toHaveBeenCalledTimes(1);
+      });
+      const [shown] = vi.mocked(toast).mock.calls[0];
+      render(<>{shown.description}</>);
+      expect(screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE")).not.toHaveClass(
+        "font-mono",
+      );
+    });
 
     it("names both serials when recording a run is refused for another unit", async () => {
       attachMiniPar([420, 150, 8.33]);

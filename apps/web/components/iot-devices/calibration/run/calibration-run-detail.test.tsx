@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationRunDetail } from "./calibration-run-detail";
 
@@ -86,6 +87,25 @@ describe("CalibrationRunDetail", () => {
     renderDetail();
 
     expect(await screen.findByText("iot.calibration.run.writeNever")).toBeInTheDocument();
+  });
+
+  // The platform dates a write only once every block verified, yet the unit may hold part of it.
+  it("shows a write that no block survived, rather than calling it never written", async () => {
+    server.mount(contract.iot.listDeviceCalibrations, {
+      body: [
+        createDeviceCalibration({
+          runId: RUN_ID,
+          writtenToDeviceAt: null,
+          writeResults: { par: { verified: false, error: "read back 0.91" } },
+        }),
+      ],
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("read back 0.91")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.write.partial")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.run.writeNever")).toBeNull();
   });
 
   it("shows the write outcome and the check that followed it", async () => {
@@ -238,6 +258,56 @@ describe("CalibrationRunDetail", () => {
         expect(approveSpy.called).toBe(true);
       });
       expect(approveSpy.params.runId).toBe(RUN_ID);
+      expect(screen.queryByText("iot.calibration.review.testRun")).toBeNull();
+    });
+
+    it("offers only Reject on a test run, and says why", async () => {
+      server.mount(contract.iot.getCalibrationRun, {
+        body: createCalibrationRunDetail({
+          id: RUN_ID,
+          deviceId: DEVICE_ID,
+          definitionVersionId: null,
+        }),
+      });
+      renderManaged();
+
+      expect(await screen.findByText("iot.calibration.review.testRun")).toBeInTheDocument();
+      expect(
+        await screen.findByText("MiniPAR bench (iot.calibration.runs.testRun)"),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "iot.calibration.review.reject" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "iot.calibration.review.approve" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      ).toBeNull();
+    });
+
+    // The platform stays the guard; its refusal reads as the sentence written for its code.
+    it("says why the platform refused an approval", async () => {
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 400,
+        body: {
+          defined: false,
+          code: "BAD_REQUEST",
+          status: 400,
+          message: "A test run of a draft calibration cannot be approved",
+          data: { code: "TEST_RUN_NOT_APPROVABLE", details: {} },
+        },
+      });
+      renderManaged();
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(toast).toHaveBeenCalledTimes(1);
+      });
+      const [shown] = vi.mocked(toast).mock.calls[0];
+      render(<>{shown.description}</>);
+      expect(screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE")).not.toHaveClass(
+        "font-mono",
+      );
     });
 
     it("rejects it from the record", async () => {

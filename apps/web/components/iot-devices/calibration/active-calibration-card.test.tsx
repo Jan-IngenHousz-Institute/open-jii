@@ -1,4 +1,4 @@
-import { createActiveDeviceCalibration } from "@/test/factories";
+import { createActiveCalibrationBlock, createActiveDeviceCalibration } from "@/test/factories";
 import { render, screen } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
@@ -50,6 +50,26 @@ describe("ActiveCalibrationCard", () => {
     );
 
     expect(screen.getByText("iot.calibration.active.notWritten")).toBeInTheDocument();
+  });
+
+  it("flags a write the device never confirmed", () => {
+    render(
+      <ActiveCalibrationCard
+        calibration={createActiveDeviceCalibration({
+          blocks: {
+            par: createActiveCalibrationBlock({
+              writtenToDeviceAt: null,
+              writeResult: { verified: false },
+            }),
+          },
+        })}
+        isLoading={false}
+        isError={false}
+      />,
+    );
+
+    expect(screen.getByText("iot.calibration.active.unconfirmed")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.active.notWritten")).toBeNull();
   });
 
   // Two bench procedures can calibrate different parts of one device, so the card must

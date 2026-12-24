@@ -797,7 +797,8 @@
       "runs": {
         "title": "Meetbanksessies",
         "empty": "Op dit apparaat is nog geen kalibratie uitgevoerd.",
-        "definition": "v{{version}}"
+        "definition": "v{{version}}",
+        "testRun": "Testrun"
       },
       "run": {
         "back": "Alle sessies",
@@ -914,6 +915,7 @@
         "reject": "Afwijzen",
         "approveFailed": "Deze run kon niet worden goedgekeurd.",
         "rejectFailed": "Deze run kon niet worden afgewezen.",
+        "testRun": "Een testrun kan niet worden goedgekeurd. Geef eerst de kalibratie vrij.",
         "previousUnknown": "eerder niets van kracht",
         "previousLabel": "eerder",
         "unchanged": "ongewijzigd",
@@ -1006,17 +1008,24 @@
         "notWritable": "Het platform heeft geen console-opdracht voor {{coefficients}}. Een run wordt vastgelegd, maar deze waarden bereiken het apparaat nooit.",
         "describePlaceholder": "Beschrijf wat deze opstelling meet en waartegen.",
         "readOnly": "Je kunt deze kalibratie lezen maar niet wijzigen. Dupliceer haar om een eigen kopie te maken die je wel kunt wijzigen.",
-        "frozen_one": "Eén run heeft deze kalibratie vastgelegd, dus deze kan niet meer worden gewijzigd of verwijderd. Maak een duplicaat om de procedure mee te nemen naar een nieuwe.",
-        "frozen_other": "{{count}} runs hebben deze kalibratie vastgelegd, dus deze kan niet meer worden gewijzigd of verwijderd. Maak een duplicaat om de procedure mee te nemen naar een nieuwe.",
+        "released": "Deze kalibratie is vrijgegeven op {{date}}. Runs steunen erop, dus ze kan niet meer worden gewijzigd. Maak een duplicaat om de procedure mee te nemen naar een nieuwe.",
         "verifyOptional": "optioneel",
         "duplicate": "Dupliceren",
         "delete": "Verwijderen",
         "deleteTitle": "Deze kalibratie verwijderen?",
         "deleteHint": "\"{{name}}\" wordt verwijderd. Geen run heeft haar vastgelegd, dus verder wordt niets geraakt.",
         "deleteSuccess": "Kalibratie verwijderd",
+        "release": "Vrijgeven",
+        "releaseTitle": "Deze kalibratie vrijgeven?",
+        "releaseHint_zero": "Er zijn geen testruns. Runs vanaf nu steunen erop, dus deze versie kan niet meer worden gewijzigd. Dit kan niet ongedaan worden gemaakt.",
+        "releaseHint_one": "Er is 1 testrun. Runs vanaf nu steunen erop, dus deze versie kan niet meer worden gewijzigd. Dit kan niet ongedaan worden gemaakt.",
+        "releaseHint_other": "Er zijn {{count}} testruns. Runs vanaf nu steunen erop, dus deze versie kan niet meer worden gewijzigd. Dit kan niet ongedaan worden gemaakt.",
+        "releaseSuccess": "Kalibratie vrijgegeven",
         "notSaving_one": "Wordt niet opgeslagen: 1 probleem. De rood gemarkeerde waarden zeggen waarom.",
         "notSaving_other": "Wordt niet opgeslagen: {{count}} problemen. De rood gemarkeerde waarden zeggen waarom.",
-        "problemStep": "stap {{position}}"
+        "problemStep": "stap {{position}}",
+        "releaseHintUncounted": "Er zijn testruns. Vanaf nu steunen runs erop, dus deze versie kan niet meer worden gewijzigd. Dit kan niet ongedaan worden gemaakt.",
+        "releaseError": "De kalibratie kon niet worden vrijgegeven"
       },
       "rig": {
         "hint": "Elk instrument krijgt aan de meetbank een eigen seriële poort. Een rol hernoemen hernoemt die in elke stap die hem gebruikt.",

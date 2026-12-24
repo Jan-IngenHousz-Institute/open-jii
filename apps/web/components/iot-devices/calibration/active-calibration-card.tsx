@@ -36,19 +36,19 @@ export function ActiveCalibrationCard({
   const blocks = Object.entries(calibration?.blocks ?? {});
 
   function renderWriteState(block: ActiveBlock) {
-    if (block.writtenToDeviceAt === null) {
-      return (
-        <StatusBadge tone="stale">
-          <CircleDashed className="mr-1 size-3" aria-hidden />
-          {t("iot.calibration.active.notWritten")}
-        </StatusBadge>
-      );
-    }
     if (block.writeResult?.verified === false) {
       return (
         <StatusBadge tone="destructive">
           <AlertTriangle className="mr-1 size-3" aria-hidden />
           {t("iot.calibration.active.unconfirmed")}
+        </StatusBadge>
+      );
+    }
+    if (block.writtenToDeviceAt === null) {
+      return (
+        <StatusBadge tone="stale">
+          <CircleDashed className="mr-1 size-3" aria-hidden />
+          {t("iot.calibration.active.notWritten")}
         </StatusBadge>
       );
     }

@@ -54,8 +54,8 @@ export function CalibrationDetailsSidebar({
 
   // Capability, not ownership: publishing is manage, moving it out is transfer.
   const { canUpdate, canManage, canTransfer } = definition.capabilities;
-  // A run closes the definition to every edit the server takes, these fields included.
-  const canEdit = canUpdate && definition.runCount === 0;
+  // A release closes the definition to every edit the server takes, these fields included.
+  const canEdit = canUpdate && definition.isDraft;
   const isFirmwareMalformed = firmware !== "" && !FIRMWARE_PATTERN.test(firmware);
 
   const capture = phaseSummary(definition.captureProcedure, "steps");
