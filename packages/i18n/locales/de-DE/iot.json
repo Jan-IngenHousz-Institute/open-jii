@@ -643,6 +643,10 @@
             "writeSettingsNeedsVersion": "Nur die Einstellungen zu schreiben setzt voraus, dass das Gerät seine Firmware nennt.",
             "issuing": "Zugangsdaten und Einstellungsabbild werden ausgestellt",
             "issueFailed": "Das Einstellungsabbild wurde nicht ausgestellt, daher wurde nichts geschrieben.",
+            "certificate": {
+              "replaced": "Die Plattform hatte für dieses Gerät bereits ein neues Zertifikat ausgestellt. Es ist nicht auf dem Gerät, und ein Zertifikat, das vorher darauf war, funktioniert nicht mehr. Wenn Sie die Einstellungen erneut schreiben, wird ein weiteres ausgestellt.",
+              "unknown": "Die Plattform hat nicht mitgeteilt, ob das Zertifikat dieses Geräts ersetzt wurde. Das Zertifikat auf dem Gerät funktioniert daher möglicherweise nicht mehr. Schreiben Sie die Einstellungen erneut, bevor das Gerät wieder eingesetzt wird."
+            },
             "heldTitle": "Einstellungsabbild auf dieser Seite gehalten",
             "heldNote": "Das Abbild mit den neuen Zugangsdaten dieses Geräts liegt nur auf dieser Seite und wird nirgends gespeichert. Wird die Seite geschlossen, bevor das Gerät es übernommen hat, stellt der nächste Flash neue Zugangsdaten aus und dieses Abbild funktioniert nicht mehr.",
             "retryRelease": "{{version}} und die gehaltenen Einstellungen erneut schreiben",

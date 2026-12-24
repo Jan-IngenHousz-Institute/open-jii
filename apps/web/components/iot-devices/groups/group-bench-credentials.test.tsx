@@ -781,6 +781,44 @@ describe("GroupBenchCredentials", () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["replaced", ["cert-1", "cert-2"], "certificate.replaced"],
+    ["perhaps replaced", ["cert-1", null], "certificate.unknown"],
+  ] as const)(
+    "says on the row that a certificate was %s when no settings image came back",
+    async (_case, [before, after], text) => {
+      const byte = ambyte("Byte 1", 1);
+      mountBench({ members: [byte], units: [unitFor(byte, "1.3.0")] });
+      const issue = server.mount(contract.iot.issueIotSettingsImage, { status: 500 });
+      server.mount(contract.iot.getIotDevice, {
+        body: (call: SpyCall) => {
+          const id = String(call.params.deviceId);
+          return createIotDeviceDetail({
+            id,
+            capabilities: createCapabilities(),
+            certificateId: issue.called ? (after ?? before) : before,
+          });
+        },
+      });
+      const user = userEvent.setup();
+
+      render(<GroupBenchContent />);
+      await chooseCredentials();
+      await fillSettings();
+      await user.click(
+        screen.getByRole("button", { name: "iot.groups.bench.credentials.start:1" }),
+      );
+
+      const refused = await resultsRow("Byte 1");
+      await waitFor(() => {
+        expect(refused).toHaveTextContent("errors.reason.SETTINGS_IMAGE_NOT_RECEIVED");
+      });
+      expect(refused).toHaveTextContent(`iot.devices.firmware.flash.ambyte.${text}`);
+      expect(refused).not.toHaveTextContent("iot.groups.bench.credentials.notOnUnitNext");
+      expect(events).toEqual([]);
+    },
+  );
+
   it("lets the running Ambyte finish on Stop after this device, and issues nothing for the rest", async () => {
     const first = ambyte("Byte 1", 1);
     const bytes = [first, ambyte("Byte 2", 2), ambyte("Byte 3", 3)];

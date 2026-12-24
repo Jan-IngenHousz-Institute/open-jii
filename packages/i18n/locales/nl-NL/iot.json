@@ -643,6 +643,10 @@
             "writeSettingsNeedsVersion": "Alleen de instellingen schrijven kan pas als het exemplaar noemt welke firmware het draait.",
             "issuing": "De inloggegevens en het instellingenbestand worden uitgegeven",
             "issueFailed": "Het instellingenbestand is niet uitgegeven, dus er is niets geschreven.",
+            "certificate": {
+              "replaced": "Het platform had al een nieuw certificaat voor dit apparaat uitgegeven. Het exemplaar heeft dat niet, en een certificaat dat het eerder had, werkt niet meer. Schrijf je de instellingen opnieuw, dan wordt er nog een uitgegeven.",
+              "unknown": "Het platform heeft niet gezegd of het certificaat van dit apparaat is vervangen, dus het certificaat op het exemplaar werkt misschien niet meer. Schrijf de instellingen opnieuw voordat het exemplaar weer in gebruik gaat."
+            },
             "heldTitle": "Instellingenbestand bewaard op deze pagina",
             "heldNote": "Het bestand met de nieuwe inloggegevens van dit exemplaar staat alleen op deze pagina en wordt nergens opgeslagen. Sluit deze pagina voordat het exemplaar het heeft overgenomen, dan geeft de volgende flash nieuwe inloggegevens uit en werkt dit bestand niet meer.",
             "retryRelease": "Opnieuw {{version}} en de bewaarde instellingen schrijven",

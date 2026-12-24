@@ -96,10 +96,16 @@ export function GroupBenchFlashResultRow({
   }
 
   function renderFailure(failed: FailedRow) {
+    const { certificate } = failed;
     return (
       <>
         {renderStopped(failed)}
-        {isNotOnUnit && (
+        {certificate !== undefined && (
+          <p className="text-sm">
+            {t(`iot.devices.firmware.flash.ambyte.certificate.${certificate}`)}
+          </p>
+        )}
+        {isNotOnUnit && certificate === undefined && (
           <p className="text-muted-foreground text-xs">
             {t("iot.groups.bench.credentials.notOnUnitNext")}
           </p>

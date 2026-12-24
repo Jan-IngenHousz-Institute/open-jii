@@ -731,8 +731,21 @@ function serveSettingsImage() {
     body: { id: RETRY_WRITE_ID },
   });
   const finish = server.mount(contract.iot.finishDeviceCredentialsWrite, { body: {} });
+  serveCertificates("cert-1", "cert-1");
 
   return { issue, start, finish };
+}
+
+/** The certificate the device has when it is read before an image is issued, and after. */
+function serveCertificates(...read: (string | null)[]) {
+  let reads = 0;
+  return server.mount(contract.iot.getIotDevice, {
+    body: () => {
+      const certificateId = read[Math.min(reads, read.length - 1)];
+      reads += 1;
+      return createIotDeviceDetail({ serialNumber: SERIAL, certificateId });
+    },
+  });
 }
 
 function ambytePanel(device = createIotDeviceDetail({ serialNumber: SERIAL })) {
@@ -1234,29 +1247,97 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
-  it("says the image was not issued, with the refusal's sentence, and holds nothing", async () => {
+  describe("when no settings image comes back", () => {
+    const refusal = {
+      defined: false,
+      code: "BAD_REQUEST",
+      status: 400,
+      message: "Cannot issue a settings image",
+      data: { code: "DEVICE_RETIRED", details: {} },
+    };
+
+    async function failToIssue(answer: Parameters<typeof failIssue>[0]) {
+      withUnitReporting("2.2.0");
+      failIssue(answer);
+      renderAmbyte();
+      const user = await fillSettings();
+
+      await user.click(
+        screen.getByRole("button", {
+          name: "iot.devices.firmware.flash.ambyte.flashWithSettings:v2.3.0",
+        }),
+      );
+
+      const alert = await screen.findByRole("alert");
+      expect(
+        screen.queryByText("iot.devices.firmware.flash.ambyte.heldNote"),
+      ).not.toBeInTheDocument();
+      expect(flash).not.toHaveBeenCalled();
+      return alert;
+    }
+
+    function failIssue({ body, reads }: { body: unknown; reads: (string | null)[] | "unread" }) {
+      serveSettingsImage();
+      server.mount(contract.iot.issueIotSettingsImage, { status: 400, body });
+      if (reads === "unread") {
+        server.mount(contract.iot.getIotDevice, { status: 500 });
+      } else {
+        serveCertificates(...reads);
+      }
+    }
+
+    it("says none was issued while the device keeps its certificate, with the refusal's reason", async () => {
+      const alert = await failToIssue({ body: refusal, reads: ["cert-1", "cert-1"] });
+
+      expect(alert).toHaveTextContent("iot.devices.firmware.flash.ambyte.issueFailed");
+      expect(alert).toHaveTextContent("errors.reason.DEVICE_RETIRED");
+      expect(alert).not.toHaveTextContent("ambyte.certificate");
+    });
+
+    it("says the certificate was replaced when the device has another one after it", async () => {
+      const alert = await failToIssue({ body: refusal, reads: ["cert-1", "cert-2"] });
+
+      expect(alert).toHaveTextContent("errors.reason.SETTINGS_IMAGE_NOT_RECEIVED");
+      expect(alert).toHaveTextContent("iot.devices.firmware.flash.ambyte.certificate.replaced");
+      expect(alert).not.toHaveTextContent("ambyte.issueFailed");
+    });
+
+    it.each([
+      ["the device cannot be read", { body: refusal, reads: "unread" as const }],
+      ["the platform never answered the request", { body: {}, reads: ["cert-1", "cert-1"] }],
+    ])("says the certificate may have been replaced when %s", async (_case, answer) => {
+      const alert = await failToIssue(answer);
+
+      expect(alert).toHaveTextContent("iot.devices.firmware.flash.ambyte.certificate.unknown");
+      expect(alert).not.toHaveTextContent("ambyte.issueFailed");
+    });
+  });
+
+  it("drops a held image whose certificate was replaced, and asks for the settings again", async () => {
     withUnitReporting("2.2.0");
     serveSettingsImage();
-    server.mount(contract.iot.issueIotSettingsImage, {
-      status: 400,
-      body: { message: "retired", code: "DEVICE_RETIRED", details: {} },
-    });
+    flash.mockImplementation(sessionEnding({ outcome: "failed", failure: IDENTITY_FAILURE }));
     renderAmbyte();
     const user = await fillSettings();
-
     await user.click(
       screen.getByRole("button", {
         name: "iot.devices.firmware.flash.ambyte.flashWithSettings:v2.3.0",
       }),
     );
+    await screen.findByText("iot.devices.firmware.flash.ambyte.heldNote");
+    const failure = { step: "record", code: "CREDENTIALS_REPLACED", values: {} } as const;
+    flash.mockResolvedValue({ outcome: "failed", failure });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "iot.devices.firmware.flash.ambyte.issueFailed",
+    await user.click(
+      screen.getByRole("button", { name: "iot.devices.firmware.flash.ambyte.retryRelease:v2.3.0" }),
     );
+
+    expect(
+      await screen.findByLabelText("iot.devices.firmware.flash.ambyte.ssid"),
+    ).toBeInTheDocument();
     expect(
       screen.queryByText("iot.devices.firmware.flash.ambyte.heldNote"),
     ).not.toBeInTheDocument();
-    expect(flash).not.toHaveBeenCalled();
   });
 
   it("shows what the unit reported after a write: firmware, schedule, clock, and a network it was not asked about", () => {

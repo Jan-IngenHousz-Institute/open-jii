@@ -1,3 +1,4 @@
+import { CertificateWatch } from "@/hooks/iot/useAmbyteSettingsImage/certificate-watch";
 import type { BenchFlashRecord, BenchFlashResult } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import { orpcClient } from "@/lib/orpc";
@@ -24,6 +25,7 @@ export interface GroupCredentialsSettings {
 const SETTINGS_IMAGE_NAME = "settings";
 
 const NOT_ISSUED: GroupFlashReason = { code: "SETTINGS_IMAGE_NOT_ISSUED", values: {} };
+const NOT_RECEIVED: GroupFlashReason = { code: "SETTINGS_IMAGE_NOT_RECEIVED", values: {} };
 
 /**
  * Issues each member's credentials and settings image through the Firmware tab's route, one
@@ -35,6 +37,7 @@ export class BenchSettingsIssuer implements MemberSettingsIssuer {
 
   async issue(member: GroupFlashMember, firmwareVersion: string): Promise<IssuedSettings> {
     const { deviceId } = member;
+    const watch = await CertificateWatch.start(deviceId);
 
     try {
       const answer = await orpcClient.iot.issueIotSettingsImage({
@@ -58,7 +61,12 @@ export class BenchSettingsIssuer implements MemberSettingsIssuer {
 
       return { kind: "issued", settings };
     } catch (error) {
-      return { kind: "refused", reason: BenchSettingsIssuer.reasonOf(error) };
+      const certificate = await watch.fateAfter(error);
+      const named = BenchSettingsIssuer.reasonOf(error);
+
+      return certificate === "kept"
+        ? { kind: "refused", reason: named ?? NOT_ISSUED }
+        : { kind: "refused", reason: named ?? NOT_RECEIVED, certificate };
     }
   }
 
@@ -79,15 +87,15 @@ export class BenchSettingsIssuer implements MemberSettingsIssuer {
   }
 
   /** A refusal's reason code and values when the platform sent one the page has a sentence for. */
-  private static reasonOf(error: unknown): GroupFlashReason {
+  private static reasonOf(error: unknown): GroupFlashReason | undefined {
     const parsed = parseApiError(error);
     const code = parsed?.code;
     if (code === undefined || !isReasonCode(code)) {
-      return NOT_ISSUED;
+      return undefined;
     }
 
     const values = REASON_CODES[code].safeParse(parsed?.details ?? {});
-    return values.success ? { code, values: values.data } : NOT_ISSUED;
+    return values.success ? { code, values: values.data } : undefined;
   }
 
   private static decode(base64: string): Uint8Array<ArrayBuffer> {

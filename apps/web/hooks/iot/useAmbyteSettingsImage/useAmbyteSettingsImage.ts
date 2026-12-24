@@ -8,6 +8,9 @@ import { useCallback, useRef, useState } from "react";
 import type { IssueIotSettingsImageBody } from "@repo/api/domains/iot/iot.schema";
 import type { FlashImage } from "@repo/iot";
 
+import { CertificateWatch } from "./certificate-watch";
+import type { CertificateFate } from "./certificate-watch";
+
 /** The settings image as the backend built it, held in memory until the unit takes it. */
 export interface HeldSettingsImage {
   thingName: string;
@@ -16,6 +19,12 @@ export interface HeldSettingsImage {
   /** The name of the network the image holds, without its password. */
   networkName: string;
   image: FlashImage;
+}
+
+/** Why no settings image came back, and what became of the device's certificate. */
+export interface IssueFailure {
+  error: unknown;
+  certificate: CertificateFate;
 }
 
 const SETTINGS_IMAGE_NAME = "settings";
@@ -33,14 +42,15 @@ function decodeBase64(text: string): Uint8Array<ArrayBuffer> {
 export function useAmbyteSettingsImage(deviceId: string) {
   const queryClient = useQueryClient();
   const [held, setHeld] = useState<HeldSettingsImage | null>(null);
-  const [issueError, setIssueError] = useState<unknown>(null);
+  const [issueFailure, setIssueFailure] = useState<IssueFailure | null>(null);
   const [isIssuing, setIsIssuing] = useState(false);
   const firstWriteRef = useRef<string | null>(null);
 
   const issue = useCallback(
     async (body: IssueIotSettingsImageBody): Promise<HeldSettingsImage | null> => {
       setIsIssuing(true);
-      setIssueError(null);
+      setIssueFailure(null);
+      const watch = await CertificateWatch.start(deviceId);
 
       try {
         const answer = await orpcClient.iot.issueIotSettingsImage({ deviceId, ...body });
@@ -59,7 +69,7 @@ export function useAmbyteSettingsImage(deviceId: string) {
         setHeld(image);
         return image;
       } catch (error) {
-        setIssueError(error);
+        setIssueFailure({ error, certificate: await watch.fateAfter(error) });
         return null;
       } finally {
         setIsIssuing(false);
@@ -114,5 +124,5 @@ export function useAmbyteSettingsImage(deviceId: string) {
     firstWriteRef.current = null;
   }, []);
 
-  return { held, issue, isIssuing, issueError, credentialsRecord, drop };
+  return { held, issue, isIssuing, issueFailure, credentialsRecord, drop };
 }

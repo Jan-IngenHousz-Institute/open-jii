@@ -142,10 +142,7 @@ export function FirmwareFlashPanel({
   // The unit has the image by then, and the page only waits for its Wi-Fi.
   const isAwaitingNetwork = state.kind === "running" && state.stage === "joining";
   const isConnected = device.connectivity?.connected === true;
-  const issueError =
-    settingsImage.issueError === null
-      ? null
-      : describeApiError(settingsImage.issueError, t, locale);
+  const { issueFailure } = settingsImage;
 
   function handleChoosePort() {
     if (onChoosePort !== undefined) {
@@ -459,16 +456,23 @@ export function FirmwareFlashPanel({
     );
   }
 
-  function renderIssueError() {
-    if (issueError === null) {
+  function renderIssueFailure() {
+    if (issueFailure === null) {
       return null;
     }
 
+    const { error, certificate } = issueFailure;
+    const isKept = certificate === "kept";
     return (
-      <p role="alert" className="text-destructive text-sm">
-        {t("iot.devices.firmware.flash.ambyte.issueFailed")}
-        <ApiErrorDetail error={issueError} />
-      </p>
+      <div role="alert" className="space-y-1 text-sm">
+        <p className="text-destructive">
+          {isKept
+            ? t("iot.devices.firmware.flash.ambyte.issueFailed")
+            : describeReason("SETTINGS_IMAGE_NOT_RECEIVED", {}, t, locale)}
+          <ApiErrorDetail error={describeApiError(error, t, locale)} />
+        </p>
+        {!isKept && <p>{t(`iot.devices.firmware.flash.ambyte.certificate.${certificate}`)}</p>}
+      </div>
     );
   }
 
@@ -487,7 +491,7 @@ export function FirmwareFlashPanel({
         {renderHeldImage()}
         {state.kind === "ready" && renderChoice(state)}
         {showsPortStep && renderPortStep()}
-        {renderIssueError()}
+        {renderIssueFailure()}
         <FirmwareFlashStatus state={state} onChooseAgain={handleChooseAgain} />
         {isOtherUnit && renderChooseOtherPort()}
       </div>

@@ -1,3 +1,4 @@
+import type { CertificateFate } from "@/hooks/iot/useAmbyteSettingsImage/certificate-watch";
 import type { AmbyteUnitReport } from "@/hooks/iot/useBenchFlash/ambyte-unit-check";
 import type {
   BenchFlashStage,
@@ -25,6 +26,8 @@ export interface GroupFlashReason {
   values: Record<string, unknown>;
 }
 
+export type LostCertificate = Exclude<CertificateFate, "kept">;
+
 /** Why a member's flash failed. */
 export interface GroupFlashFailure {
   reason: GroupFlashReason;
@@ -34,6 +37,8 @@ export interface GroupFlashFailure {
   deviceMessage?: string;
   /** The platform did not take the failure. */
   isUnrecorded?: boolean;
+  /** Set when no settings image came back and the device's certificate may not be the unit's. */
+  certificate?: LostCertificate;
 }
 
 /** A flash stage, or what comes before it: checking the release, then issuing credentials. */
@@ -128,7 +133,7 @@ export interface BenchHandOver {
 /** A member's credentials and settings image, issued, or the platform's refusal. */
 export type IssuedSettings =
   | { kind: "issued"; settings: SettingsWrite }
-  | { kind: "refused"; reason: GroupFlashReason };
+  | { kind: "refused"; reason: GroupFlashReason; certificate?: LostCertificate };
 
 /** Asks the platform for one member's credentials and settings image, for the firmware it will run. */
 export interface MemberSettingsIssuer {
@@ -382,7 +387,8 @@ export class GroupBenchFlashRun {
     const firmwareVersion = "keeps" in release ? release.keeps : release.tag;
     const issued = await issuer.issue(member, firmwareVersion);
     if (issued.kind === "refused") {
-      onRow(member.deviceId, { kind: "failed", reason: issued.reason, step: "issue" });
+      const { reason, certificate } = issued;
+      onRow(member.deviceId, { kind: "failed", reason, step: "issue", certificate });
       return;
     }
 

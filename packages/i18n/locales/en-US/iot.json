@@ -643,6 +643,10 @@
             "writeSettingsNeedsVersion": "Writing the settings alone needs the unit to name the firmware it runs.",
             "issuing": "Issuing the credentials and the settings image",
             "issueFailed": "The settings image was not issued, so nothing was written.",
+            "certificate": {
+              "replaced": "The platform had already given this device a new certificate. The unit does not hold it, and a certificate the unit held before no longer works. Writing the settings again issues another one.",
+              "unknown": "The platform did not say whether this device's certificate was replaced, so the one on the unit may no longer work. Write the settings again before the unit goes back into use."
+            },
             "heldTitle": "Settings image held on this page",
             "heldNote": "The image with this unit's new credentials is held on this page only and is never stored. If this page closes before the unit takes it, the next flash issues new credentials and this image stops working.",
             "retryRelease": "Retry writing {{version}} and the held settings",
