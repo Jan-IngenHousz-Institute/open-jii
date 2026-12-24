@@ -38,8 +38,12 @@ export function useCalibrationRunDecision() {
   async function reject(runId: string): Promise<CalibrationRun | null> {
     try {
       return await rejectRun.mutateAsync({ runId });
-    } catch {
-      toast({ title: t("iot.calibration.review.rejectFailed"), variant: "destructive" });
+    } catch (error) {
+      toast({
+        title: t("iot.calibration.review.rejectFailed"),
+        description: <ApiErrorDetail error={describeApiError(error, t, locale)} />,
+        variant: "destructive",
+      });
       return null;
     }
   }

@@ -1,7 +1,9 @@
 import { createCalibrationRun, createDeviceCalibration } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { act, renderHook } from "@/test/test-utils";
-import { describe, expect, it } from "vitest";
+import { act, render, renderHook, screen } from "@/test/test-utils";
+import { renderHook as renderHookWithoutProviders } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { QueryProvider } from "~/providers/QueryProvider";
 
 import { contract } from "@repo/api/contract";
 import { toast } from "@repo/ui/hooks/use-toast";
@@ -81,15 +83,24 @@ describe("useCalibrationRunDecision", () => {
     expect(rejected?.status).toBe("rejected");
   });
 
-  it("answers null for a rejection that did not go through", async () => {
-    server.mount(contract.iot.rejectCalibrationRun, { status: 400 });
-    const { result } = renderHook(() => useCalibrationRunDecision());
+  // The app's own provider raises a toast for a mutation that does not ask it to stay quiet, and
+  // only the last toast raised is shown.
+  it("answers null for a refused rejection, and says why in one toast", async () => {
+    server.mount(contract.iot.rejectCalibrationRun, {
+      status: 400,
+      body: { message: "This run was already reviewed" },
+    });
+    const { result } = renderHookWithoutProviders(() => useCalibrationRunDecision(), {
+      wrapper: QueryProvider,
+    });
 
     const rejected = await act(() => result.current.reject(RUN_ID));
 
     expect(rejected).toBeNull();
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "iot.calibration.review.rejectFailed" }),
-    );
+    expect(toast).toHaveBeenCalledTimes(1);
+    const [{ title, description }] = vi.mocked(toast).mock.calls[0];
+    expect(title).toBe("iot.calibration.review.rejectFailed");
+    render(<>{description}</>);
+    expect(screen.getByText("This run was already reviewed")).toBeInTheDocument();
   });
 });
