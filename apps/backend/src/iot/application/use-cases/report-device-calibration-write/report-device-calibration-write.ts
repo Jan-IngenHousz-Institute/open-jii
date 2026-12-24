@@ -5,6 +5,7 @@ import { verificationSeriesIssue } from "@repo/api/domains/iot/calibration/iot-c
 import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { ReportDeviceCalibrationWriteBody } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
+import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
@@ -174,12 +175,16 @@ export class ReportDeviceCalibrationWriteUseCase {
     if (!device.value) {
       return failure(AppError.notFound("Device not found"));
     }
-    if (!serialsMatch(reportedSerial, device.value.serialNumber, device.value.deviceType)) {
+    const { serialNumber, deviceType } = device.value;
+    if (
+      isComparableSerial(serialNumber, deviceType) &&
+      !serialsMatch(reportedSerial, serialNumber, deviceType)
+    ) {
       return failure(
         AppError.reason(
-          `The connected device reports serial "${reportedSerial}", not this device's "${device.value.serialNumber}"`,
+          `The connected device reports serial "${reportedSerial}", not this device's "${serialNumber}"`,
           "UNIT_MISMATCH",
-          { deviceSerial: device.value.serialNumber, reportedSerial },
+          { deviceSerial: serialNumber, reportedSerial },
         ),
       );
     }

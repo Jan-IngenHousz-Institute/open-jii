@@ -56,6 +56,13 @@ describe("CalibrationWriteConfirmDialog", () => {
     expect(screen.queryByText("iot.calibration.write.confirm.unchecked")).toBeNull();
   });
 
+  it("warns when the device's serial was registered before the unit reported one", () => {
+    renderDialog({ unchecked: { reason: "uncomparable" } });
+
+    expect(screen.getByText("iot.calibration.write.confirm.uncomparable")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.write.confirm.unchecked")).toBeNull();
+  });
+
   it("writes only on Write", async () => {
     const user = userEvent.setup();
     const { onConfirm } = renderDialog();

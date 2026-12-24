@@ -19,6 +19,8 @@ import {
   zEnsureMobileDeviceBody,
   zBrokerlessDeviceType,
   zLookupIotDeviceQuery,
+  isComparableSerial,
+  mayHoldUncomparableSerial,
   isMultispeqAddress,
   isMultispeqAddressPart,
   multispeqAddressHolds,
@@ -195,6 +197,33 @@ describe("Iot Schema", () => {
       expect(multispeqAddressHolds("A0:B1:C2:D3:E4:F5", "C2:D3:E4:F5")).toBe(true);
       expect(multispeqAddressHolds("A0:B1:C2:D3:E4:F5", "b1:c2:d3:e4")).toBe(false);
       expect(multispeqAddressHolds("A0:B1:C2:D3:E4:F5", "a0:b1")).toBe(false);
+    });
+  });
+
+  describe("a registered serial a unit can be held against", () => {
+    it("holds a MiniPAR against the MAC it is registered under, however it was typed", () => {
+      expect(isComparableSerial("A4:CF:12:6B:3E:01", "minipar")).toBe(true);
+      expect(isComparableSerial("a4-cf-12-6b-3e-01", "minipar")).toBe(true);
+      expect(isComparableSerial("a4cf126b3e01", "minipar")).toBe(true);
+    });
+
+    // Typed before the platform read a MiniPAR's MAC, so nothing the unit reports can match it.
+    it("holds a MiniPAR registered under any other serial against nothing", () => {
+      expect(isComparableSerial("MP-07", "minipar")).toBe(false);
+      expect(isComparableSerial("SEED-SN-0005", "minipar")).toBe(false);
+      expect(isComparableSerial("A4:CF:12:6B:3E", "minipar")).toBe(false);
+    });
+
+    it("holds every other family against whatever it is registered under", () => {
+      expect(isComparableSerial("MP-07", "ambit")).toBe(true);
+      expect(isComparableSerial("MP-07", "multispeq")).toBe(true);
+      expect(isComparableSerial("MP-07", "generic")).toBe(true);
+    });
+
+    it("leaves only a MiniPAR's devices able to hold a serial no unit can be held against", () => {
+      expect(mayHoldUncomparableSerial("minipar")).toBe(true);
+      expect(mayHoldUncomparableSerial("ambit")).toBe(false);
+      expect(mayHoldUncomparableSerial("multispeq")).toBe(false);
     });
   });
 

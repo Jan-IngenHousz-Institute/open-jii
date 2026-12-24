@@ -83,6 +83,7 @@ import type { SerialAsk } from "./calibration-write-step";
 import { CalibrationWriteStep } from "./calibration-write-step";
 import type { SessionUnit } from "./session-unit";
 import { unitAlreadyDone } from "./session-unit";
+import { mayBeUncomparableDevice } from "./unit-on-port";
 import { writeReportOf } from "./write-report";
 
 type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "write" | "done";
@@ -276,6 +277,9 @@ export function CalibrationWizard({
     isSitting &&
     capture.connection !== undefined &&
     (onPort.kind === "unnamed" || onPort.kind === "partial");
+  // A unit the lookup missed may be a device registered under a serial it cannot be held
+  // against, which the operator names by hand.
+  const isUncomparableOffered = isSitting && mayBeUncomparableDevice(onPort);
   // Only a bench that measures registers a unit; a write's device is already on record.
   const isRegisterInView = isSitting && !isWriteOnly && capture.connection?.family === family;
   const isUnitLookupFailed = isSitting && onPort.kind === "failed";
@@ -396,6 +400,7 @@ export function CalibrationWizard({
     connection === undefined ? undefined : identifyUnit(unitSerial, targetSerial ?? null, family);
   const isWrongUnit = writeUnit?.kind === "mismatch";
   const isUnitUnchecked = writeUnit?.kind === "unnamed";
+  const isUnitUncomparable = writeUnit?.kind === "uncomparable";
   const serialAsk: SerialAsk | undefined = isAskingSerial
     ? "asking"
     : isUnanswered
@@ -767,15 +772,31 @@ export function CalibrationWizard({
     );
   }
 
+  function choiceCandidates() {
+    switch (onPort.kind) {
+      case "partial":
+        return onPort.fits;
+      case "unregistered":
+        return onPort.uncomparable;
+      default:
+        return fleet.data?.filter((device) => device.deviceType === family);
+    }
+  }
+
+  function choiceHint() {
+    switch (onPort.kind) {
+      case "partial":
+        return t("iot.calibration.sitting.whichDevicePartHint", { reported: onPort.reported });
+      case "unregistered":
+        return t("iot.calibration.sitting.whichDeviceUncomparableHint");
+      default:
+        return t("iot.calibration.sitting.whichDeviceHint");
+    }
+  }
+
   function renderDeviceChoice() {
-    const candidates =
-      onPort.kind === "partial"
-        ? onPort.fits
-        : fleet.data?.filter((device) => device.deviceType === family);
-    const hint =
-      onPort.kind === "partial"
-        ? t("iot.calibration.sitting.whichDevicePartHint", { reported: onPort.reported })
-        : t("iot.calibration.sitting.whichDeviceHint");
+    const candidates = choiceCandidates();
+    const hint = choiceHint();
 
     return (
       <div className="space-y-3 rounded-lg border p-4">
@@ -829,7 +850,7 @@ export function CalibrationWizard({
           onRetry={storedConfiguration.retry}
         />
         {isUnitLookupFailed && <UnitLookupFailed onRetry={retryUnitLookup} />}
-        {isUnitUnnamed && renderDeviceChoice()}
+        {(isUnitUnnamed || isUncomparableOffered) && renderDeviceChoice()}
         {isRegisterInView && (
           <CalibrationRegisterUnit
             family={family}
@@ -1085,6 +1106,7 @@ export function CalibrationWizard({
   function uncheckedReason(): UncheckedReason | undefined {
     if (writableFamily === null) return undefined;
     if (isUnanswered) return { reason: "unanswered", namesSerialFirmware: isUnansweredOverInfo };
+    if (isUnitUncomparable) return { reason: "uncomparable" };
     if (isUnitUnchecked) {
       return { reason: "unreadable", family: getSensorFamilyLabel(writableFamily) };
     }

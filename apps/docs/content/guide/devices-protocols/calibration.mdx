@@ -149,10 +149,11 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    device answers as the family the procedure is for and every required
    instrument is connected. Started from a device, the wizard also checks the
    serial number the unit reports against that device's record, and a different
-   serial stops the run; a unit that reports no serial cannot be checked, so make
-   sure the right one is on the port. Started from a procedure's page, the
-   wizard looks the serial the unit reports up among the devices you can see,
-   or asks **Which device is this?** when the firmware does not report one.
+   serial stops the run; a unit that reports no serial, or a MiniPAR registered
+   before it reported its MAC, cannot be checked, so make sure the right one is
+   on the port. Started from a procedure's page, the wizard looks the serial
+   the unit reports up among the devices you can see, or asks **Which device is
+   this?** when the firmware does not report one.
    Serials are compared without separators or letter case, so a device
    registered as `aa-bb-cc-dd-ee-ff` is the unit that reports
    `AA:BB:CC:DD:EE:FF`. A MultispeQ reports four bytes of its Bluetooth
@@ -222,7 +223,9 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    select **Reconnect the device**. **Write to device** first asks you to
    confirm, naming the device and its serial; check that the unit on the port is
    that device, then select **Write**. For a unit that did not report its
-   serial, the confirmation says the platform could not check it. **Write** writes each
+   serial, the confirmation says the platform could not check it. A MiniPAR registered
+   before it reported its MAC is written with the same warning, since its registered
+   serial cannot be held against the MAC. **Write** writes each
    approved block and verifies it by reading it back. A block that is not
    verified may have reached the device in part, so do not trust the device
    until it is written again: the session counts as written only once every

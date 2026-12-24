@@ -4,6 +4,7 @@ import { zReasonRefusal } from "../../shared/errors.ts";
 import { zListFilter, zListSort, zPaginated, zPaginationQuery } from "../../shared/listing.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zCommandFormat, zExperiment } from "../experiment/experiment.schema.ts";
+import type { SensorFamily } from "../protocol/protocol.schema.ts";
 import { zProtocolFamily, zSensorFamily } from "../protocol/protocol.schema.ts";
 
 // --- Iot Credentials ---
@@ -153,6 +154,19 @@ export function normalizedSerial(serial: string): string {
 /** Six bytes, compared without separators or letter case, as serials are. */
 export function isMultispeqAddress(serial: string): boolean {
   return /^[0-9a-f]{12}$/.test(normalizedSerial(serial));
+}
+
+/** Whether a family's devices may be registered under a serial its units cannot be held against. */
+export function mayHoldUncomparableSerial(family: SensorFamily): boolean {
+  return family === "minipar";
+}
+
+/**
+ * Whether a registered serial can be held against the one a unit reports. A MiniPAR reports its
+ * MAC, so one registered under a serial typed before it did is compared to nothing.
+ */
+export function isComparableSerial(registered: string, family: SensorFamily): boolean {
+  return !mayHoldUncomparableSerial(family) || /^[0-9a-f]{12}$/.test(normalizedSerial(registered));
 }
 
 /** The four bytes of its address a MultispeQ reports over USB, never a registration key. */

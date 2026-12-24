@@ -124,6 +124,7 @@ export function CalibrationWriteStep({
           {reported === undefined && namesSerialFirmware && (
             <p>{t("iot.calibration.write.ambitSerialFirmware")}</p>
           )}
+          {unit.kind === "uncomparable" && <p>{t("iot.calibration.write.uncomparable")}</p>}
         </div>
         {unit.kind === "mismatch" && (
           <Alert variant="destructive">

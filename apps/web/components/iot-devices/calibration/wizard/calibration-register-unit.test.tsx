@@ -32,7 +32,7 @@ describe("CalibrationRegisterUnit", () => {
     render(
       <CalibrationRegisterUnit
         family="minipar"
-        unit={{ kind: "unregistered", serial: "FF:EE:DD:CC:BB:AA" }}
+        unit={{ kind: "unregistered", serial: "FF:EE:DD:CC:BB:AA", uncomparable: [] }}
         organizationId={null}
         onRegistered={onRegistered}
       />,

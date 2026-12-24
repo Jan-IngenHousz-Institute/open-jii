@@ -220,6 +220,18 @@ describe("CalibrationWriteStep", () => {
       expect(screen.getByText("A4:CF:12:AA:93:B1")).toBeInTheDocument();
     });
 
+    it("says a unit cannot be checked against a serial registered before it reported one", () => {
+      renderStep({
+        unit: { kind: "uncomparable", serial: "A4:CF:12:6B:3E:01", expected: "MP-07" },
+      });
+
+      expect(screen.getByText("iot.calibration.write.unitReports")).toHaveTextContent(
+        "A4:CF:12:6B:3E:01",
+      );
+      expect(screen.getByText("iot.calibration.write.uncomparable")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.wrongUnit")).toBeNull();
+    });
+
     it("says nothing about the unit with no port open", () => {
       renderStep({ unit: undefined });
 

@@ -104,10 +104,11 @@ device you can see is never offered **Register this unit**. The dialog's **Ownin
 organization** starts on the calibration's organization when you belong to it, and on
 your personal workspace otherwise; you can choose another either way.
 
-A unit whose firmware reports no serial, such as a MiniPAR, cannot be looked up, so it
-is always offered **Register this unit**, registered or not. The wizard asks **Which
-device is this?** and, under the list, offers to register it with the family filled in
-and the serial left for you to type.
+A MiniPAR on firmware from mid-June 2026 reports its MAC and is looked up like any unit.
+On older firmware it reports no serial, so the wizard asks **Which device is this?** and
+offers to register it with the serial left for you to type. When a MAC matches nothing,
+the wizard also lists the MiniPARs registered under a typed serial before they reported
+their MAC, and writing to one warns that the unit could not be checked.
 
 A MultispeQ reports four bytes of its address, which are not enough to name it on
 their own. The wizard lists the MultispeQs whose address starts or ends with those four
@@ -119,8 +120,10 @@ that neither starts nor ends with them.
 
 A protocol's **Connect & Test** panel does the same: a connected unit that matches no
 device you can see offers **Register this device**, and you stay on the protocol to keep
-testing. A unit that reports no serial is always offered **Not registered yet? Register
-this device**, since the panel cannot tell whether it is registered.
+testing. A MiniPAR whose MAC matches nothing is offered nothing while a MiniPAR you can
+see is registered under a typed serial, since the unit may be that one. A unit that
+reports no serial is always offered **Not registered yet? Register this device**, since
+the panel cannot tell whether it is registered.
 
 If the platform cannot be asked which device a unit is, the wizard and the panel say so
 and offer **Ask again**, and neither offers to register the unit until it answers.

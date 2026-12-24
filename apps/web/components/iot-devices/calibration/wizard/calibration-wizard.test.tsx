@@ -1451,6 +1451,36 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       expect(createSpy.body).not.toHaveProperty("reportedSerial");
     });
+
+    // Registered before the platform read a MiniPAR's MAC, so the MAC is held against nothing.
+    it("runs a MiniPAR registered under a typed serial with the unchecked warning, sending its MAC", async () => {
+      await connectMiniPar([420, 150, 8.33], "A4:CF:12:6B:3E:01");
+      const createSpy = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      render(
+        <CalibrationWizard
+          deviceId={DEVICE_ID}
+          family="minipar"
+          serialNumber="MP-07"
+          onClose={vi.fn()}
+        />,
+      );
+
+      await userEvent.click(await screen.findByRole("radio"));
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+
+      expect(
+        await screen.findByText("iot.calibration.connect.uncomparableUnit"),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.connect.wrongUnit")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      await answerThreePoints();
+      await screen.findByRole("button", { name: "iot.calibration.review.approve" });
+
+      expect(createSpy.body).toMatchObject({ reportedSerial: "A4:CF:12:6B:3E:01" });
+    });
   });
 
   describe("a refusal from the platform", () => {
@@ -2493,6 +2523,39 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(screen.getByText(OTHER_SERIAL)).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "iot.calibration.write.action" })).toBeNull();
       });
+
+      // Registered before the platform read a MiniPAR's MAC, so the MAC is held against nothing.
+      it("writes a unit whose device was registered under a typed serial, with the unchecked warning", async () => {
+        await connectMiniPar([420, 150, 8.33], "A4:CF:12:6B:3E:01");
+        const { reportSpy } = mountWrite();
+        render(
+          <CalibrationWizard
+            deviceId={DEVICE_ID}
+            family="minipar"
+            serialNumber="MP-07"
+            onClose={vi.fn()}
+          />,
+        );
+
+        await approveCapture();
+
+        expect(await screen.findByText("iot.calibration.write.uncomparable")).toBeInTheDocument();
+        expect(screen.queryByText("iot.calibration.write.wrongUnit")).toBeNull();
+        await userEvent.click(
+          await screen.findByRole("button", { name: "iot.calibration.write.action" }),
+        );
+        expect(
+          await screen.findByText("iot.calibration.write.confirm.uncomparable"),
+        ).toBeInTheDocument();
+        await userEvent.click(
+          screen.getByRole("button", { name: "iot.calibration.write.confirm.action" }),
+        );
+
+        await waitFor(() => {
+          expect(reportSpy.called).toBe(true);
+        });
+        expect(reportSpy.body).toMatchObject({ reportedSerial: "A4:CF:12:6B:3E:01" });
+      });
     });
 
     it("offers no Write for a unit swapped in after approving, and names both serials", async () => {
@@ -2845,6 +2908,13 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         name: "Typed MiniPAR",
       });
       server.mount(contract.iot.listIotDevices, { body: [typed] });
+      server.mount(contract.iot.lookupIotDevice, {
+        body: (call: SpyCall) => ({
+          device: serialsMatch(call.query.serialNumber, typed.serialNumber, "minipar")
+            ? typed
+            : null,
+        }),
+      });
       const createSpy = server.mount(contract.iot.createCalibrationRun, {
         status: 201,
         body: createCalibrationRun({ deviceId: typed.id, definitionId: DEFINITION_ID }),
@@ -3007,6 +3077,37 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           expect(createRun.params.deviceId).toBe(NEW_DEVICE.id);
         });
         expect(createRun.body).toMatchObject({ reportedSerial: "ffeeddccbbaa" });
+      });
+
+      // A MiniPAR registered before the platform read its MAC is found by no lookup, so the
+      // operator can name it, and only such a MiniPAR is listed.
+      it("lets the operator name a MiniPAR registered under a typed serial, beside Register", async () => {
+        const typed = createIotDevice({
+          deviceType: "minipar",
+          serialNumber: "MP-07",
+          name: "Typed MiniPAR",
+        });
+        server.mount(contract.iot.listIotDevices, { body: [REGISTERED, typed] });
+        const { createRun } = mountRegistration();
+        await connectMiniPar([420, 150, 8.33], "A4:CF:12:6B:3E:01");
+        renderSitting();
+        await openConnect();
+
+        expect(await screen.findByText("iot.calibration.sitting.unregistered")).toBeInTheDocument();
+        expect(
+          await screen.findByText("iot.calibration.sitting.whichDeviceUncomparableHint"),
+        ).toBeInTheDocument();
+        expect(screen.queryByRole("radio", { name: /Bench MiniPAR/ })).toBeNull();
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+
+        await userEvent.click(screen.getByRole("radio", { name: /Typed MiniPAR/ }));
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+        await answerThreePoints();
+
+        await waitFor(() => {
+          expect(createRun.params.deviceId).toBe(typed.id);
+        });
+        expect(createRun.body).toMatchObject({ reportedSerial: "A4:CF:12:6B:3E:01" });
       });
 
       it("never offers Register for a unit a device the operator can see matches", async () => {

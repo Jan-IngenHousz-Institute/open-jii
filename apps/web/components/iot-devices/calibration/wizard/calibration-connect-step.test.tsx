@@ -375,6 +375,16 @@ describe("CalibrationConnectStep", () => {
       expect(screen.queryByText("iot.calibration.connect.wrongUnit")).toBeNull();
     });
 
+    // Registered before the platform read a MiniPAR's MAC: the unit named itself, and nothing
+    // on record can confirm or contradict it.
+    it("warns that a unit cannot be checked against a serial registered before it reported one", () => {
+      renderConnected({ kind: "uncomparable", serial: "A4:CF:12:6B:3E:01", expected: "MP-07" });
+
+      expect(screen.getByText("iot.calibration.connect.uncomparableUnit")).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.connect.unitNamed")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.connect.wrongUnit")).toBeNull();
+    });
+
     // A MiniPAR that did not answer the serial read, and an Ambit, whose MAC is not in its
     // connect handshake, leave nothing to compare, and the row says so rather than letting
     // silence read as a match.

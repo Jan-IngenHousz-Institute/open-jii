@@ -1,5 +1,9 @@
 import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { isMultispeqAddressPart } from "@repo/api/domains/iot/iot.schema";
+import {
+  isComparableSerial,
+  isMultispeqAddressPart,
+  mayHoldUncomparableSerial,
+} from "@repo/api/domains/iot/iot.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 
 interface RegisteredDevice {
@@ -18,7 +22,9 @@ export type UnitOnPort<Device extends RegisteredDevice = RegisteredDevice> =
   // The platform has not answered yet, so nothing is claimed about the unit.
   | { kind: "unchecked"; serial: string }
   | { kind: "failed"; serial: string }
-  | { kind: "unregistered"; serial: string }
+  // No lookup finds a device registered under a serial no unit can be held against, so the
+  // unit may still be one of `uncomparable`.
+  | { kind: "unregistered"; serial: string; uncomparable: Device[] }
   | { kind: "registered"; serial: string; device: Device };
 
 /** What the Register device dialog starts from for a unit nobody registered. */
@@ -72,9 +78,23 @@ export function unitOnPort<Device extends RegisteredDevice>(
     return hasFailed ? { kind: "failed", serial } : { kind: "unchecked", serial };
   }
 
-  return lookup.device === null
-    ? { kind: "unregistered", serial }
-    : { kind: "registered", serial, device: lookup.device };
+  if (lookup.device !== null) {
+    return { kind: "registered", serial, device: lookup.device };
+  }
+
+  const isFleetNeeded = mayHoldUncomparableSerial(family);
+  if (isFleetNeeded && fleet === undefined) {
+    return hasFailed ? { kind: "failed", serial } : { kind: "unchecked", serial };
+  }
+  const uncomparable = (fleet ?? []).filter(
+    (device) => device.deviceType === family && !isComparableSerial(device.serialNumber, family),
+  );
+  return { kind: "unregistered", serial, uncomparable };
+}
+
+/** A unit the lookup did not find that may be a device only the operator can name. */
+export function mayBeUncomparableDevice(unit: UnitOnPort): boolean {
+  return unit.kind === "unregistered" && unit.uncomparable.length > 0;
 }
 
 /**
