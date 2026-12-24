@@ -37,6 +37,10 @@ export class OverheardTransport implements ITransportAdapter {
     this.adapter.onDataLost?.(listener);
   }
 
+  onLost(listener: (reason: Error) => void): void {
+    this.adapter.onLost?.(listener);
+  }
+
   onStatusChanged(listener: (connected: boolean, error?: Error) => void): void {
     this.adapter.onStatusChanged(listener);
   }

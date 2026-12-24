@@ -248,4 +248,13 @@ describe("WebSerialAccess on an Ambyte", () => {
 
     expect(reply).toBeUndefined();
   });
+
+  it("stops waiting for an answer the moment the unit's cable is pulled", async () => {
+    const { port, count } = unitOnPort({ answer: ambyteConsole(""), goneAtMs: 5_000 });
+
+    const { seconds } = await read("ambyte", port);
+
+    expect(seconds).toBeLessThan(6);
+    expect(count.opens).toBe(1);
+  });
 });
