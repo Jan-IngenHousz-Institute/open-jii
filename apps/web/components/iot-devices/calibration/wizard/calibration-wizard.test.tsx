@@ -5726,6 +5726,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
             body: [createCalibrationDefinitionSummary({ id: DEFINITION_ID, family: "ambyte" })],
           });
           mountProcedure(createCalibrationDefinition({ id: DEFINITION_ID, family: "ambyte" }));
+          server.mount(contract.iot.listIotDevices, { body: [AMBYTE] });
           server.mount(contract.iot.lookupIotDevice, { body: { device: AMBYTE } });
           server.mount(contract.iot.listIotFirmwareReleases, {
             body: {
