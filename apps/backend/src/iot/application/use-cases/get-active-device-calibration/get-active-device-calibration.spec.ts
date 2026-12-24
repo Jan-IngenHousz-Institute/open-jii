@@ -1,5 +1,9 @@
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import { outdatedCalibrationBlocks } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { FirmwareRange } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { calibrationDefinitionVersions, calibrationRuns, eq } from "@repo/database";
 
+import { formatDates } from "../../../../common/utils/date-formatter";
 import { assertSuccess } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
 import { IotCalibrationDefinitionRepository } from "../../../core/repositories/iot-calibration-definition.repository";
@@ -65,18 +69,31 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
 
   const approveRun = async (
     blocks: Record<string, { coefficients: Record<string, number | number[]> }>,
+    ran: {
+      versionId?: string | null;
+      firmwareVersion?: string;
+      inputSource?: "bench_wizard" | "external_bench";
+      ranAt?: Date;
+    } = {},
   ) => {
     const run = await runRepository.create({
       definitionId,
-      definitionVersionId,
+      definitionVersionId: ran.versionId === undefined ? definitionVersionId : ran.versionId,
       deviceId,
       requestedBy: userId,
-      inputSource: "bench_wizard",
+      inputSource: ran.inputSource ?? "bench_wizard",
+      firmwareVersion: ran.firmwareVersion,
       // The only status the repository is ever asked to approve; the use case refuses
       // anything else, and approve() now re-asserts it inside its transaction.
       status: "computed",
     });
     assertSuccess(run);
+    if (ran.ranAt !== undefined) {
+      await testApp.database
+        .update(calibrationRuns)
+        .set({ createdAt: ran.ranAt })
+        .where(eq(calibrationRuns.id, run.value.id));
+    }
     const approved = await runRepository.approve(run.value.id, deviceId, blocks, userId);
     assertSuccess(approved);
     return approved.value.id;
@@ -176,5 +193,172 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
     expect(result.value?.blocks.spec.calibrationId).toBe(specOnly);
     expect(result.value?.blocks.spec.writtenToDeviceAt).toBeNull();
     expect(result.value?.blocks.spec.writeResult).toBeNull();
+  });
+
+  describe("the firmware each calibration was made for", () => {
+    const PAR = { par: { coefficients: { slope: 0.96 } } };
+    const TO_1_05: FirmwareRange = { minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" };
+    const FROM_1_06: FirmwareRange = { minFirmwareVersion: "1.06", maxFirmwareVersion: null };
+
+    const releaseFor = async (version: number, range: FirmwareRange) => {
+      const [release] = await testApp.database
+        .insert(calibrationDefinitionVersions)
+        .values({
+          definitionId,
+          version,
+          captureProcedure: PROCEDURE,
+          script: "submit({})",
+          outputSchema: { blocks: { par: { spec: { type: "number" } } } },
+          ...range,
+          createdBy: userId,
+        })
+        .returning();
+      return release.id;
+    };
+
+    const markVerified = async (calibrationId: string) => {
+      const written = await runRepository.markWritten(calibrationId, {
+        writeId: crypto.randomUUID(),
+        reportedBy: userId,
+        exchanges: {},
+        writeResults: { par: { verified: true } },
+      });
+      assertSuccess(written);
+    };
+
+    const readActive = async () => {
+      const result = await useCase.execute(deviceId);
+      assertSuccess(result);
+      if (result.value === null) {
+        throw new Error("The device has no calibration in force");
+      }
+      return result.value;
+    };
+
+    it("names the range of the version the run relied on, and nothing on the unit before a write", async () => {
+      const ranAt = new Date("2026-12-01T10:00:00.000Z");
+      await approveRun(PAR, {
+        versionId: await releaseFor(2, TO_1_05),
+        firmwareVersion: "1.05",
+        ranAt,
+      });
+
+      const { blocks } = await readActive();
+
+      expect(blocks.par.firmwareRange).toEqual({ ...TO_1_05, provenAt: ranAt });
+      expect(blocks.par.onDevice).toBeNull();
+    });
+
+    it("keeps the earlier calibration on the unit until the newer one is written and verified", async () => {
+      const older = await approveRun(PAR, {
+        versionId: await releaseFor(2, TO_1_05),
+        firmwareVersion: "1.05",
+      });
+      await markVerified(older);
+      const newer = await approveRun(PAR, {
+        versionId: await releaseFor(3, FROM_1_06),
+        firmwareVersion: "1.06",
+      });
+
+      const unwritten = await readActive();
+      expect(unwritten.blocks.par.calibrationId).toBe(newer);
+      expect(unwritten.blocks.par.firmwareRange).toMatchObject(FROM_1_06);
+      expect(unwritten.blocks.par.onDevice).toMatchObject({
+        calibrationId: older,
+        firmwareRange: TO_1_05,
+      });
+
+      await markVerified(newer);
+      const written = await readActive();
+      expect(written.blocks.par.onDevice).toMatchObject({
+        calibrationId: newer,
+        firmwareRange: FROM_1_06,
+      });
+    });
+
+    it.each([
+      ["a run that recorded no version", { versionId: null, firmwareVersion: "1.05" }],
+      ["a bench tool's run that named no firmware", { inputSource: "external_bench" as const }],
+      [
+        "a bench tool's run on firmware its version does not apply to",
+        { inputSource: "external_bench" as const, firmwareVersion: "1.06" },
+      ],
+      ["a run on a build without a version number", { firmwareVersion: "g2a76435-dirty" }],
+    ])("names no range for %s", async (_case, ran) => {
+      await approveRun(PAR, { versionId: await releaseFor(2, TO_1_05), ...ran });
+
+      const { blocks } = await readActive();
+
+      expect(blocks.par.firmwareRange).toBeNull();
+    });
+
+    it("names the range for a bench tool's run on firmware the version applies to", async () => {
+      await approveRun(PAR, {
+        versionId: await releaseFor(2, TO_1_05),
+        inputSource: "external_bench",
+        firmwareVersion: "1.04",
+      });
+
+      expect((await readActive()).blocks.par.firmwareRange).toMatchObject(TO_1_05);
+    });
+
+    it("gives the firmware the unit named in its newest run, whichever run was approved last", async () => {
+      const newestAt = new Date("2026-12-02T10:00:00.000Z");
+      await approveRun(PAR, { firmwareVersion: "1.06", ranAt: newestAt });
+      await approveRun(PAR, {
+        firmwareVersion: "1.05",
+        ranAt: new Date("2026-12-01T10:00:00.000Z"),
+      });
+
+      expect((await readActive()).benchFirmware).toEqual({ version: "1.06", reportedAt: newestAt });
+    });
+
+    // A bench tool can hand in a session from months ago, so its date says nothing.
+    it("takes no firmware from a bench tool's run", async () => {
+      await approveRun(PAR, { inputSource: "external_bench", firmwareVersion: "1.04" });
+
+      expect((await readActive()).benchFirmware).toBeNull();
+    });
+
+    // The last thing seen on the unit stays the flash: a bench tool moved it on after that.
+    it("marks a flashed device until an approved calibration for its firmware is verified on it", async () => {
+      const flashedAt = "2026-12-02T10:00:00.000Z";
+      const needed = async () =>
+        outdatedCalibrationBlocks(formatDates(await readActive()), "1.06", flashedAt);
+
+      const older = await approveRun(PAR, {
+        versionId: await releaseFor(2, TO_1_05),
+        firmwareVersion: "1.05",
+        ranAt: new Date("2026-12-01T10:00:00.000Z"),
+      });
+      await markVerified(older);
+      expect(await needed()).toMatchObject([{ name: "par", isLastVerified: false }]);
+
+      const newer = await approveRun(PAR, {
+        versionId: await releaseFor(3, { minFirmwareVersion: "1.07", maxFirmwareVersion: null }),
+        inputSource: "external_bench",
+        firmwareVersion: "1.07",
+        ranAt: new Date("2026-12-03T10:00:00.000Z"),
+      });
+      expect(await needed()).toMatchObject([
+        { name: "par", isLastVerified: true, isWriteEnough: true },
+      ]);
+
+      await markVerified(newer);
+      expect(await needed()).toEqual([]);
+    });
+
+    it("reads a device with many calibrations in two queries", async () => {
+      const versionId = await releaseFor(2, TO_1_05);
+      for (let count = 0; count < 5; count++) {
+        await markVerified(await approveRun(PAR, { versionId, firmwareVersion: "1.05" }));
+      }
+      const select = vi.spyOn(testApp.database, "select");
+
+      await readActive();
+
+      expect(select).toHaveBeenCalledTimes(2);
+      select.mockRestore();
+    });
   });
 });

@@ -159,6 +159,11 @@ firmware** is the first firmware that needs it. Where two ranges overlap, the hi
 version wins, so units on that firmware or later run the new version and units on older
 firmware keep running the earlier one.
 
+Set **Newest firmware** on a version when you know which firmware it stops fitting. A
+released version cannot be changed, so one left at **Any** stays open at that end, and
+a device calibrated with it is never marked
+[Needs recalibration](#needs-recalibration) on newer firmware.
+
 While a draft is open, **Run at the bench** on the procedure's page asks what to run:
 the draft, as a test run, or the released version that fits the unit, whose runs can
 be approved and written. With only a draft, or only released versions, it runs that
@@ -685,6 +690,56 @@ the first unit's tab. Someone who manages only a later unit's device hears about
 the sitting when that unit computes.
 
 {/* MEDIA: SHOT (needs a calibration rig and an account with calibration switched on) the device Calibration tab with the In force card, and the wizard's Review step. */}
+
+### Needs recalibration
+
+**In force** marks a block of coefficients **Needs recalibration** when the device
+runs firmware outside the range its calibration was made for, whether newer or
+older. A sentence below the mark gives the firmware and the range. It is about the
+calibration in force or, while that one still has to be written and verified, about
+the calibration last verified on the device. The device's
+[Firmware tab](/guide/devices-protocols/firmware#after-a-flash-the-calibration-may-no-longer-fit)
+shows the same mark, and warns before a flash that would cause it.
+
+The platform goes by the latest of three things it knows about the device:
+
+- the last flash at the bench that put its release on the unit. A flash that failed
+  only after its images were written and checked counts too;
+- the version the device reported in the last 30 days. Only a device that connects
+  by itself, such as an Ambyte, reports under its own name. A MiniPAR, an Ambit and
+  a MultispeQ never do;
+- the version it named at the bench in its last approved session.
+
+Firmware seen before a session was recorded does not count against the calibration
+that session gave, because the session found the device on firmware inside the range.
+
+Select **Recalibrate** to start a session with the version that fits the firmware.
+The mark goes away once a calibration made for that firmware is written to the
+device and verified. Approving one is not enough, because the coefficients reach the
+device only with the write. When an approved session only has to be written, the
+card offers **Open the approved session**, where you find **Write to device**. Both
+buttons need **Can edit**.
+
+When the flashes, the reports or the calibration cannot be loaded and nothing is
+marked, both tabs say that the check could not be made. Reload the page to try again.
+
+A missing mark is not proof that a calibration fits. The platform marks only what it
+knows, so it stays silent when:
+
+- the version the calibration was made with is open at that end. One whose **Newest
+  firmware** is **Any** never runs out on newer firmware;
+- the device has reported no firmware, was never flashed at the bench and has no
+  approved session from the wizard or the phone;
+- the device's reports are older than 30 days;
+- the reports belong to experiments you cannot open. Someone who can open them may
+  see a mark that you do not;
+- the new firmware shows only in readings that a phone or an Ambyte sent for a
+  sensor. The platform does not take a sensor's firmware from those;
+- the device runs a developer build whose version does not start with a number. A
+  build such as `1.4.0-3-g2a76435` is treated as 1.4.0;
+- the session behind the calibration named no firmware, or named one outside the
+  range of the version it recorded. Sessions handed in by a bench tool and sessions
+  from before procedures had versions can be like that.
 
 ## Bench references
 

@@ -1,4 +1,8 @@
-import { createActiveDeviceCalibration, createCalibrationRun } from "@/test/factories";
+import {
+  createActiveCalibrationBlock,
+  createActiveDeviceCalibration,
+  createCalibrationRun,
+} from "@/test/factories";
 import { render, screen } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -67,14 +71,14 @@ describe("CalibrationReview", () => {
     renderReview({
       active: createActiveDeviceCalibration({
         blocks: {
-          par: {
+          par: createActiveCalibrationBlock({
             coefficients: { slope: 0.91, intercept: -0.5 },
             calibrationId: "33333333-3333-4333-8333-333333333333",
             runId: "44444444-4444-4444-8444-444444444444",
             validFrom: "2026-09-01T10:05:00.000Z",
             writtenToDeviceAt: null,
             writeResult: null,
-          },
+          }),
         },
       }),
     });
@@ -90,14 +94,14 @@ describe("CalibrationReview", () => {
     renderReview({
       active: createActiveDeviceCalibration({
         blocks: {
-          par: {
+          par: createActiveCalibrationBlock({
             coefficients: { slope: 0.96, intercept: -1.08 },
             calibrationId: "33333333-3333-4333-8333-333333333333",
             runId: "44444444-4444-4444-8444-444444444444",
             validFrom: "2026-09-01T10:05:00.000Z",
             writtenToDeviceAt: null,
             writeResult: null,
-          },
+          }),
         },
       }),
     });
@@ -269,14 +273,14 @@ describe("CalibrationReview", () => {
       unitCoefficients: { par: { slope: 0.5, intercept: 0 } },
       active: createActiveDeviceCalibration({
         blocks: {
-          par: {
+          par: createActiveCalibrationBlock({
             coefficients: { slope: 0.91, intercept: -0.5 },
             calibrationId: "33333333-3333-4333-8333-333333333333",
             runId: "44444444-4444-4444-8444-444444444444",
             validFrom: "2026-09-01T10:05:00.000Z",
             writtenToDeviceAt: null,
             writeResult: null,
-          },
+          }),
         },
       }),
     });

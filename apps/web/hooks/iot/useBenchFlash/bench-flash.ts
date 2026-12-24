@@ -21,6 +21,9 @@ import type { AmbyteWifiOutcome } from "./ambyte-wifi-check";
 import type { CheckedRelease } from "./checked-release";
 import { FlashStopped } from "./flash-stopped";
 
+/** The steps that run once every image was read back, so a flash that stops there put its release on. */
+const STEPS_AFTER_VERIFY = ["restart", "check_identity"] as const;
+
 /** Where a flash stopped, as the device action record keeps it. */
 export const BENCH_FLASH_STEPS = [
   "download",
@@ -31,21 +34,18 @@ export const BENCH_FLASH_STEPS = [
   "check_partition_table",
   "write",
   "verify",
-  "restart",
-  "check_identity",
+  ...STEPS_AFTER_VERIFY,
   "record",
   "issue",
 ] as const;
 
 export type BenchFlashStep = (typeof BENCH_FLASH_STEPS)[number];
 
+export const isStepAfterVerify = (step: string) =>
+  STEPS_AFTER_VERIFY.some((after) => after === step);
+
 /** The steps that stop a flash once its first write has begun. */
-const STEPS_AFTER_WRITING: readonly BenchFlashStep[] = [
-  "write",
-  "verify",
-  "restart",
-  "check_identity",
-];
+const STEPS_AFTER_WRITING: readonly BenchFlashStep[] = ["write", "verify", ...STEPS_AFTER_VERIFY];
 
 /**
  * The release whose write onto a device failed part way at a bench, from the device's flashes,

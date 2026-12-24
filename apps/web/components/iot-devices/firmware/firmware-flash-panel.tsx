@@ -35,6 +35,7 @@ import { EmptyState } from "@repo/ui/components/empty-state";
 import { FirmwareAmbyteHeldImage } from "./firmware-ambyte-held-image";
 import { FirmwareAmbyteSettingsForm } from "./firmware-ambyte-settings-form";
 import type { AmbyteSettingsValues, AmbyteWriteMode } from "./firmware-ambyte-settings-form";
+import { FirmwareFlashRangeWarning } from "./firmware-flash-range-warning";
 import { FirmwareFlashReleasePicker } from "./firmware-flash-release-picker";
 import { FirmwareFlashStatus } from "./firmware-flash-status";
 
@@ -310,13 +311,18 @@ export function FirmwareFlashPanel({
 
   function renderPicker() {
     return (
-      <FirmwareFlashReleasePicker
-        releases={flashable}
-        picked={picked}
-        choice={choice}
-        running={running}
-        onPick={setPickedTag}
-      />
+      <>
+        <FirmwareFlashReleasePicker
+          releases={flashable}
+          picked={picked}
+          choice={choice}
+          running={running}
+          onPick={setPickedTag}
+        />
+        {canFlash && (
+          <FirmwareFlashRangeWarning deviceId={device.id} releaseVersion={picked.version} />
+        )}
+      </>
     );
   }
 

@@ -1,10 +1,13 @@
 import {
+  createActiveCalibrationBlock,
+  createActiveDeviceCalibration,
   createCalibrationDefinitionSummary,
   createCalibrationRun,
   createCalibrationRunDetail,
   createCapabilities,
-  createDeviceCalibration,
+  createFlashAction,
   createIotDeviceDetail,
+  createProvenFirmwareRange,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen } from "@/test/test-utils";
@@ -24,6 +27,18 @@ function mountDevice(overrides: Parameters<typeof createIotDeviceDetail>[0] = {}
   });
 }
 
+function mountFlashedTo(version: string) {
+  return server.mount(contract.iot.listDeviceActions, {
+    body: {
+      items: [createFlashAction({ written: { tag: `v${version}`, version } })],
+      page: 1,
+      pageSize: 20,
+      totalPages: 1,
+      totalCount: 1,
+    },
+  });
+}
+
 describe("DeviceCalibrationContent", () => {
   beforeEach(() => {
     vi.mocked(useParams).mockReturnValue({ deviceId: DEVICE_ID });
@@ -35,7 +50,7 @@ describe("DeviceCalibrationContent", () => {
   it("shows the calibration in force and the sessions on record", async () => {
     mountDevice();
     server.mount(contract.iot.getActiveDeviceCalibration, {
-      body: createDeviceCalibration({ deviceId: DEVICE_ID }),
+      body: createActiveDeviceCalibration({ deviceId: DEVICE_ID }),
     });
     server.mount(contract.iot.listDeviceCalibrationRuns, {
       body: [createCalibrationRun({ deviceId: DEVICE_ID, status: "approved" })],
@@ -45,6 +60,76 @@ describe("DeviceCalibrationContent", () => {
 
     expect(await screen.findByText("0.96")).toBeInTheDocument();
     expect(await screen.findByText("iot.calibration.status.approved")).toBeInTheDocument();
+  });
+
+  it("marks a calibration the device's firmware left behind, with the way to a new one", async () => {
+    mountDevice({ capabilities: createCapabilities({ canManage: true }) });
+    server.mount(contract.iot.getActiveDeviceCalibration, {
+      body: createActiveDeviceCalibration({
+        deviceId: DEVICE_ID,
+        blocks: {
+          par: createActiveCalibrationBlock({
+            firmwareRange: createProvenFirmwareRange({ maxFirmwareVersion: "1.05" }),
+          }),
+        },
+        benchFirmware: { version: "1.05", reportedAt: "2026-09-01T10:00:00.000Z" },
+      }),
+    });
+    server.mount(contract.iot.listDeviceCalibrationRuns, { body: [] });
+    mountFlashedTo("1.06");
+
+    render(<DeviceCalibrationContent />);
+
+    expect(await screen.findByText("iot.calibration.recalibration.needed")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "iot.calibration.recalibration.recalibrate" }),
+    );
+    expect(await screen.findByText("iot.calibration.choose.hint")).toBeInTheDocument();
+  });
+
+  // A write that failed may have left part of itself, so nothing says what the unit still holds.
+  it("names the calibration last verified on the unit after a write that did not verify", async () => {
+    mountDevice({ capabilities: createCapabilities({ canManage: true }) });
+    server.mount(contract.iot.getActiveDeviceCalibration, {
+      body: createActiveDeviceCalibration({
+        deviceId: DEVICE_ID,
+        blocks: {
+          par: createActiveCalibrationBlock({
+            writeResult: { verified: false },
+            firmwareRange: createProvenFirmwareRange({ minFirmwareVersion: "1.06" }),
+            onDevice: {
+              calibrationId: crypto.randomUUID(),
+              firmwareRange: createProvenFirmwareRange({ maxFirmwareVersion: "1.05" }),
+            },
+          }),
+        },
+      }),
+    });
+    server.mount(contract.iot.listDeviceCalibrationRuns, { body: [] });
+    mountFlashedTo("1.06");
+
+    render(<DeviceCalibrationContent />);
+
+    expect(
+      await screen.findByText(
+        "iot.calibration.recalibration.reasonLastVerified:1.06:errors.firmwareRange.upTo",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.active.unconfirmed")).toBeInTheDocument();
+  });
+
+  it("says when the check could not be made, beside the calibration in force", async () => {
+    mountDevice();
+    server.mount(contract.iot.getActiveDeviceCalibration, {
+      body: createActiveDeviceCalibration({ deviceId: DEVICE_ID }),
+    });
+    server.mount(contract.iot.listDeviceCalibrationRuns, { body: [] });
+    server.mount(contract.iot.listDeviceActions, { status: 500 });
+
+    render(<DeviceCalibrationContent />);
+
+    expect(await screen.findByText("iot.calibration.recalibration.unread")).toBeInTheDocument();
+    expect(screen.getByText("0.96")).toBeInTheDocument();
   });
 
   it("shows a failed session's error and a load failure of the list", async () => {

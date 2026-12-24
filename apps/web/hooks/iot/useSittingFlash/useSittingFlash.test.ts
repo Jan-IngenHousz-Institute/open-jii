@@ -1,15 +1,27 @@
+import { useDeviceRecalibration } from "@/hooks/iot/useDeviceRecalibration/useDeviceRecalibration";
 import type {
   BenchHandOver,
   GroupFlashMember,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { stubBlobReading } from "@/test/blob-reading";
-import { createFirmwareRelease, createFlashAction } from "@/test/factories";
+import {
+  createActiveCalibrationBlock,
+  createActiveDeviceCalibration,
+  createFirmwareRelease,
+  createFlashAction,
+  createProvenFirmwareRange,
+} from "@/test/factories";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { act, renderHook, waitFor } from "@/test/test-utils";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import {
+  zFlashAction,
+  zFlashWritten,
+} from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import type { FlashAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { FlashPlan, FlashProgress } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
@@ -126,6 +138,24 @@ function fakePort(): SerialPort {
   };
 }
 
+const unitOn = (port: SerialPort): GroupFlashMember => ({
+  deviceId: DEVICE_ID,
+  serialNumber: SERIAL,
+  family: "ambit",
+  unitId: "unit-1",
+  source: { kind: "serial", port },
+  release: { kind: "picked", release: V140, isDefault: true },
+  reported: "1.3.0",
+  storage: { kind: "declared", formats: null },
+});
+
+const HAND_OVER: BenchHandOver = {
+  isConnected: () => true,
+  close: () => Promise.resolve(),
+  reopen: () => Promise.resolve(),
+  remove: () => Promise.resolve(),
+};
+
 let restoreBlobReading: () => void;
 
 beforeAll(() => {
@@ -150,30 +180,15 @@ describe("useSittingFlash", () => {
     const port = fakePort();
     const close = vi.fn(() => Promise.resolve());
     const reopen = vi.fn((_unitId: string, _port?: SerialPort) => Promise.resolve());
-    const handOver: BenchHandOver = {
-      isConnected: () => true,
-      close,
-      reopen,
-      remove: () => Promise.resolve(),
-    };
+    const handOver: BenchHandOver = { ...HAND_OVER, close, reopen };
     const { result } = renderHook(() =>
       useSittingFlash("ambit", { enabled: true, deviceId: null }),
     );
     await waitFor(() => {
       expect(result.current.release).toEqual(V140);
     });
-    const member: GroupFlashMember = {
-      deviceId: DEVICE_ID,
-      serialNumber: SERIAL,
-      family: "ambit",
-      unitId: "unit-1",
-      source: { kind: "serial", port },
-      release: { kind: "picked", release: V140, isDefault: true },
-      reported: "1.3.0",
-      storage: { kind: "declared", formats: null },
-    };
 
-    const ended = await act(() => result.current.flash(member, handOver));
+    const ended = await act(() => result.current.flash(unitOn(port), handOver));
 
     expect(ended).toEqual({ kind: "succeeded", version: "1.4.0" });
     expect(start.params).toMatchObject({ deviceId: DEVICE_ID });
@@ -182,5 +197,60 @@ describe("useSittingFlash", () => {
     expect(close).toHaveBeenCalledWith("unit-1");
     expect(reopen).toHaveBeenCalledWith("unit-1", port);
     expect(result.current.isFlashing).toBe(false);
+  });
+
+  // A group's flash writes its row through the same run and flasher.
+  it("leaves a flash that marks a calibration made for the firmware before it", async () => {
+    await serveRelease();
+    const flashes: FlashAction[] = [];
+    server.mount(contract.iot.startDeviceFlash, {
+      body: ({ body }: SpyCall) => {
+        const written = zFlashWritten.parse(body);
+        const row = createFlashAction({ id: FLASH_ID, deviceId: DEVICE_ID, written });
+        flashes.push({ ...row, outcome: "started", finishedAt: null });
+        return flashes[0];
+      },
+    });
+    server.mount(contract.iot.finishDeviceFlash, {
+      body: ({ body }: SpyCall) => {
+        const { outcome } = zFlashAction.pick({ outcome: true }).parse(body);
+        flashes[0] = { ...flashes[0], outcome, finishedAt: "2026-12-02T10:00:00.000Z" };
+        return flashes[0];
+      },
+    });
+    server.mount(contract.iot.listDeviceActions, {
+      body: () => ({
+        items: flashes,
+        page: 1,
+        pageSize: 20,
+        totalPages: 1,
+        totalCount: flashes.length,
+      }),
+    });
+    const firmwareRange = createProvenFirmwareRange({ maxFirmwareVersion: "1.3.0" });
+    server.mount(contract.iot.getActiveDeviceCalibration, {
+      body: createActiveDeviceCalibration({
+        deviceId: DEVICE_ID,
+        blocks: { par: createActiveCalibrationBlock({ firmwareRange }) },
+        benchFirmware: { version: "1.3.0", reportedAt: "2026-12-01T10:00:00.000Z" },
+      }),
+    });
+    const { result } = renderHook(() => ({
+      sitting: useSittingFlash("ambit", { enabled: true, deviceId: null }),
+      recalibration: useDeviceRecalibration(DEVICE_ID, "ambit"),
+    }));
+    await waitFor(() => {
+      expect(result.current.sitting.release).toEqual(V140);
+      expect(result.current.recalibration).toMatchObject({ firmware: "1.3.0", blocks: [] });
+    });
+
+    await act(() => result.current.sitting.flash(unitOn(fakePort()), HAND_OVER));
+
+    await waitFor(() => {
+      expect(result.current.recalibration).toMatchObject({
+        firmware: "1.4.0",
+        blocks: [{ name: "par" }],
+      });
+    });
   });
 });

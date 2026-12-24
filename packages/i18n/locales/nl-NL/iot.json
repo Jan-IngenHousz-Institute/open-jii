@@ -1105,6 +1105,17 @@
         "validFrom": "Sinds {{date}}",
         "unconfirmed": "Geschreven maar niet geverifieerd"
       },
+      "recalibration": {
+        "needed": "Herkalibratie nodig",
+        "reason": "Dit apparaat draait firmware {{firmware}} en deze kalibratie is gemaakt voor firmware {{range}}.",
+        "reasonLastVerified": "Dit apparaat draait firmware {{firmware}} en de kalibratie die er het laatst op is geverifieerd, is gemaakt voor firmware {{range}}.",
+        "unread": "Er kon niet worden gecontroleerd of herkalibratie van dit apparaat nodig is. Laad de pagina opnieuw om het nog eens te proberen.",
+        "recalibrate": "Opnieuw kalibreren",
+        "openRun": "Goedgekeurde sessie openen",
+        "openCalibration": "Kalibratie openen",
+        "afterFlash": "De {{block}}-kalibratie van dit apparaat is gemaakt voor firmware {{range}}. Na het flashen van {{version}} is herkalibratie nodig.",
+        "afterFlashUnknown": "De kalibratie van dit apparaat kon niet worden gelezen. Controleer na het flashen of herkalibratie nodig is."
+      },
       "runs": {
         "title": "Meetbanksessies",
         "empty": "Op dit apparaat is nog geen kalibratie uitgevoerd.",

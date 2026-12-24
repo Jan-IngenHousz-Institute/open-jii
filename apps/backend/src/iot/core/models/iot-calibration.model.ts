@@ -5,6 +5,7 @@ import { zCaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibra
 import type {
   ActiveCalibrationBlock,
   CalibrationDefinitionRun,
+  FirmwareRange,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
   zAppliedCalibrationBlocks,
@@ -117,9 +118,16 @@ export type DeviceCalibrationWriteSummaryDto = Omit<
   DeviceCalibrationWriteDto,
   "exchanges" | "reportedByName"
 >;
+/** The firmware the unit named in a calibration's run, and the range of the version the run relied on. */
+export type CalibrationRunFirmwareDto = Pick<
+  CalibrationRunDto,
+  "inputSource" | "firmwareVersion" | "createdAt"
+> & { versionRange: FirmwareRange | null };
+
 /** A calibration whose writes leave out their exchanges and reporters, for reads that need only the verdicts. */
 export type DeviceCalibrationSummaryDto = Omit<DeviceCalibrationDto, "writes"> & {
   writes: DeviceCalibrationWriteSummaryDto[];
+  run: CalibrationRunFirmwareDto;
 };
 
 /** Run row plus the number of the version it recorded (join-derived); null for a test run. */
@@ -145,19 +153,25 @@ export type CalibrationDefinitionRunDto = Omit<
   writtenToDeviceAt: Date | null;
 };
 
+/** The range of the version a run relied on, and when that run was recorded. */
+export type ProvenFirmwareRangeDto = FirmwareRange & { provenAt: Date };
+
 /** The rows carry Dates; the controller's `formatDates` is what makes the wire shape. */
 export type ActiveCalibrationBlockDto = Omit<
   ActiveCalibrationBlock,
-  "validFrom" | "writtenToDeviceAt"
+  "validFrom" | "writtenToDeviceAt" | "firmwareRange" | "onDevice"
 > & {
   validFrom: Date;
   writtenToDeviceAt: Date | null;
+  firmwareRange: ProvenFirmwareRangeDto | null;
+  onDevice: { calibrationId: string; firmwareRange: ProvenFirmwareRangeDto | null } | null;
 };
 
 /** Assembled per device from the newest approval of each block, so it has no row of its own. */
 export interface ActiveDeviceCalibrationDto {
   deviceId: string;
   blocks: Record<string, ActiveCalibrationBlockDto>;
+  benchFirmware: { version: string; reportedAt: Date } | null;
 }
 
 /**

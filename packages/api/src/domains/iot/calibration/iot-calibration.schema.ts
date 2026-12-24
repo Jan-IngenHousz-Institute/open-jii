@@ -99,6 +99,12 @@ const FIRMWARE_RANGE_ORDER = {
   path: ["maxFirmwareVersion"],
 };
 
+/** The firmware a version applies to, from its oldest to its newest; a null end is open. */
+export const zFirmwareRange = z.object({
+  minFirmwareVersion: zFirmwareVersion.nullable(),
+  maxFirmwareVersion: zFirmwareVersion.nullable(),
+});
+
 // Whether an array holds integers is the output schema's call, checked against its spec.
 export const zCoefficientValue = z.union([z.number().finite(), z.array(z.number().finite())]);
 
@@ -690,6 +696,17 @@ export const zDeviceCalibration = z.object({
 
 export const zDeviceCalibrationList = z.array(zDeviceCalibration);
 
+/** A version's range, and when a run on firmware inside it was recorded. */
+const zProvenFirmwareRange = zFirmwareRange.extend({
+  provenAt: z.string().datetime().describe("When the run was recorded"),
+});
+
+const zMadeForRange = zProvenFirmwareRange
+  .nullable()
+  .describe(
+    "The firmware range of the version the run relied on. Null when the run named no firmware, or named one outside that range, so the range does not say which firmware the calibration was made for.",
+  );
+
 /**
  * One block of coefficients the device is running on, and the session that put it there.
  *
@@ -707,11 +724,17 @@ export const zActiveCalibrationBlock = z.object({
   validFrom: z.string().datetime(),
   writtenToDeviceAt: z.string().datetime().nullable(),
   writeResult: zCalibrationWriteResult.nullable(),
+  firmwareRange: zMadeForRange,
+  // The newest calibration of this block that verified on the unit. Until the one in force is
+  // written it is an earlier one, and null while the unit never took any.
+  onDevice: z.object({ calibrationId: z.string().guid(), firmwareRange: zMadeForRange }).nullable(),
 });
 
 export const zActiveDeviceCalibration = z.object({
   deviceId: z.string().guid(),
   blocks: z.record(zCoefficientName, zActiveCalibrationBlock),
+  // What the unit named at the bench in its newest approved run; null when it named none there.
+  benchFirmware: z.object({ version: z.string(), reportedAt: z.string().datetime() }).nullable(),
 });
 
 export const zDeviceCalibrationPathParam = z.object({
@@ -827,12 +850,6 @@ export function firmwareCeilingIssue(
   return null;
 }
 
-/** The firmware a version applies to, from its oldest to its newest; a null end is open. */
-export interface FirmwareRange {
-  minFirmwareVersion: string | null;
-  maxFirmwareVersion: string | null;
-}
-
 /** Why a device's firmware falls outside a version's range, or null when the range holds it. */
 export function firmwareRangeIssue(
   range: FirmwareRange,
@@ -842,6 +859,80 @@ export function firmwareRangeIssue(
     firmwareFloorIssue(range.minFirmwareVersion, reported) ??
     firmwareCeilingIssue(range.maxFirmwareVersion, reported)
   );
+}
+
+/** Whether a range holds a firmware, or null when either is unknown or the firmware carries no number. */
+export function firmwareRangeHolds(
+  range: FirmwareRange | null,
+  firmware: string | null,
+): boolean | null {
+  const isComparable =
+    range !== null && firmware !== null && parseFirmwareVersion(firmware) !== null;
+  return isComparable ? firmwareRangeIssue(range, firmware) === null : null;
+}
+
+/**
+ * Whether a calibration fits a firmware seen on its unit, or null when that is unknown. Its run
+ * showed the unit on firmware inside the range, so an older sighting says nothing against it.
+ */
+function calibrationFits(
+  madeFor: ProvenFirmwareRange | null,
+  firmware: string,
+  seenAt: string | undefined,
+): boolean | null {
+  if (madeFor === null) {
+    return null;
+  }
+  const isSeenBeforeRun = seenAt !== undefined && Date.parse(seenAt) < Date.parse(madeFor.provenAt);
+  return isSeenBeforeRun || firmwareRangeHolds(madeFor, firmware);
+}
+
+/** A block with a calibration made for other firmware than the unit runs. */
+export interface OutdatedCalibrationBlock {
+  name: string;
+  /** The session of the calibration in force. */
+  runId: string;
+  /** The firmware the calibration the unit has left behind was made for. */
+  madeFor: FirmwareRange;
+  /** That calibration is the one last verified on the unit, from before the one in force. */
+  isLastVerified: boolean;
+  /** The calibration in force fits this firmware and can still be written. */
+  isWriteEnough: boolean;
+}
+
+/**
+ * The blocks that need recalibration on the given firmware, seen on the unit at `seenAt`, or
+ * judged as of now without one. The calibration in force is judged first, then the one last
+ * verified on the unit, so an approval that fits clears nothing until it is written and verified.
+ * An unknown range or firmware marks nothing.
+ */
+export function outdatedCalibrationBlocks(
+  calibration: ActiveDeviceCalibration,
+  firmware: string,
+  seenAt?: string,
+): OutdatedCalibrationBlock[] {
+  // A later approval supersedes the ones before it, and only the newest can still be written.
+  const [newestApproval] = Object.values(calibration.blocks)
+    .map(({ validFrom }) => validFrom)
+    .sort()
+    .reverse();
+
+  return Object.entries(calibration.blocks).flatMap(([name, block]): OutdatedCalibrationBlock[] => {
+    const { runId, firmwareRange: inForce } = block;
+    const lastVerified = block.onDevice?.firmwareRange ?? null;
+
+    const inForceFits = calibrationFits(inForce, firmware, seenAt);
+    if (inForce !== null && inForceFits === false) {
+      return [{ name, runId, madeFor: inForce, isLastVerified: false, isWriteEnough: false }];
+    }
+
+    if (lastVerified !== null && calibrationFits(lastVerified, firmware, seenAt) === false) {
+      const isWriteEnough = inForceFits === true && block.validFrom === newestApproval;
+      return [{ name, runId, madeFor: lastVerified, isLastVerified: true, isWriteEnough }];
+    }
+
+    return [];
+  });
 }
 
 /** A range whose newest is below its oldest holds no firmware at all. */
@@ -1038,6 +1129,8 @@ function checkCoefficient(
 }
 
 export type CalibrationFamily = z.infer<typeof zCalibrationFamily>;
+export type FirmwareRange = z.infer<typeof zFirmwareRange>;
+export type ProvenFirmwareRange = z.infer<typeof zProvenFirmwareRange>;
 export type CoefficientSpec = z.infer<typeof zCoefficientSpec>;
 export type CalibrationOutputSchema = z.infer<typeof zCalibrationOutputSchema>;
 export type CalibrationBlockStatus = z.infer<typeof zCalibrationBlockStatus>;

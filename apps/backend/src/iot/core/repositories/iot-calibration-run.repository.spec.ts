@@ -458,7 +458,7 @@ describe("IotCalibrationRunRepository", () => {
       assertSuccess(summaries);
 
       expect(summaries.value[0].writes[0]).not.toHaveProperty("exchanges");
-      expect(summaries.value).toEqual(
+      expect(summaries.value.map(({ run: _run, ...calibration }) => calibration)).toEqual(
         full.value.map(({ writes, ...calibration }) => ({
           ...calibration,
           writes: writes.map(

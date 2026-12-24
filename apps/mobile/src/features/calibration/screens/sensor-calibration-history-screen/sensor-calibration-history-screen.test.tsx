@@ -85,7 +85,11 @@ const COMPUTED: CalibrationRun = {
   updatedAt: "2026-12-01T12:00:00.000Z",
 };
 
-const NEVER_CALIBRATED: ActiveDeviceCalibration = { deviceId: DEVICE_ID, blocks: {} };
+const NEVER_CALIBRATED: ActiveDeviceCalibration = {
+  deviceId: DEVICE_ID,
+  blocks: {},
+  benchFirmware: null,
+};
 
 function inForce(writtenToDeviceAt: string | null): ActiveDeviceCalibration {
   return {
@@ -98,8 +102,11 @@ function inForce(writtenToDeviceAt: string | null): ActiveDeviceCalibration {
         validFrom: "2026-12-01T12:00:00.000Z",
         writtenToDeviceAt,
         writeResult: writtenToDeviceAt === null ? null : { verified: true },
+        firmwareRange: null,
+        onDevice: null,
       },
     },
+    benchFirmware: null,
   };
 }
 

@@ -1,8 +1,12 @@
+import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import {
+  createActiveCalibrationBlock,
+  createActiveDeviceCalibration,
   createCapabilities,
   createFirmwareRelease,
   createFlashAction,
   createIotDeviceDetail,
+  createProvenFirmwareRange,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
@@ -200,6 +204,34 @@ describe("DeviceFirmwareContent", () => {
     expect(screen.getByText("iot.devices.firmware.flashes.title")).toBeInTheDocument();
     expect(screen.getByText("iot.devices.firmware.currentTitle")).toBeInTheDocument();
     expect(flashes.calls[0].query.kind).toBe("flash");
+  });
+
+  // The reports still name the release from before the flash, until the unit is back in the field.
+  it("marks a calibration the last flash left behind, under the version on the device", async () => {
+    mountAll({
+      reportedVersion: "v1.3.0",
+      flashes: [createFlashAction({ written: { tag: "v1.4.0", version: "1.4.0" } })],
+    });
+    server.mount(contract.iot.getActiveDeviceCalibration, {
+      body: createActiveDeviceCalibration({
+        blocks: {
+          par: createActiveCalibrationBlock({
+            firmwareRange: createProvenFirmwareRange({ maxFirmwareVersion: "1.3.0" }),
+          }),
+        },
+      }),
+    });
+
+    render(
+      <CalibrationFlagProvider isEnabled>
+        <DeviceFirmwareContent />
+      </CalibrationFlagProvider>,
+    );
+
+    expect(await screen.findByText("iot.calibration.recalibration.needed")).toBeInTheDocument();
+    expect(
+      screen.getByText("iot.calibration.recalibration.reason:1.4.0:errors.firmwareRange.upTo"),
+    ).toBeInTheDocument();
   });
 
   it("says when no flash is on record", async () => {
