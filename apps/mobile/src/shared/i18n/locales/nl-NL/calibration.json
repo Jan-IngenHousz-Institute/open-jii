@@ -116,7 +116,7 @@
     "partlyWritten": "Maar een deel van de kalibratie is op de sensor geverifieerd. Een blok dat niet is geverifieerd kan de sensor half hebben bereikt, dus meet er niet mee totdat een schrijfactie is geverifieerd.",
     "unverified": "Het schrijven naar de sensor kon niet worden geverifieerd, dus de sensor bevat mogelijk een deel van de nieuwe kalibratie. Meet er niet mee totdat een schrijfactie is geverifieerd.",
     "partlySent": "Sommige blokken zijn naar de sensor geschreven en geverifieerd. Van de andere staat niets op de sensor, dus die gelden alleen in het record.",
-    "notWritten": "Er staat niets van deze kalibratie op de sensor, dus ze geldt alleen in het record.",
+    "notWritten": "Er staat niets van deze kalibratie op de sensor, dus ze geldt alleen in het record. Er staat nog op wat er eerder op stond, dus een waarschuwing die je kreeg over een eerdere schrijfactie geldt nog steeds.",
     "replaced_one": "Een latere goedkeuring heeft het blok {{blocks}} vervangen dat deze run naar de sensor schreef. Schrijf de kalibratie die het verving aan de meetbank op het web, en meet tot dan niet met de sensor.",
     "replaced_other": "Latere goedkeuringen hebben de blokken {{blocks}} vervangen die deze run naar de sensor schreef. Schrijf de kalibraties die ze vervingen aan de meetbank op het web, en meet tot dan niet met de sensor.",
     "writeAgain": "Opnieuw schrijven",

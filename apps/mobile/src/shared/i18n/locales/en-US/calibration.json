@@ -116,7 +116,7 @@
     "partlyWritten": "Only part of the calibration was verified on the sensor. A block that was not verified may have reached it in part, so do not measure with it until a write has been verified.",
     "unverified": "The write to the sensor could not be verified, so the sensor may hold part of the new calibration. Do not measure with it until a write has been verified.",
     "partlySent": "Some blocks are written and verified on the sensor. It holds nothing of the others, so they are in force on record only.",
-    "notWritten": "The sensor holds nothing of this calibration, so it is in force on record only.",
+    "notWritten": "The sensor holds nothing of this calibration, so it is in force on record only. It still holds what it held before, so a warning about an earlier write to it still stands.",
     "replaced_one": "A later approval replaced the block {{blocks}}, which this run wrote to the sensor. Write the calibration that replaced it from the web bench, and do not measure with the sensor until then.",
     "replaced_other": "Later approvals replaced the blocks {{blocks}}, which this run wrote to the sensor. Write the calibrations that replaced them from the web bench, and do not measure with the sensor until then.",
     "writeAgain": "Write again",
