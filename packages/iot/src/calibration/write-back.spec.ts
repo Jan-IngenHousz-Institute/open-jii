@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AmbitDriver } from "../driver/ambit/driver.ts";
-import type { CommandResult } from "../driver/driver-base.ts";
 import { MiniParDriver } from "../driver/minipar/driver.ts";
 import { MultispeqDriver } from "../driver/multispeq/driver.ts";
 import type { MockTransport } from "../driver/testing/mock-transport.ts";
@@ -261,6 +260,9 @@ function spectralReadback(replaceIndex: number, replacement: number): string {
   return `\n${held.map((value) => value.toFixed(6)).join(",")}\n`;
 }
 
+/** The write's own commands are what these check; what follows them has its own tests. */
+const NO_STATE = new Error("The unit is not asked for its state here");
+
 describe("formatCoefficient", () => {
   it("keeps six significant digits and drops trailing zeros", () => {
     expect(formatCoefficient(0.96)).toBe("0.96");
@@ -326,13 +328,14 @@ describe("writeCalibrationBlocks", () => {
   beforeEach(() => {
     vi.useRealTimers();
     driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
+    vi.spyOn(driver, "getDeviceIdentity").mockRejectedValue(NO_STATE);
   });
 
   it("writes each coefficient as its console command, verifies the echo, then reads the block back", async () => {
     const transport = miniparConsole();
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results).toEqual({
       par: {
@@ -359,7 +362,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole();
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "minipar",
       { par: { coefficients: { slope: 0.963412, intercept: -1.0826 } } },
@@ -381,7 +384,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole({ cal_par_slope: "\n0.42\n" });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "minipar",
       { par: { coefficients: { slope: 0.963412 } } },
@@ -408,7 +411,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole({ cal_par_intercept: "\n0.00\n" });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/did not confirm "par.intercept"/);
@@ -418,7 +421,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole({ cal_par_intercept: "\n0.00\n" });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/did not confirm "par.intercept"/);
@@ -433,7 +436,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole({ get_cal_par: "\nslope=0.950000,intercept=-1.080000\n" });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/holds 0.95 for "par.slope" after writing 0.96/);
@@ -443,7 +446,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole({ get_cal_par: "\nslope=0.960000\n" });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/does not report "intercept"/);
@@ -453,7 +456,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole({ get_cal_par: "\n???\n" });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toBe('Device readback for "par" could not be read');
@@ -465,7 +468,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole({ get_cal_par: "error:unknown_command\n" });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results).toMatchObject({ par: { verified: true } });
     expect(results.par.error).toBeUndefined();
@@ -481,7 +484,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole({ get_cal_par: "" });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/timeout/i);
@@ -494,7 +497,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole({ cal_par_slope: "error:out_of\u0000range\n" });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toBe("MiniPAR replied error:out_of\uFFFDrange");
@@ -511,7 +514,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole({ cal_par_slope: "\n0.96\u0000\n" });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.exchanges[0]).toEqual({
       command: "cal_par_slope,0.96",
@@ -523,7 +526,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole({ cal_par_slope: "\nERR\n" });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
     expect(transport.sent).toEqual(["cal_par_slope,0.96"]);
@@ -533,7 +536,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole({ cal_par_slope: "error:out_of_range\n" });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/error:out_of_range/);
@@ -545,7 +548,9 @@ describe("writeCalibrationBlocks", () => {
       driver.initialize(transport);
       const sleep = vi.fn(() => Promise.resolve());
 
-      const results = await writeCalibrationBlocks(driver, "minipar", SPECTRAL_BLOCKS, { sleep });
+      const { results } = await writeCalibrationBlocks(driver, "minipar", SPECTRAL_BLOCKS, {
+        sleep,
+      });
 
       expect(results).toMatchObject({ spec: { verified: true } });
       expect(results.spec.error).toBeUndefined();
@@ -564,7 +569,7 @@ describe("writeCalibrationBlocks", () => {
       const transport = miniparConsole({ get_spec_coeff: spectralReadback(2, 0.5) });
       driver.initialize(transport);
 
-      const results = await writeCalibrationBlocks(driver, "minipar", SPECTRAL_BLOCKS, noSleep);
+      const { results } = await writeCalibrationBlocks(driver, "minipar", SPECTRAL_BLOCKS, noSleep);
 
       expect(results.spec.verified).toBe(false);
       expect(results.spec.error).toMatch(/holds .* for "spec.channel_coefficients"/);
@@ -574,7 +579,7 @@ describe("writeCalibrationBlocks", () => {
       const transport = miniparConsole({ get_spec_coeff: spectralReadback(17, 0.5) });
       driver.initialize(transport);
 
-      const results = await writeCalibrationBlocks(driver, "minipar", SPECTRAL_BLOCKS, noSleep);
+      const { results } = await writeCalibrationBlocks(driver, "minipar", SPECTRAL_BLOCKS, noSleep);
 
       expect(results).toMatchObject({ spec: { verified: true } });
       expect(results.spec.error).toBeUndefined();
@@ -586,7 +591,7 @@ describe("writeCalibrationBlocks", () => {
       });
       driver.initialize(transport);
 
-      const results = await writeCalibrationBlocks(driver, "minipar", SPECTRAL_BLOCKS, noSleep);
+      const { results } = await writeCalibrationBlocks(driver, "minipar", SPECTRAL_BLOCKS, noSleep);
 
       expect(results.spec.verified).toBe(false);
       expect(results.spec.error).toMatch(/did not confirm "spec.channel_coefficients\[0\]"/);
@@ -597,7 +602,7 @@ describe("writeCalibrationBlocks", () => {
       const transport = miniparConsole();
       driver.initialize(transport);
 
-      const results = await writeCalibrationBlocks(
+      const { results } = await writeCalibrationBlocks(
         driver,
         "minipar",
         { par: { coefficients: { slope: [1, 2, 3] } } },
@@ -612,7 +617,7 @@ describe("writeCalibrationBlocks", () => {
       const transport = miniparConsole();
       driver.initialize(transport);
 
-      const results = await writeCalibrationBlocks(
+      const { results } = await writeCalibrationBlocks(
         driver,
         "minipar",
         { spec: { coefficients: { channel_coefficients: 0.5 } } },
@@ -628,7 +633,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole();
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "minipar",
       { tph: { coefficients: { offset: 0.5 } } },
@@ -647,7 +652,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole();
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "minipar",
       { par: { coefficients: { gain: 1.5 } } },
@@ -665,7 +670,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole();
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "minipar",
       { par: { coefficients: { slope: 0.96, gain: 1.5 } } },
@@ -681,7 +686,7 @@ describe("writeCalibrationBlocks", () => {
     const transport = miniparConsole();
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "generic", MINIPAR_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "generic", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/cannot write calibrations to a generic/);
@@ -699,6 +704,7 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     // left at the default, where a loaded machine turns the margin into a flake.
     vi.setConfig({ testTimeout: 20_000 });
     driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
+    vi.spyOn(driver, "readDeviceState").mockRejectedValue(NO_STATE);
   });
 
   // The gains answer nothing and the boot dump is the only readback, so a session
@@ -707,7 +713,7 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     const transport = ambitConsole();
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "ambit", AMBIT_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "ambit", AMBIT_BLOCKS, noSleep);
 
     const dump = ambitBootDump({ spec: 1.1893, act: 0.2412, adpd: AMBIT_BASELINE }).trim();
     const reboot = { command: "reboot", reply: dump };
@@ -733,60 +739,12 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     ]);
   });
 
-  // The record of what the unit holds afterwards comes from this dump, not a second restart.
-  it("hands the dump it read back to the caller", async () => {
-    const transport = ambitConsole();
-    await driver.initialize(transport);
-    const onSharedReadback = vi.fn<(command: string, result: CommandResult<unknown>) => void>();
-
-    await writeCalibrationBlocks(driver, "ambit", AMBIT_BLOCKS, { ...noSleep, onSharedReadback });
-
-    expect(onSharedReadback).toHaveBeenCalledTimes(1);
-    const [command, result] = onSharedReadback.mock.calls[0];
-    expect(command).toBe("reboot");
-    expect(result.success).toBe(true);
-    expect(String(result.data)).toContain("Spec:1.1893");
-  });
-
-  // A unit that did not come back must not be restarted again for the record.
-  it("tells the caller when the readback restart failed", async () => {
-    const transport = ambitConsole({ reboot: "BAD COMMAND\n" });
-    await driver.initialize(transport);
-    const onSharedReadback = vi.fn();
-
-    await writeCalibrationBlocks(driver, "ambit", AMBIT_BLOCKS, { ...noSleep, onSharedReadback });
-
-    expect(onSharedReadback).toHaveBeenCalledTimes(1);
-    expect(onSharedReadback).toHaveBeenCalledWith(
-      "reboot",
-      expect.objectContaining({ success: false }),
-    );
-  });
-
-  it("does not report a readback the write never reached", async () => {
-    const transport = ambitConsole({
-      set_spec: "Spec out of range\n",
-      set_act: "Act out of range\n",
-    });
-    await driver.initialize(transport);
-    const onSharedReadback = vi.fn();
-
-    await writeCalibrationBlocks(
-      driver,
-      "ambit",
-      { par: AMBIT_BLOCKS.par, led: AMBIT_BLOCKS.led },
-      { ...noSleep, onSharedReadback },
-    );
-
-    expect(onSharedReadback).not.toHaveBeenCalled();
-  });
-
   // The baseline is the one Ambit writer that answers, and only one line counts.
   it("reports the baseline unverified with what the device said instead", async () => {
     const transport = ambitConsole({ set_baseline: "Baseline mismatch: channel 3\n" });
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { baseline: { coefficients: { channels: AMBIT_BASELINE } } },
@@ -808,7 +766,7 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     const transport = ambitConsole({ set_baseline: "BAD COMMAND\n" });
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { baseline: { coefficients: { channels: AMBIT_BASELINE } } },
@@ -833,7 +791,7 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     });
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "ambit", AMBIT_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "ambit", AMBIT_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/holds 1.18 for "par.spec" after writing 1.1893/);
@@ -856,7 +814,7 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     const transport = ambitConsole({ reboot: "rst:0x1 boot:0x13\n" });
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { par: { coefficients: { spec: 1.1893 } } },
@@ -873,7 +831,7 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     const transport = ambitConsole({ reboot: "rst:0x1 boot:0x13\nFW: 1.1.3\n" });
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { par: { coefficients: { spec: 1.1893 } } },
@@ -891,7 +849,7 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     const transport = ambitConsole();
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { par: { coefficients: { spec: 1.189347 } } },
@@ -908,7 +866,7 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     });
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { par: { coefficients: { spec: 1.189347 } } },
@@ -924,7 +882,7 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     const transport = ambitConsole({ hello: "still busy\n" });
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { par: { coefficients: { spec: 1.1893 } } },
@@ -941,7 +899,7 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     const transport = ambitConsole();
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { baseline: { coefficients: { channels: [1021, 987, 1103, 954, 1200, 16_777_216] } } },
@@ -957,7 +915,7 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     const transport = ambitConsole();
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { baseline: { coefficients: { channels: 1021 } } },
@@ -972,7 +930,7 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
     const transport = ambitConsole();
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { baseline: { coefficients: { channels: [1021, 987, 1103] } } },
@@ -991,13 +949,14 @@ describe("writeCalibrationBlocks to a MultispeQ", () => {
     vi.useRealTimers();
     // The console default: a setter that waited for a reply would sit out a minute and cancel.
     driver = new MultispeqDriver(undefined, { timeout: 60_000 });
+    vi.spyOn(driver, "getDeviceIdentity").mockRejectedValue(NO_STATE);
   });
 
   it("sends the three setters and the calibration time, then verifies them in the memory print", async () => {
     const transport = multispeqConsole();
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "multispeq",
       MULTISPEQ_SPAD_BLOCKS,
@@ -1064,7 +1023,7 @@ describe("writeCalibrationBlocks to a MultispeQ", () => {
     const transport = multispeqConsole();
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "multispeq",
       { spad: { coefficients: { offset: -40, scale: 1.23446, yint: 2 } } },
@@ -1081,7 +1040,7 @@ describe("writeCalibrationBlocks to a MultispeQ", () => {
     const transport = multispeqConsole();
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "multispeq",
       MULTISPEQ_SPAD_BLOCKS,
@@ -1105,7 +1064,7 @@ describe("writeCalibrationBlocks to a MultispeQ", () => {
     });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "multispeq",
       MULTISPEQ_SPAD_BLOCKS,
@@ -1123,7 +1082,7 @@ describe("writeCalibrationBlocks to a MultispeQ", () => {
     });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "multispeq",
       MULTISPEQ_SPAD_BLOCKS,
@@ -1139,7 +1098,7 @@ describe("writeCalibrationBlocks to a MultispeQ", () => {
     });
     driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "multispeq",
       MULTISPEQ_SPAD_BLOCKS,
@@ -1166,13 +1125,14 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
   beforeEach(() => {
     vi.useRealTimers();
     driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
+    vi.spyOn(driver, "readDeviceState").mockRejectedValue(NO_STATE);
   });
 
   it("reads the pair before writing, writes both, and reads them back from get_spec_cal", async () => {
     const transport = ambitConsole();
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
 
     expect(results.par).toMatchObject({ verified: true });
     expect(transport.sent).toEqual([
@@ -1201,7 +1161,7 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
     const transport = ambitConsole();
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { par: { coefficients } },
@@ -1217,7 +1177,7 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
     const transport = ambitConsole();
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { par: { coefficients: { slope: 100, intercept: -500 } } },
@@ -1244,7 +1204,12 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
       });
       await driver.initialize(transport);
 
-      const results = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
+      const { results } = await writeCalibrationBlocks(
+        driver,
+        "ambit",
+        AMBIT_TIER3_BLOCKS,
+        noSleep,
+      );
 
       expect(results.par.verified).toBe(false);
       expect(results.par.error).toBe(
@@ -1269,7 +1234,7 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
     });
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
 
     expect(results.par).toMatchObject({
       verified: false,
@@ -1298,7 +1263,7 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
     });
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
 
     expect(results.par.error).toBe(
       'Device holds 3.5 for "par.intercept" after writing -0.480000; writing back what the device held before failed: Device holds 3.5 for "par.intercept" after writing 0.000000',
@@ -1309,7 +1274,7 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
     const transport = ambitConsole({ get_spec_cal: "BAD COMMAND\n" });
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
+    const { results } = await writeCalibrationBlocks(driver, "ambit", AMBIT_TIER3_BLOCKS, noSleep);
 
     expect(results.par).toMatchObject({
       verified: false,
@@ -1347,7 +1312,7 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
     });
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { par: { coefficients } },
@@ -1362,7 +1327,7 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
     const transport = ambitConsole();
     await driver.initialize(transport);
 
-    const results = await writeCalibrationBlocks(
+    const { results } = await writeCalibrationBlocks(
       driver,
       "ambit",
       { par: { coefficients: { spec: 1.1893, slope: 1.0523, intercept: -0.48 } } },
@@ -1378,5 +1343,67 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
       "get_spec_cal",
       "reboot",
     ]);
+  });
+});
+
+describe("what the unit reports after a write", () => {
+  const { par, led } = AMBIT_BLOCKS;
+  let ambit: AmbitDriver;
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.setConfig({ testTimeout: 20_000 });
+    ambit = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
+  });
+
+  it("takes an Ambit's from the dump the write read back, not a second restart", async () => {
+    const transport = ambitConsole();
+    await ambit.initialize(transport);
+
+    const { postInfo } = await writeCalibrationBlocks(ambit, "ambit", { par }, noSleep);
+
+    expect(postInfo).toMatchObject({ coefficients: { spec_factor: 1.1893 } });
+    expect(transport.sent.filter((command) => command === "reboot")).toHaveLength(1);
+  });
+
+  it("leaves it out when the read-back restart failed, and does not restart the unit again", async () => {
+    const transport = ambitConsole({ reboot: "BAD COMMAND\n" });
+    await ambit.initialize(transport);
+
+    const { postInfo } = await writeCalibrationBlocks(ambit, "ambit", { par }, noSleep);
+
+    expect(postInfo).toBeUndefined();
+    expect(transport.sent.filter((command) => command === "reboot")).toHaveLength(1);
+  });
+
+  it("restarts an Ambit for it when the write reached no read-back", async () => {
+    const transport = ambitConsole({
+      set_spec: "Spec out of range\n",
+      set_act: "Act out of range\n",
+    });
+    await ambit.initialize(transport);
+
+    const { results, postInfo } = await writeCalibrationBlocks(
+      ambit,
+      "ambit",
+      { par, led },
+      noSleep,
+    );
+
+    expect(results).toMatchObject({ par: { verified: false }, led: { verified: false } });
+    expect(postInfo).toBeDefined();
+  });
+
+  it("asks any other unit who it is", async () => {
+    const minipar = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
+    minipar.initialize(miniparConsole());
+    vi.spyOn(minipar, "getDeviceIdentity").mockResolvedValue({
+      family: "minipar",
+      raw: { version: "1.04" },
+    });
+
+    const { postInfo } = await writeCalibrationBlocks(minipar, "minipar", MINIPAR_BLOCKS, noSleep);
+
+    expect(postInfo).toEqual({ version: "1.04" });
   });
 });

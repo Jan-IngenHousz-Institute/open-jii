@@ -191,6 +191,7 @@ export type {
   AppliedCalibrationBlocks,
   BlockReadback,
   BlockWriters,
+  CalibrationWriteOutcome,
   CalibrationWriteResults,
   CoefficientValue,
   CoefficientWriteResult,

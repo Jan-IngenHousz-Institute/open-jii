@@ -29,12 +29,12 @@ import type {
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type {
+  CalibrationWriteOutcome,
   CalibrationWriteResults,
-  CommandResult,
   DeviceIdentity,
   IDeviceDriver,
 } from "@repo/iot";
-import { AMBIT_COMMANDS, AmbitDriver, writeCalibrationBlocks } from "@repo/iot";
+import { AmbitDriver, writeCalibrationBlocks } from "@repo/iot";
 
 import { useCalibrationCapture } from "./use-calibration-capture";
 import type { CaptureOutcome } from "./use-calibration-capture";
@@ -79,32 +79,6 @@ function readingsOf(outcome: CaptureOutcome): CalibrationRunPayload {
 async function isStillConnected(device: Device): Promise<boolean> {
   const connected = await getConnectedDevices().catch(() => []);
   return connected.some((candidate) => candidate.id === device.id);
-}
-
-/**
- * A unit that does not answer leaves the state after the write out, rather than failing it. An
- * Ambit's state comes from the restart the write's readback already spent; one that failed is not
- * tried again, and only a write that reached no readback restarts the unit for it.
- */
-async function readPostWriteInfo(
-  driver: IDeviceDriver,
-  readbackRestart: CommandResult<unknown> | undefined,
-): Promise<Record<string, unknown> | undefined> {
-  try {
-    if (driver instanceof AmbitDriver) {
-      if (readbackRestart === undefined) {
-        return { ...(await driver.readDeviceState()) };
-      }
-      if (!readbackRestart.success || typeof readbackRestart.data !== "string") {
-        return undefined;
-      }
-      return { ...(await driver.readDeviceState(readbackRestart.data)) };
-    }
-    const identity = await driver.getDeviceIdentity?.();
-    return identity === undefined ? undefined : { ...identity.raw };
-  } catch {
-    return undefined;
-  }
 }
 
 /**
@@ -330,14 +304,9 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     const writeId = uuidv4();
     session.writeStarted(sessionId, writeId, reportedSerial);
 
-    let results: CalibrationWriteResults;
-    let readbackRestart: CommandResult<unknown> | undefined;
+    let written: CalibrationWriteOutcome;
     try {
-      results = await writeCalibrationBlocks(driver, family, calibration.blocks, {
-        onSharedReadback: (command, result) => {
-          if (command === AMBIT_COMMANDS.REBOOT) readbackRestart = result;
-        },
-      });
+      written = await writeCalibrationBlocks(driver, family, calibration.blocks);
     } catch (error) {
       // A connection lost mid-write takes the driver with it, so nothing says how far it got.
       log.warn("write broke off", { err: messageOf(error) });
@@ -345,8 +314,8 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
       return;
     }
 
-    // Read before the check starts: a check is operator-paced and the phone may not outlive it.
-    const postInfo = await readPostWriteInfo(driver, readbackRestart);
+    const { results, postInfo } = written;
+    // Before the check starts: a check is operator-paced and the phone may not outlive it.
     const refusal = await report(calibration, writeId, reportedSerial, {
       results,
       postInfo,
