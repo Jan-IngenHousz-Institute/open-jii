@@ -1934,6 +1934,7 @@ export function CalibrationWizard({
             </AlertDescription>
           </Alert>
         )}
+        {renderReconnectFailure()}
       </div>
     );
   }
@@ -2089,6 +2090,7 @@ export function CalibrationWizard({
           verification={verification}
           verificationError={isCheckFailure ? (describeFailure()?.headline ?? null) : null}
         />
+        {renderReconnectFailure()}
         {targetName !== undefined && targetSerial !== undefined && (
           <CalibrationWriteConfirmDialog
             open={isConfirmOpen}
@@ -2146,6 +2148,16 @@ export function CalibrationWizard({
         {capture.isConnecting && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
         {t("iot.calibration.write.reconnect")}
       </Button>
+    );
+  }
+
+  /** Last on the step, over Reconnect. Every attempt clears the reason of the one before it. */
+  function renderReconnectFailure() {
+    if (connection !== undefined || capture.connectError === null) return null;
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>{capture.connectError}</AlertDescription>
+      </Alert>
     );
   }
 

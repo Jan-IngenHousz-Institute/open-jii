@@ -13,6 +13,7 @@ import type {
   UnitReturn,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { useIotConnections } from "@/hooks/iot/useIotConnections/useIotConnections";
+import type * as IotConnectionsModule from "@/hooks/iot/useIotConnections/useIotConnections";
 import {
   createActiveCalibrationBlock,
   createActiveDeviceCalibration,
@@ -82,9 +83,11 @@ vi.mock("@/hooks/iot/useIotConnections/useIotConnections", () => ({
 }));
 
 const mockOpenSerialPort = vi.fn<() => Promise<IReopenableTransportAdapter>>();
+const mockCreateAdapter = vi.fn<() => Promise<ITransportAdapter>>();
 
 vi.mock("@/hooks/iot/useIotCommunication/useIotCommunication", () => ({
   openSerialPort: () => mockOpenSerialPort(),
+  createAdapter: () => mockCreateAdapter(),
 }));
 
 // Plotly has no business in jsdom; the chart's own tests cover what it is given. Mocked at
@@ -766,6 +769,7 @@ function withSerialPorts() {
   beforeEach(() => {
     Object.defineProperty(navigator, "serial", { value: {}, configurable: true });
     mockOpenSerialPort.mockReset();
+    mockCreateAdapter.mockReset();
   });
 
   afterEach(() => {
@@ -1194,6 +1198,125 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     // Nothing came back, so the coefficients read against the platform's record alone.
     expect(screen.queryByText("iot.calibration.review.previousFromUnit")).toBeNull();
     expect(screen.getAllByText("iot.calibration.review.previousUnknown")).toHaveLength(2);
+  });
+
+  // Through the page's own connections, which are what keeps and clears the reason.
+  describe("a unit whose port does not open", () => {
+    const BUSY = "Failed to open serial port";
+    withSerialPorts();
+
+    beforeEach(async () => {
+      const { useIotConnections: ownConnections } = await vi.importActual<
+        typeof IotConnectionsModule
+      >("@/hooks/iot/useIotConnections/useIotConnections");
+      vi.mocked(useIotConnections).mockImplementation(ownConnections);
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      vi.mocked(console.error).mockRestore();
+      mountConnections();
+    });
+
+    /** A MiniPAR on a port of its own, whose cable the test can pull. */
+    function pluggedUnit(readings: number[]) {
+      const { transport } = miniparConsole(readings, { mac: SERIAL });
+      let report: ((connected: boolean) => void) | undefined;
+      const adapter: ITransportAdapter = {
+        ...transport,
+        onStatusChanged: (callback) => {
+          report = callback;
+        },
+      };
+      return { adapter, pull: () => act(() => report?.(false)) };
+    }
+
+    async function pressConnect() {
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.connect.action" }),
+      );
+    }
+
+    async function pressReconnect() {
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.write.reconnect" }),
+      );
+    }
+
+    /** Connects a unit on the second attempt, the first one having found its port taken. */
+    async function connectAfterRefusal(readings: number[]) {
+      const unit = pluggedUnit(readings);
+      mockCreateAdapter.mockRejectedValueOnce(new Error(BUSY)).mockResolvedValueOnce(unit.adapter);
+      renderWizard();
+      await userEvent.click(await screen.findByRole("radio"));
+      await pressNext();
+      await pressConnect();
+      expect(await screen.findByText(BUSY)).toBeInTheDocument();
+      await pressConnect();
+      await screen.findByText("iot.calibration.connect.connected");
+      return unit;
+    }
+
+    /** Fails one Reconnect, then holds the next one while its port opens. */
+    async function reconnectAfterFailure() {
+      mockCreateAdapter.mockRejectedValueOnce(new Error(BUSY));
+      await pressReconnect();
+      expect(await screen.findByText(BUSY)).toBeInTheDocument();
+
+      const opening = Promise.withResolvers<ITransportAdapter>();
+      mockCreateAdapter.mockReturnValueOnce(opening.promise);
+      await pressReconnect();
+      expect(screen.queryByText(BUSY)).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "iot.calibration.write.reconnect" }),
+      ).toBeDisabled();
+      act(() => opening.resolve(pluggedUnit([]).adapter));
+    }
+
+    it("says on the capture step why a Reconnect failed, until the next one, and not why an earlier Connect did", async () => {
+      const unit = await connectAfterRefusal([420]);
+      await pressNext();
+      await screen.findByRole("button", { name: "iot.calibration.capture.stop" });
+      unit.pull();
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.capture.stop" }));
+
+      await screen.findByRole("button", { name: "iot.calibration.write.reconnect" });
+      expect(screen.queryByText(BUSY)).toBeNull();
+      await reconnectAfterFailure();
+
+      expect(
+        await screen.findByRole("button", { name: "iot.calibration.capture.retry" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(BUSY)).toBeNull();
+    });
+
+    it("says on the write step why a Reconnect failed, until the next one, and not why an earlier Connect did", async () => {
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 201,
+        body: createDeviceCalibration({ deviceId: DEVICE_ID }),
+      });
+      const unit = await connectAfterRefusal([420, 150, 8.33]);
+      await pressNext();
+      await answerThreePoints();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+      await screen.findByRole("button", { name: "iot.calibration.write.action" });
+      unit.pull();
+
+      await screen.findByRole("button", { name: "iot.calibration.write.reconnect" });
+      expect(screen.queryByText(BUSY)).toBeNull();
+      await reconnectAfterFailure();
+
+      expect(
+        await screen.findByRole("button", { name: "iot.calibration.write.action" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(BUSY)).toBeNull();
+    });
   });
 
   describe("the review of a computed run", () => {
