@@ -34,7 +34,7 @@ describe("NewsletterSubscribeForm", () => {
 
     expect(screen.getByText("footer.title")).toBeInTheDocument();
     expect(screen.getByLabelText("footer.emailLabel")).toBeInTheDocument();
-    // Chrome tokens, not the theme's: the footer stays deep teal in both modes,
+    // Chrome tokens, not the theme's: the footer is dark in both modes,
     // so a themed control would go near-invisible on it in dark mode.
     expect(screen.getByRole("button", { name: "footer.submit" })).toHaveClass(
       "bg-brand-accent",

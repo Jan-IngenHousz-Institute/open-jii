@@ -1,6 +1,6 @@
 import { Bluetooth, Cloud, Download } from "lucide-react-native";
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useConnectedDevice } from "~/features/connection/hooks/use-device-connection";
 import {
   mobileDevicePrimaryLabel,
@@ -13,13 +13,15 @@ import {
   useMeasurementCounts,
 } from "~/features/recent-measurements/hooks/use-all-measurements";
 import { useExportMeasurements } from "~/features/recent-measurements/hooks/use-export-measurements";
-import { colors } from "~/shared/constants/colors";
 import { useTranslation } from "~/shared/i18n";
 import { formatTimeAgo } from "~/shared/time/format-time-ago";
 import { Card } from "~/shared/ui/Card";
 import { RowItem } from "~/shared/ui/RowItem";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 export function ProfileHardwareCard() {
+  const colors = useThemeColors();
   const { t } = useTranslation("profile");
   const { t: tConnection } = useTranslation("connection");
   const { data: connectedDevice } = useConnectedDevice();
@@ -46,13 +48,13 @@ export function ProfileHardwareCard() {
 
   return (
     <View className="mb-4">
-      <Text className="text-muted-body mb-2 px-1 text-[12px] font-bold uppercase tracking-wider">
+      <Text className="text-muted-foreground mb-2 px-1 text-[12px] font-bold uppercase tracking-wider">
         {t("hardware.section")}
       </Text>
       <Card padded={false}>
         <RowItem
-          icon={<Bluetooth size={18} color={colors.jii.darkGreen} />}
-          iconBackgroundClassName="bg-jii-mint"
+          icon={<Bluetooth size={18} color={colors.secondaryForeground} />}
+          iconBackgroundClassName="bg-secondary"
           title={t("hardware.devices")}
           subtitle={
             connectedDevice
@@ -62,12 +64,12 @@ export function ProfileHardwareCard() {
           onPress={() => useDeviceSheetStore.getState().open()}
         />
         <RowItem
-          icon={<Cloud size={18} color={colors.jii.darkGreen} />}
-          iconBackgroundClassName="bg-jii-mint"
+          icon={<Cloud size={18} color={colors.secondaryForeground} />}
+          iconBackgroundClassName="bg-secondary"
           title={t("hardware.dataSync")}
           subtitle={dataSyncSub}
           onPress={exportMeasurements}
-          right={<Download size={18} color={colors.jii.darkGreen} />}
+          right={<Download size={18} color={colors.secondaryForeground} />}
           isLast
         />
       </Card>

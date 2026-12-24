@@ -2,14 +2,16 @@ import { BottomSheetBackdrop, BottomSheetModal, BottomSheetView } from "@gorhom/
 import { router } from "expo-router";
 import { ScanQrCode } from "lucide-react-native";
 import React, { forwardRef, useCallback, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { formatJoinCodeInput, parseJoinCodeInput } from "~/features/experiments/domain/join-code";
 import { useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { Button } from "~/shared/ui/Button";
 import { Input } from "~/shared/ui/Input";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { QRScannerModal } from "~/shared/ui/qr-scanner/qr-scanner-modal";
+import { Text } from "~/shared/ui/text";
 
 export const JoinCodeEntrySheet = forwardRef<BottomSheetModal>(
   function JoinCodeEntrySheet(_props, ref) {
@@ -48,17 +50,17 @@ export const JoinCodeEntrySheet = forwardRef<BottomSheetModal>(
         ref={ref}
         enableDynamicSizing
         backdropComponent={renderBackdrop}
-        handleIndicatorStyle={{ backgroundColor: themeColors.inactive }}
+        handleIndicatorStyle={{ backgroundColor: themeColors.mutedForeground }}
         backgroundStyle={{ backgroundColor: themeColors.card }}
         stackBehavior="push"
         keyboardBehavior="interactive"
         android_keyboardInputMode="adjustResize"
       >
         <BottomSheetView className="bg-card px-4" style={{ paddingBottom: insets.bottom + 16 }}>
-          <Text className="text-on-surface font-poppins-bold text-[17px]">
+          <Text className="text-foreground text-[17px] font-bold">
             {t("experiments:joinCode.enterTitle")}
           </Text>
-          <Text className="text-muted-body mt-1 text-[12.5px]">
+          <Text className="text-muted-foreground mt-1 text-[12.5px]">
             {t("experiments:joinCode.enterHint")}
           </Text>
 
@@ -79,7 +81,7 @@ export const JoinCodeEntrySheet = forwardRef<BottomSheetModal>(
               autoComplete="off"
               error={error ?? undefined}
               containerStyle={{ marginBottom: 0 }}
-              style={{ fontFamily: "Overpass-Bold", letterSpacing: 2 }}
+              style={{ fontFamily: themeFonts.bold, letterSpacing: 2 }}
             />
           </View>
 
@@ -95,7 +97,7 @@ export const JoinCodeEntrySheet = forwardRef<BottomSheetModal>(
               accessibilityLabel={t("experiments:joinCode.scan")}
               onPress={() => setIsScanning(true)}
               variant="light"
-              icon={<ScanQrCode size={18} color={themeColors.onSurface} />}
+              icon={<ScanQrCode size={18} color={themeColors.foreground} />}
             />
             <Button title={t("common:cancel")} onPress={dismiss} variant="ghost" />
           </View>

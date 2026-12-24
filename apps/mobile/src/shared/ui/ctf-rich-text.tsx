@@ -3,8 +3,9 @@ import { documentToReactComponents } from "@contentful/rich-text-react-renderer"
 import type { Block, Document, Node } from "@contentful/rich-text-types";
 import { BLOCKS, INLINES, MARKS } from "@contentful/rich-text-types";
 import React from "react";
-import { Linking, Text, View } from "react-native";
+import { Linking, View } from "react-native";
 import { getEnvVar } from "~/shared/stores/environment-store";
+import { Text } from "~/shared/ui/text";
 
 export interface CtfRichTextProps {
   json: Document;
@@ -96,7 +97,7 @@ const makeOptions = (textClass: string): Options => ({
     [MARKS.ITALIC]: (text) => <Text className="text-sm italic leading-5">{text}</Text>,
     [MARKS.UNDERLINE]: (text) => <Text className="text-sm leading-5 underline">{text}</Text>,
     [MARKS.CODE]: (text) => (
-      <Text className="rounded-[3px] bg-black/[6%] px-1 font-mono text-sm leading-5">{text}</Text>
+      <Text className="bg-muted rounded-sm px-1 font-mono text-sm leading-5">{text}</Text>
     ),
   },
   renderNode: {
@@ -154,24 +155,22 @@ const makeOptions = (textClass: string): Options => ({
       </View>
     ),
     [BLOCKS.QUOTE]: (_node: Node, children: React.ReactNode) => (
-      <View className="my-1 border-l-[3px] border-l-black/20 pl-3 opacity-80 dark:border-l-white/25">
-        {children}
-      </View>
+      <View className="border-l-border my-1 border-l-[3px] pl-3 opacity-80">{children}</View>
     ),
-    [BLOCKS.HR]: () => <View className="my-2 h-px bg-black/10 dark:bg-white/15" />,
+    [BLOCKS.HR]: () => <View className="bg-border my-2 h-px" />,
     [BLOCKS.TABLE]: (_node: Node, children: React.ReactNode) => (
-      <View className="my-1 border border-black/15">{children}</View>
+      <View className="border-border my-1 border">{children}</View>
     ),
     [BLOCKS.TABLE_ROW]: (_node: Node, children: React.ReactNode) => (
-      <View className="flex-row border-b border-b-black/10">{children}</View>
+      <View className="border-b-border flex-row border-b">{children}</View>
     ),
     [BLOCKS.TABLE_HEADER_CELL]: (_node: Node, children: React.ReactNode) => (
-      <View className="flex-1 border-r border-r-black/10 bg-black/[4%] p-2">
+      <View className="border-r-border bg-muted flex-1 border-r p-2">
         <Text className={`text-sm font-semibold leading-5 ${textClass}`}>{children}</Text>
       </View>
     ),
     [BLOCKS.TABLE_CELL]: (_node: Node, children: React.ReactNode) => (
-      <View className="flex-1 border-r border-r-black/10 p-2">
+      <View className="border-r-border flex-1 border-r p-2">
         <Text className={`text-sm leading-5 ${textClass}`}>{children}</Text>
       </View>
     ),
@@ -192,7 +191,7 @@ const makeOptions = (textClass: string): Options => ({
 
 export function CtfRichText({
   json,
-  textClass = "text-gray-900",
+  textClass = "text-foreground",
   inline = false,
 }: CtfRichTextProps) {
   const options = inline ? makeInlineOptions(textClass) : makeOptions(textClass);

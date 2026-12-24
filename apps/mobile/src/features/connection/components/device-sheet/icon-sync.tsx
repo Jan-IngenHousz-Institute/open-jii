@@ -11,11 +11,11 @@ import Animated, {
 
 interface IconSyncProps {
   size?: number;
-  color?: string;
+  color: string;
   spinning?: boolean;
 }
 
-export function IconSync({ size = 14, color = "#005e5e", spinning = false }: IconSyncProps) {
+export function IconSync({ size = 14, color, spinning = false }: IconSyncProps) {
   const angle = useSharedValue(0);
 
   useEffect(() => {

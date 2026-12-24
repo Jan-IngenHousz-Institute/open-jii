@@ -1,8 +1,8 @@
-import clsx from "clsx";
 import React from "react";
-import { Modal, Pressable, Text, View } from "react-native";
+import { Modal, Pressable, View } from "react-native";
 import { create } from "zustand";
 import { Button } from "~/shared/ui/Button";
+import { Text } from "~/shared/ui/text";
 
 interface AlertButton {
   text: string;
@@ -51,9 +51,9 @@ export function AlertDialog() {
 
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
-      <Pressable className="flex-1 items-center justify-center bg-black/50" onPress={hide}>
+      <Pressable className="bg-brand-chrome/50 flex-1 items-center justify-center" onPress={hide}>
         <Pressable
-          className={clsx("bg-card w-[85%] max-w-sm rounded-2xl p-4 pb-2.5")}
+          className="bg-card w-[85%] max-w-sm rounded-xl p-4 pb-2.5"
           onPress={(e) => e.stopPropagation()}
         >
           <Text className="text-card-foreground mb-2 text-left text-lg font-semibold">{title}</Text>

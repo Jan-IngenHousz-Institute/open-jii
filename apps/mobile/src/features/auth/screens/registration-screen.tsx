@@ -8,7 +8,6 @@ import {
   Pressable,
   SafeAreaView,
   ScrollView,
-  Text,
   View,
 } from "react-native";
 import {
@@ -34,6 +33,7 @@ import { Input } from "~/shared/ui/Input";
 import { OTPInput } from "~/shared/ui/OTPInput";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 const log = createLogger("registration");
 
@@ -234,10 +234,10 @@ export default function RegistrationScreen() {
           <OfflineBanner online={online} checking={retryingConnection} onRetry={retryConnection} />
           {step === "form" ? (
             <>
-              <Text className="text-on-surface mb-2 text-2xl font-bold">
+              <Text className="text-foreground mb-2 text-2xl font-bold">
                 {t("auth:registration.title")}
               </Text>
-              <Text className="text-inactive mb-6 text-sm leading-5">
+              <Text className="text-muted-foreground mb-6 text-sm leading-5">
                 {t("auth:registration.description")}
               </Text>
 
@@ -290,7 +290,7 @@ export default function RegistrationScreen() {
                 />
               </View>
               <Text
-                className="text-jii-primary mb-2 ml-8 text-sm font-semibold underline"
+                className="text-primary mb-2 ml-8 text-sm font-semibold underline"
                 onPress={() => void Linking.openURL(`${webBaseUrl}/terms-and-conditions`)}
               >
                 {t("auth:registration.readTerms")}
@@ -327,14 +327,14 @@ export default function RegistrationScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={t("auth:registration.back")}
               >
-                <MaterialIcons name="arrow-back" size={24} color={themeColors.onSurface} />
+                <MaterialIcons name="arrow-back" size={24} color={themeColors.foreground} />
               </Pressable>
-              <Text className="text-on-surface mb-4 text-2xl font-bold">
+              <Text className="text-foreground mb-4 text-2xl font-bold">
                 {t("auth:checkEmailTitle")}
               </Text>
-              <Text className="text-inactive mb-5 text-sm leading-5">
+              <Text className="text-muted-foreground mb-5 text-sm leading-5">
                 {t("auth:otpHelper")}
-                <Text className="text-on-surface font-semibold">{email}</Text>
+                <Text className="text-foreground font-semibold">{email}</Text>
               </Text>
               <OTPInput
                 value={otp}
@@ -354,7 +354,7 @@ export default function RegistrationScreen() {
                 >
                   <Text
                     className={`text-sm font-semibold ${
-                      actionDisabled || resendIn > 0 ? "text-inactive" : "text-jii-primary"
+                      actionDisabled || resendIn > 0 ? "text-muted-foreground" : "text-primary"
                     }`}
                   >
                     {resendIn > 0
@@ -384,7 +384,7 @@ export default function RegistrationScreen() {
             className="mt-8 self-center"
             hitSlop={10}
           >
-            <Text className="text-inactive text-sm font-semibold underline">
+            <Text className="text-muted-foreground text-sm font-semibold underline">
               {t("auth:registration.signOut")}
             </Text>
           </Pressable>

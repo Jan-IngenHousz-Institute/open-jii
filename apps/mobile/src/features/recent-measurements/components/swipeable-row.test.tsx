@@ -163,8 +163,8 @@ describe("SwipeableRow", () => {
   it("tints the action layer to match the row being swiped", () => {
     const cases = [
       { props: {}, tint: "bg-card" },
-      { props: { indented: true }, tint: "bg-jii-mint-light" },
-      { props: { expanded: true }, tint: "bg-jii-mint" },
+      { props: { indented: true }, tint: "bg-muted" },
+      { props: { expanded: true }, tint: "bg-secondary" },
     ] as const;
     for (const { props, tint } of cases) {
       const { unmount } = renderRow({ onDelete: vi.fn(), ...props });

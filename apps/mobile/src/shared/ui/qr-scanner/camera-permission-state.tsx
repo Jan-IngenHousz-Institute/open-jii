@@ -1,18 +1,18 @@
 import { cva } from "class-variance-authority";
-import clsx from "clsx";
 import { useCameraPermissions } from "expo-camera";
 import { CameraOff, ShieldAlert } from "lucide-react-native";
 import React from "react";
-import { ActivityIndicator, Linking, Text, View } from "react-native";
+import { ActivityIndicator, Linking, View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 const iconBadgeVariants = cva("h-20 w-20 items-center justify-center rounded-full border", {
   variants: {
     permanentlyDenied: {
       false: "bg-primary/10 border-primary",
-      true: "bg-error/10 border-error",
+      true: "bg-destructive/10 border-destructive",
     },
   },
   defaultVariants: {
@@ -36,13 +36,13 @@ export function CameraPermissionState({
   permission,
   requestPermission,
 }: CameraPermissionStateProps) {
-  const { colors, classes } = useTheme();
+  const colors = useThemeColors();
   const { t } = useTranslation("common");
 
   if (!permission) {
     return (
       <View className="flex-1 items-center justify-center">
-        <ActivityIndicator size="large" color={colors.onSurface} />
+        <ActivityIndicator size="large" color={colors.foreground} />
       </View>
     );
   }
@@ -53,19 +53,19 @@ export function CameraPermissionState({
     <View className="flex-1 items-center justify-center gap-6 px-8">
       <View className={iconBadgeVariants({ permanentlyDenied })}>
         {permanentlyDenied ? (
-          <ShieldAlert size={40} color={colors.semantic.error} />
+          <ShieldAlert size={40} color={colors.destructive} />
         ) : (
-          <CameraOff size={40} color={colors.brand} />
+          <CameraOff size={40} color={colors.primary} />
         )}
       </View>
 
       <View className="items-center gap-2">
-        <Text className={clsx("text-xl font-bold", classes.text)}>
+        <Text className="text-foreground text-xl font-bold">
           {permanentlyDenied
             ? t("common:cameraPermission.deniedTitle")
             : t("common:cameraPermission.requiredTitle")}
         </Text>
-        <Text className={clsx("text-center text-sm leading-5", classes.textMuted)}>
+        <Text className="text-muted-foreground text-center text-sm leading-5">
           {permanentlyDenied
             ? t("common:cameraPermission.deniedMessage")
             : t("common:cameraPermission.requiredMessage")}

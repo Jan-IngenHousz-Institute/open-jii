@@ -38,9 +38,6 @@ vi.mock("~/features/organizations/hooks/use-organization-onboarding-state", () =
     isLoading: state.isOrganizationLoading,
   }),
 }));
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ brand: "#005e5e", inactive: "#9E9E9E" }),
-}));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string) =>

@@ -5,10 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { HomeNavCard } from "./home-nav-card";
 
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ inactive: "#9E9E9E" }),
-}));
-
 function renderCard(props: Partial<React.ComponentProps<typeof HomeNavCard>> = {}) {
   return render(
     <HomeNavCard
@@ -66,13 +62,13 @@ describe("HomeNavCard", () => {
   });
 
   it("puts a requested badge in the top-right corner", () => {
-    const root = renderCard({ badge: "top-right", badgeClassName: "bg-jii-primary-bright" });
+    const root = renderCard({ badge: "top-right", badgeClassName: "bg-primary" });
 
     const [badge] = badgeClasses(root);
     expect(badge).toContain("-top-0.5");
     expect(badge).toContain("-right-0.5");
     expect(badge).not.toContain("-bottom-0.5");
-    expect(badge).toContain("bg-jii-primary-bright");
+    expect(badge).toContain("bg-primary");
   });
 
   it("puts a requested badge in the bottom-right corner", () => {
@@ -93,6 +89,6 @@ describe("HomeNavCard", () => {
       .filter((c) => c.includes("rounded-[14px]"));
 
     expect(tiles[0]).toContain("bg-[#fff4d6]");
-    expect(tiles[0]).not.toContain("bg-jii-mint");
+    expect(tiles[0]).not.toContain("bg-secondary");
   });
 });

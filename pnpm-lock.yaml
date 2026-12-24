@@ -649,6 +649,9 @@ importers:
 
   apps/docs:
     dependencies:
+      '@repo/theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
       fumadocs-core:
         specifier: ^16.11.5
         version: 16.11.5(@mdx-js/mdx@3.1.1(supports-color@8.1.1))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.3)(algoliasearch@5.55.1)(lucide-react@0.507.0(react@19.3.0))(next@16.4.5(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.62.1)(@types/node@26.6.10)(babel-plugin-macros@2.8.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(supports-color@8.1.1)(zod@4.6.7)
@@ -1168,6 +1171,9 @@ importers:
       '@repo/monitoring':
         specifier: workspace:*
         version: link:../../packages/monitoring
+      '@repo/theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
       '@repo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -1354,6 +1360,9 @@ importers:
       '@repo/multispeq-protocol':
         specifier: workspace:*
         version: link:../../packages/multispeq-protocol
+      '@repo/theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
       '@repo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -1996,6 +2005,31 @@ importers:
       vitest:
         specifier: catalog:testing
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.10)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.14.6(@types/node@26.6.10)(typescript@6.0.3))(vite@7.3.8(@types/node@26.6.10)(jiti@2.7.0)(lightningcss@1.30.1)(terser@5.51.4)(tsx@4.23.0)(yaml@2.9.0))
+
+  packages/theme:
+    dependencies:
+      next:
+        specifier: 'catalog:'
+        version: 16.4.5(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.62.1)(@types/node@26.6.10)(babel-plugin-macros@2.8.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+    devDependencies:
+      '@repo/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../../tooling/typescript-config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.10
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      eslint:
+        specifier: 'catalog:'
+        version: 9.39.4(jiti@2.7.0)(supports-color@8.1.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
 
   packages/transactional:
     dependencies:

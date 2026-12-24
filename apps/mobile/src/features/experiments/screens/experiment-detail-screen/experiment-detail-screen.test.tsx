@@ -40,9 +40,6 @@ vi.mock("~/features/experiments/hooks/use-experiment-access", () => ({
 vi.mock("~/features/experiments/components/experiment-join-cta", () => ({
   ExperimentJoinCta: () => <View testID="join-cta" />,
 }));
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ brand: "#005e5e", onSurface: "#121212", warningFg: "#92400e" }),
-}));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     i18n: { language: "en-US" },
@@ -311,7 +308,7 @@ describe("ExperimentDetailScreen density", () => {
     it("carries no stat tiles any more", () => {
       const { toJSON } = render(<ExperimentDetailScreen />);
 
-      expect(JSON.stringify(toJSON())).not.toContain("bg-surface");
+      expect(JSON.stringify(toJSON())).not.toContain("bg-muted");
     });
   });
 });

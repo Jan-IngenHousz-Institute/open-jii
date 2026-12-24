@@ -61,9 +61,6 @@ vi.mock("expo-router", () => ({
   router: { push: (target: unknown) => state.pushed.push(target as string) },
 }));
 vi.mock("~/shared/ui/hooks/use-is-online", () => ({ useIsOnline: () => ({ data: state.online }) }));
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ warningFg: "#92400e", brand: "#005e5e", onSurface: "#121212" }),
-}));
 vi.mock("~/features/experiments/hooks/use-my-experiment-join-request", () => ({
   useMyExperimentJoinRequest: () => ({
     requestId: state.requestId,

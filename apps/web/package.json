@@ -51,6 +51,7 @@
     "@repo/iot": "workspace:*",
     "@repo/mcp": "workspace:*",
     "@repo/multispeq-protocol": "workspace:*",
+    "@repo/theme": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-hotkeys": "0.10.0",
     "@tanstack/react-query": "catalog:react-query",

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { FlowNode } from "~/shared/measurements/flow-node";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
 import { ErrorState } from "../measurement-node/components/error-state";
 import { evaluateAndRoute } from "../utils/evaluate-and-route";
@@ -13,7 +13,7 @@ interface BranchNodeProps {
 // No UI of its own: on becoming active it auto-evaluates the branch conditions
 // and routes to the matching path. The spinner shows only until the jump.
 export function BranchNode({ node }: BranchNodeProps) {
-  const { colors } = useTheme();
+  const colors = useThemeColors();
   const [routingError, setRoutingError] = useState<Error>();
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export function BranchNode({ node }: BranchNodeProps) {
 
   return (
     <View className="flex-1 items-center justify-center">
-      <ActivityIndicator color={colors.brand} />
+      <ActivityIndicator color={colors.primary} />
     </View>
   );
 }

@@ -1,6 +1,8 @@
 import React, { ReactNode } from "react";
-import { Image, Text, View } from "react-native";
+import { Image, View } from "react-native";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { cn } from "~/shared/ui/cn";
+import { Text } from "~/shared/ui/text";
 
 interface AvatarProps {
   uri?: string;
@@ -16,8 +18,8 @@ export function Avatar({
   uri,
   initials,
   size = 36,
-  backgroundClassName = "bg-jii-mint",
-  textClassName = "text-jii-darker-green",
+  backgroundClassName = "bg-secondary",
+  textClassName = "text-secondary-foreground",
   icon,
   className,
 }: AvatarProps) {
@@ -31,7 +33,7 @@ export function Avatar({
     return (
       <Text
         className={cn("font-bold", textClassName)}
-        style={{ fontFamily: "Poppins-Bold", fontSize: Math.max(10, size * 0.4) }}
+        style={{ fontFamily: themeFonts.bold, fontSize: Math.max(10, size * 0.4) }}
       >
         {initials ?? ""}
       </Text>

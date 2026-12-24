@@ -1,5 +1,6 @@
 import baseConfig from "@repo/eslint-config/base";
 import reactConfig from "@repo/eslint-config/react";
+import { nativeThemeTokenGuard } from "@repo/eslint-config/theme-tokens-native";
 
 const FEATURES = [
   "alerts",
@@ -43,18 +44,14 @@ const crossFeatureRule = (feature, severity) => ({
 });
 
 const featureBoundaryBlocks = FEATURES.flatMap((feature) => {
-  const legacy = LEGACY_CROSS_FEATURE_FILES.filter((f) =>
-    f.startsWith(`src/features/${feature}/`),
-  );
+  const legacy = LEGACY_CROSS_FEATURE_FILES.filter((f) => f.startsWith(`src/features/${feature}/`));
   return [
     {
       files: [`src/features/${feature}/**`],
       ignores: legacy,
       rules: crossFeatureRule(feature, "error"),
     },
-    ...(legacy.length
-      ? [{ files: legacy, rules: crossFeatureRule(feature, "warn") }]
-      : []),
+    ...(legacy.length ? [{ files: legacy, rules: crossFeatureRule(feature, "warn") }] : []),
   ];
 });
 
@@ -115,4 +112,5 @@ export default [
   },
   ...featureBoundaryBlocks,
   ...sharedBoundaryBlocks,
+  ...nativeThemeTokenGuard,
 ];

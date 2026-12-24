@@ -15,9 +15,6 @@ const state = vi.hoisted<EntryTestState>(() => ({ pushed: [], scan: undefined })
 vi.mock("expo-router", () => ({
   router: { push: (target: unknown) => state.pushed.push(target) },
 }));
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ inactive: "#777777", card: "#FFFFFF", onSurface: "#121212" }),
-}));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("@gorhom/bottom-sheet", async () => {
   const { TextInput: RNTextInput } = await import("react-native");

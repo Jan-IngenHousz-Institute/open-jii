@@ -1,12 +1,14 @@
 import { cva } from "class-variance-authority";
 import { FlaskConical, MessageSquare } from "lucide-react-native";
 import React from "react";
-import { Pressable, Text, View } from "react-native";
-import { colors } from "~/shared/constants/colors";
+import { Pressable, View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { Card } from "~/shared/ui/Card";
 import { Tag } from "~/shared/ui/Tag";
 import type { TagVariant } from "~/shared/ui/Tag";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 export interface ExperimentCardProps {
   id: string;
@@ -58,6 +60,7 @@ export function ExperimentCard({
   durationMin,
   recentCount = 0,
 }: ExperimentCardProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
   const tag = pickTag(requiresDevice, questionsOnly);
 
@@ -72,24 +75,24 @@ export function ExperimentCard({
         <View className="flex-row items-start gap-3">
           <View
             className="h-11 w-11 items-center justify-center rounded-xl"
-            style={{ backgroundColor: questionsOnly ? colors.badge.published : colors.jii.mint }}
+            style={{ backgroundColor: questionsOnly ? colors.statusPublished : colors.secondary }}
           >
             {questionsOnly ? (
-              <MessageSquare size={20} color={colors.jii.darkGreen} />
+              <MessageSquare size={20} color={colors.secondaryForeground} />
             ) : (
-              <FlaskConical size={20} color={colors.jii.darkGreen} />
+              <FlaskConical size={20} color={colors.secondaryForeground} />
             )}
           </View>
           <View className="min-w-0 flex-1">
             <Text
-              className="text-on-surface"
-              style={{ fontFamily: "Poppins-Bold", fontSize: 15, lineHeight: 19 }}
+              className="text-foreground"
+              style={{ fontFamily: themeFonts.bold, fontSize: 15, lineHeight: 19 }}
               numberOfLines={2}
             >
               {title}
             </Text>
             {description ? (
-              <Text className="text-muted-body mt-1 text-[12.5px]" numberOfLines={2}>
+              <Text className="text-muted-foreground mt-1 text-[12.5px]" numberOfLines={2}>
                 {description}
               </Text>
             ) : null}
@@ -103,7 +106,7 @@ export function ExperimentCard({
                 <Tag variant={tag.variant}>{t(`experimentSelection.tag.${tag.key}`)}</Tag>
               ) : null}
               {nodeCount > 0 ? (
-                <Text className="text-muted-body text-[11.5px]">
+                <Text className="text-muted-foreground text-[11.5px]">
                   {t("experimentSelection.meta.nodesAndDuration", {
                     nodes: nodeCount,
                     minutes: durationMin,

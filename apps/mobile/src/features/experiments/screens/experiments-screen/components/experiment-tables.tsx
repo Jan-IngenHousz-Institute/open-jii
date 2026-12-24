@@ -1,7 +1,8 @@
 import React from "react";
-import { View, Text, ScrollView } from "react-native";
+import { View, ScrollView } from "react-native";
 import { ParsedTableData } from "~/features/experiments/utils/parse-experiment-data";
 import { useTranslation } from "~/shared/i18n";
+import { Text } from "~/shared/ui/text";
 
 import { DataTable } from "./data-table";
 
@@ -16,7 +17,7 @@ export function ExperimentTables({ tables, isLoading }: ExperimentTablesProps) {
   if (isLoading) {
     return (
       <View className="flex-1 items-center justify-center">
-        <Text className="text-inactive text-base">{t("experiments:tables.loading")}</Text>
+        <Text className="text-muted-foreground text-base">{t("experiments:tables.loading")}</Text>
       </View>
     );
   }
@@ -24,14 +25,16 @@ export function ExperimentTables({ tables, isLoading }: ExperimentTablesProps) {
   if (tables.length === 0) {
     return (
       <View className="flex-1 items-center justify-center">
-        <Text className="text-inactive text-center text-base">{t("experiments:tables.empty")}</Text>
+        <Text className="text-muted-foreground text-center text-base">
+          {t("experiments:tables.empty")}
+        </Text>
       </View>
     );
   }
 
   return (
     <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-      <Text className="text-on-surface mb-4 text-xl font-bold">
+      <Text className="text-foreground mb-4 text-xl font-bold">
         {t("experiments:tables.heading", { count: tables.length })}
       </Text>
 

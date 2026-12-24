@@ -1,7 +1,7 @@
 import { BottomSheetModal, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { Clock, Flag, FlaskConical, MessageCircleMore, X } from "lucide-react-native";
 import React, { useState } from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import { TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { StoredMeasurement } from "~/shared/db/measurements-storage";
 import { isUnsynced as isUnsyncedStatus } from "~/shared/db/measurements-storage";
@@ -14,6 +14,7 @@ import {
 import { useBottomSheetController } from "~/shared/ui/hooks/use-bottom-sheet-controller";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { CommentModal } from "~/shared/ui/measurement/comment-modal";
+import { Text } from "~/shared/ui/text";
 
 interface MeasurementQuestionsModalProps {
   visible: boolean;
@@ -64,7 +65,7 @@ export function MeasurementQuestionsModal({
         enableDynamicSizing={false}
         backdropComponent={renderBackdrop}
         onDismiss={onClose}
-        handleIndicatorStyle={{ backgroundColor: colors.inactive }}
+        handleIndicatorStyle={{ backgroundColor: colors.mutedForeground }}
         backgroundStyle={{ backgroundColor: colors.card }}
         topInset={insets.top}
         stackBehavior="push"
@@ -72,23 +73,23 @@ export function MeasurementQuestionsModal({
         {/* Header */}
         <View className="border-border flex-row items-start justify-between border-b px-4 pb-4 pt-2">
           <View className="mr-3 flex-1">
-            <Text className="text-on-surface text-xl font-bold">{experimentName}</Text>
+            <Text className="text-foreground text-xl font-bold">{experimentName}</Text>
 
             <View className="mt-2 flex-row flex-wrap items-center gap-2">
               {protocolName && (
                 <View
                   className="max-w-full flex-row items-center gap-1 rounded-full px-2.5 py-1"
-                  style={{ backgroundColor: colors.brand + "15" }}
+                  style={{ backgroundColor: colors.primary + "15" }}
                 >
-                  <FlaskConical size={11} color={colors.brand} />
-                  <Text className="shrink text-xs font-semibold" style={{ color: colors.brand }}>
+                  <FlaskConical size={11} color={colors.primary} />
+                  <Text className="shrink text-xs font-semibold" style={{ color: colors.primary }}>
                     {protocolName}
                   </Text>
                 </View>
               )}
 
               <View className="flex-row items-center gap-1">
-                <Clock size={11} color={colors.inactive} />
+                <Clock size={11} color={colors.mutedForeground} />
                 <Text className="text-muted-foreground text-xs">{timestamp}</Text>
               </View>
             </View>
@@ -99,20 +100,20 @@ export function MeasurementQuestionsModal({
               <TouchableOpacity
                 onPress={() => setCommentModalVisible(true)}
                 className="h-10 min-w-[44px] items-center justify-center rounded-full px-2"
-                style={{ backgroundColor: colors.surface }}
+                style={{ backgroundColor: colors.muted }}
                 activeOpacity={0.7}
               >
-                <MessageCircleMore size={20} color={colors.onSurface} />
+                <MessageCircleMore size={20} color={colors.foreground} />
               </TouchableOpacity>
             )}
 
             <TouchableOpacity
               onPress={onClose}
               className="h-10 w-10 items-center justify-center rounded-full"
-              style={{ backgroundColor: colors.surface }}
+              style={{ backgroundColor: colors.muted }}
               activeOpacity={0.7}
             >
-              <X size={20} color={colors.onSurface} />
+              <X size={20} color={colors.foreground} />
             </TouchableOpacity>
           </View>
         </View>
@@ -133,18 +134,18 @@ export function MeasurementQuestionsModal({
               </Text>
 
               {currentFlagType && (
-                <View className="bg-surface border-border flex-row items-center gap-2 rounded-xl border px-3 py-2">
-                  <Flag size={14} color={colors.brand} />
-                  <Text className="text-on-surface text-sm font-semibold">
+                <View className="bg-muted border-border flex-row items-center gap-2 rounded-xl border px-3 py-2">
+                  <Flag size={14} color={colors.primary} />
+                  <Text className="text-foreground text-sm font-semibold">
                     {t(`recentMeasurements:flagType.${currentFlagType}`)}
                   </Text>
                 </View>
               )}
 
               {currentComment !== "" && (
-                <View className="bg-surface border-border flex-row items-start gap-2 rounded-xl border px-3 py-2">
-                  <MessageCircleMore size={14} color={colors.brand} style={{ marginTop: 2 }} />
-                  <Text className="text-on-surface flex-1 text-sm">{currentComment}</Text>
+                <View className="bg-muted border-border flex-row items-start gap-2 rounded-xl border px-3 py-2">
+                  <MessageCircleMore size={14} color={colors.primary} style={{ marginTop: 2 }} />
+                  <Text className="text-foreground flex-1 text-sm">{currentComment}</Text>
                 </View>
               )}
             </View>
@@ -164,7 +165,7 @@ export function MeasurementQuestionsModal({
                 </Text>
                 <View
                   className="rounded-full px-2 py-0.5"
-                  style={{ backgroundColor: colors.surface }}
+                  style={{ backgroundColor: colors.muted }}
                 >
                   <Text className="text-muted-foreground text-xs font-semibold">
                     {questions.length}
@@ -175,14 +176,14 @@ export function MeasurementQuestionsModal({
               {questions.map((question, index) => (
                 <View
                   key={index}
-                  className="bg-surface border-border overflow-hidden rounded-xl border"
+                  className="bg-muted border-border overflow-hidden rounded-xl border"
                 >
                   <View className="flex-row items-start gap-3 p-4">
                     <View
                       className="mt-0.5 h-6 w-6 shrink-0 items-center justify-center rounded-full"
-                      style={{ backgroundColor: colors.brand + "15" }}
+                      style={{ backgroundColor: colors.primary + "15" }}
                     >
-                      <Text className="text-xs font-bold" style={{ color: colors.brand }}>
+                      <Text className="text-xs font-bold" style={{ color: colors.primary }}>
                         {index + 1}
                       </Text>
                     </View>
@@ -192,13 +193,13 @@ export function MeasurementQuestionsModal({
                         {question.question_label}
                       </Text>
 
-                      <Text className="text-on-surface mb-3 text-sm">{question.question_text}</Text>
+                      <Text className="text-foreground mb-3 text-sm">{question.question_text}</Text>
 
                       <View
                         className="self-start rounded-lg px-3 py-1.5"
-                        style={{ backgroundColor: colors.brand + "12" }}
+                        style={{ backgroundColor: colors.primary + "12" }}
                       >
-                        <Text className="text-sm font-semibold" style={{ color: colors.brand }}>
+                        <Text className="text-sm font-semibold" style={{ color: colors.primary }}>
                           {question.question_answer}
                         </Text>
                       </View>

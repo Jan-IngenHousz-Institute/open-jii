@@ -2,13 +2,15 @@ import { BottomSheetBackdrop, BottomSheetModal, BottomSheetView } from "@gorhom/
 import { cva } from "class-variance-authority";
 import { Check, Moon, Sun, X } from "lucide-react-native";
 import React, { forwardRef, useCallback } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { SupportedLocale } from "~/shared/i18n";
 import { setLanguage, useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import type { ThemePreference } from "~/shared/ui/context/ThemeContext";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { useThemePreference } from "~/shared/ui/hooks/use-theme-preference";
+import { Text } from "~/shared/ui/text";
 
 const THEME_OPTIONS: {
   key: ThemePreference;
@@ -46,7 +48,7 @@ const optionLabelVariants = cva("text-sm font-semibold", {
   variants: {
     active: {
       true: "text-primary",
-      false: "text-on-surface",
+      false: "text-foreground",
     },
   },
 });
@@ -74,7 +76,7 @@ export const AppSettingsSheet = forwardRef<BottomSheetModal>(
         ref={ref}
         enableDynamicSizing
         backdropComponent={renderBackdrop}
-        handleIndicatorStyle={{ backgroundColor: themeColors.inactive }}
+        handleIndicatorStyle={{ backgroundColor: themeColors.mutedForeground }}
         backgroundStyle={{ backgroundColor: themeColors.card }}
         stackBehavior="push"
       >
@@ -83,16 +85,16 @@ export const AppSettingsSheet = forwardRef<BottomSheetModal>(
           style={{ paddingBottom: insets.bottom + 16 }}
         >
           <View className="flex-row items-center justify-between">
-            <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 20 }}>
+            <Text className="text-foreground" style={{ fontFamily: themeFonts.bold, fontSize: 20 }}>
               {t("appSettingsSheet.title")}
             </Text>
             <Pressable onPress={close} hitSlop={8} className="p-1">
-              <X size={22} color={themeColors.onSurface} />
+              <X size={22} color={themeColors.foreground} />
             </Pressable>
           </View>
 
           <View>
-            <Text className="text-muted-body mb-2 text-[12px] font-bold uppercase tracking-wider">
+            <Text className="text-muted-foreground mb-2 text-[12px] font-bold uppercase tracking-wider">
               {t("appSettingsSheet.themeLabel")}
             </Text>
             <View className="flex-row gap-2">
@@ -107,7 +109,10 @@ export const AppSettingsSheet = forwardRef<BottomSheetModal>(
                     onPress={() => void changeTheme(key)}
                     className={optionRowVariants({ active: isActive, layout: "pill" })}
                   >
-                    <Icon size={16} color={isActive ? themeColors.brand : themeColors.onSurface} />
+                    <Icon
+                      size={16}
+                      color={isActive ? themeColors.primary : themeColors.foreground}
+                    />
                     <Text className={optionLabelVariants({ active: isActive })}>{t(labelKey)}</Text>
                   </Pressable>
                 );
@@ -116,7 +121,7 @@ export const AppSettingsSheet = forwardRef<BottomSheetModal>(
           </View>
 
           <View>
-            <Text className="text-muted-body mb-2 text-[12px] font-bold uppercase tracking-wider">
+            <Text className="text-muted-foreground mb-2 text-[12px] font-bold uppercase tracking-wider">
               {t("appSettingsSheet.languageLabel")}
             </Text>
             <View className="gap-2">
@@ -131,12 +136,12 @@ export const AppSettingsSheet = forwardRef<BottomSheetModal>(
                     <View className="flex-1">
                       <Text className={optionLabelVariants({ active: isActive })}>{name}</Text>
                       {key === "nl-NL" ? (
-                        <Text className="text-muted-body mt-0.5 text-[12px]">
+                        <Text className="text-muted-foreground mt-0.5 text-[12px]">
                           {t("appSettingsSheet.dutchTranslationNote")}
                         </Text>
                       ) : null}
                     </View>
-                    {isActive ? <Check size={18} color={themeColors.brand} /> : null}
+                    {isActive ? <Check size={18} color={themeColors.primary} /> : null}
                   </Pressable>
                 );
               })}

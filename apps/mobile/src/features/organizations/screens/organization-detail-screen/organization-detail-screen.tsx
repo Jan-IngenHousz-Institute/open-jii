@@ -2,14 +2,13 @@ import { useLocalSearchParams, useNavigation } from "expo-router";
 import { Building2, ExternalLink } from "lucide-react-native";
 import { DateTime } from "luxon";
 import React, { useLayoutEffect } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, View } from "react-native";
 import { OrganizationJoinCta } from "~/features/organizations/components/organization-join-cta";
 import { OrganizationOpenOnWebButton } from "~/features/organizations/components/organization-open-on-web-button";
 import { organizationRoleLabelKey } from "~/features/organizations/components/organization-role-label";
 import { OrganizationUnavailable } from "~/features/organizations/components/organization-unavailable";
 import { resolveOrganizationWebsite } from "~/features/organizations/domain/website";
 import { useOrganization } from "~/features/organizations/hooks/use-organization";
-import { colors } from "~/shared/constants/colors";
 import { useTranslation } from "~/shared/i18n";
 import { luxonLocale } from "~/shared/i18n/luxon-locale";
 import { showAlert } from "~/shared/ui/AlertDialog";
@@ -21,9 +20,10 @@ import { cn } from "~/shared/ui/cn";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { OrganizationMembershipTags } from "~/shared/ui/organization-membership-tag";
 import { organizationTypeLabelKey } from "~/shared/ui/organization-type-label";
+import { Text } from "~/shared/ui/text";
 import { extractTextFromHTML } from "~/shared/utils/extract-text-from-html";
 
-const ROW_CLASS = "border-divider mt-3 flex-row items-center justify-between border-t pt-2.5";
+const ROW_CLASS = "border-border mt-3 flex-row items-center justify-between border-t pt-2.5";
 
 export function OrganizationDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -40,13 +40,13 @@ export function OrganizationDetailScreen() {
           ? () => (
               <OrganizationOpenOnWebButton
                 organizationId={organization.id}
-                color={themeColors.onSurface}
+                color={themeColors.foreground}
                 size={20}
               />
             )
           : undefined,
     });
-  }, [navigation, organization, isNotFound, themeColors.onSurface, t]);
+  }, [navigation, organization, isNotFound, themeColors.foreground, t]);
 
   // Only a 404 is a dead end. It outranks cached data; every other failure
   // keeps it, so the profile stays readable offline.
@@ -59,7 +59,7 @@ export function OrganizationDetailScreen() {
   if (!organization && (error || isPaused)) {
     return (
       <View className="flex-1 items-center gap-3 px-6 py-16">
-        <Text className="text-error text-center">
+        <Text className="text-destructive text-center">
           {t(
             isPaused && !error ? "organizations:detail.offline" : "organizations:detail.loadFailed",
           )}
@@ -72,7 +72,7 @@ export function OrganizationDetailScreen() {
   if (isLoading || !organization) {
     return (
       <View className="flex-1 items-center py-16">
-        <ActivityIndicator size="large" color={themeColors.brand} />
+        <ActivityIndicator size="large" color={themeColors.primary} />
       </View>
     );
   }
@@ -103,15 +103,15 @@ export function OrganizationDetailScreen() {
 
   const websiteRow = website ? (
     <>
-      <Text className="text-muted-body text-[13px]">{t("organizations:detail.website")}</Text>
+      <Text className="text-muted-foreground text-[13px]">{t("organizations:detail.website")}</Text>
       <View className="ml-3 min-w-0 flex-row items-center gap-1.5">
         <Text
-          className={cn("shrink text-[13px]", website.href ? "text-primary" : "text-on-surface")}
+          className={cn("shrink text-[13px]", website.href ? "text-primary" : "text-foreground")}
           numberOfLines={1}
         >
           {website.label}
         </Text>
-        {website.href ? <ExternalLink size={14} color={themeColors.brand} /> : null}
+        {website.href ? <ExternalLink size={14} color={themeColors.primary} /> : null}
       </View>
     </>
   ) : null;
@@ -123,12 +123,12 @@ export function OrganizationDetailScreen() {
           <Avatar
             uri={organization.logo ?? undefined}
             size={56}
-            icon={<Building2 size={24} color={colors.jii.darkGreen} />}
+            icon={<Building2 size={24} color={themeColors.secondaryForeground} />}
           />
           <View className="min-w-0 flex-1">
             <View className="flex-row items-center gap-2">
               <Text
-                className="text-on-surface font-poppins-bold min-w-0 shrink text-[17px] leading-[22px]"
+                className="text-foreground min-w-0 shrink text-[17px] font-bold leading-[22px]"
                 numberOfLines={2}
               >
                 {organization.name}
@@ -145,26 +145,26 @@ export function OrganizationDetailScreen() {
               </View>
             </View>
             {subtitle ? (
-              <Text className="text-muted-body mt-0.5 text-[12.5px]">{subtitle}</Text>
+              <Text className="text-muted-foreground mt-0.5 text-[12.5px]">{subtitle}</Text>
             ) : null}
           </View>
         </View>
 
         <View className="mt-3 flex-row gap-2.5">
-          <View className="bg-surface flex-1 rounded-xl p-2.5">
-            <Text className="text-on-surface font-poppins-bold text-[16px] leading-[20px]">
+          <View className="bg-muted flex-1 rounded-xl p-2.5">
+            <Text className="text-foreground text-[16px] font-bold leading-[20px]">
               {organization.memberCount}
             </Text>
-            <Text className="text-muted-body text-[11px]">
+            <Text className="text-muted-foreground text-[11px]">
               {t("organizations:detail.members", { count: organization.memberCount })}
             </Text>
           </View>
-          <View className="bg-surface flex-1 rounded-xl p-2.5">
-            <Text className="text-on-surface font-poppins-bold text-[16px] leading-[20px]">
+          <View className="bg-muted flex-1 rounded-xl p-2.5">
+            <Text className="text-foreground text-[16px] font-bold leading-[20px]">
               {organization.resourceCount}
             </Text>
             {/* resourceCount is access-scoped: a non-member sees the public part. */}
-            <Text className="text-muted-body text-[11px]">
+            <Text className="text-muted-foreground text-[11px]">
               {isMember
                 ? t("organizations:detail.resources", { count: organization.resourceCount })
                 : t("organizations:detail.resourcesVisible", { count: organization.resourceCount })}
@@ -172,7 +172,7 @@ export function OrganizationDetailScreen() {
           </View>
         </View>
 
-        <Text className="text-on-surface mt-3 text-[13px] leading-5">
+        <Text className="text-foreground mt-3 text-[13px] leading-5">
           {description.length > 0 ? description : t("organizations:detail.noDescription")}
         </Text>
 
@@ -186,8 +186,10 @@ export function OrganizationDetailScreen() {
 
         {since ? (
           <View className={ROW_CLASS}>
-            <Text className="text-muted-body text-[13px]">{t("organizations:detail.since")}</Text>
-            <Text className="text-on-surface text-[13px]">{since}</Text>
+            <Text className="text-muted-foreground text-[13px]">
+              {t("organizations:detail.since")}
+            </Text>
+            <Text className="text-foreground text-[13px]">{since}</Text>
           </View>
         ) : null}
 

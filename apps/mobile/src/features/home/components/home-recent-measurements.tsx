@@ -1,30 +1,32 @@
 import { useRouter } from "expo-router";
 import { Activity, BookOpen, CloudAlert, CloudCheck, CloudUpload } from "lucide-react-native";
 import React from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
 import { useTopMeasurements } from "~/features/recent-measurements/hooks/use-all-measurements";
 import type {
   MeasurementItem,
   MeasurementStatus,
 } from "~/features/recent-measurements/hooks/use-all-measurements";
-import { colors } from "~/shared/constants/colors";
 import { useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { formatTimeAgo } from "~/shared/time/format-time-ago";
 import { showAlert } from "~/shared/ui/AlertDialog";
 import { Card } from "~/shared/ui/Card";
 import { RowItem } from "~/shared/ui/RowItem";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 const DOCS_URL = "https://docs.openjii.org/docs/introduction/overview";
 
 function StatusIcon({ status }: { status: MeasurementStatus }) {
+  const themeColors = useThemeColors();
   switch (status) {
     case "successful":
-      return <CloudCheck size={18} color={colors.semantic.success} />;
+      return <CloudCheck size={18} color={themeColors.statusActiveForeground} />;
     case "pending":
-      return <CloudUpload size={18} color={colors.semantic.info} />;
+      return <CloudUpload size={18} color={themeColors.statusPublishedForeground} />;
     case "failed":
-      return <CloudAlert size={18} color={colors.semantic.error} />;
+      return <CloudAlert size={18} color={themeColors.destructive} />;
     default:
       return "";
   }
@@ -54,7 +56,7 @@ export function HomeRecentMeasurements() {
   return (
     <View className="mt-4">
       <View className="mb-2 flex-row items-baseline justify-between px-4">
-        <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 16 }}>
+        <Text className="text-foreground" style={{ fontFamily: themeFonts.bold, fontSize: 16 }}>
           {t("recent.sectionTitle")}
         </Text>
         {!isEmpty && (
@@ -66,13 +68,15 @@ export function HomeRecentMeasurements() {
 
       {isEmpty ? (
         <Card tone="white" padded>
-          <Text className="text-muted-body text-center text-[13px]">{t("recent.emptyHint")}</Text>
+          <Text className="text-muted-foreground text-center text-[13px]">
+            {t("recent.emptyHint")}
+          </Text>
           <Pressable
             onPress={() => void handleOpenDocs()}
             className="mt-3 flex-row items-center justify-center gap-1.5"
             hitSlop={8}
           >
-            <BookOpen size={16} color={themeColors.brand} />
+            <BookOpen size={16} color={themeColors.primary} />
             <Text className="text-primary text-[13px] font-bold">{t("recent.emptyCtaDocs")}</Text>
           </Pressable>
         </Card>
@@ -99,14 +103,15 @@ interface HomeRecentRowProps {
 }
 
 function HomeRecentRow({ item, isLast, onPress }: HomeRecentRowProps) {
+  const themeColors = useThemeColors();
   const { t } = useTranslation("home");
   const nodeCount = item.questions?.length ?? 0;
   const subtitle = `${formatTimeAgo(item.timestamp)} · ${t("recent.metaCountNodes", { count: nodeCount })}`;
 
   return (
     <RowItem
-      icon={<Activity size={18} color={colors.jii.darkGreen} />}
-      iconBackgroundClassName="bg-jii-mint"
+      icon={<Activity size={18} color={themeColors.secondaryForeground} />}
+      iconBackgroundClassName="bg-secondary"
       title={item.experimentName}
       subtitle={subtitle}
       onPress={onPress}

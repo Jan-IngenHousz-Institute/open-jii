@@ -66,6 +66,7 @@ A pnpm + Turborepo workspace.
 | `packages/api`           | oRPC API contract shared by backend, web, and mobile; generates the OpenAPI spec     |
 | `packages/auth`          | [Better Auth](https://better-auth.com) configuration (web + mobile)                  |
 | `packages/database`      | Postgres and ClickHouse schemas and migrations, Postgres seeding and compose scripts |
+| `packages/theme`         | Colours, fonts and radii shared by the apps                                          |
 | `packages/ui`            | Shared React component library (shadcn/Radix, charts, maps, forms)                   |
 | `packages/cms`           | Shared Contentful client, GraphQL codegen and generated types                        |
 | `packages/i18n`          | i18next internationalization (en-US, de-DE)                                          |

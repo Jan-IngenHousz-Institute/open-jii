@@ -39,17 +39,19 @@ export const GROUP_ORDER: readonly SharingResourceType[] = [
 ];
 
 /**
- * The colour each type wears as a proportion or a dot. Theme tokens, not hexes, so
- * dark mode comes for free. The set has to separate at 8px, which is what picks the
- * three chart tokens: devices keep a blue (`--chart-3`), macros the bright green
- * (`--chart-2`), and protocols take an amber (`--chart-4`) rather than a green,
- * because a green would sit on the same hue as the macro dot. `--chart-1` is
- * unusable here — it is the same value as `--primary`.
+ * The colour each type wears as a proportion or a dot. Theme tokens, not hexes. The set
+ * has to separate at 8px, which is what picks the three chart tokens: devices keep a
+ * blue (`--chart-3`), macros take a green, and protocols take an amber (`--chart-4`)
+ * rather than a green, because a green would sit on the same hue as the macro dot.
+ * `--chart-1` is unusable here — it is the same value as `--primary`.
+ *
+ * Experiments are blue-green and macros green in both modes. In dark mode `--primary`
+ * is the green and `--chart-2` the blue-green, so the two swap tokens there.
  */
 export const RESOURCE_TYPE_COLOR: Record<SharingResourceType, string> = {
-  experiment: "bg-primary",
+  experiment: "bg-primary dark:bg-chart-2",
   protocol: "bg-chart-4",
-  macro: "bg-chart-2",
+  macro: "bg-chart-2 dark:bg-primary",
   workbook: "bg-accent",
   device: "bg-chart-3",
   device_group: "bg-secondary",

@@ -1,7 +1,6 @@
-import { clsx } from "clsx";
 import { CircleCheckBig } from "lucide-react-native";
 import React, { useCallback, useMemo, useRef, useState } from "react";
-import { View, Text, ScrollView } from "react-native";
+import { View, ScrollView } from "react-native";
 import { useSession } from "~/features/auth/hooks/use-session";
 import { MOBILE_PRE_IDENTITY_FAMILY } from "~/features/connection/services/mobile-runtime-support";
 import { useScannerCommandExecutorStore } from "~/features/connection/stores/use-scanner-command-executor-store";
@@ -18,9 +17,9 @@ import { convertCycleAnswersToArray } from "~/shared/measurements/convert-cycle-
 import type { AnalysisContent } from "~/shared/measurements/flow-node";
 import { createLogger } from "~/shared/observability/logger";
 import { getSyncedLocalISO, getSyncedUtcISO, getTimeSyncState } from "~/shared/time/time-sync";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
 import { CommentModal } from "~/shared/ui/measurement/comment-modal";
 import { MeasurementQuestionsModal } from "~/shared/ui/measurement/measurement-questions-modal";
+import { Text } from "~/shared/ui/text";
 
 import {
   buildCellNamespace,
@@ -42,7 +41,6 @@ interface AnalysisNodeProps {
 }
 
 export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
-  const { classes } = useTheme();
   const { t } = useTranslation("measurementFlow");
   // Resolved once at flow-load (hydrateFlowNodes): cell metadata + derived filename.
   const macro = content.macro;
@@ -300,7 +298,7 @@ export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
         showsVerticalScrollIndicator={true}
       >
         <View className="flex-row items-center gap-2">
-          <Text className={clsx("text-lg font-bold", classes.text)}>
+          <Text className="text-foreground text-lg font-bold">
             {t("measurementFlow:analysis.node.heading")}
           </Text>
           <CircleCheckBig size={16} />
@@ -319,7 +317,7 @@ export function AnalysisNode({ content, nodeId }: AnalysisNodeProps) {
         {isMultiDevice ? (
           results.map(({ device, result }, index) => (
             <View key={device?.id ?? index}>
-              <Text className={clsx("mt-3 text-sm font-bold", classes.text)}>
+              <Text className="text-foreground mt-3 text-sm font-bold">
                 {t("measurementFlow:analysis.workbookRun.deviceHeading", {
                   index: index + 1,
                   name: device?.name ?? `#${index + 1}`,

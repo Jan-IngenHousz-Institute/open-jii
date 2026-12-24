@@ -7,10 +7,6 @@ import type { ExperimentListItem } from "@repo/api/domains/experiment/experiment
 
 import { DiscoverExperimentRow } from "./discover-experiment-row";
 
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ inactive: "#777777" }),
-}));
-vi.mock("~/shared/constants/colors", () => ({ colors: { jii: { darkGreen: "#004000" } } }));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string, values?: { count?: number }) => {

@@ -1,7 +1,7 @@
 import * as Application from "expo-application";
 import { ArrowRight, ArrowUpCircle } from "lucide-react-native";
 import React from "react";
-import { Linking, ScrollView, Text, View } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useForceUpdateGate } from "~/features/force-update/hooks/use-force-update-gate";
 import { useTranslation } from "~/shared/i18n";
@@ -9,6 +9,7 @@ import { showAlert } from "~/shared/ui/AlertDialog";
 import { Button } from "~/shared/ui/Button";
 import { CtfRichText } from "~/shared/ui/ctf-rich-text";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import type { PageForceUpdateFieldsFragment } from "@repo/cms/lib/__generated/sdk";
 
@@ -59,7 +60,7 @@ function ForceUpdateScreen({ gate }: { gate: PageForceUpdateFieldsFragment }) {
           <View className="bg-primary/5 h-28 w-28 items-center justify-center rounded-full">
             <View className="bg-primary/10 h-20 w-20 items-center justify-center rounded-full">
               <View className="bg-primary/20 h-14 w-14 items-center justify-center rounded-full">
-                <ArrowUpCircle size={32} color={themeColors.brand} />
+                <ArrowUpCircle size={32} color={themeColors.primary} />
               </View>
             </View>
           </View>
@@ -73,11 +74,11 @@ function ForceUpdateScreen({ gate }: { gate: PageForceUpdateFieldsFragment }) {
         {gate.minVersion ? (
           <View className="mb-6 flex-row items-center justify-center gap-2">
             {running ? (
-              <View className="bg-surface rounded-full px-3 py-1">
+              <View className="bg-muted rounded-full px-3 py-1">
                 <Text className="text-muted-foreground text-xs font-medium">v{running}</Text>
               </View>
             ) : null}
-            {running ? <ArrowRight size={14} color={themeColors.onSurface} /> : null}
+            {running ? <ArrowRight size={14} color={themeColors.foreground} /> : null}
             <View className="bg-primary/10 rounded-full px-3 py-1">
               <Text className="text-primary text-xs font-semibold">v{gate.minVersion}+</Text>
             </View>

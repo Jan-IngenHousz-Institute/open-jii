@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { env } from "~/env";
-import { inter } from "~/lib/fonts/families";
 import { QueryProvider } from "~/providers/query-provider";
 import { TranslationsProvider } from "~/providers/translations-provider";
 
 import { defaultLocale } from "@repo/i18n/config";
 import type { Namespace } from "@repo/i18n/config";
 import initTranslations, { loadNamespaceBundles } from "@repo/i18n/server";
+import { inter } from "@repo/theme/fonts/inter";
 import { ThemeProvider } from "@repo/ui/components/theme";
 
 import "./globals.css";
