@@ -235,12 +235,12 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    firmware each released version applies to. So is a unit that reports no firmware
    when every released version has a range, and a unit outside the draft's range on a
    test run.
-   An Ambit restarts once it is connected, so the wizard can record the
-   configuration it holds. Coming back can take up to 20 seconds, and the run
-   waits for it. A unit that does not come back ends the wait with the reason
-   and **Restart and read again**. A unit the step refuses is not restarted. A
-   MiniPAR reports its serial, the MAC burned into its chip, when it connects,
-   without restarting.
+   Once the wizard knows that an Ambit is a device you may calibrate, it restarts
+   the unit to record the configuration it holds. Coming back can take up to 20
+   seconds, and the run waits for it. A unit that does not come back ends the
+   wait with the reason and **Restart and read again**. A unit the step refuses is
+   not restarted. A MiniPAR reports its serial, the MAC burned into its chip, when
+   it connects, without restarting.
    When the procedure writes the device's name onto the unit, the wizard checks
    the name in the device's record before anything is sent. An Ambit keeps at
    most 14 characters and a MiniPAR 19, in plain ASCII letters, digits,

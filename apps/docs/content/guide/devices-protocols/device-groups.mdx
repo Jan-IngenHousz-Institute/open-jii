@@ -43,9 +43,10 @@ own row.
 
 Each unit is identified by its family and the serial it reports, and compared with the
 serials of the group's members, ignoring letter case and separators such as colons. A
-MiniPAR reports its MAC. An Ambit is asked for its serial the way **Write to device**
-asks it. An Ambyte is recognised by its `ambyte> ` console prompt and reports its MAC
-when asked for its identity. A unit that matches a member counts as that member at once.
+MiniPAR reports its MAC. An Ambit is asked for its serial as it connects, which Ambit
+firmware 1.3.0 or later answers. An Ambyte is recognised by its `ambyte> ` console prompt
+and reports its MAC when asked for its identity. A unit that matches a member counts as
+that member at once.
 
 A MultispeQ reports four bytes of its Bluetooth address, which are not enough to name a
 device on their own. **Units not matched** lists the members whose address starts or
