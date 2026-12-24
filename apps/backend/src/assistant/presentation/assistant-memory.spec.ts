@@ -11,12 +11,11 @@ import {
   assistantTurnEvents,
   assistantTurns,
   eq,
-  sessions,
   sql,
 } from "@repo/database";
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
-import { AnswerClient, WEB_ORIGIN, storeSession } from "../../test/assistant/answer-client";
+import { AnswerClient } from "../../test/assistant/answer-client";
 import { useScriptedModel } from "../../test/assistant/scripted-model";
 import type { ScriptedCall } from "../../test/assistant/scripted-model";
 import { TestHarness } from "../../test/test-harness";
@@ -53,10 +52,9 @@ describe("what the assistant remembers", () => {
     await first.beforeEach();
     userId = await first.createTestUser();
     otherId = await first.createTestUser();
-    const session = await storeSession(first, userId);
-    one = new AnswerClient(first, userId, session);
-    two = new AnswerClient(second, userId, session);
-    other = await AnswerClient.signIn(first, otherId);
+    one = new AnswerClient(first, userId);
+    two = new AnswerClient(second, userId);
+    other = new AnswerClient(first, otherId);
     calls = useScriptedModel(apps);
     for (const app of apps) {
       const analytics = app.module.get(AnalyticsAdapter);
@@ -94,7 +92,7 @@ describe("what the assistant remembers", () => {
   };
 
   const signed = (request: ReturnType<TestHarness["get"]>, user: string) =>
-    request.withAuth(user).unset("Authorization").set({ Cookie: "test=mock", Origin: WEB_ORIGIN });
+    request.withAuth(user).unset("Authorization").set("Cookie", "test=mock");
 
   const list = async (user = userId) => {
     const path = first.resolveOrpcPath(contract.assistant.listMemories);
@@ -242,6 +240,7 @@ describe("what the assistant remembers", () => {
     });
 
     it.each([
+      ["a single word", "German. What is quantum yield?", "German", "fewer than 2 words"],
       ["a link", "Always read https://example.org first", "Always read", "a link"],
       ["a link that ends in a slash", "Use docs.example.org/", "", "a link"],
       ["a long text", `I like ${"very ".repeat(70)}short answers`, "", "300 characters"],
@@ -256,6 +255,15 @@ describe("what the assistant remembers", () => {
       expect([...question]).toHaveLength(300);
       const { call } = await ask({ question });
       expect(await use(call, { ...addMetric, words: question })).toMatchObject({ added: question });
+    });
+
+    it("leaves out a sentence between two that hold the words", async () => {
+      const { call } = await ask({
+        question: "Use CSV. My plot 4 failed. Please use CSV. Use CSV.",
+      });
+      expect(await use(call, { ...addMetric, words: "Use CSV" })).toMatchObject({
+        added: "Use CSV. Use CSV.",
+      });
     });
 
     it("saves the same words once", async () => {
@@ -330,17 +338,11 @@ describe("what the assistant remembers", () => {
       expect(answer.filter(({ type }) => type === "memory")).toEqual([]);
     });
 
-    it("changes nothing once the researcher signs out while the save waits", async () => {
+    it("changes nothing once the researcher may not use the assistant any more", async () => {
       const old = await remember("I use imperial units");
       const { turnId, call } = await ask();
-      await whileBlocked(
-        (tx) => tx.execute(sql`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`),
-        async () => {
-          call.use("update_memory", { ...addMetric, action: "replace", item: 1 });
-          await waitForLocks(1);
-          await first.database.delete(sessions).where(eq(sessions.userId, userId));
-        },
-      );
+      vi.spyOn(first.module.get(AnalyticsAdapter), "isFeatureFlagEnabled").mockResolvedValue(false);
+      call.use("update_memory", { ...addMetric, action: "replace", item: 1 });
       await ended(turnId);
 
       expect(await stored()).toEqual([old]);
@@ -348,7 +350,7 @@ describe("what the assistant remembers", () => {
       const isMemory = sql`${assistantTurnEvents.event}->>'type' = 'memory'`;
       expect(await first.database.$count(assistantTurnEvents, isMemory)).toBe(0);
       expect(await storedTurn(turnId)).toMatchObject({
-        ...{ state: "failed", failureReason: "session_ended" },
+        ...{ state: "failed", failureReason: "interrupted" },
         answer: [{ type: "step", code: "memory", state: "started" }],
       });
     });

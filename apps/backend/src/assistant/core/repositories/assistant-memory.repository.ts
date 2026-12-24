@@ -16,8 +16,6 @@ import {
   eq,
   exists,
   gt,
-  isLivingUser,
-  lockUserAccount,
   sql,
 } from "@repo/database";
 import type { DatabaseInstance, SQL, Transaction } from "@repo/database";
@@ -25,6 +23,7 @@ import type { DatabaseInstance, SQL, Transaction } from "@repo/database";
 import { AppError, tryCatch } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import type { PositionedEvent } from "../answer-draft";
+import { holdOpenAccount } from "../hold-open-account";
 import { saysTheSame } from "../memory-words";
 import { AssistantTurnRepository } from "./assistant-turn.repository";
 import type { OwnTurn, TurnLease } from "./assistant-turn.repository";
@@ -49,6 +48,7 @@ export type MemoryChange =
   | { action: "replace"; id: string; kind: AssistantMemoryKind; text: string }
   | { action: "remove"; id: string };
 
+/** Each write locks the account for itself, so changes and deletes of one researcher take turns. */
 @Injectable()
 export class AssistantMemoryRepository {
   constructor(
@@ -80,18 +80,16 @@ export class AssistantMemoryRepository {
   /**
    * Makes the change and stores it in the turn's log at once, so neither is there without the other.
    * `eventsFor` gives everything the log does not have yet, with the change last. Refuses with a
-   * message the model can work with, or as forbidden when the account or the session has ended.
+   * message the model can work with, or as forbidden when the account is closed.
    */
   change(
     run: OwnTurn & TurnLease,
     change: MemoryChange,
     eventsFor: (part: AssistantMemoryPart) => PositionedEvent[],
-    holdSession: (tx: Transaction) => Promise<boolean>,
   ): Promise<Result<AssistantMemoryPart>> {
     return tryCatch(() =>
       this.database.transaction(async (tx) => {
-        await this.lockAccount(tx, run.userId);
-        if (!(await holdSession(tx))) throw AppError.forbidden("The session has ended");
+        await holdOpenAccount(tx, run.userId, "update");
         if (!(await this.turns.lockHeld(tx, run))) {
           throw AppError.conflict("This answer has ended, so nothing was saved.");
         }
@@ -109,7 +107,7 @@ export class AssistantMemoryRepository {
   delete(userId: string, id?: string): Promise<Result<void>> {
     return tryCatch(() =>
       this.database.transaction(async (tx) => {
-        await this.lockAccount(tx, userId);
+        await holdOpenAccount(tx, userId, "update");
         await tx
           .delete(assistantMemories)
           .where(
@@ -135,13 +133,6 @@ export class AssistantMemoryRepository {
         target,
         set: { memoryDeletedAt: sql`greatest(${memoryDeletedAt}, excluded.memory_deleted_at)` },
       });
-  }
-
-  /** Changes and deletes of one researcher go one after another, and account closure too. */
-  private async lockAccount(tx: Transaction, userId: string): Promise<void> {
-    if (!(await lockUserAccount(tx, userId, "update")) || !(await isLivingUser(tx, userId))) {
-      throw AppError.forbidden("This account is closed");
-    }
   }
 
   private async refuseAfterDelete(tx: Transaction, { userId, turnId }: OwnTurn): Promise<void> {

@@ -1952,6 +1952,8 @@ export const assistantPreferences = pgTable("assistant_preferences", {
   memoryDeletedAt: timestamp("memory_deleted_at", { withTimezone: true }),
 });
 
+const assistantMemoryKinds = ["preference", "correction", "habit"] as const;
+
 // What a researcher told the assistant about how they work, in their own words.
 export const assistantMemories = pgTable(
   "assistant_memories",
@@ -1960,7 +1962,7 @@ export const assistantMemories = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    kind: text("kind", { enum: ["preference", "correction", "habit"] }).notNull(),
+    kind: text("kind", { enum: assistantMemoryKinds }).notNull(),
     text: varchar("text", { length: 300 }).notNull(),
     // Where it was said, for as long as that thread exists.
     threadId: uuid("thread_id").references(() => assistantThreads.id, { onDelete: "set null" }),
@@ -1969,7 +1971,7 @@ export const assistantMemories = pgTable(
   (t) => [
     index("assistant_memories_by_user").on(t.userId, t.createdAt),
     index("assistant_memories_by_thread").on(t.threadId),
-    check("assistant_memories_kind", sql`${t.kind} IN ('preference', 'correction', 'habit')`),
+    check("assistant_memories_kind", isOneOf(t.kind, assistantMemoryKinds)),
   ],
 );
 

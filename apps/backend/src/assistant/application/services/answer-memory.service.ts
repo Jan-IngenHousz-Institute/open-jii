@@ -82,12 +82,7 @@ export class AnswerMemoryService {
         if ("refusal" in change) return JSON.stringify({ error: change.refusal });
 
         await this.operations.requireAccess(run.caller);
-        const changed = await this.memories.change(
-          run,
-          change,
-          (part) => draft.eventsWith(part),
-          (tx) => this.operations.holdSession(tx, run.caller),
-        );
+        const changed = await this.memories.change(run, change, (part) => draft.eventsWith(part));
         if (changed.isFailure()) {
           const { statusCode, message, code } = changed.error;
           // Access ended while the save waited, so this throws and ends the answer.
