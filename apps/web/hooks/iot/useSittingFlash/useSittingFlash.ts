@@ -14,7 +14,7 @@ import type {
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { iotDeviceQuery } from "@/hooks/iot/useIotDevice/iot-device-query";
 import { orpc } from "@/lib/orpc";
-import { FLASHABLE_RELEASE } from "@/util/firmware-family";
+import { FLASHABLE_RELEASE, defaultRelease } from "@/util/firmware-family";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
@@ -61,11 +61,12 @@ export function useSittingFlash(
     flashFamily === undefined
       ? undefined
       : releaseRead?.data?.releases.filter(FLASHABLE_RELEASE[flashFamily]);
+  const newestStable =
+    flashFamily === undefined ? undefined : defaultRelease(flashFamily, releases ?? [], null);
 
-  // Only a pick the operator made is held; until then the newest stable release is picked.
+  // Only a pick the operator made is held; until then the page's own release is picked.
   const [pick, setPick] = useState<{ tag: string | null } | null>(null);
-  const pickedTag =
-    pick === null ? (releases?.find((release) => !release.prerelease)?.version ?? null) : pick.tag;
+  const pickedTag = pick === null ? (newestStable?.version ?? null) : pick.tag;
   const release: FirmwareRelease | null =
     releases?.find((candidate) => candidate.version === pickedTag) ?? null;
 

@@ -132,6 +132,21 @@ export function flashChoice(
   return isReleaseBuild ? "reflash" : "update";
 }
 
+/**
+ * The release a page picks until a person does: the newest stable one that updates what the unit
+ * runs. `running` is null where no one unit is meant, or its firmware is not known. The releases
+ * come newest first.
+ */
+export function defaultRelease(
+  family: BenchFlashFamily,
+  releases: readonly FirmwareRelease[],
+  running: string | null,
+): FirmwareRelease | undefined {
+  return releases.find(
+    (release) => !release.prerelease && flashChoice(family, release.version, running) === "update",
+  );
+}
+
 /** The newer of two versions, either of which may be unknown. */
 export function newerFirmwareVersion(a: string | null, b: string | null): string | null {
   if (a === null || b === null) {

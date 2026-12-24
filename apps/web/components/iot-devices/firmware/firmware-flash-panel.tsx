@@ -18,6 +18,7 @@ import { describeApiError } from "@/util/apiError";
 import {
   FLASHABLE_RELEASE,
   bareFirmwareVersion,
+  defaultRelease,
   flashChoice,
   newerFirmwareVersion,
 } from "@/util/firmware-family";
@@ -98,12 +99,10 @@ export function FirmwareFlashPanel({
   const running = unitVersion ?? knownVersion;
 
   const flashable = releases.filter(FLASHABLE_RELEASE[family]);
-  const newestStable = flashable.find(
-    (release) => !release.prerelease && flashChoice(family, release.version, running) === "update",
-  );
-  const picked = flashable.find(
-    (release) => release.version === (pickedTag ?? newestStable?.version),
-  );
+  const picked =
+    pickedTag === null
+      ? defaultRelease(family, flashable, running)
+      : flashable.find((release) => release.version === pickedTag);
   const choice = picked === undefined ? undefined : flashChoice(family, picked.version, running);
 
   const isAmbyte = family === "ambyte";
