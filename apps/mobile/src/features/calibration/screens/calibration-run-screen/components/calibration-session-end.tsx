@@ -88,7 +88,11 @@ export function CalibrationSessionEnd({
         <Button title={t("end.retryReport")} variant="primary" onPress={onRetryReport} />
       ) : null}
       {canWriteAgain(end) ? (
-        <Button title={t("end.writeAgain")} variant="primary" onPress={onWriteAgain} />
+        <Button
+          title={t("end.writeAgain")}
+          variant={canRetryReport ? "outline" : "primary"}
+          onPress={onWriteAgain}
+        />
       ) : null}
       {canRetrySubmit ? (
         <Button title={t("end.retrySubmit")} variant="primary" onPress={onRetrySubmit} />

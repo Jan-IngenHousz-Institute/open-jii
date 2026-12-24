@@ -1,5 +1,6 @@
 import React from "react";
 import { Text, View } from "react-native";
+import type { WriteObstacle } from "~/features/calibration/domain/calibration-session";
 import { checkUnit, mayWriteTo } from "~/features/calibration/domain/unit-check";
 import type { UnitCheck } from "~/features/calibration/domain/unit-check";
 import type { RegisterableSensor } from "~/features/connection/domain/sensor-registration";
@@ -21,6 +22,8 @@ interface CalibrationWriteConfirmProps {
   /** What the connected sensor reports itself as. */
   reportedSerial: string | undefined;
   isConnected: boolean;
+  /** Why the write asked for last did not start, or null when none was. */
+  obstacle: WriteObstacle | null;
   onWrite: (calibration: DeviceCalibration) => void;
   onNotNow: () => void;
 }
@@ -32,6 +35,7 @@ export function CalibrationWriteConfirm({
   family,
   reportedSerial,
   isConnected,
+  obstacle,
   onWrite,
   onNotNow,
 }: CalibrationWriteConfirmProps) {
@@ -60,6 +64,15 @@ export function CalibrationWriteConfirm({
     }
   }
 
+  function obstacleSentence(reason: WriteObstacle): string {
+    switch (reason.kind) {
+      case "disconnected":
+        return t("confirm.notStartedDisconnected");
+      case "failed":
+        return t("confirm.notStarted", { message: reason.message });
+    }
+  }
+
   if (!isWritable) {
     return (
       <Card className="gap-3">
@@ -77,6 +90,9 @@ export function CalibrationWriteConfirm({
       <Text className="text-on-surface text-[16px] font-bold">
         {t("confirm.title", { name: sensor.name ?? sensor.serialNumber })}
       </Text>
+      {obstacle === null ? null : (
+        <Text className="text-error text-[13px]">{obstacleSentence(obstacle)}</Text>
+      )}
       <Text className="text-on-surface font-mono text-[13px]">
         {t("confirm.registeredAs", { serial: sensor.serialNumber })}
       </Text>

@@ -1,9 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
-import { calibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
+import {
+  calibrationRefusal,
+  canSendAgain,
+} from "~/features/calibration/domain/calibration-refusal";
 import type { CalibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
 import type {
   CapturedReadings,
+  WriteObstacle,
   WriteOutcome,
 } from "~/features/calibration/domain/calibration-session";
 import { writeReportOf } from "~/features/calibration/domain/write-report";
@@ -47,6 +52,12 @@ export interface CalibrationRunTarget {
   version: CalibrationDefinitionVersion;
   /** What the connected sensor reports itself as, which the server holds against the device's serial. */
   reportedSerial: string | undefined;
+}
+
+interface LastWriteReport {
+  outcome: WriteOutcome;
+  /** Null once the server took it. */
+  refusal: CalibrationRefusal | null;
 }
 
 function messageOf(error: unknown): string {
@@ -98,7 +109,20 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     target;
   const queryClient = useQueryClient();
   const session = useCalibrationSessionStore();
+  const [sessionId] = useState(() => uuidv4());
   const capture = useCalibrationCapture(version.captureProcedure, device, executor);
+
+  const { open, close } = session;
+  useEffect(() => {
+    open(sessionId);
+    return () => close(sessionId);
+  }, [open, close, sessionId]);
+
+  /** False once the operator left the run, when nobody is there to go on with it. */
+  function isOngoing(): boolean {
+    const { sessionId: openSession, phase } = useCalibrationSessionStore.getState();
+    return openSession === sessionId && phase !== "ended";
+  }
 
   const invalidateHistory = () =>
     queryClient.invalidateQueries({ queryKey: orpc.iot.key() }).catch(() => undefined);
@@ -134,11 +158,13 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
   }
 
   async function start() {
-    session.start();
+    session.open(sessionId);
     const preInfo = await readPreRunInfo();
+    if (!isOngoing()) return;
+
     const outcome = await capture.capture();
     if (outcome.kind !== "captured") {
-      session.captureEnded(outcome);
+      session.captureEnded(sessionId, outcome);
       return;
     }
 
@@ -147,7 +173,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
 
   /** The readings are kept when this does not arrive, so a failed upload never costs a rerun. */
   async function submit(readings: CapturedReadings) {
-    session.captured(readings);
+    session.captured(sessionId, readings);
     try {
       const run = await createRun.mutateAsync({
         deviceId: sensor.id,
@@ -159,9 +185,9 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
         reportedSerial: readings.reportedSerial,
         preInfo: readings.preInfo,
       });
-      session.recorded(run);
+      session.recorded(sessionId, run);
     } catch (error) {
-      session.submitFailed(calibrationRefusal(error));
+      session.submitFailed(sessionId, calibrationRefusal(error));
     } finally {
       void invalidateHistory();
     }
@@ -175,9 +201,9 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
 
   async function approve(runId: string) {
     try {
-      session.approved(await approveRun.mutateAsync({ runId }));
+      session.approved(sessionId, await approveRun.mutateAsync({ runId }));
     } catch (error) {
-      session.decisionFailed(calibrationRefusal(error));
+      session.decisionFailed(sessionId, calibrationRefusal(error));
     } finally {
       void invalidateHistory();
     }
@@ -186,9 +212,9 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
   async function reject(runId: string) {
     try {
       await rejectRun.mutateAsync({ runId });
-      session.rejected();
+      session.rejected(sessionId);
     } catch (error) {
-      session.decisionFailed(calibrationRefusal(error));
+      session.decisionFailed(sessionId, calibrationRefusal(error));
     } finally {
       void invalidateHistory();
     }
@@ -229,31 +255,58 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     const wroteSomething = Object.values(results).some((result) => result.verified);
     if (!hasCheck || !wroteSomething) return undefined;
 
-    session.checking(results);
+    session.checking(sessionId, results);
     const readings = readingsOf(await capture.verify());
     return Object.keys(readings).length > 0 ? readings : undefined;
   }
 
+  /** Sends the last write's report again, with what the unit reported after it and its check read. */
+  async function reportLastWrite(): Promise<LastWriteReport | null> {
+    const { calibration, writeId, writtenSerial, writeResults, postInfo, verification } =
+      useCalibrationSessionStore.getState();
+    if (calibration === null || writeId === null || writeResults === null) return null;
+
+    const outcome: WriteOutcome = {
+      results: writeResults,
+      postInfo: postInfo ?? undefined,
+      verification: verification ?? undefined,
+    };
+    return { outcome, refusal: await report(calibration, writeId, writtenSerial, outcome) };
+  }
+
+  /** The next write replaces what the last one's report is built from, so it gets one more try. */
+  async function settleLastWrite() {
+    const { lastWriteEnd } = useCalibrationSessionStore.getState();
+    const isUnsent = lastWriteEnd?.kind === "unrecorded" && canSendAgain(lastWriteEnd.refusal);
+    if (!isUnsent) return;
+
+    const reported = await reportLastWrite();
+    if (reported !== null) session.lastWriteReported(sessionId, reported.refusal);
+  }
+
   async function write(calibration: DeviceCalibration) {
     if (executor === undefined) {
-      session.writeUnsent({ kind: "disconnected" });
+      session.writeUnsent(sessionId, { kind: "disconnected" });
       return;
     }
 
-    const writeId = uuidv4();
-    session.writeStarted(writeId, reportedSerial);
+    session.writeRequested(sessionId);
+    await settleLastWrite();
 
     let driver: IDeviceDriver;
     try {
       driver = await executor.calibrationDriver();
     } catch (error) {
-      session.writeUnsent(
-        (await isStillConnected(device))
-          ? { kind: "failed", message: messageOf(error) }
-          : { kind: "disconnected" },
-      );
+      const obstacle: WriteObstacle = (await isStillConnected(device))
+        ? { kind: "failed", message: messageOf(error) }
+        : { kind: "disconnected" };
+      if (isOngoing()) session.writeUnsent(sessionId, obstacle);
       return;
     }
+
+    if (!isOngoing()) return;
+    const writeId = uuidv4();
+    session.writeStarted(sessionId, writeId, reportedSerial);
 
     let results: CalibrationWriteResults;
     let readbackRestart: CommandResult<unknown> | undefined;
@@ -266,7 +319,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     } catch (error) {
       // A connection lost mid-write takes the driver with it, so nothing says how far it got.
       log.warn("write broke off", { err: messageOf(error) });
-      session.writeBrokenOff();
+      session.writeBrokenOff(sessionId);
       return;
     }
 
@@ -279,8 +332,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     });
 
     // Closed while writing: the write is on record, and nobody is left to answer a check.
-    const hasLeft = useCalibrationSessionStore.getState().phase === "ended";
-    if (hasLeft) return;
+    if (!isOngoing()) return;
 
     const verification = await check(results);
     const outcome: WriteOutcome = { results, postInfo, verification };
@@ -291,38 +343,37 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
         ? null
         : await report(calibration, writeId, reportedSerial, outcome));
     if (standingRefusal !== null) {
-      session.writeUnrecorded(outcome, standingRefusal);
+      session.writeUnrecorded(sessionId, outcome, standingRefusal);
       return;
     }
 
-    session.writeRecorded(outcome);
+    session.writeRecorded(sessionId, outcome);
   }
 
-  /** Records the same write again, with what the unit reported after it and what its check read. */
   async function retryReport() {
-    const { calibration, writeId, writtenSerial, writeResults, postInfo, verification } =
-      useCalibrationSessionStore.getState();
-    if (calibration === null || writeId === null || writeResults === null) return;
+    const reported = await reportLastWrite();
+    if (reported === null) return;
 
-    const outcome: WriteOutcome = {
-      results: writeResults,
-      postInfo: postInfo ?? undefined,
-      verification: verification ?? undefined,
-    };
-    const refusal = await report(calibration, writeId, writtenSerial, outcome);
+    const { outcome, refusal } = reported;
     if (refusal === null) {
-      session.writeRecorded(outcome);
+      session.writeRecorded(sessionId, outcome);
     } else {
-      session.writeUnrecorded(outcome, refusal);
+      session.writeUnrecorded(sessionId, outcome, refusal);
     }
+  }
+
+  function leaveUnwritten() {
+    session.leftUnwritten(sessionId);
+  }
+
+  function writeAgain() {
+    session.writeAgain(sessionId);
   }
 
   /** Stop whatever runs on the sensor, and end a session that had not ended as cancelled. */
   async function leave() {
     await capture.leave();
-    if (useCalibrationSessionStore.getState().phase !== "ended") {
-      session.cancelled();
-    }
+    if (isOngoing()) session.cancelled(sessionId);
   }
 
   return {
@@ -333,6 +384,8 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     approve,
     reject,
     write,
+    writeAgain,
+    leaveUnwritten,
     retryReport,
     leave,
     isDeciding: approveRun.isPending || rejectRun.isPending,

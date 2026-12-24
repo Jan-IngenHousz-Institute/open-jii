@@ -75,6 +75,8 @@
     "write": "Write",
     "notNow": "Not now",
     "openDevices": "Open Devices",
+    "notStarted": "The calibration is approved, but the write did not start: {{message}}",
+    "notStartedDisconnected": "The calibration is approved, but the write did not start because the sensor was not connected.",
     "recordOnlyTitle": "Approved on record only",
     "recordOnly": "The phone cannot write these coefficients to this sensor, so the calibration is in force on record only.",
     "done": "Done"
@@ -101,7 +103,7 @@
   },
   "refusal": {
     "UNIT_MISMATCH": "The connected sensor reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}. Connect the right sensor.",
-    "CALIBRATION_SUPERSEDED": "A later approval replaced this calibration on {{supersededAt}}, so this write cannot be recorded against it.",
+    "CALIBRATION_SUPERSEDED": "A later approval replaced this calibration on {{supersededAt}}, so openJII records no write of it any more.",
     "TEST_RUN_NOT_APPROVABLE": "{{definitionName}} ran as a draft, so its run cannot be approved.",
     "FIRMWARE_OUT_OF_RANGE": "No released version of this calibration applies to firmware {{firmwareVersion}}. The released versions apply to {{ranges}}.",
     "CALIBRATION_NOT_RELEASED": "{{definitionName}} has no released version to run.",

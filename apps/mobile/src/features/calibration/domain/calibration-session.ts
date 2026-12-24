@@ -6,7 +6,7 @@ import type {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { CalibrationWriteResults } from "@repo/iot";
 
-import { canSendAgain } from "./calibration-refusal";
+import { canSendAgain, isSuperseded, supersededRefusal } from "./calibration-refusal";
 import type { CalibrationRefusal } from "./calibration-refusal";
 
 /**
@@ -28,6 +28,9 @@ export type CaptureFailure =
   | { kind: "stopped" }
   | { kind: "disconnected" }
   | { kind: "failed"; message: string };
+
+/** Why a write could not start. Nothing of it reached the unit, and the calibration still waits. */
+export type WriteObstacle = Exclude<CaptureFailure, { kind: "stopped" }>;
 
 /** What a capture read, kept until the server records it so a failed upload never costs a rerun. */
 export interface CapturedReadings {
@@ -75,10 +78,12 @@ export type SessionEnd =
   | { kind: "unrecorded"; refusal: CalibrationRefusal; reach: WriteReach };
 
 export interface CalibrationSessionState {
+  /** Names the run on screen, so a late answer is held against it; null while no run is open. */
+  sessionId: string | null;
   phase: SessionPhase;
   readings: CapturedReadings | null;
   run: CalibrationRun | null;
-  /** Why the last decision on the run did not arrive, while it can be made again. */
+  /** Why the last decision on the run went unanswered, while it can be made again. */
   decisionFailure: CalibrationRefusal | null;
   calibration: DeviceCalibration | null;
   writeResults: CalibrationWriteResults | null;
@@ -88,12 +93,15 @@ export interface CalibrationSessionState {
   writeId: string | null;
   /** What the unit that took the write reported itself as. */
   writtenSerial: string | undefined;
+  /** Why the write asked for last could not start, while the calibration waits to be written. */
+  writeObstacle: WriteObstacle | null;
   /** How the last write ended while the next one waits on the operator. */
   lastWriteEnd: SessionEnd | null;
   end: SessionEnd | null;
 }
 
 export const INITIAL_SESSION: CalibrationSessionState = {
+  sessionId: null,
   phase: "capturing",
   readings: null,
   run: null,
@@ -104,12 +112,17 @@ export const INITIAL_SESSION: CalibrationSessionState = {
   verification: null,
   writeId: null,
   writtenSerial: undefined,
+  writeObstacle: null,
   lastWriteEnd: null,
   end: null,
 };
 
-export function startSession(): CalibrationSessionState {
-  return INITIAL_SESSION;
+export function startSession(sessionId: string): CalibrationSessionState {
+  return { ...INITIAL_SESSION, sessionId };
+}
+
+export function isRunOpen(state: CalibrationSessionState): boolean {
+  return state.sessionId !== null;
 }
 
 export function captured(readings: CapturedReadings): Partial<CalibrationSessionState> {
@@ -140,14 +153,22 @@ export function submitFailed(refusal: CalibrationRefusal): Partial<CalibrationSe
   return { phase: "ended", end: { kind, refusal } };
 }
 
-/** A decision that never arrived leaves the run open to approve or reject again. */
+/**
+ * No answer does not say whether the decision landed, so the run stays open to make it again: the
+ * server answers the same decision by the same person as it did the first time.
+ */
 export function decisionFailed(refusal: CalibrationRefusal): Partial<CalibrationSessionState> {
   return canSendAgain(refusal)
     ? { decisionFailure: refusal }
     : { phase: "ended", end: { kind: "refused", refusal } };
 }
 
+/** An approval made again may answer with a calibration replaced since, which nobody should write. */
 export function approved(calibration: DeviceCalibration): Partial<CalibrationSessionState> {
+  if (calibration.supersededAt !== null) {
+    const refusal = supersededRefusal(calibration.supersededAt);
+    return { phase: "ended", end: { kind: "refused", refusal } };
+  }
   return { phase: "confirming", calibration };
 }
 
@@ -159,13 +180,28 @@ export function cancelled(): Partial<CalibrationSessionState> {
   return { phase: "ended", end: { kind: "cancelled" } };
 }
 
-export function disconnected(): Partial<CalibrationSessionState> {
-  return { phase: "ended", end: { kind: "disconnected" } };
-}
-
 /** Left unwritten. What an earlier write may have left on the unit stands. */
 export function leftUnwritten(state: CalibrationSessionState): Partial<CalibrationSessionState> {
   return { phase: "ended", end: state.lastWriteEnd ?? { kind: "notWritten" } };
+}
+
+/** The operator asked for the write. What the last one left stands until this one starts. */
+export function writeRequested(): Partial<CalibrationSessionState> {
+  return { phase: "writing", writeObstacle: null };
+}
+
+/** The last write's report, sent once more before the next write takes its place. */
+export function lastWriteReported(
+  state: CalibrationSessionState,
+  refusal: CalibrationRefusal | null,
+): Partial<CalibrationSessionState> {
+  const { lastWriteEnd } = state;
+  if (lastWriteEnd?.kind !== "unrecorded") {
+    return {};
+  }
+  return {
+    lastWriteEnd: refusal === null ? { kind: lastWriteEnd.reach } : { ...lastWriteEnd, refusal },
+  };
 }
 
 export function writeStarted(
@@ -182,12 +218,9 @@ export function writeStarted(
   };
 }
 
-/** The write failed before its first command, so it changed nothing on the unit. */
-export function writeUnsent(
-  state: CalibrationSessionState,
-  failure: CaptureFailure,
-): Partial<CalibrationSessionState> {
-  return { phase: "ended", end: state.lastWriteEnd ?? captureEnd(failure) };
+/** Nothing of the write was sent, so the approved calibration goes back to waiting for one. */
+export function writeUnsent(obstacle: WriteObstacle): Partial<CalibrationSessionState> {
+  return { phase: "confirming", writeObstacle: obstacle };
 }
 
 /** The write broke off with commands on their way and no word on what became of them. */
@@ -197,7 +230,7 @@ export function writeBrokenOff(): Partial<CalibrationSessionState> {
 
 /** Back to confirming the sensor, since another one may be connected by now. */
 export function writeAgain(state: CalibrationSessionState): Partial<CalibrationSessionState> {
-  return { phase: "confirming", lastWriteEnd: state.end, end: null };
+  return { phase: "confirming", writeObstacle: null, lastWriteEnd: state.end, end: null };
 }
 
 export function checking(results: CalibrationWriteResults): Partial<CalibrationSessionState> {
@@ -239,8 +272,14 @@ function writeReach(results: CalibrationWriteResults): WriteReach {
   return unverified.length > 0 ? "partlySent" : "written";
 }
 
-/** Only a write that may be on the sensor in part is worth sending again. */
+/**
+ * Only a write that may be on the sensor in part is worth sending again, on record or not. One a
+ * later approval replaced is not: its coefficients are no longer in force.
+ */
 export function canWriteAgain(end: SessionEnd | null): boolean {
+  if (end?.kind === "unrecorded") {
+    return !isSuperseded(end.refusal) && canWriteAgain({ kind: end.reach });
+  }
   return end?.kind === "unverified" || end?.kind === "partlyWritten";
 }
 

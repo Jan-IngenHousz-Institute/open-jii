@@ -107,6 +107,20 @@ describe("CalibrationSessionEnd", () => {
     expect(screen.getByText("end.notRecorded")).toBeTruthy();
     expect(screen.queryByText("end.unrecorded")).toBeNull();
     expect(screen.getByText("end.retryReport")).toBeTruthy();
+    expect(screen.getByText("end.writeAgain")).toBeTruthy();
+  });
+
+  it("still offers to write again a write in doubt whose report was refused for good", () => {
+    renderEnd(
+      endedWith(
+        { kind: "unrecorded", refusal: { kind: "forbidden" }, reach: "partlyWritten" },
+        { calibration: CALIBRATION, writeId: "write-1" },
+      ),
+    );
+
+    expect(screen.getByText("end.partlyWritten")).toBeTruthy();
+    expect(screen.queryByText("end.retryReport")).toBeNull();
+    expect(screen.getByText("end.writeAgain")).toBeTruthy();
   });
 
   it("offers to write a calibration verified only in part again, and says so block by block", () => {

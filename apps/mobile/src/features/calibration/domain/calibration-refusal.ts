@@ -70,6 +70,18 @@ export function calibrationRefusal(error: unknown): CalibrationRefusal {
   };
 }
 
+/** A later approval replaced the calibration, so what it applied is no longer in force. */
+export function supersededRefusal(supersededAt: string): CalibrationRefusal {
+  return {
+    kind: "reason",
+    reason: { code: "CALIBRATION_SUPERSEDED", details: { supersededAt } },
+  };
+}
+
+export function isSuperseded(refusal: CalibrationRefusal): boolean {
+  return refusal.kind === "reason" && refusal.reason.code === "CALIBRATION_SUPERSEDED";
+}
+
 /** A refusal stands however often the same request is sent; only a request that got none may pass. */
 export function canSendAgain(refusal: CalibrationRefusal): boolean {
   return refusal.kind === "unreachable" || refusal.kind === "failed";

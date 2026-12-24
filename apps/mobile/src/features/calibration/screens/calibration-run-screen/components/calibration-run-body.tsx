@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCalibrationBackHandler } from "~/features/calibration/hooks/use-calibration-back-handler";
@@ -40,11 +40,6 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
   const active = useQuery(
     orpc.iot.getActiveDeviceCalibration.queryOptions({ input: { deviceId: target.sensor.id } }),
   );
-
-  const resetSession = session.start;
-  useEffect(() => {
-    resetSession();
-  }, [resetSession]);
 
   const isOnline = online === true;
   const isRunningOnSensor = session.phase === "capturing" || session.phase === "checking";
@@ -125,8 +120,9 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
             family={target.family}
             reportedSerial={target.reportedSerial}
             isConnected={target.executor !== undefined}
+            obstacle={session.writeObstacle}
             onWrite={write}
-            onNotNow={session.leftUnwritten}
+            onNotNow={run.leaveUnwritten}
           />
         );
       case "ended":
@@ -135,7 +131,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
             state={session}
             onRetryReport={retryReport}
             onRetrySubmit={retrySubmit}
-            onWriteAgain={session.writeAgain}
+            onWriteAgain={run.writeAgain}
           />
         );
     }
