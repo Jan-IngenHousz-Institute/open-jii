@@ -205,7 +205,7 @@ export class BenchFlash {
       });
     }
 
-    if (!serialsMatch(unit.mac, deviceSerial)) {
+    if (!serialsMatch(unit.mac, deviceSerial, spec.family)) {
       throw new FlashStopped({
         step: "check_unit",
         code: "UNIT_MISMATCH",
