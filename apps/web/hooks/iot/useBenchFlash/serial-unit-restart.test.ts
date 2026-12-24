@@ -175,6 +175,22 @@ describe("SerialUnitRestart", () => {
     const { restart } = check(port(), { opens: new Set(), granted: [], replies: [] });
 
     expect(await restart.awaitUnit(6_000)).toBeUndefined();
+    expect(restart.answeredOn).toBeUndefined();
+  });
+
+  it("keeps the port a restart report came back on", async () => {
+    const reset = port();
+    const returned = port();
+    const { restart } = check(reset, {
+      opens: new Set([returned]),
+      granted: [reset, returned],
+      replies: [{ version: "1.4.0", printed: "" }],
+    });
+
+    expect(restart.answeredOn).toBeUndefined();
+    await restart.awaitReport(60_000);
+
+    expect(restart.answeredOn).toBe(returned);
   });
 
   it("lets the unit boot before it first reopens the port, so a normal restart never asks for it", async () => {

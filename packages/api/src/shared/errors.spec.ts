@@ -4,26 +4,30 @@ import {
   REASON_CODES,
   isFitValueCheck,
   isReasonCode,
+  zAlreadyOnReleaseDetails,
   zCalibrationNotReleasedDetails,
   zCalibrationSupersededDetails,
   zDeviceHasCalibrationRunsDetails,
   zDeviceNotManagedDetails,
   zFamilyNeverConnectsDetails,
+  zFirmwareOutOfRangeDetails,
   zFitCoefficientOutOfRangeDetails,
   zFlashAlreadyFinishedDetails,
-  zFirmwareOutOfRangeDetails,
   zNoDetails,
   zNoFirmwareForFamilyDetails,
+  zNoReleasePickedDetails,
   zOutputSchemaFailedDetails,
   zReasonCode,
   zReasonRefusal,
-  zSerialInOtherOrganizationDetails,
-  zSerialAlreadyRegisteredDetails,
-  zTestRunNotApprovableDetails,
-  zTransferRefusalDetails,
   zReleaseFileDetails,
+  zReleaseOlderThanUnitDetails,
+  zReleasesNotReadDetails,
   zRestartTimeoutDetails,
   zRestartVersionMismatchDetails,
+  zSerialAlreadyRegisteredDetails,
+  zSerialInOtherOrganizationDetails,
+  zTestRunNotApprovableDetails,
+  zTransferRefusalDetails,
   zUnitMismatchDetails,
   zWrongChipDetails,
 } from "./errors.ts";
@@ -87,6 +91,15 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.PARTITION_TABLE_MISMATCH).toBe(zNoDetails);
     expect(REASON_CODES.RESTART_TIMEOUT).toBe(zRestartTimeoutDetails);
     expect(REASON_CODES.RESTART_VERSION_MISMATCH).toBe(zRestartVersionMismatchDetails);
+  });
+
+  it("lists the group flash codes with their values schemas", () => {
+    expect(REASON_CODES.ALREADY_ON_RELEASE).toBe(zAlreadyOnReleaseDetails);
+    expect(REASON_CODES.RELEASE_OLDER_THAN_UNIT).toBe(zReleaseOlderThanUnitDetails);
+    expect(REASON_CODES.NO_RELEASE_PICKED).toBe(zNoReleasePickedDetails);
+    expect(REASON_CODES.RELEASES_NOT_READ).toBe(zReleasesNotReadDetails);
+    expect(REASON_CODES.UNIT_NOT_CONNECTED).toBe(zNoDetails);
+    expect(REASON_CODES.FLASH_NOT_RECORDED).toBe(zNoDetails);
   });
 });
 

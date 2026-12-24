@@ -193,17 +193,24 @@ export function useIotGroupConnections() {
     return { kind, index, family: families[(index - 1) % families.length] };
   }, []);
 
-  /** Opens a closed or failed unit's port again, without the browser's list. */
+  /**
+   * Opens a closed or failed unit's port again, without the browser's list. A unit that came
+   * back on another port after a reset is given that port, which it keeps from then on.
+   */
   const reopen = useCallback(
-    async (id: string) => {
+    async (id: string, port?: SerialPort) => {
       const unit = unitsRef.current.find((candidate) => candidate.id === id);
       const isReopenable = unit?.state.kind === "closed" || unit?.state.kind === "failed";
       if (!isReopenable) return;
 
-      updateUnit(id, { kind: "identifying" });
-      await openUnit(unit);
+      const source: BenchSource = port === undefined ? unit.source : { kind: "serial", port };
+      const reopened: BenchUnit = { ...unit, source, state: { kind: "identifying" } };
+      setUnits((previous) =>
+        previous.map((candidate) => (candidate.id === id ? reopened : candidate)),
+      );
+      await openUnit(reopened);
     },
-    [openUnit, updateUnit],
+    [openUnit],
   );
 
   /** One pick in the browser's list connects one unit. */
@@ -259,6 +266,13 @@ export function useIotGroupConnections() {
       await unit.state.driver.destroy().catch(() => undefined);
     },
     [updateUnit],
+  );
+
+  /** Whether a unit is open and identified now, for a caller that runs between renders. */
+  const isConnected = useCallback(
+    (id: string) =>
+      unitsRef.current.some((unit) => unit.id === id && unit.state.kind === "connected"),
+    [],
   );
 
   /** Drops a unit's row, closing its connection if it holds one. */
@@ -332,5 +346,15 @@ export function useIotGroupConnections() {
     [dropUnit, openUnit, reopen],
   );
 
-  return { units, isPicking, pickError, connect, close, reopen, remove, reconnectKnown };
+  return {
+    units,
+    isPicking,
+    pickError,
+    connect,
+    close,
+    reopen,
+    remove,
+    reconnectKnown,
+    isConnected,
+  };
 }

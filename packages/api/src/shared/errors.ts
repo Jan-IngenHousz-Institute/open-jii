@@ -198,6 +198,27 @@ export const zRestartVersionMismatchDetails = z.object({
   reported: z.string(),
 });
 
+/** The values of an `ALREADY_ON_RELEASE` skip: the unit already reported the picked release. */
+export const zAlreadyOnReleaseDetails = z.object({
+  version: z.string(),
+});
+
+/** The values of a `RELEASE_OLDER_THAN_UNIT` skip: the picked release is older than the unit's. */
+export const zReleaseOlderThanUnitDetails = z.object({
+  version: z.string(),
+  running: z.string(),
+});
+
+/** The values of a `NO_RELEASE_PICKED` skip: no release was picked for the device's family. */
+export const zNoReleasePickedDetails = z.object({
+  productName: z.string(),
+});
+
+/** The values of a `RELEASES_NOT_READ` skip: the family's releases could not be read. */
+export const zReleasesNotReadDetails = z.object({
+  productName: z.string(),
+});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -238,6 +259,13 @@ export const REASON_CODES = {
   FLASH_VERIFY_MISMATCH: zReleaseFileDetails,
   RESTART_TIMEOUT: zRestartTimeoutDetails,
   RESTART_VERSION_MISMATCH: zRestartVersionMismatchDetails,
+  ALREADY_ON_RELEASE: zAlreadyOnReleaseDetails,
+  RELEASE_OLDER_THAN_UNIT: zReleaseOlderThanUnitDetails,
+  NO_RELEASE_PICKED: zNoReleasePickedDetails,
+  RELEASES_NOT_READ: zReleasesNotReadDetails,
+  UNIT_NOT_CONNECTED: zNoDetails,
+  FLASH_NOT_RECORDED: zNoDetails,
+  FLASH_RESULT_NOT_RECORDED: zNoDetails,
 } satisfies Record<string, z.ZodObject>;
 
 /**

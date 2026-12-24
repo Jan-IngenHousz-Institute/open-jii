@@ -42,7 +42,7 @@ export type BenchFlashState =
   /** The flash ran, but its result could not be recorded. */
   | { kind: "unrecorded" };
 
-interface FlashTarget {
+export interface FlashTarget {
   deviceId: string;
   serialNumber: string;
 }
@@ -52,7 +52,7 @@ const AMBIT = FLASH_FAMILY_SPECS.ambit;
 /** Long enough for a reset unit to boot and answer; a blank unit answers, but never names a version. */
 const HANDED_READ_SECONDS = 30;
 
-const serialAccess = new WebSerialAccess();
+export const serialAccess = new WebSerialAccess();
 
 async function readAsset(tag: string, asset: string): Promise<Uint8Array<ArrayBuffer>> {
   const file = await orpcClient.iot.downloadIotFirmwareAsset({
@@ -63,14 +63,16 @@ async function readAsset(tag: string, asset: string): Promise<Uint8Array<ArrayBu
   return new Uint8Array(await file.arrayBuffer());
 }
 
-async function readRelease(tag: string): Promise<BenchFlashRelease> {
+/** A release's manifest, read through the pass-through, with a way to download each image. */
+export async function readRelease(tag: string): Promise<BenchFlashRelease> {
   const manifestBytes = await readAsset(tag, AMBIT_MANIFEST_ASSET);
   const manifest = AmbitManifest.parse(JSON.parse(new TextDecoder().decode(manifestBytes)));
 
   return { manifest, download: (file) => readAsset(tag, file) };
 }
 
-function flashRecord(target: FlashTarget, tag: string, version: string): BenchFlashRecord {
+/** The device's flash row in the device action record, started and finished once. */
+export function flashRecord(target: FlashTarget, tag: string, version: string): BenchFlashRecord {
   let flashId: string | undefined;
 
   return {

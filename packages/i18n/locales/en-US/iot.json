@@ -905,6 +905,48 @@
           "register": "Register to this group",
           "uncomparable": "No device is registered as {{serial}}, but this unit may be a MiniPAR registered under a typed serial. Find it on the Devices page before registering it again.",
           "checking": "Asking the platform which device this is."
+        },
+        "flash": {
+          "actionTitle": "Action",
+          "actionDescription": "Run one action over the members on this computer, one device at a time.",
+          "actionFlash": "Flash",
+          "flashHint": "Writes the release picked for each family onto each member over its cable, restarts it and checks the firmware it reports.",
+          "releasesTitle": "Releases",
+          "releasesDescription": "Pick one release for each family among the members Flash reaches.",
+          "releasesEmpty": "No member on this computer can be flashed, so there is no release to pick.",
+          "releaseLabel": "{{productName}} release",
+          "releaseNone": "No release, skip these devices",
+          "releaseUnflashable": "No {{productName}} release can be flashed at a bench, so these devices are skipped.",
+          "releasesLoadError": "The {{productName}} releases could not be loaded.",
+          "devicesTitle": "Devices on this computer",
+          "devicesDescription": "Each member matched to a unit on this computer, and whether Flash reaches it.",
+          "devicesEmpty": "No member is on this computer yet. Connect a device above.",
+          "reaches": "Flash reaches it",
+          "notFlashed": "Not flashed",
+          "checking": "Checking",
+          "ineligible": {
+            "twoStageUpdater": "A MultispeQ waits for its firmware's two-stage updater, so it is not flashed here.",
+            "noFirmware": "JII publishes no firmware for this device.",
+            "notSwitchedOn": "Flashing a {{productName}} at the bench is not switched on yet.",
+            "readingAccess": "Checking your access to this device"
+          },
+          "start_one": "Flash {{count}} device",
+          "start_other": "Flash {{count}} devices",
+          "stop": "Stop after this device",
+          "stopping": "Stopping once this device finishes",
+          "connectPaused": "Connecting is paused while Flash runs, so nothing else opens a port a flash holds or waits for.",
+          "resultsTitle": "Results",
+          "resultsEmpty": "Each device's outcome shows here once Flash runs. Without a run, each member's last flash shows.",
+          "row": {
+            "waiting": "Waiting",
+            "running": "Running",
+            "needsPerson": "Needs a person",
+            "succeeded": "Succeeded",
+            "skipped": "Skipped",
+            "failed": "Failed",
+            "runs": "Runs {{version}}",
+            "lastFlash": "Last flash of {{version}}, {{when}}"
+          }
         }
       }
     },

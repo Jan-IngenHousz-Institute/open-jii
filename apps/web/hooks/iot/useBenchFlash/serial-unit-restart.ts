@@ -31,6 +31,7 @@ const BOOT_WAIT_MS = 2000;
  */
 export class SerialUnitRestart implements UnitRestart {
   private offered: SerialPort | undefined;
+  private answered: SerialPort | undefined;
 
   constructor(
     private readonly port: SerialPort,
@@ -53,6 +54,11 @@ export class SerialUnitRestart implements UnitRestart {
     this.offered = port;
   }
 
+  /** The port the unit last answered on, once it has answered at all. */
+  get answeredOn(): SerialPort | undefined {
+    return this.answered;
+  }
+
   async awaitReport(deadline: number): Promise<RestartReport> {
     return (await this.awaitUnit(deadline))?.reply ?? { printed: "" };
   }
@@ -71,6 +77,7 @@ export class SerialUnitRestart implements UnitRestart {
       if (answer === undefined) {
         this.onRoute("choose-again");
       } else {
+        this.answered = answer.port;
         this.onRoute(answer.route);
 
         if (answer.reply.version !== undefined) {
