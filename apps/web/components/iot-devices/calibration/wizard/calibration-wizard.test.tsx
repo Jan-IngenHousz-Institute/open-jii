@@ -6612,7 +6612,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
           await userEvent.click(picker);
           await userEvent.click(
-            screen.getByRole("option", { name: "iot.groups.bench.flash.releaseNone" }),
+            screen.getByRole("option", { name: "iot.groups.bench.credentials.keepRunning" }),
           );
 
           expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();

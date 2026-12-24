@@ -1895,7 +1895,7 @@
           "organizationsFailed": "Ihre Organisationen konnten nicht geladen werden, daher warten neue Einheiten mit der Registrierung.",
           "retryOrganizations": "Erneut laden",
           "flashTitle": "Vor dem Kalibrieren flashen",
-          "flashHint": "Jede Einheit wird in ihrem Durchgang mit diesem Release geflasht, bevor sie kalibriert wird. Eine Einheit, die es bereits verwendet, wird nicht erneut geflasht.",
+          "flashHint": "Jede Einheit wird in ihrem Durchgang mit diesem Release geflasht, bevor sie kalibriert wird. Eine Einheit, die es bereits verwendet, wird nicht erneut geflasht. Ist kein Release gewählt, behält jede Einheit das Release, das sie ausführt, und wird damit kalibriert.",
           "groupLabel": "Gruppe für dieses Tray",
           "groupNone": "Keine Gruppe",
           "groupHint": "Jede Einheit tritt in ihrem Durchgang dieser Gruppe bei. Neue Einheiten werden in der Organisation der Gruppe registriert.",
