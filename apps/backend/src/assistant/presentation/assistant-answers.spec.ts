@@ -256,7 +256,7 @@ describe("answers", () => {
       await one.stop(threadId, stopped.turnId).expect(200);
 
       const { call: last } = await askOne(threadId, "Four?");
-      expect(last.request.messages.slice(1)).toEqual([
+      expect(last.request.messages.slice(2)).toEqual([
         { role: "user", content: "One?" },
         { role: "assistant", content: "First." },
         { role: "user", content: "Three?" },
@@ -351,7 +351,7 @@ describe("answers", () => {
       const { threadId, turnId, call } = await askOne();
       const { events, ended: over } = await two.watch(threadId, turnId);
 
-      for (const text of ["Quantum ", "yield ", "is a ratio."]) {
+      for (const text of ["Quantum", " yield", " is a ratio."]) {
         call.say(text);
         await eventually(() => expect(textOf(events)).toContain(text));
       }
@@ -373,17 +373,17 @@ describe("answers", () => {
     it("continues after a reload with nothing missing or doubled", async () => {
       const { threadId, turnId, call } = await askOne();
       const before = await two.watch(threadId, turnId);
-      call.say("One 🌱 ");
+      call.say("One 🌱");
       await eventually(() => expect(before.events).toHaveLength(1));
       before.leave();
       await before.ended;
       const seen = before.events[0];
       const position = seen.type === "text" ? seen.position : 0;
 
-      call.say("two ");
+      call.say(" two");
       const after = await one.watch(threadId, turnId, position);
-      await eventually(() => expect(textOf(after.events)).toBe("two "));
-      call.say("three").end();
+      await eventually(() => expect(textOf(after.events)).toBe(" two"));
+      call.say(" three").end();
       await after.ended;
 
       const whole = await two.watch(threadId, turnId);
@@ -500,7 +500,7 @@ describe("answers", () => {
       async () => {
         const { threadId, turnId, call } = await askOne();
         const { events, ended: over } = await two.watch(threadId, turnId);
-        call.say("Before. ");
+        call.say("Before.");
         await eventually(() => expect(events).toHaveLength(1));
 
         first.sessionLookup.mockResolvedValue(null);
@@ -508,9 +508,9 @@ describe("answers", () => {
         call.say("After.").end();
         await ended(turnId);
 
-        expect(textOf(events)).toBe("Before. ");
+        expect(textOf(events)).toBe("Before.");
         expect((await storedTurn(turnId)).answer).toEqual([
-          { type: "text", text: "Before. After." },
+          { type: "text", text: "Before.After." },
         ]);
       },
       15_000 + SIGN_IN_CHECK_MS,
@@ -639,7 +639,7 @@ describe("answers", () => {
       call.say("Half an answer");
       await eventually(() => expect(writes).toHaveBeenCalledOnce());
 
-      const sent = call.request.confirmSend();
+      const sent = call.request.confirmSend(400_000);
       // Time for the newer write to overtake the older one, if it could.
       await Promise.race([sent, delay(500)]);
       older.resolve();
@@ -648,7 +648,7 @@ describe("answers", () => {
       await two.stop(threadId, turnId).expect(200);
 
       const { inputTokens, costMicroUsd } = await storedTurn(turnId);
-      expect(inputTokens).toBeGreaterThan(0);
+      expect(inputTokens).toBeGreaterThan(100_000);
       expect(await usageDay()).toMatchObject({ inputTokens, costMicroUsd });
     });
 
@@ -940,6 +940,7 @@ describe("answers", () => {
       const { turnId, call } = await askOne();
       call.fail(new AnswerModelError("provider_error"));
       await eventually(() => expect(calls).toHaveLength(2));
+      expect(calls.map(({ request }) => request.maxCalls)).toEqual([12, 11]);
       calls[1].fail(new AnswerModelError("provider_error"));
       await ended(turnId);
 
@@ -1129,7 +1130,7 @@ describe("answers", () => {
   it("saves nothing after the account is closed, and ends its stream", async () => {
     const { threadId, turnId, call } = await askOne();
     const { events, ended: over } = await two.watch(threadId, turnId);
-    call.say("Before. ");
+    call.say("Before.");
     await eventually(() => expect(events).toHaveLength(1));
 
     await closeAccount();
@@ -1137,7 +1138,7 @@ describe("answers", () => {
     await over;
     await eventually(() => expect(call.request.signal.aborted).toBe(true));
 
-    expect(textOf(events)).toBe("Before. ");
+    expect(textOf(events)).toBe("Before.");
     expect(await first.database.select().from(assistantTurns)).toEqual([]);
     expect(await first.database.select().from(assistantTurnEvents)).toEqual([]);
     expect(await usageDay()).toBeUndefined();

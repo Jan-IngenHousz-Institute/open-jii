@@ -1793,6 +1793,8 @@ const isOneOf = (column: AnyPgColumn, values: readonly string[]) =>
   sql`${column} IN (${sql.raw(values.map((value) => `'${value}'`).join(", "))})`;
 
 const assistantFeedbackAnswers = ["yes", "no", "dismissed"] as const;
+// The page a question is about.
+const assistantPageTypes = ["experiment", "protocol", "macro", "workbook", "dashboard"] as const;
 const assistantTurnStates = ["running", "succeeded", "stopped", "failed"] as const;
 const assistantFailureReasons = [
   "provider_error",
@@ -1849,12 +1851,16 @@ export const assistantTurns = pgTable(
       .references(() => assistantThreads.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
     question: text("question").notNull(),
+    pageType: text("page_type", { enum: assistantPageTypes }),
+    pageId: uuid("page_id"),
     state: text("state", { enum: assistantTurnStates }).default("running").notNull(),
     failureReason: text("failure_reason", { enum: assistantFailureReasons }),
     // The ordered parts that zAssistantAnswer in @repo/api describes.
     answer: jsonb("answer").default([]).notNull(),
     model: text("model").notNull(),
     effort: text("effort").notNull(),
+    // Null for a turn from before the instructions had versions.
+    instructionsVersion: integer("instructions_version"),
     // Only the holder of the lease may write to a running turn. Past its end anyone may close it.
     leaseId: uuid("lease_id"),
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
@@ -1872,6 +1878,10 @@ export const assistantTurns = pgTable(
       .on(t.threadId)
       .where(sql`state = 'running'`),
     index("assistant_turns_by_finish").on(t.finishedAt),
+    check(
+      "assistant_turns_page",
+      sql`num_nonnulls(${t.pageType}, ${t.pageId}) IN (0, 2) AND ${isOneOf(t.pageType, assistantPageTypes)}`,
+    ),
     check(
       "assistant_turns_failed_with_reason",
       sql`(${t.state} = 'failed') = (${t.failureReason} IS NOT NULL)`,

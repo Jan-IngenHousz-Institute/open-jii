@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { withAssistantEvent } from "./assistant-answer.ts";
+import { zAssistantSource } from "./assistant.schema.ts";
 import type { AssistantAnswer, AssistantTurnEvent } from "./assistant.schema.ts";
 
 const draw = (events: AssistantTurnEvent[], start: AssistantAnswer = []) =>
@@ -24,6 +25,32 @@ describe("withAssistantEvent", () => {
     expect(start).toEqual([{ type: "text", text: "Leaves " }]);
   });
 
+  it("puts a source before the text that marks it, and keeps that text in one piece", () => {
+    const docs = {
+      kind: "docs" as const,
+      title: "Light response",
+      heading: null,
+      url: "https://docs.example.org/light",
+      passage: "Adapt the leaf first.",
+    };
+
+    expect(
+      draw([
+        { type: "step", position: 1, step: 1, code: "docs", state: "started" },
+        { type: "step", position: 2, step: 2, code: "search", state: "started" },
+        { type: "step", position: 3, step: 1, code: "docs", state: "finished" },
+        { type: "text", position: 4, text: "- Adapt it" },
+        { type: "source", position: 5, number: 1, source: docs },
+        { type: "text", position: 6, text: " 【1】.\n- Wait." },
+      ]),
+    ).toEqual([
+      { type: "step", step: 1, code: "docs", state: "finished" },
+      { type: "step", step: 2, code: "search", state: "started" },
+      { type: "source", number: 1, source: docs },
+      { type: "text", text: "- Adapt it 【1】.\n- Wait." },
+    ]);
+  });
+
   it("leaves the answer alone for an event that a newer backend sends", () => {
     const newer = { type: "hologram", position: 2 } as unknown as AssistantTurnEvent;
 
@@ -42,5 +69,20 @@ describe("withAssistantEvent", () => {
     expect(draw([{ type: "answer", answer: saved }], [{ type: "text", text: "The wh" }])).toEqual(
       saved,
     );
+  });
+});
+
+describe("zAssistantSource", () => {
+  it.each([
+    ["https://docs.example.org/light#dark", true],
+    ["http://localhost:3010/light", true],
+    ["javascript:alert(1)", false],
+    ["data:text/html,hello", false],
+  ])("opens %s: %s", (url, isAllowed) => {
+    const passage = { title: "Light", heading: null, url, passage: "Adapt the leaf first." };
+    const paper = { ...passage, kind: "paper", authors: ["A. Nobody"], year: 2026, licence: "CC0" };
+    for (const source of [{ ...passage, kind: "docs" }, paper]) {
+      expect(zAssistantSource.safeParse(source).success).toBe(isAllowed);
+    }
   });
 });

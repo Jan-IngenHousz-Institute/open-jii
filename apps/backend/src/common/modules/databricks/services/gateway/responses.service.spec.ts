@@ -2,10 +2,7 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { AnswerModelError } from "../../../../../assistant/core/ports/answer-model.port";
-import type {
-  AnswerChunk,
-  AnswerRequest,
-} from "../../../../../assistant/core/ports/answer-model.port";
+import type { AnswerRequest } from "../../../../../assistant/core/ports/answer-model.port";
 import { TestHarness } from "../../../../../test/test-harness";
 import { AppError, failure, success } from "../../../../utils/fp-utils";
 import { DatabricksAuthService } from "../auth/auth.service";
@@ -75,16 +72,19 @@ describe("DatabricksResponsesService", () => {
       { role: "assistant", content: "Earlier answer." },
       { role: "user", content: QUESTION },
     ],
+    tools: [],
+    maxCalls: 12,
     signal: new AbortController().signal,
     confirmSend: () => Promise.resolve(true),
+    onUsage: () => undefined,
     ...changes,
   });
 
   const answer = (changes?: Partial<AnswerRequest>) =>
     app.module.get(DatabricksResponsesService).answer(request(changes));
 
-  async function collect(chunks: AsyncIterable<AnswerChunk>) {
-    const collected: AnswerChunk[] = [];
+  async function collect(chunks: AsyncIterable<string>) {
+    const collected: string[] = [];
     for await (const chunk of chunks) collected.push(chunk);
     return collected;
   }
@@ -97,10 +97,10 @@ describe("DatabricksResponsesService", () => {
       stream.finish("response.completed", { status: "completed" });
     };
 
-    expect(await collect(answer())).toEqual([
-      { type: "text", text: "A leaf " },
-      { type: "text", text: "made up." },
-      { type: "usage", usage: { inputTokens: 120, cachedInputTokens: 100, outputTokens: 30 } },
+    const onUsage = vi.fn();
+    expect(await collect(answer({ onUsage }))).toEqual(["A leaf ", "made up."]);
+    expect(onUsage.mock.calls).toEqual([
+      [{ inputTokens: 120, cachedInputTokens: 100, outputTokens: 30 }],
     ]);
 
     expect(received).toHaveLength(1);
@@ -134,6 +134,79 @@ describe("DatabricksResponsesService", () => {
       turn_id: request().turnId,
       user_id: request().userId,
     });
+  });
+
+  describe("with tools", () => {
+    const inputSchema = {
+      type: "object",
+      properties: { value: { anyOf: [{ type: "string" }, { type: "number" }] } },
+    };
+    const tool = (run: AnswerRequest["tools"][number]["run"]) => ({
+      ...{ name: "look_up", description: "Looks up a leaf.", inputSchema, run },
+    });
+
+    it("runs one tool at a time, between the count of one call and the yes to the next", async () => {
+      const order: string[] = [];
+      respond = (response) => {
+        const stream = openStream(response);
+        if (received.length === 1) stream.callTools(['{"value":null}', '{"value":2}']);
+        else stream.text("Found.");
+        stream.finish("response.completed", { status: "completed" });
+      };
+      const run = async (input: unknown) => {
+        order.push(`start ${JSON.stringify(input)}`);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        order.push("done");
+        return `{"leaf":"synthetic"}`;
+      };
+      const pieces = await collect(
+        answer({
+          tools: [tool(run)],
+          confirmSend: (characters) => {
+            order.push(characters > 100 ? "send" : "too short");
+            return Promise.resolve(true);
+          },
+          onUsage: ({ inputTokens }) => order.push(`used ${inputTokens}`),
+        }),
+      );
+
+      expect(pieces).toEqual(["Found."]);
+      expect(order).toEqual([
+        ...["send", "used 120", `start {"value":null}`, "done", `start {"value":2}`, "done"],
+        ...["send", "used 120"],
+      ]);
+      const [asked, again] = received.map(({ body }) => body);
+      expect(asked.tools).toEqual([
+        {
+          ...{ type: "function", name: "look_up", description: "Looks up a leaf." },
+          ...{ parameters: inputSchema, strict: false },
+        },
+      ]);
+      expect(asked).not.toHaveProperty("tool_choice");
+      expect(again.tools).toEqual(asked.tools);
+      expect(JSON.stringify(again.input)).toContain(JSON.stringify(`{"leaf":"synthetic"}`));
+    });
+
+    it.each([12, 11])(
+      "makes the last of %i calls without tools, so there is an answer",
+      async (maxCalls) => {
+        respond = (response) => {
+          const stream = openStream(response);
+          if (received.length < maxCalls) stream.callTools(["{}"]);
+          else stream.text("That is all I found.");
+          stream.finish("response.completed", { status: "completed" });
+        };
+        const run = vi.fn(() => Promise.resolve("{}"));
+        expect(await collect(answer({ tools: [tool(run)], maxCalls }))).toEqual([
+          "That is all I found.",
+        ]);
+        expect(run).toHaveBeenCalledTimes(maxCalls - 1);
+        expect(received.map(({ body }) => body.tool_choice)).toEqual([
+          ...Array<undefined>(maxCalls - 1).fill(undefined),
+          "none",
+        ]);
+      },
+    );
   });
 
   it.each([
@@ -214,7 +287,7 @@ describe("DatabricksResponsesService", () => {
       stream.text("but there.");
       stream.finish("response.completed", { status: "completed" });
     };
-    expect(await collect(answer())).toHaveLength(3);
+    expect(await collect(answer())).toEqual(["Slow ", "but there."]);
   });
 
   it("sends nothing without a token", async () => {
@@ -250,7 +323,7 @@ describe("DatabricksResponsesService", () => {
     };
     const abort = new AbortController();
     const chunks = answer({ signal: abort.signal });
-    expect((await chunks.next()).value).toEqual({ type: "text", text: "Still going" });
+    expect((await chunks.next()).value).toEqual("Still going");
     if (how === "aborted") abort.abort();
     await Promise.allSettled([chunks.return(undefined), closed.promise]);
     await closed.promise;
@@ -303,6 +376,7 @@ function openStream(response: ServerResponse) {
   const item = { type: "message", role: "assistant", id: "msg_1", status: "in_progress" };
   const position = { output_index: 0, item_id: "msg_1", content_index: 0 };
   let whole = "";
+  const called: object[] = [];
 
   response.writeHead(200, { "content-type": "text/event-stream" });
   emit("response.created", { response: result });
@@ -316,10 +390,27 @@ function openStream(response: ServerResponse) {
       whole += delta;
       emit("response.output_text.delta", { ...position, delta });
     },
+    callTools(inputs: string[]) {
+      for (const [index, input] of inputs.entries()) {
+        const id = `fc_${sequence}`;
+        const call = { type: "function_call", id, call_id: `call_${id}`, name: "look_up" };
+        const at = { output_index: index + 1, item_id: id };
+        emit("response.output_item.added", {
+          output_index: index + 1,
+          item: { ...call, arguments: "", status: "in_progress" },
+        });
+        emit("response.function_call_arguments.delta", { ...at, delta: input });
+        emit("response.function_call_arguments.done", { ...at, arguments: input });
+        const done = { ...call, arguments: input, status: "completed" };
+        emit("response.output_item.done", { output_index: index + 1, item: done });
+        called.push(done);
+      }
+    },
     finish(type: string, end: object) {
       const content = [{ type: "output_text", text: whole, annotations: [] }];
-      const output = [{ ...item, status: "completed", content }];
-      emit("response.output_item.done", { output_index: 0, item: output[0] });
+      const message = { ...item, status: "completed", content };
+      emit("response.output_item.done", { output_index: 0, item: message });
+      const output = [...(whole ? [message] : []), ...called];
       const usage = {
         input_tokens: 120,
         output_tokens: 30,

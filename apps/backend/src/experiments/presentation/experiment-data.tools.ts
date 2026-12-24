@@ -1,6 +1,5 @@
 import { Injectable } from "@nestjs/common";
 import { Tool } from "@nestjs/mcp";
-import type { McpContext } from "@nestjs/mcp";
 import type { z } from "zod";
 
 import {
@@ -12,13 +11,12 @@ import {
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { McpCaller } from "../../authorization/mcp-caller";
+import type { BasicToolContext } from "../../common/modules/mcp/services/auth/mcp-tokens";
 import { ReadAgentExperimentDataUseCase } from "../application/use-cases/experiment-data/read-agent-experiment-data";
 import { measurementResult } from "./measurement-result";
 
-type CallerContext = Pick<McpContext, "authInfo" | "signal" | "requestInfo">;
-
 // A disconnect during 2025 server setup may only abort the HTTP request.
-function callerSignal({ signal, requestInfo }: CallerContext) {
+function callerSignal({ signal, requestInfo }: BasicToolContext) {
   return requestInfo ? AbortSignal.any([signal, requestInfo.signal]) : signal;
 }
 
@@ -36,7 +34,7 @@ export class ExperimentDataTools {
   })
   async listExperimentTables(
     { id }: z.infer<typeof zListExperimentTablesToolInput>,
-    context: CallerContext,
+    context: BasicToolContext,
   ) {
     return measurementResult(
       await this.data.listTables(id, () => this.caller.resolve(context), callerSignal(context)),
@@ -50,7 +48,7 @@ export class ExperimentDataTools {
   })
   async readExperimentRows(
     input: z.infer<typeof zReadExperimentRowsToolInput>,
-    context: CallerContext,
+    context: BasicToolContext,
   ) {
     return measurementResult(
       await this.data.readRows(input, () => this.caller.resolve(context), callerSignal(context)),

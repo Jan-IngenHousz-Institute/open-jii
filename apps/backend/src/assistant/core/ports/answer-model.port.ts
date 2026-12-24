@@ -7,6 +7,15 @@ export interface AnswerMessage {
   content: string;
 }
 
+export interface AnswerTool {
+  name: string;
+  description: string;
+  /** A JSON Schema. The input is not checked against it. */
+  inputSchema: Record<string, unknown>;
+  /** What the model reads next. Never throws. */
+  run: (input: unknown) => Promise<string>;
+}
+
 export interface AnswerRequest {
   turnId: string;
   userId: string;
@@ -14,15 +23,18 @@ export interface AnswerRequest {
   model: AssistantModel;
   effort: AssistantEffort;
   messages: AnswerMessage[];
+  tools: AnswerTool[];
+  /** The calls to the provider that are left. The last one has to answer without a tool. */
+  maxCalls: number;
   signal: AbortSignal;
-  /** Asked directly before each call to the provider. Unless it says yes, nothing may be sent. */
-  confirmSend: () => Promise<boolean>;
+  /**
+   * Asked directly before each call to the provider, with the length of what it would send. Unless
+   * it says yes, nothing may be sent.
+   */
+  confirmSend: (characters: number) => Promise<boolean>;
+  /** Told what each call used as soon as it finished, before any tool runs. */
+  onUsage: (usage: TokenUsage) => void;
 }
-
-export type AnswerChunk =
-  | { type: "text"; text: string }
-  /** What one finished call to the provider used. */
-  | { type: "usage"; usage: TokenUsage };
 
 /** Says why the provider gave no complete answer, and nothing the provider said. */
 export class AnswerModelError extends Error {
@@ -36,6 +48,9 @@ export class AnswerModelError extends Error {
 }
 
 export interface AnswerModel {
-  /** Throws an `AnswerModelError` when the provider fails. Ends the request once it is left. */
-  answer(request: AnswerRequest): AsyncIterable<AnswerChunk>;
+  /**
+   * The pieces of the text. Runs one tool at a time. Throws an `AnswerModelError` when the provider
+   * fails. Ends the request once it is left.
+   */
+  answer(request: AnswerRequest): AsyncIterable<string>;
 }

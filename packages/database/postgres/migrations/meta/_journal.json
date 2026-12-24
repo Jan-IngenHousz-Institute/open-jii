@@ -568,6 +568,13 @@
       "when": 1798114605701,
       "tag": "0080_assistant_answers",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798116538005,
+      "tag": "0081_assistant_sources",
+      "breakpoints": true
     }
   ]
 }

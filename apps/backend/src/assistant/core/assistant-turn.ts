@@ -32,12 +32,21 @@ function readAnswer(stored: unknown): AssistantAnswer {
 
 export type StoredTurn = Pick<
   typeof assistantTurns.$inferSelect,
-  "id" | "question" | "state" | "failureReason" | "answer" | "createdAt" | "finishedAt"
+  | "id"
+  | "question"
+  | "pageType"
+  | "pageId"
+  | "state"
+  | "failureReason"
+  | "answer"
+  | "createdAt"
+  | "finishedAt"
 >;
 
 export const toAssistantTurn = (turn: StoredTurn): AssistantTurn => ({
   id: turn.id,
   question: turn.question,
+  page: turn.pageType && turn.pageId ? { type: turn.pageType, id: turn.pageId } : null,
   state: turn.state,
   failureReason: turn.failureReason,
   canRetry: canRetry(turn.failureReason),

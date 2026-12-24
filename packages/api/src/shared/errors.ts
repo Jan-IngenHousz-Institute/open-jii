@@ -26,6 +26,7 @@ export const REASON_CODES = {
   ASSISTANT_DAILY_LIMIT: z.object({ limit: z.number(), resetsAt: z.iso.datetime() }),
   ASSISTANT_ANSWER_RUNNING: z.object({}),
   ASSISTANT_QUESTION_TOO_LONG: z.object({ maxLength: z.number() }),
+  ASSISTANT_PAGE_UNAVAILABLE: z.object({}),
 } satisfies Record<string, z.ZodObject>;
 
 export type ReasonCode = keyof typeof REASON_CODES;

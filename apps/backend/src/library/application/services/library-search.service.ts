@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 
 import { DatabricksGatewayService } from "../../../common/modules/databricks/services/gateway/gateway.service";
+import type { RequestTags } from "../../../common/modules/databricks/services/gateway/gateway.types";
 import { success } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import type { FoundPassage, LibraryKind } from "../../core/models/library.model";
@@ -50,12 +51,13 @@ export class LibrarySearchService {
    */
   async search(
     question: string,
-    options: { limit: number; kind?: LibraryKind },
+    options: { limit: number; kind?: LibraryKind; signal?: AbortSignal; tags?: RequestTags },
   ): Promise<Result<LibrarySearchResult>> {
     // Postgres refuses a NUL character.
     const text = question.replaceAll("\0", " ");
+    const { signal, tags } = options;
     const embedding = this.gateway.isConfigured()
-      ? await this.gateway.embed([text], QUESTION_TIMEOUT_MS)
+      ? await this.gateway.embed([text], { timeoutMs: QUESTION_TIMEOUT_MS, signal, tags })
       : null;
     const vector = embedding?.isSuccess() ? embedding.value[0] : null;
 
