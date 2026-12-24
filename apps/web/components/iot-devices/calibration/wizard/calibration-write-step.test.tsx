@@ -9,6 +9,7 @@ function renderStep(overrides: Partial<Parameters<typeof CalibrationWriteStep>[0
     applied: createDeviceCalibration(),
     canWrite: true,
     results: null,
+    mayHoldPart: false,
     error: null,
     reportError: null,
     isDisconnected: false,
@@ -53,13 +54,21 @@ describe("CalibrationWriteStep", () => {
 
   // Nothing is rolled back, so an unconfirmed block may be half on the device.
   it("warns that an unconfirmed block may be partly written", () => {
-    renderStep({ results: { par: { verified: false, error: "readback disagreed" } } });
+    renderStep({
+      results: { par: { verified: false, error: "readback disagreed" } },
+      mayHoldPart: true,
+    });
 
     expect(screen.getByText("iot.calibration.write.partial")).toBeInTheDocument();
   });
 
-  it("says nothing about partial writes when every block was confirmed", () => {
-    renderStep({ results: { par: { verified: true } } });
+  it("says nothing about partial writes when no unconfirmed block was sent", () => {
+    renderStep({
+      results: {
+        par: { verified: true },
+        led: { verified: false, error: 'No writers for block "led"' },
+      },
+    });
 
     expect(screen.queryByText("iot.calibration.write.partial")).toBeNull();
   });
@@ -238,12 +247,16 @@ describe("CalibrationWriteStep", () => {
       expect(screen.queryByText("iot.calibration.write.registeredAs")).toBeNull();
     });
 
-    it("still names it, and a port pulled meanwhile, while a block is unverified", () => {
+    it("still names it, and a port pulled meanwhile, while it may hold part of the write", () => {
       const cut = { par: { verified: false, error: "Driver not initialized" } };
-      renderStep({ unit: { kind: "match", serial: "a4cf12aa93b0" }, results: cut });
+      renderStep({
+        unit: { kind: "match", serial: "a4cf12aa93b0" },
+        results: cut,
+        mayHoldPart: true,
+      });
       expect(screen.getByText("iot.calibration.write.registeredAs")).toBeInTheDocument();
 
-      renderStep({ isDisconnected: true, results: cut });
+      renderStep({ isDisconnected: true, results: cut, mayHoldPart: true });
       expect(screen.getByText("iot.calibration.write.disconnected")).toBeInTheDocument();
     });
 

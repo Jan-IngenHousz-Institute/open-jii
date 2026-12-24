@@ -185,7 +185,9 @@ export {
   canWriteCalibration,
   writableCalibrationBlocks,
   formatCoefficient,
+  mayHoldPartOfWrite,
   writeCalibrationBlocks,
+  writeReach,
 } from "./calibration/write-back.ts";
 export type {
   AppliedCalibrationBlocks,
@@ -199,6 +201,7 @@ export type {
   DeviceExchange,
   FamilyCalibrationWriters,
   WriteCalibrationOptions,
+  WriteReach,
 } from "./calibration/write-back.ts";
 
 export {

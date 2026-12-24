@@ -56,6 +56,40 @@ export interface CalibrationWriteOutcome {
   postInfo?: Record<string, unknown>;
 }
 
+/**
+ * How far a write got on the device. Nothing is rolled back, so a block that was sent and not
+ * verified may be on it in part; a block no command was sent for is on record only.
+ */
+export type WriteReach =
+  | "written"
+  /** Some blocks are verified, and another was sent and is not. */
+  | "partlyWritten"
+  /** Something was sent and no block is verified. */
+  | "unverified"
+  /** Every block that was sent is verified, and another was never sent. */
+  | "partlySent"
+  | "notWritten";
+
+export function writeReach(results: CalibrationWriteResults): WriteReach {
+  const outcomes = Object.values(results);
+  const unverified = outcomes.filter((outcome) => !outcome.verified);
+  const hasVerified = unverified.length < outcomes.length;
+  const wasUnverifiedSent = unverified.some((outcome) => outcome.exchanges.length > 0);
+
+  if (wasUnverifiedSent) {
+    return hasVerified ? "partlyWritten" : "unverified";
+  }
+  if (!hasVerified) {
+    return "notWritten";
+  }
+  return unverified.length > 0 ? "partlySent" : "written";
+}
+
+/** Only such a write is worth sending again: a block that was never sent would not be this time. */
+export function mayHoldPartOfWrite(reach: WriteReach): boolean {
+  return reach === "unverified" || reach === "partlyWritten";
+}
+
 /** What a vector's entries must be for the firmware to take the command at all. */
 export interface VectorEntryRange {
   count: number;

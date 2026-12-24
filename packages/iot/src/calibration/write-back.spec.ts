@@ -8,9 +8,12 @@ import { createMockTransport } from "../driver/testing/mock-transport.ts";
 import {
   canWriteCalibration,
   formatCoefficient,
+  mayHoldPartOfWrite,
   writableCalibrationBlocks,
   writeCalibrationBlocks,
+  writeReach,
 } from "./write-back.ts";
+import type { CoefficientWriteResult } from "./write-back.ts";
 
 interface ConsoleState {
   slope: number;
@@ -1454,5 +1457,28 @@ describe("what the unit reports after a write", () => {
     const { postInfo } = await writeCalibrationBlocks(minipar, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(postInfo).toEqual({ version: "1.04" });
+  });
+});
+
+describe("how far a write got", () => {
+  const VERIFIED: CoefficientWriteResult = {
+    verified: true,
+    exchanges: [{ command: "cal_par_slope,0.96", reply: "0.96" }],
+  };
+  const CUT: CoefficientWriteResult = {
+    verified: false,
+    exchanges: [{ command: "cal_par_slope,0.96", reply: null, error: "Driver not initialized" }],
+  };
+  const NEVER_SENT: CoefficientWriteResult = { verified: false, exchanges: [] };
+
+  it.each([
+    { reach: "written", results: { par: VERIFIED, spec: VERIFIED }, mayHoldPart: false },
+    { reach: "partlyWritten", results: { par: VERIFIED, spec: CUT }, mayHoldPart: true },
+    { reach: "unverified", results: { par: CUT, spec: NEVER_SENT }, mayHoldPart: true },
+    { reach: "partlySent", results: { par: VERIFIED, spec: NEVER_SENT }, mayHoldPart: false },
+    { reach: "notWritten", results: { par: NEVER_SENT, spec: NEVER_SENT }, mayHoldPart: false },
+  ])("is $reach", ({ reach, results, mayHoldPart }) => {
+    expect(writeReach(results)).toBe(reach);
+    expect(mayHoldPartOfWrite(writeReach(results))).toBe(mayHoldPart);
   });
 });

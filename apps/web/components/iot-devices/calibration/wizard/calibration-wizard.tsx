@@ -78,8 +78,10 @@ import {
   deviceNameIssue,
   FLASH_FAMILY_SPECS,
   isSensorFamily,
+  mayHoldPartOfWrite,
   readsSerialOnIdentify,
   writeCalibrationBlocks,
+  writeReach,
   writesDeviceName,
 } from "@repo/iot";
 import { EsptoolBootloader } from "@repo/iot/flash/web/esptool-bootloader";
@@ -514,6 +516,7 @@ export function CalibrationWizard({
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isWritten = writeResults !== null;
   const isWriteConfirmed = Object.values(writeResults ?? {}).every((result) => result.verified);
+  const mayHoldPart = writeResults !== null && mayHoldPartOfWrite(writeReach(writeResults));
   // A later approval replaced the calibration, so the same report is refused however often it is sent.
   const isReportRefusedForGood =
     reportError?.kind === "reason" && reportError.code === "CALIBRATION_SUPERSEDED";
@@ -1942,6 +1945,7 @@ export function CalibrationWizard({
           applied={applied}
           canWrite={canWrite}
           results={writeResults}
+          mayHoldPart={mayHoldPart}
           error={writeError}
           reportError={reportError}
           isDisconnected={connection === undefined}
@@ -2103,7 +2107,7 @@ export function CalibrationWizard({
     const isRecording = isWriting || reportWrite.isPending;
     return (
       <CalibrationWizardActions
-        secondary={!isWriteConfirmed && !isRecording && renderWriteAgain()}
+        secondary={mayHoldPart && !isRecording && renderWriteAgain()}
         primary={
           <Button type="button" onClick={() => setStep("done")} disabled={isRecording}>
             {t("iot.calibration.done.close")}

@@ -27,6 +27,8 @@ interface CalibrationWriteStepProps {
   applied: DeviceCalibration;
   canWrite: boolean;
   results: CalibrationWriteResults | null;
+  /** Nothing is rolled back, so the unit may hold part of the last write until one is verified. */
+  mayHoldPart: boolean;
   error: string | null;
   /** The write reached the device; recording it did not. The two are separate failures. */
   reportError: ApiErrorText | null;
@@ -52,6 +54,7 @@ export function CalibrationWriteStep({
   applied,
   canWrite,
   results,
+  mayHoldPart,
   error,
   reportError,
   isDisconnected,
@@ -68,11 +71,8 @@ export function CalibrationWriteStep({
   const { t } = useTranslation("iot");
 
   const blocks = Object.entries(applied.blocks);
-  // Nothing is rolled back, so an unconfirmed block can have reached the device
-  // in part. The operator has to know before the unit goes back into service.
-  const hasUnconfirmedBlock = Object.values(results ?? {}).some((result) => !result.verified);
-  // Until a write is verified the unit can be written again, so the step still says which it is.
-  const isWriteInView = results === null || hasUnconfirmedBlock;
+  // A unit that can be written again is still named, so the operator sees where the next one goes.
+  const isWriteInView = results === null || mayHoldPart;
   const hasVerification = verification !== null && Object.keys(verification).length > 0;
   const missingSerial = isSerialUnanswered
     ? t("iot.calibration.write.serialUnanswered")
@@ -182,7 +182,7 @@ export function CalibrationWriteStep({
         </Alert>
       )}
       <div className="grid gap-3 md:grid-cols-2">{blocks.map(renderBlock)}</div>
-      {hasUnconfirmedBlock && (
+      {mayHoldPart && (
         <Alert variant="destructive">
           <AlertDescription>{t("iot.calibration.write.partial")}</AlertDescription>
         </Alert>

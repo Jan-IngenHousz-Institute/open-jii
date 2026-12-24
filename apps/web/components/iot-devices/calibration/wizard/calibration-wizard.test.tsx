@@ -3664,12 +3664,15 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
     });
 
-    function mountWrite() {
+    function mountWrite(blocks?: DeviceCalibration["blocks"]) {
       server.mount(contract.iot.createCalibrationRun, {
         status: 201,
         body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
       });
-      const applied = createDeviceCalibration({ deviceId: DEVICE_ID });
+      const applied = createDeviceCalibration({
+        deviceId: DEVICE_ID,
+        ...(blocks === undefined ? {} : { blocks }),
+      });
       server.mount(contract.iot.approveCalibrationRun, { status: 201, body: applied });
       const reportSpy = server.mount(contract.iot.reportDeviceCalibrationWrite, {
         body: { ...applied, writtenToDeviceAt: "2026-09-01T10:06:00.000Z" },
@@ -4136,6 +4139,30 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(reportSpy.callCount).toBe(2);
       });
       expect(writeIdOf.parse(reportSpy.body).writeId).not.toBe(cutId);
+    });
+
+    // Sent again, the block without a writer would still not go, and the verified one would twice.
+    it("offers no second write when all that is left unverified is a block it cannot write", async () => {
+      attachMiniPar([420, 150, 8.33], SERIAL);
+      const { reportSpy } = mountWrite({
+        par: { coefficients: { slope: 0.96, intercept: -1.08 } },
+        led: { coefficients: { actinic: 1.2 } },
+      });
+      renderWizard();
+      await approveCapture();
+      await writeToDevice();
+
+      await waitFor(() => {
+        expect(reportSpy.body).toMatchObject({
+          writeResults: { par: { verified: true }, led: { verified: false } },
+        });
+      });
+      expect(await screen.findByText("iot.calibration.write.failed")).toBeInTheDocument();
+      expect(
+        await screen.findByRole("button", { name: "iot.calibration.done.close" }),
+      ).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "iot.calibration.write.again" })).toBeNull();
+      expect(screen.queryByText("iot.calibration.write.partial")).toBeNull();
     });
 
     it("keeps Continue disabled in a session opened to write while another unit is on the port", async () => {
