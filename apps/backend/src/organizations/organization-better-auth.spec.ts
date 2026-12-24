@@ -794,6 +794,7 @@ describe("organization plugin configuration and protection hooks", () => {
         lineEnding: "crlf",
         setpoints: [],
         readings: [],
+        isReference: false,
         safeCommand: "OUTP OFF",
         createdBy: owner.userId,
       };

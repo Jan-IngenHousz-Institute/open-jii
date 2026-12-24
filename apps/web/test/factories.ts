@@ -1576,6 +1576,7 @@ export function createBenchInstrumentDeclaration(
       readings: [
         { name: "current_out", unit: "A", command: "MEAS:CURR?", pattern: "^([-+0-9.]+)$" },
       ],
+      isReference: false,
       safeCommand: "OUTP OFF",
     },
     ...overrides,

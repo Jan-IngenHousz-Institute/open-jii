@@ -199,6 +199,7 @@ describe("UpdateCalibrationDefinitionUseCase", () => {
         },
       ],
       readings: [],
+      isReference: false,
       safeCommand: "OUTP OFF",
     };
 

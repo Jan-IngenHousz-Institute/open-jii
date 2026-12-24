@@ -22,6 +22,7 @@ const LAMP_SUPPLY: BenchInstrumentDeclarationContent = {
     { name: "current_a", unit: "A", command: "CURR {value}", min: 0, max: 6.6, decimals: 3 },
   ],
   readings: [{ name: "current_out", unit: "A", command: "MEAS:CURR?", pattern: "^([-+0-9.eE]+)$" }],
+  isReference: false,
   safeCommand: "OUTP OFF",
 };
 
@@ -119,6 +120,22 @@ describe("IotBenchInstrumentDeclarationRepository", () => {
     const first = await repository.findRevision(declaration.id, 1);
     assertSuccess(first);
     expect(first.value?.safeCommand).toBe("OUTP OFF");
+  });
+
+  it("stores a changed answer to whether it is a reference as a revision of its own", async () => {
+    const declaration = await declare();
+
+    const revised = await repository.addRevision(
+      declaration.id,
+      { ...LAMP_SUPPLY, isReference: true },
+      userId,
+    );
+    assertSuccess(revised);
+
+    expect(revised.value.latestRevision).toMatchObject({ revision: 2, isReference: true });
+    const first = await repository.findRevision(declaration.id, 1);
+    assertSuccess(first);
+    expect(first.value?.isReference).toBe(false);
   });
 
   it("stores nothing for content equal to the latest revision", async () => {

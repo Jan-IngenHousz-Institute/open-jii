@@ -57,6 +57,7 @@ const LIGHT_METER = {
   lineEnding: "lf",
   setpoints: [],
   readings: [{ name: "light_umol", unit: "umol/m2/s", command: "READ?", pattern: "^([0-9.]+)$" }],
+  isReference: true,
   safeCommand: "ABORT",
 };
 

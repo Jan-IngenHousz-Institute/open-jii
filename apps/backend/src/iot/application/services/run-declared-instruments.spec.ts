@@ -17,6 +17,7 @@ const LIGHT_METER: BenchInstrumentDeclarationContent = {
   lineEnding: "lf",
   setpoints: [],
   readings: [{ name: "light_umol", unit: "umol/m2/s", command: "READ?", pattern: "^([0-9.]+)$" }],
+  isReference: true,
   safeCommand: "ABORT",
 };
 
@@ -30,7 +31,23 @@ const LAMP_SUPPLY: BenchInstrumentDeclarationContent = {
     { name: "current_a", unit: "A", command: "CURR {value}", min: 0, max: 6.6, decimals: 3 },
   ],
   readings: [{ name: "current_out", unit: "A", command: "MEAS:CURR?", pattern: "^([-+0-9.eE]+)$" }],
+  isReference: false,
   safeCommand: "OUTP OFF",
+};
+
+// Sets and reads in one unit, as a light board does with its integration time.
+const LIGHT_BOARD: BenchInstrumentDeclarationContent = {
+  name: "Chamber light board",
+  identityCommand: "*IDN?",
+  identityText: "ACME,LB-8,",
+  baudRate: 115200,
+  lineEnding: "lf",
+  setpoints: [
+    { name: "integration", unit: "count", command: "ATIME {value}", min: 0, max: 255, decimals: 0 },
+  ],
+  readings: [{ name: "channel_1", unit: "count", command: "READ? 1", pattern: "^([0-9]+)$" }],
+  isReference: true,
+  safeCommand: "ATIME 0",
 };
 
 const connected = (
@@ -99,8 +116,19 @@ describe("RunDeclaredInstruments", () => {
     });
   });
 
-  it("does not call a supply a reference for reading back what it was set to", async () => {
-    const id = await declare(LAMP_SUPPLY);
+  it("calls a meter a reference that reads in the unit of one of its own settings", async () => {
+    const id = await declare(LIGHT_BOARD);
+
+    const run = await describeRun([connected("par_ref", { id, revision: 1 })]);
+
+    expect(run.instruments?.[0]).toMatchObject({
+      declaration: { name: "Chamber light board", isReference: true },
+    });
+  });
+
+  it("does not call a supply a reference for what it reads, set by it or not", async () => {
+    const watts = { name: "power_out", unit: "W", command: "MEAS:POW?", pattern: "^([0-9.]+)$" };
+    const id = await declare({ ...LAMP_SUPPLY, readings: [...LAMP_SUPPLY.readings, watts] });
 
     const run = await describeRun([connected("lamp", { id, revision: 1 })]);
 
@@ -109,14 +137,15 @@ describe("RunDeclaredInstruments", () => {
     });
   });
 
-  it("keeps the name of the revision that ran when the instrument is renamed", async () => {
+  it("keeps what the revision that ran said when a later one says otherwise", async () => {
     const id = await declare(LIGHT_METER);
-    assertSuccess(await repository.addRevision(id, { ...LIGHT_METER, name: "Meter 2" }, userId));
+    const revised = { ...LIGHT_METER, name: "Meter 2", isReference: false };
+    assertSuccess(await repository.addRevision(id, revised, userId));
 
     const run = await describeRun([connected("par_ref", { id, revision: 1 })]);
 
     expect(run.instruments?.[0]).toMatchObject({
-      declaration: { revision: 1, name: "Growth chamber light meter" },
+      declaration: { revision: 1, name: "Growth chamber light meter", isReference: true },
     });
   });
 

@@ -24,6 +24,7 @@ const LAMP_SUPPLY = {
     { name: "current_a", unit: "A", command: "CURR {value}", min: 0, max: 6.6, decimals: 3 },
   ],
   readings: [{ name: "current_out", unit: "A", command: "MEAS:CURR?", pattern: "^([-+0-9.eE]+)$" }],
+  isReference: false,
   safeCommand: "OUTP OFF",
 };
 
@@ -115,6 +116,17 @@ describe("IotBenchInstrumentDeclarationController", () => {
           .send({ ...LAMP_SUPPLY, organizationId })
           .expect(StatusCodes.FORBIDDEN);
       }
+    });
+
+    it.each([
+      ["an instrument that does not say whether it is a reference", { isReference: undefined }],
+      ["a reference without a reading", { isReference: true, readings: [] }],
+    ])("returns 400 for %s", async (_label, change) => {
+      await testApp
+        .post(createPath())
+        .withAuth(operator)
+        .send({ ...LAMP_SUPPLY, ...change, organizationId })
+        .expect(StatusCodes.BAD_REQUEST);
     });
 
     it("returns 401 when unauthenticated", async () => {

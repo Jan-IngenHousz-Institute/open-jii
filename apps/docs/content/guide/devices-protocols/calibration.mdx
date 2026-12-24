@@ -93,9 +93,9 @@ whether the run was written, which reads **Verified** once every block was verif
 on the device. **Reference** names the reference instruments the bench recorded, by
 model and the line each one answered, and leaves out a lamp supply. An instrument
 your lab [declared](#declare-an-instrument) goes by the name it had when the run
-used it, and counts as a reference when it takes a reading in a unit none of its
-setpoints has. A run without a reference instrument reads "Reference meter, entered
-by hand". A block without an R² shows a dash.
+used it, and counts as a reference when its declaration says that devices are
+calibrated against its readings. A run without a reference instrument reads
+"Reference meter, entered by hand". A block without an R² shows a dash.
 
 Above the table, a chart plots the coefficient chosen under **Coefficient** over
 time, with one line per device. A procedure with several blocks adds **Block**
@@ -486,10 +486,15 @@ bench did not recognise.
    the bench refuses a value outside those limits before sending anything. A
    reading's **Pattern** is a regular expression with one capture group around
    the number in the reply.
-5. Enter a **Safe command**, such as `OUTP OFF` for a supply. Every declared
+5. Under **What the bench uses it for**, choose **Devices are calibrated against
+   its readings** for a light meter or another reference, or **The bench only
+   drives it** for a lamp or a supply, even one that reads back what it was set
+   to. Neither is chosen for you, because the bench cannot tell from the
+   setpoints and readings. A reference needs at least one reading.
+6. Enter a **Safe command**, such as `OUTP OFF` for a supply. Every declared
    instrument needs one: the bench sends it when a run stops or ends, so the
    instrument is left in a safe state.
-6. Choose the organization it belongs to and select **Declare and connect**.
+7. Choose the organization it belongs to and select **Declare and connect**.
 
 The bench sends a declared instrument's commands only to the port its role was
 given.

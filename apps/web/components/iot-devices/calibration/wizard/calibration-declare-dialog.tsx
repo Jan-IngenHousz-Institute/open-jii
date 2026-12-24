@@ -36,6 +36,7 @@ import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationDeclareIdentity } from "./calibration-declare-identity";
 import { CalibrationDeclareReadingRow } from "./calibration-declare-reading-row";
+import { CalibrationDeclareReference } from "./calibration-declare-reference";
 import { CalibrationDeclareSetpointRow } from "./calibration-declare-setpoint-row";
 import {
   DECLARE_INSTRUMENT_DEFAULTS,
@@ -104,6 +105,7 @@ export function CalibrationDeclareDialog({
   const isEditing = saved !== undefined;
   const isOpen = role !== undefined;
   const roleName = role?.role ?? "";
+  const isUseRefused = form.formState.errors.isReference !== undefined;
   const listError =
     form.formState.errors.setpoints?.root?.message ?? form.formState.errors.setpoints?.message;
 
@@ -173,6 +175,11 @@ export function CalibrationDeclareDialog({
 
   function addReading() {
     readings.append(EMPTY_DECLARED_READING);
+
+    // A reference refused for having no reading has one now.
+    if (isUseRefused) {
+      void form.trigger("isReference");
+    }
   }
 
   function renderSetpoint(field: { id: string }, index: number) {
@@ -273,6 +280,21 @@ export function CalibrationDeclareDialog({
                 <p className="text-destructive text-sm font-medium">{listError}</p>
               )}
             </section>
+
+            <FormField
+              control={form.control}
+              name="isReference"
+              disabled={isPending}
+              render={({ field }) => (
+                <FormItem>
+                  <CalibrationDeclareReference
+                    isReference={field.value}
+                    disabled={isPending}
+                    onChange={field.onChange}
+                  />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}

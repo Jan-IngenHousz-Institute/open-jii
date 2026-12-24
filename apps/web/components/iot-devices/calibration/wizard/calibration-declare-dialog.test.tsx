@@ -45,6 +45,10 @@ function saveButton() {
   return screen.getByRole("button", { name: "iot.calibration.declare.submit" });
 }
 
+function choice(name: "reference" | "driven") {
+  return screen.getByRole("radio", { name: new RegExp(`declare\\.use\\.${name} `) });
+}
+
 async function askAndPick(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "iot.calibration.declare.send" }));
   await user.click(await screen.findByRole("button", { name: "iot.calibration.declare.pickLine" }));
@@ -58,6 +62,7 @@ async function describeLamp(user: ReturnType<typeof userEvent.setup>) {
   await user.type(field("iot.calibration.declare.reading.unit"), "A");
   await user.type(field("iot.calibration.declare.reading.command"), "MEAS:CURR?");
   await user.type(field("iot.calibration.declare.reading.pattern"), "(\\d+)");
+  await user.click(choice("driven"));
   await user.type(field("iot.calibration.declare.safeCommandLabel"), "OUTP OFF");
 }
 
@@ -179,6 +184,7 @@ describe("CalibrationDeclareDialog", () => {
     });
     await user.clear(maximum);
     await user.type(maximum, "3");
+    await user.click(choice("driven"));
     await user.type(field("iot.calibration.declare.safeCommandLabel"), "OUTP OFF");
     await user.click(screen.getByRole("button", { name: "iot.calibration.declare.submit" }));
 
@@ -198,6 +204,7 @@ describe("CalibrationDeclareDialog", () => {
         { name: "current_a", unit: "A", command: "CURR {value}", min: 0, max: 3, decimals: 3 },
       ],
       readings: [],
+      isReference: false,
       safeCommand: "OUTP OFF",
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -239,6 +246,7 @@ describe("CalibrationDeclareDialog", () => {
     await user.type(field("iot.calibration.declare.identityCommandLabel"), "*IDN?");
     await askAndPick(user);
     await user.type(field("iot.calibration.declare.nameLabel"), "Lamp supply");
+    await user.click(choice("driven"));
     await user.type(field("iot.calibration.declare.safeCommandLabel"), "OUTP OFF");
     await user.click(screen.getByRole("button", { name: "iot.calibration.declare.submit" }));
 
@@ -246,6 +254,61 @@ describe("CalibrationDeclareDialog", () => {
       await screen.findByText("An instrument needs at least one setpoint or reading"),
     ).toBeInTheDocument();
     expect(spy.called).toBe(false);
+  });
+
+  it("asks whether devices are calibrated against it, and saves nothing without an answer", async () => {
+    const spy = server.mount(contract.iot.createBenchInstrumentDeclaration, {
+      status: 201,
+      body: createBenchInstrumentDeclaration(),
+    });
+    const user = userEvent.setup();
+    renderDialog();
+
+    expect(choice("reference")).not.toBeChecked();
+    expect(choice("driven")).not.toBeChecked();
+
+    await user.type(field("iot.calibration.declare.identityCommandLabel"), "*IDN?");
+    await askAndPick(user);
+    await user.click(saveButton());
+
+    expect(await screen.findByText("iot.calibration.declare.use.missing")).toBeInTheDocument();
+    expect(spy.called).toBe(false);
+  });
+
+  it("holds back a reference without a reading until it has one, and saves it as a reference", async () => {
+    const spy = server.mount(contract.iot.createBenchInstrumentDeclaration, {
+      status: 201,
+      body: createBenchInstrumentDeclaration(),
+    });
+    const user = userEvent.setup();
+    renderDialog();
+
+    await user.type(field("iot.calibration.declare.identityCommandLabel"), "*IDN?");
+    await askAndPick(user);
+    await user.click(choice("reference"));
+    await user.click(saveButton());
+
+    expect(await screen.findByText("iot.calibration.declare.use.needsReading")).toBeInTheDocument();
+    expect(spy.called).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "iot.calibration.declare.addReading" }));
+    await waitFor(() => {
+      expect(
+        screen.queryByText("iot.calibration.declare.use.needsReading"),
+      ).not.toBeInTheDocument();
+    });
+
+    await user.type(field("iot.calibration.declare.nameLabel"), "Light meter");
+    await user.type(field("iot.calibration.declare.reading.name"), "light_umol");
+    await user.type(field("iot.calibration.declare.reading.unit"), "umol/m2/s");
+    await user.type(field("iot.calibration.declare.reading.command"), "READ?");
+    await user.type(field("iot.calibration.declare.reading.pattern"), "(\\d+)");
+    await user.type(field("iot.calibration.declare.safeCommandLabel"), "ABORT");
+    await user.click(saveButton());
+
+    await waitFor(() => {
+      expect(spy.body).toMatchObject({ name: "Light meter", isReference: true });
+    });
   });
 
   it("keeps Save off until the port answered at the form's settings and the identity text came from that answer", async () => {
@@ -287,6 +350,7 @@ describe("CalibrationDeclareDialog", () => {
 
     expect(screen.getByText("iot.calibration.declare.editing")).toBeInTheDocument();
     expect(field("iot.calibration.declare.nameLabel")).toHaveValue(saved.latestRevision.name);
+    expect(choice("driven")).toBeChecked();
     const save = screen.getByRole("button", { name: "iot.calibration.declare.submitEdit" });
     expect(save).toBeDisabled();
 

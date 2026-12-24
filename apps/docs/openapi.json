@@ -28771,6 +28771,10 @@
                         "additionalProperties": false
                       }
                     },
+                    "isReference": {
+                      "type": "boolean",
+                      "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                    },
                     "safeCommand": {
                       "type": "string",
                       "minLength": 1,
@@ -28817,6 +28821,7 @@
                     "lineEnding",
                     "setpoints",
                     "readings",
+                    "isReference",
                     "safeCommand",
                     "declarationId",
                     "revision",
@@ -38114,6 +38119,10 @@
                               "additionalProperties": false
                             }
                           },
+                          "isReference": {
+                            "type": "boolean",
+                            "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                          },
                           "safeCommand": {
                             "type": "string",
                             "minLength": 1,
@@ -38149,6 +38158,7 @@
                           "lineEnding",
                           "setpoints",
                           "readings",
+                          "isReference",
                           "safeCommand",
                           "declarationId",
                           "revision",
@@ -38304,6 +38314,10 @@
                       "additionalProperties": false
                     }
                   },
+                  "isReference": {
+                    "type": "boolean",
+                    "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                  },
                   "safeCommand": {
                     "type": "string",
                     "minLength": 1,
@@ -38324,6 +38338,7 @@
                   "lineEnding",
                   "setpoints",
                   "readings",
+                  "isReference",
                   "safeCommand"
                 ]
               }
@@ -38487,6 +38502,10 @@
                             "additionalProperties": false
                           }
                         },
+                        "isReference": {
+                          "type": "boolean",
+                          "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                        },
                         "safeCommand": {
                           "type": "string",
                           "minLength": 1,
@@ -38522,6 +38541,7 @@
                         "lineEnding",
                         "setpoints",
                         "readings",
+                        "isReference",
                         "safeCommand",
                         "declarationId",
                         "revision",
@@ -38709,6 +38729,10 @@
                               "additionalProperties": false
                             }
                           },
+                          "isReference": {
+                            "type": "boolean",
+                            "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                          },
                           "safeCommand": {
                             "type": "string",
                             "minLength": 1,
@@ -38744,6 +38768,7 @@
                           "lineEnding",
                           "setpoints",
                           "readings",
+                          "isReference",
                           "safeCommand",
                           "declarationId",
                           "revision",
@@ -38942,6 +38967,10 @@
                             "additionalProperties": false
                           }
                         },
+                        "isReference": {
+                          "type": "boolean",
+                          "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                        },
                         "safeCommand": {
                           "type": "string",
                           "minLength": 1,
@@ -38977,6 +39006,7 @@
                         "lineEnding",
                         "setpoints",
                         "readings",
+                        "isReference",
                         "safeCommand",
                         "declarationId",
                         "revision",
@@ -39173,6 +39203,10 @@
                       "additionalProperties": false
                     }
                   },
+                  "isReference": {
+                    "type": "boolean",
+                    "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                  },
                   "safeCommand": {
                     "type": "string",
                     "minLength": 1,
@@ -39188,6 +39222,7 @@
                   "lineEnding",
                   "setpoints",
                   "readings",
+                  "isReference",
                   "safeCommand"
                 ]
               }
@@ -39351,6 +39386,10 @@
                             "additionalProperties": false
                           }
                         },
+                        "isReference": {
+                          "type": "boolean",
+                          "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                        },
                         "safeCommand": {
                           "type": "string",
                           "minLength": 1,
@@ -39386,6 +39425,7 @@
                         "lineEnding",
                         "setpoints",
                         "readings",
+                        "isReference",
                         "safeCommand",
                         "declarationId",
                         "revision",
@@ -39565,6 +39605,10 @@
                         "additionalProperties": false
                       }
                     },
+                    "isReference": {
+                      "type": "boolean",
+                      "description": "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to."
+                    },
                     "safeCommand": {
                       "type": "string",
                       "minLength": 1,
@@ -39600,6 +39644,7 @@
                     "lineEnding",
                     "setpoints",
                     "readings",
+                    "isReference",
                     "safeCommand",
                     "declarationId",
                     "revision",

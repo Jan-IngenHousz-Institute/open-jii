@@ -1,0 +1,1 @@
+ALTER TABLE "bench_instrument_declaration_revisions" ADD COLUMN "is_reference" boolean NOT NULL;

@@ -1329,6 +1329,15 @@
           "pattern": "Patroon",
           "patternHint": "Een reguliere expressie met één vanggroep rond het getal in het antwoord."
         },
+        "use": {
+          "label": "Waarvoor de bank het gebruikt",
+          "reference": "Apparaten worden tegen de metingen ervan gekalibreerd",
+          "referenceHint": "Een lichtmeter of een andere referentie. Er is minstens één meting nodig.",
+          "driven": "De bank stuurt het alleen aan",
+          "drivenHint": "Een lamp of een voeding, ook als die teruggeeft wat er is ingesteld.",
+          "missing": "Kies waarvoor de bank dit instrument gebruikt.",
+          "needsReading": "Apparaten kunnen niet worden gekalibreerd tegen een instrument zonder meting. Voeg hierboven de meting toe."
+        },
         "safeCommandLabel": "Veilige opdracht",
         "safeCommandHint": "Wordt verstuurd als een meting stopt of eindigt, zodat het instrument veilig achterblijft.",
         "submit": "Declareren en verbinden",

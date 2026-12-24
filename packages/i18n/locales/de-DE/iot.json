@@ -1329,6 +1329,15 @@
           "pattern": "Muster",
           "patternHint": "Ein regulärer Ausdruck mit einer Erfassungsgruppe um die Zahl in der Antwort."
         },
+        "use": {
+          "label": "Wofür der Prüfstand es verwendet",
+          "reference": "Geräte werden gegen seine Messwerte kalibriert",
+          "referenceHint": "Ein Lichtmessgerät oder eine andere Referenz. Mindestens ein Messwert ist nötig.",
+          "driven": "Der Prüfstand steuert es nur an",
+          "drivenHint": "Eine Lampe oder ein Netzteil, auch wenn es zurückmeldet, was eingestellt wurde.",
+          "missing": "Wählen Sie, wofür der Prüfstand dieses Instrument verwendet.",
+          "needsReading": "Geräte können nicht gegen ein Instrument ohne Messwert kalibriert werden. Fügen Sie oben den Messwert hinzu."
+        },
         "safeCommandLabel": "Sicherer Befehl",
         "safeCommandHint": "Wird gesendet, wenn ein Lauf stoppt oder endet, damit das Instrument sicher zurückbleibt.",
         "submit": "Deklarieren und verbinden",

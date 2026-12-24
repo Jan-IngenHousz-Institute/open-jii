@@ -18,6 +18,7 @@ const LAMP_SUPPLY: BenchInstrumentDeclarationContent = {
     { name: "current_a", unit: "A", command: "CURR {value}", min: 0, max: 6.6, decimals: 3 },
   ],
   readings: [],
+  isReference: false,
   safeCommand: "OUTP OFF",
 };
 

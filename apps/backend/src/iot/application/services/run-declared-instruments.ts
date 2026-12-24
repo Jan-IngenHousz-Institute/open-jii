@@ -1,6 +1,5 @@
 import { Injectable } from "@nestjs/common";
 
-import type { BenchInstrumentDeclarationContent } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type { RigDeclarationRef } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type {
   RecordedBenchInstrument,
@@ -70,13 +69,7 @@ export class RunDeclaredInstruments {
     return {
       ...ref,
       name: found?.name ?? null,
-      isReference: found ? this.isReference(found) : null,
+      isReference: found?.isReference ?? null,
     };
-  }
-
-  /** A supply that reads back the current it was set to measures nothing a unit is held against. */
-  private isReference({ setpoints, readings }: BenchInstrumentDeclarationContent): boolean {
-    const setUnits = new Set(setpoints.map(({ unit }) => unit));
-    return readings.some(({ unit }) => !setUnits.has(unit));
   }
 }

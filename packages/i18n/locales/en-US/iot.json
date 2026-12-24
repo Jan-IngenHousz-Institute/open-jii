@@ -1329,6 +1329,15 @@
           "pattern": "Pattern",
           "patternHint": "A regular expression with one capture group around the number in the reply."
         },
+        "use": {
+          "label": "What the bench uses it for",
+          "reference": "Devices are calibrated against its readings",
+          "referenceHint": "A light meter or another reference. It needs at least one reading.",
+          "driven": "The bench only drives it",
+          "drivenHint": "A lamp or a supply, even when it reads back what it was set to.",
+          "missing": "Choose what the bench uses this instrument for.",
+          "needsReading": "Devices cannot be calibrated against an instrument without a reading. Add its reading above."
+        },
         "safeCommandLabel": "Safe command",
         "safeCommandHint": "Sent when a run stops or ends, so the instrument is left safe.",
         "submit": "Declare and connect",

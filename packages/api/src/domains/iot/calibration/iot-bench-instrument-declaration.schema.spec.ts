@@ -32,6 +32,7 @@ const lampSupply = {
       pattern: "^([-+0-9.eE]+)$",
     },
   ],
+  isReference: false,
   safeCommand: "OUTP OFF",
 };
 
@@ -46,8 +47,14 @@ describe("zBenchInstrumentDeclarationContent", () => {
   });
 
   it("accepts a reference that only reads, and a source that only sets", () => {
-    expect(issues({ ...lampSupply, setpoints: [] })).toEqual([]);
+    expect(issues({ ...lampSupply, isReference: true, setpoints: [] })).toEqual([]);
     expect(issues({ ...lampSupply, readings: [] })).toEqual([]);
+  });
+
+  it("refuses a reference that reads nothing", () => {
+    expect(issues({ ...lampSupply, isReference: true, readings: [] })).toEqual([
+      "A reference needs at least one reading",
+    ]);
   });
 
   it("refuses an instrument with neither a setpoint nor a reading", () => {
@@ -68,6 +75,7 @@ describe("zBenchInstrumentDeclarationContent", () => {
     ["a line ending other than lf, crlf or cr", { lineEnding: "\r\n" }],
     ["an empty safe command", { safeCommand: "" }],
     ["a missing safe command", { safeCommand: undefined }],
+    ["no word on whether it is a reference", { isReference: undefined }],
   ])("refuses %s", (_label, change) => {
     expect(issues({ ...lampSupply, ...change })).not.toEqual([]);
   });

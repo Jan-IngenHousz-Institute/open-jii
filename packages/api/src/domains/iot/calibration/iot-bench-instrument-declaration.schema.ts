@@ -103,6 +103,11 @@ const zDeclarationFields = z.object({
   lineEnding: zBenchInstrumentLineEnding,
   setpoints: z.array(zDeclaredSetpoint).max(MAX_DECLARED_SETPOINTS),
   readings: z.array(zDeclaredReading).max(MAX_DECLARED_READINGS),
+  isReference: z
+    .boolean()
+    .describe(
+      "Whether devices are calibrated against its readings. False for an instrument the bench only drives, such as a lamp or a supply, even when it reads back what it was set to.",
+    ),
   safeCommand: zCommand,
 });
 
@@ -114,6 +119,14 @@ function refineDeclaration(declaration: DeclarationFields, ctx: z.RefinementCtx)
       code: "custom",
       message: "An instrument needs at least one setpoint or reading",
       path: ["setpoints"],
+    });
+  }
+
+  if (declaration.isReference && declaration.readings.length === 0) {
+    ctx.addIssue({
+      code: "custom",
+      message: "A reference needs at least one reading",
+      path: ["isReference"],
     });
   }
 
