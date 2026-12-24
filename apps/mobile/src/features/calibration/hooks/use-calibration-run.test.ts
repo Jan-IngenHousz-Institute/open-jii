@@ -37,8 +37,8 @@ const mocks = vi.hoisted(() => ({
   rejectRun: vi.fn<(body: { runId: string }) => Promise<unknown>>(),
   reportWrite: vi.fn<(body: Record<string, unknown>) => Promise<unknown>>(),
   writeBlocks: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-  capture: vi.fn<() => Promise<CaptureOutcome>>(),
-  verify: vi.fn<() => Promise<CaptureOutcome>>(),
+  capture: vi.fn<(procedure: unknown) => Promise<CaptureOutcome>>(),
+  verify: vi.fn<(procedure: unknown) => Promise<CaptureOutcome>>(),
   leave: vi.fn<() => Promise<void>>(),
   connected: vi.fn<() => Promise<{ id: string }[]>>(),
 }));
@@ -64,9 +64,9 @@ vi.mock("~/features/connection/services/device-connection-manager/device-queries
   getConnectedDevices: () => mocks.connected(),
 }));
 vi.mock("./use-calibration-capture", () => ({
-  useCalibrationCapture: () => ({
-    capture: mocks.capture,
-    verify: mocks.verify,
+  useCalibrationCapture: (procedure: unknown) => ({
+    capture: () => mocks.capture(procedure),
+    verify: () => mocks.verify(procedure),
     leave: mocks.leave,
   }),
 }));
@@ -241,7 +241,7 @@ function sessionNow() {
   return useCalibrationSessionStore.getState();
 }
 
-async function approvedSession(view: ReturnType<typeof renderRun>) {
+async function approvedSession(view: Pick<ReturnType<typeof renderRun>, "result">) {
   await act(() => view.result.current.start());
   await act(() => view.result.current.approve(RUN.id));
 }
@@ -769,6 +769,61 @@ describe("useCalibrationRun", () => {
       expect.objectContaining({ verification: CHECKED }),
     );
     expect(sessionNow()).toEqual(later);
+  });
+
+  describe("a version released while a run is under way", () => {
+    const NEWER: CalibrationDefinitionVersion = {
+      ...VERSION,
+      id: "88888888-8888-4888-8888-888888888888",
+      version: 3,
+    };
+
+    function renderReleased(started: CalibrationDefinitionVersion) {
+      const view = renderHook(({ target }) => useCalibrationRun(target), {
+        wrapper,
+        initialProps: { target: targetWith({ version: started }) },
+      });
+      const release = () => view.rerender({ target: targetWith({ version: NEWER }) });
+      return { ...view, release };
+    }
+
+    it("sends the readings again under the version they were taken with", async () => {
+      mocks.createRun.mockRejectedValueOnce(new TypeError("Network request failed"));
+      const view = renderReleased(VERSION);
+      await act(() => view.result.current.start());
+
+      view.release();
+      await act(() => view.result.current.retrySubmit());
+
+      expect(mocks.createRun).toHaveBeenCalledTimes(2);
+      expect(mocks.createRun).toHaveBeenLastCalledWith(
+        expect.objectContaining({ definitionVersion: VERSION.version }),
+      );
+      expect(view.result.current.version).toEqual(VERSION);
+    });
+
+    it("checks the written sensor with the steps of the version it started with", async () => {
+      mocks.writeBlocks.mockResolvedValue({ par: VERIFIED });
+      mocks.verify.mockResolvedValue({ kind: "captured", payload: CHECKED, skipped: [] });
+      const view = renderReleased(WITH_CHECK);
+      await approvedSession(view);
+
+      view.release();
+      await act(() => view.result.current.write(CALIBRATION));
+
+      expect(mocks.verify).toHaveBeenCalledWith(WITH_CHECK.captureProcedure);
+    });
+
+    it("applies when it is there before the run starts", async () => {
+      const view = renderReleased(VERSION);
+
+      view.release();
+      await act(() => view.result.current.start());
+
+      expect(mocks.createRun).toHaveBeenCalledWith(
+        expect.objectContaining({ definitionVersion: NEWER.version }),
+      );
+    });
   });
 
   it("reads the sensor again after a recorded write when the procedure has a check", async () => {

@@ -154,7 +154,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
       >
         <View>
           <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 20 }}>
-            {t("run.heading", { definition: definitionName, version: target.version.version })}
+            {t("run.heading", { definition: definitionName, version: run.version.version })}
           </Text>
           <Text className="text-muted-body mt-1 text-[13px]">
             {t("run.sensor", { name: sensorName, serial: target.sensor.serialNumber })}

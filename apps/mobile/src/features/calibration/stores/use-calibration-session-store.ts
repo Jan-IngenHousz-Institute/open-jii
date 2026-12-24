@@ -13,6 +13,7 @@ import {
   recorded,
   rejected,
   startSession,
+  started,
   submitFailed,
   writeAgain,
   writeBrokenOff,
@@ -31,6 +32,7 @@ import type {
 } from "~/features/calibration/domain/calibration-session";
 
 import type {
+  CalibrationDefinitionVersion,
   CalibrationRun,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -40,6 +42,7 @@ import type { CalibrationWriteResults } from "@repo/iot";
 interface CalibrationSessionActions {
   open: (sessionId: string) => void;
   close: (sessionId: string) => void;
+  started: (sessionId: string, version: CalibrationDefinitionVersion) => void;
   captured: (sessionId: string, readings: CapturedReadings) => void;
   captureEnded: (sessionId: string, failure: CaptureFailure) => void;
   recorded: (sessionId: string, run: CalibrationRun) => void;
@@ -76,6 +79,7 @@ export const useCalibrationSessionStore = create<
     ...INITIAL_SESSION,
     open: (sessionId) => set(startSession(sessionId)),
     close: (sessionId) => advance(sessionId, () => INITIAL_SESSION),
+    started: (sessionId, version) => advance(sessionId, () => started(version)),
     captured: (sessionId, readings) => advance(sessionId, () => captured(readings)),
     captureEnded: (sessionId, failure) => advance(sessionId, () => captureEnded(failure)),
     recorded: (sessionId, run) => advance(sessionId, () => recorded(run)),

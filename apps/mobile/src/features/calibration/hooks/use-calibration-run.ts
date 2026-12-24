@@ -50,6 +50,7 @@ export interface CalibrationRunTarget {
   sensor: IotDevice;
   family: RegisterableSensor;
   definitionId: string;
+  /** The version a run started now would use; one under way keeps the version it started with. */
   version: CalibrationDefinitionVersion;
   /** What the connected sensor reports itself as, which the server holds against the device's serial. */
   reportedSerial: string | undefined;
@@ -106,11 +107,11 @@ async function readPostWriteInfo(
  * server records the run and computes its fit, so nothing here runs without a connection.
  */
 export function useCalibrationRun(target: CalibrationRunTarget) {
-  const { device, executor, identity, sensor, family, definitionId, version, reportedSerial } =
-    target;
+  const { device, executor, identity, sensor, family, definitionId, reportedSerial } = target;
   const queryClient = useQueryClient();
   const session = useCalibrationSessionStore();
   const [sessionId] = useState(() => uuidv4());
+  const version = session.version ?? target.version;
   const holdSensor = useSensorWriteStore((s) => s.hold);
   const releaseSensor = useSensorWriteStore((s) => s.release);
   const capture = useCalibrationCapture(version.captureProcedure, device, executor);
@@ -161,7 +162,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
   }
 
   async function start() {
-    session.open(sessionId);
+    session.started(sessionId, version);
     const preInfo = await readPreRunInfo();
     if (!isOngoing()) return;
 
@@ -391,6 +392,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
 
   return {
     session,
+    version,
     capture,
     start,
     retrySubmit,
