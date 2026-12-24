@@ -14,6 +14,8 @@ import { useIsMobile } from "@repo/ui/hooks/use-mobile";
 interface AssistantComposerProps {
   text: string;
   onTextChange: (text: string) => void;
+  /** What the question is about, shown above it. */
+  page: React.ReactNode;
   /** Whether the question is on its way, or an answer is arriving. */
   state: "idle" | "sending" | "answering";
   /** Whether the server would refuse any question now. */
@@ -27,6 +29,7 @@ interface AssistantComposerProps {
 export function AssistantComposer({
   text,
   onTextChange,
+  page,
   state,
   isBlocked,
   questionsLeft,
@@ -52,6 +55,11 @@ export function AssistantComposer({
   return (
     <div>
       <InputGroup className="bg-background">
+        {page && (
+          <InputGroupAddon align="block-start" className="px-2 pb-0 pt-2">
+            {page}
+          </InputGroupAddon>
+        )}
         <InputGroupTextarea
           ref={input}
           aria-label={t("composer.label")}

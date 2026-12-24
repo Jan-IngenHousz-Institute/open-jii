@@ -10,6 +10,7 @@ export type Refusal =
   | "limit"
   | "running"
   | "tooLong"
+  | "page"
   | "noAccess"
   | "other";
 
@@ -19,6 +20,7 @@ const REFUSALS: Partial<Record<ReasonCode, Refusal>> = {
   ASSISTANT_DAILY_LIMIT: "limit",
   ASSISTANT_ANSWER_RUNNING: "running",
   ASSISTANT_QUESTION_TOO_LONG: "tooLong",
+  ASSISTANT_PAGE_UNAVAILABLE: "page",
 };
 
 /** Why the assistant did not do what was asked, or null when nothing went wrong. */

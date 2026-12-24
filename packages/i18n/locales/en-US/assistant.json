@@ -51,6 +51,55 @@
     "reads": "Ask openJII reads what you can open in openJII, the docs and papers JII approved.",
     "caution": "Answers come from an AI model and can be wrong. Check what matters before you rely on it."
   },
+  "prompts": {
+    "anywhere": {
+      "first": "Which of my experiments changed most recently?",
+      "second": "Which protocols measure Phi2?",
+      "third": "How do I prepare leaves for a light response curve?"
+    },
+    "experiment": {
+      "first": "What does this experiment measure, and what is missing?",
+      "second": "What stands out in the latest measurements?",
+      "third": "How many measurements does each table hold?"
+    },
+    "protocol": {
+      "first": "What does this protocol measure, step by step?",
+      "second": "Which experiments of mine use this protocol?",
+      "third": "What should I prepare before I run it?"
+    },
+    "macro": {
+      "first": "What does this macro calculate?",
+      "second": "Which columns does this macro add to the data?",
+      "third": "Which protocols does this macro fit?"
+    },
+    "workbook": {
+      "first": "What does this workbook do, step by step?",
+      "second": "Which protocols and macros does it use?",
+      "third": "What should I check before I use it in the field?"
+    },
+    "dashboard": {
+      "first": "What does this dashboard show?",
+      "second": "Which data does it draw on?",
+      "third": "What else could I read from this data?"
+    }
+  },
+  "page": {
+    "about": "About this page:",
+    "leaveOut": "Leave this page out"
+  },
+  "kinds": {
+    "experiment": "Experiment",
+    "protocol": "Protocol",
+    "macro": "Macro",
+    "workbook": "Workbook",
+    "calibration_definition": "Calibration definition",
+    "organization": "Organization",
+    "device": "Device",
+    "dashboard": "Dashboard",
+    "visualization": "Visualization",
+    "device_group": "Device group",
+    "flow": "Flow"
+  },
   "composer": {
     "label": "Question",
     "placeholder": "Ask about your work or the docs",
@@ -72,6 +121,138 @@
       "title": "The answer was not stopped",
       "body": "It may still be running. Try again."
     }
+  },
+  "steps": {
+    "title": "Steps for this answer",
+    "search": {
+      "started": "Searching openJII",
+      "finished": "Searched openJII"
+    },
+    "experiments": {
+      "started": "Looking through your experiments",
+      "finished": "Looked through your experiments"
+    },
+    "experiment": {
+      "started": "Reading the experiment",
+      "finished": "Read the experiment"
+    },
+    "protocol": {
+      "started": "Reading the protocol",
+      "finished": "Read the protocol"
+    },
+    "macro": {
+      "started": "Reading the macro",
+      "finished": "Read the macro"
+    },
+    "workbook": {
+      "started": "Reading the workbook",
+      "finished": "Read the workbook"
+    },
+    "item": {
+      "started": "Reading an item",
+      "finished": "Read an item"
+    },
+    "tables": {
+      "started": "Looking at the tables",
+      "finished": "Looked at the tables"
+    },
+    "measurements": {
+      "started": "Reading the measurements",
+      "finished": "Read the measurements"
+    },
+    "docs": {
+      "started": "Searching the docs",
+      "finished": "Searched the docs"
+    },
+    "papers": {
+      "started": "Searching the papers",
+      "finished": "Searched the papers"
+    },
+    "library": {
+      "started": "Looking in the library",
+      "finished": "Looked in the library"
+    },
+    "operations": {
+      "started": "Finding out what openJII can look up",
+      "finished": "Found out what openJII can look up"
+    },
+    "platform": {
+      "started": "Looking something up in openJII",
+      "finished": "Looked something up in openJII"
+    },
+    "memory": {
+      "started": "Updating the memory",
+      "finished": "Updated the memory"
+    },
+    "guide": {
+      "started": "Reading a method guide",
+      "finished": "Read a method guide"
+    },
+    "chart": {
+      "started": "Drawing a chart",
+      "finished": "Drew a chart"
+    }
+  },
+  "sources": {
+    "title": "Sources",
+    "name": "Source {{number}}, {{title}}",
+    "docs": "openJII docs",
+    "rows_one": "{{count}} matching row",
+    "rows_other": "{{count}} matching rows",
+    "groups_one": "{{count}} group",
+    "groups_other": "{{count}} groups",
+    "values_one": "{{count}} value",
+    "values_other": "{{count}} values",
+    "column": "values of {{column}}",
+    "calculatedBy": "{{calculated}} by {{columns}}",
+    "groupedBy": "grouped by {{columns}}",
+    "countedPer": "{{calculated}} per {{column}}",
+    "orderedBy": "{{calculated}} (ordered by {{column}})",
+    "calculated": {
+      "sum": "sum of {{column}}",
+      "avg": "mean of {{column}}",
+      "count": "number of values of {{column}}",
+      "count_rows": "number of rows",
+      "count_distinct": "number of different values of {{column}}",
+      "min": "minimum of {{column}}",
+      "max": "maximum of {{column}}",
+      "std": "standard deviation of {{column}}",
+      "var": "variance of {{column}}",
+      "cumsum": "running total of {{column}}",
+      "cumsum_rows": "running number of rows",
+      "previous": "previous value of {{column}}",
+      "change_from_previous": "change of {{column}} from the previous row",
+      "row_number": "row number",
+      "latest": "latest value of {{column}}",
+      "earliest": "earliest value of {{column}}",
+      "corr": "correlation of {{column}} with {{second}}"
+    },
+    "per": {
+      "minute": "{{column}} (per minute)",
+      "hour": "{{column}} (per hour)",
+      "day": "{{column}} (per day)",
+      "week": "{{column}} (per week)",
+      "month": "{{column}} (per month)",
+      "quarter": "{{column}} (per quarter)",
+      "year": "{{column}} (per year)",
+      "step": "{{column}} (in equal steps)"
+    },
+    "columns": {
+      "contributor": "contributor",
+      "device": "device",
+      "joined": "{{column}} from {{table}}"
+    },
+    "flagged": {
+      "only": "only flagged rows",
+      "exclude": "without flagged rows"
+    },
+    "join_zero": "Matched with {{table}} by {{column}}, at the same time",
+    "join_one": "Matched with {{table}} by {{column}}, up to {{count}} minute earlier",
+    "join_other": "Matched with {{table}} by {{column}}, up to {{count}} minutes earlier",
+    "evaluatedAt": "Time range counted back from {{time}}",
+    "openDocs": "Open the docs page",
+    "openPaper": "Open the article",
+    "newTab": "(opens in a new tab)"
   },
   "failed": {
     "retry": "Try again",
@@ -123,6 +304,11 @@
     "tooLong": {
       "title": "Your question is too long",
       "body": "Shorten it and send it again."
+    },
+    "page": {
+      "title": "This page is not available to you",
+      "body": "Your question was not sent and does not count.",
+      "askWithout": "Ask without this page"
     },
     "noAccess": {
       "title": "You no longer have access here",

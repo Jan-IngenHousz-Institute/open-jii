@@ -8,6 +8,8 @@ import { Spinner } from "@repo/ui/components/spinner";
 
 import { AssistantNotice } from "./assistant-notice";
 import { AnswerPart } from "./parts/answer-part";
+import { AnswerSources } from "./parts/source-part";
+import { Steps } from "./parts/step-part";
 
 // A tab can be older than the server and get a reason it has no words for.
 const zKnownReason = zAssistantTurn.shape.failureReason.catch(null);
@@ -27,15 +29,20 @@ export function AssistantAnswer({ turn, onRetry }: AssistantAnswerProps) {
   const isRunning = state === "running";
   const last = answer.at(-1);
   const hasText = answer.some(({ type }) => type === "text");
+  // Its own line turns already, and stands at the end as long as there is no text.
+  const isStepAtEnd = !hasText && last?.type === "step" && last.state === "started";
   const reason = failureKey(turn.failureReason);
 
   return (
     <div className="flex flex-col gap-3">
       <h3 className="sr-only">{t("answer.heading")}</h3>
-      {answer.map((part, index) => (
-        <AnswerPart key={index} part={part} isGrowing={isRunning && part === last} />
-      ))}
-      {isRunning && last?.type !== "text" && (
+      <AnswerSources answer={answer} isListed={!isRunning}>
+        <Steps answer={answer} isRunning={isRunning} />
+        {answer.map((part, index) => (
+          <AnswerPart key={index} part={part} isGrowing={isRunning && part === last} />
+        ))}
+      </AnswerSources>
+      {isRunning && last?.type !== "text" && !isStepAtEnd && (
         <p className="text-muted-foreground flex items-center gap-2 text-sm">
           <Spinner className="size-3.5 motion-reduce:animate-none" aria-hidden />
           {t("answer.working")}

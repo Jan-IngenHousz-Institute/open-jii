@@ -80,7 +80,7 @@ function RelativeChipValue({
   return <RollingRangeLabel window={value} evaluation={evaluation} compact />;
 }
 
-function formatFilterDisplay(
+export function formatFilterDisplay(
   filter: ExperimentDataFilter,
   summarizeCount: (count: number) => string,
 ): string {
