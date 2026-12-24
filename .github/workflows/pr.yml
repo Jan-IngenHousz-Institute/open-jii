@@ -77,6 +77,17 @@ jobs:
             TEST_APPS=$(echo "$TEST_APPS" | jq -c '. + ["@repo/auth"] | unique')
             echo "Auth contract inputs changed, so @repo/auth is tested"
           fi
+          if git diff --name-only "$BASE_SHA" HEAD -- \
+              packages/database/scripts/seed/multispeq_spad_calibration.py | grep -q .; then
+            TEST_APPS=$(echo "$TEST_APPS" | jq -c '. + ["calibration-sandbox"] | unique')
+            echo "The seeded MultispeQ SPAD script changed, so the calibration sandbox tests it"
+          fi
+          if git diff --name-only "$BASE_SHA" HEAD -- \
+              packages/database/scripts/seed/ambit_factory_calibration.py \
+              packages/database/scripts/seed/ambit_factory_calibration_output_schema.json | grep -q .; then
+            TEST_APPS=$(echo "$TEST_APPS" | jq -c '. + ["calibration-sandbox"] | unique')
+            echo "The seeded Ambit calibration changed, so the calibration sandbox tests it"
+          fi
           echo "test_apps=$TEST_APPS" >> $GITHUB_OUTPUT
           if [ "$(echo "$TEST_APPS" | jq 'length')" -gt 0 ]; then
             echo "has_test_apps=true" >> $GITHUB_OUTPUT

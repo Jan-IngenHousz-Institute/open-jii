@@ -214,9 +214,13 @@ def _check_number(label, value, spec):
         return [f"Coefficient '{label}' must be a finite number"]
     reasons = []
     if "min" in spec and value < spec["min"]:
-        reasons.append(f"Coefficient '{label}' is below the allowed minimum {spec['min']}")
+        reasons.append(
+            f"Coefficient '{label}' is {value}, below the allowed minimum {spec['min']}"
+        )
     if "max" in spec and value > spec["max"]:
-        reasons.append(f"Coefficient '{label}' is above the allowed maximum {spec['max']}")
+        reasons.append(
+            f"Coefficient '{label}' is {value}, above the allowed maximum {spec['max']}"
+        )
     return reasons
 
 
@@ -225,17 +229,27 @@ def _check_array(label, value, spec, integers):
     if values is None:
         return [f"Coefficient '{label}' must be {'an integer' if integers else 'a number'} array"]
     if len(values) != spec["length"]:
-        return [f"Coefficient '{label}' must have exactly {spec['length']} entries"]
+        return [
+            f"Coefficient '{label}' has {len(values)} entries, not exactly {spec['length']}"
+        ]
     reasons = []
     for index, entry in enumerate(values):
-        if integers and (isinstance(entry, bool) or not isinstance(entry, int)):
-            reasons.append(f"Coefficient '{label}[{index}]' must be an integer")
+        entry_label = f"{label}[{index}]"
+        is_integer = not isinstance(entry, bool) and isinstance(entry, int)
+        if integers and not is_integer and _is_finite_number(entry):
+            reasons.append(f"Coefficient '{entry_label}' is {entry}, not an integer")
+        elif integers and not is_integer:
+            reasons.append(f"Coefficient '{entry_label}' must be an integer")
         elif not _is_finite_number(entry):
-            reasons.append(f"Coefficient '{label}[{index}]' must be a finite number")
+            reasons.append(f"Coefficient '{entry_label}' must be a finite number")
         elif "min" in spec and entry < spec["min"]:
-            reasons.append(f"Coefficient '{label}[{index}]' is below the allowed minimum")
+            reasons.append(
+                f"Coefficient '{entry_label}' is {entry}, below the allowed minimum {spec['min']}"
+            )
         elif "max" in spec and entry > spec["max"]:
-            reasons.append(f"Coefficient '{label}[{index}]' is above the allowed maximum")
+            reasons.append(
+                f"Coefficient '{entry_label}' is {entry}, above the allowed maximum {spec['max']}"
+            )
     return reasons
 
 
