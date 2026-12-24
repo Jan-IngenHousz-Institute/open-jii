@@ -16,12 +16,13 @@ import { CALIBRATION_WRITERS } from "./write-back.ts";
 /**
  * The console surface each family's driver knows. A read step names one of these, and a
  * misremembered one only fails at the bench, where it reads as a device that will not
- * answer. Ambyte is absent: it is a gateway, and its measurements arrive through ingest.
+ * answer. Ambyte offers none: its driver knows no command that reads a measurement.
  */
 const FAMILY_COMMANDS: Record<SensorFamily, Record<string, string>> = {
   minipar: MINIPAR_COMMANDS,
   ambit: AMBIT_COMMANDS,
   multispeq: MULTISPEQ_COMMANDS,
+  ambyte: {},
   generic: GENERIC_COMMANDS,
 };
 

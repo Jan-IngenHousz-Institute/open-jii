@@ -45,6 +45,12 @@ export const MULTISPEQ_FRAMING = {
    */
   IDENTITY_TIMEOUT: 5_000,
 
+  /**
+   * What a reply that ends on its closing brace may take when the caller sets no deadline.
+   * It completes as soon as its JSON does, so this only bounds a reply that never finishes.
+   */
+  BRACE_ENDED_TIMEOUT: 5_000,
+
   /** Settle after a write the firmware does not answer, so the next one is not sent on top of it. */
   SILENT_WRITE_SETTLE_MS: 50,
 } as const;

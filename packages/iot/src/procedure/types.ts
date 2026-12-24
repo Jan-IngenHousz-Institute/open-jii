@@ -8,12 +8,17 @@ export const DUT_ROLE = "dut";
 /** Reserved column carrying the setpoint on every sweep row. */
 export const SWEEP_STIMULUS_COLUMN = "stimulus";
 
+/** Filled from the device's record, in a command sent to the device under test. */
+export const DEVICE_NAME_PLACEHOLDER = "{device.name}";
+
 export interface RigInstrument {
   role: string;
   /** Substring the instrument's identity reply must contain. Absent for the dut. */
   handshake?: string;
   /** The bench instrument expected here; absent means any that answers the handshake. */
   model?: string;
+  /** A lab's declared instrument in place of a model, at the revision whose commands a run sends. */
+  declaration?: { id: string; revision: number };
 }
 
 /** A sweep setpoint: a scalar, a label, or a compound of several axes. */
@@ -92,7 +97,8 @@ export interface SweepStep {
 
 export type ProcedureStep = OperatorStep | SettleStep | SetStep | ReadStep | SweepStep;
 
-export type MeasurementProtocol = Record<string, unknown>;
+/** One protocol object, or the list of them a MultispeQ takes. */
+export type MeasurementProtocol = Record<string, unknown> | Record<string, unknown>[];
 
 export interface CaptureProcedure {
   instruments: RigInstrument[];
@@ -115,10 +121,19 @@ export interface SkippedSeries {
   reason: string;
 }
 
+/** What the unit was called before a name write, and what it read back after it. */
+export interface UnitNameWrite {
+  /** Null when the unit reported no name. */
+  before: string | null;
+  after: string;
+}
+
 export interface CaptureResult {
   payload: CapturePayload;
   /** Optional steps that did not run, and why, for the run record. */
   skipped: SkippedSeries[];
+  /** Present when the run wrote the device's name onto the unit. */
+  unitName?: UnitNameWrite;
 }
 
 export function isInstrumentStimulus(stimulus: Stimulus): stimulus is InstrumentStimulus {
@@ -127,6 +142,25 @@ export function isInstrumentStimulus(stimulus: Stimulus): stimulus is Instrument
 
 export function isInstrumentRead(read: ProcedureRead): read is InstrumentRead {
   return "instrument" in read;
+}
+
+export function commandWritesDeviceName(command: string | undefined): boolean {
+  return command?.includes(DEVICE_NAME_PLACEHOLDER) ?? false;
+}
+
+/** Whether a run of these steps writes the device's name onto the unit. */
+export function stepsWriteDeviceName(steps: ProcedureStep[]): boolean {
+  return steps.some(
+    (step) =>
+      (step.kind === "read" || step.kind === "sweep") &&
+      step.read.some((read) => isInstrumentRead(read) && commandWritesDeviceName(read.command)),
+  );
+}
+
+/** Whether a session sends the name: one that only writes runs the verify phase alone. */
+export function writesDeviceName(procedure: CaptureProcedure, isWriteOnly: boolean): boolean {
+  const verify = procedure.verify ?? [];
+  return stepsWriteDeviceName(isWriteOnly ? verify : [...procedure.steps, ...verify]);
 }
 
 export function requiredSeriesNames(procedure: CaptureProcedure): string[] {

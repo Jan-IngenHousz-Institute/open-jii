@@ -169,7 +169,7 @@ export class GenericDeviceDriver extends DeviceDriver<GenericDeviceEvents> {
     this.ensureInitialized();
 
     // Serialize commands so responses are never mismatched
-    return this.commandQueue.enqueue(async () => {
+    return this.exchangeResult(async () => {
       const cmdObject = typeof command === "string" ? { command } : command;
 
       try {

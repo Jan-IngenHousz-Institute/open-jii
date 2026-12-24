@@ -4,6 +4,8 @@
  * only transport send errors propagate. The transport is never disconnected.
  */
 import { AmbitDriver } from "../driver/ambit/driver.ts";
+import { AMBYTE_ESCAPE_SEQUENCE, AMBYTE_FRAMING } from "../driver/ambyte/config.ts";
+import { AmbyteDriver } from "../driver/ambyte/driver.ts";
 import type { IDeviceDriver } from "../driver/driver-base.ts";
 import { GenericCommandConnector } from "../driver/generic/command-connector.ts";
 import { GenericDeviceDriver } from "../driver/generic/driver.ts";
@@ -18,7 +20,7 @@ import { isSensorFamily, SENSOR_FAMILIES } from "./families.ts";
 export interface IdentifyDeviceOptions {
   /** Per-probe reply timeout in ms (default 2000). */
   probeTimeoutMs?: number;
-  /** Extra hello attempts after silence or an unrecognized reply (default 1). */
+  /** Extra hello attempts after silence, a damaged or an unrecognized reply (default 1). */
   helloRetries?: number;
   /**
    * Quiet gap that ends the pre-probe drain of startup output, in ms (default
@@ -27,6 +29,11 @@ export interface IdentifyDeviceOptions {
   settleMs?: number;
   /** Skip probing entirely and connect as this family. */
   assumeFamily?: SensorFamily;
+  /**
+   * Also recognise an Ambyte gateway by its console prompt. Off by default, so a host with no
+   * Ambyte flow keeps such a unit on the raw fallback it has always had.
+   */
+  recogniseAmbyte?: boolean;
   logger?: Logger;
 }
 
@@ -52,6 +59,8 @@ export function createConnectorForFamily(family: SensorFamily, logger?: Logger):
       return new AmbitDriver(undefined, logger);
     case "minipar":
       return new MiniParDriver(undefined, logger);
+    case "ambyte":
+      return new AmbyteDriver(undefined, logger);
     case "generic":
       return new GenericDeviceDriver(undefined, logger);
   }
@@ -71,10 +80,14 @@ interface ProbeOptions {
  */
 function createProbeSession(transport: ITransportAdapter) {
   let buffer = "";
+  let isDamaged = false;
   let onChunk: (() => void) | undefined;
   transport.onDataReceived((chunk) => {
     buffer += chunk;
     onChunk?.();
+  });
+  transport.onDataLost?.(() => {
+    isDamaged = true;
   });
 
   /** Discard input until the line has been quiet for quietMs (capped); returns the discarded text. */
@@ -98,8 +111,9 @@ function createProbeSession(transport: ITransportAdapter) {
     });
   }
 
-  async function probe(payload: string, options: ProbeOptions): Promise<string> {
+  async function exchange(payload: string, options: ProbeOptions): Promise<string> {
     buffer = "";
+    isDamaged = false;
     await transport.send(payload);
     if (options.isComplete(buffer)) return buffer;
     return new Promise<string>((resolve) => {
@@ -116,8 +130,24 @@ function createProbeSession(transport: ITransportAdapter) {
     });
   }
 
+  /** What is left of a damaged reply can still read as another version, so it counts as silence. */
+  async function probe(payload: string, options: ProbeOptions): Promise<string> {
+    const reply = await exchange(payload, options);
+    return isDamaged ? "" : reply;
+  }
+
   return { settle, probe };
 }
+
+/**
+ * An Ambyte is recognised by its console, never by a JSON line naming it: such a device stays on
+ * the generic path, limited to commands.
+ */
+function isDeclarableFamily(value: unknown): value is SensorFamily {
+  return isSensorFamily(value) && value !== "ambyte";
+}
+
+const DECLARABLE_FAMILIES = SENSOR_FAMILIES.filter(isDeclarableFamily);
 
 interface JsonHello {
   family: SensorFamily | null;
@@ -148,7 +178,7 @@ function parseJsonHello(text: string): JsonHello | null {
     const device = record.device.toLowerCase();
     const hello: JsonHello = {
       device,
-      family: SENSOR_FAMILIES.find((candidate) => device.includes(candidate)) ?? null,
+      family: DECLARABLE_FAMILIES.find((candidate) => device.includes(candidate)) ?? null,
       name:
         typeof record.name === "string" && record.name.trim() !== ""
           ? record.name.trim()
@@ -162,8 +192,16 @@ function parseJsonHello(text: string): JsonHello | null {
 }
 
 /**
+ * An ESP-IDF log line, such as `I (5321) app_main: Persistence layer ready (internal store)`. An
+ * Ambyte prints them on its console while it boots, some saying "ready" or naming a MultispeQ
+ * topic, and none of them is any family's hello.
+ */
+const ESP_IDF_LOG_LINE = /^[EWIDV] \(\d+\) [^:]+: /;
+
+/**
  * Classify a hello reply against the known firmware signatures, weakest
- * signature last. All matching is lowercase-normalized:
+ * signature last, once ESP-IDF log lines are dropped from it. All matching is
+ * lowercase-normalized:
  *  - JSON hello (e.g. `{"device":"MiniPAR","version":"1.1"}`): the `device`
  *    key names the family
  *  - miniPAR line mode: `MiniPAR,1.1,1.04`
@@ -175,7 +213,11 @@ function parseJsonHello(text: string): JsonHello | null {
  *    that must fall through rather than be handed to the AmbitDriver
  */
 function classifyHelloReply(reply: string): DeviceIdentity | null {
-  const text = reply.trim();
+  const text = reply
+    .split("\n")
+    .filter((line) => !ESP_IDF_LOG_LINE.test(line))
+    .join("\n")
+    .trim();
   if (!text) return null;
   const raw = { helloReply: text };
 
@@ -213,16 +255,40 @@ function classifyHelloReply(reply: string): DeviceIdentity | null {
   // anchoring "ready" to end-of-line only ever matched the bare-name form.
   const readyMatch = /^(.*?)\s*\bready\b(?:\s.*)?$/im.exec(text);
   if (readyMatch) {
-    // Ambit firmware currently hardcodes the text before "Ready".  It is a
-    // family signature, not a device name, so do not leak the placeholder into
-    // $device.name.
+    // The text before "Ready" is the name the unit holds as of its last boot,
+    // which says nothing about the device it is registered as, so do not leak it
+    // into $device.name.
     // The build after the sentinel is the only version an Ambit states before a reboot;
-    // its numeric core is what a calibration's firmware floor compares, the rest stays in raw.
-    const firmwareVersion = /\bFW:(\d+(?:\.\d+){1,2})/i.exec(text)?.[1];
-    return { family: "ambit", ...(firmwareVersion ? { firmwareVersion } : {}), raw };
+    // its numeric core is what a calibration's firmware floor compares.
+    const [, firmwareBuild, firmwareVersion] = /\bFW:((\d+(?:\.\d+){1,2})\S*)/i.exec(text) ?? [];
+    return {
+      family: "ambit",
+      ...(firmwareVersion ? { firmwareVersion, firmwareBuild } : {}),
+      raw,
+    };
   }
 
   return null;
+}
+
+/**
+ * Whether a hello has been answered, so its wait can end. Boot output can precede the answer in a
+ * separate USB read, so a line ending alone completes nothing. The answer arrives in several
+ * writes, an Ambit's version last, so a signature counts once its line has ended. A JSON object
+ * ends itself.
+ */
+function isRecognisedHello(buffer: string): boolean {
+  const wholeLines = buffer.slice(0, buffer.lastIndexOf("\n") + 1);
+  return classifyHelloReply(wholeLines) !== null || parseJsonHello(buffer) !== null;
+}
+
+/**
+ * Whatever the Ambyte console prints, its prompt follows, so the prompt names the family. The
+ * driver's `identity` handshake then reports the MAC, firmware and schedule.
+ */
+function classifyAmbyteConsole(reply: string): DeviceIdentity | null {
+  const isAmbytePrompt = reply.replace(AMBYTE_ESCAPE_SEQUENCE, "").includes(AMBYTE_FRAMING.PROMPT);
+  return isAmbytePrompt ? { family: "ambyte", raw: { consoleReply: reply.trim() } } : null;
 }
 
 /** First buffered line that parses to an object with a "status" key, if any. */
@@ -242,6 +308,40 @@ function parseInfoReply(buffer: string): Record<string, unknown> | null {
   return null;
 }
 
+/** Families whose unit names no serial in its hello reply but answers INFO with one as `device_id`. */
+const INFO_SERIAL_FAMILIES: readonly SensorFamily[] = ["ambit"];
+
+export function canReadSerialOverInfo(family: SensorFamily): boolean {
+  return INFO_SERIAL_FAMILIES.includes(family);
+}
+
+/** Families whose driver asks the unit for its serial while identifying it, without restarting it. */
+const IDENTITY_SERIAL_FAMILIES: readonly SensorFamily[] = ["minipar"];
+
+/** A unit of such a family whose identity carries no serial was asked and did not say. */
+export function readsSerialOnIdentify(family: SensorFamily): boolean {
+  return IDENTITY_SERIAL_FAMILIES.includes(family);
+}
+
+/**
+ * Ask the unit on the port for its serial over INFO. Undefined for a family that cannot
+ * answer it, or when the unit does not say.
+ */
+export async function readSerialOverInfo(
+  driver: IDeviceDriver,
+  family: SensorFamily,
+): Promise<string | undefined> {
+  if (!canReadSerialOverInfo(family)) return undefined;
+
+  const result = await driver.execute<unknown>(INFO_PROBE.trim());
+  if (!result.success || typeof result.data !== "string") return undefined;
+
+  const data = parseInfoReply(result.data)?.data;
+  if (data === null || typeof data !== "object" || !("device_id" in data)) return undefined;
+
+  return typeof data.device_id === "string" ? data.device_id : undefined;
+}
+
 /**
  * Best-effort getDeviceIdentity() merged over the probe identity. The probe
  * classification stays the family of record: fallback connectors self-report
@@ -259,6 +359,8 @@ async function enrichIdentity(
       name: enriched.name ?? probeIdentity.name,
       deviceId: enriched.deviceId ?? probeIdentity.deviceId,
       firmwareVersion: enriched.firmwareVersion ?? probeIdentity.firmwareVersion,
+      firmwareBuild: probeIdentity.firmwareBuild,
+      storage: enriched.storage,
       batteryPercent: enriched.batteryPercent ?? probeIdentity.batteryPercent,
       raw: { ...probeIdentity.raw, ...enriched.raw },
     };
@@ -291,6 +393,7 @@ export async function identifyDevice(
   const timeoutMs = options?.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
   const helloRetries = options?.helloRetries ?? DEFAULT_HELLO_RETRIES;
   const settleMs = options?.settleMs ?? DEFAULT_SETTLE_MS;
+  const recogniseAmbyte = options?.recogniseAmbyte ?? false;
   const { settle, probe } = createProbeSession(transport);
 
   let probeIdentity: DeviceIdentity | undefined;
@@ -308,13 +411,13 @@ export async function identifyDevice(
   for (let attempt = 0; attempt <= helloRetries; attempt++) {
     const reply = await probe(HELLO_PROBE, {
       timeoutMs,
-      // Boot output can precede the answer in a separate USB read.
       isComplete: (buffer) =>
-        classifyHelloReply(buffer) !== null || parseJsonHello(buffer) !== null,
+        isRecognisedHello(buffer) || (recogniseAmbyte && classifyAmbyteConsole(buffer) !== null),
     });
     if (reply.trim() === "") continue;
     helloReply = reply.trim();
-    const classified = classifyHelloReply(reply);
+    const classified =
+      (recogniseAmbyte ? classifyAmbyteConsole(reply) : null) ?? classifyHelloReply(reply);
     if (classified) {
       log.debug("identify: hello probe matched", { family: classified.family });
       probeIdentity = classified;
@@ -339,7 +442,7 @@ export async function identifyDevice(
           : {};
       const deviceType =
         typeof data.device_type === "string" ? data.device_type.toLowerCase() : data.device_type;
-      const family: SensorFamily = isSensorFamily(deviceType) ? deviceType : "generic";
+      const family: SensorFamily = isDeclarableFamily(deviceType) ? deviceType : "generic";
       log.debug("identify: INFO probe matched", { family });
       probeIdentity = {
         family,
@@ -350,6 +453,14 @@ export async function identifyDevice(
         raw: data,
       };
       connector = createConnectorForFamily(family, options?.logger);
+    }
+
+    // A console that only echoed the hellos shows its prompt after this one.
+    const ambyte = !parsed && recogniseAmbyte ? classifyAmbyteConsole(reply) : null;
+    if (ambyte) {
+      log.debug("identify: Ambyte console prompt matched");
+      probeIdentity = ambyte;
+      connector = createConnectorForFamily(ambyte.family, options?.logger);
     }
   }
 
@@ -378,12 +489,11 @@ export async function identifyDevice(
 
   const info = await enrichIdentity(connector, probeIdentity);
   // Only use the declared type. Device names are editable, including on generic devices.
-  if (
+  const isDeclaredAmbyte =
     info.family === "generic" &&
     [probeIdentity.raw.device_type, info.raw.device_type, parseJsonHello(helloReply)?.device].some(
       (type) => typeof type === "string" && type.trim().toLowerCase() === "ambyte",
-    )
-  )
-    info.commandsOnly = true;
+    );
+  if (info.family === "ambyte" || isDeclaredAmbyte) info.commandsOnly = true;
   return { family: info.family, info, connector };
 }

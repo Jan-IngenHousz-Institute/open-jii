@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 import { WebBluetoothAdapter } from "./bluetooth.ts";
 import type { WebBluetoothConfig } from "./bluetooth.ts";
+import { ChooserClosedError } from "./chooser-closed-error.ts";
 
 // --- Mock helpers ---
 
@@ -97,8 +98,13 @@ function createMockGATT(
 
 type BluetoothDevice = Parameters<typeof WebBluetoothAdapter.connect>[0];
 
-function asMockBluetooth(): { requestDevice: ReturnType<typeof vi.fn> } {
-  return navigator.bluetooth as unknown as { requestDevice: ReturnType<typeof vi.fn> };
+interface MockBluetooth {
+  requestDevice: ReturnType<typeof vi.fn>;
+  getAvailability: ReturnType<typeof vi.fn>;
+}
+
+function asMockBluetooth(): MockBluetooth {
+  return navigator.bluetooth as unknown as MockBluetooth;
 }
 
 // --- Tests ---
@@ -112,6 +118,7 @@ describe("WebBluetoothAdapter", () => {
       value: {
         bluetooth: {
           requestDevice: vi.fn(),
+          getAvailability: vi.fn().mockResolvedValue(true),
         },
       },
       writable: true,
@@ -386,6 +393,47 @@ describe("WebBluetoothAdapter", () => {
     });
   });
 
+  describe("a device that went out of reach", () => {
+    async function connected() {
+      const writeChar = createMockCharacteristic();
+      const notifyChar = createMockCharacteristic();
+      const gatt = createMockGATT(writeChar, notifyChar);
+      const device = createMockDevice(gatt);
+      const adapter = await WebBluetoothAdapter.connect(
+        device as unknown as BluetoothDevice,
+        DEFAULT_CONFIG,
+      );
+      const lost = vi.fn<(reason: Error) => void>();
+      adapter.onLost(lost);
+      return { adapter, device, gatt, lost, notifyChar };
+    }
+
+    it("answers with the loss, and is closed without an error", async () => {
+      const { adapter, device, lost, notifyChar } = await connected();
+      const failure = new Error("GATT Server is disconnected.");
+      notifyChar.stopNotifications.mockRejectedValue(failure);
+      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      device.simulateDisconnect();
+      await adapter.disconnect();
+
+      expect(lost).toHaveBeenCalledExactlyOnceWith(new Error("The device has been lost."));
+      await expect(adapter.send("test")).rejects.toThrow("The device has been lost.");
+      expect(consoleSpy).not.toHaveBeenCalled();
+      consoleSpy.mockRestore();
+    });
+
+    // The browser fires the same event for a disconnect the page asked for.
+    it("is not what a device this side closed is taken for", async () => {
+      const { adapter, device, gatt, lost } = await connected();
+      gatt.disconnect.mockImplementation(() => device.simulateDisconnect());
+
+      await adapter.disconnect();
+
+      expect(lost).not.toHaveBeenCalled();
+    });
+  });
+
   describe("requestAndConnect", () => {
     it("should throw when Web Bluetooth is not supported", async () => {
       Object.defineProperty(globalThis, "navigator", {
@@ -404,6 +452,45 @@ describe("WebBluetoothAdapter", () => {
 
       await expect(WebBluetoothAdapter.requestAndConnect(DEFAULT_CONFIG)).rejects.toThrow(
         "No Bluetooth device selected",
+      );
+    });
+
+    it("tells a list closed without a choice from a device without the service", async () => {
+      const gatt = createMockGATT(createMockCharacteristic(), createMockCharacteristic());
+      const noService = new DOMException("No Services matching UUID", "NotFoundError");
+      gatt.getPrimaryService.mockRejectedValue(noService);
+      asMockBluetooth()
+        .requestDevice.mockRejectedValueOnce(
+          new DOMException("User cancelled the requestDevice() chooser.", "NotFoundError"),
+        )
+        .mockResolvedValueOnce(createMockDevice(gatt));
+
+      await expect(WebBluetoothAdapter.requestAndConnect(DEFAULT_CONFIG)).rejects.toBeInstanceOf(
+        ChooserClosedError,
+      );
+      await expect(WebBluetoothAdapter.requestAndConnect(DEFAULT_CONFIG)).rejects.toBe(noService);
+    });
+
+    it("gives the browser's reason when there was no adapter to list devices with", async () => {
+      const noAdapter = new DOMException("Bluetooth adapter not available.", "NotFoundError");
+      asMockBluetooth().requestDevice.mockRejectedValue(noAdapter);
+      asMockBluetooth().getAvailability.mockResolvedValue(false);
+
+      await expect(WebBluetoothAdapter.requestDevice(DEFAULT_CONFIG)).rejects.toBe(noAdapter);
+    });
+
+    it("takes the list as closed in a browser that cannot say whether it has Bluetooth", async () => {
+      const requestDevice = vi
+        .fn()
+        .mockRejectedValue(new DOMException("User cancelled the chooser.", "NotFoundError"));
+      Object.defineProperty(globalThis, "navigator", {
+        value: { bluetooth: { requestDevice } },
+        writable: true,
+        configurable: true,
+      });
+
+      await expect(WebBluetoothAdapter.requestDevice(DEFAULT_CONFIG)).rejects.toBeInstanceOf(
+        ChooserClosedError,
       );
     });
 

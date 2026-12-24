@@ -16,7 +16,6 @@ import {
   handshakeMatches,
   identifyBenchInstrument,
   requiredRoles,
-  shutdownRig,
 } from "@repo/iot";
 
 import { openSerialPort } from "../useIotCommunication/useIotCommunication";
@@ -269,9 +268,11 @@ export function useCalibrationRig(
     await dutSetpointRef.current?.rest().catch((error: unknown) => {
       failures.push(`device: ${messageOf(error)}`);
     });
-    await shutdownRig(instruments).catch((error: unknown) => {
-      failures.push(messageOf(error));
-    });
+    for (const instrument of instruments) {
+      await instrument.shutdown().catch((error: unknown) => {
+        failures.push(`${instrument.model}: ${messageOf(error)}`);
+      });
+    }
 
     if (failures.length > 0) {
       throw new Error(failures.join("; "));

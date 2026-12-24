@@ -13,6 +13,14 @@
       "types": "./dist/transport/web/index.d.ts",
       "default": "./dist/transport/web/index.js"
     },
+    "./flash/web/esptool-bootloader": {
+      "types": "./dist/flash/web/esptool-bootloader.d.ts",
+      "default": "./dist/flash/web/esptool-bootloader.js"
+    },
+    "./flash/testing/signed-app-image": {
+      "types": "./dist/flash/testing/signed-app-image.d.ts",
+      "default": "./dist/flash/testing/signed-app-image.js"
+    },
     "./transport/react-native": {
       "types": "./dist/transport/react-native/index.d.ts",
       "default": "./dist/transport/react-native/index.js"
@@ -59,6 +67,7 @@
     "vitest": "catalog:testing"
   },
   "dependencies": {
-    "@repo/multispeq-protocol": "workspace:*"
+    "@repo/multispeq-protocol": "workspace:*",
+    "esptool-js": "0.7.1"
   }
 }

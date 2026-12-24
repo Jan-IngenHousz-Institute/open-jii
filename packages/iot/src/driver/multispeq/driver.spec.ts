@@ -113,6 +113,117 @@ describe("MultispeqDriver", () => {
       });
     },
   );
+  // The firmware ends the memory print on its brace, as it does device_info; a unit that adds
+  // a line ending must read the same.
+  it.each(["bare", "lf"])(
+    "completes a memory print that ends %s by its JSON, without waiting out a deadline",
+    async (variant) => {
+      driver.initialize(transport);
+      const memory =
+        '{"device_name":"MultispeQ","spad_scale":85.124,"spad_yint":-1.5,"par_tweak":1.000}';
+      vi.mocked(transport.send).mockImplementation((data) => {
+        if (data.startsWith("print_memory")) {
+          transport.simulateData(memory.slice(0, 40));
+          transport.simulateData(memory.slice(40) + (variant === "lf" ? "\r\n" : ""));
+        } else transport.simulateData('{"ok":1}ABCDEF01\n');
+        return Promise.resolve();
+      });
+
+      const startedAt = Date.now();
+      const result = await driver.execute("print_memory");
+
+      expect(result).toMatchObject({
+        success: true,
+        data: { spad_scale: 85.124, spad_yint: -1.5 },
+      });
+      expect(Date.now() - startedAt).toBeLessThan(1_000);
+      expect(await driver.execute([{ label: "next" }])).toMatchObject({ data: { ok: 1 } });
+    },
+  );
+
+  it("bounds a memory print that never finishes its JSON to the brace-ended deadline", async () => {
+    vi.useFakeTimers();
+    driver.initialize(transport);
+    vi.mocked(transport.send).mockImplementation((data) => {
+      if (data.startsWith("print_memory")) transport.simulateData('{"spad_scale":85.124,');
+      return Promise.resolve();
+    });
+
+    const pending = driver.execute("print_memory");
+    await vi.advanceTimersByTimeAsync(MULTISPEQ_FRAMING.BRACE_ENDED_TIMEOUT);
+
+    expect(await pending).toMatchObject({ success: false, error: new Error("Command timeout") });
+    vi.useRealTimers();
+  });
+
+  // dtostrf() prints an erased float as -nan, and print_memory guards only some of its values.
+  it.each(["whole", "split"])(
+    "reads a memory print with values nobody wrote as null, %s, and leaves strings alone",
+    async (variant) => {
+      const memory =
+        '{"device_name":"nan inf \\" -nan","spad_scale":-1.000,"detector_offsets":[-nan, inf,-inf,0.0000],"par_tweak":nan}';
+      const pieces =
+        variant === "whole"
+          ? [memory]
+          : [memory.slice(0, 80), memory.slice(80, 90), memory.slice(90)];
+      driver.initialize(transport);
+      vi.mocked(transport.send).mockImplementation(() => {
+        pieces.forEach((piece) => transport.simulateData(piece));
+        return Promise.resolve();
+      });
+
+      const result = await driver.execute("print_memory", { timeoutMs: 100 });
+
+      expect(result.data).toEqual({
+        device_name: 'nan inf " -nan',
+        spad_scale: -1,
+        detector_offsets: [null, null, null, 0],
+        par_tweak: null,
+      });
+    },
+  );
+
+  it("keeps the checksum of a measurement that printed no number for a value", async () => {
+    driver.initialize(transport);
+    vi.mocked(transport.send).mockImplementation(() => {
+      transport.simulateData('{"sample":[{"spad":[nan],"absorbance":0.41}]}ABCDEF01\n');
+      return Promise.resolve();
+    });
+
+    const result = await driver.execute([{ spad: [1] }]);
+
+    expect(result).toMatchObject({
+      data: { sample: [{ spad: [null], absorbance: 0.41 }] },
+      checksum: "ABCDEF01",
+    });
+  });
+
+  it("hands back a text reply as the board printed it, nan and all", async () => {
+    driver.initialize(transport);
+    vi.mocked(transport.send).mockImplementation(() => {
+      transport.simulateData("offset nan of 2\n");
+      return Promise.resolve();
+    });
+
+    expect((await driver.execute("frobnicate")).data).toBe("offset nan of 2");
+  });
+
+  it.each([undefined, { expectReply: false }])(
+    "fails a command the board does not know, with options %o",
+    async (options) => {
+      driver.initialize(transport);
+      vi.mocked(transport.send).mockImplementation(() => {
+        setTimeout(() => transport.simulateData("bad command:set_spad_scale\n"), 0);
+        return Promise.resolve();
+      });
+
+      const result = await driver.execute("set_spad_scale+85.1+", options);
+
+      expect(result.success).toBe(false);
+      expect(result.error?.message).toBe("MultispeQ rejected the command: set_spad_scale");
+    },
+  );
+
   describe("initialize", () => {
     it("should set up data handler on transport", () => {
       driver.initialize(transport);

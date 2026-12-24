@@ -19,6 +19,9 @@ export interface InstrumentSetpoint {
 export interface BenchInstrument {
   readonly model: string;
 
+  /** What the operator calls the instrument, where its model is only an id. */
+  readonly label?: string;
+
   /** Substring the procedure's handshake must match in the identity reply, compared case-insensitively. */
   readonly identityToken: string;
 
@@ -41,6 +44,12 @@ export interface BenchInstrument {
    * a longer wait than the instrument's own default for a reading that takes its time.
    */
   read?(name: string, timeoutMs?: number): Promise<number | string>;
+
+  /**
+   * The unit's own serial, for a run to record beside its identity line. Absent on instruments
+   * that report none; undefined from a unit that did not say.
+   */
+  readSerial?(): Promise<string | undefined>;
 
   /** Return to a state safe to walk away from: a lamp left at 6.6 A after an aborted sweep is a hazard. */
   shutdown(): Promise<void>;

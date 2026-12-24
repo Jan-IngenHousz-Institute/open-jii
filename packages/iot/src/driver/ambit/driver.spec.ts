@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { DEFAULT_MAX_BUFFER_SIZE } from "../driver-base.ts";
+import {
+  LIT_POINT,
+  SATURATED_POINT,
+  specRawPayload,
+  specRawReplyFrame,
+} from "../testing/ambit-spec-raw-frame.ts";
 import type { MockTransport } from "../testing/mock-transport.ts";
 import { createMockTransport } from "../testing/mock-transport.ts";
 import { AMBIT_BASELINE_SAVED } from "./commands.ts";
@@ -91,6 +97,23 @@ describe("AmbitDriver", () => {
     transport.simulateData("x".repeat(DEFAULT_MAX_BUFFER_SIZE + 1));
 
     expect(overflow).toHaveBeenCalledWith({ discardedBytes: DEFAULT_MAX_BUFFER_SIZE + 1 });
+  });
+
+  it("keeps a reply whose line broke only while the unit was woken for it", async () => {
+    const transport = tableTransport({ "hello\n": HELLO_REPLY, "get_par\n": "402.12\n" });
+    const driver = fastDriver();
+    await driver.initialize(transport);
+    const answer = vi.mocked(transport.send).getMockImplementation();
+    vi.mocked(transport.send).mockImplementation((payload: string) => {
+      if (payload === "hello\n") transport.simulateDataLoss();
+      return answer?.(payload) ?? Promise.resolve();
+    });
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 30_000);
+
+    const result = await driver.execute("get_par");
+
+    expect(transport.send).toHaveBeenCalledTimes(3);
+    expect(result).toMatchObject({ success: true, data: { par: 402.12 } });
   });
 
   it("runs protocol JSON as one write and parses the footer-framed envelope", async () => {
@@ -378,6 +401,56 @@ describe("AmbitDriver", () => {
     expect(transport.send).toHaveBeenCalledWith(wire);
   });
 
+  // console_arrunt() prints the error and returns, and the command prints "Done" either way.
+  it("fails an actinic run with the line the firmware printed for it, once it has said Done", async () => {
+    const wire = "arrun1,1,1,2,0,0,1,0,1,150,1,\n,\n";
+    const transport = pacedTransport({
+      "hello\n": [HELLO_REPLY],
+      [wire]: ["4605,4604\n", "ERROR arrun1 -4\r\n", "Done\r\n"],
+      "temp\n": ["24.1000\t23.9000\t24.0000\r\n"],
+    });
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    const run = await driver.execute("arrun1,1,1,2,0,0,1,0,1,150,1,\n,");
+    const next = await driver.execute("temp");
+
+    expect(run.success).toBe(false);
+    expect(run.error?.message).toBe("Ambit could not run arrun1: ERROR arrun1 -4");
+    expect(next.data).toEqual({ objectC: 24.1, ambientC: 23.9, objectRawC: 24 });
+  });
+
+  it("ends a trace at the firmware's error line, which no Data sent follows", async () => {
+    const wire = "arrun2,1,0,2,0,0,5,0,10,150,1,\n,\n";
+    const transport = pacedTransport({
+      "hello\n": [HELLO_REPLY],
+      [wire]: ["ERROR arrun2", " -6\r\n"],
+    });
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    const result = await driver.execute("arrun2,1,0,2,0,0,5,0,10,150,1,\n,", { timeoutMs: 400 });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe("Ambit could not run arrun2: ERROR arrun2 -6");
+  });
+
+  it("ends a baseline at the firmware's failure line, in place of the vector", async () => {
+    const transport = pacedTransport({
+      "hello\n": [HELLO_REPLY],
+      "baseline,0\n": ["Baseline acquisition failed: ", "-3\r\n"],
+    });
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    const result = await driver.execute("baseline,0", { timeoutMs: 400 });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe(
+      "Ambit could not run baseline: Baseline acquisition failed: -3",
+    );
+  });
+
   it("fails a silent writer when the hello re-verify stays silent", async () => {
     const transport = tableTransport({ "hello\n": HELLO_REPLY });
     const driver = fastDriver();
@@ -545,39 +618,41 @@ describe("AmbitDriver sensor_id", () => {
       expect(info?.adpdCalibration).toEqual([1021, 987, 1103, 954, 1200, 1015]);
     });
 
-    // getDeviceIdentity() can only report a MAC once a measurement has carried
-    // the trace's sensor_id; the dump is how a bench session gets it up front.
-    it("resolves a hardware identity the hello reply cannot supply", async () => {
-      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": BOOT_DUMP });
-      const driver = fastDriver();
-      await driver.initialize(transport);
-
-      const beforeDump = await driver.getDeviceIdentity();
-      expect(beforeDump.deviceId).toBeUndefined();
-
-      const identity = await driver.getDeviceIdentityFromBootDump();
-
-      expect(identity.family).toBe("ambit");
-      expect(identity.deviceId).toBe("A0:B1:C2:D3:E4:F5");
-      expect((await driver.getDeviceIdentity()).deviceId).toBe("A0:B1:C2:D3:E4:F5");
-    });
-
-    it("leaves the device id unset when the dump carries no MAC line", async () => {
-      const transport = tableTransport({
-        "hello\n": HELLO_REPLY,
-        "reboot\n": "Calibration: Name:AmbitV004 Spec:1.1893\nFW: 1.1.3\n",
-      });
-      const driver = fastDriver();
-      await driver.initialize(transport);
-
-      const identity = await driver.getDeviceIdentityFromBootDump();
-
-      expect(identity.deviceId).toBeUndefined();
-      expect(identity.raw.firmwareVersion).toBe("1.1.3");
-    });
-
     // "The port died" and "the dump was truncated" need different handling at
     // the bench, so a failed command must not read as an empty device.
+    // A break can come with a zero byte of its own ahead of the unit's text.
+    it("reads the dump of a restart that broke the line before the unit printed", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      vi.mocked(transport.send).mockImplementation(() => {
+        setTimeout(() => {
+          transport.simulateData("\0");
+          transport.simulateDataLoss();
+          transport.simulateData(BOOT_DUMP);
+        }, 0);
+        return Promise.resolve();
+      });
+
+      await expect(driver.readDeviceInfo()).resolves.toMatchObject({ mac: "A0:B1:C2:D3:E4:F5" });
+    });
+
+    it("refuses a dump the line lost part of", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      vi.mocked(transport.send).mockImplementation(() => {
+        setTimeout(() => {
+          transport.simulateData(BOOT_DUMP.slice(0, 40));
+          transport.simulateDataLoss();
+          transport.simulateData(BOOT_DUMP.slice(41));
+        }, 0);
+        return Promise.resolve();
+      });
+
+      await expect(driver.readDeviceInfo()).rejects.toThrow("The serial line lost data");
+    });
+
     it("throws when the reboot command itself fails", async () => {
       const transport = tableTransport({ "hello\n": HELLO_REPLY });
       const driver = fastDriver();
@@ -601,6 +676,218 @@ describe("AmbitDriver sensor_id", () => {
     });
   });
 
+  describe("stored configuration", () => {
+    const BOOT_DUMP = [
+      "rst:0x1 boot:0x13",
+      "Calibration: ADPD: 1021\t987\t1103\t954\t1200\t1015",
+      "Calibration: Name:Ambit 01\tActinic:0.2412\tSpec:1.1893\tEmit:0.9910",
+      "FW: MAC:f5e4d3c2b1a0\tSize:1245184\tDate:Mar  5 2026",
+      "FW: 1.1.3",
+      "",
+    ].join("\n");
+
+    const SPEC_CAL = [
+      "spec_offset:0,0.5,1",
+      "spec_sens:1,1.25,2",
+      "par_weight:0.1,0.2,0.3",
+      "par_slope:1.05",
+      "par_intercept:-0.25",
+      "",
+    ].join("\n");
+
+    it("reads the spectral calibration as printed", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "get_spec_cal\n": SPEC_CAL });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      expect(await driver.readSpectralCalibration()).toEqual({
+        reported: true,
+        values: {
+          spec_offset: [0, 0.5, 1],
+          spec_sens: [1, 1.25, 2],
+          par_weight: [0.1, 0.2, 0.3],
+          par_slope: 1.05,
+          par_intercept: -0.25,
+        },
+      });
+    });
+
+    // v1.1.4 predates the command; its units stay usable and say nothing about it.
+    it("reports no spectral calibration where the firmware does not know the command", async () => {
+      const transport = tableTransport({
+        "hello\n": HELLO_REPLY,
+        "get_spec_cal\n": "BAD COMMAND\n",
+      });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      expect(await driver.readSpectralCalibration()).toEqual({ reported: false });
+    });
+
+    it("refuses a spectral calibration that arrived cut short", async () => {
+      const transport = tableTransport({
+        "hello\n": HELLO_REPLY,
+        "get_spec_cal\n": "spec_offset:0,0.5,1\nspec_sens:1,\n",
+      });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      await expect(driver.readSpectralCalibration()).rejects.toThrow(/could not be read/);
+    });
+
+    it("restarts the unit for its dump, then reads the spectral calibration", async () => {
+      const transport = tableTransport({
+        "hello\n": HELLO_REPLY,
+        "reboot\n": BOOT_DUMP,
+        "get_spec_cal\n": "BAD COMMAND\n",
+      });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      const state = await driver.readDeviceState();
+
+      expect(state).toMatchObject({
+        family: "ambit",
+        mac: "f5e4d3c2b1a0",
+        name: "Ambit 01",
+        firmwareVersion: "1.1.3",
+        spectralCalibration: { reported: false },
+      });
+      expect(vi.mocked(transport.send).mock.calls.map(([payload]) => payload)).toEqual([
+        "hello\n",
+        "reboot\n",
+        "get_spec_cal\n",
+      ]);
+    });
+
+    // The dump's MAC is byte-reversed against INFO's, so it never names the unit.
+    it("leaves the unit's identity alone", async () => {
+      const transport = tableTransport({
+        "hello\n": HELLO_REPLY,
+        "reboot\n": BOOT_DUMP,
+        "get_spec_cal\n": SPEC_CAL,
+      });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      await driver.readDeviceState();
+
+      expect((await driver.getDeviceIdentity()).deviceId).toBeUndefined();
+    });
+
+    it("reads a dump the caller already holds without restarting the unit", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "get_spec_cal\n": SPEC_CAL });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      const state = await driver.readDeviceState(BOOT_DUMP);
+
+      expect(state.name).toBe("Ambit 01");
+      expect(state.spectralCalibration).toMatchObject({ reported: true });
+      expect(vi.mocked(transport.send).mock.calls.map(([payload]) => payload)).not.toContain(
+        "reboot\n",
+      );
+    });
+
+    it("keeps the dump, incomplete, when the spectral read fails", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "get_spec_cal\n": "garbled\n" });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      const state = await driver.readDeviceState(BOOT_DUMP);
+
+      expect(state.name).toBe("Ambit 01");
+      expect(state.isComplete).toBe(false);
+    });
+
+    it("fails with a message when the unit printed nothing after restarting", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": "rst:0x1\n" });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      await expect(driver.readDeviceState()).rejects.toThrow(/no configuration/);
+    });
+  });
+
+  describe("name", () => {
+    const named = (name: string) =>
+      `Calibration: Name:${name}\tActinic:0.2412\tSpec:1.1893\tEmit:0.9910\nFW: 1.1.3\n`;
+
+    function sentCommands(transport: MockTransport): string[] {
+      return vi.mocked(transport.send).mock.calls.map(([payload]) => payload);
+    }
+
+    // The Connect step already restarted the unit for its configuration.
+    it("takes the current name from the boot dump already read", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": named("Ambit 01") });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      await driver.readDeviceInfo();
+
+      expect(await driver.currentName()).toBe("Ambit 01");
+      expect(sentCommands(transport).filter((payload) => payload === "reboot\n")).toHaveLength(1);
+    });
+
+    it("restarts the unit for its current name when no dump was read", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": named("Ambit 01") });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      expect(await driver.currentName()).toBe("Ambit 01");
+      expect(sentCommands(transport)).toContain("reboot\n");
+    });
+
+    // A written name only reaches the dump after a restart, so the readback never reuses one.
+    it("restarts the unit to read the name back", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": named("Ambit 07") });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      await driver.readDeviceInfo();
+
+      expect(await driver.readName()).toBe("Ambit 07");
+      expect(sentCommands(transport).filter((payload) => payload === "reboot\n")).toHaveLength(2);
+    });
+
+    it("wakes and reads back the seeded Ambit's name whole, brackets and all", async () => {
+      const transport = tableTransport({
+        "hello\n": "NEW [Seed] Ambit 1 Ready FW:1.1.4\n",
+        "reboot\n": `NEW [Seed] Ambit 1 Ready\n${named("[Seed] Ambit 1")}`,
+      });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      expect(await driver.readName()).toBe("[Seed] Ambit 1");
+    });
+
+    // The unit may hold the new name by now, so the old one must not come back as current.
+    it("forgets the name it booted with once a restart yields no usable dump", async () => {
+      const table: Partial<Record<string, string>> = {
+        "hello\n": HELLO_REPLY,
+        "reboot\n": named("Ambit 01"),
+      };
+      const transport = tableTransport(table);
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      await driver.readDeviceInfo();
+      table["reboot\n"] = "rst:0x1 boot:0x13\n";
+
+      expect(await driver.readName()).toBeUndefined();
+      expect(await driver.currentName()).toBeUndefined();
+      expect(sentCommands(transport).filter((payload) => payload === "reboot\n")).toHaveLength(3);
+    });
+
+    it("forgets the name it booted with once a restart fails", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": named("Ambit 01") });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      await driver.readDeviceInfo();
+      vi.mocked(transport.send).mockRejectedValue(new Error("port closed"));
+
+      await expect(driver.readName()).rejects.toThrow(/port closed/);
+      await expect(driver.currentName()).rejects.toThrow(/port closed/);
+    });
+  });
+
   it("leaves a firmware-supplied device_id alone", async () => {
     const protocol = [{ label: "arrun,1,0,2,0,0,9,0,1,0,1" }];
     const withDeviceId = TRACE.replace('"device_name"', '"device_id":"FW-SET","device_name"');
@@ -614,5 +901,121 @@ describe("AmbitDriver sensor_id", () => {
     const result = await driver.execute<{ device_id?: string }>(protocol);
 
     expect(result.data?.device_id).toBe("FW-SET");
+  });
+});
+
+describe("AmbitDriver cmd 35", () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+  });
+
+  const SPEC_RAW_REQUEST = [0xa0, 35, 0, 0, 0, 0, 0, 0, 0];
+
+  /** Text replies from the table; each binary frame sent gets the next chunk list. */
+  function binaryTransport(
+    table: Partial<Record<string, string>>,
+    binaryReplies: Uint8Array[][],
+  ): MockTransport {
+    const transport = tableTransport(table);
+    vi.mocked(transport.sendBytes).mockImplementation(() => {
+      const chunks = binaryReplies.shift() ?? [];
+      chunks.forEach((chunk, index) => {
+        setTimeout(() => transport.simulateBytes(chunk), index * 5);
+      });
+      return Promise.resolve();
+    });
+    return transport;
+  }
+
+  it("sends the binary frame and decodes the reading on the text session", async () => {
+    const frame = specRawReplyFrame(specRawPayload(LIT_POINT));
+    const transport = binaryTransport({ "hello\n": HELLO_REPLY }, [[frame]]);
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    const result = await driver.execute<{ par_tier2: number; raw: number[] }>("get_spec_raw");
+
+    expect(result.success).toBe(true);
+    expect(result.data?.par_tier2).toBe(398.25);
+    expect(result.data?.raw).toEqual(LIT_POINT.raw);
+    expect([...vi.mocked(transport.sendBytes).mock.calls[0][0]]).toEqual(SPEC_RAW_REQUEST);
+  });
+
+  it("joins a reading split across chunks and skips the text printed ahead of it", async () => {
+    const frame = specRawReplyFrame(specRawPayload(SATURATED_POINT));
+    const log = new TextEncoder().encode("I (412) as7341: measured\n");
+    const transport = binaryTransport({ "hello\n": HELLO_REPLY }, [
+      [log, frame.subarray(0, 7), frame.subarray(7, 50), frame.subarray(50)],
+    ]);
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    const result = await driver.execute<{ sat_mask: number; flags: number }>("get_spec_raw");
+
+    expect(result.data).toMatchObject({ sat_mask: 1 << 9, flags: 1 });
+  });
+
+  it("leaves no byte of the reading for the next text command to read as its reply", async () => {
+    // Bytes of a float that happen to be printable, the way a payload can decode as text. The
+    // frame's end byte opens a UTF-8 sequence, so the decoder hands it out as U+FFFD at the
+    // head of the next reply.
+    const frame = specRawReplyFrame(
+      specRawPayload({ ...LIT_POINT, par: 1.8371863922478115e25, parTier2: 3.2e-4 }),
+    );
+    const transport = binaryTransport({ "hello\n": HELLO_REPLY }, [[frame]]);
+    vi.mocked(transport.send).mockImplementation((payload: string) => {
+      const reply = payload === "temp\n" ? "23.10\t22.80\t23.05\n" : HELLO_REPLY;
+      setTimeout(() => transport.simulateBytes(new TextEncoder().encode(reply)), 0);
+      return Promise.resolve();
+    });
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    await driver.execute("get_spec_raw");
+    const result = await driver.execute("temp");
+
+    expect(result.data).toEqual({ objectC: 23.1, ambientC: 22.8, objectRawC: 23.05 });
+  });
+
+  it("refuses the 32-byte answer of firmware from before the three-tier rewrite", async () => {
+    const legacy = new Uint8Array(32);
+    legacy[0] = 1;
+    const transport = binaryTransport({ "hello\n": HELLO_REPLY }, [[specRawReplyFrame(legacy)]]);
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    const result = await driver.execute("get_spec_raw");
+
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toContain("predates the three-tier rewrite");
+  });
+
+  it("fails when the unit answers nothing, as firmware without cmd 35 does", async () => {
+    const transport = binaryTransport({ "hello\n": HELLO_REPLY }, [[]]);
+    const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 80 });
+    await driver.initialize(transport);
+
+    const result = await driver.execute("get_spec_raw");
+
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe("The Ambit did not answer cmd 35 in time");
+  });
+
+  it("refuses cmd 35 on a connection that carries only text", async () => {
+    const {
+      sendBytes: _sendBytes,
+      onBytesReceived: _onBytes,
+      ...textOnly
+    } = tableTransport({
+      "hello\n": HELLO_REPLY,
+    });
+    const driver = fastDriver();
+    await driver.initialize(textOnly);
+
+    const result = await driver.execute("get_spec_raw");
+
+    expect(result.error?.message).toBe(
+      "This connection carries only text, so the Ambit's cmd 35 cannot be read",
+    );
   });
 });

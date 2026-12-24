@@ -51,6 +51,15 @@ describe("useCalibrationOperator", () => {
     await expect(answer).resolves.toBe(176.4);
   });
 
+  it("declines a name change, which this screen cannot show", async () => {
+    const { result } = renderHook(() => useCalibrationOperator());
+
+    await expect(
+      result.current.port.confirmName({ name: "Bench 7", current: undefined }),
+    ).resolves.toBe(false);
+    expect(result.current.pending).toBeNull();
+  });
+
   // Leaving the wizard must not leave the interpreter awaiting forever.
   it("declines an open request when cancelled", async () => {
     const { result } = renderHook(() => useCalibrationOperator());

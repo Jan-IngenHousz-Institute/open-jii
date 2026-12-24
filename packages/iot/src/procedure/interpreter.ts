@@ -5,18 +5,24 @@
 import type { BenchInstrument } from "../instrument/interface.ts";
 import type { Logger } from "../utils/logger/logger.ts";
 import { defaultLogger } from "../utils/logger/logger.ts";
+import { deviceNameIssue } from "./device-name.ts";
 import {
+  DeviceNameRefused,
   ProcedureAborted,
   ProcedureDeclined,
   ProcedureRigError,
   ProcedureStopped,
+  UnitNameMismatch,
 } from "./operator.ts";
 import type { OperatorPort, ProcedureProgress, PromptNext } from "./operator.ts";
 import {
+  DEVICE_NAME_PLACEHOLDER,
   DUT_ROLE,
   SWEEP_STIMULUS_COLUMN,
+  commandWritesDeviceName,
   isInstrumentRead,
   isInstrumentStimulus,
+  stepsWriteDeviceName,
 } from "./types.ts";
 import type {
   CaptureProcedure,
@@ -31,6 +37,7 @@ import type {
   SetStep,
   SetpointValue,
   SweepStep,
+  UnitNameWrite,
 } from "./types.ts";
 
 /** Deliberately not generic: a reading is narrowed by toCell, so a type parameter would only invite a cast. */
@@ -45,16 +52,35 @@ export interface SetpointTarget {
   applySetpoint(name: string, value: number): Promise<void>;
 }
 
+export interface NameTarget {
+  /** The longest name the family's firmware keeps whole. */
+  readonly maxLength: number;
+  /** What the unit holds before a write. */
+  currentName(): Promise<string | undefined>;
+  /** What the unit holds after a write, read the way its firmware reports it. */
+  readName(): Promise<string | undefined>;
+}
+
 /** What is plugged in, by declared role; a role may read, apply setpoints, or both. */
 export interface RigBinding {
   read?: ReadTarget;
   setpoint?: SetpointTarget;
+  /** Only the device under test takes a name: bench instruments are bound to roles by theirs. */
+  name?: NameTarget;
+}
+
+/** The device a run is recorded against, as the platform holds it. */
+export interface ProcedureDevice {
+  /** Null when the device's record has no name. */
+  name: string | null;
 }
 
 export interface ProcedureContext {
   /** Partial: a declared role may simply not be plugged in. */
   rig: Partial<Record<string, RigBinding>>;
   operator: OperatorPort;
+  /** Needed by a command that carries `{device.name}`. */
+  device?: ProcedureDevice;
   onProgress?: (event: ProcedureProgress) => void;
   logger?: Logger;
   /** Injected so tests do not wait out real settle times. */
@@ -106,6 +132,7 @@ class ProcedureRunner {
   private readonly log: Logger;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly signal: AbortSignal | undefined;
+  private unitName: UnitNameWrite | undefined;
 
   constructor(
     private readonly procedure: CaptureProcedure,
@@ -119,7 +146,25 @@ class ProcedureRunner {
 
   async run(): Promise<CaptureResult> {
     this.assertRigDeclaresDut();
+    this.assertDeviceNameWritable();
 
+    try {
+      await this.runSteps();
+    } catch (error) {
+      throw new ProcedureAborted(error instanceof Error ? error : new Error(String(error)), {
+        payload: this.payload,
+        skipped: this.skipped,
+      });
+    }
+
+    return {
+      payload: this.payload,
+      skipped: this.skipped,
+      ...(this.unitName !== undefined ? { unitName: this.unitName } : {}),
+    };
+  }
+
+  private async runSteps(): Promise<void> {
     const steps = this.steps;
     for (const [index, step] of steps.entries()) {
       this.report({
@@ -128,24 +173,27 @@ class ProcedureRunner {
         total: steps.length,
         description: describeStep(step),
       });
-      try {
-        this.stopIfRequested();
-        await this.runStep(step, steps.slice(index + 1));
-      } catch (error) {
-        throw new ProcedureAborted(error instanceof Error ? error : new Error(String(error)), {
-          payload: this.payload,
-          skipped: this.skipped,
-        });
-      }
+      this.stopIfRequested();
+      await this.runStep(step, steps.slice(index + 1));
     }
 
-    return { payload: this.payload, skipped: this.skipped };
+    // No step follows the last one to see a stop that came while it ran.
+    this.stopIfRequested();
   }
 
   private stopIfRequested(): void {
     if (this.signal?.aborted) {
       throw new ProcedureStopped();
     }
+  }
+
+  /**
+   * The only way to the operator. Whoever stopped the run may be gone, and a question asked after
+   * that keeps the rig as it stands until somebody answers it.
+   */
+  private async ask<T>(question: (operator: OperatorPort) => Promise<T>): Promise<T> {
+    this.stopIfRequested();
+    return question(this.context.operator);
   }
 
   /** A settle that a stop cuts short, rather than one the rig keeps driving through. */
@@ -176,14 +224,33 @@ class ProcedureRunner {
     }
   }
 
+  /**
+   * Checked before the first step rather than at the write, so a name the unit cannot take
+   * whole sends nothing at all, and the bench is never left half driven over it.
+   */
+  private assertDeviceNameWritable(): void {
+    if (!stepsWriteDeviceName(this.steps)) {
+      return;
+    }
+
+    const naming = this.context.rig[DUT_ROLE]?.name;
+    if (!naming) {
+      throw new ProcedureRigError(`The "${DUT_ROLE}" instrument cannot be given a name`);
+    }
+
+    const rule = deviceNameIssue(this.context.device?.name ?? null, naming.maxLength);
+    if (rule !== null) {
+      throw new DeviceNameRefused(rule, naming.maxLength);
+    }
+  }
+
   /** `following` is the steps after this one, so a prompt can say what answering it sets off. */
   private async runStep(step: ProcedureStep, following: ProcedureStep[]): Promise<void> {
     switch (step.kind) {
       case "operator": {
-        const accepted = await this.context.operator.acknowledge(
-          step.prompt,
-          step.confirm,
-          this.readsUntilAsked([], following),
+        const next = this.readsUntilAsked([], following);
+        const accepted = await this.ask((operator) =>
+          operator.acknowledge(step.prompt, step.confirm, next),
         );
         if (!accepted) throw new ProcedureDeclined(step.prompt);
         return;
@@ -217,28 +284,26 @@ class ProcedureRunner {
     if (unavailable) return this.skipOrFail(step, unavailable);
 
     for (let attempt = 1; ; attempt++) {
-      if (step.prompt) {
-        const accepted = await this.context.operator.acknowledge(
-          step.prompt,
-          undefined,
-          this.readsUntilAsked(step.read, null),
+      const { prompt } = step;
+      if (prompt) {
+        const next = this.readsUntilAsked(step.read, null);
+        const accepted = await this.ask((operator) =>
+          operator.acknowledge(prompt, undefined, next),
         );
         if (!accepted) {
-          return this.skipOrFail(step, `operator declined: ${step.prompt}`, step.prompt);
+          return this.skipOrFail(step, `operator declined: ${prompt}`, prompt);
         }
       }
 
       // A prompted step's row is confirmed; an unprompted one runs straight on.
-      const row = await this.takeReads(step.read, undefined, step.prompt ? null : following);
+      const row = await this.takeReads(step.read, undefined, prompt ? null : following);
 
       // Only a step the operator was asked to set up can be set up again.
       const isKept =
-        step.prompt === undefined ||
-        (await this.context.operator.confirmReading({
-          series: step.series,
-          stimulus: undefined,
-          row,
-        }));
+        prompt === undefined ||
+        (await this.ask((operator) =>
+          operator.confirmReading({ series: step.series, stimulus: undefined, row }),
+        ));
 
       if (isKept) {
         this.report({ kind: "row", series: step.series, index: 0, row });
@@ -296,11 +361,9 @@ class ProcedureRunner {
 
           const isKept =
             !isOperatorDriven ||
-            (await this.context.operator.confirmReading({
-              series: step.series,
-              stimulus: value,
-              row,
-            }));
+            (await this.ask((operator) =>
+              operator.confirmReading({ series: step.series, stimulus: value, row }),
+            ));
 
           if (isKept) {
             rows.push(row);
@@ -327,12 +390,9 @@ class ProcedureRunner {
   /** Read off the narrowed stimulus so an instrument value is a number by type. */
   private async applyStimulus(step: SweepStep, index: number): Promise<boolean> {
     if (!isInstrumentStimulus(step.stimulus)) {
-      const value = step.stimulus.values[index];
-      return this.context.operator.acknowledge(
-        interpolate(step.stimulus.operator, value),
-        undefined,
-        this.readsUntilAsked(step.read, null),
-      );
+      const prompt = interpolate(step.stimulus.operator, step.stimulus.values[index]);
+      const next = this.readsUntilAsked(step.read, null);
+      return this.ask((operator) => operator.acknowledge(prompt, undefined, next));
     }
 
     await this.applySetpoint(
@@ -375,11 +435,9 @@ class ProcedureRunner {
     afterRow: ProcedureStep[] | null,
   ): Promise<SeriesCell | null> {
     if (!isInstrumentRead(read)) {
-      return this.context.operator.readValue(
-        interpolate(read.operator, value),
-        read.type,
-        this.readsUntilAsked(rest, afterRow),
-      );
+      const prompt = interpolate(read.operator, value);
+      const next = this.readsUntilAsked(rest, afterRow);
+      return this.ask((operator) => operator.readValue(prompt, read.type, next));
     }
 
     const target = this.context.rig[read.instrument]?.read;
@@ -408,6 +466,10 @@ class ProcedureRunner {
     read: InstrumentRead,
     value?: SetpointValue,
   ): Promise<SeriesCell> {
+    if (read.command !== undefined && commandWritesDeviceName(read.command)) {
+      return this.writeDeviceName(target, read, interpolate(read.command, value));
+    }
+
     const command =
       read.command === undefined
         ? this.resolveProtocol(read, value)
@@ -427,6 +489,47 @@ class ProcedureRunner {
       );
     }
     return cell;
+  }
+
+  /**
+   * Confirmed first and read back after: an Ambit answers a name write with nothing, and a
+   * unit keeps a name cut short without saying so. The cell is the name the unit now holds.
+   */
+  private async writeDeviceName(
+    target: ReadTarget,
+    read: InstrumentRead,
+    command: string,
+  ): Promise<SeriesCell> {
+    const naming = this.context.rig[read.instrument]?.name;
+    const name = this.context.device?.name;
+    if (!naming || !name) {
+      throw new ProcedureRigError(`Instrument "${read.instrument}" cannot be given a name`);
+    }
+
+    const current = await naming.currentName();
+    const isConfirmed = await this.ask((operator) => operator.confirmName({ name, current }));
+    if (!isConfirmed) {
+      throw new ProcedureDeclined(`Write the name "${name}" onto the unit`);
+    }
+
+    // The name goes in last, so text in it is never read as a placeholder.
+    const result = await target.execute(command.split(DEVICE_NAME_PLACEHOLDER).join(name), {
+      timeoutMs: read.timeoutMs,
+    });
+    if (!result.success) {
+      throw result.error ?? new Error(`Writing the name "${name}" failed`);
+    }
+
+    const after = await naming.readName();
+    if (after === undefined) {
+      throw new ProcedureRigError("The unit reported no name after the write");
+    }
+    if (after !== name) {
+      throw new UnitNameMismatch({ registeredName: name, unitName: after });
+    }
+
+    this.unitName = { before: current ?? null, after };
+    return after;
   }
 
   /** A read names a protocol; the device gets the declared object, whole, or a clone per setpoint. */
@@ -552,10 +655,13 @@ class ProcedureRunner {
   }
 }
 
-/** Adds the instrument columns read ahead of the first operator read, and says whether one was reached. */
+/**
+ * Adds the instrument columns read ahead of the first read that asks the operator, and says
+ * whether one was reached. A name write asks before it sends.
+ */
 function collectInstrumentReads(reads: ProcedureRead[], columns: string[]): boolean {
   for (const read of reads) {
-    if (!isInstrumentRead(read)) {
+    if (!isInstrumentRead(read) || commandWritesDeviceName(read.command)) {
       return true;
     }
     columns.push(read.as);
@@ -591,7 +697,16 @@ function interpolateProtocol(
   protocol: MeasurementProtocol,
   value: SetpointValue,
 ): MeasurementProtocol {
-  const resolved: MeasurementProtocol = {};
+  return Array.isArray(protocol)
+    ? protocol.map((entry) => interpolateProtocolObject(entry, value))
+    : interpolateProtocolObject(protocol, value);
+}
+
+function interpolateProtocolObject(
+  protocol: Record<string, unknown>,
+  value: SetpointValue,
+): Record<string, unknown> {
+  const resolved: Record<string, unknown> = {};
 
   for (const [key, node] of Object.entries(protocol)) {
     resolved[key] = interpolateNode(node, value);
@@ -614,7 +729,7 @@ function interpolateNode(node: unknown, value: SetpointValue): unknown {
   }
 
   if (isProtocolObject(node)) {
-    return interpolateProtocol(node, value);
+    return interpolateProtocolObject(node, value);
   }
 
   return node;
@@ -624,7 +739,7 @@ function isProtocolArray(node: unknown): node is unknown[] {
   return Array.isArray(node);
 }
 
-function isProtocolObject(node: unknown): node is MeasurementProtocol {
+function isProtocolObject(node: unknown): node is Record<string, unknown> {
   return typeof node === "object" && node !== null && !Array.isArray(node);
 }
 
@@ -694,25 +809,4 @@ export function bindBenchInstrument(instrument: BenchInstrument): RigBinding {
   }
 
   return binding;
-}
-
-/**
- * Return every bench instrument in a rig to a safe state. Every instrument is attempted
- * whatever the others did, and a failure is then raised rather than dropped: a supply
- * that could not be zeroed is the one thing a bench operator must be told.
- */
-export async function shutdownRig(instruments: Iterable<BenchInstrument>): Promise<void> {
-  const failures: string[] = [];
-  for (const instrument of instruments) {
-    try {
-      await instrument.shutdown();
-    } catch (error) {
-      failures.push(
-        `${instrument.model}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  }
-  if (failures.length > 0) {
-    throw new Error(`The rig is not at rest. ${failures.join("; ")}`);
-  }
 }

@@ -81,7 +81,7 @@ export class GenericCommandConnector extends DeviceDriver<GenericCommandConnecto
   ): Promise<CommandResult<T>> {
     this.ensureInitialized();
 
-    return this.commandQueue.enqueue(async () => {
+    return this.exchangeResult(async () => {
       try {
         if (!this.transport) {
           throw new Error("Transport not initialized");

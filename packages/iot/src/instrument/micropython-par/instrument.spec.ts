@@ -12,13 +12,13 @@ const RAW_BANNER = "\r\nraw REPL; CTRL-B to exit\r\n>";
 const REBOOT_BANNER = ["MPY: soft reboot\r\n", "MicroPython v1.24.0 on 2024-10-25\r\n", ">>> "];
 
 /** A REPL: echoes `getPAR()`, then prints the value, then a prompt. */
-function repl(parValue: string): MockTransport {
+function repl(parValue: string, reboot: string[] = REBOOT_BANNER): MockTransport {
   const transport = createMockTransport();
   vi.mocked(transport.send).mockImplementation((sent: string) => {
     if (sent === "\x01") {
       setTimeout(() => transport.simulateData(RAW_BANNER), 0);
     } else if (sent === "\x02\x04") {
-      REBOOT_BANNER.forEach((burst, index) => {
+      reboot.forEach((burst, index) => {
         setTimeout(() => transport.simulateData(burst), 20 * (index + 1));
       });
     } else if (sent === "getPAR()\r") {
@@ -44,6 +44,34 @@ describe("MicroPythonParReference", () => {
     expect(reply).toContain("raw REPL");
   });
 
+  // The raw prompt is the same on every board, so without the reboot's banner a run could
+  // not say which firmware its reference ran.
+  it("names the firmware its reboot banner reports", async () => {
+    const instrument = await connected(repl("0.69"));
+
+    const reply = await instrument.identify();
+
+    expect(reply).toBe("raw REPL; CTRL-B to exit | MicroPython v1.24.0 on 2024-10-25");
+  });
+
+  it("keeps a firmware banner that arrives in two pieces", async () => {
+    const instrument = await connected(
+      repl("0.69", ["MPY: soft reboot\r\nMicroPython v1.2", "4.0 on 2024-10-25; Pico\r\n>>> "]),
+    );
+
+    const reply = await instrument.identify();
+
+    expect(reply).toBe("raw REPL; CTRL-B to exit | MicroPython v1.24.0 on 2024-10-25; Pico");
+  });
+
+  it("answers with the raw-REPL banner alone when no firmware banner arrives", async () => {
+    const instrument = await connected(repl("0.69", []));
+
+    const reply = await instrument.identify();
+
+    expect(reply).toBe("raw REPL; CTRL-B to exit");
+  });
+
   // The board's own script defines getPAR(); interrupting it to identify
   // means it has to be rebooted before the first read will answer.
   it("leaves raw mode and soft-reboots after identifying", async () => {
@@ -66,6 +94,24 @@ describe("MicroPythonParReference", () => {
 
   // The reboot prints its banner over the next few hundred milliseconds. Read straight
   // after identifying, the first value line used to be "MicroPython v1.24.0".
+  it("refuses a value the line lost a digit of, and gives the next read its own", async () => {
+    const transport = repl("412.5");
+    const instrument = await connected(transport);
+    vi.mocked(transport.send).mockImplementationOnce(() => {
+      setTimeout(() => {
+        transport.simulateData("getPAR()\r\n41");
+        transport.simulateDataLoss();
+        transport.simulateData(".5\r\n>>> ");
+      }, 0);
+      return Promise.resolve();
+    });
+
+    await expect(instrument.read("par")).rejects.toThrow(
+      "The serial line lost data during the reply",
+    );
+    await expect(instrument.read("par")).resolves.toBe(412.5);
+  });
+
   it("waits out the reboot banner so the first read is not taken from it", async () => {
     const instrument = await connected(repl("176.4"));
 

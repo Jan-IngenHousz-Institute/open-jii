@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { requiredRoles, requiredSeriesNames } from "./types.ts";
+import { requiredRoles, requiredSeriesNames, writesDeviceName } from "./types.ts";
 import type { CaptureProcedure } from "./types.ts";
 
 /**
@@ -249,6 +249,30 @@ describe("procedure types", () => {
       };
 
       expect(requiredRoles(dutOnlyCapture)).toEqual(["dut", "lamp", "par_ref"]);
+    });
+  });
+
+  describe("writesDeviceName", () => {
+    const NAMING: CaptureProcedure = {
+      ...MANUAL_MINIPAR,
+      steps: [
+        {
+          kind: "read",
+          series: "unit_name",
+          read: [{ instrument: "dut", command: "set_name,{device.name}", as: "name" }],
+        },
+        ...MANUAL_MINIPAR.steps,
+      ],
+    };
+
+    it("finds the name step in a session that captures", () => {
+      expect(writesDeviceName(NAMING, false)).toBe(true);
+      expect(writesDeviceName(MANUAL_MINIPAR, false)).toBe(false);
+    });
+
+    // A session that only writes runs the verify phase, so a name step in the capture is never sent.
+    it("looks only at the verify phase in a session that only writes", () => {
+      expect(writesDeviceName(NAMING, true)).toBe(false);
     });
   });
 });

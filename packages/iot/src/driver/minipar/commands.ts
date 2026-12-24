@@ -21,7 +21,7 @@ export const MINIPAR_COMMANDS = {
   // Measurements
   PAR:        "par",        // calibrated PAR float
   PAR_RAW:    "par_raw",    // uncalibrated PAR float
-  SPEC:       "spec",       // "<model>,ch0,...,chN" basic counts
+  SPEC:       "spec",       // "<model>,ch0,...,chN,PAR,<par>": basic counts, then calibrated PAR
   SPEC_RAW:   "spec_raw",   // raw counts
   SPEC_FLASH: "spec_flash", // spec_flash,<mA<=20>: "dark:...;lit:...;diff:..."
   TPH:        "tph",        // BME280 "t,p,h" CSV (blank channel = disabled)
@@ -32,7 +32,7 @@ export const MINIPAR_COMMANDS = {
   SPEC_SET_ATIME: "spec_set_atime", // 0-255 or "error:*"
   SPEC_SET_ASTEP: "spec_set_astep",
   SPEC_SET_GAIN:  "spec_set_gain",
-  SET_NAME:       "set_name",       // set_name,<string <=20>
+  SET_NAME:       "set_name",       // set_name,<string>: replies the name it kept
   GET_NAME:       "get_name",
 
   // Calibration writers and their readbacks
@@ -42,3 +42,13 @@ export const MINIPAR_COMMANDS = {
   SET_SPEC_COEFF:    "set_spec_coeff",    // set_spec_coeff,<ch>,<v>: {"spectrometer_coeff":{"channel":<ch>,"value":<6dp>}}
   GET_SPEC_COEFF:    "get_spec_coeff",    // all 18 channel coefficients as CSV, 6dp
 } as const;
+
+/**
+ * One-command JSON protocol whose envelope header carries `device_id`, the eFuse MAC as
+ * `AA:BB:CC:DD:EE:FF`. JSON `hello` answers the name and version only: nothing is measured
+ * and the unit does not restart.
+ */
+export const MINIPAR_SERIAL_PROTOCOL = [{ label: MINIPAR_COMMANDS.HELLO }];
+
+/** The longest name a MiniPAR keeps whole: `set_name` copies into a 20-byte buffer, terminator included. */
+export const MINIPAR_NAME_MAX_LENGTH = 19;

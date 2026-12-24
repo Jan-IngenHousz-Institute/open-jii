@@ -1,9 +1,17 @@
 /** Matches a procedure's declared rig to what is plugged in, by identity reply. */
-import type { ITransportAdapter } from "../transport/interface.ts";
+import type { IReopenableTransportAdapter, ITransportAdapter } from "../transport/interface.ts";
 import type { Logger } from "../utils/logger/logger.ts";
+import { ReplyGuard } from "../utils/reply-guard/reply-guard.ts";
 import { CalitoolSpectralBoard } from "./calitool/instrument.ts";
+import {
+  DECLARED_REPLY_QUIET_MS,
+  declaredIdentityPayload,
+  declaredReplyLines,
+} from "./declared/declaration.ts";
+import type { BenchInstrumentDeclaration, DeclaredLineEnding } from "./declared/declaration.ts";
+import { DeclaredBenchInstrument } from "./declared/instrument.ts";
 import type { BenchInstrument } from "./interface.ts";
-import { identityMatches } from "./interface.ts";
+import { handshakeMatches, identityMatches } from "./interface.ts";
 import { KiprimDcSource } from "./kiprim/instrument.ts";
 import { MicroPythonParReference } from "./micropython-par/instrument.ts";
 import { MiniParReference } from "./minipar-reference/instrument.ts";
@@ -36,6 +44,9 @@ export interface BenchIdentification {
 
   /** What the port answered, so a caller can match a declared role's handshake against it. */
   reply: string;
+
+  /** The unit's serial, where its instrument reports one and the unit said. */
+  serial?: string;
 }
 
 export interface BenchUnrecognised {
@@ -69,7 +80,8 @@ export async function identifyBenchInstrument(
       const reply = await instrument.identify();
       if (identityMatches(instrument, reply)) {
         probe.stop();
-        return { kind: "identified", instrument, reply };
+        const serial = await instrument.readSerial?.();
+        return { kind: "identified", instrument, reply, serial };
       }
     } catch {
       // A silent or malformed answer just means "not this one".
@@ -118,6 +130,14 @@ class ProbeRecorder implements ITransportAdapter {
     });
   }
 
+  onDataLost(callback: () => void): void {
+    this.transport.onDataLost?.(callback);
+  }
+
+  onLost(callback: (reason: Error) => void): void {
+    this.transport.onLost?.(callback);
+  }
+
   onStatusChanged(callback: (connected: boolean, error?: Error) => void): void {
     this.transport.onStatusChanged(callback);
   }
@@ -149,4 +169,138 @@ export function benchInstrumentForHandshake(handshake: string): BenchInstrument 
     }
   }
   return null;
+}
+
+/**
+ * The declarations a role may be bound to, chosen without touching hardware: those whose identity
+ * text carries the role's handshake, so a reply that carries the identity text carries it too.
+ * The most specific is asked first: one declared by its serial would otherwise answer as a later
+ * declaration of its whole model.
+ */
+export function declarationsForHandshake<T extends BenchInstrumentDeclaration>(
+  declarations: readonly T[],
+  handshake: string,
+): T[] {
+  return declarations
+    .filter((declaration) => handshakeMatches(declaration.identityText, handshake))
+    .sort((a, b) => b.identityText.length - a.identityText.length);
+}
+
+/**
+ * The part of an identity line worth storing. An IEEE 488.2 answer is make, model, serial,
+ * firmware, and the last two belong to one unit at one time, so it keeps make and model, or as
+ * many fields as the handshake needs. The comma that closes the model stays, or a DP832 would
+ * also match a DP832A. A line of any other shape is kept whole.
+ */
+export function suggestedIdentityText(line: string, handshake: string): string {
+  const fields = line.split(",");
+  for (let kept = 2; kept < fields.length; kept++) {
+    const text = `${fields.slice(0, kept).join(",")},`;
+    if (handshakeMatches(text, handshake)) {
+      return text;
+    }
+  }
+  return line;
+}
+
+export interface DeclaredIdentification<T extends BenchInstrumentDeclaration> {
+  kind: "identified";
+  instrument: DeclaredBenchInstrument;
+  declaration: T;
+  reply: string;
+
+  /** The port as reopened at the identified declaration's settings. */
+  transport: IReopenableTransportAdapter;
+}
+
+export interface DeclaredUnrecognised {
+  kind: "unrecognised";
+
+  /** The port as last reopened, for the caller to release. */
+  transport: IReopenableTransportAdapter;
+
+  /** What the port answered the candidates' identity commands. Empty when it stayed silent. */
+  replies: string[];
+}
+
+/**
+ * Ask each candidate in turn on the port reopened at its own settings, stopping at the first
+ * that answers with a line carrying its identity text, which is the reply recorded. Kept out of
+ * identifyBenchInstrument, so a declared
+ * command reaches only the port of a role the declaration was chosen for.
+ */
+export async function identifyDeclaredInstrument<T extends BenchInstrumentDeclaration>(
+  transport: IReopenableTransportAdapter,
+  candidates: readonly T[],
+  logger?: Logger,
+): Promise<DeclaredIdentification<T> | DeclaredUnrecognised> {
+  const replies: string[] = [];
+  let port = transport;
+
+  for (const declaration of candidates) {
+    const instrument = new DeclaredBenchInstrument(declaration, undefined, logger);
+    port = await port.reopen(instrument.serialSettings);
+    await instrument.initialize(port);
+    // A port that cannot be written to just means "not this one".
+    const lines = await instrument.identityReply().catch(() => []);
+    const reply = lines.find((line) => identityMatches(instrument, line));
+    if (reply !== undefined) {
+      return { kind: "identified", instrument, declaration, reply, transport: port };
+    }
+
+    for (const line of lines) {
+      if (!replies.includes(line)) {
+        replies.push(line);
+      }
+    }
+    // Dropped, not destroyed: destroy() sends the safe command of an instrument that is not there.
+  }
+
+  return { kind: "unrecognised", transport: port, replies };
+}
+
+/** Long enough for an instrument reset by the port opening to come back and answer. */
+const ASK_PORT_TIMEOUT_MS = 2_000;
+
+/**
+ * Send one identity command on a line of its own and keep every line the port answers, trimmed
+ * and without an echo of the command, until the port has gone quiet after a line or the time
+ * is up. Rejects when the line lost part of the answer.
+ */
+export function askPort(
+  transport: ITransportAdapter,
+  command: string,
+  lineEnding: DeclaredLineEnding,
+): Promise<string[]> {
+  let heard = "";
+  const linesHeard = () => declaredReplyLines(heard, command);
+  const replyGuard = new ReplyGuard();
+  replyGuard.watch(transport);
+
+  const answer = () =>
+    new Promise<string[]>((resolve, reject) => {
+      let quiet: ReturnType<typeof setTimeout> | undefined;
+      const finish = () => {
+        clearTimeout(deadline);
+        clearTimeout(quiet);
+        resolve(linesHeard());
+      };
+      const deadline = setTimeout(finish, ASK_PORT_TIMEOUT_MS);
+
+      transport.onDataReceived((data) => {
+        heard = (heard + data).slice(0, MAX_PROBE_TRANSCRIPT);
+        if (linesHeard().length > 0) {
+          clearTimeout(quiet);
+          quiet = setTimeout(finish, DECLARED_REPLY_QUIET_MS);
+        }
+      });
+
+      transport.send(declaredIdentityPayload(command, lineEnding)).catch((error: unknown) => {
+        clearTimeout(deadline);
+        clearTimeout(quiet);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      });
+    });
+
+  return replyGuard.run(answer);
 }

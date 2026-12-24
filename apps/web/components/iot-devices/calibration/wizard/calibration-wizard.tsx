@@ -30,7 +30,6 @@ import type {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
-import type { IDeviceDriver } from "@repo/iot";
 import { canWriteCalibration, isSensorFamily, writeCalibrationBlocks } from "@repo/iot";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
@@ -88,19 +87,6 @@ interface CalibrationWizardProps {
   /** Entered to finish a write, rather than to measure anything. */
   writeSession?: CalibrationWriteSession;
   onClose: () => void;
-}
-
-/** A device that does not answer leaves postInfo out rather than failing a write that succeeded. */
-async function readPostWriteInfo(
-  driver: IDeviceDriver,
-): Promise<Record<string, unknown> | undefined> {
-  if (!driver.getDeviceIdentity) return undefined;
-  try {
-    const identity = await driver.getDeviceIdentity();
-    return { ...identity.raw };
-  } catch {
-    return undefined;
-  }
 }
 
 /** Whatever the phase read, whether it finished or was cut short. */
@@ -367,16 +353,15 @@ export function CalibrationWizard({
     setIsWriting(true);
     setWriteError(null);
     try {
-      const results = await writeCalibrationBlocks(
+      const { results, postInfo: state } = await writeCalibrationBlocks(
         connection.driver,
         writableFamily,
         applied.blocks,
       );
       setWriteResults(results);
-
-      // Read before the check starts: a check is operator-paced and the tab may not outlive it.
-      const state = await readPostWriteInfo(connection.driver);
       setPostInfo(state);
+
+      // Recorded before the check starts: a check is operator-paced and the tab may not outlive it.
       const recorded = await recordWrite(results, state);
 
       const checked = await verifyOnDevice(results);

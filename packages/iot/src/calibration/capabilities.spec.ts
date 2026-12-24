@@ -47,6 +47,13 @@ describe("familyCalibrationCapabilities", () => {
     expect(ambit.writableCoefficients.baseline).toEqual([
       { name: "channels", isArray: true, length: 6 },
     ]);
+
+    // The gain for a unit before 1.2.0, the tier-3 pair from 1.2.0.
+    expect(ambit.writableCoefficients.par).toEqual([
+      { name: "spec", isArray: false },
+      { name: "slope", isArray: false },
+      { name: "intercept", isArray: false },
+    ]);
   });
 
   // A read step names a console command, and a misremembered one only fails at the bench.
@@ -57,7 +64,9 @@ describe("familyCalibrationCapabilities", () => {
     expect(minipar.commands).toContain("hello");
     expect(minipar.commands).toEqual([...minipar.commands].sort());
     expect(new Set(minipar.commands).size).toBe(minipar.commands.length);
-    expect(familyCalibrationCapabilities("ambit").commands).toContain("get_par");
+    expect(familyCalibrationCapabilities("ambit").commands).toEqual(
+      expect.arrayContaining(["get_par", "get_spec_raw", "get_spec_cal"]),
+    );
   });
 
   it("carries the setpoints the device under test can be driven through", () => {
@@ -70,9 +79,19 @@ describe("familyCalibrationCapabilities", () => {
   // A family the platform cannot write is a real case, and a definition for it is still
   // worth authoring: the run is recorded even though nothing is sent.
   it("reports a family with no writers as writable nowhere, rather than failing", () => {
+    expect(familyCalibrationCapabilities("generic").writableCoefficients).toEqual({});
+  });
+
+  it("offers a MultispeQ's SPAD coefficients and nothing else as writable", () => {
     const multispeq = familyCalibrationCapabilities("multispeq");
 
-    expect(multispeq.writableCoefficients).toEqual({});
+    expect(multispeq.writableCoefficients).toEqual({
+      spad: [
+        { name: "scale", isArray: false },
+        { name: "offset", isArray: false },
+        { name: "yint", isArray: false },
+      ],
+    });
     expect(multispeq.deviceSetpoints.length).toBeGreaterThan(0);
   });
 });

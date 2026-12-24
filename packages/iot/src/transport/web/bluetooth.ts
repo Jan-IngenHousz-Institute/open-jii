@@ -5,7 +5,9 @@
 import { stringifyIfObject } from "../../utils/framing/framing.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
 import { defaultLogger } from "../../utils/logger/logger.ts";
+import { DEVICE_LOST } from "../interface.ts";
 import type { ITransportAdapter } from "../interface.ts";
+import { ChooserClosedError } from "./chooser-closed-error.ts";
 
 // Web Bluetooth API type declarations
 declare global {
@@ -16,6 +18,7 @@ declare global {
 
 interface Bluetooth {
   requestDevice(options: RequestDeviceOptions): Promise<BluetoothDevice>;
+  getAvailability?(): Promise<boolean>;
 }
 
 interface RequestDeviceOptions {
@@ -32,7 +35,7 @@ interface BluetoothLEScanFilter {
 type BluetoothServiceUUID = string | number;
 type BluetoothCharacteristicUUID = string | number;
 
-interface BluetoothDevice {
+export interface BluetoothDevice {
   id: string;
   name?: string;
   gatt?: BluetoothRemoteGATTServer;
@@ -85,7 +88,11 @@ export class WebBluetoothAdapter implements ITransportAdapter {
   private writeCharacteristic: BluetoothRemoteGATTCharacteristic | null = null;
   private notifyCharacteristic: BluetoothRemoteGATTCharacteristic | null = null;
   private connected = false;
+  /** The browser reports a disconnect this side asked for as it does one it did not. */
+  private isClosing = false;
+  private loss?: Error;
   private dataCallback?: (data: string) => void;
+  private lostCallback?: (reason: Error) => void;
   private statusCallback?: (connected: boolean, error?: Error) => void;
   private dataBuffer: string[] = [];
 
@@ -106,6 +113,10 @@ export class WebBluetoothAdapter implements ITransportAdapter {
 
     this.device.addEventListener("gattserverdisconnected", () => {
       this.connected = false;
+      if (!this.isClosing) {
+        this.loss = new Error(DEVICE_LOST);
+        this.lostCallback?.(this.loss);
+      }
       this.statusCallback?.(false);
     });
   }
@@ -155,6 +166,9 @@ export class WebBluetoothAdapter implements ITransportAdapter {
   }
 
   async send(data: string): Promise<void> {
+    if (this.loss) {
+      throw this.loss;
+    }
     if (!this.writeCharacteristic) {
       throw new Error("Write characteristic not initialized");
     }
@@ -170,11 +184,20 @@ export class WebBluetoothAdapter implements ITransportAdapter {
     this.dataCallback = callback;
   }
 
+  onLost(callback: (reason: Error) => void): void {
+    this.lostCallback = callback;
+  }
+
   onStatusChanged(callback: (connected: boolean, error?: Error) => void): void {
     this.statusCallback = callback;
   }
 
   async disconnect(): Promise<void> {
+    this.isClosing = true;
+
+    // Asking a lost device to stop its notifications only fails.
+    if (this.loss) return;
+
     if (this.server) {
       try {
         await this.notifyCharacteristic?.stopNotifications();
@@ -201,20 +224,36 @@ export class WebBluetoothAdapter implements ITransportAdapter {
     config: WebBluetoothConfig,
     logger?: Logger,
   ): Promise<WebBluetoothAdapter> {
+    const device = await WebBluetoothAdapter.requestDevice(config);
+    return await WebBluetoothAdapter.connect(device, config, logger);
+  }
+
+  /** Opens the browser's list of devices offering the service and returns the one picked. */
+  static async requestDevice(config: WebBluetoothConfig): Promise<BluetoothDevice> {
     if (!WebBluetoothAdapter.isSupported()) {
       throw new Error("Web Bluetooth not supported in this browser");
     }
 
-    const device = await navigator.bluetooth?.requestDevice({
-      filters: [{ services: [config.serviceUUID] }],
-      optionalServices: [config.serviceUUID],
-    });
+    const device = await navigator.bluetooth
+      ?.requestDevice({
+        filters: [{ services: [config.serviceUUID] }],
+        optionalServices: [config.serviceUUID],
+      })
+      .catch(async (error: unknown) => {
+        const rejection = ChooserClosedError.from(error);
+        // Without an adapter, or with Bluetooth blocked, the list never opened, yet the browser
+        // rejects with the same name.
+        const isUnavailable =
+          rejection instanceof ChooserClosedError &&
+          (await navigator.bluetooth?.getAvailability?.()) === false;
+        throw isUnavailable ? error : rejection;
+      });
 
     if (!device) {
       throw new Error("No Bluetooth device selected");
     }
 
-    return await WebBluetoothAdapter.connect(device, config, logger);
+    return device;
   }
 
   /**

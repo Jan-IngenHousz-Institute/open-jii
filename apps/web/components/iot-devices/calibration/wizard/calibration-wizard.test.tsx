@@ -341,18 +341,20 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       postInfo: { helloReply: "MiniPAR,1.03", deviceName: "Bench-7" },
     });
 
-    // The console saw three raw reads, both coefficient writers and their
-    // readback, the identity read for the record, then the check's calibrated
-    // read, in order.
+    // The console saw three raw reads, what it held before the write, both
+    // coefficient writers and their readback, the identity read for the record,
+    // then the check's calibrated read, in order.
     expect(console.sent).toEqual([
       "par_raw",
       "par_raw",
       "par_raw",
+      "get_cal_par",
       "cal_par_slope,0.96",
       "cal_par_intercept,-1.08",
       "get_cal_par",
       "hello",
       "get_name",
+      '[{"label":"hello"}]',
       "par",
     ]);
   });

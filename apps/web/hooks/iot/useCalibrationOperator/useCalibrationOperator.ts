@@ -90,6 +90,8 @@ export function useCalibrationOperator() {
           pendingRef.current = request;
           setPending(request);
         }),
+      // The wizard has no screen for a name change, so a procedure that writes one ends unwritten.
+      confirmName: () => Promise.resolve(false),
     }),
     [settle],
   );
