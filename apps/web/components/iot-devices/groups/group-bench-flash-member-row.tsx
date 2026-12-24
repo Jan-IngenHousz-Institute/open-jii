@@ -1,5 +1,6 @@
 "use client";
 
+import type { GoesBack } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
@@ -13,6 +14,8 @@ interface GroupBenchFlashMemberRowProps {
   member: IotDeviceGroupMember;
   label: string;
   eligibility: FlashEligibility;
+  /** Set when the run takes the unit back to an older release. */
+  goesBack: GoesBack | undefined;
 }
 
 /**
@@ -23,6 +26,7 @@ export function GroupBenchFlashMemberRow({
   member,
   label,
   eligibility,
+  goesBack,
 }: GroupBenchFlashMemberRowProps) {
   const { t } = useTranslation("iot");
   const isEligible = eligibility.kind === "eligible";
@@ -67,6 +71,11 @@ export function GroupBenchFlashMemberRow({
         }
       />
       {hasReason && <p className="text-muted-foreground px-3 pb-2.5 text-xs">{reason}</p>}
+      {goesBack !== undefined && (
+        <p className="text-muted-foreground px-3 pb-2.5 text-xs">
+          {t("iot.groups.bench.flash.goesBack", { ...goesBack })}
+        </p>
+      )}
     </li>
   );
 }

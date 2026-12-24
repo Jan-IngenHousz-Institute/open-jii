@@ -38,7 +38,8 @@ export type GroupFlashRow =
 
 /** The release picked for a member's family, the one its unit runs, or why there is none. */
 export type MemberRelease =
-  | { kind: "picked"; release: FirmwareRelease }
+  /** `isDefault` while nobody picked it: the family's newest stable release. */
+  | { kind: "picked"; release: FirmwareRelease; isDefault: boolean }
   /** Credentials only: the settings image goes on alone over the release the unit runs. */
   | { kind: "running" }
   | { kind: "none" }
@@ -129,13 +130,21 @@ interface SkippedTurn {
   reason: GroupFlashReason;
 }
 
+/** The version a unit runs and the older one a person picked for it. */
+export interface GoesBack {
+  running: string;
+  version: string;
+}
+
 /** A connected member's turn in a Flash run: skipped with the reason, or the release it gets. */
-export type FlashTurn = SkippedTurn | { kind: "write"; release: FirmwareRelease };
+export type FlashTurn =
+  | SkippedTurn
+  | { kind: "write"; release: FirmwareRelease; goesBack?: GoesBack };
 
 /** A connected member's turn in a Credentials run: skipped, or the release its image goes with. */
 export type CredentialsTurn =
   | SkippedTurn
-  | { kind: "write"; release: FirmwareRelease | KeptRelease };
+  | { kind: "write"; release: FirmwareRelease | KeptRelease; goesBack?: GoesBack };
 
 /**
  * Flashes a group's matched members one after another, one flasher on one port. A member that
@@ -210,6 +219,7 @@ export class GroupBenchFlashRun {
       : { kind: "write", release: { keeps: reported } };
   }
 
+  /** An older release goes on only where it can keep the unit's data and a person picked it. */
   private static pickedTurnOf(
     member: GroupFlashMember,
     { isAlreadyOnSkipped }: { isAlreadyOnSkipped: boolean },
@@ -222,7 +232,7 @@ export class GroupBenchFlashRun {
       return { kind: "skip", reason: { code: "NO_RELEASE_PICKED", values: { productName } } };
     }
 
-    const { release } = member.release;
+    const { release, isDefault } = member.release;
     const { reported } = member;
 
     const isAlreadyOn =
@@ -237,17 +247,20 @@ export class GroupBenchFlashRun {
       return { kind: "skip", reason };
     }
 
-    const isOlder =
-      reported !== undefined && flashChoice(member.family, release.version, reported) === "older";
-    if (isOlder) {
-      const reason: GroupFlashReason = {
-        code: "RELEASE_OLDER_THAN_UNIT",
-        values: { version: release.version, running: reported },
-      };
-      return { kind: "skip", reason };
+    if (reported === undefined) {
+      return { kind: "write", release };
     }
 
-    return { kind: "write", release };
+    const choice = flashChoice(member.family, release.version, reported);
+    const goesBack: GoesBack = { running: reported, version: release.version };
+    const isLeftAsIs = choice === "older" || (choice === "fallback" && isDefault);
+    if (isLeftAsIs) {
+      return { kind: "skip", reason: { code: "RELEASE_OLDER_THAN_UNIT", values: { ...goesBack } } };
+    }
+
+    return choice === "fallback"
+      ? { kind: "write", release, goesBack }
+      : { kind: "write", release };
   }
 
   private async take(member: GroupFlashMember): Promise<void> {

@@ -26,6 +26,8 @@ interface GroupBenchFlashReleaseSelectProps {
   isError: boolean;
   /** The picked tag, or null for no release. */
   picked: string | null;
+  /** Nobody picked yet, so `picked` is the page's own choice. */
+  isDefault: boolean;
   disabled: boolean;
   onPick: (family: BenchFlashFamily, tag: string | null) => void;
   onRetry: (family: BenchFlashFamily) => void;
@@ -40,6 +42,7 @@ export function GroupBenchFlashReleaseSelect({
   keepsRunning,
   isError,
   picked,
+  isDefault,
   disabled,
   onPick,
   onRetry,
@@ -51,9 +54,12 @@ export function GroupBenchFlashReleaseSelect({
     ? t("iot.groups.bench.credentials.keepRunning")
     : t("iot.groups.bench.flash.releaseNone");
   const hasNoRelease = releases?.length === 0 && !keepsRunning;
+  // A select reports no choice of the value it shows, so the default is not shown as one.
+  const showsDefault = isDefault && picked !== null;
+  const value = showsDefault ? "" : (picked ?? NONE);
 
-  function handleChange(value: string) {
-    onPick(family, value === NONE ? null : value);
+  function handleChange(chosen: string) {
+    onPick(family, chosen === NONE ? null : chosen);
   }
 
   function handleRetry() {
@@ -99,9 +105,11 @@ export function GroupBenchFlashReleaseSelect({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{t("iot.groups.bench.flash.releaseLabel", { productName })}</Label>
-      <Select value={picked ?? NONE} onValueChange={handleChange} disabled={disabled}>
+      <Select value={value} onValueChange={handleChange} disabled={disabled}>
         <SelectTrigger id={id} className="w-full sm:w-64">
-          <SelectValue />
+          <SelectValue
+            placeholder={t("iot.groups.bench.flash.releaseDefault", { version: picked })}
+          />
         </SelectTrigger>
         <SelectContent>
           {releases.map(renderOption)}

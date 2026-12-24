@@ -1180,7 +1180,7 @@
       "RESTART_TIMEOUT": "Das Gerät hat seine Firmware nicht innerhalb von {{seconds}} Sekunden nach dem Neustart gemeldet.",
       "RESTART_VERSION_MISMATCH": "Das neu gestartete Gerät meldet Firmware {{reported}}, nicht {{expected}}.",
       "ALREADY_ON_RELEASE": "Läuft bereits mit {{version}}.",
-      "RELEASE_OLDER_THAN_UNIT": "{{version}} ist älter als {{running}}, das auf diesem Gerät läuft, und nennt kein Release, auf das es sicher zurückfallen kann, daher wurde dieses Gerät übersprungen.",
+      "RELEASE_OLDER_THAN_UNIT": "{{version}} ist älter als {{running}}, das auf diesem Gerät läuft, daher wurde dieses Gerät übersprungen.",
       "NO_RELEASE_PICKED": "Für die {{productName}}-Geräte wurde kein Release gewählt, daher wurde dieses Gerät übersprungen.",
       "RELEASES_NOT_READ": "Die {{productName}}-Releases konnten nicht gelesen werden, daher wurde dieses Gerät übersprungen.",
       "UNIT_NOT_CONNECTED": "Das Gerät war nicht mehr mit diesem Computer verbunden, als es an der Reihe war, daher wurde es übersprungen. Schließen Sie es an und flashen Sie es erneut.",

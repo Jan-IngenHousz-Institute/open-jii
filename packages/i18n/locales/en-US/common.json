@@ -1180,7 +1180,7 @@
       "RESTART_TIMEOUT": "The unit did not report its firmware within {{seconds}} seconds of restarting.",
       "RESTART_VERSION_MISMATCH": "The restarted unit reports firmware {{reported}}, not {{expected}}.",
       "ALREADY_ON_RELEASE": "Already on {{version}}.",
-      "RELEASE_OLDER_THAN_UNIT": "{{version}} is older than {{running}}, which this unit runs, and names no release it can safely fall back to, so this device was skipped.",
+      "RELEASE_OLDER_THAN_UNIT": "{{version}} is older than {{running}}, which this unit runs, so this device was skipped.",
       "NO_RELEASE_PICKED": "No release was picked for the {{productName}} devices, so this one was skipped.",
       "RELEASES_NOT_READ": "The {{productName}} releases could not be read, so this device was skipped.",
       "UNIT_NOT_CONNECTED": "The unit was no longer connected to this computer when its turn came, so this device was skipped. Connect it and flash it again.",

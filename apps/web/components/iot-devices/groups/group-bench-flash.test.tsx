@@ -253,6 +253,17 @@ function deviceRow(label: string) {
   return row;
 }
 
+const AMBYTE_V140 = createFirmwareRelease({
+  version: "v1.4.0",
+  assets: [
+    {
+      name: "ambyte-iot-v1.4.0.zip",
+      sizeBytes: 1024,
+      downloadUrl: "https://example.org/ambyte-iot-v1.4.0.zip",
+    },
+  ],
+});
+
 const requestPort = vi.fn<() => Promise<SerialPort>>();
 
 describe("GroupBenchFlash", () => {
@@ -574,6 +585,43 @@ describe("GroupBenchFlash", () => {
 
     await waitFor(() => {
       expect(events).toContain(`flash ${leaf.deviceId} v1.4.0`);
+    });
+  });
+
+  it("leaves an Ambyte on its newer release until the operator picks the older one, and says it goes back", async () => {
+    const byte = createDeviceGroupMember({
+      name: "Byte 1",
+      deviceType: "ambyte",
+      serialNumber: "94:A9:90:1C:2B:11",
+    });
+    const goesBack = "iot.groups.bench.flash.goesBack:1.5.0-rc.1:v1.4.0";
+    mountBench({
+      members: [byte],
+      units: [unitFor(byte, "1.5.0-rc.1")],
+      releases: { ambyte: [AMBYTE_V140] },
+    });
+    flasher.scripts.set(byte.deviceId, succeeds);
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+    const start = await screen.findByRole("button", { name: "iot.groups.bench.flash.start:1" });
+    const release = await screen.findByRole("combobox", { name: /releaseLabel/ });
+    expect(release).toHaveTextContent("iot.groups.bench.flash.releaseDefault:v1.4.0");
+    expect(within(deviceRow("Byte 1")).queryByText(/goesBack/)).not.toBeInTheDocument();
+    await user.click(start);
+
+    expect(await resultsRow("Byte 1")).toHaveTextContent(
+      "errors.reason.RELEASE_OLDER_THAN_UNIT:v1.4.0:1.5.0-rc.1",
+    );
+    expect(events).toEqual([]);
+
+    await user.click(release);
+    await user.click(screen.getByRole("option", { name: "v1.4.0" }));
+    expect(within(deviceRow("Byte 1")).getByText(goesBack)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "iot.groups.bench.flash.start:1" }));
+
+    await waitFor(() => {
+      expect(events).toContain(`flash ${byte.deviceId} v1.4.0`);
     });
   });
 

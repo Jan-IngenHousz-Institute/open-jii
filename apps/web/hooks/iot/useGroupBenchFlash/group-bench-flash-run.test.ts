@@ -16,6 +16,7 @@ import type {
   MemberFlashReport,
   MemberFlashed,
   MemberFlasher,
+  MemberRelease,
   MemberSettingsIssuer,
   UnitReturn,
 } from "./group-bench-flash-run";
@@ -35,6 +36,8 @@ function fakePort(): SerialPort {
 
 const V140 = createFirmwareRelease({ version: "v1.4.0" });
 const V130 = createFirmwareRelease({ version: "v1.3.0" });
+const DEFAULT_V130: MemberRelease = { kind: "picked", release: V130, isDefault: true };
+const CHOSEN_V130: MemberRelease = { ...DEFAULT_V130, isDefault: false };
 
 /** Any release that passed its check: the run writes it without looking inside. */
 let checkedV140: CheckedRelease;
@@ -63,7 +66,7 @@ function member(
     family,
     unitId: `unit-${deviceId}`,
     source: { kind: "serial", port: fakePort() },
-    release: { kind: "picked", release: V140 },
+    release: { kind: "picked", release: V140, isDefault: true },
     reported: "1.3.0",
     storage: { kind: "declared", formats: null },
     ...overrides,
@@ -309,10 +312,7 @@ describe("GroupBenchFlashRun", () => {
   });
 
   it("skips a member already on the picked release, by the version its unit reported", async () => {
-    const run = runOver(
-      [member("a1", "ambit", { release: { kind: "picked", release: V130 }, reported: "1.3.0" })],
-      {},
-    );
+    const run = runOver([member("a1", "ambit", { release: DEFAULT_V130, reported: "1.3.0" })], {});
 
     await run.run.run();
 
@@ -324,10 +324,7 @@ describe("GroupBenchFlashRun", () => {
   });
 
   it("skips a member whose unit runs a newer release than the one picked", async () => {
-    const run = runOver(
-      [member("a1", "ambit", { release: { kind: "picked", release: V130 }, reported: "1.4.0" })],
-      {},
-    );
+    const run = runOver([member("a1", "ambit", { release: CHOSEN_V130, reported: "1.4.0" })], {});
 
     await run.run.run();
 
@@ -348,17 +345,45 @@ describe("GroupBenchFlashRun", () => {
     expect(run.last("a1")).toEqual({ kind: "succeeded", version: "1.4.0" });
   });
 
-  it("hands an Ambyte's older release to the check, which knows what the image stores", async () => {
-    const older = member("y1", "ambyte", {
-      release: { kind: "picked", release: V130 },
-      reported: "1.4.0",
-    });
+  it("hands an Ambyte's older release a person picked to the check, which knows what the image stores", async () => {
+    const older = member("y1", "ambyte", { release: CHOSEN_V130, reported: "1.4.0" });
     const run = runOver([older], {});
     run.unsigned.add("y1");
 
     await run.run.run();
 
     expect(run.events).toEqual(["check y1"]);
+  });
+
+  it("skips an Ambyte for an older release nobody picked", async () => {
+    const newer = member("y1", "ambyte", { release: DEFAULT_V130, reported: "1.4.0" });
+    const run = runOver([newer], {});
+
+    await run.run.run();
+
+    expect(run.events).toEqual([]);
+    expect(run.last("y1")).toEqual({
+      kind: "skipped",
+      reason: { code: "RELEASE_OLDER_THAN_UNIT", values: { version: "v1.3.0", running: "1.4.0" } },
+    });
+  });
+
+  it("says a unit goes back only for an older release it takes, in either action", () => {
+    const goesBack = { running: "1.4.0", version: "v1.3.0" };
+    const back = member("y1", "ambyte", { release: CHOSEN_V130, reported: "1.4.0" });
+    const forward = member("y2", "ambyte", { reported: "1.3.0" });
+
+    expect(GroupBenchFlashRun.flashTurnOf(back)).toEqual({
+      kind: "write",
+      release: V130,
+      goesBack,
+    });
+    expect(GroupBenchFlashRun.credentialsTurnOf(back)).toEqual({
+      kind: "write",
+      release: V130,
+      goesBack,
+    });
+    expect(GroupBenchFlashRun.flashTurnOf(forward)).toEqual({ kind: "write", release: V140 });
   });
 
   it("ends a member whose release is refused before its port is taken, and goes on", async () => {
@@ -575,10 +600,9 @@ describe("GroupBenchFlashRun over Credentials", () => {
   });
 
   it("writes the image to a member already on the picked release", async () => {
-    const run = credentialsRunOver(
-      [ambyte("y1", { release: { kind: "picked", release: V140 }, reported: "1.4.0" })],
-      { y1: succeeds(fakePort()) },
-    );
+    const run = credentialsRunOver([ambyte("y1", { reported: "1.4.0" })], {
+      y1: succeeds(fakePort()),
+    });
 
     await run.run.run();
 
@@ -607,6 +631,21 @@ describe("GroupBenchFlashRun over Credentials", () => {
     expect(run.last("y2")).toEqual({
       kind: "skipped",
       reason: { code: "UNIT_NAMES_NO_FIRMWARE", values: {} },
+    });
+  });
+
+  it("issues nothing for a member whose unit runs a newer release than the default", async () => {
+    const run = credentialsRunOver(
+      [ambyte("y1", { release: DEFAULT_V130, reported: "1.4.0" })],
+      {},
+    );
+
+    await run.run.run();
+
+    expect(run.issue.calls).toEqual([]);
+    expect(run.last("y1")).toMatchObject({
+      kind: "skipped",
+      reason: { code: "RELEASE_OLDER_THAN_UNIT" },
     });
   });
 

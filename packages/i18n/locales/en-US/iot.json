@@ -989,6 +989,7 @@
           "releasesDescription": "Pick one release for each family among the members Flash reaches.",
           "releasesEmpty": "No member on this computer can be flashed, so there is no release to pick.",
           "releaseLabel": "{{productName}} release",
+          "releaseDefault": "{{version}}, newest stable",
           "releaseNone": "No release, skip these devices",
           "releaseUnflashable": "No {{productName}} release can be flashed at a bench, so these devices are skipped.",
           "releasesLoadError": "The {{productName}} releases could not be loaded.",
@@ -997,6 +998,7 @@
           "devicesEmpty": "No member is on this computer yet. Connect a device above.",
           "reaches": "Flash reaches it",
           "notFlashed": "Not flashed",
+          "goesBack": "This unit goes back from {{running}} to {{version}}, if that keeps its measurements readable.",
           "checking": "Checking",
           "ineligible": {
             "twoStageUpdater": "A MultispeQ waits for its firmware's two-stage updater, so it is not flashed here.",

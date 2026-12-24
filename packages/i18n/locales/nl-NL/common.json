@@ -1180,7 +1180,7 @@
       "RESTART_TIMEOUT": "Het exemplaar meldde zijn firmware niet binnen {{seconds}} seconden na het herstarten.",
       "RESTART_VERSION_MISMATCH": "Het herstarte exemplaar meldt firmware {{reported}}, niet {{expected}}.",
       "ALREADY_ON_RELEASE": "Draait al {{version}}.",
-      "RELEASE_OLDER_THAN_UNIT": "{{version}} is ouder dan {{running}}, die dit exemplaar draait, en noemt geen release waarop het veilig kan terugvallen, dus dit apparaat is overgeslagen.",
+      "RELEASE_OLDER_THAN_UNIT": "{{version}} is ouder dan {{running}}, die dit exemplaar draait, dus dit apparaat is overgeslagen.",
       "NO_RELEASE_PICKED": "Er is geen release gekozen voor de {{productName}}-apparaten, dus dit apparaat is overgeslagen.",
       "RELEASES_NOT_READ": "De {{productName}}-releases konden niet worden gelezen, dus dit apparaat is overgeslagen.",
       "UNIT_NOT_CONNECTED": "Het exemplaar was niet meer met deze computer verbonden toen het aan de beurt was, dus dit apparaat is overgeslagen. Sluit het aan en flash het opnieuw.",

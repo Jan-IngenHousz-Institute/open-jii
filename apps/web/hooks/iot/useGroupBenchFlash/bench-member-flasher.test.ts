@@ -194,7 +194,7 @@ function target(port: SerialPort): GroupFlashMember {
     family: "ambit",
     unitId: "unit-1",
     source: { kind: "serial", port },
-    release: { kind: "picked", release: V140 },
+    release: { kind: "picked", release: V140, isDefault: true },
     reported: "1.3.0",
     storage: { kind: "declared", formats: null },
   };
@@ -480,7 +480,7 @@ function ambyteTarget(port: SerialPort): GroupFlashMember {
   return {
     ...target(port),
     family: "ambyte",
-    release: { kind: "picked", release: AMBYTE_V140 },
+    release: { kind: "picked", release: AMBYTE_V140, isDefault: true },
   };
 }
 

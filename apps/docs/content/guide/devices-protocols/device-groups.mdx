@@ -141,8 +141,15 @@ read from its identity, as on its **Firmware** tab. To give it new ones, use
 
 **Releases** holds one release for each family among the members Flash reaches, and
 every member of that family gets it. The newest stable release that can be flashed at a
-bench is picked for you; pick another if you need to. **No release, skip these devices**
-leaves that family out of the run.
+bench is the default, and the list says so until you pick one yourself. **No release, skip
+these devices** leaves that family out of the run.
+
+The default never takes a unit back to an older release. If an Ambyte runs a newer release
+than the default, for example a release candidate, the run skips it. To take it back, pick
+the older release yourself, even when it is the one shown as the default. The Ambyte's row
+under **Devices on this computer** then says which version it runs and which one it goes
+back to. The release still goes on only if it keeps the unit's measurements readable. A
+MiniPAR or an Ambit is never taken back.
 
 Flash cannot start until every family's releases have loaded. A family whose releases
 could not be read says so and offers **Try again**. If they still cannot be read when you
@@ -166,13 +173,12 @@ ends.
 - **Succeeded**: the restarted unit reports the release's version.
 - **Skipped**: left out with the reason, and no flash is recorded. A member whose unit
   reported the picked release when it connected is skipped as already on it. A member
-  whose unit runs a newer release than the one picked is skipped too, since a release
-  older than the unit's names nothing it can safely fall back to. An Ambyte is not
-  skipped for this: its release declares what it can read, so it is written if it keeps
-  the unit's measurements readable and fails if it does not. A member whose family
-  has **No release** is skipped with that. A member whose unit was unplugged, or was not
-  connected for another reason, by the time its turn came is skipped, and the run goes on
-  with the next member.
+  whose unit runs a newer release than the one it would get is skipped too, except an
+  Ambyte whose older release [you picked yourself](#pick-a-release-for-each-family): that
+  one is written if it keeps the unit's measurements readable and fails if it does not. A
+  member whose family has **No release** is skipped with that. A member whose unit was
+  unplugged, or was not connected for another reason, by the time its turn came is
+  skipped, and the run goes on with the next member.
 - **Failed**: the step it stopped at and the reason, as the device's **Flashes** list
   shows it. The run
   [checks the release](/guide/devices-protocols/firmware#what-is-checked-before-a-write)
@@ -235,11 +241,13 @@ between visits, and the fields are empty again once the run ends.
 ### A release, or the one each unit runs
 
 **Releases** holds the Ambyte releases that can be flashed at a bench, with the newest
-stable one picked. Every Ambyte in the run gets that release with its settings image, even
-one that already runs it. **Keep the release each unit runs** writes the settings image
-alone over the release each unit runs. A unit that named no firmware when it connected
-cannot keep its release, so its row says so and the run skips it; pick a release to write
-with its credentials.
+stable one as the default. Every Ambyte in the run gets that release with its settings
+image, even one that already runs it. An Ambyte on a newer release is skipped, and keeps
+the credentials it has, unless you pick the older release yourself. Its row then says from
+which version it goes back, [as for Flash](#pick-a-release-for-each-family). **Keep the
+release each unit runs** writes the settings image alone over the release each unit runs.
+A unit that named no firmware when it connected cannot keep its release, so its row says
+so and the run skips it; pick a release to write with its credentials.
 
 ### Ambytes that already hold a certificate
 

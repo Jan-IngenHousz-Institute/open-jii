@@ -152,7 +152,9 @@ export function GroupBenchCredentials({
     }
 
     const release = pickedRelease(family);
-    return release === null ? { kind: "running" } : { kind: "picked", release };
+    return release === null
+      ? { kind: "running" }
+      : { kind: "picked", release, isDefault: !picks.has(family) };
   }
 
   function reportedBy(member: IotDeviceGroupMember): string | undefined {
@@ -186,13 +188,16 @@ export function GroupBenchCredentials({
     ];
   });
 
+  const turnById = new Map(
+    runMembers.map((member) => [member.deviceId, GroupBenchFlashRun.credentialsTurnOf(member)]),
+  );
   const statusById = new Map(members.map((member) => [member.deviceId, member.status]));
 
   // A certificate is lost the moment the image is issued, and the run issues only for those it
   // does not skip.
   function willRotate(member: GroupFlashMember) {
     const holdsCertificate = statusById.get(member.deviceId) === "active";
-    const isIssued = GroupBenchFlashRun.credentialsTurnOf(member).kind === "write";
+    const isIssued = turnById.get(member.deviceId)?.kind === "write";
     return holdsCertificate && isIssued;
   }
 
@@ -249,6 +254,7 @@ export function GroupBenchCredentials({
         keepsRunning
         isError={readByFamily.get(family)?.isError ?? false}
         picked={pickedRelease(family)?.version ?? null}
+        isDefault={!picks.has(family)}
         disabled={isRunning}
         onPick={handlePick}
         onRetry={handleRetryReleases}
@@ -258,6 +264,7 @@ export function GroupBenchCredentials({
 
   function renderMemberRow(member: IotDeviceGroupMember) {
     const eligibility = eligibilityById.get(member.deviceId);
+    const turn = turnById.get(member.deviceId);
     return (
       eligibility !== undefined && (
         <GroupBenchCredentialsMemberRow
@@ -266,6 +273,7 @@ export function GroupBenchCredentials({
           label={labels.get(member.deviceId) ?? member.serialNumber}
           eligibility={eligibility}
           cannotKeepRelease={cannotKeepRelease(member)}
+          goesBack={turn?.kind === "write" ? turn.goesBack : undefined}
           otherExperimentCount={otherExperimentsById.get(member.deviceId) ?? 0}
         />
       )

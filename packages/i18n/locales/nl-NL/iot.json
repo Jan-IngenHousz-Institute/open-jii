@@ -989,6 +989,7 @@
           "releasesDescription": "Kies één release voor elke familie onder de leden die Flashen bereikt.",
           "releasesEmpty": "Geen lid op deze computer kan worden geflasht, dus er is geen release te kiezen.",
           "releaseLabel": "Release voor {{productName}}",
+          "releaseDefault": "{{version}}, nieuwste stabiele",
           "releaseNone": "Geen release, deze apparaten overslaan",
           "releaseUnflashable": "Geen release van {{productName}} kan aan de werkbank worden geflasht, dus deze apparaten worden overgeslagen.",
           "releasesLoadError": "De releases van {{productName}} konden niet worden geladen.",
@@ -997,6 +998,7 @@
           "devicesEmpty": "Er staat nog geen lid op deze computer. Verbind hierboven een apparaat.",
           "reaches": "Flashen bereikt het",
           "notFlashed": "Niet geflasht",
+          "goesBack": "Dit exemplaar gaat terug van {{running}} naar {{version}}, als de metingen erop dan leesbaar blijven.",
           "checking": "Controleren",
           "ineligible": {
             "twoStageUpdater": "Een MultispeQ wacht op de updater in twee stappen voor zijn firmware, dus hij wordt hier niet geflasht.",
