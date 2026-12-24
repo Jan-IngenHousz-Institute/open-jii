@@ -206,7 +206,13 @@ export class CreateCalibrationRunUseCase {
 
     const firmwareIssue = firmwareRangeIssue(definition, body.firmwareVersion);
     if (firmwareIssue) {
-      return failure(AppError.badRequest(firmwareIssue));
+      const { name, minFirmwareVersion, maxFirmwareVersion } = definition;
+      return failure(
+        AppError.reason(firmwareIssue, "DRAFT_OUT_OF_RANGE", {
+          definitionName: name,
+          range: { minFirmwareVersion, maxFirmwareVersion },
+        }),
+      );
     }
     return success({ ...definition, versionId: null });
   }

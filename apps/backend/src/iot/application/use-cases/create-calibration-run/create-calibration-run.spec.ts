@@ -217,6 +217,28 @@ describe("CreateCalibrationRunUseCase", () => {
       expect(runs).toEqual([{ versionId: null }]);
     });
 
+    it("refuses a test run once the draft's range leaves the unit out, with the range it has now", async () => {
+      const readings = { payload: { par_counts: [{ counts: 1480 }] } };
+      assertSuccess(await run({ ...readings, firmwareVersion: "1.05" }));
+      const edited = await definitionRepository.update(definitionId, {
+        minFirmwareVersion: "1.06",
+      });
+      assertSuccess(edited);
+
+      const outside = await run({ ...readings, firmwareVersion: "1.05" });
+      const unreported = await run(readings);
+
+      for (const result of [outside, unreported]) {
+        assertFailure(result);
+        expect(result.error.code).toBe("DRAFT_OUT_OF_RANGE");
+        expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
+        expect(result.error.details).toEqual({
+          definitionName: edited.value?.name,
+          range: { minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+        });
+      }
+    });
+
     it("runs the draft as a test run when the body names no version", async () => {
       const result = await run({ payload: { par_counts: [{ counts: 1480 }] } });
 
