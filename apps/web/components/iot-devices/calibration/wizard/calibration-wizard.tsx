@@ -2358,7 +2358,7 @@ export function CalibrationWizard({
       {/* The rail is the session, and by Done the session is over: its ports are released,
           so it would show a bench of idle circles beside a summary saying all went well.
           The column stays so the card does not jump width at the last step. */}
-      <div className="lg:sticky lg:top-20 lg:self-start">
+      <div className="min-w-0 lg:sticky lg:top-20 lg:self-start">
         {step !== "done" && (
           <CalibrationSessionRail
             units={units}

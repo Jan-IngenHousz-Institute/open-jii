@@ -257,7 +257,8 @@ vi.mock("@repo/i18n", () => ({
                                         key === "iot.calibration.connect.runsVersion" ||
                                         key === "iot.calibration.connect.outsideVersion" ||
                                         key === "iot.calibration.connect.outsideDraft" ||
-                                        key === "iot.calibration.connect.outsideDraftUnreported") &&
+                                        key === "iot.calibration.connect.outsideDraftUnreported" ||
+                                        key === "iot.calibration.connect.roleOtherName") &&
                                       options
                                     ? [key, ...Object.values(options).map(String)].join(":")
                                     : key === "iot.devices.benchReference.setBy" && options

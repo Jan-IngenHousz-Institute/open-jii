@@ -333,7 +333,7 @@ export function CalibrationConnectStep({
             <AlertDescription className="space-y-2">
               <span className="block">
                 {t("iot.calibration.connect.roleOtherName", {
-                  model: status.model,
+                  model: status.declaration?.name ?? status.model,
                   handshake: role.handshake,
                 })}
               </span>

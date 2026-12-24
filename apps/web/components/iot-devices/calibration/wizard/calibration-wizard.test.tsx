@@ -1615,6 +1615,21 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         },
       });
 
+      /** The lamp role names revision 4 of the declaration, under the handshake its author gave it. */
+      function definitionNamingRevision(handshake: string) {
+        return createCalibrationDefinition({
+          ...DECLARED_DEFINITION,
+          captureProcedure: {
+            ...DECLARED_DEFINITION.captureProcedure,
+            instruments: [
+              { role: "dut" },
+              { role: "lamp", handshake, declaration: { id: LAMP_DECLARATION.id, revision: 4 } },
+              { role: "par_ref", handshake: new MicroPythonParReference().identityToken },
+            ],
+          },
+        });
+      }
+
       function mountDeclarations(declaration = LAMP_DECLARATION) {
         server.mount(contract.iot.listMyBenchInstrumentDeclarations, { body: [declaration] });
       }
@@ -1630,6 +1645,23 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
         });
       }
+
+      it("goes by its declared name in the session rail, never by the model the bench gives it", async () => {
+        mountProcedure(DECLARED_DEFINITION);
+        mountDeclarations();
+        attachMiniPar([420, 150, 8.33]);
+        mockOpenSerialPort
+          .mockResolvedValueOnce(declaredPort(LAMP).transport)
+          .mockResolvedValueOnce(referencePort([402.12, 142.92, 6.92]).transport);
+        renderWizard();
+
+        await connectDeclaredBench();
+
+        const rail = screen.getByRole("complementary", { name: "iot.calibration.rail.title" });
+        expect(within(rail).getByText(LAMP.name)).toBeInTheDocument();
+        expect(within(rail).getByText(new MicroPythonParReference().model)).toBeInTheDocument();
+        expect(screen.queryByText(/declared:/)).toBeNull();
+      });
 
       it("sends the lamp's setpoints and safe command to its own port only", async () => {
         mountProcedure(DECLARED_DEFINITION);
@@ -1714,26 +1746,31 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         });
       });
 
+      it("goes by its declared name when it does not answer to the name its author typed for the role", async () => {
+        mountProcedure(definitionNamingRevision("Bench 2 lamp"));
+        mountDeclarations();
+        server.mount(contract.iot.getCalibrationRigDeclaration, {
+          body: { ...LAMP, revision: 4, organizationId: LAMP_DECLARATION.organizationId },
+        });
+        attachMiniPar([420, 150, 8.33]);
+        mockOpenSerialPort.mockResolvedValueOnce(declaredPort(LAMP).transport);
+        renderWizard();
+
+        await chooseProcedure();
+        await connectBenchRole(0);
+
+        expect(
+          await within(benchRow(0)).findByText(
+            `iot.calibration.connect.roleOtherName:${LAMP.name}:Bench 2 lamp`,
+          ),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/declared:/)).toBeNull();
+      });
+
       // Another organization's bench: nothing of the lab's is listed for the operator, and the
       // calibration hands over the revision its author chose, which the run records.
       it("runs the revision the calibration names on a bench outside the declaring lab, and records it", async () => {
-        mountProcedure(
-          createCalibrationDefinition({
-            ...DECLARED_DEFINITION,
-            captureProcedure: {
-              ...DECLARED_DEFINITION.captureProcedure,
-              instruments: [
-                { role: "dut" },
-                {
-                  role: "lamp",
-                  handshake: "DP832",
-                  declaration: { id: LAMP_DECLARATION.id, revision: 4 },
-                },
-                { role: "par_ref", handshake: new MicroPythonParReference().identityToken },
-              ],
-            },
-          }),
-        );
+        mountProcedure(definitionNamingRevision("DP832"));
         server.mount(contract.iot.listMyBenchInstrumentDeclarations, { body: [] });
         const named = server.mount(contract.iot.getCalibrationRigDeclaration, {
           body: {

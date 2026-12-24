@@ -192,7 +192,9 @@ describe("CalibrationConnectStep", () => {
     );
 
     const row = benchRows()[0];
-    expect(within(row).getByText("iot.calibration.connect.roleOtherName")).toBeInTheDocument();
+    expect(
+      within(row).getByText("iot.calibration.connect.roleOtherName:minipar-reference:Par_REF"),
+    ).toBeInTheDocument();
     expect(within(row).getByText("MiniPAR,1.1,1.05 | NoName")).toBeInTheDocument();
 
     await userEvent.click(
