@@ -7,7 +7,12 @@ import { AmbitManifest, AmbyteFlashBundle, FLASH_FAMILY_SPECS } from "@repo/iot"
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import type { AmbyteUnitReport } from "./ambyte-unit-check";
-import { BenchFlash, RESTART_WAIT_SECONDS } from "./bench-flash";
+import {
+  BENCH_FLASH_STEPS,
+  BenchFlash,
+  RESTART_WAIT_SECONDS,
+  isStepAfterVerify,
+} from "./bench-flash";
 import type {
   BenchFlashFailure,
   BenchFlashRecord,
@@ -120,6 +125,11 @@ function failureOf(result: BenchFlashResult) {
   expect(result.outcome).toBe("failed");
   return result.outcome === "failed" ? zReportedDeviceActionFailure.parse(result.failure) : null;
 }
+
+// A refused row and settings that were not issued stop a flash before anything is written.
+it("counts only the restart and the identity check as steps after the images verified", () => {
+  expect(BENCH_FLASH_STEPS.filter(isStepAfterVerify)).toEqual(["restart", "check_identity"]);
+});
 
 describe("BenchFlash", () => {
   it("writes the four regions, checks them back and succeeds once the unit reports the manifest's version", async () => {

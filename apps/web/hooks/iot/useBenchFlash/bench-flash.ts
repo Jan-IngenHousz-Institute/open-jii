@@ -14,6 +14,9 @@ import { FlashPlan, FlashRefusedError, Md5 } from "@repo/iot";
 
 import type { AmbyteUnitReport } from "./ambyte-unit-check";
 
+/** The steps that run once every image was read back, so a flash that stops there put its release on. */
+const STEPS_AFTER_VERIFY = ["restart", "check_identity"] as const;
+
 /** Where a flash stopped, as the device action record keeps it. */
 export const BENCH_FLASH_STEPS = [
   "download",
@@ -22,13 +25,15 @@ export const BENCH_FLASH_STEPS = [
   "check_partition_table",
   "write",
   "verify",
-  "restart",
-  "check_identity",
+  ...STEPS_AFTER_VERIFY,
   "record",
   "issue",
 ] as const;
 
 export type BenchFlashStep = (typeof BENCH_FLASH_STEPS)[number];
+
+export const isStepAfterVerify = (step: string) =>
+  STEPS_AFTER_VERIFY.some((after) => after === step);
 
 export type BenchFlashStage = "downloading" | "connecting" | "writing" | "verifying" | "restarting";
 
