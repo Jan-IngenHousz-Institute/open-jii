@@ -20,7 +20,7 @@ import { isSensorFamily, SENSOR_FAMILIES } from "./families.ts";
 export interface IdentifyDeviceOptions {
   /** Per-probe reply timeout in ms (default 2000). */
   probeTimeoutMs?: number;
-  /** Extra hello attempts after silence or an unrecognized reply (default 1). */
+  /** Extra hello attempts after silence, a damaged or an unrecognized reply (default 1). */
   helloRetries?: number;
   /**
    * Quiet gap that ends the pre-probe drain of startup output, in ms (default
@@ -80,10 +80,14 @@ interface ProbeOptions {
  */
 function createProbeSession(transport: ITransportAdapter) {
   let buffer = "";
+  let isDamaged = false;
   let onChunk: (() => void) | undefined;
   transport.onDataReceived((chunk) => {
     buffer += chunk;
     onChunk?.();
+  });
+  transport.onDataLost?.(() => {
+    isDamaged = true;
   });
 
   /** Discard input until the line has been quiet for quietMs (capped); returns the discarded text. */
@@ -107,8 +111,9 @@ function createProbeSession(transport: ITransportAdapter) {
     });
   }
 
-  async function probe(payload: string, options: ProbeOptions): Promise<string> {
+  async function exchange(payload: string, options: ProbeOptions): Promise<string> {
     buffer = "";
+    isDamaged = false;
     await transport.send(payload);
     if (options.isComplete(buffer)) return buffer;
     return new Promise<string>((resolve) => {
@@ -123,6 +128,12 @@ function createProbeSession(transport: ITransportAdapter) {
         resolve(buffer);
       };
     });
+  }
+
+  /** What is left of a damaged reply can still read as another version, so it counts as silence. */
+  async function probe(payload: string, options: ProbeOptions): Promise<string> {
+    const reply = await exchange(payload, options);
+    return isDamaged ? "" : reply;
   }
 
   return { settle, probe };

@@ -126,6 +126,64 @@ describe("identifyDevice", () => {
     expect(result.checksum).toBe("ABCD1234");
   });
 
+  describe("on a line that loses part of a hello", () => {
+    /** Answers each hello in turn; a null in a reply is where the line breaks and reads on. */
+    function damagedLine(replies: (string | null)[][]) {
+      let loseData: () => void = () => undefined;
+      const hellos = [...replies];
+      const transport = createMockTransport((payload, reply) => {
+        const wake = payload === "hello\n" ? ["NEW AmbitV003 Ready\n"] : [];
+        const parts = payload === HELLO ? (hellos.shift() ?? []) : wake;
+        for (const part of parts) {
+          if (part === null) setTimeout(() => loseData(), 0);
+          else reply(part);
+        }
+      });
+      transport.onDataLost = (callback) => {
+        loseData = callback;
+      };
+      return transport;
+    }
+
+    it("asks again once and takes the version of the whole reply", async () => {
+      const transport = damagedLine([
+        ["NEW AmbitV003 Ready FW:1.", null, "0\n"],
+        ["NEW AmbitV003 Ready FW:1.4.0\n"],
+      ]);
+
+      const { family, info } = await identifyDevice(transport, { probeTimeoutMs: 20 });
+
+      expect(family).toBe("ambit");
+      expect(info.firmwareVersion).toBe("1.4.0");
+      expect(transport.sent.filter((line) => line === HELLO)).toHaveLength(2);
+    });
+
+    it("names neither a family nor a version when the second reply is damaged too", async () => {
+      const damaged = ["NEW AmbitV003 Ready FW:1.", null, "0\n"];
+      const transport = damagedLine([damaged, damaged]);
+
+      const { family, info } = await identifyDevice(transport, { probeTimeoutMs: 20 });
+
+      expect(family).toBe("generic");
+      expect(info.firmwareVersion).toBeUndefined();
+      expect(transport.sent.filter((line) => line === HELLO)).toHaveLength(2);
+    });
+
+    it("takes a whole reply that follows damage to the unit's startup output", async () => {
+      const transport = createMockTransport((payload, reply) => {
+        if (payload === HELLO || payload === "hello\n") reply("NEW AmbitV003 Ready FW:1.4.0\n");
+      });
+      transport.onDataLost = (callback) => {
+        setTimeout(callback, 0);
+      };
+
+      const { info } = await identifyDevice(transport, { probeTimeoutMs: 20, settleMs: 10 });
+
+      expect(info.firmwareVersion).toBe("1.4.0");
+      expect(transport.sent.filter((line) => line === HELLO)).toHaveLength(1);
+    });
+  });
+
   it("classifies older firmware's 'Instrument Ready' as multispeq", async () => {
     const transport = createMockTransport((payload, reply) => {
       if (payload === HELLO) reply("Instrument Ready\n");
