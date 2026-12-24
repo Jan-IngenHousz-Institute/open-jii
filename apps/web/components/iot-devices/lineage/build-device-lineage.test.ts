@@ -109,8 +109,20 @@ describe("buildDeviceLineage", () => {
     const model = buildDeviceLineage(
       buildInput({
         boundExperiments: [
-          { id: EXPERIMENT_A, name: "Soil", status: "active", addedAt: "2026-08-01T00:00:00Z" },
-          { id: EXPERIMENT_B, name: "Field", status: "active", addedAt: "2026-08-01T00:00:00Z" },
+          {
+            id: EXPERIMENT_A,
+            name: "Soil",
+            status: "active",
+            organizationId: null,
+            addedAt: "2026-08-01T00:00:00Z",
+          },
+          {
+            id: EXPERIMENT_B,
+            name: "Field",
+            status: "active",
+            organizationId: null,
+            addedAt: "2026-08-01T00:00:00Z",
+          },
         ],
         monitoring: {
           ...EMPTY_MONITORING,

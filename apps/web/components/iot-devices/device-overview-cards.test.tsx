@@ -383,6 +383,8 @@ describe("DeviceOverviewCards", () => {
             validFrom: "2026-09-01T10:05:00.000Z",
             writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
             writeResult: { verified: true },
+            firmwareRange: null,
+            onDevice: null,
           },
           led: {
             coefficients: { act: 0.24 },
@@ -391,6 +393,8 @@ describe("DeviceOverviewCards", () => {
             validFrom: "2026-09-02T10:05:00.000Z",
             writtenToDeviceAt: "2026-09-02T10:06:00.000Z",
             writeResult: { verified: false, error: "readback disagreed" },
+            firmwareRange: null,
+            onDevice: null,
           },
         },
       }),

@@ -114,9 +114,9 @@ function render(ui: ReactElement, options?: CustomRenderOptions): CustomRenderRe
  */
 function renderHook<TResult, TProps = undefined>(
   hook: TProps extends undefined ? () => TResult : (props: TProps) => TResult,
-  options?: { queryClient?: QueryClient; initialProps?: TProps },
+  options?: { queryClient?: QueryClient; initialProps?: TProps; reactStrictMode?: boolean },
 ) {
-  const { queryClient, initialProps } = options ?? {};
+  const { queryClient, initialProps, reactStrictMode } = options ?? {};
 
   function Wrapper({ children }: WrapperProps) {
     return <AllProviders queryClient={queryClient}>{children}</AllProviders>;
@@ -124,6 +124,7 @@ function renderHook<TResult, TProps = undefined>(
 
   const hookResult = rtlRenderHook<TResult, TProps>(hook, {
     wrapper: Wrapper,
+    reactStrictMode,
     ...(initialProps !== undefined && { initialProps }),
   });
   // eslint-disable-next-line react-hooks/rules-of-hooks -- useRouter is globally mocked in setup.ts

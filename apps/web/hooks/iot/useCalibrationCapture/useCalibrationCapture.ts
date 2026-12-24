@@ -10,7 +10,7 @@ import type {
   CalibrationRunPayload,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { isComparableSerial, serialsMatch } from "@repo/api/domains/iot/iot.schema";
 import type { CaptureProcedure, CapturePayload, ProcedureProgress } from "@repo/iot";
 import { ProcedureAborted, runCaptureProcedure, runVerificationProcedure } from "@repo/iot";
 
@@ -44,8 +44,6 @@ export type UnitIdentity =
   | { kind: "match"; serial: string }
   | { kind: "mismatch"; reported: string; expected: string };
 
-const MAC_ADDRESS = /^([0-9a-f]{2}[:-]?){5}[0-9a-f]{2}$/i;
-
 function identifyUnit(
   reported: string | undefined,
   expected: string | null,
@@ -60,11 +58,10 @@ function identifyUnit(
     return { kind: "reported", serial: reported };
   }
   // A MiniPAR reports its MAC, which a device registered under a case label cannot be held against.
-  const isCaseLabel = family === "minipar" && !MAC_ADDRESS.test(expected.trim());
-  if (isCaseLabel) {
+  if (!isComparableSerial(expected, family)) {
     return { kind: "unnamed" };
   }
-  return serialsMatch(reported, expected)
+  return serialsMatch(reported, expected, family)
     ? { kind: "match", serial: reported }
     : { kind: "mismatch", reported, expected };
 }

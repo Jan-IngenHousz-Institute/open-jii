@@ -46,21 +46,35 @@ import type {
 } from "@repo/api/domains/experiment/locations/experiment-locations.schema";
 import type { ExperimentTransferRequest } from "@repo/api/domains/experiment/transfer-requests/experiment-transfer-requests.schema";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import type { BenchInstrumentDeclaration } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type {
+  ActiveCalibrationBlock,
   ActiveDeviceCalibration,
   CalibrationDefinition,
   CalibrationDefinitionDetail,
+  CalibrationDefinitionRun,
+  CalibrationDefinitionRunChart,
+  CalibrationDefinitionRunPage,
+  CalibrationDefinitionRunPoint,
   CalibrationDefinitionSummary,
+  CalibrationDefinitionVersion,
+  CalibrationDefinitionVersionSummary,
   CalibrationRun,
   CalibrationRunDetail,
   DeviceCalibration,
+  ProvenFirmwareRange,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type {
+  CredentialsAction,
+  FlashAction,
+} from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type {
   IotDeviceGroupDetail,
   IotDeviceGroupListItem,
   IotDeviceGroupMember,
   IotDeviceGroupMemberHealth,
 } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
+import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { IotDeviceDetail, IotDeviceWithConnectivity } from "@repo/api/domains/iot/iot.schema";
 import type { Macro, MacroDetail, MacroProtocolEntry } from "@repo/api/domains/macro/macro.schema";
 import type { OrganizationJoinRequest } from "@repo/api/domains/organization/join-requests/organization-join-requests.schema";
@@ -1375,6 +1389,8 @@ export function createIotDevice(
     createdBy: crypto.randomUUID(),
     organizationId: null,
     visibility: "private",
+    benchReferenceAt: null,
+    benchReferenceBy: null,
     createdAt: "2025-01-01T00:00:00.000Z",
     updatedAt: "2025-01-10T00:00:00.000Z",
     // Unknown by default: the fleet index is an enrichment, not a given.
@@ -1412,6 +1428,7 @@ export function createIotDeviceDetail(overrides: Partial<IotDeviceDetail> = {}):
   return {
     ...createIotDevice(overrides),
     capabilities: createCapabilities({ canContribute: false, canLeave: false }),
+    credentialsNotOnUnit: false,
     ...overrides,
   };
 }
@@ -1458,6 +1475,7 @@ export function createCalibrationDefinition(
       },
     },
     minFirmwareVersion: null,
+    maxFirmwareVersion: null,
     organizationId: null,
     visibility: "public",
     createdBy: crypto.randomUUID(),
@@ -1472,8 +1490,14 @@ export function createCalibrationDefinitionDetail(
 ): CalibrationDefinitionDetail {
   return {
     ...createCalibrationDefinition(overrides),
+    isDraft: true,
+    releasedAt: null,
+    releasedBy: null,
+    latestReleasedVersion: null,
     capabilities: createCapabilities(),
     runCount: 0,
+    testRunCount: 0,
+    hasTestRuns: false,
     ...overrides,
   };
 }
@@ -1486,9 +1510,83 @@ export function createCalibrationDefinitionSummary(
     script: _script,
     outputSchema: _schema,
     minFirmwareVersion: _minimum,
+    maxFirmwareVersion: _maximum,
     ...summary
   } = createCalibrationDefinition();
-  return { ...summary, ...overrides };
+  return {
+    ...summary,
+    isDraft: false,
+    releasedAt: "2026-09-02T00:00:00.000Z",
+    releasedBy: summary.createdBy,
+    latestReleasedVersion: summary.version,
+    ...overrides,
+  };
+}
+
+export function createCalibrationDefinitionVersion(
+  overrides: Partial<CalibrationDefinitionVersion> = {},
+): CalibrationDefinitionVersion {
+  const { id, captureProcedure, script, outputSchema, createdBy } = createCalibrationDefinition();
+  return {
+    id: crypto.randomUUID(),
+    definitionId: id,
+    version: 1,
+    captureProcedure,
+    script,
+    outputSchema,
+    minFirmwareVersion: null,
+    maxFirmwareVersion: null,
+    createdBy,
+    createdAt: "2026-09-02T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+export function createCalibrationDefinitionVersionSummary(
+  overrides: Partial<CalibrationDefinitionVersionSummary> = {},
+): CalibrationDefinitionVersionSummary {
+  const {
+    captureProcedure: _procedure,
+    script: _script,
+    outputSchema: _schema,
+    ...summary
+  } = createCalibrationDefinitionVersion();
+  return { ...summary, releasedByName: "Bench Lead", ...overrides };
+}
+
+/** A lamp supply answering `*IDN?` at 9600 baud, one setpoint and one reading. */
+export function createBenchInstrumentDeclaration(
+  overrides: Partial<BenchInstrumentDeclaration> = {},
+): BenchInstrumentDeclaration {
+  const id = overrides.id ?? crypto.randomUUID();
+  const createdBy = crypto.randomUUID();
+  return {
+    id,
+    organizationId: crypto.randomUUID(),
+    createdBy,
+    createdAt: "2026-12-01T09:00:00.000Z",
+    updatedAt: "2026-12-01T09:00:00.000Z",
+    latestRevision: {
+      declarationId: id,
+      revision: 1,
+      createdBy,
+      createdAt: "2026-12-01T09:00:00.000Z",
+      name: "Rigol lamp supply",
+      identityCommand: "*IDN?",
+      identityText: "RIGOL TECHNOLOGIES,DP832",
+      baudRate: 9600,
+      lineEnding: "crlf",
+      setpoints: [
+        { name: "current_a", unit: "A", command: "CURR {value}", min: 0, max: 3, decimals: 3 },
+      ],
+      readings: [
+        { name: "current_out", unit: "A", command: "MEAS:CURR?", pattern: "^([-+0-9.]+)$" },
+      ],
+      isReference: false,
+      safeCommand: "OUTP OFF",
+    },
+    ...overrides,
+  };
 }
 
 export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): CalibrationRun {
@@ -1496,6 +1594,7 @@ export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): C
     id: crypto.randomUUID(),
     definitionId: crypto.randomUUID(),
     definitionVersion: 1,
+    definitionVersionId: crypto.randomUUID(),
     deviceId: crypto.randomUUID(),
     requestedBy: crypto.randomUUID(),
     inputSource: "bench_wizard",
@@ -1508,6 +1607,8 @@ export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): C
       },
     },
     skippedSeries: null,
+    instruments: null,
+    unitName: null,
     preInfo: null,
     postInfo: null,
     firmwareVersion: "1.03",
@@ -1515,10 +1616,150 @@ export function createCalibrationRun(overrides: Partial<CalibrationRun> = {}): C
     reviewedBy: null,
     reviewedAt: null,
     finishedAt: "2026-09-01T10:00:05.000Z",
+    sittingId: null,
     createdAt: "2026-09-01T10:00:00.000Z",
     updatedAt: "2026-09-01T10:00:05.000Z",
     ...overrides,
   };
+}
+
+export function createFlashAction(overrides: Partial<FlashAction> = {}): FlashAction {
+  return {
+    id: crypto.randomUUID(),
+    deviceId: crypto.randomUUID(),
+    kind: "flash",
+    channel: "bench",
+    performedBy: { id: crypto.randomUUID(), name: "Bea Bench" },
+    written: { tag: "v1.4.0", version: "1.4.0" },
+    outcome: "succeeded",
+    failure: null,
+    startedAt: "2026-12-01T10:00:00.000Z",
+    finishedAt: "2026-12-01T10:02:30.000Z",
+    ...overrides,
+  };
+}
+
+export function createCredentialsAction(
+  overrides: Partial<CredentialsAction> = {},
+): CredentialsAction {
+  return {
+    id: crypto.randomUUID(),
+    deviceId: crypto.randomUUID(),
+    kind: "credentials",
+    channel: "bench",
+    performedBy: { id: crypto.randomUUID(), name: "Bea Bench" },
+    written: {
+      thingName: "ambyte_bench_1",
+      experimentId: crypto.randomUUID(),
+      certificateId: null,
+    },
+    outcome: "succeeded",
+    failure: null,
+    startedAt: "2026-12-01T10:00:00.000Z",
+    finishedAt: "2026-12-01T10:02:30.000Z",
+    ...overrides,
+  };
+}
+
+export function createFirmwareRelease(overrides: Partial<FirmwareRelease> = {}): FirmwareRelease {
+  const version = overrides.version ?? "v1.4.0";
+  const asset = (name: string) => ({
+    name,
+    sizeBytes: 1024,
+    downloadUrl: `https://github.com/Jan-IngenHousz-Institute/ambit/releases/download/${version}/${name}`,
+  });
+
+  return {
+    version,
+    name: null,
+    publishedAt: "2026-10-06T12:00:00.000Z",
+    prerelease: false,
+    latest: false,
+    notesHtml: null,
+    releaseUrl: `https://github.com/Jan-IngenHousz-Institute/ambit/releases/tag/${version}`,
+    assets: [
+      asset("manifest.json"),
+      asset("bootloader.bin"),
+      asset("partitions.bin"),
+      asset("boot_app0.bin"),
+      asset(`ambit-fw-${version}.bin`),
+    ],
+    ...overrides,
+  };
+}
+
+export function createCalibrationDefinitionRun(
+  overrides: Partial<CalibrationDefinitionRun> = {},
+): CalibrationDefinitionRun {
+  return {
+    id: crypto.randomUUID(),
+    definitionId: crypto.randomUUID(),
+    definitionVersion: 1,
+    definitionVersionId: crypto.randomUUID(),
+    deviceId: crypto.randomUUID(),
+    deviceName: "MiniPAR 01",
+    status: "approved",
+    requestedBy: crypto.randomUUID(),
+    requestedByName: "Ada Bench",
+    reviewedBy: crypto.randomUUID(),
+    reviewedByName: "Lin Reviewer",
+    reviewedAt: "2026-09-01T10:05:00.000Z",
+    finishedAt: "2026-09-01T10:00:05.000Z",
+    createdAt: "2026-09-01T10:00:00.000Z",
+    blocks: {
+      par: { status: "computed", coefficients: { slope: 0.96, intercept: -1.08 }, r2: 0.9998 },
+    },
+    instruments: null,
+    writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
+    ...overrides,
+  };
+}
+
+/** One page of a calibration's runs, holding all of them unless told otherwise. */
+export function createCalibrationDefinitionRunPage(
+  items: CalibrationDefinitionRun[] = [createCalibrationDefinitionRun()],
+  overrides: Partial<CalibrationDefinitionRunPage> = {},
+): CalibrationDefinitionRunPage {
+  return {
+    items,
+    page: 1,
+    pageSize: 20,
+    totalPages: 1,
+    totalCount: items.length,
+    testRunCount: 0,
+    ...overrides,
+  };
+}
+
+/** A run as the chart's read gives it: each block's single numbers, without its arrays. */
+export function createCalibrationDefinitionRunPoint(
+  run: CalibrationDefinitionRun = createCalibrationDefinitionRun(),
+): CalibrationDefinitionRunPoint {
+  const blocks: CalibrationDefinitionRunPoint["blocks"] = {};
+  for (const [name, block] of Object.entries(run.blocks ?? {})) {
+    blocks[name] = {};
+    for (const [coefficient, value] of Object.entries(block.coefficients ?? {})) {
+      if (typeof value === "number") {
+        blocks[name][coefficient] = value;
+      }
+    }
+  }
+
+  return {
+    id: run.id,
+    deviceId: run.deviceId,
+    deviceName: run.deviceName,
+    createdAt: run.createdAt,
+    blocks,
+  };
+}
+
+/** A calibration's runs as its chart plots them, all of them unless told otherwise. */
+export function createCalibrationDefinitionRunChart(
+  runs: CalibrationDefinitionRunPoint[] = [createCalibrationDefinitionRunPoint()],
+  overrides: Partial<CalibrationDefinitionRunChart> = {},
+): CalibrationDefinitionRunChart {
+  return { runs, totalCount: runs.length, ...overrides };
 }
 
 export function createCalibrationRunDetail(
@@ -1533,6 +1774,37 @@ export function createCalibrationRunDetail(
       ],
     },
     params: null,
+    instruments: null,
+    requestedByName: "Bench Operator",
+    reviewedByName: null,
+    ...overrides,
+  };
+}
+
+/** A version's range as a run on firmware inside it proved it, on the day the block was approved. */
+export function createProvenFirmwareRange(
+  overrides: Partial<ProvenFirmwareRange> = {},
+): ProvenFirmwareRange {
+  return {
+    minFirmwareVersion: null,
+    maxFirmwareVersion: null,
+    provenAt: "2026-09-01T10:00:00.000Z",
+    ...overrides,
+  };
+}
+
+export function createActiveCalibrationBlock(
+  overrides: Partial<ActiveCalibrationBlock> = {},
+): ActiveCalibrationBlock {
+  return {
+    coefficients: { slope: 0.96, intercept: -1.08 },
+    calibrationId: crypto.randomUUID(),
+    runId: crypto.randomUUID(),
+    validFrom: "2026-09-01T10:05:00.000Z",
+    writtenToDeviceAt: null,
+    writeResult: null,
+    firmwareRange: null,
+    onDevice: null,
     ...overrides,
   };
 }
@@ -1542,16 +1814,8 @@ export function createActiveDeviceCalibration(
 ): ActiveDeviceCalibration {
   return {
     deviceId: crypto.randomUUID(),
-    blocks: {
-      par: {
-        coefficients: { slope: 0.96, intercept: -1.08 },
-        calibrationId: crypto.randomUUID(),
-        runId: crypto.randomUUID(),
-        validFrom: "2026-09-01T10:05:00.000Z",
-        writtenToDeviceAt: null,
-        writeResult: null,
-      },
-    },
+    blocks: { par: createActiveCalibrationBlock() },
+    benchFirmware: null,
     ...overrides,
   };
 }
@@ -1567,8 +1831,14 @@ export function createDeviceCalibration(
     approvedBy: crypto.randomUUID(),
     validFrom: "2026-09-01T10:05:00.000Z",
     supersededAt: null,
+    blockSupersededAt: Object.fromEntries(
+      Object.keys(overrides.blocks ?? { par: null }).map((name) => [name, null]),
+    ),
     writtenToDeviceAt: null,
+    writtenSerial: null,
     writeResults: null,
+    writes: [],
+    blockWrittenAt: { par: null },
     verification: null,
     createdAt: "2026-09-01T10:05:00.000Z",
     updatedAt: "2026-09-01T10:05:00.000Z",
@@ -1679,6 +1949,7 @@ export function createDeviceGroupMember(
     deviceType: "ambyte",
     status: "active",
     boundExperimentCount: 0,
+    credentialsNotOnUnit: false,
     connected: null,
     lastSeenAt: null,
     addedAt: new Date().toISOString(),

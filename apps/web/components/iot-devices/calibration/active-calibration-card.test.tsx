@@ -23,6 +23,8 @@ describe("ActiveCalibrationCard", () => {
               validFrom: "2026-09-01T10:05:00.000Z",
               writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
               writeResult: { verified: true },
+              firmwareRange: null,
+              onDevice: null,
             },
           },
         })}
@@ -64,6 +66,8 @@ describe("ActiveCalibrationCard", () => {
               validFrom: "2026-09-10T09:00:00.000Z",
               writtenToDeviceAt: "2026-09-10T09:01:00.000Z",
               writeResult: { verified: true },
+              firmwareRange: null,
+              onDevice: null,
             },
             spec: {
               coefficients: { channel_coefficients: [1.5, 2.5] },
@@ -72,6 +76,8 @@ describe("ActiveCalibrationCard", () => {
               validFrom: "2026-01-04T09:00:00.000Z",
               writtenToDeviceAt: null,
               writeResult: null,
+              firmwareRange: null,
+              onDevice: null,
             },
           },
         })}

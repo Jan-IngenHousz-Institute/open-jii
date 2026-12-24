@@ -46,7 +46,15 @@ describe("GroupCredentialResults", () => {
     const user = userEvent.setup();
     renderResults({
       action: "issue",
-      rows: [{ deviceId: DEVICE_ID, thingName: "ambyte_GW-1", credentials: CERT, error: null }],
+      rows: [
+        {
+          deviceId: DEVICE_ID,
+          thingName: "ambyte_GW-1",
+          credentials: CERT,
+          error: null,
+          reason: null,
+        },
+      ],
     });
 
     expect(screen.getByText("iot.devices.credentials.showOnceWarning")).toBeInTheDocument();
@@ -61,12 +69,19 @@ describe("GroupCredentialResults", () => {
     renderResults({
       action: "rotate",
       rows: [
-        { deviceId: DEVICE_ID, thingName: "ambyte_GW-1", credentials: CERT, error: null },
+        {
+          deviceId: DEVICE_ID,
+          thingName: "ambyte_GW-1",
+          credentials: CERT,
+          error: null,
+          reason: null,
+        },
         {
           deviceId: "22222222-2222-4222-8222-222222222222",
           thingName: "ambyte_GW-2",
           credentials: null,
           error: "still rotating",
+          reason: null,
         },
       ],
     });

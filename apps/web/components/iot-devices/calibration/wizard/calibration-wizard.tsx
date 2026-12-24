@@ -20,16 +20,17 @@ import { describeApiError } from "@/util/apiError";
 import { CheckCircle2, CircleDashed, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { writeReportOf } from "@repo/api/domains/iot/calibration/iot-calibration-write-report";
 import type {
   CalibrationFamily,
   CalibrationRun,
   CalibrationRunPayload,
-  CalibrationWriteResults,
-  DeviceCalibration,
+  DeviceCalibrationSummary,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
+import type { CalibrationWriteResults } from "@repo/iot";
 import { canWriteCalibration, isSensorFamily, writeCalibrationBlocks } from "@repo/iot";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
@@ -72,7 +73,7 @@ const PHASE_OF: Record<WizardStep, WizardPhase> = {
 
 /** An approved calibration that has still to reach the device, and the procedure that checks it. */
 export interface CalibrationWriteSession {
-  calibration: DeviceCalibration;
+  calibration: DeviceCalibrationSummary;
   definitionId: string;
 }
 
@@ -124,10 +125,12 @@ export function CalibrationWizard({
   const [submitError, setSubmitError] = useState<ApiErrorText | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [run, setRun] = useState<CalibrationRun | null>(null);
-  const [applied, setApplied] = useState<DeviceCalibration | null>(
+  const [applied, setApplied] = useState<DeviceCalibrationSummary | null>(
     writeSession?.calibration ?? null,
   );
   const [writeResults, setWriteResults] = useState<CalibrationWriteResults | null>(null);
+  // Every report of one write names the same id, so a retry is not recorded as a second write.
+  const [writeId, setWriteId] = useState<string | null>(null);
   const [postInfo, setPostInfo] = useState<Record<string, unknown> | undefined>(undefined);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [isWriting, setIsWriting] = useState(false);
@@ -215,6 +218,7 @@ export function CalibrationWizard({
       const created = await createRun.mutateAsync({
         deviceId: runDeviceId,
         definitionId: definition.data.id,
+        definitionVersion: definition.data.isDraft ? undefined : definition.data.version,
         payload: readings,
         skippedSeries: notRun.length > 0 ? notRun : undefined,
         firmwareVersion: version?.success === true ? version.data : undefined,
@@ -238,7 +242,7 @@ export function CalibrationWizard({
       }
       setStep(isSitting ? "recorded" : "review");
     } catch (error) {
-      setSubmitError(describeApiError(error, t));
+      setSubmitError(describeApiError(error, t, locale));
     } finally {
       setIsSubmitting(false);
     }
@@ -318,6 +322,7 @@ export function CalibrationWizard({
 
   /** The coefficients are on the hardware by the time this can fail, so it records without writing again. */
   async function recordWrite(
+    id: string,
     results: CalibrationWriteResults,
     state: Record<string, unknown> | undefined,
     checked?: CalibrationRunPayload,
@@ -328,7 +333,8 @@ export function CalibrationWizard({
     try {
       await reportWrite.mutateAsync({
         calibrationId: applied.id,
-        writeResults: results,
+        writeId: id,
+        ...writeReportOf(results),
         postInfo: state,
         verification: checked,
         reportedSerial,
@@ -336,7 +342,7 @@ export function CalibrationWizard({
       setIsReported(true);
       return true;
     } catch (error) {
-      setReportError(describeApiError(error, t));
+      setReportError(describeApiError(error, t, locale));
       return false;
     }
   }
@@ -358,15 +364,17 @@ export function CalibrationWizard({
         writableFamily,
         applied.blocks,
       );
+      const id = crypto.randomUUID();
+      setWriteId(id);
       setWriteResults(results);
       setPostInfo(state);
 
       // Recorded before the check starts: a check is operator-paced and the tab may not outlive it.
-      const recorded = await recordWrite(results, state);
+      const recorded = await recordWrite(id, results, state);
 
       const checked = await verifyOnDevice(results);
       if (checked && recorded) {
-        await recordWrite(results, state, checked);
+        await recordWrite(id, results, state, checked);
       }
     } catch (error) {
       setWriteError(messageOf(error));
@@ -396,8 +404,8 @@ export function CalibrationWizard({
   }
 
   function retryReport() {
-    if (!writeResults) return;
-    void recordWrite(writeResults, postInfo, verification ?? undefined);
+    if (!writeResults || writeId === null) return;
+    void recordWrite(writeId, writeResults, postInfo, verification ?? undefined);
   }
 
   // Awaited: the teardown behind it rests the bench through the device's own driver, and a
@@ -964,6 +972,7 @@ export function CalibrationWizard({
     setSubmitError(null);
     setApplied(null);
     setWriteResults(null);
+    setWriteId(null);
     setPostInfo(undefined);
     setWriteError(null);
     setReportError(null);

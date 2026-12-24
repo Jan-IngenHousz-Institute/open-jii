@@ -146,7 +146,9 @@ vi.mock("@repo/i18n", () => ({
     t: (key: string, options?: Record<string, unknown>) =>
       (key === "signInMethods.passkeysCount" ||
         key === "sharing.collaboratorCount" ||
-        key === "workbooks.publishVersionUsedBy") &&
+        key === "workbooks.publishVersionUsedBy" ||
+        key === "iot.calibration.detail.releaseHint" ||
+        key === "organizations.transfer.deviceExperimentsWarning") &&
       typeof options?.count === "number"
         ? `${key}:${options.count}`
         : (key === "workbooks.publishVersionConfirmTitle" ||
@@ -227,9 +229,56 @@ vi.mock("@repo/i18n", () => ({
                                         },
                                       ),
                                     ].join(":")
-                                  : key.startsWith("errors.reason.") && options
+                                  : (key.startsWith("errors.reason.") ||
+                                        key.startsWith("errors.reasonNotComputed.") ||
+                                        key.startsWith("iot.devices.firmware.flashes.") ||
+                                        key.startsWith("iot.groups.bench.flash.") ||
+                                        key.startsWith("iot.groups.bench.credentials.") ||
+                                        key.startsWith("iot.devices.firmware.flash.") ||
+                                        key.startsWith("iot.calibration.sitting.flash.") ||
+                                        key.startsWith("iot.calibration.sitting.notJoined.") ||
+                                        key.startsWith("iot.calibration.sitting.boot.") ||
+                                        key.startsWith("iot.devices.unitLookup.mayBe") ||
+                                        key === "iot.devices.flashUnit.goOnAs" ||
+                                        key === "iot.devices.flashUnit.identified" ||
+                                        key === "iot.devices.flashUnit.loseImage" ||
+                                        key === "iot.devices.flashUnit.matched" ||
+                                        key === "iot.devices.flashUnit.mayNotFlash" ||
+                                        key.startsWith("iot.devices.flashUnit.otherFamily") ||
+                                        key === "iot.devices.flashUnit.unregistered" ||
+                                        key === "iot.calibration.run.reviewedBy" ||
+                                        key === "iot.calibration.run.reportedBy" ||
+                                        key.startsWith("iot.calibration.versions.") ||
+                                        key.startsWith("iot.calibration.recalibration.") ||
+                                        key === "iot.calibration.detail.released" ||
+                                        key === "iot.calibration.runs.definition" ||
+                                        key === "iot.calibration.runsTab.chartNewest" ||
+                                        key === "iot.calibration.detail.draftNext" ||
+                                        key === "iot.calibration.detail.newVersionSuccess" ||
+                                        key === "iot.calibration.trial.chooseHint" ||
+                                        key === "iot.calibration.trial.draftOption" ||
+                                        key === "iot.calibration.trial.releasedOptionHint" ||
+                                        key === "iot.calibration.connect.runsVersion" ||
+                                        key === "iot.calibration.write.replacedSince" ||
+                                        key === "iot.calibration.sitting.prepare.nameTooLong" ||
+                                        key === "iot.calibration.sitting.prepare.nameUnwritable" ||
+                                        key ===
+                                          "iot.calibration.sitting.whichDeviceUncomparableHint" ||
+                                        key === "iot.calibration.connect.outsideVersion" ||
+                                        key === "iot.calibration.connect.outsideDraft" ||
+                                        key === "iot.calibration.connect.outsideDraftUnreported" ||
+                                        key === "iot.calibration.connect.roleOtherName") &&
+                                      options
                                     ? [key, ...Object.values(options).map(String)].join(":")
-                                    : key,
+                                    : key === "iot.devices.benchReference.setBy" && options
+                                      ? [key, String(options.name), String(options.date)].join(":")
+                                      : key.startsWith("iot.calibration.connect.roleNamed") &&
+                                          options
+                                        ? [key, options.name, options.revision]
+                                            .filter((part) => part !== undefined)
+                                            .map(String)
+                                            .join(":")
+                                        : key,
     i18n: { language: "en-US", changeLanguage: vi.fn() },
   }),
   useCurrentLocale: () => "en-US",

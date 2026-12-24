@@ -2,6 +2,7 @@ import { referencePort, supplyPort } from "@/hooks/iot/useCalibrationRig/bench-p
 import { useIotConnections } from "@/hooks/iot/useIotConnections/useIotConnections";
 import {
   createCalibrationDefinition,
+  createCalibrationDefinitionDetail,
   createCalibrationDefinitionSummary,
   createCalibrationRun,
   createDeviceCalibration,
@@ -13,6 +14,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import {
+  zCreateCalibrationRunBody,
+  zReportDeviceCalibrationWriteBody,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { ITransportAdapter } from "@repo/iot";
 import { KIPRIM_COMMANDS, KiprimDcSource, MiniParDriver, MicroPythonParReference } from "@repo/iot";
 import { toast } from "@repo/ui/hooks/use-toast";
@@ -43,6 +48,9 @@ vi.mock("@/components/iot-devices/calibration/result/calibration-block-chart", (
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 const DEFINITION_ID = "22222222-2222-4222-8222-222222222222";
 const SERIAL = "A4:CF:12:AA:93:B0";
+
+const writeIdOf = zReportDeviceCalibrationWriteBody.pick({ writeId: true });
+const createRunOf = zCreateCalibrationRunBody.pick({ definitionVersion: true });
 
 /**
  * A MiniPAR console: `par_raw` answers a reading, calibration writers echo
@@ -335,7 +343,10 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       postInfo: { helloReply: "MiniPAR,1.03", deviceName: "Bench-7" },
     });
     expect(reportSpy.calls[0].body).not.toHaveProperty("verification");
+    // Both name the same write, so the check is not recorded as another one.
+    const { writeId } = writeIdOf.parse(reportSpy.calls[0].body);
     expect(reportSpy.body).toMatchObject({
+      writeId,
       writeResults: { par: { verified: true } },
       verification: { par_check: [{ par: 398.1, par_ref: 398.5 }] },
       postInfo: { helloReply: "MiniPAR,1.03", deviceName: "Bench-7" },
@@ -951,6 +962,34 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       payload: { par_sweep: [{ par_raw: 420 }, { par_raw: 150 }, { par_raw: 8.33 }] },
     });
   });
+
+  it.each([
+    { state: "a released calibration", isDraft: false, definitionVersion: 3 },
+    { state: "a draft", isDraft: true, definitionVersion: undefined },
+  ])(
+    "names the version of $state the run was made with",
+    async ({ isDraft, definitionVersion }) => {
+      server.mount(contract.iot.getCalibrationDefinition, {
+        body: createCalibrationDefinitionDetail({
+          id: DEFINITION_ID,
+          family: "minipar",
+          version: 3,
+          isDraft,
+        }),
+      });
+      const createSpy = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      attachMiniPar([420, 150, 8.33]);
+      renderWizard();
+
+      await captureThreePoints();
+      await screen.findByRole("button", { name: "iot.calibration.review.approve" });
+
+      expect(createRunOf.parse(createSpy.body).definitionVersion).toBe(definitionVersion);
+    },
+  );
 
   // Coefficients go to whatever is on the port. Two units of a family on one bench is
   // ordinary, and approving for one while writing to the other is silent and permanent.

@@ -1,5 +1,5 @@
-import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { serialsMatch } from "@repo/api/domains/iot/iot.schema";
 
 interface RegisteredDevice {
   id: string;
@@ -27,7 +27,8 @@ export function unitOnPort(
   // procedure is only ever run against the family it was written for.
   const device = (fleet ?? []).find(
     (candidate) =>
-      candidate.deviceType === family && serialsMatch(reportedSerial, candidate.serialNumber),
+      candidate.deviceType === family &&
+      serialsMatch(reportedSerial, candidate.serialNumber, family),
   );
 
   return device === undefined

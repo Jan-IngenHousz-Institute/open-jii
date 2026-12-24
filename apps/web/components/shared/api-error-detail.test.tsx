@@ -5,9 +5,25 @@ import { ApiErrorDetail } from "./api-error-detail";
 
 describe("ApiErrorDetail", () => {
   it("shows a reason code's sentence as text", () => {
-    render(<ApiErrorDetail error={{ kind: "reason", text: "The unit reports another serial." }} />);
+    render(
+      <ApiErrorDetail
+        error={{
+          kind: "reason",
+          code: "UNIT_MISMATCH",
+          text: "The unit reports another serial.",
+        }}
+      />,
+    );
 
     expect(screen.getByText("The unit reports another serial.")).not.toHaveClass("font-mono");
+  });
+
+  it("shows the sentence for a call that got no answer as text", () => {
+    render(
+      <ApiErrorDetail error={{ kind: "unreachable", text: "openJII could not be reached." }} />,
+    );
+
+    expect(screen.getByText("openJII could not be reached.")).not.toHaveClass("font-mono");
   });
 
   it("shows a raw server message in monospace", () => {

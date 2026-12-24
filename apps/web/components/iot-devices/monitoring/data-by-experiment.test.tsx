@@ -14,7 +14,13 @@ const MEMBER_ID = "33333333-3333-4333-8333-333333333333";
 const FOREIGN_ID = "44444444-4444-4444-8444-444444444444";
 
 const BOUND: DeviceExperiment[] = [
-  { id: BOUND_ID, name: "Soil Health", status: "active", addedAt: "2026-08-01T00:00:00.000Z" },
+  {
+    id: BOUND_ID,
+    name: "Soil Health",
+    status: "active",
+    organizationId: null,
+    addedAt: "2026-08-01T00:00:00.000Z",
+  },
 ];
 
 function monitoringWith(throughput: DeviceMonitoring["throughput"]): DeviceMonitoring {
@@ -52,7 +58,13 @@ describe("DataByExperiment", () => {
         monitoring={monitoringWith([bucket(BOUND_ID, 12)])}
         boundExperiments={[
           ...BOUND,
-          { id: MEMBER_ID, name: "Canopy", status: "active", addedAt: "2026-08-01T00:00:00.000Z" },
+          {
+            id: MEMBER_ID,
+            name: "Canopy",
+            status: "active",
+            organizationId: null,
+            addedAt: "2026-08-01T00:00:00.000Z",
+          },
         ]}
         visibleExperiments={[]}
         locale="en-US"

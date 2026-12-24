@@ -3,14 +3,14 @@
 import type {
   CalibrationRunPayload,
   CalibrationWriteResults,
-  DeviceCalibration,
+  DeviceCalibrationSummary,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 
 interface CalibrationDoneSummaryProps {
   /** What the bench measured, or null when the session never captured anything. */
   payload: CalibrationRunPayload | null;
-  applied: DeviceCalibration | null;
+  applied: DeviceCalibrationSummary | null;
   results: CalibrationWriteResults | null;
   isReported: boolean;
 }

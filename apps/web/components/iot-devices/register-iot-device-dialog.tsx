@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { zRegisterIotDeviceBody } from "@repo/api/domains/iot/iot.schema";
+import { zRegisterIotDeviceFields } from "@repo/api/domains/iot/iot.schema";
 import { zSensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
@@ -43,7 +43,7 @@ import { OrganizationPicker } from "../organizations/organization-picker";
 
 // Name stays optional without the contract's min(1) so an empty field is valid in the form;
 // it is stripped before submit.
-const registerIotDeviceFormSchema = zRegisterIotDeviceBody.extend({
+const registerIotDeviceFormSchema = zRegisterIotDeviceFields.extend({
   name: z.string().max(255).optional(),
 });
 

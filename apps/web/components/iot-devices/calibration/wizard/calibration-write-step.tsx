@@ -6,7 +6,7 @@ import type { ApiErrorText } from "@/util/apiError";
 import type {
   CalibrationRunPayload,
   CalibrationWriteResults,
-  DeviceCalibration,
+  DeviceCalibrationSummary,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 import type { ProcedureProgress } from "@repo/iot";
@@ -17,7 +17,7 @@ import { CalibrationCaptureProgress } from "./calibration-capture-progress";
 import { CalibrationWriteBlock } from "./calibration-write-block";
 
 interface CalibrationWriteStepProps {
-  applied: DeviceCalibration;
+  applied: DeviceCalibrationSummary;
   canWrite: boolean;
   results: CalibrationWriteResults | null;
   error: string | null;

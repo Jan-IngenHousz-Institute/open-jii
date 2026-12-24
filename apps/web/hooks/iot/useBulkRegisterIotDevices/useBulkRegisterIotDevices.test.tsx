@@ -18,8 +18,8 @@ const body: BulkRegisterIotDevicesBody = {
 
 const resultBody: BulkRegisterIotDevicesResult = {
   devices: [
-    { serialNumber: "E8:F6:0A:B1:1D:D4", device: createIotDevice(), error: null },
-    { serialNumber: "E8:F6:0A:B1:1D:D5", device: createIotDevice(), error: null },
+    { serialNumber: "E8:F6:0A:B1:1D:D4", device: createIotDevice(), error: null, reason: null },
+    { serialNumber: "E8:F6:0A:B1:1D:D5", device: createIotDevice(), error: null, reason: null },
   ],
   groupId: null,
   groupError: null,

@@ -4,7 +4,7 @@ import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { useLocale } from "@/hooks/useLocale";
 import { CheckCircle2, CircleDashed, XCircle } from "lucide-react";
 
-import type { DeviceCalibration } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { DeviceCalibrationSummary } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
@@ -14,7 +14,7 @@ import { CalibrationSeriesTable } from "../result/calibration-series-table";
  * afterwards. Approval and the write are separate events, so a session can be approved
  * on record with nothing on the device.
  */
-export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration }) {
+export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibrationSummary }) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
 

@@ -82,7 +82,8 @@ export function CalibrationRunDetail({
   const skipped: SkippedSeriesList = run?.skippedSeries ?? [];
   const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isUndecided = run?.status === "computed";
-  const isUnwritten = applied?.writtenToDeviceAt === null;
+  const isInForce = applied?.supersededAt === null;
+  const isUnwritten = isInForce && applied.writtenToDeviceAt === null;
   // A write is checked against the calibration's procedure, so it waits until the viewer can read it.
   const canReadDefinition = definition.data !== undefined;
 
@@ -104,7 +105,13 @@ export function CalibrationRunDetail({
 
   function writeToDevice() {
     if (applied === undefined || run === undefined) return;
-    onWriteToDevice?.({ calibration: applied, definitionId: run.definitionId });
+    const blocksInForce = Object.fromEntries(
+      Object.entries(applied.blocks).filter(([block]) => !applied.blockSupersededAt[block]),
+    );
+    onWriteToDevice?.({
+      calibration: { ...applied, blocks: blocksInForce },
+      definitionId: run.definitionId,
+    });
   }
 
   function renderFact([label, value]: [string, string]) {

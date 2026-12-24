@@ -9,8 +9,8 @@ import { BulkRegisterResults } from "./bulk-register-results";
 function buildResult(overrides: Partial<BulkRegisterIotDevicesResult> = {}) {
   const result: BulkRegisterIotDevicesResult = {
     devices: [
-      { serialNumber: "AA:BB:CC:01", device: createIotDevice(), error: null },
-      { serialNumber: "AA:BB:CC:02", device: null, error: "Already registered" },
+      { serialNumber: "AA:BB:CC:01", device: createIotDevice(), error: null, reason: null },
+      { serialNumber: "AA:BB:CC:02", device: null, error: "Already registered", reason: null },
     ],
     groupId: null,
     groupError: null,

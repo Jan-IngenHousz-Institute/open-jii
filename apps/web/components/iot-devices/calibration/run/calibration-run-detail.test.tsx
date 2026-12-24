@@ -324,6 +324,48 @@ describe("CalibrationRunDetail", () => {
       });
     });
 
+    it("hands over only the blocks no later approval replaced", async () => {
+      const block = { coefficients: { slope: 0.96, intercept: -1.08 } };
+      const applied = createDeviceCalibration({
+        runId: RUN_ID,
+        blocks: { par: block, led: block },
+        blockSupersededAt: { par: null, led: "2026-09-05T10:05:00.000Z" },
+        writtenToDeviceAt: null,
+      });
+      server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
+      server.mount(contract.iot.listDeviceCalibrations, { body: [applied] });
+      const onWriteToDevice = renderManaged();
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      );
+
+      expect(onWriteToDevice).toHaveBeenCalledWith({
+        calibration: { ...applied, blocks: { par: block } },
+        definitionId: APPROVED.definitionId,
+      });
+    });
+
+    it("offers nothing to write once a later approval replaced every block", async () => {
+      server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
+      server.mount(contract.iot.listDeviceCalibrations, {
+        body: [
+          createDeviceCalibration({
+            runId: RUN_ID,
+            supersededAt: "2026-09-05T10:05:00.000Z",
+            blockSupersededAt: { par: "2026-09-05T10:05:00.000Z" },
+            writtenToDeviceAt: null,
+          }),
+        ],
+      });
+      renderManaged();
+
+      expect(await screen.findByText("iot.calibration.run.writeNever")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      ).toBeNull();
+    });
+
     it("offers no write without device manage rights", async () => {
       server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
       server.mount(contract.iot.listDeviceCalibrations, {
