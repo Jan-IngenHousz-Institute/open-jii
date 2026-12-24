@@ -17913,7 +17913,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "Only when no device matches and the family may hold a serial its units cannot be held against, such as a MiniPAR registered before it reported its MAC: the devices of that family the caller can see under such a serial, without the retired ones. Any of them may be the unit asked about."
+                      "description": "Only when no device matches and the family may hold a serial its units cannot be held against, such as a MiniPAR, an Ambit or an Ambyte registered under anything but its MAC: the devices of that family the caller can see under such a serial, without the retired ones. Any of them may be the unit asked about."
                     }
                   },
                   "required": [

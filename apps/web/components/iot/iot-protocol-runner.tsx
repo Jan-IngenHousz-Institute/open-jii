@@ -3,12 +3,12 @@
 import { Hand, Loader2, Play, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  mayBeUncomparableDevice,
   offersRegister,
   registerPrefill,
 } from "~/components/iot-devices/calibration/wizard/unit-on-port";
 import { RegisterIotDeviceDialog } from "~/components/iot-devices/register-iot-device-dialog";
 import { UnitLookupFailed } from "~/components/iot-devices/unit-lookup-failed";
+import { UnitMayBeRegistered } from "~/components/iot-devices/unit-may-be-registered";
 import { sensorFamilyToDeviceType } from "~/hooks/iot/device-type-mapping";
 import { useAutoConnectionType } from "~/hooks/iot/useAutoConnectionType";
 import { useIotBrowserSupport } from "~/hooks/iot/useIotBrowserSupport";
@@ -76,17 +76,15 @@ export function IotProtocolRunner({
 
   const mismatch = identity && (identity.family !== sensorFamily || identity.commandsOnly);
   // The register stitch: hardware just tested here enters the registry without retyping its
-  // serial, matched by family and serial as the calibration bench matches it. A unit that may
-  // be one the operator can see, or whose lookup failed, is not offered it.
+  // serial, matched by family and serial as the calibration bench matches it. A MultispeQ whose
+  // four bytes fit one the operator can see, or a unit whose lookup failed, is not offered it.
   const reportedSerial = isConnected && deviceInfo ? (deviceInfo.device_id ?? "") : undefined;
   const { unit: onPort, retry: retryUnitLookup } = useUnitOnPort(reportedSerial, sensorFamily, {
     enabled: !mismatch,
   });
   const isUnitMatched = sensorFamily !== "mobile" && !mismatch;
-  // Nothing here can name a device, so a unit that may be one registered under a serial it
-  // cannot be held against is offered nothing rather than a second record.
-  const isRegisterOffered =
-    isUnitMatched && offersRegister(onPort) && !mayBeUncomparableDevice(onPort);
+  const isRegisterOffered = isUnitMatched && offersRegister(onPort);
+  const possibleDevices = onPort.kind === "unregistered" ? onPort.uncomparable : [];
   const isUnitLookupFailed = isUnitMatched && onPort.kind === "failed";
   // A unit that reports no serial cannot be looked up, so the link may sit under a registered one.
   const registerLabel =
@@ -107,10 +105,15 @@ export function IotProtocolRunner({
       return undefined;
     }
     return (
-      <Button type="button" variant="link" size="sm" className="w-full" onClick={openRegister}>
-        <Plus className="size-4" aria-hidden />
-        {registerLabel}
-      </Button>
+      <div className="space-y-2">
+        {possibleDevices.length > 0 && (
+          <UnitMayBeRegistered serial={prefill.serialNumber} devices={possibleDevices} />
+        )}
+        <Button type="button" variant="link" size="sm" className="w-full" onClick={openRegister}>
+          <Plus className="size-4" aria-hidden />
+          {registerLabel}
+        </Button>
+      </div>
     );
   }
 

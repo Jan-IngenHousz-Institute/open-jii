@@ -43,9 +43,10 @@ own row.
 
 Each unit is identified by its family and the serial it reports, and compared with the
 serials of the group's members, ignoring letter case and separators such as colons. A
-MiniPAR reports its MAC. An Ambit is asked for its serial the way **Write to device**
-asks it. An Ambyte is recognised by its `ambyte> ` console prompt and reports its MAC
-when asked for its identity. A unit that matches a member counts as that member at once.
+MiniPAR reports its MAC. An Ambit is asked for its serial as it connects, which Ambit
+firmware 1.3.0 or later answers. An Ambyte is recognised by its `ambyte> ` console prompt
+and reports its MAC when asked for its identity. A unit that matches a member counts as
+that member at once.
 
 A MultispeQ reports four bytes of its Bluetooth address, which are not enough to name a
 device on their own. **Units not matched** lists the members whose address starts or
@@ -81,9 +82,11 @@ as it reported it. Its row says what stands in the way:
 - A unit whose serial no device you can see has offers **Register to this group**.
 - A MultispeQ whose four bytes fit no member but fit devices outside the group lists
   them; pick one and select **Add to group**.
-- A MiniPAR whose MAC matches nothing is offered nothing while a MiniPAR you can see, and
-  that is not retired, is registered under a typed serial, since the unit may be that one.
-  Find it under **Devices** first.
+- A MiniPAR, an Ambit or an Ambyte whose MAC matches nothing may still be a device of its
+  family that is registered under a typed serial, such as the label on its case. When you can
+  see such devices that are not retired, the row names up to three of them with their
+  registered serials and says how many more there are. Select **Register to this group** only
+  if the unit is none of them.
 - A port another program holds says so; close that program, such as a serial monitor.
   Any other port that would not open asks you to unplug the unit and plug it in again.
   **Try again** opens it again without the browser's list, and **Remove** takes the row
@@ -302,8 +305,10 @@ put the tray it prepares in a group. Pick the group, or create one by name, unde
 **Group for this tray** in **Prepare each unit**. See
 [Prepare a tray in one sitting](/guide/devices-protocols/calibration#prepare-a-tray-in-one-sitting).
 
-Each unit joins the group in its turn, as soon as the sitting knows which device it is,
-so the group holds every unit the sitting reached even when the sitting is left halfway.
+Each unit joins the group in its turn, as soon as the sitting knows which device it is
+and that you may calibrate it, so the group holds every unit the sitting took on even when
+the sitting is left halfway. A device marked as a bench reference, or one you have only
+**Can view** on, is refused and stays out, and its row says why.
 New units are registered in the group's organization unless you choose another one. A
 unit the platform does not let you add, such as a device you do not manage, stays out of
 the group, and the sitting's review names it with the reason.

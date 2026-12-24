@@ -163,26 +163,47 @@ export function normalizedSerial(serial: string): string {
 }
 
 /** Six bytes, compared without separators or letter case, as serials are. */
-export function isMultispeqAddress(serial: string): boolean {
+function isSixBytes(serial: string): boolean {
   return /^[0-9a-f]{12}$/.test(normalizedSerial(serial));
 }
 
-/** Whether a family's devices may be registered under a serial its units cannot be held against. */
-export function mayHoldUncomparableSerial(family: SensorFamily): boolean {
-  return family === "minipar";
+export function isMultispeqAddress(serial: string): boolean {
+  return isSixBytes(serial);
 }
 
 /**
- * Whether a registered serial can be held against the one a unit reports. A MiniPAR reports its
- * MAC, so one registered under a serial typed before it did is compared to nothing.
+ * The normalized serials that all name one unit, the given spelling first. An Ambit prints its
+ * address in its boot dump with the bytes in the opposite order from `INFO`, and may be
+ * registered from either.
  */
+export function serialSpellings(serial: string, family: SensorFamily): string[] {
+  const normalized = normalizedSerial(serial);
+  if (family !== "ambit" || !isSixBytes(serial)) {
+    return [normalized];
+  }
+
+  const bytes = normalized.match(/../g) ?? [];
+  return [normalized, bytes.reverse().join("")];
+}
+
+const REPORTS_ITS_ADDRESS: readonly SensorFamily[] = ["minipar", "ambit", "ambyte"];
+
+/**
+ * Whether a family's devices may be registered under a serial its units cannot be held against:
+ * its units report their address, and a device may be registered under anything else.
+ */
+export function mayHoldUncomparableSerial(family: SensorFamily): boolean {
+  return REPORTS_ITS_ADDRESS.includes(family);
+}
+
+/** Whether a registered serial can be held against the one a unit reports. */
 export function isComparableSerial(registered: string, family: SensorFamily): boolean {
-  return !mayHoldUncomparableSerial(family) || /^[0-9a-f]{12}$/.test(normalizedSerial(registered));
+  return !mayHoldUncomparableSerial(family) || isSixBytes(registered);
 }
 
 /** The four bytes of its address a MultispeQ reports over USB, never a registration key. */
-export function isMultispeqAddressPart(serial: string): boolean {
-  return /^[0-9a-f]{8}$/.test(normalizedSerial(serial));
+export function isAddressPart(serial: string, family: SensorFamily): boolean {
+  return family === "multispeq" && /^[0-9a-f]{8}$/.test(normalizedSerial(serial));
 }
 
 /**
@@ -192,7 +213,99 @@ export function isMultispeqAddressPart(serial: string): boolean {
 export function multispeqAddressHolds(address: string, reported: string): boolean {
   const full = normalizedSerial(address);
   const part = normalizedSerial(reported);
-  return isMultispeqAddressPart(reported) && (full.startsWith(part) || full.endsWith(part));
+  const holds = full.startsWith(part) || full.endsWith(part);
+  return isAddressPart(reported, "multispeq") && holds;
+}
+
+/**
+ * Whether the identifier a unit announced is the platform device's serial number. A MAC is
+ * printed with or without separators and in either case, so both sides are reduced to
+ * their alphanumerics before comparing. A MultispeQ over USB reports only four bytes of the
+ * Bluetooth address it is registered under, which match at its first or last four bytes, and an
+ * Ambit's address matches in either byte order.
+ */
+export function serialsMatch(reported: string, registered: string, family: SensorFamily): boolean {
+  const held = normalizedSerial(registered);
+  const isSameSerial = held.length > 0 && serialSpellings(reported, family).includes(held);
+  const isHeldPart = family === "multispeq" && multispeqAddressHolds(registered, reported);
+  return isSameSerial || isHeldPart;
+}
+
+/** A family whose firmware announces no identifier leaves the question open, rather than implying a match. */
+export type UnitIdentity =
+  | { kind: "unnamed" }
+  /** It said who it is, and there was no expectation to hold it against. */
+  | { kind: "reported"; serial: string }
+  | { kind: "match"; serial: string }
+  | { kind: "mismatch"; reported: string; expected: string }
+  /** It said who it is, but its device was registered under a serial nothing it says can match. */
+  | { kind: "uncomparable"; serial: string; expected: string };
+
+export function identifyUnit(
+  reported: string | undefined,
+  expected: string | null,
+  family: SensorFamily,
+): UnitIdentity {
+  if (reported === undefined || reported.trim() === "") {
+    return { kind: "unnamed" };
+  }
+  // A bench takes whatever is put on it and works out afterwards which device that is, so
+  // there is nothing for the unit to contradict.
+  if (expected === null) {
+    return { kind: "reported", serial: reported };
+  }
+  if (!isComparableSerial(expected, family)) {
+    return { kind: "uncomparable", serial: reported, expected };
+  }
+  return serialsMatch(reported, expected, family)
+    ? { kind: "match", serial: reported }
+    : { kind: "mismatch", reported, expected };
+}
+
+/** What the unit called itself, whether or not that matched; nothing for a unit that named none. */
+export function reportedSerialOf(unit: UnitIdentity | undefined): string | undefined {
+  switch (unit?.kind) {
+    case "reported":
+    case "match":
+    case "uncomparable":
+      return unit.serial;
+    case "mismatch":
+      return unit.reported;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Order two firmware versions, or null when either is not one. Devices report only the
+ * numeric core, so a release suffix is not compared and a missing patch is zero.
+ */
+export function compareFirmwareVersions(a: string, b: string): number | null {
+  const left = parseFirmwareVersion(a);
+  const right = parseFirmwareVersion(b);
+  if (!left || !right) {
+    return null;
+  }
+
+  for (let index = 0; index < 3; index++) {
+    if (left[index] !== right[index]) {
+      return left[index] - right[index];
+    }
+  }
+  return 0;
+}
+
+/**
+ * Deliberately looser than the anchored version an author declares as a floor: this one reads
+ * what a device reports, and a device may append a release suffix the numeric core does not carry.
+ */
+export function parseFirmwareVersion(value: string): [number, number, number] | null {
+  const match = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(value.trim());
+  if (!match) {
+    return null;
+  }
+  const [, major, minor, patch = "0"] = match;
+  return [Number(major), Number(minor), Number(patch)];
 }
 
 const MULTISPEQ_ADDRESS_MESSAGE =
@@ -245,7 +358,7 @@ export const zLookupIotDeviceResponse = z.object({
     .array(zIotDevice)
     .optional()
     .describe(
-      "Only when no device matches and the family may hold a serial its units cannot be held against, such as a MiniPAR registered before it reported its MAC: the devices of that family the caller can see under such a serial, without the retired ones. Any of them may be the unit asked about.",
+      "Only when no device matches and the family may hold a serial its units cannot be held against, such as a MiniPAR, an Ambit or an Ambyte registered under anything but its MAC: the devices of that family the caller can see under such a serial, without the retired ones. Any of them may be the unit asked about.",
     ),
 });
 

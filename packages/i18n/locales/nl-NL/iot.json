@@ -264,7 +264,11 @@
       },
       "unitLookup": {
         "failed": "Het platform kon niet worden gevraagd welk apparaat dit exemplaar is.",
-        "retry": "Opnieuw vragen"
+        "retry": "Opnieuw vragen",
+        "mayBeRegistered_one": "Geen apparaat dat u kunt zien heeft het serienummer {{serial}}, maar dit exemplaar kan {{devices}} zijn. Dat geregistreerde serienummer is geen adres, dus het is niet met dit serienummer te vergelijken. Registreer het exemplaar alleen als het een ander is.",
+        "mayBeRegistered_other": "Geen apparaat dat u kunt zien heeft het serienummer {{serial}}, maar dit exemplaar kan een van deze zijn: {{devices}}. Hun geregistreerde serienummers zijn geen adressen, dus ze zijn niet met dit serienummer te vergelijken. Registreer het exemplaar alleen als het geen van deze is.",
+        "mayBeMore_one": "nog {{count}}",
+        "mayBeMore_other": "nog {{count}}"
       },
       "flashUnit": {
         "open": "Exemplaar flashen",
@@ -1013,7 +1017,6 @@
           "unregistered": "Geen apparaat dat u kunt zien heeft het serienummer {{serial}}.",
           "unregisteredPart": "Geen apparaat dat u kunt zien past bij de vier bytes {{reported}}. Registreer het met zijn volledige Bluetooth-adres.",
           "register": "Registreren in deze groep",
-          "uncomparable": "Er is geen apparaat geregistreerd als {{serial}}, maar dit exemplaar kan een MiniPAR zijn die onder een getypt serienummer is geregistreerd. Zoek hem op de pagina Apparaten voordat u hem opnieuw registreert.",
           "checking": "Het platform wordt gevraagd welk apparaat dit is."
         },
         "flash": {
@@ -1271,8 +1274,9 @@
         "roleMissing": "Verbind de instrumenten die de meting nodig heeft voordat u verdergaat.",
         "unitConfirmed": "Serienummer {{serial}} komt overeen met het record van dit apparaat.",
         "wrongUnit": "Dit exemplaar meldt serienummer {{reported}}, maar dit apparaat staat geregistreerd als {{expected}}. De coëfficiënten zouden naar het verkeerde exemplaar gaan, dus de run kan niet starten.",
+        "deviceUnread": "Het record van dit apparaat kon niet worden gelezen, dus het platform kan niet zeggen of het exemplaar gekalibreerd mag worden.",
         "unnamedUnit": "Het exemplaar op deze poort meldde geen serienummer, dus het kan niet tegen het record van dit apparaat worden gecontroleerd. Zorg dat het juiste is aangesloten.",
-        "uncomparableUnit": "Dit exemplaar meldt serienummer {{reported}}, maar dit apparaat is als {{expected}} geregistreerd voordat het platform het serienummer van het exemplaar kon lezen, dus de twee zijn niet te vergelijken. Zorg dat het juiste is aangesloten.",
+        "uncomparableUnit": "Dit exemplaar meldt serienummer {{reported}}. Dit apparaat is geregistreerd als {{expected}}, en dat is geen adres, dus de twee zijn niet te vergelijken. Zorg dat het juiste is aangesloten.",
         "restartReading": "Deze Ambit start opnieuw op zodat zijn opgeslagen configuratie wordt vastgelegd. Het kan tot 20 seconden duren voordat hij terug is.",
         "restartRead": "De opgeslagen configuratie van de Ambit is vastgelegd voor deze sessie.",
         "restartIncomplete": "Een deel van de configuratie van de Ambit kon niet worden gelezen. Het record bewaart wat wel is gelezen en markeert het als onvolledig.",
@@ -1458,7 +1462,8 @@
         "writing": "Schrijven…",
         "verified": "geschreven en geverifieerd",
         "failed": "niet geverifieerd",
-        "partial": "Een niet geverifieerd blok kan het apparaat gedeeltelijk hebben bereikt. Voer deze kalibratie opnieuw uit voordat u op het apparaat vertrouwt.",
+        "partial": "Een niet geverifieerd blok kan het apparaat gedeeltelijk hebben bereikt, dus het apparaat bevat mogelijk maar een deel van deze kalibratie. Meet er niet mee totdat een schrijfactie is geverifieerd.",
+        "again": "Opnieuw schrijven",
         "unsupported": "Het platform kan deze coëfficiënten niet naar het apparaat schrijven. De kalibratie is alleen in het record goedgekeurd.",
         "skip": "Afronden zonder te schrijven",
         "reportFailed": "Het apparaat is beschreven, maar het resultaat kon niet worden vastgelegd.",
@@ -1484,12 +1489,11 @@
           "unchecked": "Het platform kan het serienummer van een {{family}} nog niet lezen, dus het kan het exemplaar op de poort niet controleren.",
           "action": "Schrijven",
           "unanswered": "Het exemplaar op de poort meldde zijn serienummer niet, dus het platform kan het niet controleren.",
-          "uncomparable": "Dit apparaat is geregistreerd voordat het platform het serienummer van zijn exemplaar kon lezen, dus het platform kan het exemplaar op de poort niet controleren."
+          "uncomparable": "Het geregistreerde serienummer van dit apparaat is geen adres, dus het platform kan het exemplaar op de poort er niet mee vergelijken."
         },
-        "askingSerial": "Het exemplaar op de poort wordt om zijn serienummer gevraagd…",
         "serialUnanswered": "Het exemplaar op de poort meldde zijn serienummer niet.",
         "ambitSerialFirmware": "Ambit-firmware 1.3.0 of nieuwer meldt het wel.",
-        "uncomparable": "Dit apparaat is geregistreerd voordat het platform het serienummer van zijn exemplaar kon lezen, dus het exemplaar op de poort kan er niet tegen worden gecontroleerd."
+        "uncomparable": "Het geregistreerde serienummer van dit apparaat is geen adres, dus het exemplaar op de poort kan er niet mee worden vergeleken."
       },
       "done": {
         "close": "Sluiten",
@@ -1827,7 +1831,7 @@
         "whichDevice": "Welk apparaat is dit?",
         "whichDeviceHint": "De firmware van deze unit meldt geen identificatie via de console, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst.",
         "whichDevicePartHint": "Deze MultispeQ meldt alleen {{reported}}, een deel van zijn Bluetooth-adres, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst.",
-        "whichDeviceUncomparableHint": "Is dit exemplaar geregistreerd voordat het platform zijn serienummer kon lezen, wijs het dan hier aan. Registreer het anders.",
+        "whichDeviceUncomparableHint": "De geregistreerde serienummers van deze apparaten zijn geen adressen, dus dit exemplaar is er niet mee te vergelijken. Is het een van deze, wijs het dan hier aan. Registreer het anders.",
         "unregistered": "Geen apparaat dat je kunt zien is geregistreerd met serienummer {{serial}}. Registreer het hier, dan wordt de meting erop vastgelegd.",
         "registerHint": "Staat het er niet tussen? Registreer deze unit hier, dan wordt de meting erop vastgelegd.",
         "register": "Deze unit registreren",
@@ -1855,7 +1859,6 @@
           }
         },
         "notVerified": "Niet elk blok las terug zoals het geschreven werd.",
-        "writeFailed": "Het schrijven naar de unit brak af.",
         "prepare": {
           "title": "Elke unit voorbereiden",
           "description": "Een unit die nog niemand registreerde, wordt geregistreerd in de organisatie en onder de naam hieronder. Een unit die zijn serienummer meldt, wordt geregistreerd zodra hij is aangesloten; kies voor een andere unit Deze unit registreren.",

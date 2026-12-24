@@ -12,6 +12,7 @@ import {
 } from "../driver/ambit/commands.ts";
 import { parseAmbitBootDump } from "../driver/ambit/device-info.ts";
 import type { AmbitDeviceInfo } from "../driver/ambit/device-info.ts";
+import { AmbitDriver } from "../driver/ambit/driver.ts";
 import {
   BASELINE_CHANNELS,
   BASELINE_MAX_COUNT,
@@ -48,6 +49,46 @@ export interface CoefficientWriteResult {
 }
 
 export type CalibrationWriteResults = Record<string, CoefficientWriteResult>;
+
+export interface CalibrationWriteOutcome {
+  results: CalibrationWriteResults;
+  /** What the device reported about itself once every block was written, when it answered. */
+  postInfo?: Record<string, unknown>;
+}
+
+/**
+ * How far a write got on the device. Nothing is rolled back, so a block that was sent and not
+ * verified may be on it in part; a block no command was sent for is on record only.
+ */
+export type WriteReach =
+  | "written"
+  /** Some blocks are verified, and another was sent and is not. */
+  | "partlyWritten"
+  /** Something was sent and no block is verified. */
+  | "unverified"
+  /** Every block that was sent is verified, and another was never sent. */
+  | "partlySent"
+  | "notWritten";
+
+export function writeReach(results: CalibrationWriteResults): WriteReach {
+  const outcomes = Object.values(results);
+  const unverified = outcomes.filter((outcome) => !outcome.verified);
+  const hasVerified = unverified.length < outcomes.length;
+  const wasUnverifiedSent = unverified.some((outcome) => outcome.exchanges.length > 0);
+
+  if (wasUnverifiedSent) {
+    return hasVerified ? "partlyWritten" : "unverified";
+  }
+  if (!hasVerified) {
+    return "notWritten";
+  }
+  return unverified.length > 0 ? "partlySent" : "written";
+}
+
+/** Only such a write is worth sending again: a block that was never sent would not be this time. */
+export function mayHoldPartOfWrite(reach: WriteReach): boolean {
+  return reach === "unverified" || reach === "partlyWritten";
+}
 
 /** What a vector's entries must be for the firmware to take the command at all. */
 export interface VectorEntryRange {
@@ -160,11 +201,6 @@ export interface FamilyCalibrationWriters {
 export interface WriteCalibrationOptions {
   /** Injected so tests do not wait out real pauses. */
   sleep?: (ms: number) => Promise<void>;
-  /**
-   * Every shared readback the write sent, answered or failed, so a caller can record what the
-   * device held without asking again, and knows not to ask when the device did not answer.
-   */
-  onSharedReadback?: (command: string, result: CommandResult<unknown>) => void;
 }
 
 const realSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -542,6 +578,22 @@ export function canWriteCalibration(
   return writableCalibrationBlocks(family, blocks).length > 0;
 }
 
+/**
+ * A driver whose port closed throws where it otherwise answers a failure. What was sent before may
+ * be in the device, so the throw fails its own command and the write still ends with results.
+ */
+async function executeOrFail(
+  driver: IDeviceDriver,
+  command: string,
+  options?: ExecuteOptions,
+): Promise<CommandResult<unknown>> {
+  try {
+    return await driver.execute(command, options);
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error : new Error(String(error)) };
+  }
+}
+
 /** One block's view of the device: every command it sends is kept with the reply. */
 class RecordingDriver {
   readonly exchanges: DeviceExchange[] = [];
@@ -549,14 +601,14 @@ class RecordingDriver {
   constructor(private readonly driver: IDeviceDriver) {}
 
   async execute(command: string, options?: ExecuteOptions): Promise<CommandResult<unknown>> {
-    const result = await this.driver.execute(command, options);
+    const result = await executeOrFail(this.driver, command, options);
     this.record(command, result, typeof result.data === "string" ? result.data : null);
     return result;
   }
 
   /** What the unit holds, before the writes or after them. */
   async readBack(command: string): Promise<CommandResult<unknown>> {
-    const result = await this.driver.execute(command);
+    const result = await executeOrFail(this.driver, command);
     this.recordReadback(command, result);
     return result;
   }
@@ -618,7 +670,7 @@ export async function writeCalibrationBlocks(
   family: SensorFamily,
   blocks: AppliedCalibrationBlocks,
   options: WriteCalibrationOptions = {},
-): Promise<CalibrationWriteResults> {
+): Promise<CalibrationWriteOutcome> {
   const writers = CALIBRATION_WRITERS[family];
   const sleep = options.sleep ?? realSleep;
   const results: CalibrationWriteResults = {};
@@ -637,12 +689,38 @@ export async function writeCalibrationBlocks(
     };
   }
 
-  const disagreements = await readBackShared(driver, pending, pacer, options.onSharedReadback);
+  const { disagreements, replies } = await readBackShared(driver, pending, pacer);
   for (const [block, error] of disagreements) {
     results[block] = { ...results[block], verified: false, error: storable(error) };
   }
 
-  return results;
+  return { results, postInfo: await readPostInfo(driver, replies.get(AMBIT_COMMANDS.REBOOT)) };
+}
+
+/**
+ * A device that does not answer leaves its state out rather than failing the write. An Ambit's
+ * comes from the restart the readback already spent. One that failed is not tried again, and
+ * only a write that reached no readback restarts the unit for it.
+ */
+async function readPostInfo(
+  driver: IDeviceDriver,
+  restart: CommandResult<unknown> | undefined,
+): Promise<Record<string, unknown> | undefined> {
+  try {
+    if (!(driver instanceof AmbitDriver)) {
+      const identity = await driver.getDeviceIdentity?.();
+      return identity === undefined ? undefined : { ...identity.raw };
+    }
+    if (restart === undefined) {
+      return { ...(await driver.readDeviceState()) };
+    }
+    if (!restart.success || typeof restart.data !== "string") {
+      return undefined;
+    }
+    return { ...(await driver.readDeviceState(restart.data)) };
+  } catch {
+    return undefined;
+  }
 }
 
 /** One coefficient with the writer that sends it. */
@@ -984,34 +1062,32 @@ async function sendAndVerify(
  * Blocks whose values all come out of one reply, Ambit's boot dump among them: the
  * command runs once per session, after every block has been written, and each block
  * reads its own coefficients out of the same answer, which each block keeps among its
- * exchanges. Only the disagreements come back.
+ * exchanges. The replies come back with the disagreements.
  */
 async function readBackShared(
   driver: IDeviceDriver,
   pending: PendingReadback[],
   pacer: WritePacer,
-  onReply: WriteCalibrationOptions["onSharedReadback"],
-): Promise<Map<string, string>> {
+): Promise<{ disagreements: Map<string, string>; replies: Map<string, CommandResult<unknown>> }> {
   const replies = new Map<string, CommandResult<unknown>>();
-  const failures = new Map<string, string>();
+  const disagreements = new Map<string, string>();
 
   for (const { block, readback, written, recorder } of pending) {
     let reply = replies.get(readback.command);
     if (!reply) {
       await pacer.next();
-      reply = await driver.execute(readback.command);
+      reply = await executeOrFail(driver, readback.command);
       replies.set(readback.command, reply);
-      onReply?.(readback.command, reply);
     }
     recorder.recordReadback(readback.command, reply);
 
     const disagreement = checkReadback(reply, readback, block, written);
     if (disagreement) {
-      failures.set(block, disagreement);
+      disagreements.set(block, disagreement);
     }
   }
 
-  return failures;
+  return { disagreements, replies };
 }
 
 /** A MiniPAR whose firmware does not know the command. */

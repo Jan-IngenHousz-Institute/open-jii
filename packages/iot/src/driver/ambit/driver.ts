@@ -513,22 +513,6 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
     return ambitDeviceState(info, spectral);
   }
 
-  /**
-   * Identity with the MAC, which `getDeviceIdentity()` only has after a measurement.
-   * Reboots the device, so this is the bench path rather than the connect path.
-   */
-  async getDeviceIdentityFromBootDump(): Promise<DeviceIdentity> {
-    const info = await this.readDeviceInfo();
-    if (info?.mac) {
-      this.sensorId = info.mac;
-    }
-    return {
-      family: this.family,
-      ...(info?.mac ? { deviceId: info.mac } : {}),
-      raw: { ...info },
-    };
-  }
-
   override async destroy(): Promise<void> {
     this.rxBuffer = "";
     this.onChunk = undefined;

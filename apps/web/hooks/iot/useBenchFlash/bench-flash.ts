@@ -1,11 +1,11 @@
 import { isSameFirmwareVersion } from "@/util/firmware-family";
 
-import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { MAX_DEVICE_MESSAGE_LENGTH } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type {
   DeviceAction,
   FlashWritten,
 } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import { serialsMatch } from "@repo/api/domains/iot/iot.schema";
 import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
 import type {
   AmbyteIdentity,

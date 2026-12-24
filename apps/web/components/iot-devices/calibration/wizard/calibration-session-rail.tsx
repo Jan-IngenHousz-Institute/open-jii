@@ -2,7 +2,6 @@
 
 import { stepAppearance, stepLabel } from "@/components/calibrations/step-appearance";
 import { InsetPanel } from "@/components/shared/inset-panel";
-import type { UnitIdentity } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import type { RigRole } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
 import type { IotDeviceConnection } from "@/hooks/iot/useIotConnections/useIotConnections";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
@@ -10,6 +9,7 @@ import { Check, CircleDashed, Loader2, TriangleAlert } from "lucide-react";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { UnitIdentity } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import { cn } from "@repo/ui/lib/utils";
 
@@ -23,6 +23,7 @@ interface CalibrationSessionRailProps {
   procedure: CaptureProcedure | undefined;
   connection: IotDeviceConnection | undefined;
   unit: UnitIdentity | undefined;
+  isUnitRefused: boolean;
   roles: RigRole[];
   /** The step the interpreter is on, or null when nothing is running. */
   activeStep: number | null;
@@ -42,6 +43,7 @@ export function CalibrationSessionRail({
   procedure,
   connection,
   unit,
+  isUnitRefused,
   roles,
   activeStep,
   isComplete,
@@ -83,8 +85,7 @@ export function CalibrationSessionRail({
   }
 
   function renderDevice() {
-    const isWrongUnit = unit?.kind === "mismatch" || connection?.family !== family;
-    const state = connection === undefined ? "waiting" : isWrongUnit ? "warn" : "done";
+    const state = connection === undefined ? "waiting" : isUnitRefused ? "warn" : "done";
 
     return (
       <section className="space-y-1.5">

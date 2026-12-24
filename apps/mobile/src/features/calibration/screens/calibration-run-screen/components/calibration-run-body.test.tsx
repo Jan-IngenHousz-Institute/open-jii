@@ -11,7 +11,7 @@ import type {
   CalibrationRun,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { AmbitDeviceState, CalibrationWriteResults, CommandResult } from "@repo/iot";
+import type { AmbitDeviceState, CalibrationWriteOutcome, CommandResult } from "@repo/iot";
 import { AmbitDriver } from "@repo/iot";
 
 import { CalibrationRunBody } from "./calibration-run-body";
@@ -357,7 +357,7 @@ describe("CalibrationRunBody", () => {
     }
 
     it("records what it wrote, opens no check, and leaves the other run where it is", async () => {
-      const written = deferred<CalibrationWriteResults>();
+      const written = deferred<CalibrationWriteOutcome>();
       mocks.writeBlocks.mockReturnValue(written.promise);
       const first = await reviewFirst();
       fireEvent.press(screen.getByText("review.approve"));
@@ -365,7 +365,7 @@ describe("CalibrationRunBody", () => {
       await screen.findByText("run.writing");
       await closeAndStartOther(first);
 
-      written.resolve({ par: { verified: true, exchanges: [] } });
+      written.resolve({ results: { par: { verified: true, exchanges: [] } } });
       await settle();
 
       expect(mocks.reportWrite).toHaveBeenCalledExactlyOnceWith(

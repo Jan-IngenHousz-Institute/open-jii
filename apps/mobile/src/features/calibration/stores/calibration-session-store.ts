@@ -15,7 +15,6 @@ import {
   started,
   submitFailed,
   writeAgain,
-  writeBrokenOff,
   writeRecorded,
   writeRequested,
   writeStarted,
@@ -52,7 +51,6 @@ interface CalibrationSessionActions {
   lastWriteReported: (refusal: CalibrationRefusal | null) => void;
   writeStarted: (writeId: string, writtenSerial: string | undefined) => void;
   writeUnsent: (obstacle: WriteObstacle) => void;
-  writeBrokenOff: () => void;
   writeAgain: () => void;
   checking: (results: CalibrationWriteResults) => void;
   writeRecorded: (outcome: WriteOutcome) => void;
@@ -81,7 +79,6 @@ export function createCalibrationSessionStore() {
     lastWriteReported: (refusal) => set((state) => lastWriteReported(state, refusal)),
     writeStarted: (writeId, writtenSerial) => set(writeStarted(writeId, writtenSerial)),
     writeUnsent: (obstacle) => set(writeUnsent(obstacle)),
-    writeBrokenOff: () => set(writeBrokenOff()),
     writeAgain: () => set(writeAgain),
     checking: (results) => set(checking(results)),
     writeRecorded: (outcome) => set(writeRecorded(outcome)),

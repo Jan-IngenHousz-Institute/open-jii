@@ -5,7 +5,8 @@ import type {
   DeviceCalibration,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { CalibrationWriteResults } from "@repo/iot";
+import { mayHoldPartOfWrite, writeReach } from "@repo/iot";
+import type { CalibrationWriteResults, WriteReach } from "@repo/iot";
 
 import { canSendAgain, isSuperseded, supersededRefusal } from "./calibration-refusal";
 import type { CalibrationRefusal } from "./calibration-refusal";
@@ -51,20 +52,6 @@ export interface WriteOutcome {
   /** What the procedure's check read with the new coefficients, cut short or not. */
   verification: CalibrationRunPayload | undefined;
 }
-
-/**
- * How far a write got on the sensor. Nothing is rolled back, so a block that was sent and not
- * verified may be on it in part; a block no command was sent for is on record only.
- */
-export type WriteReach =
-  | "written"
-  /** Some blocks are verified, and another was sent and is not. */
-  | "partlyWritten"
-  /** Something was sent and no block is verified. */
-  | "unverified"
-  /** Every block that was sent is verified, and another was never sent. */
-  | "partlySent"
-  | "notWritten";
 
 export type SessionEnd =
   | { kind: "cancelled" }
@@ -229,11 +216,6 @@ export function writeUnsent(obstacle: WriteObstacle): Partial<CalibrationSession
   return { phase: "confirming", writeObstacle: obstacle };
 }
 
-/** The write broke off with commands on their way and no word on what became of them. */
-export function writeBrokenOff(): Partial<CalibrationSessionState> {
-  return { phase: "ended", end: { kind: "unverified" } };
-}
-
 /** Back to confirming the sensor, since another one may be connected by now. */
 export function writeAgain(state: CalibrationSessionState): Partial<CalibrationSessionState> {
   return { phase: "confirming", writeObstacle: null, lastWriteEnd: state.end, end: null };
@@ -263,30 +245,23 @@ export function writeUnrecorded(
   };
 }
 
-function writeReach(results: CalibrationWriteResults): WriteReach {
-  const outcomes = Object.values(results);
-  const unverified = outcomes.filter((outcome) => !outcome.verified);
-  const hasVerified = unverified.length < outcomes.length;
-  const mayHoldPart = unverified.some((outcome) => outcome.exchanges.length > 0);
-
-  if (mayHoldPart) {
-    return hasVerified ? "partlyWritten" : "unverified";
-  }
-  if (!hasVerified) {
-    return "notWritten";
-  }
-  return unverified.length > 0 ? "partlySent" : "written";
-}
-
 /**
  * Only a write that may be on the sensor in part is worth sending again, on record or not. One a
  * later approval replaced is not: its coefficients are no longer in force.
  */
 export function canWriteAgain(end: SessionEnd | null): boolean {
-  if (end?.kind === "unrecorded") {
-    return !isSuperseded(end.refusal) && canWriteAgain({ kind: end.reach });
+  switch (end?.kind) {
+    case "unrecorded":
+      return !isSuperseded(end.refusal) && mayHoldPartOfWrite(end.reach);
+    case "written":
+    case "partlyWritten":
+    case "unverified":
+    case "partlySent":
+    case "notWritten":
+      return mayHoldPartOfWrite(end.kind);
+    default:
+      return false;
   }
-  return end?.kind === "unverified" || end?.kind === "partlyWritten";
 }
 
 /** Only a run written in full and on record is complete; nothing short of that reads as done. */

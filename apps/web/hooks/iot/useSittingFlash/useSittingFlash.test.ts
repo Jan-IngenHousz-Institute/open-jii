@@ -181,9 +181,7 @@ describe("useSittingFlash", () => {
     const close = vi.fn(() => Promise.resolve());
     const reopen = vi.fn((_unitId: string, _port?: SerialPort) => Promise.resolve());
     const handOver: BenchHandOver = { ...HAND_OVER, close, reopen };
-    const { result } = renderHook(() =>
-      useSittingFlash("ambit", { enabled: true, deviceId: null }),
-    );
+    const { result } = renderHook(() => useSittingFlash("ambit", { enabled: true }));
     await waitFor(() => {
       expect(result.current.release).toEqual(V140);
     });
@@ -236,7 +234,7 @@ describe("useSittingFlash", () => {
       }),
     });
     const { result } = renderHook(() => ({
-      sitting: useSittingFlash("ambit", { enabled: true, deviceId: null }),
+      sitting: useSittingFlash("ambit", { enabled: true }),
       recalibration: useDeviceRecalibration(DEVICE_ID, "ambit"),
     }));
     await waitFor(() => {

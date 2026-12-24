@@ -1,9 +1,6 @@
 "use client";
 
-import {
-  familyFlashEligibility,
-  flashEligibility,
-} from "@/components/iot-devices/groups/group-bench-flash-eligibility";
+import { familyFlashEligibility } from "@/components/iot-devices/groups/group-bench-flash-eligibility";
 import { BenchMemberFlasher } from "@/hooks/iot/useGroupBenchFlash/bench-member-flasher";
 import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type {
@@ -12,11 +9,10 @@ import type {
   GroupFlashRow,
   MemberFlasher,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
-import { iotDeviceQuery } from "@/hooks/iot/useIotDevice/iot-device-query";
 import { orpc } from "@/lib/orpc";
 import { FLASHABLE_RELEASE } from "@/util/firmware-family";
 import type { BenchFlashFamily } from "@/util/firmware-family";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
 import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -31,24 +27,12 @@ function isEnd(row: GroupFlashRow): row is SittingFlashEnd {
 
 /**
  * A sitting's flash: the release its family's units are flashed with, picked as the group flash
- * picks one, whether the operator may flash the unit's device, and each unit's flash through the
- * group flash's run of one member.
+ * picks one, and each unit's flash through the group flash's run of one member.
  */
-export function useSittingFlash(
-  family: CalibrationFamily,
-  options: { enabled: boolean; deviceId: string | null },
-) {
+export function useSittingFlash(family: CalibrationFamily, options: { enabled: boolean }) {
   const queryClient = useQueryClient();
   const eligibility = familyFlashEligibility(family);
   const isFamilyFlashed = options.enabled && eligibility.kind === "eligible";
-  const device = useQuery({
-    ...iotDeviceQuery(orpc, options.deviceId ?? ""),
-    enabled: isFamilyFlashed && options.deviceId !== null,
-  });
-  const unitEligibility =
-    isFamilyFlashed && options.deviceId !== null
-      ? flashEligibility(family, device.data?.capabilities)
-      : null;
   const families = isFamilyFlashed ? [eligibility.family] : [];
   const releaseReads = useQueries({
     queries: families.map((flashFamily) =>
@@ -129,7 +113,6 @@ export function useSittingFlash(
     releases,
     isReleasesLoading: releaseRead?.isPending ?? false,
     isReleasesError: releaseRead?.isError ?? false,
-    unitEligibility,
     pickedTag,
     /** Nobody picked yet, so `pickedTag` is the page's own choice. */
     isDefaultPick: pick === null,

@@ -23,11 +23,15 @@ import {
   zBrokerlessDeviceType,
   zLookupIotDeviceQuery,
   zLookupIotDeviceResponse,
+  compareFirmwareVersions,
   isComparableSerial,
   mayHoldUncomparableSerial,
   isMultispeqAddress,
-  isMultispeqAddressPart,
+  identifyUnit,
+  isAddressPart,
+  reportedSerialOf,
   multispeqAddressHolds,
+  serialsMatch,
 } from "./iot.schema.ts";
 
 describe("Iot Schema", () => {
@@ -191,9 +195,10 @@ describe("Iot Schema", () => {
     });
 
     it("tells the four reported bytes apart from any other serial", () => {
-      expect(isMultispeqAddressPart("aa:bb:cc:dd")).toBe(true);
-      expect(isMultispeqAddressPart("A0:B1:C2:D3:E4:F5")).toBe(false);
-      expect(isMultispeqAddressPart("SN-IN-HAND")).toBe(false);
+      expect(isAddressPart("aa:bb:cc:dd", "multispeq")).toBe(true);
+      expect(isAddressPart("A0:B1:C2:D3:E4:F5", "multispeq")).toBe(false);
+      expect(isAddressPart("SN-IN-HAND", "multispeq")).toBe(false);
+      expect(isAddressPart("aa:bb:cc:dd", "ambit")).toBe(false);
     });
 
     it("finds the reported four bytes at either end of the address, and nowhere else", () => {
@@ -211,24 +216,25 @@ describe("Iot Schema", () => {
       expect(isComparableSerial("a4cf126b3e01", "minipar")).toBe(true);
     });
 
-    // Typed before the platform read a MiniPAR's MAC, so nothing the unit reports can match it.
-    it("holds a MiniPAR registered under any other serial against nothing", () => {
-      expect(isComparableSerial("MP-07", "minipar")).toBe(false);
-      expect(isComparableSerial("SEED-SN-0005", "minipar")).toBe(false);
-      expect(isComparableSerial("A4:CF:12:6B:3E", "minipar")).toBe(false);
-    });
+    // The unit reports its MAC, so nothing it says can match a name or a label typed for it.
+    it.each(["minipar", "ambit", "ambyte"] as const)(
+      "holds one of the %s family registered under any other serial against nothing",
+      (family) => {
+        expect(mayHoldUncomparableSerial(family)).toBe(true);
+        expect(isComparableSerial("A4:CF:12:6B:3E:01", family)).toBe(true);
+        expect(isComparableSerial("MP-07", family)).toBe(false);
+        expect(isComparableSerial("SEED-SN-0005", family)).toBe(false);
+        expect(isComparableSerial("A4:CF:12:6B:3E", family)).toBe(false);
+      },
+    );
 
-    it("holds every other family against whatever it is registered under", () => {
-      expect(isComparableSerial("MP-07", "ambit")).toBe(true);
-      expect(isComparableSerial("MP-07", "multispeq")).toBe(true);
-      expect(isComparableSerial("MP-07", "generic")).toBe(true);
-    });
-
-    it("leaves only a MiniPAR's devices able to hold a serial no unit can be held against", () => {
-      expect(mayHoldUncomparableSerial("minipar")).toBe(true);
-      expect(mayHoldUncomparableSerial("ambit")).toBe(false);
-      expect(mayHoldUncomparableSerial("multispeq")).toBe(false);
-    });
+    it.each(["multispeq", "generic"] as const)(
+      "holds one of the %s family against whatever it is registered under",
+      (family) => {
+        expect(mayHoldUncomparableSerial(family)).toBe(false);
+        expect(isComparableSerial("MP-07", family)).toBe(true);
+      },
+    );
   });
 
   describe("zUpdateIotDeviceBody", () => {
@@ -945,5 +951,168 @@ describe("IoT device listing compatibility", () => {
     },
   ])("rejects unsupported listing inputs %j", (input) => {
     expect(zIotDeviceFilterQuery.safeParse(input).success).toBe(false);
+  });
+});
+
+describe("serialsMatch", () => {
+  // An Ambit prints its MAC as twelve hex digits; a registrar may have typed it with colons.
+  it("matches a serial however its separators and case were written", () => {
+    expect(serialsMatch("a4cf12aa93b0", "A4:CF:12:AA:93:B0", "ambit")).toBe(true);
+    expect(serialsMatch("MSQ-0042", "msq0042", "multispeq")).toBe(true);
+  });
+
+  it("refuses a different unit, and an identifier that says nothing", () => {
+    expect(serialsMatch("a4cf12aa93b0", "a4cf12aa93b1", "ambit")).toBe(false);
+    expect(serialsMatch("--", "a4cf12aa93b0", "ambit")).toBe(false);
+  });
+
+  // INFO prints the address forwards, the boot dump prints the same bytes backwards.
+  describe("an Ambit's address in either byte order", () => {
+    const FROM_INFO = "34:85:18:AB:CD:EF";
+    const FROM_DUMP = "efcdab188534";
+
+    it("is one unit, whichever of the two it was registered under", () => {
+      expect(serialsMatch(FROM_INFO, FROM_DUMP, "ambit")).toBe(true);
+      expect(serialsMatch(FROM_DUMP, FROM_INFO, "ambit")).toBe(true);
+      expect(identifyUnit(FROM_INFO, FROM_DUMP, "ambit").kind).toBe("match");
+    });
+
+    it("turns whole bytes around, not digits", () => {
+      expect(serialsMatch(FROM_INFO, "fedcba815843", "ambit")).toBe(false);
+    });
+
+    it("is two units in every other family, and for a serial that is not an address", () => {
+      expect(serialsMatch(FROM_INFO, FROM_DUMP, "minipar")).toBe(false);
+      expect(serialsMatch(FROM_INFO, FROM_DUMP, "generic")).toBe(false);
+      expect(serialsMatch("AMB-12", "12-AMB", "ambit")).toBe(false);
+    });
+  });
+
+  describe("a MultispeQ registered under its full Bluetooth address", () => {
+    const ADDRESS = "A0:B1:C2:D3:E4:F5";
+
+    it("matches the four bytes it reports over USB at either end of the address", () => {
+      expect(serialsMatch("a0:b1:c2:d3", ADDRESS, "multispeq")).toBe(true);
+      expect(serialsMatch("C2D3E4F5", ADDRESS, "multispeq")).toBe(true);
+    });
+
+    // A phone reads the whole address over Bluetooth.
+    it("matches the whole address, as any serial matches", () => {
+      expect(serialsMatch("a0b1c2d3e4f5", ADDRESS, "multispeq")).toBe(true);
+    });
+
+    it("refuses four bytes that fit neither end", () => {
+      expect(serialsMatch("b1:c2:d3:e4", ADDRESS, "multispeq")).toBe(false);
+    });
+
+    it("holds four bytes to the whole serial in any other family", () => {
+      expect(serialsMatch("a0:b1:c2:d3", ADDRESS, "ambit")).toBe(false);
+    });
+  });
+});
+
+describe("identifyUnit", () => {
+  it("matches a unit's serial however its separators were written", () => {
+    expect(identifyUnit("a4cf12aa93b0", "A4:CF:12:AA:93:B0", "minipar")).toEqual({
+      kind: "match",
+      serial: "a4cf12aa93b0",
+    });
+  });
+
+  it("names nothing for a unit that reported no serial", () => {
+    expect(identifyUnit(undefined, "A4:CF:12:6B:3E:01", "minipar")).toEqual({ kind: "unnamed" });
+    expect(identifyUnit("  ", "A4:CF:12:6B:3E:01", "minipar")).toEqual({ kind: "unnamed" });
+  });
+
+  it("holds a unit against nothing when no device is expected", () => {
+    expect(identifyUnit("a4cf12aa93b0", null, "minipar")).toEqual({
+      kind: "reported",
+      serial: "a4cf12aa93b0",
+    });
+  });
+
+  describe("a MultispeQ registered under its full Bluetooth address", () => {
+    const ADDRESS = "A0:B1:C2:D3:E4:F5";
+
+    it.each(["a0:b1:c2:d3", "c2:d3:e4:f5"])(
+      "matches the four bytes %s it reports, at either end of its address",
+      (reported) => {
+        expect(identifyUnit(reported, ADDRESS, "multispeq")).toEqual({
+          kind: "match",
+          serial: reported,
+        });
+      },
+    );
+
+    // A phone reads the whole address over Bluetooth.
+    it("holds the whole address against the whole address", () => {
+      expect(identifyUnit("a0:b1:c2:d3:e4:f5", ADDRESS, "multispeq").kind).toBe("match");
+      expect(identifyUnit("A0:B1:C2:D3:E4:F6", ADDRESS, "multispeq").kind).toBe("mismatch");
+    });
+
+    it("is the wrong unit when the four bytes fit neither end", () => {
+      expect(identifyUnit("b1:c2:d3:e4", ADDRESS, "multispeq")).toEqual({
+        kind: "mismatch",
+        reported: "b1:c2:d3:e4",
+        expected: ADDRESS,
+      });
+    });
+  });
+
+  describe("a MiniPAR registered under a serial that is not a MAC", () => {
+    it("is unchecked, never the wrong unit, and keeps the MAC it reported", () => {
+      const unit = identifyUnit("A4:CF:12:6B:3E:01", "MP-07", "minipar");
+
+      expect(unit).toEqual({
+        kind: "uncomparable",
+        serial: "A4:CF:12:6B:3E:01",
+        expected: "MP-07",
+      });
+      expect(reportedSerialOf(unit)).toBe("A4:CF:12:6B:3E:01");
+    });
+
+    it("still finds the wrong unit for a MiniPAR registered under a MAC", () => {
+      expect(identifyUnit("A4:CF:12:6B:3E:01", "A4:CF:12:6B:3E:02", "minipar")).toMatchObject({
+        kind: "mismatch",
+      });
+    });
+  });
+});
+
+describe("compareFirmwareVersions", () => {
+  it("orders by major, minor, then patch", () => {
+    expect(compareFirmwareVersions("1.1.3", "1.1.4")).toBeLessThan(0);
+    expect(compareFirmwareVersions("1.2.0", "1.1.9")).toBeGreaterThan(0);
+    expect(compareFirmwareVersions("2.0.0", "1.9.9")).toBeGreaterThan(0);
+  });
+
+  it("treats equal versions as equivalent", () => {
+    expect(compareFirmwareVersions("1.1.3", "1.1.3")).toBe(0);
+  });
+
+  it("compares numerically, not as strings", () => {
+    // The bug a lexicographic compare would have: "1.1.10" < "1.1.9".
+    expect(compareFirmwareVersions("1.1.10", "1.1.9")).toBeGreaterThan(0);
+  });
+
+  // A release's prerelease suffix is not device-visible: the firmware reports
+  // only the numeric core, so 1.1.3-rc1 satisfies a 1.1.3 requirement.
+  it("ignores a prerelease suffix", () => {
+    expect(compareFirmwareVersions("1.1.3-rc1", "1.1.3")).toBe(0);
+  });
+
+  it("returns null when a version cannot be parsed", () => {
+    expect(compareFirmwareVersions("unknown", "1.1.3")).toBeNull();
+    expect(compareFirmwareVersions("1.1.3", "")).toBeNull();
+    expect(compareFirmwareVersions("1", "1.1.3")).toBeNull();
+  });
+
+  // MiniPAR reports two parts ("1.03"); a definition may still set a
+  // three-part minimum, and the two must compare against each other.
+  it("treats a missing patch as zero", () => {
+    expect(compareFirmwareVersions("1.03", "1.03.0")).toBe(0);
+    expect(compareFirmwareVersions("1.03", "1.03.1")).toBeLessThan(0);
+    expect(compareFirmwareVersions("1.04", "1.03")).toBeGreaterThan(0);
+    expect(compareFirmwareVersions("1.1", "1.03")).toBeLessThan(0);
   });
 });

@@ -1,9 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 
-import {
-  isMultispeqAddressPart,
-  mayHoldUncomparableSerial,
-} from "@repo/api/domains/iot/iot.schema";
+import { isAddressPart, mayHoldUncomparableSerial } from "@repo/api/domains/iot/iot.schema";
 import type { LookupIotDeviceQuery } from "@repo/api/domains/iot/iot.schema";
 
 import { Result, failure, success } from "../../../../common/utils/fp-utils";
@@ -36,9 +33,7 @@ export class LookupIotDeviceUseCase {
     });
 
     // Four bytes are never a registration key, so they name no device, only the ones they fit.
-    const isAddressPart =
-      query.deviceType === "multispeq" && isMultispeqAddressPart(query.serialNumber);
-    if (isAddressPart) {
+    if (isAddressPart(query.serialNumber, query.deviceType)) {
       const fits = await this.deviceRepository.findVisibleMultispeqsHoldingAddressPart(
         userId,
         query.serialNumber,

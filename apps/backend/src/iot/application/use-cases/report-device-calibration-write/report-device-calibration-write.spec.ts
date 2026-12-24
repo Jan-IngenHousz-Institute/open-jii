@@ -232,28 +232,33 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
     });
   });
 
-  // Typed before a MiniPAR reported its MAC, so nothing the unit reports can be held against it.
-  it("records the MAC of a unit whose MiniPAR is registered under a serial that is not one", async () => {
-    await testApp.database
-      .update(iotDevices)
-      .set({ serialNumber: "MP-07" })
-      .where(eq(iotDevices.id, deviceId));
+  // The unit reports its MAC, which nothing typed at registration can be held against.
+  it.each(["minipar", "ambit", "ambyte"] as const)(
+    "records the MAC of a unit of the %s family registered under a serial that is not one",
+    async (deviceType) => {
+      await testApp.database
+        .update(iotDevices)
+        .set({ deviceType, serialNumber: "LAB-07" })
+        .where(eq(iotDevices.id, deviceId));
 
-    const result = await useCase.execute(
-      {
-        calibrationId,
-        writeId: crypto.randomUUID(),
-        exchanges: {},
-        writeResults: { par: { verified: true } },
-        reportedSerial: "A4:CF:12:6B:3E:01",
-      },
-      userId,
-    );
+      const result = await useCase.execute(
+        {
+          calibrationId,
+          writeId: crypto.randomUUID(),
+          exchanges: {},
+          writeResults: { par: { verified: true } },
+          reportedSerial: "A4:CF:12:6B:3E:01",
+        },
+        userId,
+      );
 
-    assertSuccess(result);
-    expect(result.value.writtenSerial).toBe("A4:CF:12:6B:3E:01");
-    expect(result.value.writes.map((write) => write.reportedSerial)).toEqual(["A4:CF:12:6B:3E:01"]);
-  });
+      assertSuccess(result);
+      expect(result.value.writtenSerial).toBe("A4:CF:12:6B:3E:01");
+      expect(result.value.writes.map((write) => write.reportedSerial)).toEqual([
+        "A4:CF:12:6B:3E:01",
+      ]);
+    },
+  );
 
   it("stores the serial the written unit reported", async () => {
     const result = await useCase.execute(

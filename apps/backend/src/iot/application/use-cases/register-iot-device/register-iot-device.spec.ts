@@ -112,6 +112,20 @@ describe("RegisterIotDeviceUseCase", () => {
     });
   });
 
+  it("refuses an Ambit registered under the same address in the other byte order", async () => {
+    assertSuccess(
+      await useCase.execute({ serialNumber: "efcdab188534", deviceType: "ambit" }, userId),
+    );
+
+    const result = await useCase.execute(
+      { serialNumber: "34:85:18:AB:CD:EF", deviceType: "ambit" },
+      userId,
+    );
+
+    assertFailure(result);
+    expect(result.error.code).toBe("SERIAL_ALREADY_REGISTERED");
+  });
+
   describe("a serial another organization holds", () => {
     it("is refused with SERIAL_IN_OTHER_ORGANIZATION, naming nobody", async () => {
       const otherId = await testApp.createTestUser({ name: "Rival Lab Owner" });

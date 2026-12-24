@@ -7,6 +7,7 @@ import { describeReason } from "@/util/apiError";
 
 import { useTranslation } from "@repo/i18n";
 
+import { CalibrationUnitRefusalText } from "./calibration-unit-refusal-text";
 import type { StepReason } from "./session-unit";
 
 /** Why a unit's step failed or was left out, read from its row so the operator can decide what next. */
@@ -45,10 +46,10 @@ export function CalibrationStepReason({ reason }: { reason: StepReason }) {
           }}
         />
       );
-    case "mayNotFlash":
+    case "refused":
       return (
         <p className="text-muted-foreground text-xs">
-          {t("iot.devices.flashUnit.mayNotFlash", { name: reason.name })}
+          <CalibrationUnitRefusalText refusal={reason.refusal} />
         </p>
       );
   }

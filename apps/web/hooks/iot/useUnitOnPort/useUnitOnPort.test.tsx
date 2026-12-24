@@ -37,10 +37,10 @@ describe("useUnitOnPort", () => {
     expect(list.called).toBe(false);
   });
 
-  it("reads the device list for a MiniPAR the lookup missed, for those it may be", async () => {
+  it("carries the MiniPARs a unit may be from the lookup's own answer", async () => {
     const typed = createIotDevice({ deviceType: "minipar", serialNumber: "MP-07" });
-    server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
-    server.mount(contract.iot.listIotDevices, { body: [typed] });
+    server.mount(contract.iot.lookupIotDevice, { body: { device: null, uncomparable: [typed] } });
+    const list = server.mount(contract.iot.listIotDevices, { body: [typed] });
 
     const { result } = renderHook(() => useUnitOnPort("A4:CF:12:6B:3E:01", "minipar"));
 
@@ -50,39 +50,26 @@ describe("useUnitOnPort", () => {
         uncomparable: [{ id: typed.id }],
       });
     });
+    expect(list.called).toBe(false);
   });
 
-  it("asks the device list again on retry once it failed", async () => {
-    server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
-    server.mount(contract.iot.listIotDevices, { status: 500 });
-
-    const { result } = renderHook(() => useUnitOnPort("A4:CF:12:6B:3E:01", "minipar"));
-
-    await waitFor(() => {
-      expect(result.current.unit).toMatchObject({ kind: "failed" });
-    });
-
-    server.mount(contract.iot.listIotDevices, { body: [] });
-    act(() => {
-      result.current.retry();
-    });
-
-    await waitFor(() => {
-      expect(result.current.unit).toMatchObject({ kind: "unregistered", uncomparable: [] });
-    });
-  });
-
-  it("holds a MultispeQ's four bytes against the device list, and never looks them up", async () => {
+  it("asks the platform which MultispeQs the four bytes a unit reports fit", async () => {
     const device = createIotDevice({ deviceType: "multispeq", serialNumber: "A0:B1:C2:D3:E4:F5" });
-    const lookup = server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
-    server.mount(contract.iot.listIotDevices, { body: [device] });
+    const lookup = server.mount(contract.iot.lookupIotDevice, {
+      body: { device: null, fits: [device] },
+    });
+    const list = server.mount(contract.iot.listIotDevices, { body: [device] });
 
     const { result } = renderHook(() => useUnitOnPort("a0:b1:c2:d3", "multispeq"));
 
     await waitFor(() => {
       expect(result.current.unit).toMatchObject({ kind: "partial", fits: [{ id: device.id }] });
     });
-    expect(lookup.called).toBe(false);
+    expect(lookup.calls[0]?.query).toEqual({
+      deviceType: "multispeq",
+      serialNumber: "a0:b1:c2:d3",
+    });
+    expect(list.called).toBe(false);
   });
 
   it("says the platform failed to answer, and asks again on retry", async () => {

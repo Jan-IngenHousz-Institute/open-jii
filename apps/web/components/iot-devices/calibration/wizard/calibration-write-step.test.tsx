@@ -9,11 +9,13 @@ function renderStep(overrides: Partial<Parameters<typeof CalibrationWriteStep>[0
     applied: createDeviceCalibration(),
     canWrite: true,
     results: null,
+    mayHoldPart: false,
     error: null,
     reportError: null,
     isDisconnected: false,
     registeredSerial: "A4:CF:12:AA:93:B0",
     unit: undefined,
+    refusal: null,
     verifyEvents: [],
     isVerifying: false,
     verification: null,
@@ -52,13 +54,21 @@ describe("CalibrationWriteStep", () => {
 
   // Nothing is rolled back, so an unconfirmed block may be half on the device.
   it("warns that an unconfirmed block may be partly written", () => {
-    renderStep({ results: { par: { verified: false, error: "readback disagreed" } } });
+    renderStep({
+      results: { par: { verified: false, error: "readback disagreed" } },
+      mayHoldPart: true,
+    });
 
     expect(screen.getByText("iot.calibration.write.partial")).toBeInTheDocument();
   });
 
-  it("says nothing about partial writes when every block was confirmed", () => {
-    renderStep({ results: { par: { verified: true } } });
+  it("says nothing about partial writes when no unconfirmed block was sent", () => {
+    renderStep({
+      results: {
+        par: { verified: true },
+        led: { verified: false, error: 'No writers for block "led"' },
+      },
+    });
 
     expect(screen.queryByText("iot.calibration.write.partial")).toBeNull();
   });
@@ -207,15 +217,12 @@ describe("CalibrationWriteStep", () => {
       expect(screen.queryByText("iot.calibration.write.wrongUnit")).toBeNull();
     });
 
-    it("says it is still asking the unit for its serial", () => {
-      renderStep({ unit: { kind: "unnamed" }, serialAsk: "asking" });
-
-      expect(screen.getByText("iot.calibration.write.askingSerial")).toBeInTheDocument();
-      expect(screen.queryByText("iot.calibration.write.unitReportsNone")).toBeNull();
-    });
-
     it("says a unit did not answer INFO for its serial, naming the firmware that does", () => {
-      renderStep({ unit: { kind: "unnamed" }, serialAsk: "unanswered", namesSerialFirmware: true });
+      renderStep({
+        unit: { kind: "unnamed" },
+        isSerialUnanswered: true,
+        namesSerialFirmware: true,
+      });
 
       expect(screen.getByText("iot.calibration.write.serialUnanswered")).toBeInTheDocument();
       expect(screen.getByText("iot.calibration.write.ambitSerialFirmware")).toBeInTheDocument();
@@ -223,7 +230,7 @@ describe("CalibrationWriteStep", () => {
     });
 
     it("says a unit asked when it connected did not report its serial, naming no firmware", () => {
-      renderStep({ unit: { kind: "unnamed" }, serialAsk: "unanswered" });
+      renderStep({ unit: { kind: "unnamed" }, isSerialUnanswered: true });
 
       expect(screen.getByText("iot.calibration.write.serialUnanswered")).toBeInTheDocument();
       expect(screen.queryByText("iot.calibration.write.ambitSerialFirmware")).toBeNull();
@@ -231,15 +238,17 @@ describe("CalibrationWriteStep", () => {
     });
 
     it("refuses a unit that reports another serial, naming both", () => {
+      const serials = { reported: "A4:CF:12:AA:93:B1", expected: "A4:CF:12:AA:93:B0" };
       renderStep({
-        unit: { kind: "mismatch", reported: "A4:CF:12:AA:93:B1", expected: "A4:CF:12:AA:93:B0" },
+        unit: { kind: "mismatch", ...serials },
+        refusal: { kind: "wrongUnit", ...serials },
       });
 
       expect(screen.getByText("iot.calibration.write.wrongUnit")).toBeInTheDocument();
       expect(screen.getByText("A4:CF:12:AA:93:B1")).toBeInTheDocument();
     });
 
-    it("says a unit cannot be checked against a serial registered before it reported one", () => {
+    it("says a unit cannot be checked against a registered serial that is not an address", () => {
       renderStep({
         unit: { kind: "uncomparable", serial: "A4:CF:12:6B:3E:01", expected: "MP-07" },
       });
@@ -255,6 +264,19 @@ describe("CalibrationWriteStep", () => {
       renderStep({ unit: undefined });
 
       expect(screen.queryByText("iot.calibration.write.registeredAs")).toBeNull();
+    });
+
+    it("still names it, and a port pulled meanwhile, while it may hold part of the write", () => {
+      const cut = { par: { verified: false, error: "Driver not initialized" } };
+      renderStep({
+        unit: { kind: "match", serial: "a4cf12aa93b0" },
+        results: cut,
+        mayHoldPart: true,
+      });
+      expect(screen.getByText("iot.calibration.write.registeredAs")).toBeInTheDocument();
+
+      renderStep({ isDisconnected: true, results: cut, mayHoldPart: true });
+      expect(screen.getByText("iot.calibration.write.disconnected")).toBeInTheDocument();
     });
 
     it("stops naming it once the write has happened", () => {

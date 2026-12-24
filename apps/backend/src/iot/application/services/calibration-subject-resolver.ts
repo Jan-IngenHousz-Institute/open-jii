@@ -1,8 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { StatusCodes } from "http-status-codes";
 
-import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
+import { isComparableSerial, serialsMatch } from "@repo/api/domains/iot/iot.schema";
 
 import { AuthorizationService } from "../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../common/utils/fp-utils";

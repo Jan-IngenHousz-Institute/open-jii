@@ -5,7 +5,12 @@ import type {
   IotDeviceFilterQuery,
   IotDeviceRung,
 } from "@repo/api/domains/iot/iot.schema";
-import { isComparableSerial, multispeqAddressHolds } from "@repo/api/domains/iot/iot.schema";
+import {
+  isComparableSerial,
+  multispeqAddressHolds,
+  normalizedSerial,
+  serialSpellings,
+} from "@repo/api/domains/iot/iot.schema";
 import {
   and,
   asc,
@@ -285,8 +290,9 @@ export class IotDeviceRepository {
 
   /**
    * A unit by its family and serial, among the devices the caller can see. Serials compare as
-   * `serialsMatch` does: letters and digits only, case ignored. Until serials are unique per
-   * family two rows can match; the one stored exactly as asked wins, then the oldest.
+   * `serialsMatch` does: letters and digits only, case ignored, an Ambit's address in either byte
+   * order. Until serials are unique per family more than one row can match; the one stored exactly
+   * as asked wins, then one in the byte order asked, then the oldest.
    */
   async findVisibleByFamilyAndSerial(
     userId: string,
@@ -295,18 +301,21 @@ export class IotDeviceRepository {
   ): Promise<Result<IotDeviceDto | null>> {
     return tryCatch(async () => {
       const storedSerial = sql`lower(regexp_replace(${iotDevices.serialNumber}, '[^A-Za-z0-9]', '', 'g'))`;
-      const askedSerial = sql`lower(regexp_replace(${serialNumber}::text, '[^A-Za-z0-9]', '', 'g'))`;
       const results = await this.database
         .select(deviceColumns)
         .from(iotDevices)
         .where(
           and(
             eq(iotDevices.deviceType, deviceType),
-            eq(storedSerial, askedSerial),
+            inArray(storedSerial, serialSpellings(serialNumber, deviceType)),
             this.visibleCondition(userId),
           ),
         )
-        .orderBy(desc(eq(iotDevices.serialNumber, serialNumber)), asc(iotDevices.createdAt))
+        .orderBy(
+          desc(eq(iotDevices.serialNumber, serialNumber)),
+          desc(eq(storedSerial, normalizedSerial(serialNumber))),
+          asc(iotDevices.createdAt),
+        )
         .limit(1);
       return results.length === 0 ? null : results[0];
     });
@@ -315,7 +324,8 @@ export class IotDeviceRepository {
   /**
    * The MultispeQs the caller can see whose registered address holds the four bytes a unit
    * reports over USB at one end, oldest first. Held through `multispeqAddressHolds`, so the rule
-   * lives in one place.
+   * lives in one place. A retired device is out of service, so the unit someone just connected is
+   * not it.
    */
   async findVisibleMultispeqsHoldingAddressPart(
     userId: string,
@@ -325,15 +335,21 @@ export class IotDeviceRepository {
       const multispeqs = await this.database
         .select(deviceColumns)
         .from(iotDevices)
-        .where(and(eq(iotDevices.deviceType, "multispeq"), this.visibleCondition(userId)))
+        .where(
+          and(
+            eq(iotDevices.deviceType, "multispeq"),
+            ne(iotDevices.status, "retired"),
+            this.visibleCondition(userId),
+          ),
+        )
         .orderBy(asc(iotDevices.createdAt));
       return multispeqs.filter((device) => multispeqAddressHolds(device.serialNumber, addressPart));
     });
   }
 
   /**
-   * The family's devices the user can see under a serial its units cannot be held against. A
-   * retired device is out of service, so the unit someone just connected is not it.
+   * The family's devices the user can see under a serial its units cannot be held against, without
+   * the retired ones.
    */
   async findVisibleUncomparableOfFamily(
     userId: string,
@@ -356,19 +372,30 @@ export class IotDeviceRepository {
   }
 
   /**
-   * The device that holds a serial in any spelling and any family, compared as the lookup
-   * compares: letters and digits only, case ignored. The row stored exactly as asked wins, then
-   * the oldest.
+   * The device that holds a serial in any family, or that is the same unit of the family asked
+   * for, compared as the lookup compares. The row stored exactly as asked wins, then one in the
+   * byte order asked, then the oldest.
    */
-  async findHolderOfSerial(serialNumber: string): Promise<Result<IotDeviceDto | null>> {
+  async findHolderOfSerial(
+    serialNumber: string,
+    deviceType: IotDeviceDto["deviceType"],
+  ): Promise<Result<IotDeviceDto | null>> {
     return tryCatch(async () => {
       const storedSerial = sql`lower(regexp_replace(${iotDevices.serialNumber}, '[^A-Za-z0-9]', '', 'g'))`;
-      const askedSerial = sql`lower(regexp_replace(${serialNumber}::text, '[^A-Za-z0-9]', '', 'g'))`;
+      const isSameSerial = eq(storedSerial, normalizedSerial(serialNumber));
+      const isSameUnit = and(
+        eq(iotDevices.deviceType, deviceType),
+        inArray(storedSerial, serialSpellings(serialNumber, deviceType)),
+      );
       const results = await this.database
         .select(deviceColumns)
         .from(iotDevices)
-        .where(eq(storedSerial, askedSerial))
-        .orderBy(desc(eq(iotDevices.serialNumber, serialNumber)), asc(iotDevices.createdAt))
+        .where(or(isSameSerial, isSameUnit))
+        .orderBy(
+          desc(eq(iotDevices.serialNumber, serialNumber)),
+          desc(isSameSerial),
+          asc(iotDevices.createdAt),
+        )
         .limit(1);
       return results.length === 0 ? null : results[0];
     });

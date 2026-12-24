@@ -32,22 +32,22 @@ const TYPED_MINIPAR = {
 
 describe("unitOnPort", () => {
   it("waits while nothing has answered", () => {
-    expect(unitOnPort(undefined, "ambit", undefined, undefined)).toEqual({ kind: "waiting" });
+    expect(unitOnPort(undefined, undefined)).toEqual({ kind: "waiting" });
   });
 
   it("says a unit that named no serial is unnamed", () => {
-    expect(unitOnPort(" ", "minipar", undefined, undefined)).toEqual({ kind: "unnamed" });
+    expect(unitOnPort(" ", undefined)).toEqual({ kind: "unnamed" });
   });
 
   it("is the device the lookup found", () => {
-    const found = unitOnPort("a4cf12aa93b0", "ambit", { device: AMBIT }, undefined);
+    const found = unitOnPort("a4cf12aa93b0", { device: AMBIT });
 
     expect(found).toEqual({ kind: "registered", serial: "a4cf12aa93b0", device: AMBIT });
   });
 
   // The sensor on the bench is often not the thing the platform has a row for.
   it("says so when the lookup found no device", () => {
-    expect(unitOnPort("ff:ff:ff:ff:ff:ff", "ambit", { device: null }, undefined)).toEqual({
+    expect(unitOnPort("ff:ff:ff:ff:ff:ff", { device: null })).toEqual({
       kind: "unregistered",
       serial: "ff:ff:ff:ff:ff:ff",
       uncomparable: [],
@@ -56,101 +56,51 @@ describe("unitOnPort", () => {
 
   // A pending or failed lookup proves nothing, so it never reads as a unit nobody registered.
   it("claims nothing while the lookup has not answered", () => {
-    expect(unitOnPort("a4cf12aa93b0", "ambit", undefined, undefined)).toEqual({
+    expect(unitOnPort("a4cf12aa93b0", undefined)).toEqual({
       kind: "unchecked",
       serial: "a4cf12aa93b0",
     });
   });
 
   it("says the platform failed to answer once the lookup failed", () => {
-    expect(unitOnPort("a4cf12aa93b0", "ambit", undefined, undefined, true)).toEqual({
+    expect(unitOnPort("a4cf12aa93b0", undefined, true)).toEqual({
       kind: "failed",
       serial: "a4cf12aa93b0",
     });
   });
 
-  describe("a MultispeQ, which reports four bytes of its address", () => {
-    it("holds them against the devices whose address starts or ends with them", () => {
-      const other = { ...MULTISPEQ, id: "x", serialNumber: "11:22:33:44:55:66" };
-
-      expect(unitOnPort("c2:d3:e4:f5", "multispeq", undefined, [MULTISPEQ, other])).toEqual({
-        kind: "partial",
-        reported: "c2:d3:e4:f5",
-        fits: [MULTISPEQ],
-      });
+  it("carries the devices a MultispeQ's four bytes fit, as the platform answered them", () => {
+    expect(unitOnPort("c2:d3:e4:f5", { device: null, fits: [MULTISPEQ] })).toEqual({
+      kind: "partial",
+      reported: "c2:d3:e4:f5",
+      fits: [MULTISPEQ],
     });
-
-    it("finds none for bytes in the middle of an address, or in another family's", () => {
-      const ambit = { ...AMBIT, serialNumber: "A0:B1:C2:D3:E4:F5" };
-
-      expect(unitOnPort("b1:c2:d3:e4", "multispeq", undefined, [MULTISPEQ, ambit])).toMatchObject({
-        kind: "partial",
-        fits: [],
-      });
-    });
-
-    it("claims nothing before the device list has loaded", () => {
-      expect(unitOnPort("c2:d3:e4:f5", "multispeq", undefined, undefined)).toMatchObject({
-        kind: "unchecked",
-      });
-    });
-
-    it("says the platform failed to answer once the device list failed", () => {
-      expect(unitOnPort("c2:d3:e4:f5", "multispeq", undefined, undefined, true)).toMatchObject({
-        kind: "failed",
-      });
-    });
-
-    it("is looked up like any serial once it reports its full address", () => {
-      expect(
-        unitOnPort("A0:B1:C2:D3:E4:F5", "multispeq", { device: MULTISPEQ }, undefined),
-      ).toMatchObject({ kind: "registered", device: MULTISPEQ });
+    expect(unitOnPort("b1:c2:d3:e4", { device: null, fits: [] })).toMatchObject({
+      kind: "partial",
+      fits: [],
     });
   });
 
-  describe("a MiniPAR the lookup did not find", () => {
+  it("carries the MiniPARs a unit the lookup missed may be", () => {
     const MAC = "A4:CF:12:6B:3E:01";
 
-    it("carries the MiniPARs registered under a serial that is not a MAC", () => {
-      const byMac = { ...TYPED_MINIPAR, id: "m", serialNumber: "11:22:33:44:55:66" };
-      const typedAmbit = { ...AMBIT, serialNumber: "MP-08" };
-
-      expect(
-        unitOnPort(MAC, "minipar", { device: null }, [TYPED_MINIPAR, byMac, typedAmbit]),
-      ).toEqual({ kind: "unregistered", serial: MAC, uncomparable: [TYPED_MINIPAR] });
-    });
-
-    it("claims nothing before the device list has loaded", () => {
-      expect(unitOnPort(MAC, "minipar", { device: null }, undefined)).toEqual({
-        kind: "unchecked",
-        serial: MAC,
-      });
-    });
-
-    it("says the platform failed to answer once the device list failed", () => {
-      expect(unitOnPort(MAC, "minipar", { device: null }, undefined, true)).toEqual({
-        kind: "failed",
-        serial: MAC,
-      });
+    expect(unitOnPort(MAC, { device: null, uncomparable: [TYPED_MINIPAR] })).toEqual({
+      kind: "unregistered",
+      serial: MAC,
+      uncomparable: [TYPED_MINIPAR],
     });
   });
 });
 
 describe("lookupSerial", () => {
   it("asks by the serial the unit reported", () => {
-    expect(lookupSerial(" a4cf12aa93b0 ", "ambit")).toBe("a4cf12aa93b0");
+    expect(lookupSerial(" a4cf12aa93b0 ")).toBe("a4cf12aa93b0");
   });
 
   it("asks nothing for a unit that named no serial, or only separators", () => {
-    expect(lookupSerial(undefined, "minipar")).toBeNull();
-    expect(lookupSerial("", "minipar")).toBeNull();
-    expect(lookupSerial("::", "ambit")).toBeNull();
-  });
-
-  // Four bytes are never a registration key, so no device is ever found by them.
-  it("never asks by the four bytes a MultispeQ reports", () => {
-    expect(lookupSerial("aa:bb:cc:dd", "multispeq")).toBeNull();
-    expect(lookupSerial("aa:bb:cc:dd", "ambit")).toBe("aa:bb:cc:dd");
+    expect(lookupSerial(undefined)).toBeNull();
+    expect(lookupSerial("")).toBeNull();
+    expect(lookupSerial("::")).toBeNull();
   });
 });
 

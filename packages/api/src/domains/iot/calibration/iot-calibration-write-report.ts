@@ -1,15 +1,19 @@
-import {
-  BLOCK_REPLIES_MAX_CHARS,
-  WRITE_ERROR_MAX_CHARS,
-} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { BLOCK_REPLIES_MAX_CHARS, WRITE_ERROR_MAX_CHARS } from "./iot-calibration.schema.ts";
 import type {
   CalibrationWriteExchanges,
-  CalibrationWriteResults as ReportedWriteResults,
-} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { CalibrationWriteResults, DeviceExchange } from "@repo/iot";
+  CalibrationWriteResults,
+  DeviceExchange,
+} from "./iot-calibration.schema.ts";
+
+/** What a write to the unit left for one block: its verdict and every exchange, uncut. */
+interface WrittenBlock {
+  verified: boolean;
+  error?: string;
+  exchanges: DeviceExchange[];
+}
 
 export interface WriteReport {
-  writeResults: ReportedWriteResults;
+  writeResults: CalibrationWriteResults;
   exchanges: CalibrationWriteExchanges;
 }
 
@@ -17,8 +21,8 @@ export interface WriteReport {
  * Each block's verdict, and its exchanges, cut to what the contract lets them hold. A report
  * the contract refuses would leave the write unrecorded, and a retry would send it again.
  */
-export function writeReportOf(results: CalibrationWriteResults): WriteReport {
-  const writeResults: ReportedWriteResults = {};
+export function writeReportOf(results: Record<string, WrittenBlock>): WriteReport {
+  const writeResults: CalibrationWriteResults = {};
   const exchanges: CalibrationWriteExchanges = {};
   for (const [block, { exchanges: sent, verified, error }] of Object.entries(results)) {
     writeResults[block] =

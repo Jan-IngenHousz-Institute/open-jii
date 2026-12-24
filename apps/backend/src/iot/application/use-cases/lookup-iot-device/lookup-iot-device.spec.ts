@@ -101,6 +101,67 @@ describe("LookupIotDeviceUseCase", () => {
     expect(neither.value.device?.id).toBe(oldest.id);
   });
 
+  describe("an Ambit's address in either byte order", () => {
+    const FROM_INFO = "34:85:18:AB:CD:EF";
+    const FROM_DUMP = "efcdab188534";
+
+    it.each([
+      { registered: FROM_DUMP, asked: FROM_INFO },
+      { registered: FROM_INFO, asked: FROM_DUMP },
+    ])("finds the unit registered as $registered when it says $asked", async (spelling) => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "ambit",
+        serialNumber: spelling.registered,
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "ambit", serialNumber: spelling.asked },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value.device?.id).toBe(device.id);
+    });
+
+    it("prefers the byte order it was asked in when both are registered", async () => {
+      await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "ambit",
+        serialNumber: FROM_DUMP,
+      });
+      const sameOrder = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "ambit",
+        serialNumber: "348518abcdef",
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "ambit", serialNumber: FROM_INFO },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value.device?.id).toBe(sameOrder.id);
+    });
+
+    it("leaves a MiniPAR's MAC in the order it was registered", async () => {
+      await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: FROM_DUMP,
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "minipar", serialNumber: FROM_INFO },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value.device).toBeNull();
+    });
+  });
+
   describe("a MultispeQ asked by the four bytes it reports over USB", () => {
     it("answers the MultispeQs whose address holds them at either end, and no device", async () => {
       const first = await testApp.createIotDevice({
@@ -148,6 +209,40 @@ describe("LookupIotDeviceUseCase", () => {
       expect(result.value).toEqual({ device: null, fits: [] });
     });
 
+    it("leaves out a retired MultispeQ", async () => {
+      await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "multispeq",
+        serialNumber: "A0:B1:C2:D3:E4:F5",
+        status: "retired",
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "multispeq", serialNumber: "a0:b1:c2:d3" },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ device: null, fits: [] });
+    });
+
+    it("still answers a retired MultispeQ asked by its whole address", async () => {
+      const retired = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "multispeq",
+        serialNumber: "A0:B1:C2:D3:E4:F5",
+        status: "retired",
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "multispeq", serialNumber: "A0:B1:C2:D3:E4:F5" },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value.device?.id).toBe(retired.id);
+    });
+
     it("still answers a whole address with the device alone", async () => {
       const device = await testApp.createIotDevice({
         createdBy: userId,
@@ -166,36 +261,40 @@ describe("LookupIotDeviceUseCase", () => {
     });
   });
 
-  describe("a MiniPAR whose MAC matches no device", () => {
-    it("answers the visible MiniPARs registered under a typed serial, and no device", async () => {
+  describe.each([
+    { family: "minipar", other: "ambit" },
+    { family: "ambit", other: "minipar" },
+    { family: "ambyte", other: "ambit" },
+  ] as const)("a $family whose MAC matches no device", ({ family, other }) => {
+    it("answers the visible ones registered under a typed serial, and no device", async () => {
       const labId = await testApp.createOrganization();
       await testApp.addOrganizationMember(labId, userId);
       const typed = await testApp.createIotDevice({
         createdBy: userId,
-        deviceType: "minipar",
-        serialNumber: "MP-0042",
+        deviceType: family,
+        serialNumber: "LAB-0042",
         organizationId: labId,
       });
       await testApp.createIotDevice({
         createdBy: userId,
-        deviceType: "minipar",
+        deviceType: family,
         serialNumber: "A4:CF:12:6B:3E:99",
       });
       await testApp.createIotDevice({
         createdBy: userId,
-        deviceType: "ambit",
-        serialNumber: "AMB-0007",
+        deviceType: other,
+        serialNumber: "LAB-0007",
       });
       const outsiderId = await testApp.createTestUser({ name: "Outsider" });
       await testApp.createIotDevice({
         createdBy: outsiderId,
-        deviceType: "minipar",
-        serialNumber: "MP-0043",
+        deviceType: family,
+        serialNumber: "LAB-0043",
         organizationId: await testApp.createOrganization(),
       });
 
       const result = await useCase.execute(
-        { deviceType: "minipar", serialNumber: "A4:CF:12:6B:3E:01" },
+        { deviceType: family, serialNumber: "A4:CF:12:6B:3E:01" },
         userId,
       );
 
@@ -204,16 +303,16 @@ describe("LookupIotDeviceUseCase", () => {
       expect(result.value.uncomparable?.map((device) => device.id)).toEqual([typed.id]);
     });
 
-    it("leaves out a retired MiniPAR under a typed serial", async () => {
+    it("leaves out a retired one under a typed serial", async () => {
       await testApp.createIotDevice({
         createdBy: userId,
-        deviceType: "minipar",
-        serialNumber: "MP-0042",
+        deviceType: family,
+        serialNumber: "LAB-0042",
         status: "retired",
       });
 
       const result = await useCase.execute(
-        { deviceType: "minipar", serialNumber: "A4:CF:12:6B:3E:01" },
+        { deviceType: family, serialNumber: "A4:CF:12:6B:3E:01" },
         userId,
       );
 
@@ -224,17 +323,17 @@ describe("LookupIotDeviceUseCase", () => {
     it("answers a whole MAC that matches with the device alone", async () => {
       const device = await testApp.createIotDevice({
         createdBy: userId,
-        deviceType: "minipar",
+        deviceType: family,
         serialNumber: "A4:CF:12:6B:3E:01",
       });
       await testApp.createIotDevice({
         createdBy: userId,
-        deviceType: "minipar",
-        serialNumber: "MP-0042",
+        deviceType: family,
+        serialNumber: "LAB-0042",
       });
 
       const result = await useCase.execute(
-        { deviceType: "minipar", serialNumber: "a4cf126b3e01" },
+        { deviceType: family, serialNumber: "a4cf126b3e01" },
         userId,
       );
 
@@ -242,21 +341,21 @@ describe("LookupIotDeviceUseCase", () => {
       expect(result.value.device?.id).toBe(device.id);
       expect(result.value.uncomparable).toBeUndefined();
     });
+  });
 
-    it("asks nothing more for a family whose serials always compare", async () => {
-      await testApp.createIotDevice({
-        createdBy: userId,
-        deviceType: "ambit",
-        serialNumber: "AMB-0007",
-      });
-
-      const result = await useCase.execute(
-        { deviceType: "ambit", serialNumber: "34:85:18:AB:CD:EF" },
-        userId,
-      );
-
-      assertSuccess(result);
-      expect(result.value).toEqual({ device: null });
+  it("answers a generic unit that matches no device with nothing more", async () => {
+    await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: "generic",
+      serialNumber: "LAB-0042",
     });
+
+    const result = await useCase.execute(
+      { deviceType: "generic", serialNumber: "34:85:18:AB:CD:EF" },
+      userId,
+    );
+
+    assertSuccess(result);
+    expect(result.value).toEqual({ device: null });
   });
 });

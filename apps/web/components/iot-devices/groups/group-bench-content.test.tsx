@@ -369,6 +369,34 @@ describe("GroupBenchContent", () => {
     expect(bench.close).not.toHaveBeenCalled();
   });
 
+  // One device under a typed serial must not keep every new unit of its family out of the group.
+  it("names the devices a unit may be, three at most, and leaves registering it to the person", async () => {
+    mountGroup([]);
+    const typed = ["AMB-01", "AMB-02", "AMB-03", "AMB-04", "AMB-05"].map((serialNumber) =>
+      createIotDevice({ deviceType: "ambit", name: `Ambit ${serialNumber}`, serialNumber }),
+    );
+    server.mount(contract.iot.lookupIotDevice, { body: { device: null, uncomparable: typed } });
+    const created = createIotDevice({ deviceType: "ambit", serialNumber: "98:3D:AE:09:01:02" });
+    server.mount(contract.iot.registerIotDevice, { body: created });
+    const add = server.mount(contract.iot.addIotDeviceGroupMembers, { body: [] });
+    bench.units = [unit("ambit", "98:3D:AE:09:01:02")];
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+
+    expect(
+      await screen.findByText(
+        "iot.devices.unitLookup.mayBeRegistered:5:98:3D:AE:09:01:02:Ambit AMB-01 (AMB-01), Ambit AMB-02 (AMB-02), Ambit AMB-03 (AMB-03), and iot.devices.unitLookup.mayBeMore:2",
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "iot.groups.bench.unit.register" }));
+    await user.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+
+    await waitFor(() => {
+      expect(add.body).toEqual({ deviceIds: [created.id] });
+    });
+  });
+
   it("keeps a unit another organization holds unmatched, with that refusal in the dialog", async () => {
     mountGroup([]);
     server.mount(contract.iot.lookupIotDevice, { body: { device: null } });

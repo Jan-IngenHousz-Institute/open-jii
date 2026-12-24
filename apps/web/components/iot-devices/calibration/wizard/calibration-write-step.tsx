@@ -2,8 +2,6 @@
 
 import { formatList } from "@/components/calibrations/format-list";
 import { ApiErrorDetail } from "@/components/shared/api-error-detail";
-import type { UnitIdentity } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
-import { reportedSerialOf } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import { useLocale } from "@/hooks/useLocale";
 import type { ApiErrorText } from "@/util/apiError";
 
@@ -13,6 +11,8 @@ import type {
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { blocksInForce } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { reportedSerialOf } from "@repo/api/domains/iot/iot.schema";
+import type { UnitIdentity } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import { Trans } from "@repo/i18n/client";
 import type { ProcedureProgress } from "@repo/iot";
@@ -20,10 +20,9 @@ import { Alert, AlertDescription } from "@repo/ui/components/alert";
 
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
 import { CalibrationCaptureProgress } from "./calibration-capture-progress";
+import { CalibrationUnitRefusal } from "./calibration-unit-refusal";
 import { CalibrationWriteBlock } from "./calibration-write-block";
-
-/** Where asking a unit for its serial stands, for a unit whose handshake named none. */
-export type SerialAsk = "asking" | "unanswered";
+import type { UnitRefusal } from "./unit-admission";
 
 type SerialLineKey = "iot.calibration.write.registeredAs" | "iot.calibration.write.unitReports";
 
@@ -31,6 +30,8 @@ interface CalibrationWriteStepProps {
   applied: DeviceCalibration;
   canWrite: boolean;
   results: CalibrationWriteResults | null;
+  /** Nothing is rolled back, so the unit may hold part of the last write until one is verified. */
+  mayHoldPart: boolean;
   error: string | null;
   /** The write reached the device; recording it did not. The two are separate failures. */
   reportError: ApiErrorText | null;
@@ -39,7 +40,10 @@ interface CalibrationWriteStepProps {
   registeredSerial: string | undefined;
   /** The unit on the port, held against the registered serial. */
   unit: UnitIdentity | undefined;
-  serialAsk?: SerialAsk;
+  /** Why the unit on the port cannot take these coefficients. */
+  refusal: UnitRefusal | null;
+  /** The unit was asked for its serial while its port opened, and did not say. */
+  isSerialUnanswered?: boolean;
   /** The unit did not answer INFO, which its firmware does from a release on. */
   namesSerialFirmware?: boolean;
   verifyEvents: ProcedureProgress[];
@@ -53,12 +57,14 @@ export function CalibrationWriteStep({
   applied,
   canWrite,
   results,
+  mayHoldPart,
   error,
   reportError,
   isDisconnected,
   registeredSerial,
   unit,
-  serialAsk,
+  refusal,
+  isSerialUnanswered = false,
   namesSerialFirmware = false,
   verifyEvents,
   isVerifying,
@@ -72,10 +78,12 @@ export function CalibrationWriteStep({
   const replaced = Object.keys(applied.blocks).filter(
     (name) => applied.blockSupersededAt[name] !== null,
   );
-  // Nothing is rolled back, so an unconfirmed block can have reached the device
-  // in part. The operator has to know before the unit goes back into service.
-  const hasUnconfirmedBlock = Object.values(results ?? {}).some((result) => !result.verified);
+  // A unit that can be written again is still named, so the operator sees where the next one goes.
+  const isWriteInView = results === null || mayHoldPart;
   const hasVerification = verification !== null && Object.keys(verification).length > 0;
+  const missingSerial = isSerialUnanswered
+    ? t("iot.calibration.write.serialUnanswered")
+    : t("iot.calibration.write.unitReportsNone");
   const showsCheck =
     isVerifying || verifyEvents.length > 0 || hasVerification || verificationError !== null;
 
@@ -101,19 +109,7 @@ export function CalibrationWriteStep({
     );
   }
 
-  function describeMissingSerial() {
-    switch (serialAsk) {
-      case "asking":
-        return t("iot.calibration.write.askingSerial");
-      case "unanswered":
-        return t("iot.calibration.write.serialUnanswered");
-      default:
-        return t("iot.calibration.write.unitReportsNone");
-    }
-  }
-
-  // Coefficients go to whatever is on the port, so the step names both serials and refuses
-  // a unit that names another device.
+  // Coefficients go to whatever is on the port, so the step names both serials.
   function renderUnit() {
     if (unit === undefined) return null;
     const reported = reportedSerialOf(unit);
@@ -124,7 +120,7 @@ export function CalibrationWriteStep({
           {registeredSerial !== undefined &&
             renderSerialLine("iot.calibration.write.registeredAs", registeredSerial)}
           {reported === undefined ? (
-            <p>{describeMissingSerial()}</p>
+            <p>{missingSerial}</p>
           ) : (
             renderSerialLine("iot.calibration.write.unitReports", reported)
           )}
@@ -133,16 +129,7 @@ export function CalibrationWriteStep({
           )}
           {unit.kind === "uncomparable" && <p>{t("iot.calibration.write.uncomparable")}</p>}
         </div>
-        {unit.kind === "mismatch" && (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {t("iot.calibration.write.wrongUnit", {
-                reported: unit.reported,
-                expected: unit.expected,
-              })}
-            </AlertDescription>
-          </Alert>
-        )}
+        {refusal !== null && <CalibrationUnitRefusal refusal={refusal} isWrite />}
       </section>
     );
   }
@@ -187,12 +174,12 @@ export function CalibrationWriteStep({
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      {isDisconnected && results === null && (
+      {isDisconnected && isWriteInView && (
         <Alert variant="destructive">
           <AlertDescription>{t("iot.calibration.write.disconnected")}</AlertDescription>
         </Alert>
       )}
-      {results === null && renderUnit()}
+      {isWriteInView && renderUnit()}
       {reportError !== null && (
         <Alert variant="destructive">
           <AlertDescription>
@@ -210,7 +197,7 @@ export function CalibrationWriteStep({
           })}
         </p>
       )}
-      {hasUnconfirmedBlock && (
+      {mayHoldPart && (
         <Alert variant="destructive">
           <AlertDescription>{t("iot.calibration.write.partial")}</AlertDescription>
         </Alert>

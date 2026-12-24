@@ -1,8 +1,6 @@
 import React from "react";
 import { Text, View } from "react-native";
 import type { WriteObstacle } from "~/features/calibration/domain/calibration-session";
-import { checkUnit, mayWriteTo } from "~/features/calibration/domain/unit-check";
-import type { UnitCheck } from "~/features/calibration/domain/unit-check";
 import type { RegisterableSensor } from "~/features/connection/domain/sensor-registration";
 import { useDeviceSheetStore } from "~/features/connection/stores/use-device-sheet-store";
 import { useTranslation } from "~/shared/i18n";
@@ -12,7 +10,8 @@ import { cn } from "~/shared/ui/cn";
 
 import type { DeviceCalibration } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { blocksInForce } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+import { identifyUnit } from "@repo/api/domains/iot/iot.schema";
+import type { IotDevice, UnitIdentity } from "@repo/api/domains/iot/iot.schema";
 import { canWriteCalibration } from "@repo/iot";
 
 interface CalibrationWriteConfirmProps {
@@ -42,9 +41,10 @@ export function CalibrationWriteConfirm({
 }: CalibrationWriteConfirmProps) {
   const { t } = useTranslation("calibration");
   const openDeviceSheet = useDeviceSheetStore((s) => s.open);
-  const unit = checkUnit(reportedSerial, sensor.serialNumber, sensor.deviceType);
+  const unit = identifyUnit(reportedSerial, sensor.serialNumber, sensor.deviceType);
   const isUnitMatched = unit.kind === "match";
-  const canWrite = isConnected && mayWriteTo(unit);
+  // Only a unit that is plainly another one is refused; the operator confirms the rest by name.
+  const canWrite = isConnected && unit.kind !== "mismatch";
   // Blocks no writer covers stay on record, as on the web, rather than logging a write of nothing.
   const isWritable = canWriteCalibration(family, blocksInForce(calibration));
   const replaced = Object.keys(calibration.blocks).filter(
@@ -55,12 +55,16 @@ export function CalibrationWriteConfirm({
     onWrite(calibration);
   }
 
-  function unitSentence(check: UnitCheck): string {
-    switch (check.kind) {
+  function unitSentence(identity: UnitIdentity): string {
+    switch (identity.kind) {
+      case "reported":
       case "match":
-        return t("confirm.reports", { serial: check.reported });
+        return t("confirm.reports", { serial: identity.serial });
       case "mismatch":
-        return t("confirm.mismatch", { reported: check.reported, registered: check.registered });
+        return t("confirm.mismatch", {
+          reported: identity.reported,
+          registered: identity.expected,
+        });
       case "uncomparable":
         return t("confirm.uncomparable");
       case "unnamed":

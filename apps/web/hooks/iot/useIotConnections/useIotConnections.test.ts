@@ -1,7 +1,7 @@
 import { renderHook, act } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import type { DeviceIdentity } from "@repo/iot";
+import type { CommandResult, DeviceIdentity } from "@repo/iot";
 import { WebSerialAdapter } from "@repo/iot/transport/web";
 import type { SerialPort } from "@repo/iot/transport/web";
 
@@ -267,6 +267,74 @@ describe("useIotConnections", () => {
     unmount();
 
     expect(connector.destroy).not.toHaveBeenCalled();
+  });
+
+  describe("for a caller that holds the unit against a device", () => {
+    const INFO_REPLY = JSON.stringify({
+      status: "success",
+      data: { device_type: "ambit", device_id: "34:85:18:AB:CD:EF" },
+    });
+
+    /** An adapter that opened, and an Ambit behind it answering its serial as given. */
+    function connectAmbit(answer: () => Promise<CommandResult>) {
+      const isConnected = vi.fn(() => true);
+      mockCreateAdapter.mockResolvedValue({ ...makeAdapter(), isConnected });
+      const connector = { ...makeConnector(), execute: vi.fn(answer) };
+      mockIdentifyDevice.mockResolvedValueOnce({
+        family: "ambit",
+        info: { family: "ambit", raw: {} },
+        connector,
+      });
+      return { connector, isConnected };
+    }
+
+    it("asks an Ambit for the serial its hello leaves out, once, before it is connected", async () => {
+      const { connector } = connectAmbit(() =>
+        Promise.resolve({ success: true, data: INFO_REPLY }),
+      );
+      const { result } = renderHook(() => useIotConnections("ambit", { asksSerial: true }));
+
+      await act(() => result.current.connect("serial"));
+
+      expect(result.current.connections[0].identity.deviceId).toBe("34:85:18:AB:CD:EF");
+      expect(connector.execute).toHaveBeenCalledTimes(1);
+      expect(connector.execute).toHaveBeenCalledWith('{"command":"INFO"}');
+    });
+
+    it("connects a unit that does not answer, naming no serial", async () => {
+      connectAmbit(() => Promise.resolve({ success: false, error: new Error("Command timeout") }));
+      const { result } = renderHook(() => useIotConnections("ambit", { asksSerial: true }));
+
+      await act(() => result.current.connect("serial"));
+
+      expect(result.current.connections).toHaveLength(1);
+      expect(result.current.connections[0].identity.deviceId).toBeUndefined();
+    });
+
+    it("connects nothing when the unit was pulled while it was asked", async () => {
+      const { connector, isConnected } = connectAmbit(() => {
+        isConnected.mockReturnValue(false);
+        return Promise.reject(new Error("Driver not initialized"));
+      });
+      const { result } = renderHook(() => useIotConnections("ambit", { asksSerial: true }));
+
+      await act(() => result.current.connect("serial"));
+
+      expect(result.current.connections).toEqual([]);
+      expect(result.current.isConnecting).toBe(false);
+      expect(connector.destroy).toHaveBeenCalled();
+    });
+
+    it("asks nothing for any other caller", async () => {
+      const { connector } = connectAmbit(() =>
+        Promise.resolve({ success: true, data: INFO_REPLY }),
+      );
+      const { result } = renderHook(() => useIotConnections("ambit"));
+
+      await act(() => result.current.connect("serial"));
+
+      expect(connector.execute).not.toHaveBeenCalled();
+    });
   });
 
   it("keeps numbering unique after disconnects", async () => {

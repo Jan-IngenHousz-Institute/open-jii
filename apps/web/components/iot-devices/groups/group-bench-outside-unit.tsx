@@ -15,13 +15,10 @@ import { useTranslation } from "@repo/i18n";
 import type { SensorFamily } from "@repo/iot";
 import { Button } from "@repo/ui/components/button";
 
-import {
-  mayBeUncomparableDevice,
-  offersRegister,
-  registerPrefill,
-} from "../calibration/wizard/unit-on-port";
+import { offersRegister, registerPrefill } from "../calibration/wizard/unit-on-port";
 import { RegisterIotDeviceDialog } from "../register-iot-device-dialog";
 import { UnitLookupFailed } from "../unit-lookup-failed";
+import { UnitMayBeRegistered } from "../unit-may-be-registered";
 import { GroupBenchPickDevice } from "./group-bench-pick-device";
 import type { BenchCandidate } from "./group-bench-pick-device";
 
@@ -54,8 +51,7 @@ export function GroupBenchOutsideUnit({
   const addMembers = useAddIotDeviceGroupMembers({ errorToast: false });
   const [addError, setAddError] = useState<ApiErrorText | null>(null);
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
-  // Nothing here can name such a device, so a second record is not offered either.
-  const isRegisterOffered = offersRegister(onPort) && !mayBeUncomparableDevice(onPort);
+  const possibleDevices = onPort.kind === "unregistered" ? onPort.uncomparable : [];
   const prefill = registerPrefill(onPort);
 
   function addToGroup(deviceId: string) {
@@ -87,6 +83,20 @@ export function GroupBenchOutsideUnit({
       label: resolveDeviceLabel(device, t),
       serialNumber: device.serialNumber,
     };
+  }
+
+  function renderUnregistered() {
+    if (possibleDevices.length > 0) {
+      return <UnitMayBeRegistered serial={serial} devices={possibleDevices} />;
+    }
+
+    return (
+      <p className="text-sm">
+        {onPort.kind === "partial"
+          ? t("iot.groups.bench.unit.unregisteredPart", { reported: onPort.reported })
+          : t("iot.groups.bench.unit.unregistered", { serial })}
+      </p>
+    );
   }
 
   function renderStanding() {
@@ -133,24 +143,16 @@ export function GroupBenchOutsideUnit({
       );
     }
 
-    if (isRegisterOffered) {
+    if (offersRegister(onPort)) {
       return (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm">
-            {onPort.kind === "partial"
-              ? t("iot.groups.bench.unit.unregisteredPart", { reported: onPort.reported })
-              : t("iot.groups.bench.unit.unregistered", { serial })}
-          </p>
+          {renderUnregistered()}
           <Button type="button" variant="outline" size="sm" onClick={openRegister}>
             <Plus className="mr-2 size-4" aria-hidden />
             {t("iot.groups.bench.unit.register")}
           </Button>
         </div>
       );
-    }
-
-    if (mayBeUncomparableDevice(onPort)) {
-      return <p className="text-sm">{t("iot.groups.bench.unit.uncomparable", { serial })}</p>;
     }
 
     return <p className="text-muted-foreground text-sm">{t("iot.groups.bench.unit.checking")}</p>;

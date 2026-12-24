@@ -4,7 +4,7 @@ import type {
   CalibrationRun,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { CalibrationWriteResults } from "@repo/iot";
+import type { CalibrationWriteResults, WriteReach } from "@repo/iot";
 
 import { supersededRefusal } from "./calibration-refusal";
 import type { CalibrationRefusal } from "./calibration-refusal";
@@ -25,14 +25,13 @@ import {
   rejected,
   submitFailed,
   writeAgain,
-  writeBrokenOff,
   writeRecorded,
   writeRequested,
   writeStarted,
   writeUnrecorded,
   writeUnsent,
 } from "./calibration-session";
-import type { CalibrationSessionState, SessionEnd, WriteReach } from "./calibration-session";
+import type { CalibrationSessionState, SessionEnd } from "./calibration-session";
 
 const RUN: CalibrationRun = {
   id: "44444444-4444-4444-8444-444444444444",
@@ -163,13 +162,6 @@ describe("a calibration session", () => {
     const state = writtenWith({ par: VERIFIED, gain: NEVER_SENT });
 
     expect(state.end).toEqual({ kind: "partlySent" });
-    expect(isSessionComplete(state)).toBe(false);
-  });
-
-  it("holds a write that broke off for unverified, since commands were on their way", () => {
-    const state = after(approved(CALIBRATION), writeStarted("w", SERIAL), writeBrokenOff());
-
-    expect(state.end).toEqual({ kind: "unverified" });
     expect(isSessionComplete(state)).toBe(false);
   });
 

@@ -1,16 +1,15 @@
-import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import {
-  isComparableSerial,
-  isMultispeqAddressPart,
-  mayHoldUncomparableSerial,
-} from "@repo/api/domains/iot/iot.schema";
-import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
-
 interface RegisteredDevice {
   id: string;
   name: string | null;
   serialNumber: string;
   deviceType: string;
+}
+
+/** The platform's answer about a unit: its device, or the devices it may be. */
+export interface UnitLookup<Device> {
+  device: Device | null;
+  fits?: Device[];
+  uncomparable?: Device[];
 }
 
 export type UnitOnPort<Device extends RegisteredDevice = RegisteredDevice> =
@@ -34,25 +33,15 @@ export interface RegisterPrefill {
   reportedAddressPart?: string;
 }
 
-function isAddressPart(serial: string, family: SensorFamily) {
-  return family === "multispeq" && isMultispeqAddressPart(serial);
-}
-
-/**
- * The serial a unit is looked up by: the one it reported, once it reported one the platform
- * could hold as a whole serial. Families that report none ask nothing.
- */
-export function lookupSerial(reportedSerial: string | undefined, family: SensorFamily) {
+/** The serial a unit is looked up by. One without a letter or digit could match nothing. */
+export function lookupSerial(reportedSerial: string | undefined): string | null {
   const serial = reportedSerial?.trim() ?? "";
-  const isWhole = /[a-zA-Z0-9]/.test(serial) && !isAddressPart(serial, family);
-  return isWhole ? serial : null;
+  return /[a-zA-Z0-9]/.test(serial) ? serial : null;
 }
 
 export function unitOnPort<Device extends RegisteredDevice>(
   reportedSerial: string | undefined,
-  family: SensorFamily,
-  lookup: { device: Device | null } | undefined,
-  fleet: Device[] | undefined,
+  lookup: UnitLookup<Device> | undefined,
   hasFailed = false,
 ): UnitOnPort<Device> {
   if (reportedSerial === undefined) {
@@ -64,32 +53,16 @@ export function unitOnPort<Device extends RegisteredDevice>(
     return { kind: "unnamed" };
   }
 
-  if (isAddressPart(serial, family)) {
-    if (fleet === undefined) {
-      return hasFailed ? { kind: "failed", serial } : { kind: "unchecked", serial };
-    }
-    const fits = fleet.filter(
-      (device) => device.deviceType === family && serialsMatch(serial, device.serialNumber, family),
-    );
-    return { kind: "partial", reported: serial, fits };
-  }
-
   if (lookup === undefined) {
     return hasFailed ? { kind: "failed", serial } : { kind: "unchecked", serial };
   }
-
   if (lookup.device !== null) {
     return { kind: "registered", serial, device: lookup.device };
   }
-
-  const isFleetNeeded = mayHoldUncomparableSerial(family);
-  if (isFleetNeeded && fleet === undefined) {
-    return hasFailed ? { kind: "failed", serial } : { kind: "unchecked", serial };
+  if (lookup.fits !== undefined) {
+    return { kind: "partial", reported: serial, fits: lookup.fits };
   }
-  const uncomparable = (fleet ?? []).filter(
-    (device) => device.deviceType === family && !isComparableSerial(device.serialNumber, family),
-  );
-  return { kind: "unregistered", serial, uncomparable };
+  return { kind: "unregistered", serial, uncomparable: lookup.uncomparable ?? [] };
 }
 
 /** A unit the lookup did not find that may be a device only the operator can name. */

@@ -6,7 +6,7 @@ import { getSensorFamilyLabel } from "~/util/sensor-family";
 
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import type { DeviceIdentity, IDeviceDriver, ITransportAdapter } from "@repo/iot";
-import { identifyDevice } from "@repo/iot";
+import { canReadSerialOverInfo, identifyDevice, readSerialOverInfo } from "@repo/iot";
 import { WebSerialAdapter } from "@repo/iot/transport/web";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { toast } from "@repo/ui/hooks/use-toast";
@@ -42,6 +42,12 @@ export interface IotConnectionsOptions {
    * order, so this hook's own would otherwise destroy the drivers first.
    */
   destroyOnUnmount?: boolean;
+  /**
+   * On for a caller that holds the unit against a device. A family whose connect reply names no
+   * serial is then asked for it over INFO once, before its connection is published; firmware that
+   * does not know the question leaves the unit unnamed after one command timeout.
+   */
+  asksSerial?: boolean;
 }
 
 /**
@@ -59,6 +65,7 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
   const openDriversRef = useRef(new Map<string, IDeviceDriver>());
   const destroyOnUnmountRef = useRef(true);
   destroyOnUnmountRef.current = options?.destroyOnUnmount ?? true;
+  const asksSerial = options?.asksSerial ?? false;
   // Total devices ever connected; numbers labels so they never repeat.
   const connectCounterRef = useRef(0);
   // Bumped by disconnectAll so an in-flight connect() started before the
@@ -115,10 +122,16 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
         const { family, info, connector } = await identifyDevice(adapter, {
           probeTimeoutMs: 2000,
         });
+        const isSerialAsked =
+          asksSerial && info.deviceId === undefined && canReadSerialOverInfo(family);
+        const deviceId = isSerialAsked
+          ? await readSerialOverInfo(connector, family).catch(() => undefined)
+          : info.deviceId;
 
-        // The user disconnected everything while this connect was in flight;
-        // honor that instead of resurrecting a connection.
-        if (generation !== generationRef.current) {
+        // The user disconnected everything while this connect was in flight, or pulled the unit
+        // while it was asked; honor that instead of resurrecting a connection.
+        const isUnitGone = isSerialAsked && !adapter.isConnected();
+        if (generation !== generationRef.current || isUnitGone) {
           await connector.destroy();
           return;
         }
@@ -132,10 +145,11 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
 
         const id = crypto.randomUUID();
         const label = info.name ?? `Device #${index}`;
+        const named = { ...info, deviceId };
         const identity =
           family === "generic" && sensorFamily === "ambyte"
-            ? { ...info, commandsOnly: true }
-            : info;
+            ? { ...named, commandsOnly: true }
+            : named;
 
         // Unplug/power-off: drop exactly this device; the others keep running.
         openDriversRef.current.set(id, connector);
@@ -165,7 +179,7 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
         setIsConnecting(false);
       }
     },
-    [sensorFamily, release],
+    [sensorFamily, asksSerial, release],
   );
 
   const disconnectAll = useCallback(async () => {

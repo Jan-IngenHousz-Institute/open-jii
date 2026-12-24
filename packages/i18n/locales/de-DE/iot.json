@@ -264,7 +264,11 @@
       },
       "unitLookup": {
         "failed": "Die Plattform konnte nicht gefragt werden, welches Gerät dieses Exemplar ist.",
-        "retry": "Erneut fragen"
+        "retry": "Erneut fragen",
+        "mayBeRegistered_one": "Kein für Sie sichtbares Gerät hat die Seriennummer {{serial}}, aber dieses Exemplar kann {{devices}} sein. Die dort registrierte Seriennummer ist keine Adresse und lässt sich daher nicht mit dieser vergleichen. Registrieren Sie das Exemplar nur, wenn es ein anderes ist.",
+        "mayBeRegistered_other": "Kein für Sie sichtbares Gerät hat die Seriennummer {{serial}}, aber dieses Exemplar kann eines von diesen sein: {{devices}}. Ihre registrierten Seriennummern sind keine Adressen und lassen sich daher nicht mit dieser vergleichen. Registrieren Sie das Exemplar nur, wenn es keines davon ist.",
+        "mayBeMore_one": "{{count}} weiteres",
+        "mayBeMore_other": "{{count}} weitere"
       },
       "flashUnit": {
         "open": "Gerät flashen",
@@ -1013,7 +1017,6 @@
           "unregistered": "Kein für Sie sichtbares Gerät hat die Seriennummer {{serial}}.",
           "unregisteredPart": "Kein für Sie sichtbares Gerät passt zu den vier Bytes {{reported}}. Registrieren Sie es mit seiner vollständigen Bluetooth-Adresse.",
           "register": "In dieser Gruppe registrieren",
-          "uncomparable": "Kein Gerät ist als {{serial}} registriert, aber dieses Exemplar kann ein MiniPAR sein, der unter einer eingetippten Seriennummer registriert ist. Suchen Sie ihn auf der Seite Geräte, bevor Sie ihn erneut registrieren.",
           "checking": "Die Plattform wird gefragt, welches Gerät dies ist."
         },
         "flash": {
@@ -1271,8 +1274,9 @@
         "roleMissing": "Verbinden Sie die benötigten Instrumente, bevor Sie fortfahren.",
         "unitConfirmed": "Seriennummer {{serial}} stimmt mit dem Datensatz dieses Geräts überein.",
         "wrongUnit": "Dieses Gerät meldet die Seriennummer {{reported}}, registriert ist dieses Gerät aber als {{expected}}. Die Koeffizienten gingen an das falsche Gerät, daher kann der Lauf nicht starten.",
+        "deviceUnread": "Der Datensatz dieses Geräts konnte nicht gelesen werden, daher kann die Plattform nicht sagen, ob das Gerät kalibriert werden darf.",
         "unnamedUnit": "Das Gerät an diesem Port hat keine Seriennummer gemeldet, daher lässt es sich nicht mit dem Datensatz dieses Geräts abgleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
-        "uncomparableUnit": "Dieses Gerät meldet die Seriennummer {{reported}}, registriert wurde dieses Gerät aber als {{expected}}, bevor die Plattform seine Seriennummer lesen konnte, daher lassen sich die beiden nicht vergleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
+        "uncomparableUnit": "Dieses Exemplar meldet die Seriennummer {{reported}}. Dieses Gerät ist als {{expected}} registriert, und das ist keine Adresse, daher lassen sich die beiden nicht vergleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
         "restartReading": "Dieser Ambit startet neu, damit seine gespeicherte Konfiguration festgehalten wird. Es kann bis zu 20 Sekunden dauern, bis er wieder antwortet.",
         "restartRead": "Die gespeicherte Konfiguration des Ambit ist für diese Sitzung festgehalten.",
         "restartIncomplete": "Ein Teil der Konfiguration des Ambit konnte nicht gelesen werden. Der Datensatz behält, was gelesen wurde, und kennzeichnet ihn als unvollständig.",
@@ -1458,7 +1462,8 @@
         "writing": "Wird geschrieben…",
         "verified": "geschrieben und verifiziert",
         "failed": "nicht verifiziert",
-        "partial": "Ein nicht verifizierter Block kann das Gerät teilweise erreicht haben. Führen Sie diese Kalibrierung erneut aus, bevor Sie dem Gerät vertrauen.",
+        "partial": "Ein nicht verifizierter Block kann das Gerät teilweise erreicht haben, das Gerät enthält also möglicherweise nur einen Teil dieser Kalibrierung. Messen Sie nicht damit, bis ein Schreibvorgang verifiziert ist.",
+        "again": "Erneut schreiben",
         "unsupported": "Die Plattform kann diese Koeffizienten nicht auf das Gerät schreiben. Die Kalibrierung ist nur im Datensatz freigegeben.",
         "skip": "Ohne Schreiben abschließen",
         "reportFailed": "Das Gerät wurde beschrieben, das Ergebnis konnte aber nicht gespeichert werden.",
@@ -1484,12 +1489,11 @@
           "unchecked": "Die Plattform kann die Seriennummer eines {{family}} noch nicht lesen und das Gerät am Port daher nicht prüfen.",
           "action": "Schreiben",
           "unanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet, daher kann die Plattform es nicht prüfen.",
-          "uncomparable": "Dieses Gerät wurde registriert, bevor die Plattform seine Seriennummer lesen konnte, daher kann die Plattform das Gerät am Port nicht prüfen."
+          "uncomparable": "Die registrierte Seriennummer dieses Geräts ist keine Adresse, daher kann die Plattform das Exemplar am Port nicht damit abgleichen."
         },
-        "askingSerial": "Das Gerät am Port wird nach seiner Seriennummer gefragt…",
         "serialUnanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet.",
         "ambitSerialFirmware": "Ambit-Firmware ab Version 1.3.0 meldet sie.",
-        "uncomparable": "Dieses Gerät wurde registriert, bevor die Plattform seine Seriennummer lesen konnte, daher lässt sich das Gerät am Port nicht damit abgleichen."
+        "uncomparable": "Die registrierte Seriennummer dieses Geräts ist keine Adresse, daher lässt sich das Exemplar am Port nicht damit abgleichen."
       },
       "done": {
         "close": "Schließen",
@@ -1827,7 +1831,7 @@
         "whichDevice": "Welches Gerät ist das?",
         "whichDeviceHint": "Die Firmware dieser Einheit meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
         "whichDevicePartHint": "Dieses MultispeQ meldet nur {{reported}}, einen Teil seiner Bluetooth-Adresse, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
-        "whichDeviceUncomparableHint": "Wurde diese Einheit registriert, bevor die Plattform ihre Seriennummer lesen konnte, wählen Sie sie hier aus. Andernfalls registrieren Sie sie.",
+        "whichDeviceUncomparableHint": "Die registrierten Seriennummern dieser Geräte sind keine Adressen, daher lässt sich dieses Exemplar nicht damit abgleichen. Ist es eines davon, wählen Sie es hier aus. Andernfalls registrieren Sie es.",
         "unregistered": "Kein für Sie sichtbares Gerät ist mit der Seriennummer {{serial}} registriert. Registrieren Sie es hier, dann wird der Lauf ihm zugeordnet.",
         "registerHint": "Nicht in der Liste? Registrieren Sie diese Einheit hier, dann wird der Lauf ihr zugeordnet.",
         "register": "Diese Einheit registrieren",
@@ -1855,7 +1859,6 @@
           }
         },
         "notVerified": "Nicht jeder Block las sich so zurück, wie er geschrieben wurde.",
-        "writeFailed": "Das Schreiben auf die Einheit brach ab.",
         "prepare": {
           "title": "Jede Einheit vorbereiten",
           "description": "Eine Einheit, die noch niemand registriert hat, wird in der Organisation und unter dem Namen unten registriert. Eine Einheit, die ihre Seriennummer meldet, wird registriert, sobald sie angeschlossen ist; wählen Sie für jede andere Diese Einheit registrieren.",

@@ -4,6 +4,7 @@ import {
   createCalibrationDefinitionDetail,
   createCalibrationRun,
   createIotDevice,
+  createIotDeviceDetail,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { act, createTestQueryClient, render, screen, waitFor } from "@/test/test-utils";
@@ -64,6 +65,7 @@ describe("the bench under the calibration's layout", () => {
     });
     server.mount(contract.iot.getCalibrationDefinition, { body: DEFINITION });
     server.mount(contract.iot.listIotDevices, { body: [DEVICE] });
+    server.mount(contract.iot.getIotDevice, { body: createIotDeviceDetail(DEVICE) });
     server.mount(contract.iot.lookupIotDevice, { body: { device: DEVICE } });
     server.mount(contract.iot.listIotFirmwareReleases, { body: { releases: [] } });
     server.mount(contract.iot.getActiveDeviceCalibration, { body: null });

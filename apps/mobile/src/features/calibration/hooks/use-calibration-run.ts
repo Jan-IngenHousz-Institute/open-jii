@@ -12,7 +12,6 @@ import type {
   WriteObstacle,
   WriteOutcome,
 } from "~/features/calibration/domain/calibration-session";
-import { writeReportOf } from "~/features/calibration/domain/write-report";
 import { createCalibrationSessionStore } from "~/features/calibration/stores/calibration-session-store";
 import { useOpenRunStore } from "~/features/calibration/stores/use-open-run-store";
 import { useSensorWriteStore } from "~/features/calibration/stores/use-sensor-write-store";
@@ -20,9 +19,9 @@ import type { RegisterableSensor } from "~/features/connection/domain/sensor-reg
 import type { DeviceCommandExecutor } from "~/features/connection/services/device-command-executor";
 import { getConnectedDevices } from "~/features/connection/services/device-connection-manager/device-queries";
 import { orpc } from "~/shared/api/orpc";
-import { createLogger } from "~/shared/observability/logger";
 import type { Device } from "~/shared/types/device";
 
+import { writeReportOf } from "@repo/api/domains/iot/calibration/iot-calibration-write-report";
 import type {
   CalibrationDefinitionVersion,
   CalibrationRunPayload,
@@ -33,18 +32,11 @@ import {
   zReportedFirmwareVersion,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
-import type {
-  CalibrationWriteResults,
-  CommandResult,
-  DeviceIdentity,
-  IDeviceDriver,
-} from "@repo/iot";
-import { AMBIT_COMMANDS, AmbitDriver, writeCalibrationBlocks } from "@repo/iot";
+import type { CalibrationWriteResults, DeviceIdentity, IDeviceDriver } from "@repo/iot";
+import { AmbitDriver, writeCalibrationBlocks } from "@repo/iot";
 
 import { useCalibrationCapture } from "./use-calibration-capture";
 import type { CaptureOutcome } from "./use-calibration-capture";
-
-const log = createLogger("calibration");
 
 // The server fits the run inside this request. It stops the function that computes the fit at 45 s
 // (`timeout` of `calibration_sandbox` in infrastructure/env); the other 15 s are for the rest of
@@ -84,32 +76,6 @@ function readingsOf(outcome: CaptureOutcome): CalibrationRunPayload {
 async function isStillConnected(device: Device): Promise<boolean> {
   const connected = await getConnectedDevices().catch(() => []);
   return connected.some((candidate) => candidate.id === device.id);
-}
-
-/**
- * A unit that does not answer leaves the state after the write out, rather than failing it. An
- * Ambit's state comes from the restart the write's readback already spent; one that failed is not
- * tried again, and only a write that reached no readback restarts the unit for it.
- */
-async function readPostWriteInfo(
-  driver: IDeviceDriver,
-  readbackRestart: CommandResult<unknown> | undefined,
-): Promise<Record<string, unknown> | undefined> {
-  try {
-    if (driver instanceof AmbitDriver) {
-      if (readbackRestart === undefined) {
-        return { ...(await driver.readDeviceState()) };
-      }
-      if (!readbackRestart.success || typeof readbackRestart.data !== "string") {
-        return undefined;
-      }
-      return { ...(await driver.readDeviceState(readbackRestart.data)) };
-    }
-    const identity = await driver.getDeviceIdentity?.();
-    return identity === undefined ? undefined : { ...identity.raw };
-  } catch {
-    return undefined;
-  }
 }
 
 /**
@@ -336,23 +302,12 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     const writeId = uuidv4();
     session.writeStarted(writeId, reportedSerial);
 
-    let results: CalibrationWriteResults;
-    let readbackRestart: CommandResult<unknown> | undefined;
-    try {
-      results = await writeCalibrationBlocks(driver, family, blocksInForce(calibration), {
-        onSharedReadback: (command, result) => {
-          if (command === AMBIT_COMMANDS.REBOOT) readbackRestart = result;
-        },
-      });
-    } catch (error) {
-      // A connection lost mid-write takes the driver with it, so nothing says how far it got.
-      log.warn("write broke off", { err: messageOf(error) });
-      session.writeBrokenOff();
-      return;
-    }
-
-    // Read before the check starts: a check is operator-paced and the phone may not outlive it.
-    const postInfo = await readPostWriteInfo(driver, readbackRestart);
+    const { results, postInfo } = await writeCalibrationBlocks(
+      driver,
+      family,
+      blocksInForce(calibration),
+    );
+    // Before the check starts: a check is operator-paced and the phone may not outlive it.
     const refusal = await report(calibration, writeId, reportedSerial, {
       results,
       postInfo,
