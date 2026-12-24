@@ -6023,6 +6023,37 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           expect(flashes.calls).toEqual([]);
         });
 
+        // Releases that arrive after a start that failed can still be flashed.
+        it("notes no skipped flash while the draft could not be checked, and nothing was started", async () => {
+          mountProcedure(createCalibrationDefinitionDetail(DEFINITION));
+          server.mount(contract.iot.listIotFirmwareReleases, { status: 500, body: {} });
+          plugMiniPar("a4cf12aa93b0", "1.3.0");
+          render(
+            <CalibrationWizard
+              family="minipar"
+              presetDefinitionId={DEFINITION_ID}
+              runsDraft
+              onClose={vi.fn()}
+            />,
+          );
+          await screen.findByText("iot.groups.bench.flash.releasesLoadError:MiniPAR");
+
+          server.use(
+            http.get(`${API_URL}/api/v1/calibration-definitions/:definitionId`, () =>
+              HttpResponse.error(),
+            ),
+          );
+          await pressNext();
+          await screen.findByText("iot.calibration.connect.draftUnchecked");
+          expect(screen.queryByText("iot.calibration.sitting.step.flashed.skipped")).toBeNull();
+
+          mountProcedure(createCalibrationDefinitionDetail(DEFINITION));
+          await pressNext();
+          expect(
+            await screen.findByText("iot.calibration.sitting.step.flashed.skipped"),
+          ).toBeInTheDocument();
+        });
+
         it("measures a unit its operator may not flash unflashed, saying why", async () => {
           mountDeviceAccess(createCapabilities({ canManage: false }));
           plugMiniPar("a4cf12aa93b0", "1.3.0");

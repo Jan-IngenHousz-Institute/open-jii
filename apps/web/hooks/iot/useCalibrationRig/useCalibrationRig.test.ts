@@ -28,7 +28,7 @@ import {
   unknownPort,
 } from "./bench-ports";
 import type { RigRole, RigRoleStatus } from "./useCalibrationRig";
-import { useCalibrationRig } from "./useCalibrationRig";
+import { rigSignature, useCalibrationRig } from "./useCalibrationRig";
 
 const mockOpenSerialPort =
   vi.fn<(settings: SerialPortSettings) => Promise<IReopenableTransportAdapter>>();
@@ -898,6 +898,20 @@ describe("useCalibrationRig", () => {
           useCalibrationRig(NAMED_RIG, undefined, { declarations, rigDeclarations }),
         );
       }
+
+      it("takes another revision of the named instrument for another rig, and other steps for the same", () => {
+        const otherRevision: CaptureProcedure = {
+          ...NAMED_RIG,
+          instruments: NAMED_RIG.instruments.map((instrument) =>
+            instrument.role === "lamp"
+              ? { ...instrument, declaration: { id: LAMP_DECLARATION.id, revision: 2 } }
+              : instrument,
+          ),
+        };
+
+        expect(rigSignature(otherRevision)).not.toBe(rigSignature(NAMED_RIG));
+        expect(rigSignature({ ...NAMED_RIG, steps: [] })).toBe(rigSignature(NAMED_RIG));
+      });
 
       it("connects another organization's revision the calibration names, and records that revision", async () => {
         const port = declaredPort(LAMP);
