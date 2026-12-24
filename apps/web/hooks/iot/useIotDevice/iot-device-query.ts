@@ -10,7 +10,7 @@ export interface IotDeviceQueryOptions {
 export function iotDeviceQuery(utils: QueryUtils, deviceId: string, opts?: IotDeviceQueryOptions) {
   return utils.iot.getIotDevice.queryOptions({
     input: { deviceId },
-    refetchInterval: opts?.refetchInterval,
-    staleTime: opts?.staleTime,
+    // Spread, since an option set to undefined replaces the client's own default.
+    ...opts,
   });
 }
