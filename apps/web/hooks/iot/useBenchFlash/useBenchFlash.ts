@@ -362,22 +362,33 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
               serialAccess,
             );
 
-      // Set in a callback, so held in an object the type checker does not narrow.
+      // Set in a callback, so held in an object the type checker does not narrow. Started once
+      // every row is, as a refused start fails the rows before it.
       const flow = { hasStarted: false };
+      const { records } = session;
+      const tracked = records.map((record, index): BenchFlashRecord => {
+        const isLast = index === records.length - 1;
+        return {
+          start: async () => {
+            await record.start();
+            if (isLast) {
+              flow.hasStarted = true;
+            }
+          },
+          finish: (result) => record.finish(result),
+        };
+      });
       const benchFlash = new BenchFlash({
         spec,
         deviceSerial: target.serialNumber,
         release: session.release,
         settings: settings?.held.image,
         bootloader: new EsptoolBootloader(port, spec),
-        records: session.records,
+        records: tracked,
         restart,
         check,
         network,
-        onStage: (stage) => {
-          flow.hasStarted = true;
-          handleStage(stage);
-        },
+        onStage: handleStage,
         onProgress: setProgress,
       });
 
