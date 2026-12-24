@@ -54,7 +54,11 @@ export class ListIotDevicesUseCase {
     const devicesResult =
       query.page !== undefined
         ? await this.deviceRepository.findPage({ ...query, userId }, query.page, pageSize)
-        : query.search?.trim() || query.status?.length || query.family?.length || query.sort?.length
+        : query.search?.trim() ||
+            query.status?.length ||
+            query.family?.length ||
+            query.benchReference?.length ||
+            query.sort?.length
           ? await this.deviceRepository.findAll({ ...query, userId })
           : await this.deviceRepository.listAccessible(userId);
     if (devicesResult.isFailure()) {

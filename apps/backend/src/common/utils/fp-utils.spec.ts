@@ -202,6 +202,30 @@ describe("Functional Programming Utilities", () => {
       expect(error.statusCode).toBe(StatusCodes.CONFLICT);
       expect(error.details).toEqual({ field: "email" });
     });
+
+    describe("reasonRefusal", () => {
+      it("carries a listed code with the values its schema declares", () => {
+        const error = AppError.badRequest("Never connects", "FAMILY_NEVER_CONNECTS", {
+          productName: "Ambit",
+          userId: "u-1",
+        });
+
+        expect(AppError.reasonRefusal(error)).toEqual({
+          code: "FAMILY_NEVER_CONNECTS",
+          details: { productName: "Ambit" },
+        });
+      });
+
+      it("is null for a listed code whose values do not parse", () => {
+        const error = AppError.badRequest("Never connects", "FAMILY_NEVER_CONNECTS", {});
+
+        expect(AppError.reasonRefusal(error)).toBeNull();
+      });
+
+      it("is null for an unlisted code", () => {
+        expect(AppError.reasonRefusal(AppError.badRequest("Nope"))).toBeNull();
+      });
+    });
   });
 
   describe("tryCatch", () => {

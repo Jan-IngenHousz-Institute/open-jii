@@ -1,7 +1,13 @@
 import { faker } from "@faker-js/faker";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
-import { calibrationDefinitions, eq } from "@repo/database";
+import {
+  calibrationDefinitionVersions,
+  calibrationDefinitions,
+  createSecondaryDatabase,
+  eq,
+  sql,
+} from "@repo/database";
 
 import { assertSuccess } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
@@ -106,6 +112,108 @@ describe("IotCalibrationDefinitionRepository", () => {
     assertSuccess(updated);
     expect(updated.value?.name).toBe("Renamed calibration");
     expect(updated.value?.updatedAt.getTime()).toBeGreaterThan(backdated.getTime());
+  });
+
+  /**
+   * Racing the two directly proves nothing: they can serialize by accident and pass with no
+   * lock at all. So a release of the open draft is held with the row locked, and New version
+   * has to wait for it.
+   */
+  it("opens the next number from the released content when New version waits on a release", async () => {
+    const definition = await createDefinition(userId);
+    assertSuccess(await repository.release(definition.id, userId));
+    assertSuccess(await repository.openDraft(definition.id));
+    assertSuccess(await repository.update(definition.id, { script: "submit({ v: 2 })" }));
+
+    const releasing = createSecondaryDatabase();
+    const opening = createSecondaryDatabase();
+    let released: () => void = () => undefined;
+    let commit: () => void = () => undefined;
+    const versionWritten = new Promise<void>((resolve) => {
+      released = resolve;
+    });
+    const committing = new Promise<void>((resolve) => {
+      commit = resolve;
+    });
+    try {
+      const [{ pid }] = await opening.database.execute<{ pid: number }>(
+        sql`SELECT pg_backend_pid() AS pid`,
+      );
+
+      const holding = releasing.database.transaction(async (tx) => {
+        const [draft] = await tx
+          .select()
+          .from(calibrationDefinitions)
+          .where(eq(calibrationDefinitions.id, definition.id))
+          .for("update");
+        await tx.insert(calibrationDefinitionVersions).values({
+          definitionId: draft.id,
+          version: draft.version,
+          captureProcedure: draft.captureProcedure,
+          script: draft.script,
+          outputSchema: draft.outputSchema,
+          minFirmwareVersion: draft.minFirmwareVersion,
+          maxFirmwareVersion: draft.maxFirmwareVersion,
+          createdBy: userId,
+        });
+        released();
+        await committing;
+      });
+      await versionWritten;
+
+      const newVersion = new IotCalibrationDefinitionRepository(opening.database).openDraft(
+        definition.id,
+      );
+      await waitUntilBlocked(Number(pid));
+
+      commit();
+      await holding;
+      const opened = await newVersion;
+
+      assertSuccess(opened);
+      expect(opened.value).toMatchObject({ version: 3, script: "submit({ v: 2 })" });
+      const versionTwo = await repository.findRelease(definition.id, 2);
+      assertSuccess(versionTwo);
+      expect(versionTwo.value?.script).toBe("submit({ v: 2 })");
+    } finally {
+      // A New version that never waited leaves the release holding its lock.
+      commit();
+      await releasing.close();
+      await opening.close();
+    }
+  });
+
+  /** Scoped to one backend: the harness and the holder are connected too. */
+  const waitUntilBlocked = async (pid: number) => {
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const [{ waiting }] = await testApp.database.execute<{ waiting: number }>(
+        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
+            WHERE pid = ${pid} AND wait_event_type = 'Lock'`,
+      );
+      if (Number(waiting) > 0) {
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error(`backend ${pid} never waited on the calibration row`);
+  };
+
+  it("lists definitions and releases without what they run", async () => {
+    const definition = await createDefinition(userId);
+    assertSuccess(await repository.release(definition.id, userId));
+
+    const definitions = await repository.listAccessible(userId);
+    const releases = await repository.listReleases(definition.id);
+
+    assertSuccess(definitions);
+    assertSuccess(releases);
+    expect(definitions.value).toHaveLength(1);
+    expect(releases.value).toMatchObject([{ definitionId: definition.id, version: 1 }]);
+    for (const row of [...definitions.value, ...releases.value]) {
+      expect(row).not.toHaveProperty("captureProcedure");
+      expect(row).not.toHaveProperty("script");
+      expect(row).not.toHaveProperty("outputSchema");
+    }
   });
 
   it("deletes a definition", async () => {

@@ -1,40 +1,44 @@
-import { Controller, Inject, Logger } from "@nestjs/common";
+import { Controller, Logger } from "@nestjs/common";
 import { Implement } from "@orpc/nest";
 import { implement } from "@orpc/server";
 import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
 
-import { FEATURE_FLAGS } from "@repo/analytics";
 import { iotCalibrationContract } from "@repo/api/domains/iot/calibration/iot-calibration.contract";
 import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
+import { DEFAULT_PAGE_SIZE } from "@repo/api/shared/listing";
 
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
-import { AppError } from "../../common/utils/fp-utils";
-import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
+import { throwOrpcFailure } from "../../common/utils/orpc-fp";
+import { toPage } from "../../common/utils/pagination";
+import { CalibrationFlagService } from "../application/services/calibration-flag.service";
 import { ApproveCalibrationRunUseCase } from "../application/use-cases/approve-calibration-run/approve-calibration-run";
 import { CreateCalibrationRunUseCase } from "../application/use-cases/create-calibration-run/create-calibration-run";
 import { CreateExternalCalibrationRunUseCase } from "../application/use-cases/create-external-calibration-run/create-external-calibration-run";
 import { GetActiveDeviceCalibrationUseCase } from "../application/use-cases/get-active-device-calibration/get-active-device-calibration";
+import { GetCalibrationDefinitionRunChartUseCase } from "../application/use-cases/get-calibration-definition-run-chart/get-calibration-definition-run-chart";
 import { GetCalibrationRunUseCase } from "../application/use-cases/get-calibration-run/get-calibration-run";
+import { GetRunDeviceCalibrationUseCase } from "../application/use-cases/get-run-device-calibration/get-run-device-calibration";
+import { ListCalibrationDefinitionRunsUseCase } from "../application/use-cases/list-calibration-definition-runs/list-calibration-definition-runs";
 import { ListDeviceCalibrationRunsUseCase } from "../application/use-cases/list-device-calibration-runs/list-device-calibration-runs";
 import { ListDeviceCalibrationsUseCase } from "../application/use-cases/list-device-calibrations/list-device-calibrations";
 import { RejectCalibrationRunUseCase } from "../application/use-cases/reject-calibration-run/reject-calibration-run";
 import { ReportDeviceCalibrationWriteUseCase } from "../application/use-cases/report-device-calibration-write/report-device-calibration-write";
-import { ANALYTICS_PORT } from "../core/ports/analytics.port";
-import type { AnalyticsPort } from "../core/ports/analytics.port";
 
 @Controller()
 export class IotCalibrationRunController {
   private readonly logger = new Logger(IotCalibrationRunController.name);
 
   constructor(
-    @Inject(ANALYTICS_PORT)
-    private readonly analyticsPort: AnalyticsPort,
+    private readonly calibrationFlag: CalibrationFlagService,
     private readonly createCalibrationRunUseCase: CreateCalibrationRunUseCase,
     private readonly createExternalCalibrationRunUseCase: CreateExternalCalibrationRunUseCase,
     private readonly listDeviceCalibrationRunsUseCase: ListDeviceCalibrationRunsUseCase,
+    private readonly listCalibrationDefinitionRunsUseCase: ListCalibrationDefinitionRunsUseCase,
+    private readonly getCalibrationDefinitionRunChartUseCase: GetCalibrationDefinitionRunChartUseCase,
     private readonly getCalibrationRunUseCase: GetCalibrationRunUseCase,
+    private readonly getRunDeviceCalibrationUseCase: GetRunDeviceCalibrationUseCase,
     private readonly approveCalibrationRunUseCase: ApproveCalibrationRunUseCase,
     private readonly rejectCalibrationRunUseCase: RejectCalibrationRunUseCase,
     private readonly getActiveDeviceCalibrationUseCase: GetActiveDeviceCalibrationUseCase,
@@ -50,7 +54,7 @@ export class IotCalibrationRunController {
   @Implement(iotCalibrationContract.createCalibrationRun)
   createCalibrationRun(@Session() session: UserSession) {
     return implement(iotCalibrationContract.createCalibrationRun).handler(async ({ input }) => {
-      await this.requireCalibration(session, "createCalibrationRun");
+      await this.calibrationFlag.requireEnabled(session.user, "createCalibrationRun");
 
       const result = await this.createCalibrationRunUseCase.execute(input, session.user.id);
 
@@ -71,7 +75,7 @@ export class IotCalibrationRunController {
   createExternalCalibrationRun(@Session() session: UserSession) {
     return implement(iotCalibrationContract.createExternalCalibrationRun).handler(
       async ({ input }) => {
-        await this.requireCalibration(session, "createExternalCalibrationRun");
+        await this.calibrationFlag.requireEnabled(session.user, "createExternalCalibrationRun");
 
         const result = await this.createExternalCalibrationRunUseCase.execute(
           input,
@@ -96,7 +100,7 @@ export class IotCalibrationRunController {
   listDeviceCalibrationRuns(@Session() session: UserSession) {
     return implement(iotCalibrationContract.listDeviceCalibrationRuns).handler(
       async ({ input }) => {
-        await this.requireCalibration(session, "listDeviceCalibrationRuns");
+        await this.calibrationFlag.requireEnabled(session.user, "listDeviceCalibrationRuns");
 
         const result = await this.listDeviceCalibrationRunsUseCase.execute(input.deviceId);
 
@@ -109,10 +113,63 @@ export class IotCalibrationRunController {
     );
   }
 
+  // Gated on the calibration, as its other routes are; the devices are scoped in the query.
+  @CanAccess({ resource: "calibration_definition", action: "read", param: "definitionId" })
+  @Implement(iotCalibrationContract.listCalibrationDefinitionRuns)
+  listCalibrationDefinitionRuns(@Session() session: UserSession) {
+    return implement(iotCalibrationContract.listCalibrationDefinitionRuns).handler(
+      async ({ input }) => {
+        await this.calibrationFlag.requireEnabled(session.user, "listCalibrationDefinitionRuns");
+
+        const page = input.page ?? 1;
+        const pageSize = input.pageSize ?? DEFAULT_PAGE_SIZE;
+        const result = await this.listCalibrationDefinitionRunsUseCase.execute(
+          input.definitionId,
+          session.user.id,
+          { testRuns: input.testRuns ?? false, page, pageSize },
+        );
+
+        if (result.isSuccess()) {
+          return {
+            ...toPage(result.value, page, pageSize, formatDatesList),
+            testRunCount: result.value.testRunCount,
+          };
+        }
+
+        return throwOrpcFailure(result, this.logger, "listCalibrationDefinitionRuns");
+      },
+    );
+  }
+
+  @CanAccess({ resource: "calibration_definition", action: "read", param: "definitionId" })
+  @Implement(iotCalibrationContract.getCalibrationDefinitionRunChart)
+  getCalibrationDefinitionRunChart(@Session() session: UserSession) {
+    return implement(iotCalibrationContract.getCalibrationDefinitionRunChart).handler(
+      async ({ input }) => {
+        await this.calibrationFlag.requireEnabled(session.user, "getCalibrationDefinitionRunChart");
+
+        const result = await this.getCalibrationDefinitionRunChartUseCase.execute(
+          input.definitionId,
+          session.user.id,
+          input.testRuns ?? false,
+        );
+
+        if (result.isSuccess()) {
+          return {
+            runs: formatDatesList(result.value.runs),
+            totalCount: result.value.totalCount,
+          };
+        }
+
+        return throwOrpcFailure(result, this.logger, "getCalibrationDefinitionRunChart");
+      },
+    );
+  }
+
   @Implement(iotCalibrationContract.getCalibrationRun)
   getCalibrationRun(@Session() session: UserSession) {
     return implement(iotCalibrationContract.getCalibrationRun).handler(async ({ input }) => {
-      await this.requireCalibration(session, "getCalibrationRun");
+      await this.calibrationFlag.requireEnabled(session.user, "getCalibrationRun");
 
       const result = await this.getCalibrationRunUseCase.execute(input.runId, session.user.id);
 
@@ -124,10 +181,28 @@ export class IotCalibrationRunController {
     });
   }
 
+  @Implement(iotCalibrationContract.getRunDeviceCalibration)
+  getRunDeviceCalibration(@Session() session: UserSession) {
+    return implement(iotCalibrationContract.getRunDeviceCalibration).handler(async ({ input }) => {
+      await this.calibrationFlag.requireEnabled(session.user, "getRunDeviceCalibration");
+
+      const result = await this.getRunDeviceCalibrationUseCase.execute(
+        input.runId,
+        session.user.id,
+      );
+
+      if (result.isSuccess()) {
+        return result.value === null ? null : formatDates(result.value);
+      }
+
+      return throwOrpcFailure(result, this.logger, "getRunDeviceCalibration");
+    });
+  }
+
   @Implement(iotCalibrationContract.approveCalibrationRun)
   approveCalibrationRun(@Session() session: UserSession) {
     return implement(iotCalibrationContract.approveCalibrationRun).handler(async ({ input }) => {
-      await this.requireCalibration(session, "approveCalibrationRun");
+      await this.calibrationFlag.requireEnabled(session.user, "approveCalibrationRun");
 
       const result = await this.approveCalibrationRunUseCase.execute(input.runId, session.user.id);
 
@@ -142,7 +217,7 @@ export class IotCalibrationRunController {
   @Implement(iotCalibrationContract.rejectCalibrationRun)
   rejectCalibrationRun(@Session() session: UserSession) {
     return implement(iotCalibrationContract.rejectCalibrationRun).handler(async ({ input }) => {
-      await this.requireCalibration(session, "rejectCalibrationRun");
+      await this.calibrationFlag.requireEnabled(session.user, "rejectCalibrationRun");
 
       const result = await this.rejectCalibrationRunUseCase.execute(input.runId, session.user.id);
 
@@ -163,7 +238,7 @@ export class IotCalibrationRunController {
   getActiveDeviceCalibration(@Session() session: UserSession) {
     return implement(iotCalibrationContract.getActiveDeviceCalibration).handler(
       async ({ input }) => {
-        await this.requireCalibration(session, "getActiveDeviceCalibration");
+        await this.calibrationFlag.requireEnabled(session.user, "getActiveDeviceCalibration");
 
         const result = await this.getActiveDeviceCalibrationUseCase.execute(input.deviceId);
 
@@ -184,7 +259,7 @@ export class IotCalibrationRunController {
   @Implement(iotCalibrationContract.listDeviceCalibrations)
   listDeviceCalibrations(@Session() session: UserSession) {
     return implement(iotCalibrationContract.listDeviceCalibrations).handler(async ({ input }) => {
-      await this.requireCalibration(session, "listDeviceCalibrations");
+      await this.calibrationFlag.requireEnabled(session.user, "listDeviceCalibrations");
 
       const result = await this.listDeviceCalibrationsUseCase.execute(input.deviceId);
 
@@ -200,7 +275,7 @@ export class IotCalibrationRunController {
   reportDeviceCalibrationWrite(@Session() session: UserSession) {
     return implement(iotCalibrationContract.reportDeviceCalibrationWrite).handler(
       async ({ input }) => {
-        await this.requireCalibration(session, "reportDeviceCalibrationWrite");
+        await this.calibrationFlag.requireEnabled(session.user, "reportDeviceCalibrationWrite");
 
         const result = await this.reportDeviceCalibrationWriteUseCase.execute(
           input,
@@ -214,21 +289,5 @@ export class IotCalibrationRunController {
         return throwOrpcFailure(result, this.logger, "reportDeviceCalibrationWrite");
       },
     );
-  }
-
-  /** Calibration stays dark until PostHog targets someone, so every call is refused until then. */
-  private async requireCalibration(session: UserSession, operation: string): Promise<void> {
-    const isEnabled = await this.analyticsPort.isFeatureFlagEnabled(
-      FEATURE_FLAGS.CALIBRATION,
-      session.user,
-    );
-
-    if (!isEnabled) {
-      throwOrpcError(
-        AppError.forbidden("Calibration is currently disabled"),
-        this.logger,
-        operation,
-      );
-    }
   }
 }

@@ -187,7 +187,8 @@ export class AwsAdapter implements IotAwsPort, LambdaPort, HealthAwsPort, Notifi
   }
 
   /**
-   * Register an AWS IoT Thing for a device (no certificate attached).
+   * Create the AWS IoT Thing for a device (no certificate attached), or return the one that
+   * already exists under that name.
    */
   async createThing(input: CreateThingInput): Promise<Result<CreatedThing>> {
     return this.awsIotService.createThing(input);

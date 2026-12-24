@@ -321,6 +321,20 @@ describe("IotDeviceRepository", () => {
     expect(result.value?.id).toBe(created.value.id);
   });
 
+  it("names the owning organization from findById, and leaves a personal workspace unnamed", async () => {
+    const organizationId = await testApp.createOrganization("Plant Sensing Lab");
+    const lab = await testApp.createIotDevice({ createdBy: userId, organizationId });
+    const personal = await testApp.createIotDevice({ createdBy: userId });
+
+    const labResult = await repository.findById(lab.id);
+    const personalResult = await repository.findById(personal.id);
+
+    assertSuccess(labResult);
+    assertSuccess(personalResult);
+    expect(labResult.value?.organizationName).toBe("Plant Sensing Lab");
+    expect(personalResult.value?.organizationName).toBeNull();
+  });
+
   it("finds a device by serial number", async () => {
     const dto = buildDto();
     await register(repository, dto, userId);
@@ -329,6 +343,44 @@ describe("IotDeviceRepository", () => {
 
     assertSuccess(result);
     expect(result.value?.serialNumber).toBe(dto.serialNumber);
+  });
+
+  it("finds the holder of a serial in another spelling and another family", async () => {
+    const created = await register(
+      repository,
+      buildDto({ serialNumber: "A4:CF:12:AA:93:B0", deviceType: "minipar" }),
+      userId,
+    );
+    assertSuccess(created);
+
+    const result = await repository.findHolderOfSerial("a4cf12aa93b0", "ambit");
+
+    assertSuccess(result);
+    expect(result.value?.id).toBe(created.value.id);
+  });
+
+  it("finds the holder of an Ambit's address registered in the other byte order", async () => {
+    const created = await register(
+      repository,
+      buildDto({ serialNumber: "efcdab188534", deviceType: "ambit" }),
+      userId,
+    );
+    assertSuccess(created);
+
+    const asAmbit = await repository.findHolderOfSerial("34:85:18:AB:CD:EF", "ambit");
+    const asMinipar = await repository.findHolderOfSerial("34:85:18:AB:CD:EF", "minipar");
+
+    assertSuccess(asAmbit);
+    assertSuccess(asMinipar);
+    expect(asAmbit.value?.id).toBe(created.value.id);
+    expect(asMinipar.value).toBeNull();
+  });
+
+  it("finds no holder for a serial nobody registered", async () => {
+    const result = await repository.findHolderOfSerial("A4:CF:12:AA:93:B1", "minipar");
+
+    assertSuccess(result);
+    expect(result.value).toBeNull();
   });
 
   it("resolves thing names to registry rows across owners", async () => {

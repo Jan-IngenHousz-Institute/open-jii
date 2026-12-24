@@ -19,6 +19,9 @@ import type { SharingResourceType } from "@repo/api/domains/sharing/sharing.sche
 import { auth } from "@repo/auth/server";
 import type { DatabaseInstance } from "@repo/database";
 import {
+  benchInstrumentDeclarationRevisions,
+  benchInstrumentDeclarations,
+  calibrationDefinitionVersions,
   calibrationDefinitions,
   calibrationRuns,
   experimentMembers,
@@ -344,6 +347,8 @@ export class TestHarness {
     // definitions are not. Runs RESTRICT on definitions, applied rows cascade off runs.
     await this.database.delete(calibrationRuns).execute();
     await this.database.delete(calibrationDefinitions).execute();
+    await this.database.delete(benchInstrumentDeclarationRevisions).execute();
+    await this.database.delete(benchInstrumentDeclarations).execute();
     await this.database.delete(iotDevices).execute();
     await this.database.delete(deviceGroups).execute();
     await this.database.delete(organizations).execute();
@@ -830,8 +835,12 @@ export class TestHarness {
     status?: "registered" | "active" | "revoked" | "retired";
     certificateId?: string;
     certificateArn?: string;
+    /** Explicit `null` seeds a device whose thing does not exist yet. */
+    thingArn?: string | null;
     visibility?: "private" | "public";
     organizationId?: string;
+    /** Marks the device as a bench reference set by this user. */
+    benchReferenceBy?: string;
   }) {
     const serialNumber = data.serialNumber ?? faker.string.alphanumeric(12);
     const thingName = data.thingName ?? `test-device_${faker.string.uuid()}`;
@@ -844,7 +853,10 @@ export class TestHarness {
       .insert(iotDevices)
       .values({
         thingName,
-        thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${thingName}`,
+        thingArn:
+          data.thingArn === undefined
+            ? `arn:aws:iot:eu-central-1:000000000000:thing/${thingName}`
+            : data.thingArn,
         serialNumber,
         name: data.name === undefined ? "Test device" : data.name,
         deviceType: data.deviceType ?? "generic",
@@ -854,6 +866,9 @@ export class TestHarness {
         createdBy: data.createdBy,
         organizationId,
         ...(data.visibility ? { visibility: data.visibility } : {}),
+        ...(data.benchReferenceBy
+          ? { benchReferenceAt: new Date(), benchReferenceBy: data.benchReferenceBy }
+          : {}),
       })
       .returning();
     return device;
@@ -930,6 +945,28 @@ export class TestHarness {
   public async createWorkbookVersion(data: CreateWorkbookVersionDto) {
     const [version] = await this.database.insert(workbookVersions).values(data).returning();
     return version;
+  }
+
+  /** Releases the definition's current version, as the release route does; returns the version row's id. */
+  public async releaseCalibrationDefinition(definitionId: string, releasedBy: string) {
+    const [definition] = await this.database
+      .select()
+      .from(calibrationDefinitions)
+      .where(eq(calibrationDefinitions.id, definitionId));
+    const [version] = await this.database
+      .insert(calibrationDefinitionVersions)
+      .values({
+        definitionId,
+        version: definition.version,
+        captureProcedure: definition.captureProcedure,
+        script: definition.script,
+        outputSchema: definition.outputSchema,
+        minFirmwareVersion: definition.minFirmwareVersion,
+        maxFirmwareVersion: definition.maxFirmwareVersion,
+        createdBy: releasedBy,
+      })
+      .returning();
+    return version.id;
   }
 
   public async createWorkbook(data: {

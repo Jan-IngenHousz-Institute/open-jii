@@ -9,4 +9,9 @@ export const GITHUB_PORT = Symbol("GITHUB_PORT");
 
 export interface GithubPort {
   listFirmwareReleases(family: FirmwareFamily): Promise<Result<FirmwareRelease[]>>;
+  downloadFirmwareAsset(
+    family: FirmwareFamily,
+    version: string,
+    asset: string,
+  ): Promise<Result<File>>;
 }

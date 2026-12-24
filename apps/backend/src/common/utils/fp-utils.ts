@@ -4,7 +4,8 @@ import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
 
 import type { MissingWorkbookSource } from "@repo/api/domains/workbook/workbook-version.schema";
-import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
+import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
+import type { ReasonCode, ReasonCodeDetails, ReasonRefusal } from "@repo/api/shared/errors";
 import { staleSourceError } from "@repo/api/shared/revision";
 
 /**
@@ -326,6 +327,16 @@ export class AppError extends Error {
     statusCode: number = StatusCodes.BAD_REQUEST,
   ): AppError {
     return new AppError(message, code, statusCode, details);
+  }
+
+  /** An error as a refusal a response carries as data, when its code is listed and its values parse. */
+  static reasonRefusal(error: AppError): ReasonRefusal | null {
+    if (!isReasonCode(error.code)) {
+      return null;
+    }
+
+    const values = REASON_CODES[error.code].safeParse(error.details);
+    return values.success ? { code: error.code, details: values.data } : null;
   }
 }
 

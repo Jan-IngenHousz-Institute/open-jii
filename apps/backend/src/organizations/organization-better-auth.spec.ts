@@ -12,6 +12,8 @@ import {
 } from "@repo/auth/organization";
 import {
   and,
+  benchInstrumentDeclarationRevisions,
+  benchInstrumentDeclarations,
   db,
   eq,
   ensurePersonalOrganization,
@@ -772,6 +774,52 @@ describe("organization plugin configuration and protection hooks", () => {
           .from(resourceGrants)
           .where(eq(resourceGrants.resourceId, macro.id)),
       ).toEqual([{ granteeType: "user", granteeId: collaborator.userId }]);
+    });
+
+    // Rigs and runs elsewhere name a declared bench instrument, so it outlives its organization.
+    it("keeps the organization's declared instruments and their revisions, with no owner", async () => {
+      const owner = await signIn("owner");
+      const org = await createOrganization(owner);
+      const [declaration] = await testApp.database
+        .insert(benchInstrumentDeclarations)
+        .values({ organizationId: org.id, createdBy: owner.userId })
+        .returning();
+      const content: Omit<typeof benchInstrumentDeclarationRevisions.$inferInsert, "revision"> = {
+        declarationId: declaration.id,
+        name: "Rigol lamp supply",
+        identityCommand: "*IDN?",
+        identityText: "RIGOL",
+        baudRate: 9600,
+        lineEnding: "crlf",
+        setpoints: [],
+        readings: [],
+        isReference: false,
+        safeCommand: "OUTP OFF",
+        createdBy: owner.userId,
+      };
+      await testApp.database.insert(benchInstrumentDeclarationRevisions).values([
+        { ...content, revision: 1 },
+        { ...content, revision: 2 },
+      ]);
+
+      await auth.api.deleteOrganization({
+        body: { organizationId: org.id },
+        headers: owner.headers,
+      });
+
+      expect(
+        await testApp.database
+          .select({ organizationId: benchInstrumentDeclarations.organizationId })
+          .from(benchInstrumentDeclarations)
+          .where(eq(benchInstrumentDeclarations.id, declaration.id)),
+      ).toEqual([{ organizationId: null }]);
+      expect(
+        await testApp.database
+          .select({ revision: benchInstrumentDeclarationRevisions.revision })
+          .from(benchInstrumentDeclarationRevisions)
+          .where(eq(benchInstrumentDeclarationRevisions.declarationId, declaration.id))
+          .orderBy(benchInstrumentDeclarationRevisions.revision),
+      ).toEqual([{ revision: 1 }, { revision: 2 }]);
     });
 
     it("keeps the grants when the delete is refused", async () => {

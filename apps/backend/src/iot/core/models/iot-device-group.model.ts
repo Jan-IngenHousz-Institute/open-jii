@@ -1,6 +1,7 @@
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import type { z } from "zod";
 
+import type { ReasonRefusal } from "@repo/api/shared/errors";
 import type { iotDevices } from "@repo/database";
 import { deviceGroups } from "@repo/database";
 
@@ -58,6 +59,7 @@ export interface IotDeviceGroupMemberRecordDto extends IotDeviceGroupMemberDto {
 
 /** Roster row enriched with connectivity; null means the fleet index was unavailable. */
 export interface IotDeviceGroupMemberConnectivityDto extends IotDeviceGroupMemberBoundDto {
+  credentialsNotOnUnit: boolean;
   connected: boolean | null;
   lastSeenAt: string | null;
 }
@@ -68,6 +70,7 @@ export interface IotDeviceGroupCredentialRowDto {
   thingName: string | null;
   credentials: CertificateResult | null;
   error: string | null;
+  reason: ReasonRefusal | null;
 }
 
 export interface IotDeviceGroupCredentialsDto {

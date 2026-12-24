@@ -4,8 +4,9 @@ import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
-import type { CalibrationRunWithVersionDto } from "../../../core/models/iot-calibration.model";
+import type { CalibrationRunDetailDto } from "../../../core/models/iot-calibration.model";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
+import { RunDeclaredInstruments } from "../../services/run-declared-instruments";
 
 // Run routes carry the run id, not the device id, so device authorization happens here.
 @Injectable()
@@ -13,10 +14,11 @@ export class GetCalibrationRunUseCase {
   constructor(
     private readonly runRepository: IotCalibrationRunRepository,
     private readonly authz: AuthorizationService,
+    private readonly declaredInstruments: RunDeclaredInstruments,
   ) {}
 
-  async execute(runId: string, userId: string): Promise<Result<CalibrationRunWithVersionDto>> {
-    const run = await this.runRepository.findById(runId);
+  async execute(runId: string, userId: string): Promise<Result<CalibrationRunDetailDto>> {
+    const run = await this.runRepository.findDetailById(runId);
     if (run.isFailure()) {
       return failure(run.error);
     }
@@ -33,6 +35,10 @@ export class GetCalibrationRunUseCase {
       return failure(AppError.forbidden("You do not have access to this device"));
     }
 
-    return success(run.value);
+    const described = await this.declaredInstruments.describe([run.value]);
+    if (described.isFailure()) {
+      return failure(described.error);
+    }
+    return success(described.value[0]);
   }
 }

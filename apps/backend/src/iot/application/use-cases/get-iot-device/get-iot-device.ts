@@ -1,11 +1,16 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
+import type { IotDeviceDetailDto } from "../../../core/models/iot-device.model";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort } from "../../../core/ports/aws.port";
 import { ExperimentDeviceRepository } from "../../../core/repositories/experiment-device.repository";
+import { IotDeviceActionRepository } from "../../../core/repositories/iot-device-action.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import type { IotDeviceWithConnectivityDto } from "../list-iot-devices/list-iot-devices";
+
+export type IotDeviceReadDto = IotDeviceWithConnectivityDto &
+  IotDeviceDetailDto & { credentialsNotOnUnit: boolean };
 
 @Injectable()
 export class GetIotDeviceUseCase {
@@ -16,9 +21,10 @@ export class GetIotDeviceUseCase {
     private readonly awsPort: AwsPort,
     private readonly deviceRepository: IotDeviceRepository,
     private readonly experimentDeviceRepository: ExperimentDeviceRepository,
+    private readonly actionRepository: IotDeviceActionRepository,
   ) {}
 
-  async execute(deviceId: string, userId: string): Promise<Result<IotDeviceWithConnectivityDto>> {
+  async execute(deviceId: string, userId: string): Promise<Result<IotDeviceReadDto>> {
     this.logger.log({
       msg: "Getting device",
       operation: "getIotDevice",
@@ -26,7 +32,7 @@ export class GetIotDeviceUseCase {
       userId,
     });
 
-    const deviceResult = await this.deviceRepository.findById(deviceId);
+    const deviceResult = await this.deviceRepository.findDetailById(deviceId);
     if (deviceResult.isFailure()) {
       return failure(deviceResult.error);
     }
@@ -41,6 +47,12 @@ export class GetIotDeviceUseCase {
     }
     const boundExperimentCount = bindingsResult.value.get(device.id) ?? 0;
 
+    const pendingResult = await this.actionRepository.findCredentialsNotOnUnit([device.id]);
+    if (pendingResult.isFailure()) {
+      return failure(pendingResult.error);
+    }
+    const credentialsNotOnUnit = pendingResult.value.has(device.id);
+
     // Connectivity is an enrichment, never a gate: on a fleet-index failure the
     // device renders with an unknown connectivity state.
     const connectivityResult = await this.awsPort.searchThingsConnectivity([device.thingName]);
@@ -51,7 +63,12 @@ export class GetIotDeviceUseCase {
         deviceId,
         errorCode: connectivityResult.error.code,
       });
-      return success({ ...device, connectivity: null, boundExperimentCount });
+      return success({
+        ...device,
+        connectivity: null,
+        boundExperimentCount,
+        credentialsNotOnUnit,
+      });
     }
 
     const thing = connectivityResult.value.get(device.thingName);
@@ -59,6 +76,7 @@ export class GetIotDeviceUseCase {
       ...device,
       connectivity: thing ? { connected: thing.connected, lastSeenAt: thing.lastSeenAt } : null,
       boundExperimentCount,
+      credentialsNotOnUnit,
     });
   }
 }

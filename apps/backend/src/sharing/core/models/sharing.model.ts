@@ -44,3 +44,10 @@ export interface CreateGrantInput extends ResourceRef {
   role: ShareableRole;
   createdBy: string;
 }
+
+/** What a move took from the old organization. Empty for anything but a device. */
+export interface TransferOutcome {
+  leftExperimentIds: string[];
+  leftGroupIds: string[];
+  removedGranteeIds: string[];
+}

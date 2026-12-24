@@ -44,6 +44,7 @@ describe("ExperimentDeviceRepository", () => {
     assertSuccess(byDevice);
     expect(byDevice.value).toHaveLength(1);
     expect(byDevice.value?.[0].name).toBe("Alpha");
+    expect(byDevice.value?.[0].organizationId).toBe(experiment.organizationId);
   });
 
   it("ignores a duplicate binding instead of raising a conflict", async () => {

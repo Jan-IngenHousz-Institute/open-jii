@@ -2,6 +2,7 @@ import {
   IoTClient,
   CreateThingCommand,
   DeleteThingCommand,
+  DescribeThingCommand,
   AddThingToThingGroupCommand,
   CreateKeysAndCertificateCommand,
   AttachThingPrincipalCommand,
@@ -11,6 +12,7 @@ import {
   DescribeEndpointCommand,
   ListThingPrincipalsCommand,
   SearchIndexCommand,
+  ResourceAlreadyExistsException,
 } from "@aws-sdk/client-iot";
 import type { ThingDocument } from "@aws-sdk/client-iot";
 import { Injectable } from "@nestjs/common";
@@ -48,35 +50,65 @@ export class AwsIotService {
     this.iotClient = new IoTClient({ region: this.awsConfig.region });
   }
 
+  // A thing that already exists under the name is returned and put in the group again, so a
+  // caller that failed after creating it can call this once more.
   async createThing(input: CreateThingInput): Promise<Result<CreatedThing>> {
     return tryCatch(
       async () => {
-        const response = await this.iotClient.send(
-          new CreateThingCommand({
-            thingName: input.thingName,
-            thingTypeName: this.awsConfig.deviceThingTypeName,
-            attributePayload: { attributes: input.attributes },
-          }),
-        );
-
-        if (!response.thingName || !response.thingArn) {
-          throw AppError.internal(
-            "AWS IoT CreateThing returned an incomplete response",
-            ErrorCodes.AWS_IOT_CREATE_THING_FAILED,
-          );
-        }
+        const thing = await this.createOrDescribeThing(input);
 
         await this.iotClient.send(
           new AddThingToThingGroupCommand({
-            thingName: response.thingName,
+            thingName: thing.thingName,
             thingGroupName: this.awsConfig.deviceThingGroupName,
           }),
         );
 
-        return { thingName: response.thingName, thingArn: response.thingArn };
+        return thing;
       },
       (error) => this.mapError(error, ErrorCodes.AWS_IOT_CREATE_THING_FAILED),
     );
+  }
+
+  // CreateThing succeeds again for the same type and attributes and refuses different ones,
+  // so a thing whose attributes changed since is read instead.
+  private async createOrDescribeThing(input: CreateThingInput): Promise<CreatedThing> {
+    try {
+      const response = await this.iotClient.send(
+        new CreateThingCommand({
+          thingName: input.thingName,
+          thingTypeName: this.awsConfig.deviceThingTypeName,
+          attributePayload: { attributes: input.attributes },
+        }),
+      );
+
+      return this.createdThing(response.thingName, response.thingArn, "CreateThing", true);
+    } catch (error) {
+      if (!(error instanceof ResourceAlreadyExistsException)) {
+        throw error;
+      }
+
+      const existing = await this.iotClient.send(
+        new DescribeThingCommand({ thingName: input.thingName }),
+      );
+      return this.createdThing(existing.thingName, existing.thingArn, "DescribeThing", false);
+    }
+  }
+
+  private createdThing(
+    thingName: string | undefined,
+    thingArn: string | undefined,
+    command: string,
+    created: boolean,
+  ): CreatedThing {
+    if (!thingName || !thingArn) {
+      throw AppError.internal(
+        `AWS IoT ${command} returned an incomplete response`,
+        ErrorCodes.AWS_IOT_CREATE_THING_FAILED,
+      );
+    }
+
+    return { thingName, thingArn, created };
   }
 
   async deleteThing(thingName: string): Promise<Result<void>> {

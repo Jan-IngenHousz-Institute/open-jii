@@ -2,7 +2,7 @@ import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
-import { eq, profiles } from "@repo/database";
+import { deviceGroups, eq, profiles } from "@repo/database";
 
 import { TestHarness } from "../test/test-harness";
 
@@ -169,6 +169,22 @@ describe("resource capabilities on detail responses", () => {
         .where(eq(profiles.userId, admin));
 
       expect(await capabilitiesFor(path, collaborator)).toMatchObject({ canTransfer: true });
+    });
+  });
+
+  describe("device group", () => {
+    it("offers its owner no transfer, which the route has no type for", async () => {
+      const organizationId = await testApp.personalOrganizationId(owner);
+      const [group] = await testApp.database
+        .insert(deviceGroups)
+        .values({ name: "G", organizationId, createdBy: owner })
+        .returning();
+
+      const path = testApp.resolveOrpcPath(contract.iot.getIotDeviceGroup, { groupId: group.id });
+      expect(await capabilitiesFor(path, owner)).toMatchObject({
+        canManage: true,
+        canTransfer: false,
+      });
     });
   });
 

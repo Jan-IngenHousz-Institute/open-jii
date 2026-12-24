@@ -6,10 +6,12 @@ import { contract } from "@repo/api/contract";
 import type {
   IotDeviceGroup,
   IotDeviceGroupDetail,
+  IotDeviceGroupLatestAction,
   IotDeviceGroupListItem,
   IotDeviceGroupMember,
   IotDeviceGroupMonitoring,
 } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
+import { deviceActions } from "@repo/database";
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { AwsAdapter } from "../../common/modules/aws/aws.adapter";
@@ -21,6 +23,7 @@ import type { SuperTestResponse } from "../../test/test-harness";
 import { DeviceDataSourceService } from "../application/services/device-data-source.service";
 import { GetIotDeviceGroupMonitoringUseCase } from "../application/use-cases/get-iot-device-group-monitoring/get-iot-device-group-monitoring";
 import { IssueIotDeviceGroupCredentialsUseCase } from "../application/use-cases/issue-iot-device-group-credentials/issue-iot-device-group-credentials";
+import { ListIotDeviceGroupLatestActionsUseCase } from "../application/use-cases/list-iot-device-group-latest-actions/list-iot-device-group-latest-actions";
 import { OnboardIotDeviceGroupUseCase } from "../application/use-cases/onboard-iot-device-group/onboard-iot-device-group";
 import { RevokeIotDeviceGroupCredentialsUseCase } from "../application/use-cases/revoke-iot-device-group-credentials/revoke-iot-device-group-credentials";
 import { RotateIotDeviceGroupCredentialsUseCase } from "../application/use-cases/rotate-iot-device-group-credentials/rotate-iot-device-group-credentials";
@@ -324,8 +327,46 @@ describe("IotDeviceGroupController", () => {
           thingName: device.thingName,
           credentials: CERT,
           error: null,
+          reason: null,
         },
       ]);
+    });
+
+    describe("in production", () => {
+      beforeEach(() => {
+        vi.stubEnv("NODE_ENV", "production");
+      });
+
+      afterEach(() => {
+        vi.unstubAllEnvs();
+      });
+
+      it("lists a MiniPAR with FAMILY_NEVER_CONNECTS and its values (200)", async () => {
+        const group = await createGroup();
+        const sensor = await testApp.createIotDevice({
+          createdBy: userId,
+          deviceType: "minipar",
+          thingArn: null,
+        });
+        await addMember(group.id, sensor.id);
+
+        const response: SuperTestResponse<{
+          devices: { deviceId: string; reason: unknown }[];
+        }> = await testApp
+          .post(
+            testApp.resolveOrpcPath(contract.iot.issueIotDeviceGroupCredentials, {
+              groupId: group.id,
+            }),
+          )
+          .withAuth(userId)
+          .send({ deviceIds: [sensor.id] })
+          .expect(StatusCodes.OK);
+
+        expect(response.body.devices[0].reason).toEqual({
+          code: "FAMILY_NEVER_CONNECTS",
+          details: { productName: "MiniPAR" },
+        });
+      });
     });
 
     it("revokes the selection with per-device outcomes (200)", async () => {
@@ -699,6 +740,145 @@ describe("IotDeviceGroupController", () => {
         .withAuth(stranger)
         .query(MONITORING_RANGE)
         .expect(StatusCodes.FORBIDDEN);
+    });
+  });
+
+  describe("listIotDeviceGroupLatestActions", () => {
+    async function flashedMember(groupId: string, organizationId?: string) {
+      const device = await testApp.createIotDevice({ createdBy: userId, organizationId });
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.addIotDeviceGroupMembers, { groupId }))
+        .withAuth(userId)
+        .send({ deviceIds: [device.id] })
+        .expect(StatusCodes.OK);
+      await testApp.database.insert(deviceActions).values({
+        deviceId: device.id,
+        kind: "flash",
+        channel: "bench",
+        performedBy: userId,
+        written: { tag: "v1.4.0", version: "1.4.0" },
+        startedAt: new Date("2026-12-03T10:00:00.000Z"),
+      });
+      return device.id;
+    }
+
+    function latestPath(groupId: string) {
+      return testApp.resolveOrpcPath(contract.iot.listIotDeviceGroupLatestActions, { groupId });
+    }
+
+    async function latestDeviceIds(groupId: string, asUserId: string) {
+      const response: SuperTestResponse<IotDeviceGroupLatestAction[]> = await testApp
+        .get(latestPath(groupId))
+        .withAuth(asUserId)
+        .expect(StatusCodes.OK);
+      return response.body.map((action) => action.deviceId).sort();
+    }
+
+    it("returns the latest action of each member, with only what a row shows (200)", async () => {
+      const group = await createGroup();
+      const deviceId = await flashedMember(group.id);
+
+      const response: SuperTestResponse<IotDeviceGroupLatestAction[]> = await testApp
+        .get(latestPath(group.id))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body).toEqual([
+        {
+          deviceId,
+          kind: "flash",
+          written: { version: "1.4.0" },
+          outcome: "started",
+          failure: null,
+          startedAt: "2026-12-03T10:00:00.000Z",
+        },
+      ]);
+    });
+
+    it("returns 401 when unauthenticated", async () => {
+      const group = await createGroup();
+
+      await testApp.get(latestPath(group.id)).withoutAuth().expect(StatusCodes.UNAUTHORIZED);
+    });
+
+    it("returns 403 for a stranger, who may open one of the devices all the same", async () => {
+      const group = await createGroup();
+      const deviceId = await flashedMember(group.id);
+      const stranger = await testApp.createTestUser({ name: "Stranger" });
+      await testApp.addResourceGrant({
+        resourceType: "device",
+        resourceId: deviceId,
+        granteeType: "user",
+        granteeId: stranger,
+        role: "viewer",
+      });
+
+      await testApp.get(latestPath(group.id)).withAuth(stranger).expect(StatusCodes.FORBIDDEN);
+    });
+
+    it("leaves out, for a viewer of the group, every device they may not open", async () => {
+      const group = await createGroup();
+      const opened = await flashedMember(group.id);
+      const closed = await flashedMember(group.id);
+      const viewer = await testApp.createTestUser({ name: "Viewer" });
+      await testApp.addResourceGrant({
+        resourceType: "device_group",
+        resourceId: group.id,
+        granteeType: "user",
+        granteeId: viewer,
+        role: "viewer",
+      });
+
+      expect(await latestDeviceIds(group.id, viewer)).toEqual([]);
+
+      await testApp.addResourceGrant({
+        resourceType: "device",
+        resourceId: opened,
+        granteeType: "user",
+        granteeId: viewer,
+        role: "viewer",
+      });
+
+      expect(await latestDeviceIds(group.id, viewer)).toEqual([opened]);
+      for (const [deviceId, status] of [
+        [opened, StatusCodes.OK],
+        [closed, StatusCodes.FORBIDDEN],
+      ] as const) {
+        await testApp
+          .get(testApp.resolveOrpcPath(contract.iot.listDeviceActions, { deviceId }))
+          .withAuth(viewer)
+          .expect(status);
+      }
+    });
+
+    it("shows a member of the owning organization every device the organization owns", async () => {
+      const lab = await testApp.createOrganization();
+      await testApp.addOrganizationMember(lab, userId, "owner");
+      const colleague = await testApp.createTestUser({ name: "Colleague" });
+      await testApp.addOrganizationMember(lab, colleague);
+      const created: SuperTestResponse<IotDeviceGroup> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createIotDeviceGroup))
+        .withAuth(userId)
+        .send({ name: "Lab bench", organizationId: lab })
+        .expect(StatusCodes.CREATED);
+      const groupId = created.body.id;
+      const owned = [await flashedMember(groupId, lab), await flashedMember(groupId, lab)];
+      await flashedMember(groupId);
+
+      expect(await latestDeviceIds(groupId, colleague)).toEqual(owned.sort());
+    });
+
+    it("maps a use-case failure through the error contract (500)", async () => {
+      const group = await createGroup();
+      vi.spyOn(
+        testApp.module.get(ListIotDeviceGroupLatestActionsUseCase),
+        "execute",
+      ).mockResolvedValue(failure(AppError.internal("boom")));
+
+      await testApp
+        .get(latestPath(group.id))
+        .withAuth(userId)
+        .expect(StatusCodes.INTERNAL_SERVER_ERROR);
     });
   });
 

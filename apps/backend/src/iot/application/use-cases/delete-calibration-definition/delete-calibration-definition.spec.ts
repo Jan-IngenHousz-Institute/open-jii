@@ -135,6 +135,7 @@ describe("DeleteCalibrationDefinitionUseCase", () => {
 
     const run = await testApp.module.get(IotCalibrationRunRepository).create({
       definitionId,
+      definitionVersionId: null,
       deviceId: device.id,
       requestedBy: userId,
       inputSource: "bench_wizard",

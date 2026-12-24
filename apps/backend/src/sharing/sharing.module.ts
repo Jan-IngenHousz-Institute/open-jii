@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 
+import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
+import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
 import { NotificationModule } from "../notifications/notification.module";
 import { CreateGrantUseCase } from "./application/use-cases/create-grant/create-grant";
 import { LeaveResourceUseCase } from "./application/use-cases/leave-resource/leave-resource";
@@ -10,6 +12,7 @@ import { SearchGranteeUsersUseCase } from "./application/use-cases/search-grante
 import { TransferResourceAdminUseCase } from "./application/use-cases/transfer-resource-admin/transfer-resource-admin";
 import { TransferResourceOrgUseCase } from "./application/use-cases/transfer-resource-org/transfer-resource-org";
 import { UpdateGrantUseCase } from "./application/use-cases/update-grant/update-grant";
+import { ANALYTICS_PORT } from "./core/ports/analytics.port";
 import { SharingRepository } from "./core/repositories/sharing.repository";
 import { SharingController } from "./presentation/sharing.controller";
 
@@ -18,7 +21,7 @@ import { SharingController } from "./presentation/sharing.controller";
  * use-case via the global AuthorizationService.
  */
 @Module({
-  imports: [NotificationModule],
+  imports: [AnalyticsModule, NotificationModule],
   controllers: [SharingController],
   providers: [
     SharingRepository,
@@ -31,6 +34,10 @@ import { SharingController } from "./presentation/sharing.controller";
     TransferResourceOrgUseCase,
     SearchGranteeOrganizationsUseCase,
     SearchGranteeUsersUseCase,
+    {
+      provide: ANALYTICS_PORT,
+      useExisting: AnalyticsAdapter,
+    },
   ],
   // For the organization showcase's collaborator counts, read from the same place the
   // collaborators surface does.

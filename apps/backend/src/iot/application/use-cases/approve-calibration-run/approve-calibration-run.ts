@@ -16,7 +16,7 @@ import { CalibrationRunNotifier } from "../../services/calibration-run-notifier"
 
 /**
  * Nothing a script produced takes effect until someone with device manage rights
- * approves it; approval supersedes the active calibration in one transaction.
+ * approves it; approval supersedes the blocks it holds in one transaction.
  */
 @Injectable()
 export class ApproveCalibrationRunUseCase {
@@ -48,21 +48,45 @@ export class ApproveCalibrationRunUseCase {
     }
 
     if (run.value.status !== "computed" || !run.value.blocks) {
-      return failure(AppError.badRequest("Only a computed run can be approved"));
+      return this.earlierApproval(
+        runId,
+        userId,
+        AppError.badRequest("Only a computed run can be approved"),
+      );
     }
 
-    // Re-validated at the gate: the bounds are what a coefficient is about to be trusted against.
-    const definition = await this.definitionRepository.findById(run.value.definitionId);
-    if (definition.isFailure()) {
-      return failure(definition.error);
+    // A test run tried a draft that may still change, so nothing may rely on it. Who manages the
+    // device may not read that draft, so the refusal does not name it.
+    const versionId = run.value.definitionVersionId;
+    const isTestRun = versionId === null;
+    if (isTestRun) {
+      return failure(
+        AppError.reason(
+          "A test run of a draft calibration cannot be approved",
+          "TEST_RUN_NOT_APPROVABLE",
+          {},
+        ),
+      );
     }
-    if (!definition.value) {
-      return failure(AppError.notFound("Calibration definition not found"));
+
+    // Re-validated at the gate against the version the run ran, not a newer one released or
+    // drafted since: its bounds are what a coefficient is about to be trusted against.
+    const version = await this.definitionRepository.findVersionById(versionId);
+    if (version.isFailure()) {
+      return failure(version.error);
     }
-    const violations = validateCalibrationBlocks(run.value.blocks, definition.value.outputSchema);
+    if (!version.value) {
+      return failure(AppError.notFound("Calibration version not found"));
+    }
+
+    const violations = validateCalibrationBlocks(run.value.blocks, version.value.outputSchema);
     if (violations.length > 0) {
       return failure(
-        AppError.badRequest(`Run blocks fail the output schema: ${violations.join("; ")}`),
+        AppError.reason(
+          `Run blocks fail the output schema: ${violations.map(({ message }) => message).join("; ")}`,
+          "OUTPUT_SCHEMA_FAILED",
+          { checks: violations },
+        ),
       );
     }
 
@@ -83,9 +107,25 @@ export class ApproveCalibrationRunUseCase {
 
     const approved = await this.runRepository.approve(runId, run.value.deviceId, applied, userId);
     if (approved.isFailure()) {
-      return failure(approved.error);
+      return this.earlierApproval(runId, userId, approved.error);
     }
     await this.notifier.runReviewed("approveCalibrationRun", "approved", run.value, userId);
     return success(approved.value);
+  }
+
+  /**
+   * A reviewer whose answer was lost approves again, and is answered with what their approval
+   * applied. Anybody else's decision, or a rejection, leaves the refusal standing.
+   */
+  private async earlierApproval(
+    runId: string,
+    userId: string,
+    refusal: AppError,
+  ): Promise<Result<DeviceCalibrationDto>> {
+    const earlier = await this.runRepository.findCalibrationApprovedBy(runId, userId);
+    if (earlier.isFailure()) {
+      return failure(earlier.error);
+    }
+    return earlier.value ? success(earlier.value) : failure(refusal);
   }
 }

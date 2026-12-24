@@ -120,7 +120,6 @@ export enum ErrorCodes {
   // Location: src/iot/application/use-cases/
   IOT_DEVICE_DELETE_FAILED = "IOT_DEVICE_DELETE_FAILED", // Failed to delete device
   IOT_DEVICE_NOT_FOUND = "IOT_DEVICE_NOT_FOUND", // Device not found
-  IOT_DEVICE_ALREADY_EXISTS = "IOT_DEVICE_ALREADY_EXISTS", // Device serial number or thing name already registered
   IOT_DEVICE_OWNED_BY_ANOTHER_USER = "IOT_DEVICE_OWNED_BY_ANOTHER_USER", // Install id registered by a different user
   IOT_CREDENTIALS_INVALID_STATE = "IOT_CREDENTIALS_INVALID_STATE", // Credential op not allowed from the device's current status
   IOT_CREDENTIALS_ISSUE_FAILED = "IOT_CREDENTIALS_ISSUE_FAILED", // Failed to issue device certificate
@@ -128,6 +127,9 @@ export enum ErrorCodes {
   IOT_CREDENTIALS_ROTATE_FAILED = "IOT_CREDENTIALS_ROTATE_FAILED", // Failed to rotate device certificate
   IOT_DEVICE_RETIRE_FAILED = "IOT_DEVICE_RETIRE_FAILED", // Failed to take a device out of service
   IOT_DEVICE_REINSTATE_FAILED = "IOT_DEVICE_REINSTATE_FAILED", // Failed to return a retired device to the registry
+  IOT_DEVICE_FLASH_NOT_FOUND = "IOT_DEVICE_FLASH_NOT_FOUND", // The device has no flash with that id
+  IOT_DEVICE_CREDENTIALS_WRITE_NOT_FOUND = "IOT_DEVICE_CREDENTIALS_WRITE_NOT_FOUND", // The device has no credentials write with that id
+  IOT_DEVICE_BENCH_REFERENCE_FAILED = "IOT_DEVICE_BENCH_REFERENCE_FAILED", // Failed to set or remove a device's bench reference mark
   GITHUB_RELEASES_FAILED = "GITHUB_RELEASES_FAILED", // Failed to read firmware releases from GitHub
   ROR_UNAVAILABLE = "ROR_UNAVAILABLE", // The Research Organization Registry could not be reached
   ROR_RECORD_NOT_FOUND = "ROR_RECORD_NOT_FOUND", // ROR has no record with that identifier

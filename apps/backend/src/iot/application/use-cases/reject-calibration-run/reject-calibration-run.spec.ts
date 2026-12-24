@@ -72,6 +72,7 @@ describe("RejectCalibrationRunUseCase", () => {
   const seedComputedRun = async () => {
     const created = await runRepository.create({
       definitionId,
+      definitionVersionId: null,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -100,9 +101,9 @@ describe("RejectCalibrationRunUseCase", () => {
   it("leaves the device with no active calibration", async () => {
     await useCase.execute(await seedComputedRun(), userId);
 
-    const active = await runRepository.findActiveByDevice(deviceId);
-    assertSuccess(active);
-    expect(active.value).toBeNull();
+    const history = await runRepository.listCalibrationSummariesByDevice(deviceId);
+    assertSuccess(history);
+    expect(history.value).toEqual([]);
   });
 
   // A run the sandbox could not finish has no other way to a terminal state; left open it
@@ -110,6 +111,7 @@ describe("RejectCalibrationRunUseCase", () => {
   it("closes a run that failed to compute", async () => {
     const created = await runRepository.create({
       definitionId,
+      definitionVersionId: null,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -133,6 +135,7 @@ describe("RejectCalibrationRunUseCase", () => {
   it("refuses a run that is still running", async () => {
     const created = await runRepository.create({
       definitionId,
+      definitionVersionId: null,
       deviceId,
       requestedBy: userId,
       inputSource: "bench_wizard",
@@ -143,6 +146,69 @@ describe("RejectCalibrationRunUseCase", () => {
     const result = await useCase.execute(created.value.id, userId);
     assertFailure(result);
     expect(result.error.message).toContain("Only a computed or failed run can be rejected");
+  });
+
+  describe("a run that was already reviewed", () => {
+    it("answers the same reviewer with the run they rejected, as it stands", async () => {
+      const runId = await seedComputedRun();
+      const first = await useCase.execute(runId, userId);
+      assertSuccess(first);
+
+      const second = await useCase.execute(runId, userId);
+
+      assertSuccess(second);
+      expect(second.value).toEqual(first.value);
+    });
+
+    it("answers both of one reviewer's rejections that arrive at once", async () => {
+      const runId = await seedComputedRun();
+
+      const [first, second] = await Promise.all([
+        useCase.execute(runId, userId),
+        useCase.execute(runId, userId),
+      ]);
+
+      assertSuccess(first);
+      assertSuccess(second);
+      expect(second.value.reviewedAt).toEqual(first.value.reviewedAt);
+    });
+
+    it("refuses another reviewer", async () => {
+      const runId = await seedComputedRun();
+      const otherReviewer = await testApp.createTestUser({ name: "Second Reviewer" });
+      await testApp.addResourceGrant({
+        resourceType: "device",
+        resourceId: deviceId,
+        granteeType: "user",
+        granteeId: otherReviewer,
+        role: "admin",
+      });
+      assertSuccess(await useCase.execute(runId, userId));
+
+      const result = await useCase.execute(runId, otherReviewer);
+
+      assertFailure(result);
+      expect(result.error.message).toContain("Only a computed or failed run can be rejected");
+    });
+
+    it("refuses to reject a run the same reviewer approved, whose calibration stays in force", async () => {
+      const runId = await seedComputedRun();
+      const approved = await runRepository.approve(
+        runId,
+        deviceId,
+        { par: { coefficients: { spec: 1.19 } } },
+        userId,
+      );
+      assertSuccess(approved);
+
+      const result = await useCase.execute(runId, userId);
+
+      assertFailure(result);
+      expect(result.error.message).toContain("Only a computed or failed run can be rejected");
+      const history = await runRepository.listCalibrationSummariesByDevice(deviceId);
+      assertSuccess(history);
+      expect(history.value.map((row) => row.id)).toEqual([approved.value.id]);
+    });
   });
 
   it("reports a missing run as not found", async () => {
@@ -187,6 +253,7 @@ describe("RejectCalibrationRunUseCase", () => {
     ) => {
       const created = await runRepository.create({
         definitionId,
+        definitionVersionId: null,
         deviceId: audience.deviceId,
         requestedBy,
         inputSource: "bench_wizard",
@@ -237,6 +304,22 @@ describe("RejectCalibrationRunUseCase", () => {
         );
       },
     );
+
+    it("tells the requester once when the reviewer rejects the run twice", async () => {
+      const runId = await seedRunBy(audience.requester);
+
+      assertSuccess(await useCase.execute(runId, audience.manager));
+      const heardOnce = await calibrationNotifications(testApp, audience);
+      assertSuccess(await useCase.execute(runId, audience.manager));
+
+      expect(await calibrationNotifications(testApp, audience)).toEqual(heardOnce);
+      expect(await calibrationDeliveries(testApp, audience)).toEqual(
+        heardBy(audience, ["requester"], () => ({
+          type: "calibration_run_rejected",
+          status: "pending",
+        })),
+      );
+    });
 
     it("tells nobody when the reviewer rejects a run they requested", async () => {
       assertSuccess(await useCase.execute(await seedRunBy(audience.manager), audience.manager));

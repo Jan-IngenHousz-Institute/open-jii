@@ -8,13 +8,10 @@ import { isPersonalOrgSlug } from "@repo/database";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { ErrorCodes } from "../../../../common/utils/error-codes";
-import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
+import { Result, failure, success } from "../../../../common/utils/fp-utils";
 import { NotificationDispatchService } from "../../../../notifications/application/services/notification-dispatch.service";
-import {
-  NOT_A_TARGET_MEMBER_MESSAGE,
-  SharingRepository,
-  TRANSFER_NOT_ALLOWED_MESSAGE,
-} from "../../../core/repositories/sharing.repository";
+import { SharingRepository } from "../../../core/repositories/sharing.repository";
+import { TransferRefusal } from "../../../core/transfer-refusal";
 
 /**
  * Move a resource from the organization that owns it to another one.
@@ -30,6 +27,9 @@ import {
  * The target is any organization the caller belongs to, their own personal
  * workspace included. There is no acceptance step on that side: members may
  * already create resources there, and a transfer in is the same act.
+ *
+ * A phone's own device never moves: it stands for one person's app install, and
+ * the app finds it again by its creator, not its organization.
  */
 @Injectable()
 export class TransferResourceOrgUseCase {
@@ -50,10 +50,18 @@ export class TransferResourceOrgUseCase {
     const decision = await this.authz.can(userId, { resourceType, resourceId, action: "manage" });
     if (!decision.allow) {
       return failure(
-        decision.reason === "not-found"
-          ? AppError.notFound("Resource not found")
-          : AppError.forbidden("You cannot transfer this resource"),
+        decision.reason === "not-found" ? TransferRefusal.notFound() : TransferRefusal.notManager(),
       );
+    }
+
+    if (resourceType === "device") {
+      const isPhone = await this.repo.isPhoneDevice(resourceId);
+      if (isPhone.isFailure()) {
+        return failure(isPhone.error);
+      }
+      if (isPhone.value) {
+        return failure(TransferRefusal.phoneDevice());
+      }
     }
 
     // The organization the decision was resolved against, never a second read:
@@ -61,19 +69,23 @@ export class TransferResourceOrgUseCase {
     // be authorized against an owner it no longer has.
     const sourceOrganizationId = decision.organizationId;
     if (sourceOrganizationId === targetOrganizationId) {
-      return failure(AppError.badRequest("This resource already belongs to that organization"));
+      return failure(TransferRefusal.sameOrganization());
     }
 
     if (!(await this.authz.canTransferOut(userId, sourceOrganizationId))) {
-      return failure(AppError.forbidden(TRANSFER_NOT_ALLOWED_MESSAGE));
+      return failure(TransferRefusal.notSourceAdmin());
     }
 
     // Membership, not a role: a member can create resources in the organization,
     // so they can bring one in. Their own personal workspace qualifies — it is
     // the destination the rescue case relies on.
     if (!(await this.authz.isOrgMember(userId, targetOrganizationId))) {
-      return failure(AppError.forbidden(NOT_A_TARGET_MEMBER_MESSAGE));
+      return failure(TransferRefusal.notTargetMember());
     }
+
+    // Read before the move: a device's move deletes the grants of the old
+    // organization's members, and they are among the people to tell.
+    const members = await this.repo.listMemberIds(resourceType, resourceId, sourceOrganizationId);
 
     const transferred = await this.repo.transferToOrganization({
       resourceType,
@@ -90,7 +102,7 @@ export class TransferResourceOrgUseCase {
       return failure(transferred.error);
     }
 
-    await this.notify(userId, resourceType, resourceId, sourceOrganizationId, targetOrganizationId);
+    await this.notify(userId, resourceType, resourceId, members, targetOrganizationId);
 
     this.logger.log({
       msg: "Transferred a resource to another organization",
@@ -100,25 +112,25 @@ export class TransferResourceOrgUseCase {
       sourceOrganizationId,
       targetOrganizationId,
       userId,
+      ...transferred.value,
     });
 
     return success({ resourceType, resourceId, organizationId: targetOrganizationId });
   }
 
   /**
-   * Tell everyone the move takes something from. The owners are the losing
-   * organization's: the resource row already names the receiving one. A failure
-   * here leaves the move standing.
+   * Tell everyone the move takes something from: the losing organization's owners
+   * and the holders of a user grant, read before the move. A failure here leaves
+   * the move standing.
    */
   private async notify(
     actorId: string,
     resourceType: TransferableResourceType,
     resourceId: string,
-    sourceOrganizationId: string | null,
+    members: Result<string[]>,
     targetOrganizationId: string,
   ): Promise<void> {
-    const [members, name, organization] = await Promise.all([
-      this.repo.listMemberIds(resourceType, resourceId, sourceOrganizationId),
+    const [name, organization] = await Promise.all([
       this.repo.findResourceName(resourceType, resourceId),
       this.repo.findOrganization(targetOrganizationId),
     ]);

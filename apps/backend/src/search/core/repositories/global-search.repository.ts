@@ -158,7 +158,7 @@ export class GlobalSearchRepository {
         sql`${candidates} order by ${sortKey}, id, branch_order`,
       );
 
-      // Calibration fields must pass the same checks as the list before the global cutoff.
+      // Calibration fields must pass the same checks as the calibration's own read before the global cutoff.
       for (const { meta, calibration_fields } of rows) {
         if (calibration_fields) {
           validateRawCalibrationSearchFields({ family: meta, ...calibration_fields });

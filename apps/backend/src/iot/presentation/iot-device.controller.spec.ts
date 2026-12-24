@@ -10,6 +10,7 @@ import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
 import type { DeviceAction } from "@repo/api/domains/iot/device-actions";
 import type {
   BulkRegisterIotDevicesResult,
+  DeviceOnboardingConfig,
   IotDevice,
   IotDeviceDetail,
   IotDeviceList,
@@ -40,13 +41,17 @@ import { ReinstateIotDeviceUseCase } from "../application/use-cases/reinstate-io
 import { RetireIotDeviceUseCase } from "../application/use-cases/retire-iot-device/retire-iot-device";
 import { RevokeIotCredentialsUseCase } from "../application/use-cases/revoke-iot-credentials/revoke-iot-credentials";
 import { RotateIotCredentialsUseCase } from "../application/use-cases/rotate-iot-credentials/rotate-iot-credentials";
+import { SetIotDeviceBenchReferenceUseCase } from "../application/use-cases/set-iot-device-bench-reference/set-iot-device-bench-reference";
+import { UpdateIotDeviceUseCase } from "../application/use-cases/update-iot-device/update-iot-device";
 import type { DeviceReads } from "../core/ports/device-reads.port";
 import { IOT_SERVING_STORE_PORT } from "../core/ports/serving-store.port";
 import type { ServingStorePort } from "../core/ports/serving-store.port";
+import { IotCalibrationRunRepository } from "../core/repositories/iot-calibration-run.repository";
 
 const RETURNED_THING = {
   thingName: "ambyte_TEST-SERIAL",
   thingArn: "arn:aws:iot:eu-central-1:000000000000:thing/ambyte_TEST-SERIAL",
+  created: true,
 };
 
 describe("IotDeviceController", () => {
@@ -93,7 +98,8 @@ describe("IotDeviceController", () => {
         .send(registerBody)
         .expect(StatusCodes.CREATED);
 
-      expect(response.body.thingName).toBe(RETURNED_THING.thingName);
+      expect(response.body.thingName).toBe("ambyte_AA:BB:CC:DD:EE:FF");
+      expect(response.body.thingArn).toBeNull();
       expect(response.body.status).toBe("registered");
     });
 
@@ -147,20 +153,280 @@ describe("IotDeviceController", () => {
     });
   });
 
-  describe("bulkRegisterIotDevices", () => {
-    const bulkPath = () => testApp.resolveOrpcPath(contract.iot.bulkRegisterIotDevices);
+  describe("lookupIotDevice", () => {
+    const lookupPath = (query: { deviceType: string; serialNumber: string }) =>
+      `${testApp.resolveOrpcPath(contract.iot.lookupIotDevice)}?${new URLSearchParams(query).toString()}`;
 
+    it("finds a device the caller can see by family and serial, ignoring separators and case (200)", async () => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: "A4:CF:12:AA:93:B0",
+        thingArn: null,
+      });
+
+      const response: SuperTestResponse<{ device: IotDevice | null }> = await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "a4cf12aa93b0" }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.device?.id).toBe(device.id);
+      expect(response.body.device?.thingArn).toBeNull();
+    });
+
+    it("answers a MultispeQ's four bytes with the devices they fit and no device (200)", async () => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "multispeq",
+        serialNumber: "11:22:A0:B1:C2:D3",
+      });
+      const outsiderId = await testApp.createTestUser({ name: "Outsider" });
+      await testApp.createIotDevice({
+        createdBy: outsiderId,
+        deviceType: "multispeq",
+        serialNumber: "A0:B1:C2:D3:E4:F5",
+        organizationId: await testApp.createOrganization(),
+      });
+
+      const response: SuperTestResponse<{ device: IotDevice | null; fits?: IotDevice[] }> =
+        await testApp
+          .get(lookupPath({ deviceType: "multispeq", serialNumber: "A0:B1:C2:D3" }))
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+
+      expect(response.body.device).toBeNull();
+      expect(response.body.fits?.map((fit) => fit.id)).toEqual([device.id]);
+    });
+
+    it("answers an unmatched MiniPAR with the visible ones under a typed serial and no device (200)", async () => {
+      const typed = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: "MP-0042",
+      });
+      const outsiderId = await testApp.createTestUser({ name: "Outsider" });
+      await testApp.createIotDevice({
+        createdBy: outsiderId,
+        deviceType: "minipar",
+        serialNumber: "MP-0043",
+        organizationId: await testApp.createOrganization(),
+      });
+
+      const response: SuperTestResponse<{
+        device: IotDevice | null;
+        uncomparable?: IotDevice[];
+      }> = await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF:12:6B:3E:01" }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.device).toBeNull();
+      expect(response.body.uncomparable?.map((device) => device.id)).toEqual([typed.id]);
+    });
+
+    it("is not read as a device id by the {deviceId} route", async () => {
+      await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF" }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+    });
+
+    it("returns 400 for a serial with no letter or digit", async () => {
+      await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "::" }))
+        .withAuth(userId)
+        .expect(StatusCodes.BAD_REQUEST);
+    });
+
+    it("returns 401 when unauthenticated", async () => {
+      await testApp
+        .get(lookupPath({ deviceType: "minipar", serialNumber: "A4:CF" }))
+        .withoutAuth()
+        .expect(StatusCodes.UNAUTHORIZED);
+    });
+  });
+
+  describe("reason codes in production", () => {
     beforeEach(() => {
-      // The batch persists several rows, so each Thing must keep its own name.
-      vi.spyOn(awsAdapter, "createThing").mockImplementation((input) =>
+      vi.stubEnv("NODE_ENV", "production");
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("refuses another spelling of a serial the organization holds with SERIAL_ALREADY_REGISTERED (409)", async () => {
+      await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send(registerBody)
+        .expect(StatusCodes.CREATED);
+
+      const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send({ ...registerBody, serialNumber: "aabbccddeeff" })
+        .expect(StatusCodes.CONFLICT);
+
+      expect(response.body.data).toEqual({
+        code: "SERIAL_ALREADY_REGISTERED",
+        details: { serialNumber: "aabbccddeeff" },
+      });
+    });
+
+    it("refuses a serial another organization holds with SERIAL_IN_OTHER_ORGANIZATION (409)", async () => {
+      const otherId = await testApp.createTestUser({ name: "Rival Lab Owner" });
+      await testApp.createIotDevice({
+        createdBy: otherId,
+        serialNumber: registerBody.serialNumber,
+      });
+
+      const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send(registerBody)
+        .expect(StatusCodes.CONFLICT);
+
+      expect(response.body.message).toContain("another organization");
+      expect(response.body.message).not.toContain("Rival");
+      expect(response.body.data).toEqual({
+        code: "SERIAL_IN_OTHER_ORGANIZATION",
+        details: { serialNumber: registerBody.serialNumber },
+      });
+    });
+
+    it("lists a bulk row another organization holds with SERIAL_IN_OTHER_ORGANIZATION (200)", async () => {
+      const otherId = await testApp.createTestUser({ name: "Rival Lab Owner" });
+      await testApp.createIotDevice({ createdBy: otherId, serialNumber: "S-1" });
+
+      const response: SuperTestResponse<BulkRegisterIotDevicesResult> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.bulkRegisterIotDevices))
+        .withAuth(userId)
+        .send({ devices: [{ serialNumber: "S-1" }], deviceType: "ambyte" })
+        .expect(StatusCodes.OK);
+
+      expect(response.body.devices[0].error).not.toContain("Rival");
+      expect(response.body.devices[0].reason).toEqual({
+        code: "SERIAL_IN_OTHER_ORGANIZATION",
+        details: { serialNumber: "S-1" },
+      });
+    });
+
+    it("refuses credentials for a MiniPAR with FAMILY_NEVER_CONNECTS (400)", async () => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        thingArn: null,
+      });
+
+      const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.issueIotCredentials, { deviceId: device.id }))
+        .withAuth(userId)
+        .send({})
+        .expect(StatusCodes.BAD_REQUEST);
+
+      expect(response.body.data).toEqual({
+        code: "FAMILY_NEVER_CONNECTS",
+        details: { productName: "MiniPAR" },
+      });
+    });
+
+    it("refuses deleting a device with runs with DEVICE_HAS_CALIBRATION_RUNS (409)", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId, deviceType: "minipar" });
+      const definition = await testApp.createCalibrationDefinition({
+        name: "PAR slope",
+        createdBy: userId,
+      });
+      const run = await testApp.module.get(IotCalibrationRunRepository).create({
+        definitionId: definition.id,
+        definitionVersionId: null,
+        deviceId: device.id,
+        requestedBy: userId,
+        inputSource: "external_bench",
+        status: "computed",
+      });
+      expect(run.isSuccess()).toBe(true);
+
+      const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .delete(testApp.resolveOrpcPath(contract.iot.deleteIotDevice, { deviceId: device.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.CONFLICT);
+
+      expect(response.body.message).toContain("Retire it instead");
+      expect(response.body.data).toEqual({
+        code: "DEVICE_HAS_CALIBRATION_RUNS",
+        details: { runCount: 1 },
+      });
+    });
+  });
+
+  // The Ambyte flash GUI registers, issues credentials and onboards, in that order, and
+  // reads the thing name from the register response.
+  describe("the Ambyte flash GUI's order", () => {
+    const ENDPOINT = "abc123-ats.iot.eu-central-1.amazonaws.com";
+    const CERT = {
+      certificateId: "cert-gw",
+      certificateArn: "arn:aws:iot:eu-central-1:000000000000:cert/cert-gw",
+      certificatePem: "PEM",
+      publicKey: "PUB",
+      privateKey: "KEY",
+    };
+
+    it("registers, issues and onboards one Ambyte under the thing name registration returned", async () => {
+      const createThing = vi.spyOn(awsAdapter, "createThing").mockImplementation((input) =>
         Promise.resolve(
           success({
             thingName: input.thingName,
             thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${input.thingName}`,
+            created: true,
           }),
         ),
       );
+      const attachPrincipal = vi
+        .spyOn(awsAdapter, "attachThingPrincipal")
+        .mockResolvedValue(success(undefined));
+      vi.spyOn(awsAdapter, "createDeviceCertificate").mockResolvedValue(success(CERT));
+      vi.spyOn(awsAdapter, "attachDevicePolicies").mockResolvedValue(success(undefined));
+      vi.spyOn(awsAdapter, "getIotDataEndpoint").mockResolvedValue(success(ENDPOINT));
+      const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
+
+      const registered: SuperTestResponse<IotDevice> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.registerIotDevice))
+        .withAuth(userId)
+        .send({ serialNumber: "E8:F6:0A:B1:1D:D4", deviceType: "ambyte" })
+        .expect(StatusCodes.CREATED);
+      const thingName = registered.body.thingName;
+
+      expect(thingName).toBe("ambyte_E8:F6:0A:B1:1D:D4");
+      expect(createThing).not.toHaveBeenCalled();
+
+      const deviceId = registered.body.id;
+      const issued: SuperTestResponse<typeof CERT> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.issueIotCredentials, { deviceId }))
+        .withAuth(userId)
+        .send({})
+        .expect(StatusCodes.CREATED);
+
+      expect(issued.body.privateKey).toBe("KEY");
+      expect(createThing).toHaveBeenCalledWith(expect.objectContaining({ thingName }));
+      expect(attachPrincipal).toHaveBeenCalledWith(thingName, CERT.certificateArn);
+
+      const onboarded: SuperTestResponse<DeviceOnboardingConfig> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.onboardDevice, { deviceId }))
+        .withAuth(userId)
+        .send({ experimentIds: [experiment.id] })
+        .expect(StatusCodes.OK);
+
+      expect(onboarded.body.thingName).toBe(thingName);
+      expect(onboarded.body.endpoint).toBe(ENDPOINT);
+      expect(onboarded.body.experiments[0].topicPrefix).toBe(
+        `experiment/data_ingest/v1/${experiment.id}/ambyte`,
+      );
     });
+  });
+
+  describe("bulkRegisterIotDevices", () => {
+    const bulkPath = () => testApp.resolveOrpcPath(contract.iot.bulkRegisterIotDevices);
 
     async function bulkRegister(
       body: object,
@@ -360,8 +626,38 @@ describe("IotDeviceController", () => {
           updatedAt: device.updatedAt.toISOString(),
           connectivity: null,
           boundExperimentCount: 0,
+          organizationName: null,
         },
       ]);
+    });
+
+    it("names each device's organization, whole or in pages, and leaves a personal one unnamed", async () => {
+      const organizationId = await testApp.createOrganization("Plant Sensing Lab");
+      await testApp.addOrganizationMember(organizationId, userId);
+      const lab = await testApp.createIotDevice({ createdBy: userId, organizationId });
+      const personal = await testApp.createIotDevice({ createdBy: userId });
+      const names = (devices: IotDeviceList) =>
+        Object.fromEntries(devices.map(({ id, organizationName }) => [id, organizationName]));
+
+      const whole: SuperTestResponse<IotDeviceList> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      const filtered: SuperTestResponse<IotDeviceList> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .query({ benchReference: "unmarked" })
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      const paged: SuperTestResponse<IotDevicePaginatedList> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .query({ page: 1 })
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      const expected = { [lab.id]: "Plant Sensing Lab", [personal.id]: null };
+      expect(names(whole.body)).toEqual(expected);
+      expect(names(filtered.body)).toEqual(expected);
+      expect(names(paged.body.items)).toEqual(expected);
     });
 
     it("returns the paged envelope and parses repeated filters and structured sort", async () => {
@@ -400,6 +696,35 @@ describe("IotDeviceController", () => {
       expect(response.body.items[0].createdAt).toEqual(expect.any(String));
     });
 
+    it("filters on the bench reference mark", async () => {
+      const reference = await testApp.createIotDevice({
+        createdBy: userId,
+        benchReferenceBy: userId,
+      });
+      const underTest = await testApp.createIotDevice({ createdBy: userId });
+
+      const marked: SuperTestResponse<IotDevicePaginatedList> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .query({ page: 1, benchReference: "marked" })
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      const unmarked: SuperTestResponse<IotDevicePaginatedList> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .query({ page: 1, benchReference: "unmarked" })
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      const either: SuperTestResponse<IotDevicePaginatedList> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .query({ page: 1, benchReference: ["marked", "unmarked"] })
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(marked.body.items.map((device) => device.id)).toEqual([reference.id]);
+      expect(marked.body.items[0].benchReferenceBy).toBe(userId);
+      expect(unmarked.body.items.map((device) => device.id)).toEqual([underTest.id]);
+      expect(either.body.totalCount).toBe(2);
+    });
+
     it("returns 401 when unauthenticated", async () => {
       await testApp
         .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
@@ -431,17 +756,60 @@ describe("IotDeviceController", () => {
 
       expect(response.body.id).toBe(device.id);
       // The owner of the device's org holds every action through that role, and no
-      // grant of their own, so there is nothing for them to leave. `canTransfer`
-      // is false even for them: a device's AWS Thing and certificate are
-      // provisioned against its organization, so there is no transfer route.
+      // grant of their own, so there is nothing for them to leave. Owning the
+      // organization is also the authority to move the device out of it.
       expect(response.body.capabilities).toEqual({
         canContribute: true,
         canUpdate: true,
         canManage: true,
         canShare: true,
         canLeave: false,
-        canTransfer: false,
+        canTransfer: true,
       });
+    });
+
+    it("names the owning organization and offers its admin the transfer", async () => {
+      const organizationId = await testApp.createOrganization("Plant Sensing Lab");
+      const admin = await testApp.createTestUser({});
+      await testApp.addOrganizationMember(organizationId, admin, "admin");
+      const device = await testApp.createIotDevice({ createdBy: admin, organizationId });
+      const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: device.id });
+
+      const response: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(path)
+        .withAuth(admin)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.organizationName).toBe("Plant Sensing Lab");
+      expect(response.body.capabilities.canTransfer).toBe(true);
+    });
+
+    it("offers a 'Can edit' grantee the transfer once nobody in the owning organization can act", async () => {
+      const organizationId = await testApp.createOrganization();
+      const device = await testApp.createIotDevice({ createdBy: userId, organizationId });
+      const editor = await testApp.createTestUser({});
+      await testApp.addResourceAdmin("device", device.id, editor);
+      const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: device.id });
+
+      const response: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(path)
+        .withAuth(editor)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.capabilities.canTransfer).toBe(true);
+    });
+
+    it("offers nobody the transfer of a phone's own device", async () => {
+      const phone = await testApp.createIotDevice({ createdBy: userId, deviceType: "mobile" });
+      const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: phone.id });
+
+      const response: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(path)
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.capabilities.canManage).toBe(true);
+      expect(response.body.capabilities.canTransfer).toBe(false);
     });
 
     it("reports a 'Can view' grantee as read-only, with a grant of their own to leave", async () => {
@@ -490,6 +858,8 @@ describe("IotDeviceController", () => {
       // certificate on hardware they do not own.
       expect(response.body.capabilities.canManage).toBe(true);
       expect(response.body.capabilities.canShare).toBe(true);
+      // Moving it out of the owner's organization is not theirs to do.
+      expect(response.body.capabilities.canTransfer).toBe(false);
     });
 
     it("returns 403 for another user's private device", async () => {
@@ -498,6 +868,48 @@ describe("IotDeviceController", () => {
       const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: device.id });
 
       await testApp.get(path).withAuth(userId).expect(StatusCodes.FORBIDDEN);
+    });
+
+    it("names who marked the device as a bench reference, and when", async () => {
+      const marker = await testApp.createTestUser({ name: "Ada Lovelace" });
+      const device = await testApp.createIotDevice({ createdBy: userId, benchReferenceBy: marker });
+      const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: device.id });
+
+      const response: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(path)
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.benchReferenceBy).toBe(marker);
+      expect(response.body.benchReferenceAt).toBe(device.benchReferenceAt?.toISOString());
+      expect(response.body.benchReferenceByName).toBe("Ada Lovelace");
+    });
+
+    it("anonymizes a marker whose profile is deactivated", async () => {
+      const marker = await testApp.createTestUser({ name: "Ada Lovelace", activated: false });
+      const device = await testApp.createIotDevice({ createdBy: userId, benchReferenceBy: marker });
+      const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: device.id });
+
+      const response: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(path)
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.benchReferenceByName).toBe("Unknown User");
+    });
+
+    it("carries no marker for an unmarked device", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId });
+      const path = testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId: device.id });
+
+      const response: SuperTestResponse<IotDeviceDetail> = await testApp
+        .get(path)
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body.benchReferenceAt).toBeNull();
+      expect(response.body.benchReferenceBy).toBeNull();
+      expect(response.body.benchReferenceByName).toBeUndefined();
     });
 
     it("deletes the user's device (204)", async () => {
@@ -513,6 +925,58 @@ describe("IotDeviceController", () => {
       const path = testApp.resolveOrpcPath(contract.iot.deleteIotDevice, { deviceId: device.id });
 
       await testApp.delete(path).withAuth(userId).expect(StatusCodes.FORBIDDEN);
+    });
+  });
+
+  describe("updateIotDevice", () => {
+    it("renames the device for someone who may manage it (200)", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId, name: "Ambit Logger 01" });
+      const path = testApp.resolveOrpcPath(contract.iot.updateIotDevice, { deviceId: device.id });
+
+      const response: SuperTestResponse<IotDevice> = await testApp
+        .patch(path)
+        .withAuth(userId)
+        .send({ name: "Ambit 01" })
+        .expect(StatusCodes.OK);
+
+      expect(response.body.id).toBe(device.id);
+      expect(response.body.name).toBe("Ambit 01");
+    });
+
+    it("refuses a 'Can view' grantee and a stranger (403)", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId, name: "Ambit 01" });
+      const viewer = await testApp.createTestUser({});
+      await testApp.addResourceGrant({
+        resourceType: "device",
+        resourceId: device.id,
+        granteeType: "user",
+        granteeId: viewer,
+        role: "viewer",
+      });
+      const stranger = await testApp.createTestUser({ name: "Stranger" });
+      const path = testApp.resolveOrpcPath(contract.iot.updateIotDevice, { deviceId: device.id });
+
+      await testApp
+        .patch(path)
+        .withAuth(viewer)
+        .send({ name: "Mine" })
+        .expect(StatusCodes.FORBIDDEN);
+      await testApp
+        .patch(path)
+        .withAuth(stranger)
+        .send({ name: "Mine" })
+        .expect(StatusCodes.FORBIDDEN);
+    });
+
+    it.each([
+      ["no name", {}],
+      ["an empty name", { name: "" }],
+      ["a name longer than registration takes", { name: "a".repeat(256) }],
+    ])("refuses a rename with %s (400)", async (_case, body) => {
+      const device = await testApp.createIotDevice({ createdBy: userId, name: "Ambit 01" });
+      const path = testApp.resolveOrpcPath(contract.iot.updateIotDevice, { deviceId: device.id });
+
+      await testApp.patch(path).withAuth(userId).send(body).expect(StatusCodes.BAD_REQUEST);
     });
   });
 
@@ -1192,6 +1656,56 @@ describe("IotDeviceController", () => {
         .expect(StatusCodes.BAD_REQUEST);
     });
 
+    it("marks a device as a bench reference and removes the mark (200)", async () => {
+      const analyticsAdapter: MockAnalyticsAdapter = testApp.module.get(AnalyticsAdapter);
+      analyticsAdapter.setFlag(FEATURE_FLAGS.CALIBRATION, true);
+      const device = await testApp.createIotDevice({ createdBy: userId });
+      const path = testApp.resolveOrpcPath(contract.iot.markIotDeviceBenchReference, {
+        deviceId: device.id,
+      });
+
+      const marked: SuperTestResponse<IotDevice> = await testApp
+        .post(path)
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      const unmarked: SuperTestResponse<IotDevice> = await testApp
+        .delete(path)
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(marked.body.benchReferenceBy).toBe(userId);
+      expect(marked.body.benchReferenceAt).toEqual(expect.any(String));
+      expect(unmarked.body.benchReferenceBy).toBeNull();
+      expect(unmarked.body.benchReferenceAt).toBeNull();
+    });
+
+    it("refuses to mark or unmark while calibration is flagged off (403)", async () => {
+      const device = await testApp.createIotDevice({ createdBy: userId });
+      const path = testApp.resolveOrpcPath(contract.iot.markIotDeviceBenchReference, {
+        deviceId: device.id,
+      });
+
+      await testApp.post(path).withAuth(userId).expect(StatusCodes.FORBIDDEN);
+      await testApp.delete(path).withAuth(userId).expect(StatusCodes.FORBIDDEN);
+    });
+
+    it("refuses to mark or unmark a phone, which cannot be calibrated (400)", async () => {
+      const analyticsAdapter: MockAnalyticsAdapter = testApp.module.get(AnalyticsAdapter);
+      analyticsAdapter.setFlag(FEATURE_FLAGS.CALIBRATION, true);
+      const phone = await testApp.createIotDevice({ createdBy: userId, deviceType: "mobile" });
+      const path = testApp.resolveOrpcPath(contract.iot.markIotDeviceBenchReference, {
+        deviceId: phone.id,
+      });
+
+      const marked: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+        .post(path)
+        .withAuth(userId)
+        .expect(StatusCodes.BAD_REQUEST);
+      await testApp.delete(path).withAuth(userId).expect(StatusCodes.BAD_REQUEST);
+
+      expect(marked.body.message).toContain("cannot be a bench reference");
+    });
+
     it("refuses to retire or reinstate below manage (403)", async () => {
       const device = await testApp.createIotDevice({ createdBy: userId });
       const stranger = await testApp.createTestUser({ name: "Stranger" });
@@ -1281,6 +1795,12 @@ describe("IotDeviceController", () => {
       bucket: "day",
     };
     const stopped = failure(AppError.badRequest("Stopped after the guard"));
+
+    // The mark routes also need calibration; the flag is not what this block tests.
+    beforeEach(() => {
+      const analyticsAdapter: MockAnalyticsAdapter = testApp.module.get(AnalyticsAdapter);
+      analyticsAdapter.setFlag(FEATURE_FLAGS.CALIBRATION, true);
+    });
 
     const routes = [
       {
@@ -1395,6 +1915,19 @@ describe("IotDeviceController", () => {
             .withAuth(uid),
       },
       {
+        name: "rename it",
+        row: "rename",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(UpdateIotDeviceUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .patch(testApp.resolveOrpcPath(contract.iot.updateIotDevice, { deviceId }))
+            .withAuth(uid)
+            .send({ name: "Renamed" }),
+      },
+      {
         name: "retire it",
         row: "retire",
         stub: () =>
@@ -1416,6 +1949,32 @@ describe("IotDeviceController", () => {
         request: (deviceId: string, uid: string) =>
           testApp
             .post(testApp.resolveOrpcPath(contract.iot.reinstateIotDevice, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "mark it as a bench reference",
+        row: "markBenchReference",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(SetIotDeviceBenchReferenceUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .post(testApp.resolveOrpcPath(contract.iot.markIotDeviceBenchReference, { deviceId }))
+            .withAuth(uid),
+      },
+      {
+        name: "remove its bench reference mark",
+        row: "markBenchReference",
+        stub: () =>
+          vi
+            .spyOn(testApp.module.get(SetIotDeviceBenchReferenceUseCase), "execute")
+            .mockResolvedValue(stopped),
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .delete(
+              testApp.resolveOrpcPath(contract.iot.unmarkIotDeviceBenchReference, { deviceId }),
+            )
             .withAuth(uid),
       },
     ] satisfies {
@@ -1490,6 +2049,15 @@ describe("IotDeviceController", () => {
           testApp
             .get(testApp.resolveOrpcPath(contract.iot.getIotDevice, { deviceId }))
             .withAuth(uid),
+      },
+      {
+        name: "rename device",
+        action: "manage",
+        request: (deviceId: string, uid: string) =>
+          testApp
+            .patch(testApp.resolveOrpcPath(contract.iot.updateIotDevice, { deviceId }))
+            .withAuth(uid)
+            .send({ name: "Renamed" }),
       },
       {
         name: "delete device",

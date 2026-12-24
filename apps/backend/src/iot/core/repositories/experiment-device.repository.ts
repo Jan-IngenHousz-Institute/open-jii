@@ -97,6 +97,7 @@ export class ExperimentDeviceRepository {
           id: experiments.id,
           name: experiments.name,
           status: experiments.status,
+          organizationId: experiments.organizationId,
           addedAt: experimentDevices.createdAt,
         })
         .from(iotDevices)
@@ -112,7 +113,13 @@ export class ExperimentDeviceRepository {
       const bindings: DeviceExperimentDto[] = [];
       for (const row of rows) {
         if (row.id !== null && row.name !== null && row.status !== null && row.addedAt !== null) {
-          bindings.push({ id: row.id, name: row.name, status: row.status, addedAt: row.addedAt });
+          bindings.push({
+            id: row.id,
+            name: row.name,
+            status: row.status,
+            organizationId: row.organizationId,
+            addedAt: row.addedAt,
+          });
         }
       }
       return bindings;

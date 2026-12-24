@@ -115,6 +115,7 @@ describe("ExperimentDeviceController", () => {
 
     expect(response.body).toHaveLength(1);
     expect(response.body[0].name).toBe("Alpha");
+    expect(response.body[0].organizationId).toBe(experiment.organizationId);
     expect(response.body[0].addedAt).toEqual(expect.any(String));
   });
 

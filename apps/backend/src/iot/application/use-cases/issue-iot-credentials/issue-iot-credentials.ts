@@ -1,9 +1,13 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
+import { DEVICE_PROFILES } from "@repo/api/domains/iot/device-profile";
+import { zBrokerlessDeviceType } from "@repo/api/domains/iot/iot.schema";
+
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
 import { ExperimentDataOutboxRepository } from "../../../../experiments/core/repositories/experiment-data-outbox.repository";
+import type { IotDeviceDto } from "../../../core/models/iot-device.model";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort, CertificateResult } from "../../../core/ports/aws.port";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
@@ -42,13 +46,26 @@ export class IssueIotCredentialsUseCase {
       );
     }
 
+    const brokerless = zBrokerlessDeviceType.safeParse(device.deviceType);
+    if (brokerless.success) {
+      const productName = DEVICE_PROFILES[brokerless.data].productName ?? brokerless.data;
+      return failure(
+        AppError.reason(
+          `A ${productName} never connects to the broker, so it has no credentials to issue`,
+          "FAMILY_NEVER_CONNECTS",
+          { productName },
+        ),
+      );
+    }
+
     // Allowed from pending (never provisioned) or revoked (re-provision the same
     // device). Blocked while a live certificate exists: rotate or revoke first.
     if (device.status === "retired") {
       return failure(
-        AppError.badRequest(
+        AppError.reason(
           "A retired device cannot be issued a certificate. Reinstate it first.",
-          ErrorCodes.IOT_CREDENTIALS_INVALID_STATE,
+          "DEVICE_RETIRED",
+          {},
         ),
       );
     }
@@ -60,6 +77,11 @@ export class IssueIotCredentialsUseCase {
           ErrorCodes.IOT_CREDENTIALS_INVALID_STATE,
         ),
       );
+    }
+
+    const thingResult = await this.ensureThing(device);
+    if (thingResult.isFailure()) {
+      return failure(thingResult.error);
     }
 
     const certResult = await this.awsPort.createDeviceCertificate();
@@ -110,6 +132,34 @@ export class IssueIotCredentialsUseCase {
 
     this.outboxWorker.nudge();
     return success(cert);
+  }
+
+  // Created on first issue under the name registration stored, with its ARN saved before any
+  // certificate exists. A later failure leaves the ARN, so the next attempt skips this; one
+  // before the save is retried through createThing, which returns the thing that exists. The
+  // certificate cleanups never delete the thing.
+  private async ensureThing(device: IotDeviceDto): Promise<Result<void>> {
+    if (device.thingArn !== null) {
+      return success(undefined);
+    }
+
+    const thingResult = await this.awsPort.createThing({
+      thingName: device.thingName,
+      attributes: { deviceType: device.deviceType, serialNumber: device.serialNumber },
+    });
+    if (thingResult.isFailure()) {
+      return failure(thingResult.error);
+    }
+
+    // The registry's lakehouse copy holds no ARN, so saving it owes the copy nothing.
+    const saveResult = await this.deviceRepository.transaction((tx) =>
+      this.deviceRepository.update(tx, device.id, { thingArn: thingResult.value.thingArn }),
+    );
+    if (saveResult.isFailure()) {
+      return failure(saveResult.error);
+    }
+
+    return success(undefined);
   }
 
   // Revoke a certificate that never became live. Best-effort: the caller is

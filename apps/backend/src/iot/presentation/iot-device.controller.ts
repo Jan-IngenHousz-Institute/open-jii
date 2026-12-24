@@ -11,8 +11,9 @@ import { AuthorizationService } from "../../authorization/authorization.service"
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { resolveResourceCapabilities } from "../../authorization/resource-capabilities";
-import { formatDates } from "../../common/utils/date-formatter";
+import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
+import { CalibrationFlagService } from "../application/services/calibration-flag.service";
 import { DeviceDataSourceService } from "../application/services/device-data-source.service";
 import { BulkRegisterIotDevicesUseCase } from "../application/use-cases/bulk-register-iot-devices/bulk-register-iot-devices";
 import { DeleteIotDeviceUseCase } from "../application/use-cases/delete-iot-device/delete-iot-device";
@@ -24,11 +25,14 @@ import { GetIotDeviceFirmwareHistoryUseCase } from "../application/use-cases/get
 import { GetIotDeviceUseCase } from "../application/use-cases/get-iot-device/get-iot-device";
 import { GetIotFleetMonitoringUseCase } from "../application/use-cases/get-iot-fleet-monitoring/get-iot-fleet-monitoring";
 import { IssueIotCredentialsUseCase } from "../application/use-cases/issue-iot-credentials/issue-iot-credentials";
+import { LookupIotDeviceUseCase } from "../application/use-cases/lookup-iot-device/lookup-iot-device";
 import { RegisterIotDeviceUseCase } from "../application/use-cases/register-iot-device/register-iot-device";
 import { ReinstateIotDeviceUseCase } from "../application/use-cases/reinstate-iot-device/reinstate-iot-device";
 import { RetireIotDeviceUseCase } from "../application/use-cases/retire-iot-device/retire-iot-device";
 import { RevokeIotCredentialsUseCase } from "../application/use-cases/revoke-iot-credentials/revoke-iot-credentials";
 import { RotateIotCredentialsUseCase } from "../application/use-cases/rotate-iot-credentials/rotate-iot-credentials";
+import { SetIotDeviceBenchReferenceUseCase } from "../application/use-cases/set-iot-device-bench-reference/set-iot-device-bench-reference";
+import { UpdateIotDeviceUseCase } from "../application/use-cases/update-iot-device/update-iot-device";
 
 @Controller()
 export class IotDeviceController {
@@ -39,19 +43,23 @@ export class IotDeviceController {
     private readonly bulkRegisterIotDevicesUseCase: BulkRegisterIotDevicesUseCase,
     private readonly ensureMobileDeviceUseCase: EnsureMobileDeviceUseCase,
     private readonly getIotDeviceUseCase: GetIotDeviceUseCase,
+    private readonly lookupIotDeviceUseCase: LookupIotDeviceUseCase,
     private readonly getIotDeviceActivityUseCase: GetIotDeviceActivityUseCase,
     private readonly getDeviceMonitoringUseCase: GetDeviceMonitoringUseCase,
     private readonly getIotFleetMonitoringUseCase: GetIotFleetMonitoringUseCase,
     private readonly listDeviceObservedExperimentsUseCase: GetDeviceObservedExperimentsUseCase,
     private readonly getIotDeviceFirmwareHistoryUseCase: GetIotDeviceFirmwareHistoryUseCase,
+    private readonly updateIotDeviceUseCase: UpdateIotDeviceUseCase,
     private readonly deleteIotDeviceUseCase: DeleteIotDeviceUseCase,
     private readonly issueIotCredentialsUseCase: IssueIotCredentialsUseCase,
     private readonly revokeIotCredentialsUseCase: RevokeIotCredentialsUseCase,
     private readonly rotateIotCredentialsUseCase: RotateIotCredentialsUseCase,
     private readonly retireIotDeviceUseCase: RetireIotDeviceUseCase,
     private readonly reinstateIotDeviceUseCase: ReinstateIotDeviceUseCase,
+    private readonly setIotDeviceBenchReferenceUseCase: SetIotDeviceBenchReferenceUseCase,
     private readonly authz: AuthorizationService,
     private readonly dataSource: DeviceDataSourceService,
+    private readonly calibrationFlag: CalibrationFlagService,
   ) {}
 
   // Declared before the {deviceId} routes: the static "monitoring" segment
@@ -71,6 +79,26 @@ export class IotDeviceController {
       }
 
       return throwOrpcFailure(result, this.logger, "getIotFleetMonitoring");
+    });
+  }
+
+  // Declared before the {deviceId} routes for the same reason. The repository scopes the
+  // lookup to devices the caller can see, so no device guard applies.
+  @Implement(iotContract.lookupIotDevice)
+  lookupIotDevice(@Session() session: UserSession) {
+    return implement(iotContract.lookupIotDevice).handler(async ({ input }) => {
+      const result = await this.lookupIotDeviceUseCase.execute(input, session.user.id);
+
+      if (result.isSuccess()) {
+        const { device, fits, uncomparable } = result.value;
+        return {
+          device: device === null ? null : formatDates(device),
+          ...(fits ? { fits: formatDatesList(fits) } : {}),
+          ...(uncomparable ? { uncomparable: formatDatesList(uncomparable) } : {}),
+        };
+      }
+
+      return throwOrpcFailure(result, this.logger, "lookupIotDevice");
     });
   }
 
@@ -147,7 +175,12 @@ export class IotDeviceController {
           "device",
           input.deviceId,
         );
-        return { ...formatDates(result.value), capabilities };
+        // The transfer route refuses a phone's own device, so nobody is offered it.
+        const isPhone = result.value.deviceType === "mobile";
+        return {
+          ...formatDates(result.value),
+          capabilities: { ...capabilities, canTransfer: capabilities.canTransfer && !isPhone },
+        };
       }
 
       return throwOrpcFailure(result, this.logger, "getIotDevice");
@@ -251,6 +284,25 @@ export class IotDeviceController {
       }
 
       return throwOrpcFailure(result, this.logger, "getDeviceMonitoring");
+    });
+  }
+
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.rename.access,
+    param: "deviceId",
+  })
+  @Implement(iotContract.updateIotDevice)
+  updateIotDevice(@Session() session: UserSession) {
+    return implement(iotContract.updateIotDevice).handler(async ({ input }) => {
+      const { deviceId, ...body } = input;
+      const result = await this.updateIotDeviceUseCase.execute(deviceId, body, session.user.id);
+
+      if (result.isSuccess()) {
+        return formatDates(result.value);
+      }
+
+      return throwOrpcFailure(result, this.logger, "updateIotDevice");
     });
   }
 
@@ -365,6 +417,54 @@ export class IotDeviceController {
       }
 
       return throwOrpcFailure(result, this.logger, "reinstateIotDevice");
+    });
+  }
+
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.markBenchReference.access,
+    param: "deviceId",
+  })
+  @Implement(iotContract.markIotDeviceBenchReference)
+  markIotDeviceBenchReference(@Session() session: UserSession) {
+    return implement(iotContract.markIotDeviceBenchReference).handler(async ({ input }) => {
+      await this.calibrationFlag.requireEnabled(session.user, "markIotDeviceBenchReference");
+
+      const result = await this.setIotDeviceBenchReferenceUseCase.execute(
+        input.deviceId,
+        session.user.id,
+        true,
+      );
+
+      if (result.isSuccess()) {
+        return formatDates(result.value);
+      }
+
+      return throwOrpcFailure(result, this.logger, "markIotDeviceBenchReference");
+    });
+  }
+
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.markBenchReference.access,
+    param: "deviceId",
+  })
+  @Implement(iotContract.unmarkIotDeviceBenchReference)
+  unmarkIotDeviceBenchReference(@Session() session: UserSession) {
+    return implement(iotContract.unmarkIotDeviceBenchReference).handler(async ({ input }) => {
+      await this.calibrationFlag.requireEnabled(session.user, "unmarkIotDeviceBenchReference");
+
+      const result = await this.setIotDeviceBenchReferenceUseCase.execute(
+        input.deviceId,
+        session.user.id,
+        false,
+      );
+
+      if (result.isSuccess()) {
+        return formatDates(result.value);
+      }
+
+      return throwOrpcFailure(result, this.logger, "unmarkIotDeviceBenchReference");
     });
   }
 }
