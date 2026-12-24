@@ -1,5 +1,5 @@
 import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
-import type { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
+import { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
 import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { checkedRelease, manifestImages } from "@/test/bench-release";
 import { createFirmwareRelease } from "@/test/factories";
@@ -208,6 +208,7 @@ describe("GroupBenchFlashRun", () => {
     await run.run.run();
 
     expect(run.files).toHaveLength(2);
+    expect(run.files[0]).toBeInstanceOf(FirmwareFiles);
     expect(run.files[1]).toBe(run.files[0]);
   });
 
