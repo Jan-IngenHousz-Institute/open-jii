@@ -402,7 +402,7 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
       {!isMobileFamily && (
         <OverviewCard
           icon={<FlaskConical aria-hidden />}
-          wellClassName="bg-primary/10 text-primary"
+          wellClassName="bg-primary/10 text-primary dark:bg-chart-2/10 dark:text-chart-2"
           title={t("iot.devices.detail.cards.experimentsTitle")}
           link={{
             href: `${basePath}/onboarding`,
@@ -416,7 +416,7 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
       {isMobileFamily && (
         <OverviewCard
           icon={<FlaskConical aria-hidden />}
-          wellClassName="bg-primary/10 text-primary"
+          wellClassName="bg-primary/10 text-primary dark:bg-chart-2/10 dark:text-chart-2"
           title={t("iot.devices.detail.cards.experimentsTitle")}
           link={{
             href: `${basePath}/monitoring`,
