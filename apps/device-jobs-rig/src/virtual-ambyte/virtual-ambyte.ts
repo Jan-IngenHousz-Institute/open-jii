@@ -327,8 +327,16 @@ export class VirtualAmbyte extends EventEmitter<VirtualAmbyteEvents> {
     this.activeJobId = undefined;
   }
 
+  /**
+   * A job can arrive between the two grants. The unit then installs it without a word, and the job
+   * goes from QUEUED straight to its end.
+   */
   private async report(jobId: string, status: JobReport["status"], reason: string): Promise<void> {
-    await this.connection?.report(jobId, { status, reason, runningVersion: this.running.version });
+    if (this.connection?.isAuthorized !== true) {
+      this.emit("activity", `not reporting ${status}: job topics not granted on this connection`);
+      return;
+    }
+    await this.connection.report(jobId, { status, reason, runningVersion: this.running.version });
   }
 
   private retryLater(reason: string): void {

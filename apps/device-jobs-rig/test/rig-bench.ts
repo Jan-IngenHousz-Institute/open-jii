@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 
 import { Rig } from "../src/rig/rig.ts";
 import { VirtualFleet } from "../src/virtual-ambyte/virtual-fleet.ts";
@@ -30,6 +30,7 @@ export class RigBench {
   readonly iot: IoTClient;
   readonly s3: S3Client;
   private readonly fleets: VirtualFleet[] = [];
+  private readonly activities = new Map<string, string[]>();
 
   private constructor(
     readonly rig: Rig,
@@ -65,6 +66,7 @@ export class RigBench {
     await rm(this.directory, { recursive: true });
   }
 
+  /** Answers once every unit that connects has heard whether it may use its job topics. */
   async startFleet(settings: Partial<FleetSettings> & Pick<FleetSettings, "members">) {
     const fleet = await VirtualFleet.create(this.rig, {
       runningVersion: "1.2.0",
@@ -72,9 +74,27 @@ export class RigBench {
       ...settings,
     });
     this.fleets.push(fleet);
+
+    for (const unit of fleet.units) {
+      const activity: string[] = [];
+      this.activities.set(unit.thingName, activity);
+      unit.on("activity", (line) => activity.push(line));
+    }
     fleet.start();
+    await vi.waitFor(() => {
+      for (const { thingName } of fleet.units) {
+        expect(this.activityOf(thingName)).toContainEqual(
+          expect.stringMatching(/^(online|stays offline)/),
+        );
+      }
+    }, 10_000);
 
     return fleet;
+  }
+
+  /** Everything the unit said since it started. */
+  activityOf(thingName: string): string[] {
+    return this.activities.get(thingName) ?? [];
   }
 
   /** Stores the image and answers the document the firmware rollout workflow writes for it. */

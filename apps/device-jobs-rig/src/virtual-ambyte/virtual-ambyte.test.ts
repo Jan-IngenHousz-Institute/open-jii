@@ -5,6 +5,7 @@ import { RigBench } from "../../test/rig-bench.ts";
 import { FIRST_MANIFEST } from "../../test/storage-manifest-bytes.ts";
 import type { Behaviour } from "./behaviour.ts";
 import { buildExampleImage } from "./example-image.ts";
+import { JobsConnection } from "./jobs-connection.ts";
 import type { FleetSettings } from "./virtual-fleet.ts";
 
 const image = buildExampleImage("1.3.0");
@@ -19,7 +20,10 @@ describe("a virtual Ambyte that is offered a firmware job", () => {
     bench.rig.downloads.on("download", (path) => downloads.push(path));
   });
 
-  afterEach(() => bench.stop());
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await bench.stop();
+  });
 
   const start = (
     members: Record<string, Behaviour>,
@@ -68,6 +72,20 @@ describe("a virtual Ambyte that is offered a firmware job", () => {
       "SUCCEEDED running this version",
     ]);
     expect(downloads).toHaveLength(4);
+  });
+
+  it("installs without reporting the start when its job topics are not granted yet", async () => {
+    await start({ unit: "healthy" });
+    const history = historyOf("unit");
+    vi.spyOn(JobsConnection.prototype, "isAuthorized", "get").mockReturnValueOnce(false);
+
+    await bench.createJob("silent", ["unit"], await bench.publish(image, "v1.3.0"));
+
+    await bench.outcome("silent", "unit", "SUCCEEDED");
+    expect(history).toEqual(["QUEUED", "SUCCEEDED running this version"]);
+    expect(bench.activityOf("unit")).toContain(
+      "not reporting IN_PROGRESS: job topics not granted on this connection",
+    );
   });
 
   it("takes a job that was queued before it came online", async () => {
@@ -154,15 +172,11 @@ describe("a virtual Ambyte that is offered a firmware job", () => {
   });
 
   it("asks for no job without the jobs policy", async () => {
-    const fleet = await start({ unit: "no-jobs-policy" });
-    const activity = vi.fn();
-    fleet.units[0]?.on("activity", activity);
+    await start({ unit: "no-jobs-policy" });
     await bench.createJob("policy", ["unit"], await bench.publish(image, "v1.3.0"));
 
-    await vi.waitFor(() =>
-      expect(activity).toHaveBeenCalledWith("online, but the broker refused its job topics"),
-    );
     await settle();
+    expect(bench.activityOf("unit")).toEqual(["online, but the broker refused its job topics"]);
     expect(await bench.outcome("policy", "unit", "QUEUED")).toEqual({});
   });
 
@@ -215,14 +229,14 @@ describe("a virtual Ambyte that is offered a firmware job", () => {
   });
 
   it("drops a job message above 16,384 bytes without an answer", async () => {
-    const fleet = await start({ unit: "healthy" });
-    const activity = vi.fn();
-    fleet.units[0]?.on("activity", activity);
+    await start({ unit: "healthy" });
 
     await bench.createJob("large", ["unit"], { filler: "x".repeat(16_384) });
 
     await vi.waitFor(() =>
-      expect(activity).toHaveBeenCalledWith(expect.stringMatching(/^dropped a message of/)),
+      expect(bench.activityOf("unit")).toContainEqual(
+        expect.stringMatching(/^dropped a message of/),
+      ),
     );
     expect(await bench.outcome("large", "unit", "QUEUED")).toEqual({});
   });
