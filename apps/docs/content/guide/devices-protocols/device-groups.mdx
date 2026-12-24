@@ -3,7 +3,7 @@ title: "Device groups"
 description: "Connect a group's devices to a computer at the bench, match each unit to its member and flash the members one by one."
 ---
 
-{/* verified: code@fb4ccca7a7 2026-12-21 */}
+{/* verified: code@26271965f4 2026-12-22 */}
 
 A **device group** gathers devices you look after together, such as the sensors of one
 field kit. Open **Devices** in the sidebar and pick the group under **Groups**. Its tabs
@@ -44,13 +44,24 @@ own row.
 Each unit is identified by its family and the serial it reports, and compared with the
 serials of the group's members, ignoring letter case and separators such as colons. A
 MiniPAR reports its MAC. An Ambit is asked for its serial the way **Write to device**
-asks it. A unit that matches a member counts as that member at once.
+asks it. An Ambyte is recognised by its `ambyte> ` console prompt and reports its MAC
+when asked for its identity. A unit that matches a member counts as that member at once.
 
 A MultispeQ reports four bytes of its Bluetooth address, which are not enough to name a
 device on their own. **Units not matched** lists the members whose address starts or
 ends with those four bytes. When one fits, it is already selected and **Confirm** makes
 the unit count as that member. When several fit, pick the one this unit is, then
 **Confirm**.
+
+### An Ambyte on the bench
+
+An Ambyte connects over USB only, so nothing on the tab offers Bluetooth for it.
+Opening its port can restart it, and it then takes 20 to 35 seconds to show its console
+prompt. In a group with Ambyte members, a unit on USB that answers nothing when it is
+first identified is asked again as an Ambyte, with its port kept open, and its row says
+it is waiting for the unit to start. The tab waits about 45 seconds for the prompt. A
+unit that shows none by then is listed under **Units not matched**, saying so. In a group
+without Ambyte members, a silent unit is listed at once, as one that reports no serial.
 
 ### Units not matched
 
@@ -59,6 +70,11 @@ matched**, with what it reported about itself after **Reported by the device**, 
 as it reported it. Its row says what stands in the way:
 
 - A unit that reports no serial is not matched to any member.
+- A unit that showed no Ambyte prompt while the tab waited says so. Unplug it, plug it
+  in again and connect it again.
+- An Ambyte whose firmware does not answer for its identity, or that refused to give
+  it, is not matched, and its row shows what the Ambyte printed. One whose answer could
+  not be read asks you to connect it again.
 - A unit that reports a serial another unit on this computer already reports is
   refused on its own row. The first unit keeps the member.
 - A unit registered as a device you can see, outside the group, offers **Add to group**.
@@ -194,7 +210,9 @@ before, without the browser's list. It identifies each one and keeps those whose
 and serial match a member, and closes again any other port without a word. When some
 ports would not open, the tab says how many, so you can close the program holding them
 or plug their units in again and reconnect. A unit whose port would not open earlier is
-tried again on its own row. A MultispeQ's four bytes still wait for **Confirm**.
+tried again on its own row. A MultispeQ's four bytes still wait for **Confirm**. An
+Ambyte may restart when its port opens again, so it can take most of a minute to count
+as its member.
 
 Every allowed USB port is opened, since units of different families can share the same
 USB ids. A paired Bluetooth port is opened only when the group has a MultispeQ, the one

@@ -151,8 +151,16 @@ function parseJsonHello(text: string): JsonHello | null {
 }
 
 /**
+ * An ESP-IDF log line, such as `I (5321) app_main: Persistence layer ready (internal store)`. An
+ * Ambyte prints them on its console while it boots, some saying "ready" or naming a MultispeQ
+ * topic, and none of them is any family's hello.
+ */
+const ESP_IDF_LOG_LINE = /^[EWIDV] \(\d+\) [^:]+: /;
+
+/**
  * Classify a hello reply against the known firmware signatures, weakest
- * signature last. All matching is lowercase-normalized:
+ * signature last, once ESP-IDF log lines are dropped from it. All matching is
+ * lowercase-normalized:
  *  - JSON hello (e.g. `{"device":"MiniPAR","version":"1.1"}`): the `device`
  *    key names the family
  *  - miniPAR line mode: `MiniPAR,1.1,1.04`
@@ -164,7 +172,11 @@ function parseJsonHello(text: string): JsonHello | null {
  *    that must fall through rather than be handed to the AmbitDriver
  */
 function classifyHelloReply(reply: string): DeviceIdentity | null {
-  const text = reply.trim();
+  const text = reply
+    .split("\n")
+    .filter((line) => !ESP_IDF_LOG_LINE.test(line))
+    .join("\n")
+    .trim();
   if (!text) return null;
   const raw = { helloReply: text };
 
