@@ -1063,6 +1063,47 @@ describe("useCalibrationRig", () => {
       expect(port.transport.isConnected()).toBe(false);
     });
 
+    it("connects two instruments of one model, each as the declaration made for it", async () => {
+      const declared = (identityText: string) => {
+        const declaration = createBenchInstrumentDeclaration();
+        return {
+          ...declaration,
+          latestRevision: {
+            ...LAMP,
+            declarationId: declaration.id,
+            name: identityText,
+            identityText,
+          },
+        };
+      };
+      const first = declared("RIGOL TECHNOLOGIES,DP832,DP8B123,00.01.14");
+      const model = declared("RIGOL TECHNOLOGIES,DP832,");
+      const answering = (identityText: string) => declaredPort({ ...LAMP, identityText }).transport;
+      const { result, rerender } = renderHook(
+        ({ declarations }) => useCalibrationRig(DECLARED_RIG, undefined, { declarations }),
+        { initialProps: { declarations: [first] } },
+      );
+
+      mockOpenSerialPort.mockResolvedValue(answering("RIGOL TECHNOLOGIES,DP832,DP8B777"));
+      await act(() => result.current.connectRole("lamp"));
+      expect(statusOf(result.current, "lamp")?.kind).toBe("declarationUnanswered");
+
+      await act(() => result.current.connectDeclaration("lamp", model));
+      expect(statusOf(result.current, "lamp")).toMatchObject({
+        kind: "connected",
+        declaration: { id: model.id },
+      });
+
+      await act(() => result.current.disconnectRole("lamp"));
+      rerender({ declarations: [model, first] });
+      mockOpenSerialPort.mockResolvedValue(answering(first.latestRevision.identityText));
+      await act(() => result.current.connectRole("lamp"));
+      expect(statusOf(result.current, "lamp")).toMatchObject({
+        kind: "connected",
+        declaration: { id: first.id },
+      });
+    });
+
     it("leaves a port unrecognised when several saved declarations were tried and none answered", async () => {
       const port = unknownPort("KEYSIGHT TECHNOLOGIES,E36312A");
       mockOpenSerialPort.mockResolvedValue(port.transport);
