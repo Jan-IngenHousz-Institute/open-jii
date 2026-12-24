@@ -1039,10 +1039,11 @@
           "body": "Damit werden die freigegebenen Koeffizienten auf das Gerät am Port geschrieben. Prüfen Sie vor dem Schreiben, ob es dieses Gerät ist.",
           "unchecked": "Die Plattform kann die Seriennummer eines {{family}} noch nicht lesen und das Gerät am Port daher nicht prüfen.",
           "action": "Schreiben",
-          "unanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet, daher kann die Plattform es nicht prüfen. Ambit-Firmware ab Version 1.3.0 meldet sie."
+          "unanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet, daher kann die Plattform es nicht prüfen."
         },
         "askingSerial": "Das Gerät am Port wird nach seiner Seriennummer gefragt…",
-        "serialUnanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet. Ambit-Firmware ab Version 1.3.0 meldet sie."
+        "serialUnanswered": "Das Gerät am Port hat seine Seriennummer nicht gemeldet.",
+        "ambitSerialFirmware": "Ambit-Firmware ab Version 1.3.0 meldet sie."
       },
       "done": {
         "close": "Schließen",

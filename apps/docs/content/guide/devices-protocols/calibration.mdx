@@ -152,13 +152,15 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    serial stops the run; a unit that reports no serial cannot be checked, so make
    sure the right one is on the port. Started from a procedure's page, the
    wizard looks the serial the unit reports up among the devices you can see,
-   or asks **Which device is this?** when the firmware does not report one. A
-   MultispeQ reports four bytes of its Bluetooth address, so the wizard asks
-   which MultispeQ it is too, listing only those whose address starts or ends
-   with them. A unit that matches no device you can see is offered **Register
-   this unit**: register it there, with the family and serial
-   filled in, and the run is recorded against the new device without connecting
-   again. See
+   or asks **Which device is this?** when the firmware does not report one.
+   Serials are compared without separators or letter case, so a device
+   registered as `aa-bb-cc-dd-ee-ff` is the unit that reports
+   `AA:BB:CC:DD:EE:FF`. A MultispeQ reports four bytes of its Bluetooth
+   address, so the wizard asks which MultispeQ it is too, listing only those
+   whose address starts or ends with them. A unit that matches no device you
+   can see is offered **Register this unit**: register it there, with the
+   family and serial filled in, and the run is recorded against the new device
+   without connecting again. See
    [Register a unit on the spot](/guide/devices-protocols/devices#register-a-unit-on-the-spot).
    An instrument that is the model a role expects but answers to another name,
    such as a reference that still carries its default name, is held on its port
@@ -174,9 +176,10 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    An Ambit restarts once it is connected, so the wizard can record the
    configuration it holds. Coming back can take up to 20 seconds, and the run
    waits for it. A unit that does not come back ends the wait with the reason
-   and **Restart and read again**. Before anything is written, the wizard also
-   asks an Ambit for its serial, which Ambit firmware 1.3.0 or later reports;
-   the platform cannot read a MiniPAR's serial yet.
+   and **Restart and read again**. A MiniPAR reports its serial, the MAC burned
+   into its chip, when it connects, without restarting. Before anything is
+   written, the wizard also asks an Ambit for its serial, which Ambit firmware
+   1.3.0 or later reports.
 3. **Capture.** **Start the run** walks the procedure and records each reading.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
@@ -211,14 +214,15 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    there is nothing to approve, and each block's card says why. A test run of a
    draft offers only **Reject**. Approving does not touch the hardware.
 5. **Write.** The step shows the serial the device is registered as and the
-   serial the unit on the port reports, which it asks an Ambit for. An Ambit with
-   firmware older than 1.3.0 does not report it, and the step says so. A unit
+   serial the unit on the port reports: a MiniPAR's from when it connected, and
+   an Ambit's from asking it. An Ambit with firmware older than 1.3.0 does not
+   report it, and the step says so, as it does for a MiniPAR that did not. A unit
    that reports another serial cannot be written: the step names both serials
    and offers **Disconnect**, so you can put the right unit on the port and
    select **Reconnect the device**. **Write to device** first asks you to
    confirm, naming the device and its serial; check that the unit on the port is
-   that device, then select **Write**. For a MiniPAR, or an Ambit that did not
-   report its serial, the confirmation says the platform could not check it. **Write** writes each
+   that device, then select **Write**. For a unit that did not report its
+   serial, the confirmation says the platform could not check it. **Write** writes each
    approved block and verifies it by reading it back. A block that is not
    verified may have reached the device in part, so do not trust the device
    until it is written again: the session counts as written only once every
@@ -251,7 +255,8 @@ person who decided; a session still waiting for a decision shows neither. A
 person whose account was deleted or deactivated is shown as **Unknown User**.
 It also records its **Bench instruments**: each role the procedure named, with
 the model and the line the instrument answered with when it was connected, which
-carries its firmware where the instrument reports one. A role the session went
+carries its firmware where the instrument reports one. A MiniPAR reference also
+shows its serial, read the same way as a MiniPAR's under calibration. A role the session went
 without is listed as **Not connected**, and an instrument you accepted under
 another name is marked as accepted by hand.
 

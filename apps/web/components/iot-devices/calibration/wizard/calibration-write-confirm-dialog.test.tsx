@@ -32,16 +32,27 @@ describe("CalibrationWriteConfirmDialog", () => {
   });
 
   it("warns when the platform cannot read the family's serial", () => {
-    renderDialog({ unchecked: { reason: "unreadable", family: "MiniPAR" } });
+    renderDialog({ unchecked: { reason: "unreadable", family: "MultispeQ" } });
 
     expect(screen.getByText("iot.calibration.write.confirm.unchecked")).toBeInTheDocument();
     expect(screen.queryByText("iot.calibration.write.confirm.unanswered")).toBeNull();
   });
 
-  it("warns when the unit was asked for its serial and did not answer", () => {
-    renderDialog({ unchecked: { reason: "unanswered" } });
+  it("warns when a unit did not answer INFO for its serial, naming the firmware that does", () => {
+    renderDialog({ unchecked: { reason: "unanswered", namesSerialFirmware: true } });
 
     expect(screen.getByText("iot.calibration.write.confirm.unanswered")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.write.ambitSerialFirmware")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.write.confirm.unchecked")).toBeNull();
+  });
+
+  // The platform reads the serial of a unit asked when it connected, so one that did not say is
+  // not a family it cannot read.
+  it("warns that a unit asked when it connected did not report its serial, naming no firmware", () => {
+    renderDialog({ unchecked: { reason: "unanswered", namesSerialFirmware: false } });
+
+    expect(screen.getByText("iot.calibration.write.confirm.unanswered")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.write.ambitSerialFirmware")).toBeNull();
     expect(screen.queryByText("iot.calibration.write.confirm.unchecked")).toBeNull();
   });
 

@@ -248,7 +248,7 @@ export type {
 export { MiniParDriver } from "./driver/minipar/driver.ts";
 export type { MiniParDriverConfig } from "./driver/minipar/config.ts";
 export { MINIPAR_SERIAL_DEFAULTS, MINIPAR_FRAMING } from "./driver/minipar/config.ts";
-export { MINIPAR_COMMANDS } from "./driver/minipar/commands.ts";
+export { MINIPAR_COMMANDS, MINIPAR_SERIAL_PROTOCOL } from "./driver/minipar/commands.ts";
 export type {
   MiniParMeasurementEnvelope,
   MiniParStreamEvents,
@@ -263,6 +263,7 @@ export {
   createConnectorForFamily,
   canReadSerialOverInfo,
   readSerialOverInfo,
+  readsSerialOnIdentify,
 } from "./core/identify-device.ts";
 
 // ── Logger (public DI contract) ─────────────────────

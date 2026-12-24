@@ -30,6 +30,7 @@ const PAR_REFERENCE: MiniParTruth = {
   channelCoefficients: [
     0.0016, 0.0012, 0.0015, 0.0014, 0.0013, 0.0017, 0.0011, 0.0015, 0.0014, 0.0013,
   ],
+  mac: "A4:CF:12:6B:3E:02",
 };
 
 const EMISSION_REFERENCE: MiniParTruth = {
@@ -38,6 +39,7 @@ const EMISSION_REFERENCE: MiniParTruth = {
   channelCoefficients: [
     0.0015, 0.0013, 0.0014, 0.0016, 0.0012, 0.0015, 0.0013, 0.0014, 0.0016, 0.0012,
   ],
+  mac: "A4:CF:12:6B:3E:03",
 };
 
 /** What every bench candidate writes to a port before the MiniPAR reference names itself. */

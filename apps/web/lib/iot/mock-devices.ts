@@ -80,7 +80,8 @@ function miniparEnvelope(index: number): string {
   const envelope = {
     device_name: `Mock MiniPAR ${index}`,
     device_version: "1.1",
-    device_id: `mp:mock:${index}`,
+    // Locally administered, so it is never a real unit's MAC.
+    device_id: `02:00:00:00:00:${index.toString(16).padStart(2, "0").toUpperCase()}`,
     device_battery: "NaN",
     device_firmware: 1.04,
     sample: [{ protocol_id: "NaN", set: [{ label: "par", par: 340 + index * 10 }] }],

@@ -219,6 +219,14 @@ export function canReadSerialOverInfo(family: SensorFamily): boolean {
   return INFO_SERIAL_FAMILIES.includes(family);
 }
 
+/** Families whose driver asks the unit for its serial while identifying it, without restarting it. */
+const IDENTITY_SERIAL_FAMILIES: readonly SensorFamily[] = ["minipar"];
+
+/** A unit of such a family whose identity carries no serial was asked and did not say. */
+export function readsSerialOnIdentify(family: SensorFamily): boolean {
+  return IDENTITY_SERIAL_FAMILIES.includes(family);
+}
+
 /**
  * Ask the unit on the port for its serial over INFO. Undefined for a family that cannot
  * answer it, or when the unit does not say.

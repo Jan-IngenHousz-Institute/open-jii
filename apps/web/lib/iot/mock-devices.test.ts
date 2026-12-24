@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MiniParDriver } from "@repo/iot";
+
 import {
   FAILING_MOCK_DEVICE_INDEX,
   MockTransportAdapter,
@@ -166,6 +168,16 @@ describe("per-family mock replies", () => {
     expect(reply.trimEnd().endsWith("7A1E3AA1")).toBe(true);
     const envelope = JSON.parse(reply.trimEnd().slice(0, -8)) as Record<string, unknown>;
     expect(envelope.device_name).toBe("Mock MiniPAR 2");
+  });
+
+  it("minipar reports a MAC as its serial to the real driver", async () => {
+    const driver = new MiniParDriver();
+    driver.initialize(new MockTransportAdapter(2, "minipar"));
+
+    const serial = driver.readSerial();
+    await vi.runAllTimersAsync();
+
+    await expect(serial).resolves.toBe("02:00:00:00:00:02");
   });
 
   it("only the multispeq flaky index simulates a failure", async () => {

@@ -117,6 +117,35 @@ describe("bench instrument registry", () => {
     expect(identified(identification).reply).toContain("Par_REF");
   });
 
+  it("carries the serial a MiniPAR reference reports beside its identity reply", async () => {
+    const transport = createMockTransport();
+    const answers: Partial<Record<string, string>> = {
+      "hello\n": "MiniPAR,1.1,1.05\r\n",
+      "get_name\n": "Par_REF\r\n",
+      '[{"label":"hello"}]\n':
+        '{"device_name":"MiniPAR","device_version":"1.1","device_id":"A4:CF:12:6B:3E:02","device_battery":"NaN","device_firmware":1.05,"sample":[{"protocol_id":"NaN","set":[{"device":"MiniPAR","version":"1.1"}]}]}7A1E3AA1\n',
+    };
+    vi.mocked(transport.send).mockImplementation((sent: string) => {
+      const answer = answers[sent] ?? "error:unknown_command\r\n";
+      setTimeout(() => transport.simulateData(answer), 0);
+      return Promise.resolve();
+    });
+
+    const identification = identified(await identifyBenchInstrument(transport));
+
+    expect(identification.instrument.model).toBe("minipar-reference");
+    expect(identification.reply).toBe("MiniPAR,1.1,1.05 | Par_REF");
+    expect(identification.serial).toBe("A4:CF:12:6B:3E:02");
+  });
+
+  it("carries no serial for an instrument that reports none", async () => {
+    const transport = respondingWith("KIPRIM,DC310S,25011669,FV:V5.2.0\n");
+
+    const identification = await identifyBenchInstrument(transport);
+
+    expect(identified(identification).serial).toBeUndefined();
+  });
+
   // An operator facing "nothing recognised" needs to see what is on the port, or a
   // third-party unit that answers differently than expected cannot be diagnosed.
   it("keeps what an instrument nothing recognises answered", async () => {

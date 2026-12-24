@@ -195,10 +195,19 @@ describe("CalibrationWriteStep", () => {
       expect(screen.queryByText("iot.calibration.write.unitReportsNone")).toBeNull();
     });
 
-    it("says the unit was asked and did not report its serial", () => {
+    it("says a unit did not answer INFO for its serial, naming the firmware that does", () => {
+      renderStep({ unit: { kind: "unnamed" }, serialAsk: "unanswered", namesSerialFirmware: true });
+
+      expect(screen.getByText("iot.calibration.write.serialUnanswered")).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.write.ambitSerialFirmware")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.unitReportsNone")).toBeNull();
+    });
+
+    it("says a unit asked when it connected did not report its serial, naming no firmware", () => {
       renderStep({ unit: { kind: "unnamed" }, serialAsk: "unanswered" });
 
       expect(screen.getByText("iot.calibration.write.serialUnanswered")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.ambitSerialFirmware")).toBeNull();
       expect(screen.queryByText("iot.calibration.write.unitReportsNone")).toBeNull();
     });
 

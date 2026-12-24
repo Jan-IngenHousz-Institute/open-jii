@@ -8,6 +8,7 @@ import {
   KiprimDcSource,
   MICROPYTHON_COMMANDS,
   MINIPAR_COMMANDS,
+  MINIPAR_SERIAL_PROTOCOL,
   MicroPythonParReference,
   MiniParReference,
 } from "@repo/iot";
@@ -127,13 +128,33 @@ export function unknownPort(banner: string): FakePort {
   return scriptedPort(() => `${banner}\r\n`);
 }
 
+/** The serial a MiniPAR reference port reports unless a test names another. */
+export const REFERENCE_MAC = "A4:CF:12:6B:3E:02";
+
+/** The envelope the firmware answers a JSON `hello` with, its header carrying the eFuse MAC. */
+function serialEnvelope(mac: string): string {
+  return `{"device_name":"MiniPAR","device_version":"1.1","device_id":"${mac}","device_battery":"NaN","device_firmware":1.05,"sample":[{"protocol_id":"NaN","set":[{"device":"MiniPAR","version":"1.1"}]}]}7A1E3AA1`;
+}
+
 /**
  * A MiniPAR reference console: `hello` names the model and firmware, `get_name` the name
- * stored on the unit, and any other line is refused, as the firmware refuses an unknown command.
+ * stored on the unit, a JSON `hello` its MAC, and any other line is refused, as the firmware
+ * refuses an unknown command. A unit given no MAC refuses the JSON `hello` too.
  */
-export function miniParReferencePort(storedName: string): FakePort {
+export function miniParReferencePort(
+  storedName: string,
+  mac: string | null = REFERENCE_MAC,
+): FakePort {
   const hello = `${new MiniParReference().identityToken},1.1,1.05`;
+  const serialRequest = JSON.stringify(MINIPAR_SERIAL_PROTOCOL);
   let pending = "";
+
+  function answer(line: string): string {
+    if (line === MINIPAR_COMMANDS.HELLO) return `${hello}\r\n`;
+    if (line === MINIPAR_COMMANDS.GET_NAME) return `${storedName}\r\n`;
+    if (line === serialRequest && mac !== null) return `${serialEnvelope(mac)}\n`;
+    return "error:unknown_command\r\n";
+  }
 
   return scriptedPort((payload) => {
     pending += payload;
@@ -141,18 +162,11 @@ export function miniParReferencePort(storedName: string): FakePort {
 
     let newline = pending.indexOf("\n");
     while (newline >= 0) {
-      const line = pending.slice(0, newline).trim();
+      answers.push(answer(pending.slice(0, newline).trim()));
       pending = pending.slice(newline + 1);
-      answers.push(
-        line === MINIPAR_COMMANDS.HELLO
-          ? hello
-          : line === MINIPAR_COMMANDS.GET_NAME
-            ? storedName
-            : "error:unknown_command",
-      );
       newline = pending.indexOf("\n");
     }
 
-    return answers.length > 0 ? answers.map((answer) => `${answer}\r\n`).join("") : undefined;
+    return answers.length > 0 ? answers.join("") : undefined;
   });
 }
