@@ -365,8 +365,9 @@ come back on its port after the flash, connect it again.
 
 **Flash** and **Continue** wait while the releases load. If they cannot be read,
 or you may not flash the unit's device, the unit is measured without a flash,
-and its row says why. A different unit connected in the same turn takes the
-next turn, with its own row and its own flash.
+and its row says why. If your access to the device could not be read, **Flash**
+waits and the step offers **Try again**. A different unit connected in the same
+turn takes the next turn, with its own row and its own flash.
 
 A unit that answers nothing on its port, such as one with no firmware yet, is
 offered **Read in the bootloader** while a release is picked. The wizard reads

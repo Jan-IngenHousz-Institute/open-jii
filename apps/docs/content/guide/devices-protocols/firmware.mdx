@@ -39,7 +39,9 @@ asks for its settings.
 1. Open the device and select the **Firmware** tab. Under **Flash at the
    bench**, select **Choose the port** and choose the unit's port in the
    browser's dialog. The panel asks the unit which firmware it runs, then
-   closes the port again.
+   closes the port again. If the unit names a serial that is not this device's,
+   the panel shows both serials and offers only **Choose another port**: nothing
+   is written, and an Ambyte gets no credentials issued.
 2. The panel picks the newest stable release that is newer than the version
    the unit named, from releases whose tag is a version number and that carry
    `manifest.json` and the four images it lists. Pick another release if you
@@ -207,7 +209,9 @@ written.
      on again: it passed this check before that write began.
 4. The unit on the port has the family's chip and is this device: the MAC the
    chip reports is the device's serial. A MiniPAR registered under a serial
-   other than its MAC is refused here.
+   other than its MAC is refused here. A unit that names its MAC when you choose
+   its port was compared with the device then already. This check also covers one
+   that named none, and one swapped since.
 5. The unit's partition table is the release's, or still erased on a blank unit.
 
 MiniPAR and Ambit releases carry no signature, so the first check is what tells
@@ -274,11 +278,20 @@ the unit on the way if nobody has. You need the same browser and cable as above.
 
 Stay on the page until the flash ends: leaving it closes the port.
 
+To go on to the next unit, plug it in and select **Choose another port**. The page
+reads the unit afresh and shows its own device and releases, or **Register this
+unit** when nobody has registered it. Nothing of the unit before it carries over. If
+the page still holds a settings image for that unit, it asks before you lose it, and
+it keeps the image when the port turns out to be the same unit's. The family cannot
+be changed until you write that image or discard it.
+
 ### When a flash stops
 
 A flash that stops names the step it stopped at and the reason, both in the
 panel and in the device's **Flashes** list. Text the unit printed is shown as
-it printed it, labelled as coming from the device.
+it printed it, labelled as coming from the device. Only the name of the Wi-Fi
+network you typed for that write reads `[SSID]` in it, because everyone who can
+see the device can read the list.
 
 If the unit on the port is another device, its partition table is neither the
 release's nor erased, or the release is refused, nothing is written to the unit,
