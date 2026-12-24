@@ -136,7 +136,7 @@ export const zAssistantStatus = z.object({
 });
 
 export const zAssistantPreferences = z.object({
-  /** Whether the assistant may change the researcher's own work. */
+  /** Whether the assistant's changes run without asking the researcher first. */
   allowChanges: z.boolean(),
 });
 

@@ -88,7 +88,7 @@ export interface OperationRequest {
   /** Adds the HTTP status and declared headers to the result, as a direct tool returns them. */
   direct?: boolean;
   /** Runs on a change's valid input before it is reserved. Throwing stops the change. */
-  confirm?: (inputDigest: string) => void;
+  confirm?: (inputDigest: string) => Promise<void>;
 }
 
 @Injectable()
@@ -221,7 +221,7 @@ export class OperationTools {
     }
     const store = this.store;
     const requestHash = hashInput(input);
-    confirm?.(requestHash);
+    await confirm?.(requestHash);
     const writeRequestId = randomUUID();
     const attempt = await store.begin(
       {
