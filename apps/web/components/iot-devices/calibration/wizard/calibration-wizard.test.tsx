@@ -3219,9 +3219,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         release(DEFINITION.captureProcedure, 2);
         await act(() => queryClient.invalidateQueries());
         await userEvent.click(approve);
-        await userEvent.click(
-          await screen.findByRole("button", { name: "iot.calibration.write.action" }),
-        );
+        await writeToDevice();
 
         expect(
           await screen.findByText("Keep both sensors in the same light for the check reading."),
