@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import React, { useLayoutEffect } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { CalibrationScreenUnread } from "~/features/calibration/components/calibration-screen-unread";
 import { useSensorCalibrationHistory } from "~/features/calibration/hooks/use-sensor-calibration-history";
 import { useTranslation } from "~/shared/i18n";
 import { Card } from "~/shared/ui/Card";
@@ -18,7 +19,7 @@ export function SensorCalibrationHistoryScreen() {
   const router = useRouter();
   const themeColors = useThemeColors();
   const { t } = useTranslation("calibration");
-  const { sensor, active, runs, names, isLoading, isError, isOffline } =
+  const { sensor, active, runs, names, isLoading, isError, isOffline, retry } =
     useSensorCalibrationHistory(deviceId);
 
   useLayoutEffect(() => {
@@ -40,14 +41,11 @@ export function SensorCalibrationHistoryScreen() {
     );
   }
 
-  if (isError || isOffline) {
-    return (
-      <View className="flex-1 items-center px-6 py-16">
-        <Text className="text-error text-center">
-          {t(isOffline ? "history.offline" : "history.loadFailed")}
-        </Text>
-      </View>
-    );
+  if (isOffline) {
+    return <CalibrationScreenUnread message={t("history.offline")} />;
+  }
+  if (isError) {
+    return <CalibrationScreenUnread message={t("history.loadFailed")} onRetry={retry} />;
   }
 
   if (isLoading) {
