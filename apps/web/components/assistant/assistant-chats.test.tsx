@@ -108,9 +108,7 @@ beforeEach(() => {
   vi.mocked(useSession).mockReturnValue(
     createUseSessionResult({ data: createSession({ user: { id: USER_ID } }) }),
   );
-  server.mount(routes.getStatus, {
-    body: createAssistantStatus({ canMakeChanges: false }),
-  });
+  server.mount(routes.getStatus, { body: createAssistantStatus() });
 });
 
 /** As without a network: nothing arrives, and the browser says so. */

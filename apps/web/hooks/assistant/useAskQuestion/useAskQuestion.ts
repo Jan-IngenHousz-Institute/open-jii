@@ -90,8 +90,6 @@ export function useAskQuestion(userId: string) {
           id: threadId,
           title: question,
           lastUsedAt: turn.createdAt,
-          isWaitingForYes: false,
-          didLastAnswerFail: false,
           feedback: null,
         }),
         turns: [...(thread?.turns ?? []).filter(({ id }) => id !== turn.id), turn],

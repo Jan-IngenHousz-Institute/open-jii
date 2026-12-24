@@ -196,7 +196,6 @@ describe("AssistantController", () => {
 
     it.each(routes)("%s keeps its answer and its refusal out of every cache", async (name) => {
       const id = await createFinishedThread(userId);
-      await createChange(id, name === "rejectChange" ? "waiting" : "done");
 
       const answer = await as(userId, name, id);
       cohort.delete(userId);

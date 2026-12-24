@@ -180,10 +180,6 @@
       "started": "Looking something up in openJII",
       "finished": "Looked something up in openJII"
     },
-    "memory": {
-      "started": "Updating the memory",
-      "finished": "Updated the memory"
-    },
     "guide": {
       "started": "Reading a method guide",
       "finished": "Read a method guide"
@@ -253,6 +249,15 @@
     "openDocs": "Open the docs page",
     "openPaper": "Open the article",
     "newTab": "(opens in a new tab)"
+  },
+  "chart": {
+    "loading": "Loading the chart",
+    "enlarge": "Enlarge the chart",
+    "current": "Shows the data as it is now",
+    "failed": "This chart could not be drawn.",
+    "noAccess": "The data of this chart is not available to you.",
+    "save": "Save to experiment",
+    "saved": "Saved. Open the visualization"
   },
   "failed": {
     "retry": "Try again",

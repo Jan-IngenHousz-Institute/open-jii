@@ -19,9 +19,8 @@ import { platformPath } from "../assistant-markdown";
 import { useDataWords } from "./data-words";
 
 type SourceOf<Kind extends AssistantSource["kind"]> = Extract<AssistantSource, { kind: Kind }>;
-type ListedSource = Exclude<AssistantSource, { kind: "memory" }>;
 
-export function SourceTitle({ source }: { source: ListedSource }) {
+export function SourceTitle({ source }: { source: AssistantSource }) {
   return (
     <span className="font-medium">
       {"path" in source ? <PathLink path={source.path}>{source.title}</PathLink> : source.title}
@@ -39,7 +38,7 @@ function PathLink({ path, children }: { path: string; children: React.ReactNode 
   );
 }
 
-interface SourceDetailProps<Kind extends ListedSource["kind"] = ListedSource["kind"]> {
+interface SourceDetailProps<Kind extends AssistantSource["kind"] = AssistantSource["kind"]> {
   source: SourceOf<Kind>;
   /** Given when the entry holds more than one source. */
   number?: number;

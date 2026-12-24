@@ -10,14 +10,12 @@ import { cn } from "@repo/ui/lib/utils";
 
 import { SourceDetail, SourceTitle } from "./source-detail";
 
-type ListedSource = Exclude<AssistantSource, { kind: "memory" }>;
-
 interface NumberedSource {
   /** What the marks in the text say. */
   mark: number;
   /** What the researcher sees. It counts only what the list shows, so it has no gap. */
   shown: number;
-  source: ListedSource;
+  source: AssistantSource;
 }
 
 interface Sources {
@@ -36,13 +34,13 @@ function numberedSources(answer: AssistantAnswer): NumberedSource[] {
       if (part.type !== "source") return [];
       // A newer server can send a kind that this tab cannot draw.
       const source = zAssistantSource.safeParse(part.source).data;
-      return source && source.kind !== "memory" ? [{ mark: part.number, source }] : [];
+      return source ? [{ mark: part.number, source }] : [];
     })
     .map((numbered, index) => ({ ...numbered, shown: index + 1 }));
 }
 
 /** What a source leads to. The data of an experiment is a part of the experiment. */
-function placeOf(source: ListedSource): string {
+function placeOf(source: AssistantSource): string {
   if ("url" in source) return JSON.stringify([source.title, source.heading, source.url]);
   return source.kind === "data" ? source.path.replace(/\/data$/, "") : source.path;
 }

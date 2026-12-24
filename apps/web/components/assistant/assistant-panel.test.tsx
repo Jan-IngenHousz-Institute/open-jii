@@ -137,7 +137,7 @@ describe("asking", () => {
     renderPlatform();
     const { user, box } = await openPanel();
 
-    expect(box).toHaveFocus();
+    await waitFor(() => expect(box).toHaveFocus());
     expect(screen.getByText("firstOpen.caution")).toBeVisible();
     expect(await screen.findByText("composer.left:34")).toBeVisible();
 

@@ -180,10 +180,6 @@
       "started": "Er wordt iets opgezocht in openJII",
       "finished": "Iets opgezocht in openJII"
     },
-    "memory": {
-      "started": "Het geheugen wordt bijgewerkt",
-      "finished": "Het geheugen bijgewerkt"
-    },
     "guide": {
       "started": "Een methodegids wordt gelezen",
       "finished": "Een methodegids gelezen"
@@ -253,6 +249,15 @@
     "openDocs": "Documentatiepagina openen",
     "openPaper": "Artikel openen",
     "newTab": "(opent in een nieuw tabblad)"
+  },
+  "chart": {
+    "loading": "De grafiek wordt geladen",
+    "enlarge": "Grafiek vergroten",
+    "current": "Toont de gegevens zoals ze nu zijn",
+    "failed": "Deze grafiek kon niet worden getekend.",
+    "noAccess": "De gegevens van deze grafiek zijn niet beschikbaar voor jou.",
+    "save": "Opslaan in het experiment",
+    "saved": "Opgeslagen. Visualisatie openen"
   },
   "failed": {
     "retry": "Opnieuw proberen",

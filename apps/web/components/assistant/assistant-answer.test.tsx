@@ -47,11 +47,6 @@ const DOCS: Extract<AssistantSource, { kind: "docs" }> = {
   url: "https://docs.example/curve#before-you-start",
   passage: "Dark-adapt the leaves.",
 };
-const MEMORY: AssistantSource = {
-  kind: "memory",
-  id: "44444444-4444-4444-8444-444444444444",
-  text: "I use metric units",
-};
 
 const entries = () =>
   within(screen.getByRole("heading", { name: "sources.title" }).closest("section") ?? document.body)
@@ -185,12 +180,7 @@ describe("sources", () => {
 
   it("numbers the listed sources without a gap", () => {
     const unknown = { kind: "hologram", title: "New" } as unknown as AssistantSource;
-    draw([
-      source(1, MEMORY),
-      source(2, unknown),
-      source(3, DOCS),
-      text("In metric units【1】. New【2】. Adapt【3】."),
-    ]);
+    draw([source(1, unknown), source(2, DOCS), text("New【1】. Adapt【2】.")]);
 
     expect(
       screen.getByRole("button", { name: "sources.name:1:Measuring a curve" }),
