@@ -93,9 +93,20 @@ unit's chip gives its MAC, and a MAC cannot be compared with such a serial.
 
 You can still flash the device. When you select **Flash**, the panel names the
 serial the device is registered under and asks you to check the unit itself.
-Nothing is written until you select **Flash this unit**. The flash then keeps to
-the chip it wrote to: if another unit answers after the restart, the flash does
-not count it as this one.
+Nothing is written until you select **Flash this unit**. The page then reads the
+chip's MAC and asks the platform whether it is another device's serial. The flash
+stops before the first write, with the reason, in three cases:
+
+- The unit gave another MAC when you chose its port, so it was swapped since. The
+  reason names both MACs.
+- The MAC is registered as another device that you can see. The reason names that
+  device, so you can flash it from its own page instead.
+- The platform does not answer. This is the only check there is for such a device,
+  so flash again once the platform can be reached.
+
+A MAC that no device you can see is registered under goes on, and the unit counts
+as the device you chose. From there the flash keeps to the chip it wrote to: if
+another unit answers after the restart, the flash fails and names both MACs.
 
 An Ambyte registered under a typed serial takes a release this way, but no
 credentials and no Wi-Fi settings. Those go only to a unit the platform can
@@ -246,7 +257,8 @@ written.
    its port was compared with the device then already. This check also covers one
    that named none, and one swapped since. A device registered under
    [a typed serial](#a-device-registered-under-a-typed-serial) has no MAC to
-   compare, so you confirm its unit instead.
+   compare. You confirm its unit instead, and the page checks that the chip is not
+   another device's.
 5. The unit's partition table is the release's, or still erased on a blank unit.
 
 MiniPAR and Ambit releases carry no signature, so the first check is what tells

@@ -401,8 +401,10 @@ the flash, connect it again. A unit you named under **Which device is this?**
 before its flash stays that device after it, also when its new firmware reports
 a serial. If that device is registered under a typed serial, such as the label on
 its case, the step says that the unit could not be checked and is flashed as the
-device you chose. If a flash you started before still runs on the port you pick,
-the step says so and leaves the unit alone.
+device you chose. The flash still stops before it writes if the chip's MAC is
+registered as another device you can see, and the unit's row names that device. If
+a flash you started before still runs on the port you pick, the step says so and
+leaves the unit alone.
 
 **Flash** and **Continue** wait while the releases load. If they cannot be read,
 the unit is measured without a flash, and its row says why. If the unit's device
