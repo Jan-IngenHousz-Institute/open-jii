@@ -1,6 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
 
-import { zAssistantAnswer } from "@repo/api/domains/assistant/assistant.schema";
 import type {
   AssistantFeedback,
   AssistantThread,
@@ -12,24 +11,26 @@ import type { PaginatedList, PaginationQuery } from "@repo/api/shared/listing";
 import {
   and,
   asc,
+  assistantDeletedThreads,
   assistantThreads,
   assistantTurns,
   count,
   desc,
   eq,
   exists,
-  isLivingUser,
   isNotNull,
   isNull,
-  lockUserAccount,
+  lt,
   sql,
 } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
 
 import { formatDates, formatDatesList } from "../../../common/utils/date-formatter";
-import { AppError, tryCatch } from "../../../common/utils/fp-utils";
+import { tryCatch } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import { toPage } from "../../../common/utils/pagination";
+import { toAssistantTurn } from "../assistant-turn";
+import { AssistantTurnRepository } from "./assistant-turn.repository";
 
 const summaryColumns = {
   id: assistantThreads.id,
@@ -51,36 +52,10 @@ function toFeedback(thread: typeof assistantThreads.$inferSelect): AssistantFeed
 
 @Injectable()
 export class AssistantThreadRepository {
-  constructor(@Inject("DATABASE") private readonly database: DatabaseInstance) {}
-
-  /** A thread and its first question appear together or not at all. */
-  createWithFirstTurn(
-    userId: string,
-    first: { title: string; question: string; model: string },
-  ): Promise<Result<{ threadId: string; turnId: string }>> {
-    return tryCatch(() =>
-      this.database.transaction(async (tx) => {
-        // Account closure takes the same lock, so it either sweeps this thread or refuses it.
-        if (!(await lockUserAccount(tx, userId)) || !(await isLivingUser(tx, userId))) {
-          throw AppError.forbidden("This account is closed");
-        }
-        const [thread] = await tx
-          .insert(assistantThreads)
-          .values({ userId, title: first.title })
-          .returning({ id: assistantThreads.id });
-        const [turn] = await tx
-          .insert(assistantTurns)
-          .values({
-            threadId: thread.id,
-            position: 1,
-            question: first.question,
-            model: first.model,
-          })
-          .returning({ id: assistantTurns.id });
-        return { threadId: thread.id, turnId: turn.id };
-      }),
-    );
-  }
+  constructor(
+    @Inject("DATABASE") private readonly database: DatabaseInstance,
+    private readonly turns: AssistantTurnRepository,
+  ) {}
 
   list(
     userId: string,
@@ -107,18 +82,7 @@ export class AssistantThreadRepository {
     return tryCatch(async () => {
       // One statement, so a delete in between cannot leave a thread without its turns.
       const rows = await this.database
-        .select({
-          thread: assistantThreads,
-          turn: {
-            id: assistantTurns.id,
-            question: assistantTurns.question,
-            state: assistantTurns.state,
-            failureReason: assistantTurns.failureReason,
-            answer: assistantTurns.answer,
-            createdAt: assistantTurns.createdAt,
-            finishedAt: assistantTurns.finishedAt,
-          },
-        })
+        .select({ thread: assistantThreads, turn: assistantTurns })
         .from(assistantThreads)
         .innerJoin(assistantTurns, eq(assistantTurns.threadId, assistantThreads.id))
         .where(ownThread(id, userId))
@@ -131,12 +95,7 @@ export class AssistantThreadRepository {
         title: thread.title,
         lastUsedAt: thread.lastUsedAt.toISOString(),
         feedback: toFeedback(thread),
-        turns: rows.map(({ turn }) => ({
-          ...turn,
-          answer: zAssistantAnswer.parse(turn.answer),
-          createdAt: turn.createdAt.toISOString(),
-          finishedAt: turn.finishedAt?.toISOString() ?? null,
-        })),
+        turns: rows.map(({ turn }) => toAssistantTurn(turn)),
       };
     });
   }
@@ -158,12 +117,29 @@ export class AssistantThreadRepository {
   }
 
   delete(id: string, userId: string): Promise<Result<boolean>> {
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
+        const threads = await tx
+          .select({ id: assistantThreads.id })
+          .from(assistantThreads)
+          .where(ownThread(id, userId))
+          .for("update");
+        if (threads.length === 0) return false;
+        // Stopped first, so what it used is still charged to the day.
+        await this.turns.closeRunningIn(tx, id);
+        await tx.delete(assistantThreads).where(eq(assistantThreads.id, id));
+        await tx.insert(assistantDeletedThreads).values({ threadId: id });
+        return true;
+      }),
+    );
+  }
+
+  /** Forgets the deleted threads that no late send can still bring back. */
+  purgeDeleted(): Promise<Result<void>> {
     return tryCatch(async () => {
-      const deleted = await this.database
-        .delete(assistantThreads)
-        .where(ownThread(id, userId))
-        .returning({ id: assistantThreads.id });
-      return deleted.length > 0;
+      await this.database
+        .delete(assistantDeletedThreads)
+        .where(lt(assistantDeletedThreads.deletedAt, sql`now() - interval '1 day'`));
     });
   }
 

@@ -29,6 +29,7 @@ import {
   iotDevices,
   users,
   sessions,
+  assistantDeletedThreads,
   auditLogs,
   profiles,
   protocols,
@@ -140,6 +141,11 @@ export class TestHarness {
 
   public static get App() {
     return this._appInstance ?? (this._appInstance = new this([AppModule]));
+  }
+
+  /** Another instance of the app on the same database, as a second task of the service is. */
+  public static peer() {
+    return new this([AppModule]);
   }
 
   /**
@@ -316,6 +322,7 @@ export class TestHarness {
     await this.database.delete(resourceGrants).execute();
     await this.database.delete(resourceVisits).execute();
     await this.database.delete(auditLogs).execute();
+    await this.database.delete(assistantDeletedThreads).execute();
     await this.database.delete(invitations).execute();
     await this.database.delete(experimentJoinRequests).execute();
     // Cascades with experiments, but the `code` unique index spans every row, so a
@@ -422,6 +429,11 @@ export class TestHarness {
 
     return extendedReq;
   };
+
+  /** Signs a user in for a request that does not go through this harness, such as a stream. */
+  public signIn(userId: string) {
+    this.mockUserSession(userId);
+  }
 
   // Mock the Better Auth session for testing
   private mockUserSession(

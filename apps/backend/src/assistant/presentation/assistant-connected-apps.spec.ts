@@ -61,7 +61,7 @@ it.each(routes)("%s refuses an operation run for a connected app", async (_, pro
     app.module.get(InternalOperationDispatch).execute(
       {
         method,
-        path: path.replace("{id}", randomUUID()),
+        path: path.replace("{id}", randomUUID()).replace("{turnId}", randomUUID()),
         ...(method === "GET" ? {} : { body: JSON.stringify({ allowChanges: true }) }),
       },
       { id, email, name: "Test User" },

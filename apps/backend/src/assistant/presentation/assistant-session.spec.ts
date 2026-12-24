@@ -9,6 +9,7 @@ import { assistantPreferences, db } from "@repo/database";
 
 import { InteractiveSessionGuard } from "../../common/guards/interactive-session.guard";
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
+import { WEB_ORIGIN } from "../../test/assistant/answer-client";
 import { TestHarness } from "../../test/test-harness";
 
 const OLD_EMAIL = "in-cohort@example.com";
@@ -71,14 +72,22 @@ describe("a researcher signed in to two browsers", () => {
   it("loses the assistant in both once an email change takes them out of the cohort", async () => {
     const browserA = await signIn();
     const browserB = await signIn();
-    await app.patch(path).set("Cookie", browserA).send({ allowChanges: false }).expect(200);
+    await app
+      .patch(path)
+      .set({ Cookie: browserA, Origin: WEB_ORIGIN })
+      .send({ allowChanges: false })
+      .expect(200);
     await app.database.delete(assistantPreferences);
 
     await changeEmail(browserB);
 
     const cached = await auth.api.getSession({ headers: new Headers({ cookie: browserA }) });
     expect(cached?.user.email).toBe(OLD_EMAIL);
-    await app.patch(path).set("Cookie", browserA).send({ allowChanges: true }).expect(403);
+    await app
+      .patch(path)
+      .set({ Cookie: browserA, Origin: WEB_ORIGIN })
+      .send({ allowChanges: true })
+      .expect(403);
     expect(await app.database.select().from(assistantPreferences)).toEqual([]);
 
     const request = { method: "GET", headers: { cookie: browserA }, session: cached, user: null };

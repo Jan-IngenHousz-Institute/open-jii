@@ -550,6 +550,34 @@ describe("FlagsService", () => {
         expect(paths).toEqual(["/flags/"]);
       });
 
+      it("reads a flag with its payload, and takes a change once a minute has passed", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        const key = FEATURE_FLAGS.ASSISTANT_ANSWERS;
+        let flag = { enabled: true, payload: '{"dailyQuestions":40}' };
+        const requests: { path: string; body: unknown }[] = [];
+        postHog((path, body) => {
+          requests.push({ path, body });
+          const metadata = { id: 1, version: 1, payload: flag.payload };
+          const answer = { key, enabled: flag.enabled, variant: null, metadata };
+          return Promise.resolve(Response.json({ flags: { [key]: answer } }));
+        });
+        const read = () => service.readFeatureFlag(key, "backend", { environment: "dev" });
+
+        try {
+          expect(await read()).toEqual({ isEnabled: true, payload: { dailyQuestions: 40 } });
+          // The plain read of the same flag holds no payload, so the two never share an answer.
+          await service.isFeatureFlagEnabled(key, "backend", { environment: "dev" });
+          flag = { enabled: false, payload: "" };
+          expect(await read()).toEqual({ isEnabled: true, payload: { dailyQuestions: 40 } });
+
+          vi.setSystemTime(Date.now() + 60_001);
+          expect(await read()).toMatchObject({ isEnabled: false });
+          expect(requests.map(({ path }) => path)).toEqual(["/flags/", "/flags/", "/flags/"]);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
       it("keeps asking after an exception upload fails mid-request, and after a missing flag", async () => {
         const paths: string[] = [];
         let uploadsMidRequest = true;

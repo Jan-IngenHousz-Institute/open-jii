@@ -2,29 +2,51 @@ import { Module } from "@nestjs/common";
 
 import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter";
 import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
+import { DatabricksModule } from "../common/modules/databricks/databricks.module";
+import { DatabricksResponsesService } from "../common/modules/databricks/services/gateway/responses.service";
+import { AnswerLogRetentionService } from "./application/services/answer-log-retention.service";
+import { AnswerRunnerService } from "./application/services/answer-runner.service";
+import { AnswerSettingsService } from "./application/services/answer-settings.service";
+import { TurnWatchService } from "./application/services/turn-watch.service";
 import { DeleteThreadUseCase } from "./application/use-cases/delete-thread/delete-thread";
 import { GetPreferencesUseCase } from "./application/use-cases/get-preferences/get-preferences";
+import { GetStatusUseCase } from "./application/use-cases/get-status/get-status";
 import { GetThreadUseCase } from "./application/use-cases/get-thread/get-thread";
 import { ListThreadsUseCase } from "./application/use-cases/list-threads/list-threads";
 import { RecordFeedbackUseCase } from "./application/use-cases/record-feedback/record-feedback";
 import { RenameThreadUseCase } from "./application/use-cases/rename-thread/rename-thread";
+import { SendQuestionUseCase } from "./application/use-cases/send-question/send-question";
+import { StopTurnUseCase } from "./application/use-cases/stop-turn/stop-turn";
 import { UpdatePreferencesUseCase } from "./application/use-cases/update-preferences/update-preferences";
+import { WatchTurnUseCase } from "./application/use-cases/watch-turn/watch-turn";
 import { ANALYTICS_PORT } from "./core/ports/analytics.port";
+import { ANSWER_MODEL } from "./core/ports/answer-model.port";
 import { AssistantPreferencesRepository } from "./core/repositories/assistant-preferences.repository";
 import { AssistantThreadRepository } from "./core/repositories/assistant-thread.repository";
+import { AssistantTurnRepository } from "./core/repositories/assistant-turn.repository";
 import { AssistantController } from "./presentation/assistant.controller";
 
 @Module({
-  imports: [AnalyticsModule],
+  imports: [AnalyticsModule, DatabricksModule],
   controllers: [AssistantController],
   providers: [
     { provide: ANALYTICS_PORT, useExisting: AnalyticsAdapter },
+    { provide: ANSWER_MODEL, useExisting: DatabricksResponsesService },
+    AnswerSettingsService,
+    AnswerRunnerService,
+    AnswerLogRetentionService,
+    TurnWatchService,
     AssistantThreadRepository,
+    AssistantTurnRepository,
     AssistantPreferencesRepository,
     ListThreadsUseCase,
     GetThreadUseCase,
     RenameThreadUseCase,
     DeleteThreadUseCase,
+    SendQuestionUseCase,
+    WatchTurnUseCase,
+    StopTurnUseCase,
+    GetStatusUseCase,
     RecordFeedbackUseCase,
     GetPreferencesUseCase,
     UpdatePreferencesUseCase,
