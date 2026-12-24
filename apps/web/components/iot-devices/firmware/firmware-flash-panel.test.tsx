@@ -5,13 +5,10 @@ import type {
   BenchFlashResult,
   KeptRelease,
 } from "@/hooks/iot/useBenchFlash/bench-flash";
+import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { CheckedRelease } from "@/hooks/iot/useBenchFlash/checked-release";
 import { useBenchFlash } from "@/hooks/iot/useBenchFlash/useBenchFlash";
-import type {
-  BenchFlashState,
-  ReadyUnit,
-  SettingsWrite,
-} from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import type { BenchFlashState, ReadyUnit } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { UnitStorage } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
 import { checkedRelease, manifestImages } from "@/test/bench-release";

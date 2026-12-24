@@ -1,25 +1,15 @@
-import { AmbyteUnitCheck } from "@/hooks/iot/useBenchFlash/ambyte-unit-check";
-import type { AmbyteClock } from "@/hooks/iot/useBenchFlash/ambyte-unit-check";
-import { AmbyteWifiCheck } from "@/hooks/iot/useBenchFlash/ambyte-wifi-check";
-import type { AmbyteWifi } from "@/hooks/iot/useBenchFlash/ambyte-wifi-check";
-import { BenchFlash } from "@/hooks/iot/useBenchFlash/bench-flash";
+import type { BenchFlashStage, KeptRelease } from "@/hooks/iot/useBenchFlash/bench-flash";
+import { BenchFlashSession } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type {
-  BenchFlashRecord,
-  BenchFlashResult,
-  BenchFlashStage,
-  KeptRelease,
-} from "@/hooks/iot/useBenchFlash/bench-flash";
+  BenchFlashSessionEnd,
+  BenchFlashSessionParts,
+} from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
-import { SerialAmbyteClock } from "@/hooks/iot/useBenchFlash/serial-ambyte-clock";
-import { SerialAmbyteWifi } from "@/hooks/iot/useBenchFlash/serial-ambyte-wifi";
-import { SerialUnitRestart } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
-import { SERIAL_ACCESS, checkRelease, flashRecord } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import { SERIAL_ACCESS, checkRelease } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { SerialAccess } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
-import { FLASH_FAMILY_SPECS } from "@repo/iot";
-import { EsptoolBootloader } from "@repo/iot/flash/web/esptool-bootloader";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import type {
@@ -44,8 +34,17 @@ const MOCK_STAGES: readonly BenchFlashStage[] = [
 
 const MOCK_STAGE_MS = 600;
 
-function endOf(result: BenchFlashResult, version: string): MemberFlashEnd {
+function endOf(
+  { hasStarted, result }: BenchFlashSessionEnd,
+  release: CheckedRelease | KeptRelease,
+): MemberFlashEnd {
+  if (result === undefined) {
+    const code = hasStarted ? "FLASH_RESULT_NOT_RECORDED" : "FLASH_NOT_RECORDED";
+    return { kind: "failed", reason: { code, values: {} } };
+  }
+
   if (result.outcome === "succeeded") {
+    const version = "keeps" in release ? release.keeps : release.version;
     return result.unit === undefined
       ? { kind: "succeeded", version }
       : { kind: "succeeded", version, unit: result.unit };
@@ -55,33 +54,23 @@ function endOf(result: BenchFlashResult, version: string): MemberFlashEnd {
   return { kind: "failed", reason: { code, values }, step, deviceMessage };
 }
 
-/** The clock an Ambyte's check sets, on whichever port the restarted unit answered on. */
-type ClockOn = (portOf: () => SerialPort | undefined) => AmbyteClock;
-
-const serialClock: ClockOn = (portOf) => new SerialAmbyteClock(portOf);
-
-/** The Wi-Fi an Ambyte is asked about, on the same port. */
-type WifiOn = (portOf: () => SerialPort | undefined) => AmbyteWifi;
-
-const serialWifi: WifiOn = (portOf) => new SerialAmbyteWifi(portOf);
-
 /**
  * The Firmware tab's bench flash for one member of a group, on the port the group's connection
  * held, with a settings image when one was issued for it. A mock unit walks the same stages and
  * records nothing, so the tab can be tried without a board.
  */
 export class BenchMemberFlasher implements MemberFlasher {
-  private restart: SerialUnitRestart | null = null;
+  private session: BenchFlashSession | null = null;
 
   /** `access` stands in for every family's serial access, for a bench without real ports. */
   constructor(
     private readonly access?: SerialAccess,
-    private readonly clockOn: ClockOn = serialClock,
-    private readonly wifiOn: WifiOn = serialWifi,
+    private readonly clockOn?: BenchFlashSessionParts["clockOn"],
+    private readonly wifiOn?: BenchFlashSessionParts["wifiOn"],
   ) {}
 
   offer(port: SerialPort): void {
-    this.restart?.offer(port);
+    this.session?.offer(port);
   }
 
   /** A mock unit's release is checked like any other, and its refusal is not recorded. */
@@ -116,91 +105,36 @@ export class BenchMemberFlasher implements MemberFlasher {
     report: MemberFlashReport,
   ): Promise<MemberFlashed> {
     const access = this.accessFor(member.family);
-    const settings = "settings" in write ? write.settings : undefined;
+    const { release } = write;
 
-    // Read in callbacks, so held in an object the type checker does not narrow.
-    const flow = { isRestarting: false, isStarted: false };
-    const onStage = (stage: BenchFlashStage) => {
-      flow.isRestarting = stage === "restarting";
-      report.onStage(stage);
-    };
-    const restart = await SerialUnitRestart.watch(
+    // Read in a callback, so held in an object the type checker does not narrow.
+    const flow = { isRestarting: false };
+    const session = await BenchFlashSession.open({
+      target: member,
       port,
-      (route) => {
+      release,
+      settings: "settings" in write ? write.settings : undefined,
+      access,
+      onStage: (stage) => {
+        flow.isRestarting = stage === "restarting";
+        report.onStage(stage);
+      },
+      onProgress: () => undefined,
+      onRoute: (route) => {
         report.onNeedsPerson(flow.isRestarting && route === "choose-again");
       },
-      access,
-    );
-    this.restart = restart;
-
-    // The credentials row comes first, as on the Firmware tab; a release adds its flash row.
-    const { release } = write;
-    const flashRows = "keeps" in release ? [] : [flashRecord(member, release)];
-    const records = [...(settings === undefined ? [] : [settings.record]), ...flashRows];
-    // Started once every row is, as a refused start fails the rows before it.
-    const tracked = records.map((record, index): BenchFlashRecord => {
-      const isLast = index === records.length - 1;
-      return {
-        start: async () => {
-          await record.start();
-          if (isLast) {
-            flow.isStarted = true;
-          }
-        },
-        finish: (result) => record.finish(result),
-      };
+      clockOn: this.clockOn,
+      wifiOn: this.wifiOn,
     });
+    this.session = session;
 
-    const spec = FLASH_FAMILY_SPECS[member.family];
-    const check =
-      settings === undefined
-        ? undefined
-        : new AmbyteUnitCheck(
-            settings.held.thingName,
-            this.clockOn(() => restart.answeredOn),
-          );
-    const network =
-      settings === undefined
-        ? undefined
-        : new AmbyteWifiCheck(
-            settings.held.networkNames,
-            this.wifiOn(() => restart.answeredOn),
-            access,
-          );
-    const benchFlash = new BenchFlash({
-      spec,
-      deviceSerial: member.serialNumber,
-      release,
-      settings: settings?.held.image,
-      bootloader: new EsptoolBootloader(port, spec),
-      records: tracked,
-      restart,
-      check,
-      network,
-      onStage,
-      onProgress: () => undefined,
-    });
+    const { hasStarted, result } = await session.run();
+    flow.isRestarting = false;
+    this.session = null;
 
-    const version = "keeps" in release ? release.keeps : release.version;
-    let end: MemberFlashEnd;
-    try {
-      end = endOf(await benchFlash.run(), version);
-    } catch {
-      // The record refused the start, or could not take the result.
-      end = {
-        kind: "failed",
-        reason: {
-          code: flow.isStarted ? "FLASH_RESULT_NOT_RECORDED" : "FLASH_NOT_RECORDED",
-          values: {},
-        },
-      };
-    } finally {
-      flow.isRestarting = false;
-      this.restart = null;
-    }
-
-    const isUntouched = !flow.isStarted || (end.kind === "failed" && end.step === "download");
-    return { end, unitReturn: this.unitReturn(access, port, restart, end, isUntouched) };
+    const end = endOf({ hasStarted, result }, release);
+    const isUntouched = !hasStarted || (end.kind === "failed" && end.step === "download");
+    return { end, unitReturn: this.unitReturn(access, port, session, end, isUntouched) };
   }
 
   private accessFor(family: BenchFlashFamily): SerialAccess {
@@ -211,11 +145,11 @@ export class BenchMemberFlasher implements MemberFlasher {
   private async unitReturn(
     access: SerialAccess,
     port: SerialPort,
-    restart: SerialUnitRestart,
+    session: BenchFlashSession,
     end: MemberFlashEnd,
     isUntouched: boolean,
   ): Promise<UnitReturn> {
-    const answered = restart.answeredOn;
+    const answered = session.answeredOn;
     if (answered !== undefined) {
       return { kind: "port", port: answered };
     }
@@ -228,7 +162,7 @@ export class BenchMemberFlasher implements MemberFlasher {
       return { kind: "lost" };
     }
 
-    const answer = await restart.awaitUnit(access.now() + RETURN_SECONDS * 1000);
+    const answer = await session.awaitUnit(access.now() + RETURN_SECONDS * 1000);
     return answer === undefined ? { kind: "lost" } : { kind: "port", port: answer.port };
   }
 

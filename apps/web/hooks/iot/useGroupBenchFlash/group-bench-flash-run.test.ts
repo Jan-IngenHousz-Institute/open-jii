@@ -1,5 +1,5 @@
+import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
-import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { checkedRelease, manifestImages } from "@/test/bench-release";
 import { createFirmwareRelease } from "@/test/factories";
 import type { BenchFlashFamily } from "@/util/firmware-family";

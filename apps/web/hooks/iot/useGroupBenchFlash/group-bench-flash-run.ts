@@ -4,8 +4,8 @@ import type {
   BenchFlashStep,
   KeptRelease,
 } from "@/hooks/iot/useBenchFlash/bench-flash";
+import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
-import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { UnitStorage } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { BenchSource } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import { flashChoice, isSameFirmwareVersion } from "@/util/firmware-family";

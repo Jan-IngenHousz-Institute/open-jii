@@ -22,8 +22,9 @@ import { Md5 } from "@repo/iot";
 import { buildAppImage } from "@repo/iot/flash/testing/signed-app-image";
 import type { SerialPort } from "@repo/iot/transport/web";
 
+import type { FlashTarget, SettingsWrite } from "./bench-flash-session";
 import { useBenchFlash } from "./useBenchFlash";
-import type { FlashTarget, ReadyUnit, SettingsWrite } from "./useBenchFlash";
+import type { ReadyUnit } from "./useBenchFlash";
 import type { UnitStorage } from "./web-serial-access";
 
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";

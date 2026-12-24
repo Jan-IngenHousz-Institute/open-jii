@@ -1,6 +1,5 @@
 "use client";
 
-import type { HeldSettingsImage } from "@/hooks/iot/useAmbyteSettingsImage/useAmbyteSettingsImage";
 import { orpc, orpcClient } from "@/lib/orpc";
 import { bareFirmwareVersion } from "@/util/firmware-family";
 import type { BenchFlashFamily } from "@/util/firmware-family";
@@ -14,29 +13,22 @@ import type { FlashProgress } from "@repo/iot";
 import {
   AMBYTE_FLASHER_ARGS,
   AmbyteFlashBundle,
-  FLASH_FAMILY_SPECS,
   FLASH_MANIFEST_ASSET,
   FlashManifest,
 } from "@repo/iot";
-import { EsptoolBootloader } from "@repo/iot/flash/web/esptool-bootloader";
 import type { SerialPort } from "@repo/iot/transport/web";
 
-import { AmbyteUnitCheck } from "./ambyte-unit-check";
 import type { AmbyteUnitReport } from "./ambyte-unit-check";
-import { AmbyteWifiCheck } from "./ambyte-wifi-check";
-import { BenchFlash } from "./bench-flash";
 import type {
   BenchFlashFailure,
-  BenchFlashParts,
-  BenchFlashRecord,
   BenchFlashResult,
   BenchFlashStage,
   KeptRelease,
 } from "./bench-flash";
+import { BenchFlashSession, flashRecord } from "./bench-flash-session";
+import type { BenchFlashSessionEnd, FlashTarget, SettingsWrite } from "./bench-flash-session";
 import { CheckedRelease } from "./checked-release";
 import type { BenchFlashRelease, ReleaseCheck } from "./checked-release";
-import { SerialAmbyteClock } from "./serial-ambyte-clock";
-import { SerialAmbyteWifi } from "./serial-ambyte-wifi";
 import { SerialUnitRestart } from "./serial-unit-restart";
 import type { PortReturnRoute, ResetPort } from "./serial-unit-restart";
 import { WebSerialAccess } from "./web-serial-access";
@@ -79,12 +71,6 @@ export type BenchFlashState =
   | { kind: "failed"; failure: BenchFlashFailure }
   /** The flash ran, but its result could not be recorded. */
   | { kind: "unrecorded" };
-
-export interface FlashTarget {
-  deviceId: string;
-  serialNumber: string;
-  family: BenchFlashFamily;
-}
 
 const readyUnit = (port: SerialPort, reply: UnitReply | undefined): ReadyUnit => ({
   kind: "ready",
@@ -163,37 +149,6 @@ function readRelease(family: BenchFlashFamily, release: FirmwareRelease) {
     : readManifestRelease(family, release.version);
 }
 
-/** The device's flash row in the device action record, started and finished once. */
-export function flashRecord(
-  target: FlashTarget,
-  { tag, version }: { tag: string; version: string },
-): BenchFlashRecord {
-  let flashId: string | undefined;
-
-  return {
-    start: async () => {
-      const row = await orpcClient.iot.startDeviceFlash({
-        deviceId: target.deviceId,
-        tag,
-        version,
-      });
-      flashId = row.id;
-    },
-    finish: async (result: BenchFlashResult) => {
-      if (flashId === undefined) {
-        throw new Error("The flash was finished before it was started");
-      }
-      await orpcClient.iot.finishDeviceFlash({
-        deviceId: target.deviceId,
-        flashId,
-        ...(result.outcome === "failed"
-          ? { outcome: "failed", failure: result.failure }
-          : { outcome: "succeeded" }),
-      });
-    },
-  };
-}
-
 /**
  * Reads a release and checks it for one unit, before anything is issued or written for it. A
  * refused release is recorded as the device's failed flash, unless its manifest named no version
@@ -228,10 +183,24 @@ export async function checkRelease(
   return checked;
 }
 
-/** What a session writes besides the release, and the rows and check that come with it. */
-export interface SettingsWrite {
-  held: HeldSettingsImage;
-  record: BenchFlashRecord;
+function endState(
+  { hasStarted, result }: BenchFlashSessionEnd,
+  release: CheckedRelease | KeptRelease,
+  settings: SettingsWrite | undefined,
+): BenchFlashState {
+  if (result === undefined) {
+    return hasStarted
+      ? { kind: "unrecorded" }
+      : { kind: "notStarted", withSettings: settings !== undefined };
+  }
+  if (result.outcome === "failed") {
+    return { kind: "failed", failure: result.failure };
+  }
+
+  const { unit } = result;
+  return "keeps" in release
+    ? { kind: "done", version: release.keeps, written: "settings", unit }
+    : { kind: "done", version: release.version, written: "release", unit };
 }
 
 /**
@@ -246,7 +215,7 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
   const [state, setState] = useState<BenchFlashState>(
     handed === undefined ? { kind: "idle" } : { kind: "readingUnit" },
   );
-  const restartRef = useRef<SerialUnitRestart | null>(null);
+  const waitingRef = useRef<Pick<SerialUnitRestart, "offer"> | null>(null);
   const readHandedRef = useRef<ResetPort | null>(null);
 
   const setStage = useCallback((stage: BenchFlashStage) => {
@@ -294,20 +263,6 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     [serialAccess],
   );
 
-  // Without a port answering by the deadline, the panel offers its own chooser.
-  const readHandedUnit = useCallback(
-    async ({ port, grantedBefore }: ResetPort) => {
-      const restart = new SerialUnitRestart(port, grantedBefore, setReadingRoute, serialAccess);
-      restartRef.current = restart;
-
-      const answer = await restart.awaitUnit(serialAccess.now() + HANDED_READ_SECONDS * 1000);
-      restartRef.current = null;
-
-      setState(answer === undefined ? { kind: "idle" } : readyUnit(answer.port, answer.reply));
-    },
-    [serialAccess, setReadingRoute],
-  );
-
   const connect = useCallback(async () => {
     setState({ kind: "choosingPort" });
 
@@ -327,102 +282,46 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     }
 
     readHandedRef.current = handed;
-    void readHandedUnit(handed);
-  }, [handed, readHandedUnit]);
+    const { port, grantedBefore } = handed;
+    const restart = new SerialUnitRestart(port, grantedBefore, setReadingRoute, serialAccess);
+    waitingRef.current = restart;
+
+    // Without a port answering by the deadline, the panel offers its own chooser.
+    const deadline = serialAccess.now() + HANDED_READ_SECONDS * 1000;
+    void restart.awaitUnit(deadline).then((answer) => {
+      waitingRef.current = null;
+      setState(answer === undefined ? { kind: "idle" } : readyUnit(answer.port, answer.reply));
+    });
+  }, [handed, serialAccess, setReadingRoute]);
 
   const runSession = useCallback(
     async (
       port: SerialPort,
-      session: Pick<BenchFlashParts, "release" | "records"> & {
-        version: string;
-        settings?: SettingsWrite;
-      },
+      release: CheckedRelease | KeptRelease,
+      settings?: SettingsWrite,
     ): Promise<BenchFlashResult | undefined> => {
       setStage("connecting");
 
-      const spec = FLASH_FAMILY_SPECS[family];
-      const restart = await SerialUnitRestart.watch(port, setRoute, serialAccess);
-      restartRef.current = restart;
-
-      const { settings } = session;
-      const written = "keeps" in session.release ? "settings" : "release";
-      const check =
-        settings === undefined
-          ? undefined
-          : new AmbyteUnitCheck(
-              settings.held.thingName,
-              new SerialAmbyteClock(() => restart.answeredOn),
-            );
-      const network =
-        settings === undefined
-          ? undefined
-          : new AmbyteWifiCheck(
-              settings.held.networkNames,
-              new SerialAmbyteWifi(() => restart.answeredOn),
-              serialAccess,
-            );
-
-      // Set in a callback, so held in an object the type checker does not narrow. Started once
-      // every row is, as a refused start fails the rows before it.
-      const flow = { hasStarted: false };
-      const { records } = session;
-      const tracked = records.map((record, index): BenchFlashRecord => {
-        const isLast = index === records.length - 1;
-        return {
-          start: async () => {
-            await record.start();
-            if (isLast) {
-              flow.hasStarted = true;
-            }
-          },
-          finish: (result) => record.finish(result),
-        };
-      });
-      const benchFlash = new BenchFlash({
-        spec,
-        deviceSerial: target.serialNumber,
-        release: session.release,
-        settings: settings?.held.image,
-        bootloader: new EsptoolBootloader(port, spec),
-        records: tracked,
-        restart,
-        check,
-        network,
+      const session = await BenchFlashSession.open({
+        target,
+        port,
+        release,
+        settings,
+        access: serialAccess,
         onStage: handleStage,
         onProgress: setProgress,
+        onRoute: setRoute,
       });
+      waitingRef.current = session;
 
-      try {
-        const result = await benchFlash.run();
-        setState(
-          result.outcome === "succeeded"
-            ? { kind: "done", version: session.version, written, unit: result.unit }
-            : { kind: "failed", failure: result.failure },
-        );
-        return result;
-      } catch {
-        // A record refused the start, or could not take the result.
-        setState(
-          flow.hasStarted
-            ? { kind: "unrecorded" }
-            : { kind: "notStarted", withSettings: settings !== undefined },
-        );
-        return undefined;
-      } finally {
-        restartRef.current = null;
-        await refreshRecord();
-      }
+      const { hasStarted, result } = await session.run();
+      waitingRef.current = null;
+
+      setState(endState({ hasStarted, result }, release, settings));
+      await refreshRecord();
+      return result;
     },
-    [
-      family,
-      handleStage,
-      refreshRecord,
-      serialAccess,
-      setProgress,
-      setRoute,
-      setStage,
-      target.serialNumber,
-    ],
+    [handleStage, refreshRecord, serialAccess, setProgress, setRoute, setStage, target],
   );
 
   /** Checks a release for the ready unit. A refused one leaves the unit ready, with the reason. */
@@ -450,27 +349,15 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
 
   /** Writes a checked release, with the settings image in the same session when one is held. */
   const flash = useCallback(
-    (port: SerialPort, release: CheckedRelease, settings?: SettingsWrite) => {
-      // The credentials row first: a retry's start can be refused, and must leave no flash row.
-      const records = [
-        ...(settings === undefined ? [] : [settings.record]),
-        flashRecord(target, release),
-      ];
-
-      return runSession(port, { release, version: release.version, records, settings });
-    },
-    [runSession, target],
+    (port: SerialPort, release: CheckedRelease, settings?: SettingsWrite) =>
+      runSession(port, release, settings),
+    [runSession],
   );
 
   /** Writes the settings image alone; the unit must come back on the release it runs. */
   const writeSettings = useCallback(
     (port: SerialPort, kept: KeptRelease, settings: SettingsWrite) =>
-      runSession(port, {
-        release: kept,
-        version: kept.keeps,
-        records: [settings.record],
-        settings,
-      }),
+      runSession(port, kept, settings),
     [runSession],
   );
 
@@ -478,7 +365,7 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
   const chooseAgain = useCallback(async () => {
     const port = await navigator.serial?.requestPort().catch(() => undefined);
     if (port !== undefined) {
-      restartRef.current?.offer(port);
+      waitingRef.current?.offer(port);
     }
   }, []);
 

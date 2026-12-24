@@ -1,6 +1,6 @@
 import type { AmbyteWifi } from "@/hooks/iot/useBenchFlash/ambyte-wifi-check";
+import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { CheckedRelease } from "@/hooks/iot/useBenchFlash/checked-release";
-import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { SERIAL_ACCESS } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { SerialAccess, UnitReply } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import {

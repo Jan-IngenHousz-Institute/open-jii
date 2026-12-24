@@ -1,5 +1,5 @@
 import type { BenchFlashRecord, BenchFlashResult } from "@/hooks/iot/useBenchFlash/bench-flash";
-import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import { orpcClient } from "@/lib/orpc";
 import { parseApiError } from "@/util/apiError";
 import { bareFirmwareVersion } from "@/util/firmware-family";
