@@ -720,6 +720,7 @@ export function CalibrationWizard({
     if (isTurnTaken) {
       setTurn(unitTurn);
       prepare.resetField("name");
+      sittingFlash.forget();
     }
 
     if (isPrepared) {

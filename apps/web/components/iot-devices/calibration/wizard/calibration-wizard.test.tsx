@@ -8026,6 +8026,115 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           });
         });
 
+        describe("beside a unit nobody registered", () => {
+          function mountOnTheSpot() {
+            let registered: typeof NEW_DEVICE | null = null;
+            server.mount(contract.iot.lookupIotDevice, {
+              body: (call: SpyCall) => ({
+                device:
+                  [REGISTERED, registered]
+                    .filter((device) => device !== null)
+                    .find(({ serialNumber }) =>
+                      serialsMatch(call.query.serialNumber, serialNumber, "minipar"),
+                    ) ?? null,
+              }),
+            });
+            return server.mount(contract.iot.registerIotDevice, {
+              status: 201,
+              body: () => {
+                registered = NEW_DEVICE;
+                return NEW_DEVICE;
+              },
+            });
+          }
+
+          function renderSwappable() {
+            const onClose = vi.fn();
+            const { rerender } = render(
+              <CalibrationWizard family="minipar" organizationId={LAB.id} onClose={onClose} />,
+            );
+            return () =>
+              rerender(
+                <CalibrationWizard family="minipar" organizationId={LAB.id} onClose={onClose} />,
+              );
+          }
+
+          async function pressFlash() {
+            const flash = await screen.findByRole("button", {
+              name: "iot.calibration.sitting.flash.start:v1.4.0",
+            });
+            await waitFor(() => {
+              expect(flash).toBeEnabled();
+            });
+            await userEvent.click(flash);
+          }
+
+          it("shows the new unit nothing of the failed flash before it", async () => {
+            const register = mountOnTheSpot();
+            plugMiniPar("a4cf12aa93b0", "1.3.0");
+            flashes.script = () =>
+              Promise.resolve({
+                end: {
+                  kind: "failed",
+                  reason: { code: "FLASH_WRITE_FAILED", values: {} },
+                  step: "write",
+                },
+                unitReturn: Promise.resolve<UnitReturn>({ kind: "lost" }),
+              });
+            const update = renderSwappable();
+            await openConnect();
+            await pressFlash();
+            await screen.findByText("iot.calibration.sitting.step.flashed.failed");
+            expect(
+              screen.getByRole("list", { name: "iot.calibration.sitting.flash.title" }),
+            ).toBeInTheDocument();
+
+            plugMiniPar("ffeeddccbbaa", "1.3.0", "conn-2");
+            update();
+
+            await waitFor(() => {
+              expect(register.body).toMatchObject({ name: "MiniPAR 02" });
+            });
+            await waitFor(() => {
+              expect(
+                screen.queryByRole("list", { name: "iot.calibration.sitting.flash.title" }),
+              ).toBeNull();
+            });
+            expect(
+              screen.getByText("iot.calibration.sitting.step.flashed.failed"),
+            ).toBeInTheDocument();
+          });
+
+          it("keeps the flash of a unit it registered in view once that unit is back on another port", async () => {
+            const register = mountOnTheSpot();
+            const connections = plugMiniPar("ffeeddccbbaa", "1.3.0");
+            releasesTo(connections, () => {
+              plugMiniPar("ffeeddccbbaa", "1.4.0", "conn-2");
+            });
+            flashes.script = () =>
+              Promise.resolve({
+                end: { kind: "succeeded", version: "1.4.0" },
+                unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: fakePort() }),
+              });
+            renderSwappable();
+            await openConnect();
+            await pressFlash();
+
+            await waitFor(() => {
+              expect(
+                screen.getByRole("button", { name: "iot.calibration.cta.next" }),
+              ).toBeEnabled();
+            });
+            expect(connections.connect).toHaveBeenCalledTimes(1);
+            const flash = screen.getByRole("list", { name: "iot.calibration.sitting.flash.title" });
+            expect(within(flash).getByText("MiniPAR 01")).toBeInTheDocument();
+            expect(
+              screen.getAllByText("iot.calibration.sitting.step.registered.done"),
+            ).toHaveLength(1);
+            expect(register.callCount).toBe(1);
+          });
+        });
+
         it("opens nothing again when the wizard closes during a flash", async () => {
           const connections = plugMiniPar("a4cf12aa93b0", "1.3.0");
           const flashEnd = Promise.withResolvers<MemberFlashed>();
