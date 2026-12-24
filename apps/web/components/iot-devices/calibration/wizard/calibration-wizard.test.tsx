@@ -6762,6 +6762,25 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           expect(flashes.calls).toEqual([]);
         });
 
+        it("holds nothing and notes nothing for a family whose releases the server cannot serve", async () => {
+          server.mount(contract.iot.listIotFirmwareReleases, { status: 404, body: {} });
+          plugMiniPar("a4cf12aa93b0", "1.3.0");
+          renderSitting();
+
+          await openConnect();
+          expect(
+            await screen.findByText(/iot\.groups\.bench\.flash\.ineligible\.noFirmware/),
+          ).toBeInTheDocument();
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.cta.next" }),
+          );
+          await answerThreePoints();
+
+          expect(await screen.findByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
+          expect(screen.queryByText("iot.calibration.sitting.step.flashed.skipped")).toBeNull();
+          expect(flashes.calls).toEqual([]);
+        });
+
         // Releases that arrive after a start that failed can still be flashed.
         it("notes no skipped flash while the draft could not be checked, and nothing was started", async () => {
           mountProcedure(createCalibrationDefinitionDetail(DEFINITION));

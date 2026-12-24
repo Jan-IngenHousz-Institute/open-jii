@@ -7,7 +7,6 @@ import type {
 import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
 import { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
-import { otherSerialOf } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import type { UnitStorage } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { BenchSource } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import { flashChoice, isSameFirmwareVersion } from "@/util/firmware-family";
@@ -148,6 +147,8 @@ export interface GroupBenchFlashRunParts {
   members: GroupFlashMember[];
   flasher: MemberFlasher;
   bench: BenchHandOver;
+  /** The release files earlier runs already read; without them this run reads its own. */
+  files?: FirmwareFiles;
   onRow: (deviceId: string, row: GroupFlashRow) => void;
 }
 
@@ -182,11 +183,12 @@ export type CredentialsTurn =
 export class GroupBenchFlashRun {
   private isStopping = false;
   private held: SettingsWrite | null = null;
-  private readonly files = new FirmwareFiles();
+  private readonly files: FirmwareFiles;
   private readonly parts: GroupBenchFlashRunParts;
   private readonly ended = new Set<string>();
 
   constructor(parts: GroupBenchFlashRunParts) {
+    this.files = parts.files ?? new FirmwareFiles();
     this.parts = { ...parts, onRow: (deviceId, row) => this.writeRow(parts, deviceId, row) };
   }
 
