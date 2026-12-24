@@ -235,10 +235,7 @@ export class IotCalibrationController {
       async ({ input }) => {
         await this.requireCalibration(session, "getCalibrationVersionForFirmware");
 
-        const result = await this.getCalibrationVersionForFirmwareUseCase.execute(
-          input.definitionId,
-          input.firmware,
-        );
+        const result = await this.getCalibrationVersionForFirmwareUseCase.execute(input);
 
         if (result.isSuccess()) {
           return formatDates(result.value);

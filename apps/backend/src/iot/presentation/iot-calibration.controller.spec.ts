@@ -522,6 +522,7 @@ describe("IotCalibrationController", () => {
           createdBy: userId,
         });
         expect(await pick({ firmware: "1.06-rc1" })).toMatchObject({ version: 2 });
+        expect(await pick({ firmwareUnreported: "false" })).toMatchObject({ version: 2 });
       });
 
       describe("in production", () => {
@@ -547,6 +548,28 @@ describe("IotCalibrationController", () => {
               code: "FIRMWARE_OUT_OF_RANGE",
               details: {
                 firmwareVersion: "1.02",
+                ranges: [
+                  { version: 2, minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+                  { version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" },
+                ],
+              },
+            },
+          });
+        });
+
+        it("refuses a unit that reported no firmware with the code and every range (400)", async () => {
+          const definitionId = await createTwoVersions();
+
+          const response = await testApp
+            .get(fittingPath(definitionId))
+            .query({ firmwareUnreported: "true" })
+            .withAuth(userId)
+            .expect(StatusCodes.BAD_REQUEST);
+
+          expect(response.body).toMatchObject({
+            data: {
+              code: "FIRMWARE_NOT_REPORTED",
+              details: {
                 ranges: [
                   { version: 2, minFirmwareVersion: "1.06", maxFirmwareVersion: null },
                   { version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" },

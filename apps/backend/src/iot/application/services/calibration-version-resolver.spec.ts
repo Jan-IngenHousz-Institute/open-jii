@@ -86,10 +86,24 @@ describe("CalibrationVersionResolver", () => {
     });
 
     it("answers the latest released version before the unit reports its firmware", async () => {
-      const picked = await resolver.forFirmware(definition, undefined);
+      const picked = await resolver.latest(definition);
 
       assertSuccess(picked);
       expect(picked.value.version).toBe(2);
+    });
+
+    it("refuses a unit that reports no firmware when every released version has a range", async () => {
+      const picked = await resolver.forFirmware(definition, undefined);
+
+      assertFailure(picked);
+      expect(picked.error.code).toBe("FIRMWARE_NOT_REPORTED");
+      expect(picked.error.statusCode).toBe(400);
+      expect(picked.error.details).toEqual({
+        ranges: [
+          { version: 2, minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+          { version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" },
+        ],
+      });
     });
 
     it("picks the version whose range holds the firmware, at both edges", async () => {
@@ -136,7 +150,7 @@ describe("CalibrationVersionResolver", () => {
         await definitionRepository.update(definition.id, { minFirmwareVersion: "1.00" }),
       );
 
-      const latest = await resolver.forFirmware(definition, undefined);
+      const latest = await resolver.latest(definition);
       const older = await resolver.forFirmware(definition, "1.01");
 
       assertSuccess(latest);
@@ -170,31 +184,23 @@ describe("CalibrationVersionResolver", () => {
     expect(picked.error.details).toEqual({ definitionName: "MiniPAR PAR calibration" });
   });
 
-  describe("forRun", () => {
-    beforeEach(async () => {
-      await releaseVersions(
-        { minFirmwareVersion: "1.03", maxFirmwareVersion: null },
-        { minFirmwareVersion: "1.06", maxFirmwareVersion: null },
-      );
-    });
+  // What the route picks, the create route accepts: an open earlier version runs on a unit that
+  // reports no firmware, and the latest one with a range would refuse it.
+  it("gives a unit that reports no firmware the latest version open at both ends", async () => {
+    await releaseVersions(
+      { minFirmwareVersion: null, maxFirmwareVersion: null },
+      { minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+    );
 
-    it("answers the latest version whose range holds the firmware", async () => {
-      const release = await resolver.forRun(definition.id, "1.05");
+    const shownFirst = await resolver.latest(definition);
+    const picked = await resolver.forFirmware(definition, undefined);
 
-      assertSuccess(release);
-      expect(release.value.version).toBe(1);
-    });
-
-    // The run's own range check then refuses the unit, as it always has.
-    it("answers the latest version when none holds the firmware or none was reported", async () => {
-      const outside = await resolver.forRun(definition.id, "1.02");
-      const unreported = await resolver.forRun(definition.id, undefined);
-
-      assertSuccess(outside);
-      expect(outside.value.version).toBe(2);
-      assertSuccess(unreported);
-      expect(unreported.value.version).toBe(2);
-    });
+    assertSuccess(shownFirst);
+    expect(shownFirst.value.version).toBe(2);
+    assertSuccess(picked);
+    expect(picked.value.version).toBe(1);
+    assertSuccess(await resolver.byNumber(definition.id, picked.value.version, undefined));
+    assertFailure(await resolver.byNumber(definition.id, 2, undefined));
   });
 
   describe("byNumber", () => {
@@ -233,11 +239,11 @@ describe("CalibrationVersionResolver", () => {
       expect(release.error.details).toMatchObject({ firmwareVersion: "1.06" });
     });
 
-    it("refuses a unit that reported no firmware with the reason alone", async () => {
+    it("refuses a unit that reported no firmware with the route's code", async () => {
       const release = await resolver.byNumber(definition.id, 2, undefined);
 
       assertFailure(release);
-      expect(release.error.code).toBe("BAD_REQUEST");
+      expect(release.error.code).toBe("FIRMWARE_NOT_REPORTED");
       expect(release.error.message).toBe(
         "This calibration requires firmware 1.06; the device did not report a version",
       );

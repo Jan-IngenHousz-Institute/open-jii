@@ -61,7 +61,7 @@ describe("GetCalibrationVersionForFirmwareUseCase", () => {
   it("answers the released version that fits, with everything a run needs", async () => {
     assertSuccess(await definitionRepository.release(definitionId, userId));
 
-    const version = await useCase.execute(definitionId, "1.04");
+    const version = await useCase.execute({ definitionId, firmware: "1.04" });
 
     assertSuccess(version);
     expect(version.value).toMatchObject({
@@ -75,8 +75,20 @@ describe("GetCalibrationVersionForFirmwareUseCase", () => {
     });
   });
 
+  it("tells a unit that reported no firmware from one that has not answered yet", async () => {
+    assertSuccess(await definitionRepository.release(definitionId, userId));
+
+    const unanswered = await useCase.execute({ definitionId });
+    const unreported = await useCase.execute({ definitionId, firmwareUnreported: true });
+
+    assertSuccess(unanswered);
+    expect(unanswered.value.version).toBe(1);
+    assertFailure(unreported);
+    expect(unreported.error.code).toBe("FIRMWARE_NOT_REPORTED");
+  });
+
   it("refuses a calibration that is still a first draft, naming it", async () => {
-    const version = await useCase.execute(definitionId, undefined);
+    const version = await useCase.execute({ definitionId });
 
     assertFailure(version);
     expect(version.error.code).toBe("CALIBRATION_NOT_RELEASED");
@@ -84,7 +96,7 @@ describe("GetCalibrationVersionForFirmwareUseCase", () => {
   });
 
   it("reports a definition that is not there", async () => {
-    const version = await useCase.execute(crypto.randomUUID(), undefined);
+    const version = await useCase.execute({ definitionId: crypto.randomUUID() });
 
     assertFailure(version);
     expect(version.error.statusCode).toBe(404);
