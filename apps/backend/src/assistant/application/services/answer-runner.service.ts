@@ -27,6 +27,7 @@ import type {
 } from "../../core/ports/answer-model.port";
 import { AssistantTurnRepository } from "../../core/repositories/assistant-turn.repository";
 import type { OwnTurn, TurnLease } from "../../core/repositories/assistant-turn.repository";
+import { AnswerGuidesService } from "./answer-guides.service";
 import { AnswerMemoryService } from "./answer-memory.service";
 import { AnswerToolsService } from "./answer-tools.service";
 import type { ResearchTool } from "./answer-tools.service";
@@ -98,6 +99,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
     private readonly operations: AssistantOperations,
     private readonly tools: AnswerToolsService,
     private readonly memory: AnswerMemoryService,
+    private readonly guides: AnswerGuidesService,
     @Inject(ANSWER_MODEL) private readonly model: AnswerModel,
   ) {}
 
@@ -152,7 +154,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
       return failed("interrupted");
     }
     const messages: AnswerMessage[] = [
-      { role: "system", content: INSTRUCTIONS },
+      { role: "system", content: `${INSTRUCTIONS}\n\n${this.guides.instructions}` },
       { role: "system", content: `Today is ${new Date().toISOString().slice(0, 10)} in UTC.` },
       ...remembered.value,
       ...history.value,
@@ -163,6 +165,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
     const tools = [
       ...this.tools.forAnswer(run.caller, sources, signal, renew),
       this.memory.tool(run, sources, draft),
+      this.guides.tool(),
     ].map((tool) => this.withStep(tool, run, draft, interrupt));
 
     for (let attempt = 1; ; attempt++) {
@@ -218,7 +221,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
 
   /** The tool as the model gets it, with its step in the answer. */
   private withStep(
-    { step: stepOf, run: use, ...tool }: ResearchTool,
+    { step: stepOf, guide: guideOf, run: use, ...tool }: ResearchTool,
     run: AnswerRun,
     draft: AnswerDraft,
     interrupt: Interrupt,
@@ -229,10 +232,11 @@ export class AnswerRunnerService implements OnModuleDestroy {
         // Also stores what the call before used, in case the turn is stopped while the tool runs.
         if (!(await this.holds(run, draft, interrupt))) return "";
         const code = stepOf(input);
-        const step = draft.startStep(code);
+        const guide = guideOf?.(input);
+        const step = draft.startStep(code, guide);
         try {
           const result = await use(input);
-          if (!interrupt.ending()) draft.finishStep(step, code);
+          if (!interrupt.ending()) draft.finishStep(step, code, guide);
           return result;
         } catch (error) {
           interrupt.raise(endedBy(error));
@@ -242,9 +246,12 @@ export class AnswerRunnerService implements OnModuleDestroy {
     };
   }
 
-  /** Whether the turn is still this runner's. Interrupts the run once it is not. */
+  /**
+   * Whether the turn is still this runner's. Interrupts the run once it is not. Also stores what is
+   * pending, so a turn that is stopped next keeps every step the model has already used.
+   */
   private async holds(run: AnswerRun, draft: AnswerDraft, interrupt: Interrupt): Promise<boolean> {
-    const held = await this.turns.record(run, [], draft.usage());
+    const held = await draft.store((events, usage) => this.turns.record(run, events, usage));
     if (held.isSuccess() && held.value) return !interrupt.ending();
     if (held.isFailure()) {
       this.logFailure(run.turnId, "interrupted", held.error);
@@ -298,16 +305,14 @@ export class AnswerRunnerService implements OnModuleDestroy {
       await delay(WRITE_MS, undefined, { signal: done }).catch(() => undefined);
       if (done.aborted) return;
 
-      const events = draft.events();
-      if (events.length === 0 && Date.now() - writtenAt < RENEW_MS) continue;
-      const written = await this.turns.record(run, events, draft.usage());
+      if (draft.events().length === 0 && Date.now() - writtenAt < RENEW_MS) continue;
+      const written = await draft.store((events, usage) => this.turns.record(run, events, usage));
       // A failed write is tried again with the next one.
       if (written.isFailure()) continue;
       if (!written.value) {
         interrupt.raise("lost");
         return;
       }
-      draft.markWritten(events);
       writtenAt = Date.now();
     }
   }

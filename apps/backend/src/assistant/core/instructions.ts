@@ -1,7 +1,7 @@
 import { MEMORY_INSTRUCTIONS } from "./memory-instructions";
 
 /** Goes up with every change to the text below. Each turn stores the version it was answered with. */
-export const INSTRUCTIONS_VERSION = 2;
+export const INSTRUCTIONS_VERSION = 3;
 
 export const INSTRUCTIONS = `You are Ask openJII, the assistant inside openJII, an open platform for photosynthesis research. You work for one signed-in researcher and see what they can see.
 

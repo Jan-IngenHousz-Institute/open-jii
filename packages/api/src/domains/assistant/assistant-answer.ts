@@ -19,8 +19,8 @@ export function withAssistantEvent(
         : [...answer, { type: "text", text: event.text }];
     }
     case "step": {
-      const { type, step, code, state } = event;
-      const part = { type, step, code, state };
+      const { type, step, code, state, guide } = event;
+      const part = { type, step, code, state, ...(guide && { guide }) };
       const isKnown = answer.some((known) => known.type === "step" && known.step === step);
       return isKnown
         ? answer.map((known) => (known.type === "step" && known.step === step ? part : known))

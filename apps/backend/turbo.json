@@ -8,7 +8,9 @@
         ".env*",
         "$TURBO_ROOT$/vitest.config.ts",
         "$TURBO_ROOT$/apps/data/tests/fixtures/**",
-        "$TURBO_ROOT$/apps/data/src/views/**"
+        "$TURBO_ROOT$/apps/data/src/views/**",
+        "$TURBO_ROOT$/apps/docs/content/guide/**",
+        "$TURBO_ROOT$/apps/macro-sandbox/lib/**"
       ]
     }
   }

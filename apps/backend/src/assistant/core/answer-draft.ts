@@ -2,8 +2,10 @@ import type {
   AssistantLogEvent,
   AssistantMemoryPart,
   AssistantStepCode,
+  AssistantStepGuide,
 } from "@repo/api/domains/assistant/assistant.schema";
 
+import type { Result } from "../../common/utils/fp-utils";
 import type { AnswerSources } from "./answer-sources";
 import { costMicroUsd } from "./assistant-models";
 import type { AssistantModel, TokenUsage } from "./assistant-models";
@@ -43,6 +45,7 @@ export class AnswerDraft {
   private steps = 0;
   private position = 0;
   private unwritten: PositionedEvent[] = [];
+  private stored: Promise<unknown> = Promise.resolve();
   /** The reader's number of each source the text marks, by the number the model knows it by. */
   private readonly cited = new Map<number, number>();
   private readonly counted: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
@@ -99,14 +102,14 @@ export class AnswerDraft {
     return this.write(rest);
   }
 
-  startStep(code: AssistantStepCode): number {
+  startStep(code: AssistantStepCode, guide?: AssistantStepGuide): number {
     this.endText();
-    this.push({ type: "step", step: ++this.steps, code, state: "started" });
+    this.push({ type: "step", step: ++this.steps, code, state: "started", guide });
     return this.steps;
   }
 
-  finishStep(step: number, code: AssistantStepCode): void {
-    this.push({ type: "step", step, code, state: "finished" });
+  finishStep(step: number, code: AssistantStepCode, guide?: AssistantStepGuide): void {
+    this.push({ type: "step", step, code, state: "finished", guide });
   }
 
   /** Every event not yet written and then `part`, for a write that has to store them together. */
@@ -156,8 +159,20 @@ export class AnswerDraft {
     return [...this.unwritten];
   }
 
-  markWritten(events: PositionedEvent[]): void {
-    this.unwritten = this.unwritten.slice(events.length);
+  /** Stores what is pending. Each write waits for the one before, so usage never goes backwards. */
+  store(
+    write: (events: PositionedEvent[], usage: TurnUsage) => Promise<Result<boolean>>,
+  ): Promise<Result<boolean>> {
+    const stored = this.stored.then(async () => {
+      const events = this.events();
+      const written = await write(events, this.usage());
+      if (written.isSuccess() && written.value) {
+        this.unwritten = this.unwritten.slice(events.length);
+      }
+      return written;
+    });
+    this.stored = stored;
+    return stored;
   }
 
   /**
