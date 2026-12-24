@@ -98,6 +98,7 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
   private isPortOpen = false;
   private dataCallback?: (data: string) => void;
   private bytesCallback?: (data: Uint8Array) => void;
+  private dataLostCallback?: () => void;
   private statusCallback?: (connected: boolean, error?: Error) => void;
   private reading = false;
 
@@ -160,6 +161,7 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
     const isRecovered = next !== null && next !== failed && errorsInARow < MAX_READ_ERRORS_IN_A_ROW;
     if (isRecovered) {
       this.log.warn("Serial port reported a read error and reads on:", error);
+      this.dataLostCallback?.();
       return next;
     }
 
@@ -235,6 +237,10 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
 
   onBytesReceived(callback: (data: Uint8Array) => void): void {
     this.bytesCallback = callback;
+  }
+
+  onDataLost(callback: () => void): void {
+    this.dataLostCallback = callback;
   }
 
   onStatusChanged(callback: (connected: boolean, error?: Error) => void): void {

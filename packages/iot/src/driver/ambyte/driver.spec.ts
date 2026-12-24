@@ -116,6 +116,30 @@ describe("AmbyteDriver", () => {
     expect(sentPayloads(transport)).toEqual(["\r\n", "\r\n", "\r\n"]);
   });
 
+  // The driver waits for a quiet line before it asks; only the reply after that counts.
+  it("counts a break in the line against the reply it hit, and not against log output before", async () => {
+    const transport = consoleUnit({
+      identity: consoleReply("identity", `\r\r\n${IDENTITY_JSON}\r\r\n`),
+    });
+    const driver = await connected(transport);
+
+    const afterLog = driver.identity();
+    transport.simulateDataLoss();
+    await expect(afterLog).resolves.toMatchObject({ firmware: "2.6.0-a3" });
+
+    const broken = driver.identity();
+    vi.mocked(transport.send).mockImplementationOnce(() => {
+      setTimeout(() => {
+        transport.simulateDataLoss();
+        transport.simulateData(consoleReply("identity", `\r\r\n${IDENTITY_JSON}\r\r\n`).join(""));
+      }, 0);
+      return Promise.resolve();
+    });
+    await expect(broken).rejects.toEqual(
+      new AmbyteTransportError("The serial line lost data during the reply"),
+    );
+  });
+
   it("reads identity from its JSON line past the echo, the log line and the prompt", async () => {
     const transport = consoleUnit({
       identity: consoleReply("identity", `\r\r\n${IDENTITY_JSON}\r\r\n${IDENTITY_LOG}`),

@@ -1,8 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import type { ITransportAdapter } from "../transport/interface.ts";
+import { AmbitDriver } from "./ambit/driver.ts";
+import { AmbyteDriver } from "./ambyte/driver.ts";
 import { DeviceDriver } from "./driver-base.ts";
 import type { CommandResult } from "./driver-base.ts";
+import { GenericCommandConnector } from "./generic/command-connector.ts";
+import { GenericDeviceDriver } from "./generic/driver.ts";
+import { MiniParDriver } from "./minipar/driver.ts";
+import { MultispeqDriver } from "./multispeq/driver.ts";
+import { createMockTransport as createLiveTransport } from "./testing/mock-transport.ts";
 
 // Concrete subclass for testing the abstract base class
 class TestDriver extends DeviceDriver {
@@ -69,6 +76,43 @@ describe("DeviceDriver", () => {
       void driver.initialize(transport);
       const result = await driver.execute("test");
       expect(result.success).toBe(true);
+    });
+  });
+
+  describe("a reply the serial line lost part of", () => {
+    const info = '{"status":"success","data":{"device_name":"Sensor"}}\n';
+
+    it.each([
+      ["a MultispeQ", new MultispeqDriver(), "MultispeQ Ready\r\n"],
+      ["an Ambit", new AmbitDriver({ quietWindowMs: 5 }), "NEW Ambit Ready\n"],
+      ["a MiniPAR", new MiniParDriver(), "MiniPAR,1.1,1.05\r\n"],
+      ["an Ambyte", new AmbyteDriver({ settleMs: 5 }), "hello\r\n12.5\r\nambyte> "],
+      ["a generic device", new GenericDeviceDriver(), info],
+      ["an unidentified device", new GenericCommandConnector(), "12.5\n"],
+    ])("fails the command of %s, and not the next one", async (_name, family, reply) => {
+      const line = createLiveTransport();
+      let isBreaking = false;
+      vi.mocked(line.send).mockImplementation(() => {
+        setTimeout(() => {
+          line.simulateData(reply.slice(0, 3));
+          if (isBreaking) line.simulateDataLoss();
+          line.simulateData(reply.slice(3));
+        }, 0);
+        return Promise.resolve();
+      });
+      await family.initialize(line);
+
+      isBreaking = true;
+      const broken = await family.execute("hello");
+      isBreaking = false;
+      const next = await family.execute("hello");
+
+      expect(broken).toMatchObject({
+        success: false,
+        error: { message: "The serial line lost data during the reply" },
+      });
+      expect(next.success).toBe(true);
+      expect(line.disconnect).not.toHaveBeenCalled();
     });
   });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
+import { AmbitDriver } from "../../driver/ambit/driver.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
 import { SerialPortInUseError, WebSerialAdapter } from "./serial.ts";
 
@@ -382,6 +383,37 @@ describe("WebSerialAdapter", () => {
 
       expect(text.join("")).toBe("NEW Ready");
       expect(statuses).toEqual([]);
+      expect(adapter.isConnected()).toBe(true);
+      await adapter.disconnect();
+    });
+
+    // The two halves join into a number that reads as well as the one the unit measured.
+    it("fails an Ambit's reading that arrived with a digit missing, once the rest is in", async () => {
+      const { adapter, breakLine, print } = await connected();
+      const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 }, quiet);
+      const initialized = driver.initialize(adapter);
+      await flush();
+      print("NEW Ambit Ready\n");
+      await initialized;
+
+      const reading = driver.execute("get_par");
+      await flush();
+      print("40");
+      await flush();
+      breakLine();
+      await flush();
+      print(".12\n");
+      const broken = await reading;
+
+      const second = driver.execute("get_par");
+      await flush();
+      print("402.12\n");
+
+      expect(broken).toEqual({
+        success: false,
+        error: new Error("The serial line lost data during the reply"),
+      });
+      expect(await second).toMatchObject({ success: true, data: { par: 402.12 } });
       expect(adapter.isConnected()).toBe(true);
       await adapter.disconnect();
     });

@@ -167,7 +167,7 @@ export class MultispeqDriver extends DeviceDriver<MultispeqStreamEvents> {
         ? addLineEnding(command, MULTISPEQ_FRAMING.LINE_ENDING)
         : serializeMeasurement(command);
     // Serialize commands so responses are never mismatched
-    return this.commandQueue.enqueue(async () => {
+    return this.exchangeResult(async () => {
       const startedAt = Date.now();
       try {
         // Send command

@@ -13,7 +13,7 @@
 import type { DeviceIdentity, SensorFamily } from "../../core/families.ts";
 import type { ITransportAdapter } from "../../transport/interface.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
-import { DeviceDriver } from "../driver-base.ts";
+import { DeviceDriver, REPLY_DATA_LOST } from "../driver-base.ts";
 import type { CommandResult, ExecuteOptions } from "../driver-base.ts";
 import { AMBYTE_IDENTITY, AMBYTE_STATUS_WIFI, ambyteRtcSet } from "./commands.ts";
 import type { AmbyteConsoleCommand, AmbyteConsoleReply } from "./commands.ts";
@@ -190,6 +190,7 @@ export class AmbyteDriver extends DeviceDriver<AmbyteStreamEvents> {
     }
 
     await this.settle();
+    this.beginReply();
     await this.write(request);
     const isComplete = await this.waitForBuffer(endsWithPrompt, Date.now() + timeoutMs);
     const raw = this.rxBuffer;
@@ -232,7 +233,7 @@ export class AmbyteDriver extends DeviceDriver<AmbyteStreamEvents> {
   run<T>(command: AmbyteConsoleCommand<T>): Promise<T> {
     this.ensureInitialized();
 
-    return this.commandQueue.enqueue(async () => {
+    return this.exchange(async () => {
       if (this.session?.isActive) {
         throw new Error("The Ambyte is in service mode; exit the session first");
       }
@@ -245,6 +246,10 @@ export class AmbyteDriver extends DeviceDriver<AmbyteStreamEvents> {
       if (refusal) throw refusal;
       return command.read(reply);
     });
+  }
+
+  protected override dataLostError(): Error {
+    return new AmbyteTransportError(REPLY_DATA_LOST);
   }
 
   /** The running identity: MAC, thing name, compiled firmware and the loaded schedule. */

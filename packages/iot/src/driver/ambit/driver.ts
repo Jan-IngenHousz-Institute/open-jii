@@ -62,6 +62,9 @@ export class AmbitCommandRejected extends Error {
   }
 }
 
+/** A line that breaks can deliver a zero byte, which is no text. */
+const PRINTED_TEXT = /[\x21-\x7e]/;
+
 export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
   override readonly family: SensorFamily = "ambit";
 
@@ -112,6 +115,7 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
     }
     this.lastTrafficAt = Date.now();
     this.rxBuffer += clean;
+    if (PRINTED_TEXT.test(clean)) this.isRestarting = false;
 
     if (this.rxBuffer.length > this.maxBufferSize) {
       this.log.error("Ambit receive buffer exceeded max size, discarding data");
@@ -201,6 +205,7 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
   private async ensureAwake(): Promise<void> {
     if (Date.now() - this.lastTrafficAt < AMBIT_FRAMING.SLEEP_AFTER_IDLE_MS) return;
     await this.wake();
+    this.beginReply();
   }
 
   /** Run protocol JSON through the firmware's openJII envelope: one write, footer-framed reply. */
@@ -208,7 +213,7 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
     command: object,
     options?: ExecuteOptions,
   ): Promise<CommandResult<T>> {
-    return this.commandQueue.enqueue(async () => {
+    return this.exchangeResult(async () => {
       try {
         await this.ensureAwake();
         if (!this.transport) {
@@ -261,13 +266,14 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
       return this.executeProtocol<T>(command, options);
     }
 
-    return this.commandQueue.enqueue(async () => {
+    return this.exchangeResult(async () => {
       try {
         await this.ensureAwake();
 
         const trimmed = command.trim();
         const token = trimmed.split(",")[0].trim();
         const payload = `${trimmed}${AMBIT_FRAMING.LINE_ENDING}`;
+        this.isRestarting = token === AMBIT_COMMANDS.REBOOT;
 
         // Calibration writers reply with nothing: fire, settle, re-verify.
         if (AMBIT_SILENT_COMMANDS.includes(token)) {
