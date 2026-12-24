@@ -246,10 +246,11 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    the prompt names them: the run goes on to take them without asking again, so
    set everything up before you select **Continue** or **Record**. **Stop** ends
    the run without recording anything. If the serial line loses data while the
-   device answers, that reading is not used and the run stops with the reason, so
-   run it again. If the platform cannot be reached when the run ends, the readings
-   stay on the page and **Record these readings again** sends them once more. If the
-   platform refuses them, the page says why, and you start a new run.
+   device or an instrument answers, that reading is not used and the run stops with
+   the reason, so run it again. If the platform cannot be reached when the run
+   ends, the readings stay on the page and **Record these readings again** sends
+   them once more. If the platform refuses them, the page says why, and you start a
+   new run.
    When a run stops or ends, the bench switches off every light it drove. The page
    names a light that may still be on, whichever step you are at: switch it off by
    hand. That can be any lamp, supply or device that did not take the command to
@@ -432,6 +433,10 @@ admin of its organization, can give you **Can edit**.
    optional, and ends the run at any other step. The screen stays on during the run.
    **Stop**, or closing the screen, ends the run, and a stopped run is not a
    calibration.
+   When a run stops or ends, the phone switches off the light it drove on the
+   device. If that fails, for example because the connection dropped, the screen
+   says the light may still be on: switch it off by hand. A run you close stays on
+   its last screen then, so you can read this before you close it again.
 4. Review the fit. Each block shows its coefficients next to the ones in force now,
    and the quality verdict where the script gives one. Select **Approve and write**,
    or **Reject** to keep the run on record with nothing applied.
