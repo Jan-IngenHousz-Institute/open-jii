@@ -18,7 +18,6 @@ import {
   experiments,
   protocolMacros,
   protocols,
-  sessions,
   sql,
 } from "@repo/database";
 
@@ -31,11 +30,13 @@ import {
   failure,
   success,
 } from "../../common/utils/fp-utils";
+import { GetDistinctColumnValuesUseCase } from "../../experiments/application/use-cases/experiment-data/get-distinct-column-values";
+import { GetExperimentDataUseCase } from "../../experiments/application/use-cases/experiment-data/get-experiment-data/get-experiment-data";
 import { ReadAgentExperimentDataUseCase } from "../../experiments/application/use-cases/experiment-data/read-agent-experiment-data";
 import { ExperimentDashboardRepository } from "../../experiments/core/repositories/experiment-dashboard.repository";
 import { LibrarySearchService } from "../../library/application/services/library-search.service";
 import type { FoundPassage } from "../../library/core/models/library.model";
-import { AnswerClient, storeSession } from "../../test/assistant/answer-client";
+import { AnswerClient } from "../../test/assistant/answer-client";
 import { useScriptedModel } from "../../test/assistant/scripted-model";
 import type { ScriptedCall } from "../../test/assistant/scripted-model";
 import { TestHarness } from "../../test/test-harness";
@@ -81,7 +82,6 @@ const inventedPaper: FoundPassage = {
 describe("answers from openJII data and the library", () => {
   const lines: string[] = [];
   let userId: string;
-  let sessionId: string;
   let one: AnswerClient;
   let two: AnswerClient;
   let calls: ScriptedCall[];
@@ -94,10 +94,8 @@ describe("answers from openJII data and the library", () => {
   beforeEach(async () => {
     await first.beforeEach();
     userId = await first.createTestUser();
-    const session = await storeSession(first, userId);
-    sessionId = session.id;
-    one = new AnswerClient(first, userId, session);
-    two = new AnswerClient(second, userId, session);
+    one = new AnswerClient(first, userId);
+    two = new AnswerClient(second, userId);
     calls = useScriptedModel(apps);
     mayUse = true;
     for (const app of apps) {
@@ -178,15 +176,11 @@ describe("answers from openJII data and the library", () => {
           ...{ totalsSource: "separateQuery" as const, nextPage: 2 },
         }),
       );
-      vi.spyOn(measurements, "query").mockResolvedValue(
-        success({
-          ...{ name: "raw_data", page: 1, pageSize: 100, totalRows: 1, totalPages: 1 },
-          latestRowAt: null,
-          data: { columns: [], rows: [{ mean: "0.71" }], totalRows: 1, truncated: false },
-        }),
+      vi.spyOn(first.module.get(GetExperimentDataUseCase), "execute").mockResolvedValue(
+        success(dataTable([{ mean: "0.71" }])),
       );
       vi.spyOn(first.module.get(LibrarySearchService), "search").mockResolvedValue(
-        success({ passages: [passage, inventedPaper] }),
+        success({ passages: [passage, inventedPaper], wordsOnly: false }),
       );
       const filters = [{ column: "plot", operator: "less_than", value: 10 }];
       const id = experiment.id;
@@ -226,6 +220,7 @@ describe("answers from openJII data and the library", () => {
       const data = {
         ...{ kind: "data", title: "Shade trial", path: `/platform/experiments/${id}/data` },
         ...{ table: "Raw data", filterEvaluatedAt: null, flagged: null, join: null, column: null },
+        aggregation: null,
       };
       expect(answer).toEqual([
         ...["search", "tables", "measurements", "platform", "library"].map((code, index) => ({
@@ -233,7 +228,10 @@ describe("answers from openJII data and the library", () => {
         })),
         {
           ...{ type: "source", number: 1 },
-          source: { ...data, filters: [], rows: 1, totalRows: null },
+          source: {
+            ...{ ...data, filters: [], rows: 1, totalRows: null },
+            aggregation: { functions: [{ column: "phi", function: "avg" }] },
+          },
         },
         {
           ...{ type: "source", number: 2 },
@@ -417,17 +415,10 @@ describe("answers from openJII data and the library", () => {
     it("keeps reads of different rows apart", async () => {
       const { experiment } = await first.createExperiment({ name: "Shade trial", userId });
       const { id } = experiment;
-      const table = { name: "raw_data", page: 1, pageSize: 10, totalRows: 3, totalPages: 1 };
-      const query = vi.spyOn(first.module.get(ReadAgentExperimentDataUseCase), "query");
+      const query = vi.spyOn(first.module.get(GetExperimentDataUseCase), "execute");
       const found = (filterEvaluatedAt?: string) =>
-        query.mockResolvedValueOnce(
-          success({
-            ...table,
-            ...{ latestRowAt: null, filterEvaluatedAt },
-            data: { columns: [], rows: [{ plot: "7" }], totalRows: 3, truncated: false },
-          }),
-        );
-      vi.spyOn(first.module.get(ReadAgentExperimentDataUseCase), "distinct").mockResolvedValue(
+        query.mockResolvedValueOnce(success(dataTable([{ plot: "7" }], { filterEvaluatedAt })));
+      vi.spyOn(first.module.get(GetDistinctColumnValuesUseCase), "execute").mockResolvedValue(
         success({ values: ["7"], truncated: false }),
       );
       const read = (body: object) => ({
@@ -448,6 +439,15 @@ describe("answers from openJII data and the library", () => {
       for (const at of [undefined, undefined, undefined, undefined, undefined]) found(at);
       found(noon);
       found(evening);
+      const summary = (aggregation: object) => ({
+        ...{ name: "experiments.queryExperimentData" },
+        input: { params: { id }, body: { tableName: "raw_data", limit: 10, aggregation } },
+      });
+      const mean = { functions: [{ column: "phi", function: "avg" }] };
+      const maximum = { functions: [{ column: "phi", function: "max" }] };
+      const perPlot = { ...mean, groupBy: [{ column: "plot" }] };
+      const named = (alias: string) => ({ functions: [{ ...mean.functions[0], alias }] });
+      for (let read = 0; read < 7; read += 1) found();
       const distinct = (column: string) => ({
         name: "experiments.getDistinctColumnValues",
         input: { id, tableName: "raw_data", column },
@@ -463,11 +463,27 @@ describe("answers from openJII data and the library", () => {
           .use("call_operation", read({ filters: [lastDay] }))
           .use("call_operation", distinct("plot"))
           .use("call_operation", distinct("species"))
-          .say("【1】【2】【3】【4】【5】【6】【7】【8】");
+          .use("call_operation", summary(mean))
+          .use("call_operation", summary(maximum))
+          .use("call_operation", summary(perPlot))
+          .use("call_operation", summary(mean))
+          .use("call_operation", summary(named("mean_phi")))
+          .use("call_operation", summary(named("best_phi")))
+          .use("call_operation", {
+            name: "experiments.getExperimentData",
+            input: { id, tableName: "raw_data", limit: 10, aggregation: JSON.stringify(mean) },
+          })
+          .say("【1】【2】【3】【4】【5】【6】【7】【8】【9】【10】【11】");
       });
 
-      expect(call.results.map(({ source }) => source)).toEqual([1, 2, 3, 2, 4, 5, 6, 7, 8]);
-      const plain = { flagged: null, join: null, column: null, filterEvaluatedAt: null };
+      expect(call.results.map(({ source }) => source)).toEqual([
+        ...[1, 2, 3, 2, 4, 5, 6, 7, 8],
+        ...[9, 10, 11, 9, 9, 9, 9],
+      ]);
+      const plain = {
+        ...{ flagged: null, join: null, column: null, filterEvaluatedAt: null, aggregation: null },
+      };
+      expect(JSON.stringify(answer)).not.toContain("alias");
       expect(answer.flatMap((part) => (part.type === "source" ? [part.source] : []))).toMatchObject(
         [
           plain,
@@ -478,6 +494,9 @@ describe("answers from openJII data and the library", () => {
           { ...plain, filters: [lastDay], filterEvaluatedAt: evening },
           { ...plain, column: "plot" },
           { ...plain, column: "species" },
+          { ...plain, aggregation: mean, totalRows: null },
+          { ...plain, aggregation: maximum, totalRows: null },
+          { ...plain, aggregation: perPlot, totalRows: null },
         ],
       );
     });
@@ -599,7 +618,7 @@ describe("answers from openJII data and the library", () => {
         ...{ position, title: `Page ${position}`, text: "é".repeat(2_000) },
       }));
       vi.spyOn(first.module.get(LibrarySearchService), "search").mockResolvedValue(
-        success({ passages }),
+        success({ passages, wordsOnly: true }),
       );
       const { call } = await answered((asked) =>
         asked.use("search_library", { query: "light", limit: 10 }).say("【1】"),
@@ -610,6 +629,7 @@ describe("answers from openJII data and the library", () => {
       expect(read.result.passages).toHaveLength(5);
       expect(read.result.passages[4]).toMatchObject({ title: "Page 4", passage: passages[4].text });
       expect(read.shortened).toContain("the first 5 of 10 passages");
+      expect(call.results[0].incomplete).toContain("Only the words of the query were searched");
     });
 
     it("gets a refusal for an item that leaves no room for its content", async () => {
@@ -789,15 +809,13 @@ describe("answers from openJII data and the library", () => {
       expect(refused.body).toMatchObject({ data: { code: "ASSISTANT_PAGE_UNAVAILABLE" } });
     });
 
-    it("does not hide that the session ended or the assistant was withdrawn", async () => {
+    it("does not hide that the assistant was withdrawn", async () => {
       const { experiment } = await first.createExperiment({ name: "Shade trial", userId });
       const page = { type: "experiment", id: experiment.id } as const;
       vi.spyOn(first.module.get(AnalyticsAdapter), "isFeatureFlagEnabled")
         .mockResolvedValueOnce(true)
         .mockResolvedValueOnce(false);
       await one.ask(randomUUID(), randomUUID(), undefined, page).expect(403);
-      await first.database.delete(sessions).where(eq(sessions.id, sessionId));
-      await one.ask(randomUUID(), randomUUID(), undefined, page).expect(401);
       expect(await first.database.select().from(assistantThreads)).toEqual([]);
     });
 
@@ -875,13 +893,7 @@ describe("answers from openJII data and the library", () => {
       expect(kept).not.toContain("Quiet protocol");
     });
 
-    it.each([
-      {
-        title: "the researcher signs out",
-        end: () => first.database.delete(sessions).where(eq(sessions.id, sessionId)),
-      },
-      { title: "the assistant is withdrawn", end: () => (mayUse = false) },
-    ])("stops before the next tool once $title", async ({ end }) => {
+    it("stops before the next tool once the assistant is withdrawn", async () => {
       const used = vi.spyOn(first.module.get(AssistantOperations), "use");
       const library = vi.spyOn(first.module.get(LibrarySearchService), "search");
       const { experiment } = await first.createExperiment({ name: "Shade trial", userId });
@@ -891,20 +903,20 @@ describe("answers from openJII data and the library", () => {
         ["search_library", { query: "light" }],
       ] as const) {
         const { call, stored, turnId } = await answered((asked) =>
-          asked.use("search", { query: "Shade" }).meanwhile(end).use(name, input).say("Never."),
+          asked
+            .use("search", { query: "Shade" })
+            .meanwhile(() => (mayUse = false))
+            .use(name, input)
+            .say("Never."),
         );
         expect(call.results).toHaveLength(1);
         expect(call.request.signal.aborted).toBe(true);
-        expect(stored).toMatchObject({ state: "failed", failureReason: "session_ended" });
+        expect(stored).toMatchObject({ state: "failed", failureReason: "interrupted" });
         expect(stored.answer).toMatchObject([{ state: "finished" }, { state: "started" }]);
-        expect(endings()).toMatchObject([{ turnId, failureReason: "session_ended" }]);
+        expect(endings()).toMatchObject([{ turnId, failureReason: "interrupted" }]);
 
         lines.length = 0;
         mayUse = true;
-        await first.database
-          .insert(sessions)
-          .values({ id: sessionId, userId, token: randomUUID(), expiresAt: new Date("2100-01-01") })
-          .onConflictDoNothing();
       }
       expect(used).toHaveBeenCalledTimes(3);
       expect(library).not.toHaveBeenCalled();
@@ -912,36 +924,31 @@ describe("answers from openJII data and the library", () => {
   });
 
   describe("what goes to a provider", () => {
-    const signOut = () => first.database.delete(sessions).where(eq(sessions.id, sessionId));
-
-    it.each([
-      { title: "the researcher signs out", end: signOut },
-      { title: "the assistant is withdrawn", end: () => (mayUse = false) },
-    ])("holds nothing that was read while $title", async ({ end }) => {
-      vi.spyOn(first.module.get(AssistantOperations), "use").mockImplementationOnce(async () => {
-        await end();
-        return { results: [] };
+    it("holds nothing that was read while the assistant is withdrawn", async () => {
+      vi.spyOn(first.module.get(AssistantOperations), "use").mockImplementationOnce(() => {
+        mayUse = false;
+        return Promise.resolve({ results: [] });
       });
       const { call, stored } = await answered((asked) =>
         asked.use("search", { query: "leaf" }).say("Never."),
       );
       expect(call.results).toEqual([]);
-      expect(stored).toMatchObject({ failureReason: "session_ended" });
+      expect(stored).toMatchObject({ failureReason: "interrupted" });
       expect(stored.answer).toMatchObject([{ type: "step", state: "finished" }]);
     });
 
-    it("is nothing at all once the session ended before the first call", async () => {
+    it("is nothing at all once the assistant is withdrawn before the first call", async () => {
       const turns = first.module.get(AssistantTurnRepository);
-      vi.spyOn(turns, "history").mockImplementationOnce(async () => {
-        await signOut();
-        return success([]);
+      vi.spyOn(turns, "history").mockImplementationOnce(() => {
+        mayUse = false;
+        return Promise.resolve(success([]));
       });
       const turnId = randomUUID();
       await one.ask(randomUUID(), turnId).expect(200);
       await ended(turnId);
       expect(calls).toEqual([]);
       expect(await storedTurn(turnId)).toMatchObject({
-        ...{ failureReason: "session_ended", inputTokens: 0, costMicroUsd: 0 },
+        ...{ failureReason: "interrupted", inputTokens: 0, costMicroUsd: 0 },
       });
       expect((await first.database.select().from(assistantUsageDays))[0].questions).toBe(0);
     });
@@ -952,7 +959,7 @@ describe("answers from openJII data and the library", () => {
       const lease = vi.spyOn(first.module.get(AssistantTurnRepository), "record");
       const library = vi
         .spyOn(first.module.get(LibrarySearchService), "search")
-        .mockResolvedValue(success({ passages: [] }));
+        .mockResolvedValue(success({ passages: [], wordsOnly: false }));
       call.use("search_library", { query: "light" });
       await eventually(() => expect(call.results).toHaveLength(1));
 
@@ -966,7 +973,9 @@ describe("answers from openJII data and the library", () => {
         spy.mock.invocationCallOrder.findLast((at) => at > searched),
       );
       expect(accessAt).toBeLessThan(leaseAt ?? 0);
-      expect(library.mock.calls[0][1].signal).toBe(call.request.signal);
+      const { signal, turnId, organizationId } = call.request;
+      expect(library.mock.calls[0][1].signal).toBe(signal);
+      expect(library.mock.calls[0][1].tags).toEqual({ turnId, userId, organizationId });
     });
 
     it("is no question for the library once the turn was stopped", async () => {
@@ -1068,7 +1077,7 @@ describe("answers from openJII data and the library", () => {
         .delete(`/api/v1/assistant/threads/${threadId}`)
         .withAuth(userId)
         .unset("Authorization")
-        .set({ Cookie: "test=mock", Origin: "http://localhost:3000" });
+        .set({ Cookie: "test=mock" });
 
     it("is written once for a finished, a failed, a stopped and a deleted answer", async () => {
       const done = await answered((call) => call.say("Yes."), { question: "Private words?" });
@@ -1158,6 +1167,16 @@ describe("answers from openJII data and the library", () => {
     }
   }
 });
+
+/** One table as the data routes give it. */
+const dataTable = (rows: Record<string, string>[], more: { filterEvaluatedAt?: string } = {}) => [
+  {
+    ...{ name: "raw_data", catalog_name: "catalog", schema_name: "schema" },
+    ...{ page: 1, pageSize: 10, totalPages: 1, totalRows: 3 },
+    ...more,
+    data: { columns: [], rows, totalRows: 3, truncated: false },
+  },
+];
 
 /** Whether every source arrived before the first text that marks it. */
 function sourcesFirst(events: AssistantTurnEvent[]): boolean {

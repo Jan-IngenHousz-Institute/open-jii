@@ -24,6 +24,8 @@ export interface AnswerRequest {
   effort: AssistantEffort;
   messages: AnswerMessage[];
   tools: AnswerTool[];
+  /** The calls to the provider that are left. The last one has to answer without a tool. */
+  maxCalls: number;
   signal: AbortSignal;
   /**
    * Asked directly before each call to the provider, with the length of what it would send. Unless

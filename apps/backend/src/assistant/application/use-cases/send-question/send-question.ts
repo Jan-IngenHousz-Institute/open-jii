@@ -21,7 +21,6 @@ import { AnswerSettingsService } from "../../services/answer-settings.service";
 import { PageReaderService } from "../../services/page-reader.service";
 
 export interface Asker extends FlagUser {
-  sessionId: string;
   organizationId: string | null;
 }
 
@@ -87,9 +86,9 @@ export class SendQuestionUseCase {
   }
 
   /** Asked again before every step, so what is revoked meanwhile ends the answer. */
-  private callerFor({ id, email, sessionId }: Asker): AssistantCaller {
+  private callerFor({ id, email }: Asker): AssistantCaller {
     return {
-      session: { id: sessionId, userId: id },
+      userId: id,
       mayUseAssistant: () =>
         this.analytics.isFeatureFlagEnabled(FEATURE_FLAGS.RESEARCH_ASSISTANT, { id, email }),
       changesWithoutAsking: () => Promise.resolve(false),

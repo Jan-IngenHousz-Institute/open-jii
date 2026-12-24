@@ -2,10 +2,12 @@ import { z } from "zod";
 
 import { zPaginated } from "../../shared/listing.ts";
 import {
+  zExperimentAggregationItem,
   zExperimentDataFilter,
   zExperimentDataFlagged,
   zExperimentDataJoin,
   zExperimentDataTable,
+  zExperimentGroupByItem,
 } from "../experiment/data/experiment-data.schema.ts";
 import { zSearchResultType } from "../search/search.schema.ts";
 
@@ -67,6 +69,16 @@ export const zAssistantSource = z.discriminatedUnion("kind", [
     flagged: zExperimentDataFlagged.nullable(),
     /** How readings of a second table were matched to these rows. It holds that table's name. */
     join: zExperimentDataJoin.nullable(),
+    /** What openJII calculated, whose results are then the rows. Null for the rows of the table. */
+    aggregation: z
+      .object({
+        groupBy: z.array(z.object(zExperimentGroupByItem.shape)).optional(),
+        // Without the alias, which is a name the model makes up.
+        functions: z
+          .array(z.object(zExperimentAggregationItem.shape).omit({ alias: true }))
+          .optional(),
+      })
+      .nullable(),
     /** Set when the assistant read the distinct values of one column, which are then its rows. */
     column: z.string().nullable(),
     /** The rows the assistant saw. */

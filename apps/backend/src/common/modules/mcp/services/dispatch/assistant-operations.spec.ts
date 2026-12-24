@@ -126,8 +126,8 @@ const revocations = [...accessEnds, withdrawn];
 
 describe("reads", () => {
   it("gives every tool as a connected app has it, with the same results and refusals", async () => {
-    const person = await researcher();
-    person.allowed.withoutAsking = false;
+    const { client, userId, close } = await connectWriteClient(suite);
+    const person = await researcher(userId);
     const { experiment } = await app.createExperiment({
       name: "Shade trial",
       userId: person.userId,
@@ -144,9 +144,6 @@ describe("reads", () => {
     vi.spyOn(data, "readRows").mockImplementation(async (_input, resolveUser) => {
       await resolveUser();
       return success({ ...page, columns: [], rows, totalsSource: "separateQuery", nextPage: 2 });
-    });
-    const client = await connectMcpClient(app.application, {
-      token: await suite.tokenFor(person.userId),
     });
     try {
       const { tools } = await client.listTools();
@@ -177,19 +174,17 @@ describe("reads", () => {
         ["fetch", { id: hidden.id }],
         ["fetch", { id: randomUUID() }],
         ["list_experiment_tables", { id: hidden.id }],
-        ["call_operation", { name: "workbooks.createWorkbook", input: draft }],
+        ["call_operation", { name: "experiments.getExperiment", input: { id: hidden.id } }],
       ];
       for (const [name, args] of refused) {
         const mcp = await client.callTool({ name, arguments: args });
         const { message } = await refusal(person.use(name, args));
         expect(mcp.isError, name).toBe(true);
-        if (name !== "call_operation") {
-          expect(mcp.content, name).toEqual([{ type: "text", text: message }]);
-        }
+        expect(mcp.content, name).toEqual([{ type: "text", text: message }]);
         expect(message).not.toContain("Hidden trial");
       }
     } finally {
-      await client.close();
+      await close();
     }
   });
 

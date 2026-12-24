@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 
 import { contract } from "@repo/api/contract";
-import type { AssistantTurnEvent } from "@repo/api/domains/assistant/assistant.schema";
+import type {
+  AssistantPage,
+  AssistantTurnEvent,
+} from "@repo/api/domains/assistant/assistant.schema";
 
 import type { TestHarness } from "../test-harness";
 
@@ -14,9 +17,14 @@ export class AnswerClient {
     private readonly userId: string,
   ) {}
 
-  ask(threadId: string, turnId: string = randomUUID(), question = "What is quantum yield?") {
+  ask(
+    threadId: string,
+    turnId: string = randomUUID(),
+    question = "What is quantum yield?",
+    page?: AssistantPage,
+  ) {
     const path = this.app.resolveOrpcPath(routes.sendQuestion, { id: threadId });
-    return this.signedIn(this.app.post(path)).send({ turnId, question });
+    return this.signedIn(this.app.post(path)).send({ turnId, question, page });
   }
 
   stop(threadId: string, turnId: string) {
