@@ -320,15 +320,6 @@ export function RegisterIotDeviceDialog({
               </Alert>
             )}
 
-            {submitError !== null && (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  {t("iot.devices.dialog.createError")}
-                  <ApiErrorDetail error={submitError} />
-                </AlertDescription>
-              </Alert>
-            )}
-
             <DialogFooter>
               <Button
                 type="button"
