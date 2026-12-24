@@ -469,9 +469,16 @@ describe("useCalibrationRig", () => {
         await result.current.bindings.dut?.setpoint?.applySetpoint("led_setting", 250);
       });
 
-      expect(await result.current.rest()).toEqual([
-        { name: "device", mayStillBeOn: false, message: "port closed" },
-      ]);
+      const refused = [{ name: "device", mayStillBeOn: true, message: "port closed" }];
+      expect(await act(() => result.current.rest())).toEqual(refused);
+      expect(result.current.restFailures).toEqual(refused);
+    });
+
+    it("says nothing of a console that refuses everything when the run drove no light on it", async () => {
+      const { driver } = fakeAmbit(0);
+      const { result } = renderHook(() => useCalibrationRig(PROCEDURE, driver));
+
+      expect(await act(() => result.current.rest())).toEqual([]);
     });
 
     describe("lost while it was lit", () => {
@@ -504,6 +511,27 @@ describe("useCalibrationRig", () => {
         const { result } = await loseDevice(fakeAmbit().driver, "led_setting");
 
         expect(await result.current.rest()).toEqual([]);
+      });
+
+      // The write fails first, and the browser reports the port gone after it.
+      it("no longer names an Ambit whose light refused to go out once its cable is out", async () => {
+        const { driver } = fakeAmbit(1);
+        const initialProps: { dut?: IDeviceDriver } = { dut: driver };
+        const { result, rerender } = renderHook(({ dut }) => useCalibrationRig(PROCEDURE, dut), {
+          initialProps,
+        });
+        await act(async () => {
+          await result.current.bindings.dut?.setpoint?.applySetpoint("led_setting", 200);
+        });
+        await act(() => result.current.rest());
+        expect(result.current.restFailures).toHaveLength(1);
+
+        await act(async () => {
+          rerender({});
+          await Promise.resolve();
+        });
+
+        expect(result.current.restFailures).toEqual([]);
       });
     });
   });

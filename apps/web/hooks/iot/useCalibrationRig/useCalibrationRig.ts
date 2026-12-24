@@ -434,7 +434,8 @@ export function useCalibrationRig(
       await setpoint.rest();
       return null;
     } catch (error) {
-      return { name, mayStillBeOn: setpoint.isSelfPowered, message: messageOf(error) };
+      // Only what a run drove is written to at rest, and the cable that powers it is still in.
+      return { name, mayStillBeOn: true, message: messageOf(error) };
     }
   }, []);
 
