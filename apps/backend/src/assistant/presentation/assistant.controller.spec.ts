@@ -154,6 +154,7 @@ describe("AssistantController", () => {
     }
   }
 
+  /** At least that many, because an answer that an earlier test started can still be saving. */
   async function waitForLocks(expected: number) {
     await vi.waitFor(
       async () => {
@@ -161,7 +162,7 @@ describe("AssistantController", () => {
           sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
               WHERE datname = current_database() AND wait_event_type = 'Lock'`,
         );
-        expect(waiting).toBe(expected);
+        expect(waiting).toBeGreaterThanOrEqual(expected);
       },
       { timeout: 5000, interval: 20 },
     );
