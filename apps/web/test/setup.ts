@@ -236,6 +236,9 @@ vi.mock("@repo/i18n", () => ({
                                         key.startsWith("iot.groups.bench.flash.") ||
                                         key.startsWith("iot.groups.bench.credentials.") ||
                                         key.startsWith("iot.devices.firmware.flash.") ||
+                                        key.startsWith("iot.calibration.sitting.flash.") ||
+                                        key.startsWith("iot.calibration.sitting.notJoined.") ||
+                                        key.startsWith("iot.calibration.sitting.boot.") ||
                                         key === "iot.devices.flashUnit.identified" ||
                                         key === "iot.devices.flashUnit.matched" ||
                                         key === "iot.devices.flashUnit.mayNotFlash" ||

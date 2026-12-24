@@ -2,6 +2,8 @@ import { renderHook, act } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import type { DeviceIdentity } from "@repo/iot";
+import { WebSerialAdapter } from "@repo/iot/transport/web";
+import type { SerialPort } from "@repo/iot/transport/web";
 
 import { useIotConnections } from "./useIotConnections";
 
@@ -78,11 +80,36 @@ describe("useIotConnections", () => {
     await act(() => result.current.connect("serial"));
     await act(() => result.current.connect("serial"));
 
-    expect(mockCreateAdapter).toHaveBeenCalledWith("multispeq", "serial");
+    // No port handed, so the browser's chooser picks one.
+    expect(mockCreateAdapter).toHaveBeenCalledWith("multispeq", "serial", undefined);
     expect(result.current.connections.map((c) => c.label)).toEqual(["Device #1", "Device #2"]);
     expect(result.current.connections.map((c) => c.family)).toEqual(["multispeq", "multispeq"]);
     expect(result.current.error).toBeNull();
     expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  // A flasher takes the port for a while and hands it back to be opened again with no chooser.
+  it("keeps the port a serial connection opened, and opens a port it is handed", async () => {
+    const port: SerialPort = {
+      readable: null,
+      writable: null,
+      open: () => Promise.resolve(),
+      close: () => Promise.resolve(),
+      getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }),
+      setSignals: () => Promise.resolve(),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    };
+    mockCreateAdapter.mockResolvedValue(new WebSerialAdapter(port));
+    identifyAs("minipar");
+    identifyAs("minipar");
+    const { result } = renderHook(() => useIotConnections("minipar"));
+
+    await act(() => result.current.connect("serial"));
+    await act(() => result.current.connect("serial", port));
+
+    expect(mockCreateAdapter).toHaveBeenLastCalledWith("minipar", "serial", port);
+    expect(result.current.connections.map((c) => c.port)).toEqual([port, port]);
   });
 
   it("keeps a generic Ambyte connection command-only after the toolbar family changes", async () => {

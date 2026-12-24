@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, CircleDashed, XCircle } from "lucide-react";
+import { CheckCircle2, CircleDashed, CircleMinus, XCircle } from "lucide-react";
 
 import { useTranslation } from "@repo/i18n";
 import { cva } from "@repo/ui/lib/utils";
@@ -14,12 +14,18 @@ const outcomeVariants = cva("inline-flex items-center gap-1 text-xs", {
     status: {
       done: "text-status-active",
       already: "text-muted-foreground",
+      skipped: "text-muted-foreground",
       failed: "text-destructive",
     },
   },
 });
 
-const GLYPHS = { done: CheckCircle2, already: CircleDashed, failed: XCircle } as const;
+const GLYPHS = {
+  done: CheckCircle2,
+  already: CircleDashed,
+  skipped: CircleMinus,
+  failed: XCircle,
+} as const;
 
 interface ReachedStep {
   step: SessionStep;
@@ -34,7 +40,13 @@ export function CalibrationSessionUnitRow({ unit }: { unit: SessionUnit }) {
     const outcome = unit.steps[step];
     return outcome === undefined ? [] : [{ step, outcome }];
   });
-  const failed = reached.find(({ outcome }) => outcome.status === "failed")?.outcome;
+  const outcomes = reached.map(({ outcome }) => outcome);
+  // A failure or a skip says why; a step whose work was already in place may say how the bench knew.
+  const explained =
+    outcomes.find((outcome) => outcome.status === "failed") ??
+    outcomes.find((outcome) => outcome.status === "skipped") ??
+    outcomes.find((outcome) => outcome.status === "already" && outcome.reason !== undefined);
+  const reason = explained?.status === "done" ? undefined : explained?.reason;
 
   function renderStep({ step, outcome }: ReachedStep) {
     const Glyph = GLYPHS[outcome.status];
@@ -51,7 +63,7 @@ export function CalibrationSessionUnitRow({ unit }: { unit: SessionUnit }) {
     <li className="space-y-1">
       <p className="truncate font-mono text-xs">{unit.deviceName ?? unit.serial}</p>
       <ul className="flex flex-wrap gap-x-3 gap-y-1">{reached.map(renderStep)}</ul>
-      {failed?.status === "failed" && <CalibrationStepReason reason={failed.reason} />}
+      {reason !== undefined && <CalibrationStepReason reason={reason} />}
     </li>
   );
 }

@@ -143,6 +143,11 @@ export class WebSerialAdapter implements ITransportAdapter {
     }
   }
 
+  /** The port this adapter opened, which stays usable after a disconnect to be opened again. */
+  get serialPort(): SerialPort | null {
+    return this.port;
+  }
+
   isConnected(): boolean {
     return this.connected;
   }

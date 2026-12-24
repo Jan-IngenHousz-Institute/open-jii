@@ -247,6 +247,68 @@ MultispeQ's SPAD calibration, as
 describes. For any other calibration, the write step says it is approved on
 record only.
 
+## Prepare a tray in one sitting
+
+**Run at the bench** on a procedure's page opens a sitting: one visit to the
+bench that works through a tray of units in turn. **Prepare each unit**, at the
+top of the **Connect** step, is filled in once for the whole tray:
+
+- **Name new units** and **Owning organization** say what a unit nobody
+  registered is called and where it is registered. See
+  [Register a unit on the spot](/guide/devices-protocols/devices#register-a-unit-on-the-spot).
+- **Group for this tray** puts each unit in a device group during its turn.
+  Pick one of the groups you can see, or type a name under **New group** and
+  select **Create group**, which creates it in the organization chosen below and
+  waits until one is chosen. New units are registered in the organization of the
+  group you pick, and you can still choose another organization. See
+  [A tray's group](/guide/devices-protocols/device-groups#a-trays-group).
+- **Flash before calibrating** picks the release each unit is flashed with
+  before it is measured, the way a group's
+  [Bench tab picks one](/guide/devices-protocols/device-groups#pick-a-release-for-each-family):
+  the newest stable release is picked at first, and **No release, skip these
+  devices** runs the tray without flashing. A family the bench cannot flash yet,
+  today a MiniPAR, shows why, and its tray runs with no release picked.
+
+With a release picked, the **Connect** step offers **Flash** with the release's
+version once the wizard knows which device the unit is. The bench's other
+instruments can be connected while it runs. The wizard hands the unit's port to
+the flasher, flashes the release, records the flash on the device's **Firmware**
+tab, and opens the port again for the run, on the port the unit came back on. A
+unit that already reports the release is not flashed again, and its row says it
+was already on that release. A unit that reports a newer release than the one
+picked is not flashed either: its row says why, and it is measured on its own
+firmware, where the calibration's own firmware range still decides. Select
+**Continue** to measure the unit. A flash that fails shows the step it stopped
+at and why, and anything the unit printed, labelled as coming from the device.
+That unit is not measured: **Next unit** takes the next one. If a unit does not
+come back on its port after the flash, connect it again.
+
+**Flash** and **Continue** wait while the releases load. If they cannot be read,
+or you may not flash the unit's device, the unit is measured without a flash,
+and its row says why. A different unit connected in the same turn takes the
+next turn, with its own row and its own flash.
+
+A unit that answers nothing on its port, such as one with no firmware yet, is
+offered **Read in the bootloader** while a release is picked. The wizard reads
+the chip's MAC in the unit's bootloader, registers the unit with the MAC as its
+serial, or finds the device already registered under it, and flashes it on the
+same port. If the bootloader does not answer either, the wizard says so and
+**Next unit** takes the next one.
+
+**This sitting**, beside the steps, lists each unit with its steps:
+**Registered**, **Flashed** and **Recorded**, and **Written** once the tray is
+reviewed and written. A step that failed shows its reason under the unit.
+
+A unit joins the tray's group as soon as the wizard knows which device it is:
+when the wizard registers it, when the serial it reports names it, or when you
+name it and select **Continue**. Leaving the sitting halfway loses no membership.
+**Review** names each unit that could not join, with the reason, so you can add
+it from the group's page.
+
+A sitting prepares no Ambytes, which are not calibrated; connect them on a
+group's [Bench tab](/guide/devices-protocols/device-groups). A device's own
+**Calibration** tab neither flashes the unit nor puts it in a group.
+
 ## What is in force
 
 A device's **Calibration** tab shows the **In force** card and the **Bench

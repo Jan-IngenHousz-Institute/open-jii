@@ -18,6 +18,7 @@ import {
 } from "@repo/iot";
 import type { DeviceIdentity } from "@repo/iot";
 import { WebBluetoothAdapter, WebSerialAdapter } from "@repo/iot/transport/web";
+import type { SerialPort } from "@repo/iot/transport/web";
 
 import { sensorFamilyToDeviceType } from "../device-type-mapping";
 
@@ -30,9 +31,11 @@ interface DeviceInfo {
   device_id?: string;
 }
 
+/** `port` opens a serial port already granted, with no chooser. */
 export async function createAdapter(
   sensorFamily: SensorFamily,
   connectionType: ConnectionType,
+  port?: SerialPort,
 ): Promise<ITransportAdapter> {
   const deviceType = sensorFamilyToDeviceType(sensorFamily);
 
@@ -57,7 +60,9 @@ export async function createAdapter(
   // Serial - use device-specific defaults
   const serialDefaults =
     sensorFamily === "multispeq" ? MULTISPEQ_SERIAL_DEFAULTS : GENERIC_SERIAL_DEFAULTS;
-  return WebSerialAdapter.requestAndConnect(serialDefaults);
+  return port === undefined
+    ? WebSerialAdapter.requestAndConnect(serialDefaults)
+    : WebSerialAdapter.connect(port, serialDefaults);
 }
 
 /** A port opened with no family in mind: bench instruments are not registered devices. */
