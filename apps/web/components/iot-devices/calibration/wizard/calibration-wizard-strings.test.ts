@@ -21,6 +21,8 @@ const WIZARD_STEPS = ["choose", "connect", "capture", "recorded", "review", "wri
 
 const DONE_COUNTS = ["readingCount", "seriesCount", "appliedValue", "onDeviceValue"];
 
+const CHECK_ENDS = ["stopped", "disconnected", "failed"];
+
 const SITTING_OUTCOMES = [
   ...SESSION_STEPS.flatMap((step) =>
     ["done", "already", "failed"].map((status) => `${step}.${status}`),
@@ -54,8 +56,9 @@ describe.each(BUNDLES)("calibration wizard strings in %s", (locale, bundle) => {
     ).toBeTruthy();
   });
 
-  it("ends on the reason a check stopped, which is a sentence of its own", () => {
-    expect(bundle.iot.calibration.write.verificationStopped).toMatch(/\. \{\{reason\}\}$/);
+  it.each(CHECK_ENDS)("says how a check that ended %s ended", (end) => {
+    const sentences: Record<string, string | undefined> = bundle.iot.calibration.write.checkEnded;
+    expect(sentences[end]?.trim(), `${locale} is missing write.checkEnded.${end}`).toBeTruthy();
   });
 
   it("puts no stop after a value that can be a whole sentence", () => {

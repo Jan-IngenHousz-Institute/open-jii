@@ -139,7 +139,13 @@ import { admitUnit, refuseWrite } from "./unit-admission";
 import type { AnsweredUnit, DeviceRead, UnitRefusal } from "./unit-admission";
 import { mayBeUncomparableDevice } from "./unit-on-port";
 import { INITIAL_UNIT_RUN, NOTHING_WRITTEN } from "./unit-run";
-import type { CapturedRun, RunnableCalibration, UnitAfterCapture, UnitRunState } from "./unit-run";
+import type {
+  CapturedRun,
+  CheckFailure,
+  RunnableCalibration,
+  UnitAfterCapture,
+  UnitRunState,
+} from "./unit-run";
 
 type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "write" | "done";
 
@@ -294,7 +300,8 @@ export function CalibrationWizard({
     reportError,
     isReported,
     verification,
-    verifyOutcome,
+    checkOutcome,
+    checkFailure,
     hasChecked,
   } = unitRun;
   const payload = captured?.request.payload ?? null;
@@ -484,6 +491,12 @@ export function CalibrationWizard({
   const reportWrite = useReportDeviceCalibrationWrite();
 
   const connection = capture.connection;
+  // A pulled cable fails the command it cut, and the page learns that the unit is gone only with
+  // this render. Read once, as a unit unplugged later says nothing about the check.
+  if (checkOutcome !== null) {
+    updateUnitRun({ checkOutcome: null, checkFailure: checkFailureOf(checkOutcome) });
+  }
+
   const hasDefinition = procedure !== undefined;
   // A write is checked against the version its run recorded, so a session opened only to write
   // needs to read it.
@@ -1098,9 +1111,24 @@ export function CalibrationWizard({
     updateUnitRun({ hasChecked: true });
     const outcome = await capture.verify({ name: recordName });
     const readings = readingsOf(outcome);
-    updateUnitRun({ verifyOutcome: outcome, verification: readings });
+    updateUnitRun({ checkOutcome: outcome, verification: readings });
 
     return Object.keys(readings).length > 0 ? readings : undefined;
+  }
+
+  function checkFailureOf(outcome: PhaseResult): CheckFailure | null {
+    if (outcome.kind === "captured") return null;
+    if (outcome.kind === "stopped") return { end: "stopped" };
+
+    const isUnitGone = outcome.kind === "disconnected" || connection === undefined;
+    if (isUnitGone) return { end: "disconnected" };
+
+    return outcome.kind === "failed"
+      ? {
+          end: "failed",
+          detail: describeRowError(outcome.message, outcome.reason ?? null, t, locale),
+        }
+      : { end: "failed" };
   }
 
   function retryReport() {
@@ -2047,7 +2075,6 @@ export function CalibrationWizard({
   function renderWrite() {
     if (!applied) return null;
     const leftOut = supersededBlocks.filter((name) => !replacedBlocks.includes(name));
-    const isCheckFailure = verifyOutcome !== null && verifyOutcome.kind !== "captured";
     return (
       <div className="space-y-6">
         {operator.pending !== null && <CalibrationOperatorPrompt request={operator.pending} />}
@@ -2070,7 +2097,7 @@ export function CalibrationWizard({
           verifyEvents={hasChecked ? capture.events : []}
           isVerifying={hasChecked && capture.isRunning}
           verification={verification}
-          verificationError={isCheckFailure ? (describeFailure()?.headline ?? null) : null}
+          checkFailure={checkFailure}
         />
         {renderReconnectFailure()}
         {targetName !== undefined && targetSerial !== undefined && (

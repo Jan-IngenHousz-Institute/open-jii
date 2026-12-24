@@ -353,6 +353,9 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    so. If a later approval replaced a block the session had already written, the
    wizard names the block: write the calibration that replaced it, and do not
    measure with the device until then.
+   Where the procedure has a check after the write, the wizard runs it next. A check
+   that is stopped, loses the device or cannot be finished leaves the write as it is,
+   and the step says how the check ended.
    **Finish without writing** leaves the coefficients approved on record only.
    The last step then says that the unit holds nothing of this calibration and
    still holds what it held before, so a warning about an earlier write to it

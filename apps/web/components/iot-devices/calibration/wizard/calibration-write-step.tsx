@@ -23,6 +23,7 @@ import { CalibrationUnitRefusal } from "./calibration-unit-refusal";
 import { CalibrationWriteBlock } from "./calibration-write-block";
 import type { WriteResult } from "./calibration-write-block";
 import type { UnitRefusal } from "./unit-admission";
+import type { CheckFailure } from "./unit-run";
 
 type SerialLineKey = "iot.calibration.write.registeredAs" | "iot.calibration.write.unitReports";
 
@@ -55,7 +56,7 @@ interface CalibrationWriteStepProps {
   verifyEvents: ProcedureProgress[];
   isVerifying: boolean;
   verification: CalibrationRunPayload | null;
-  verificationError: string | null;
+  checkFailure: CheckFailure | null;
 }
 
 /** Approval alone changes nothing on the hardware; this step does. The write itself is the wizard's action. */
@@ -78,7 +79,7 @@ export function CalibrationWriteStep({
   verifyEvents,
   isVerifying,
   verification,
-  verificationError,
+  checkFailure,
 }: CalibrationWriteStepProps) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
@@ -95,7 +96,7 @@ export function CalibrationWriteStep({
     ? t("iot.calibration.write.serialUnanswered")
     : t("iot.calibration.write.unitReportsNone");
   const showsCheck =
-    isVerifying || verifyEvents.length > 0 || hasVerification || verificationError !== null;
+    isVerifying || verifyEvents.length > 0 || hasVerification || checkFailure !== null;
 
   // Every block that is about to go to the device, then what became of each one.
   function renderBlock([name, block]: (typeof blocks)[number]) {
@@ -155,10 +156,11 @@ export function CalibrationWriteStep({
           <p className="text-muted-foreground text-sm">{t("iot.calibration.write.verifying")}</p>
         )}
         <CalibrationCaptureProgress events={verifyEvents} isRunning={isVerifying} />
-        {verificationError !== null && (
+        {checkFailure !== null && (
           <Alert variant="destructive">
             <AlertDescription>
-              {t("iot.calibration.write.verificationStopped", { reason: verificationError })}
+              {t(`iot.calibration.write.checkEnded.${checkFailure.end}`)}
+              {checkFailure.detail !== undefined && <ApiErrorDetail error={checkFailure.detail} />}
             </AlertDescription>
           </Alert>
         )}

@@ -1502,7 +1502,11 @@
         "reportFailed": "The device was written but the result could not be recorded.",
         "verifyHeading": "Check with the new coefficients",
         "verifying": "Reading the device with the new coefficients…",
-        "verificationStopped": "The check stopped early. The coefficients written above stand. {{reason}}",
+        "checkEnded": {
+          "stopped": "The check was stopped before it finished. The coefficients written above stand.",
+          "disconnected": "The device was disconnected before the check finished. The coefficients written above stand.",
+          "failed": "The check could not be finished. The coefficients written above stand."
+        },
         "disconnected": "The device was disconnected. Reconnect it and write again.",
         "procedureUnreadable": "Nothing can be written because you cannot open this calibration: ask its author to share it with you or with the device's organization.",
         "retryReport": "Record the write again",

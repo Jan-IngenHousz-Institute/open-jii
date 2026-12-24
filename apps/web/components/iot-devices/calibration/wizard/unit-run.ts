@@ -15,6 +15,12 @@ import type { BootRead } from "./calibration-sitting-boot-read";
 import type { SpotRegistration } from "./calibration-spot-registration";
 import type { UnitFacts } from "./session-unit";
 
+/** How a check after the write fell short. The write it followed stands whichever it is. */
+export interface CheckFailure {
+  end: "stopped" | "disconnected" | "failed";
+  detail?: ApiErrorText;
+}
+
 /** What the bench runs, whether that is a released version or the open draft. */
 export type RunnableCalibration = Pick<
   CalibrationDefinitionVersion,
@@ -73,7 +79,9 @@ interface UnitWriteState {
   reportError: ApiErrorText | null;
   isReported: boolean;
   verification: CalibrationRunPayload | null;
-  verifyOutcome: PhaseResult | null;
+  /** How the check has just ended, until the page has read it beside what is still connected. */
+  checkOutcome: PhaseResult | null;
+  checkFailure: CheckFailure | null;
   hasChecked: boolean;
 }
 
@@ -121,7 +129,8 @@ export const NOTHING_WRITTEN: UnitWriteState = {
   reportError: null,
   isReported: false,
   verification: null,
-  verifyOutcome: null,
+  checkOutcome: null,
+  checkFailure: null,
   hasChecked: false,
 };
 

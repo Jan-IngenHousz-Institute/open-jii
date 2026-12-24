@@ -1557,9 +1557,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       await screen.findByRole("button", { name: "iot.calibration.prompt.decline" }),
     );
 
-    expect(
-      await screen.findByText("iot.calibration.write.verificationStopped"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("iot.calibration.write.checkEnded.failed")).toBeInTheDocument();
     expect(screen.getByText("iot.calibration.write.verified")).toBeInTheDocument();
     await waitFor(() => {
       expect(reportSpy.called).toBe(true);
@@ -4996,6 +4994,60 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(reportSpy.callCount).toBe(2);
       });
       expect(writeIdOf.parse(reportSpy.body).writeId).not.toBe(cutId);
+    });
+
+    it("says that a check was stopped by hand, not that nothing was recorded", async () => {
+      mountProcedure(DEFINITION_WITH_CHECK);
+      attachMiniPar([420, 150, 8.33], SERIAL);
+      const { reportSpy } = mountWrite();
+      renderWizard();
+      await approveCapture();
+      await writeToDevice();
+
+      await screen.findByRole("button", { name: "iot.calibration.prompt.continue" });
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.capture.stop" }));
+
+      expect(
+        await screen.findByText("iot.calibration.write.checkEnded.stopped"),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.capture.stopped")).toBeNull();
+      expect(screen.getByText("iot.calibration.write.verified")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "iot.calibration.write.again" })).toBeNull();
+      await waitFor(() => {
+        expect(reportSpy.callCount).toBe(1);
+      });
+      expect(reportSpy.body).not.toHaveProperty("verification");
+    });
+
+    it("says that the port was pulled out during the check, and keeps the write as it is", async () => {
+      mountProcedure(DEFINITION_WITH_CHECK);
+      const { driver } = attachMiniPar([420, 150, 8.33], SERIAL);
+      const { reportSpy } = mountWrite();
+      const execute = driver.execute.bind(driver);
+      vi.spyOn(driver, "execute").mockImplementation(async (command, options) => {
+        if (command === "par") {
+          await driver.destroy();
+          mountConnections();
+        }
+        return execute(command, options);
+      });
+      renderWizard();
+      await approveCapture();
+      await writeToDevice();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.prompt.continue" }),
+      );
+
+      expect(
+        await screen.findByText("iot.calibration.write.checkEnded.disconnected"),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.disconnected")).toBeNull();
+      expect(screen.getByText("iot.calibration.write.verified")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(reportSpy.callCount).toBe(1);
+      });
+      expect(reportSpy.body).toMatchObject({ writeResults: { par: { verified: true } } });
+      expect(reportSpy.body).not.toHaveProperty("verification");
     });
 
     it("offers another write, with no warning, when the first got no further than reading the unit", async () => {

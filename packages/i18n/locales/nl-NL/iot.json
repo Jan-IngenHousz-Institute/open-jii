@@ -1502,7 +1502,11 @@
         "reportFailed": "De coëfficiënten zijn naar het apparaat geschreven, maar het resultaat kon niet worden vastgelegd.",
         "verifyHeading": "Controle met de nieuwe coëfficiënten",
         "verifying": "Het apparaat wordt uitgelezen met de nieuwe coëfficiënten…",
-        "verificationStopped": "De controle is voortijdig gestopt. De hierboven geschreven coëfficiënten blijven staan. {{reason}}",
+        "checkEnded": {
+          "stopped": "De controle is gestopt voordat ze klaar was. De hierboven geschreven coëfficiënten blijven staan.",
+          "disconnected": "Het apparaat is losgekoppeld voordat de controle klaar was. De hierboven geschreven coëfficiënten blijven staan.",
+          "failed": "De controle kon niet worden afgemaakt. De hierboven geschreven coëfficiënten blijven staan."
+        },
         "disconnected": "Het apparaat is losgekoppeld. Verbind het opnieuw en schrijf nogmaals.",
         "procedureUnreadable": "Er kan niets worden geschreven omdat je deze kalibratie niet kunt openen: vraag de auteur om haar met jou of met de organisatie van het apparaat te delen.",
         "retryReport": "Het schrijven opnieuw vastleggen",

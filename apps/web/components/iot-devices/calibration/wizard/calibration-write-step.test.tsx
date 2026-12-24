@@ -21,7 +21,7 @@ function renderStep(overrides: Partial<Parameters<typeof CalibrationWriteStep>[0
     verifyEvents: [],
     isVerifying: false,
     verification: null,
-    verificationError: null,
+    checkFailure: null,
     ...overrides,
   };
   render(<CalibrationWriteStep {...props} />);
@@ -168,10 +168,19 @@ describe("CalibrationWriteStep", () => {
     it("says why a check stopped early without retracting the write", () => {
       renderStep({
         results: { par: { verified: true } },
-        verificationError: "Operator declined: Keep both sensors in the same light",
+        checkFailure: {
+          end: "failed",
+          detail: {
+            kind: "message",
+            text: "Operator declined: Keep both sensors in the same light",
+          },
+        },
       });
 
-      expect(screen.getByText("iot.calibration.write.verificationStopped")).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.write.checkEnded.failed")).toBeInTheDocument();
+      expect(
+        screen.getByText("Operator declined: Keep both sensors in the same light"),
+      ).toBeInTheDocument();
       expect(screen.getByText("iot.calibration.write.verified")).toBeInTheDocument();
     });
   });
