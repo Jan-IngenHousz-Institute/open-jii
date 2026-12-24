@@ -263,6 +263,34 @@ describe("CalibrationDetailsSidebar", () => {
     });
   });
 
+  it("puts a refused newest firmware back to the saved one, so leaving the field again sends nothing", async () => {
+    const definition = createCalibrationDefinitionDetail({
+      minFirmwareVersion: "1.06",
+      maxFirmwareVersion: null,
+    });
+    const updateSpy = server.mount(contract.iot.updateCalibrationDefinition, {
+      status: 400,
+      body: {
+        code: "BAD_REQUEST",
+        status: 400,
+        message: "The newest firmware 1.05 must not be below the oldest 1.06",
+      },
+    });
+    renderSidebar(definition);
+    const newest = screen.getByLabelText("iot.calibration.sidebar.newestFirmware");
+
+    await userEvent.type(newest, "1.05");
+    await userEvent.tab();
+
+    await waitFor(() => {
+      expect(newest).toHaveValue("");
+    });
+    await userEvent.click(newest);
+    await userEvent.tab();
+
+    expect(updateSpy.callCount).toBe(1);
+  });
+
   // The server refuses every edit once the definition is released, so a field that looked
   // editable would only end in an error.
   it("reads the family and the firmware floor as text once it is released", () => {
