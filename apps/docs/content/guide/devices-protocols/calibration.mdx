@@ -627,12 +627,14 @@ else about the block.
 
 Under **Written to the device**, a written session says when it was written, and
 whether every block was verified or a later approval replaced the ones that were
-not. It shows the serial the written unit reported, or that it reported none. A session with a write in which a block failed, and no later write
-that verified it, reads as not completed. The same section lists every write of
-the session, oldest first, with its time, who made it, the serial the unit
-reported and each block's result. It gives each block the time it was first
-verified, or says it is not verified yet, and the time a later approval replaced
-it.
+not. It shows the serial the written unit reported, or that it reported none. A
+session with a write in which a block failed, and no later write that verified
+it, reads as not completed. The same section lists every write of the session,
+oldest first, with its time, who made it, the serial the unit reported and each
+block's result. It gives each block the time it was first verified, or says it
+is not verified yet, and the time a later approval replaced it. For a write
+recorded before the platform kept a list of writes, the record says that the
+serial and the time of each block were not kept.
 
 Under each block of a write, the record lists the commands sent to the unit and
 what the unit answered, in the order they crossed the wire. A command the unit

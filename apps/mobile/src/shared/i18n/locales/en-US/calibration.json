@@ -183,6 +183,7 @@
     "writes": "Writes to the sensor",
     "noWrites": "Not written to the sensor.",
     "writtenAt": "{{date}}, reported serial {{serial}}",
+    "writtenAtNotKept": "{{date}}. The serial and the time of each block were not kept.",
     "offline": "You're offline. Connect to load this run.",
     "loadFailed": "This run could not be loaded."
   }

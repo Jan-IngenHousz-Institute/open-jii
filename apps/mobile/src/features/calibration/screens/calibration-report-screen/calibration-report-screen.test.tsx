@@ -178,6 +178,20 @@ describe("CalibrationReportScreen", () => {
     expect(screen.queryByText(/end\.blockVerified/)).toBeNull();
   });
 
+  it("says a write carried over from before the log kept no serial and no time per block", async () => {
+    const [write] = WRITTEN.writes;
+    renderReport({ ...COMPUTED, status: "approved" }, [
+      {
+        ...WRITTEN,
+        writtenSerial: null,
+        writes: [{ ...write, reportedBy: null, reportedByName: null, reportedSerial: null }],
+      },
+    ]);
+
+    expect(await screen.findByText(/report\.writtenAtNotKept .*2 Dec 2026/)).toBeTruthy();
+    expect(screen.queryByText(/report\.unknown/)).toBeNull();
+  });
+
   it("names the reviewer of a rejected run, and never another run's write", async () => {
     const rejected: CalibrationRunDetail = {
       ...COMPUTED,

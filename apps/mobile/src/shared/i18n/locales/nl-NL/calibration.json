@@ -183,6 +183,7 @@
     "writes": "Schrijfacties naar de sensor",
     "noWrites": "Niet naar de sensor geschreven.",
     "writtenAt": "{{date}}, gemeld serienummer {{serial}}",
+    "writtenAtNotKept": "{{date}}. Het serienummer en het tijdstip van elk blok zijn niet bewaard.",
     "offline": "Je bent offline. Maak verbinding om deze run te laden.",
     "loadFailed": "Deze run kon niet worden geladen."
   }

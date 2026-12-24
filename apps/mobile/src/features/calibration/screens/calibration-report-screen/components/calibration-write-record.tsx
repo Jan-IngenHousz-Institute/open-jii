@@ -21,6 +21,9 @@ export function CalibrationWriteRecord({ write }: CalibrationWriteRecordProps) {
     .setLocale(luxonLocale(i18n.language))
     .toLocaleString(DateTime.DATETIME_MED);
 
+  // Entries carried over from before the write log name nobody.
+  const isSerialNotKept = write.reportedBy === null && write.reportedSerial === null;
+
   function renderBlock([block, result]: [string, CalibrationWriteResults[string]]) {
     return (
       <Text key={block} className="text-muted-body text-[13px]">
@@ -32,10 +35,12 @@ export function CalibrationWriteRecord({ write }: CalibrationWriteRecordProps) {
   return (
     <Card className="gap-1">
       <Text className="text-on-surface text-[13px]">
-        {t("report.writtenAt", {
-          date: reportedAt,
-          serial: write.reportedSerial ?? t("report.unknown"),
-        })}
+        {isSerialNotKept
+          ? t("report.writtenAtNotKept", { date: reportedAt })
+          : t("report.writtenAt", {
+              date: reportedAt,
+              serial: write.reportedSerial ?? t("report.unknown"),
+            })}
       </Text>
       {Object.entries(write.results).map(renderBlock)}
     </Card>

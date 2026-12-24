@@ -291,13 +291,9 @@ describe("CalibrationWriteRecord", () => {
           blocks: TWO_BLOCKS,
           writes: [
             write("66666666-6666-4666-8666-666666666661", FIRST_REPORT, {
-              reportedBy: null,
-              reportedByName: null,
               results: { par: { verified: true }, led: { verified: false } },
             }),
             write("66666666-6666-4666-8666-666666666662", SECOND_REPORT, {
-              reportedBy: null,
-              reportedByName: null,
               results: { led: { verified: true } },
             }),
           ],
@@ -318,8 +314,6 @@ describe("CalibrationWriteRecord", () => {
           blocks: TWO_BLOCKS,
           writes: [
             write("66666666-6666-4666-8666-666666666661", FIRST_REPORT, {
-              reportedBy: null,
-              reportedByName: null,
               results: { par: { verified: true }, led: { verified: false } },
             }),
           ],
@@ -353,6 +347,30 @@ describe("CalibrationWriteRecord", () => {
 
     expect(screen.getByText("iot.calibration.run.reportedAt")).toBeInTheDocument();
     expect(screen.queryByText(REPORTED_BY)).toBeNull();
+  });
+
+  it("says an entry carried over from before the log kept no serial and no time per block", () => {
+    render(
+      <CalibrationWriteRecord
+        applied={createDeviceCalibration({
+          writes: [
+            write("66666666-6666-4666-8666-666666666661", FIRST_REPORT, {
+              reportedBy: null,
+              reportedByName: null,
+            }),
+          ],
+          blockWrittenAt: { par: FIRST_REPORT },
+          writtenToDeviceAt: FIRST_REPORT,
+        })}
+      />,
+    );
+
+    expect(screen.getByText("iot.calibration.run.writtenSerialNotKept")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.run.blockWrittenTimeNotKept")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.run.reportSerialNotKept")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.run.writtenSerialNone")).toBeNull();
+    expect(screen.queryByText("iot.calibration.run.reportSerialNone")).toBeNull();
+    expect(screen.queryByText("iot.calibration.run.blockWritten")).toBeNull();
   });
 
   it("says a later approval replaced a superseded calibration", () => {

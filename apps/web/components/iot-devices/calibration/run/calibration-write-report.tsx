@@ -19,13 +19,13 @@ export function CalibrationWriteReport({ write }: { write: CalibrationWrite }) {
   const date = new Date(write.reportedAt).toLocaleString(locale);
   const results = Object.entries(write.results);
   // A write recorded before reports named a person names nobody, not an unnamed account.
-  const heading =
-    write.reportedBy === null
-      ? t("iot.calibration.run.reportedAt", { date })
-      : t("iot.calibration.run.reportedBy", {
-          date,
-          name: personName({ displayName: write.reportedByName }, tCommon),
-        });
+  const isCarriedOver = write.reportedBy === null;
+  const heading = isCarriedOver
+    ? t("iot.calibration.run.reportedAt", { date })
+    : t("iot.calibration.run.reportedBy", {
+        date,
+        name: personName({ displayName: write.reportedByName }, tCommon),
+      });
 
   function renderResult([block, result]: (typeof results)[number]) {
     return (
@@ -53,7 +53,9 @@ export function CalibrationWriteReport({ write }: { write: CalibrationWrite }) {
 
   function renderSerial() {
     if (write.reportedSerial === null) {
-      return t("iot.calibration.run.reportSerialNone");
+      return isCarriedOver
+        ? t("iot.calibration.run.reportSerialNotKept")
+        : t("iot.calibration.run.reportSerialNone");
     }
     return (
       <Trans

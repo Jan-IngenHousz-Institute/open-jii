@@ -31,11 +31,19 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
     applied.supersededAt === null &&
     Object.values(applied.blockSupersededAt).some((replacedAt) => replacedAt !== null);
 
+  // Entries carried over from before the write log name nobody, and hold one time for all blocks.
+  function isCarriedOver(writtenAt: string | null): boolean {
+    const entry = applied.writes.find((write) => write.reportedAt === writtenAt);
+    return entry?.reportedBy === null;
+  }
+
   function describeBlock(writtenAt: string | null, replacedAt: string | null) {
     if (writtenAt !== null) {
-      return t("iot.calibration.run.blockWritten", {
-        date: new Date(writtenAt).toLocaleString(locale),
-      });
+      return isCarriedOver(writtenAt)
+        ? t("iot.calibration.run.blockWrittenTimeNotKept")
+        : t("iot.calibration.run.blockWritten", {
+            date: new Date(writtenAt).toLocaleString(locale),
+          });
     }
     return replacedAt === null
       ? t("iot.calibration.run.blockUnwritten")
@@ -76,7 +84,13 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
 
   function renderWrittenSerial() {
     if (applied.writtenSerial === null) {
-      return <p>{t("iot.calibration.run.writtenSerialNone")}</p>;
+      return (
+        <p>
+          {isCarriedOver(applied.writtenToDeviceAt)
+            ? t("iot.calibration.run.writtenSerialNotKept")
+            : t("iot.calibration.run.writtenSerialNone")}
+        </p>
+      );
     }
     return (
       <p>
