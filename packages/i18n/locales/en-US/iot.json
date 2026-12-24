@@ -263,7 +263,11 @@
       },
       "unitLookup": {
         "failed": "The platform could not be asked which device this unit is.",
-        "retry": "Ask again"
+        "retry": "Ask again",
+        "mayBeRegistered_one": "No device you can see has the serial {{serial}}, but this unit may be {{devices}}. That registered serial is not an address, so it cannot be compared with this one. Register the unit only if it is another one.",
+        "mayBeRegistered_other": "No device you can see has the serial {{serial}}, but this unit may be one of these: {{devices}}. Their registered serials are not addresses, so they cannot be compared with this one. Register the unit only if it is none of them.",
+        "mayBeMore_one": "{{count}} more",
+        "mayBeMore_other": "{{count}} more"
       },
       "flashUnit": {
         "open": "Flash a unit",
@@ -1010,7 +1014,6 @@
           "unregistered": "No device you can see has the serial {{serial}}.",
           "unregisteredPart": "No device you can see fits the four bytes {{reported}}. Register it by its full Bluetooth address.",
           "register": "Register to this group",
-          "uncomparable": "No device is registered as {{serial}}, but this unit may be one registered under a typed serial. Find it on the Devices page before registering it again.",
           "checking": "Asking the platform which device this is."
         },
         "flash": {

@@ -263,7 +263,11 @@
       },
       "unitLookup": {
         "failed": "Het platform kon niet worden gevraagd welk apparaat dit exemplaar is.",
-        "retry": "Opnieuw vragen"
+        "retry": "Opnieuw vragen",
+        "mayBeRegistered_one": "Geen apparaat dat u kunt zien heeft het serienummer {{serial}}, maar dit exemplaar kan {{devices}} zijn. Dat geregistreerde serienummer is geen adres, dus het is niet met dit serienummer te vergelijken. Registreer het exemplaar alleen als het een ander is.",
+        "mayBeRegistered_other": "Geen apparaat dat u kunt zien heeft het serienummer {{serial}}, maar dit exemplaar kan een van deze zijn: {{devices}}. Hun geregistreerde serienummers zijn geen adressen, dus ze zijn niet met dit serienummer te vergelijken. Registreer het exemplaar alleen als het geen van deze is.",
+        "mayBeMore_one": "nog {{count}}",
+        "mayBeMore_other": "nog {{count}}"
       },
       "flashUnit": {
         "open": "Exemplaar flashen",
@@ -1010,7 +1014,6 @@
           "unregistered": "Geen apparaat dat u kunt zien heeft het serienummer {{serial}}.",
           "unregisteredPart": "Geen apparaat dat u kunt zien past bij de vier bytes {{reported}}. Registreer het met zijn volledige Bluetooth-adres.",
           "register": "Registreren in deze groep",
-          "uncomparable": "Er is geen apparaat geregistreerd als {{serial}}, maar dit exemplaar kan er een zijn dat onder een getypt serienummer is geregistreerd. Zoek het op de pagina Apparaten voordat u het opnieuw registreert.",
           "checking": "Het platform wordt gevraagd welk apparaat dit is."
         },
         "flash": {

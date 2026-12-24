@@ -778,28 +778,34 @@ describe("IotProtocolRunner", () => {
         );
       });
 
-      // The unit may be the one registered as MP-07, so registering it could make a second record.
-      it("offers nothing while a MiniPAR is registered under a serial that is not a MAC", async () => {
+      it("names the MiniPAR it may be, whose serial is not a MAC, and still offers registration", async () => {
+        const user = userEvent.setup();
         mockIsConnected = true;
         mockDeviceInfo = { device_id: "A4:CF:12:6B:3E:01" };
-        const lookup = server.mount(contract.iot.lookupIotDevice, {
+        server.mount(contract.iot.lookupIotDevice, {
           body: {
             device: null,
-            uncomparable: [createIotDevice({ deviceType: "minipar", serialNumber: "MP-07" })],
+            uncomparable: [
+              createIotDevice({
+                deviceType: "minipar",
+                name: "Bench PAR",
+                serialNumber: "MP-07",
+              }),
+            ],
           },
         });
 
         render(<IotProtocolRunner {...defaultProps} sensorFamily="minipar" />);
 
-        await waitFor(() => {
-          expect(lookup.called).toBe(true);
-        });
-        // Register would follow the answer within a few ticks, so it gets the time to.
-        await expect(screen.findByRole("button", REGISTER, { timeout: 200 })).rejects.toThrow();
         expect(
-          screen.queryByRole("button", { name: "iot.protocolRunner.registerUnnamed" }),
-        ).not.toBeInTheDocument();
-        expect(screen.queryByText("iot.devices.unitLookup.failed")).not.toBeInTheDocument();
+          await screen.findByText(
+            "iot.devices.unitLookup.mayBeRegistered:1:A4:CF:12:6B:3E:01:Bench PAR (MP-07)",
+          ),
+        ).toBeInTheDocument();
+        await user.click(screen.getByRole("button", REGISTER));
+        expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue(
+          "A4:CF:12:6B:3E:01",
+        );
       });
     });
 

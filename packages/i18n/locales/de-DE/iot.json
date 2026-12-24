@@ -263,7 +263,11 @@
       },
       "unitLookup": {
         "failed": "Die Plattform konnte nicht gefragt werden, welches Gerät dieses Exemplar ist.",
-        "retry": "Erneut fragen"
+        "retry": "Erneut fragen",
+        "mayBeRegistered_one": "Kein für Sie sichtbares Gerät hat die Seriennummer {{serial}}, aber dieses Exemplar kann {{devices}} sein. Die dort registrierte Seriennummer ist keine Adresse und lässt sich daher nicht mit dieser vergleichen. Registrieren Sie das Exemplar nur, wenn es ein anderes ist.",
+        "mayBeRegistered_other": "Kein für Sie sichtbares Gerät hat die Seriennummer {{serial}}, aber dieses Exemplar kann eines von diesen sein: {{devices}}. Ihre registrierten Seriennummern sind keine Adressen und lassen sich daher nicht mit dieser vergleichen. Registrieren Sie das Exemplar nur, wenn es keines davon ist.",
+        "mayBeMore_one": "{{count}} weiteres",
+        "mayBeMore_other": "{{count}} weitere"
       },
       "flashUnit": {
         "open": "Gerät flashen",
@@ -1010,7 +1014,6 @@
           "unregistered": "Kein für Sie sichtbares Gerät hat die Seriennummer {{serial}}.",
           "unregisteredPart": "Kein für Sie sichtbares Gerät passt zu den vier Bytes {{reported}}. Registrieren Sie es mit seiner vollständigen Bluetooth-Adresse.",
           "register": "In dieser Gruppe registrieren",
-          "uncomparable": "Kein Gerät ist als {{serial}} registriert, aber dieses Exemplar kann eines sein, das unter einer eingetippten Seriennummer registriert ist. Suchen Sie es auf der Seite Geräte, bevor Sie es erneut registrieren.",
           "checking": "Die Plattform wird gefragt, welches Gerät dies ist."
         },
         "flash": {

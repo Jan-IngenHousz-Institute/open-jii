@@ -239,6 +239,7 @@ vi.mock("@repo/i18n", () => ({
                                         key.startsWith("iot.calibration.sitting.flash.") ||
                                         key.startsWith("iot.calibration.sitting.notJoined.") ||
                                         key.startsWith("iot.calibration.sitting.boot.") ||
+                                        key.startsWith("iot.devices.unitLookup.mayBe") ||
                                         key === "iot.devices.flashUnit.identified" ||
                                         key === "iot.devices.flashUnit.matched" ||
                                         key === "iot.devices.flashUnit.mayNotFlash" ||
