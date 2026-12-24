@@ -74,7 +74,8 @@ function scriptedPort(
       send: (data) => {
         if (closed) {
           refused.push(data);
-          return Promise.reject(new Error("Writer not initialized"));
+          const reason = isLost ? "The device has been lost." : "Writer not initialized";
+          return Promise.reject(new Error(reason));
         }
         if (isLost) {
           return Promise.reject(new Error("The device has been lost."));
