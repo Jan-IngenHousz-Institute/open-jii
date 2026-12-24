@@ -6,6 +6,11 @@ import type {
 } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { DeviceFirmwareVersion } from "@repo/api/domains/iot/iot.schema";
 
+/** The families flashed at a bench so far; each other family switches on with its releases. */
+export const BENCH_FLASH_FAMILIES = ["ambit"] as const;
+
+export type BenchFlashFamily = (typeof BENCH_FLASH_FAMILIES)[number];
+
 /**
  * Whether JII builds and publishes firmware for this device family. Reads the
  * contract enum rather than a second list, so a new family is added in one

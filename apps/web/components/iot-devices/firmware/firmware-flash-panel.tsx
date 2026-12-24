@@ -1,6 +1,7 @@
 "use client";
 
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
+import type { ResetPort } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import { useBenchFlash } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { BenchFlashState } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { useDeviceActions } from "@/hooks/iot/useDeviceActions/useDeviceActions";
@@ -23,6 +24,8 @@ interface FirmwareFlashPanelProps {
   releases: FirmwareRelease[];
   /** The newest version the device reported over the network, if any. */
   reportedVersion: string | null;
+  /** A port already chosen for this device's unit, reset since; the panel asks the unit once it is back. */
+  port?: ResetPort;
 }
 
 type ReadyState = Extract<BenchFlashState, { kind: "ready" }>;
@@ -36,10 +39,11 @@ export function FirmwareFlashPanel({
   serialNumber,
   releases,
   reportedVersion,
+  port,
 }: FirmwareFlashPanelProps) {
   const { t } = useTranslation("iot");
   const { serial: hasSerial } = useIotBrowserSupport("ambit");
-  const { state, connect, flash, chooseAgain } = useBenchFlash({ deviceId, serialNumber });
+  const { state, connect, flash, chooseAgain } = useBenchFlash({ deviceId, serialNumber }, port);
   const { data: flashes } = useDeviceActions(deviceId, "flash", 1);
   const [pickedTag, setPickedTag] = useState<string | null>(null);
 
@@ -65,7 +69,8 @@ export function FirmwareFlashPanel({
   const isRefused = choice === "older";
   const canChoosePort = hasSerial && !isBusy;
   const canFlash = picked !== undefined && !isRefused;
-  const showsPortStep = state.kind !== "ready" && state.kind !== "running";
+  const isReadingHandedPort = port !== undefined && state.kind === "readingUnit";
+  const showsPortStep = state.kind !== "ready" && state.kind !== "running" && !isReadingHandedPort;
 
   function handleChoosePort() {
     setPickedTag(null);

@@ -2,7 +2,7 @@ import { stubBlobReading } from "@/test/blob-reading";
 import { createFirmwareRelease, createFlashAction } from "@/test/factories";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
-import { act, renderHook } from "@/test/test-utils";
+import { act, renderHook, waitFor } from "@/test/test-utils";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -232,6 +232,28 @@ describe("useBenchFlash", () => {
       "boot_app0.bin",
       "ambit-fw-v1.4.0.bin",
     ]);
+  });
+
+  it("asks the unit on a port it was handed, and flashes there without opening the chooser", async () => {
+    await serveRelease();
+    const record = serveRecord();
+    const requestPort = vi.fn(() => Promise.resolve(port));
+    stubSerial(requestPort);
+    const handed = { port, grantedBefore: [port] };
+    const { result } = renderHook(() =>
+      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL }, handed),
+    );
+
+    expect(result.current.state).toEqual({ kind: "readingUnit" });
+    await waitFor(() =>
+      expect(result.current.state).toEqual({ kind: "ready", port, reported: "1.3.0" }),
+    );
+
+    await act(() => result.current.flash(port, createFirmwareRelease({ version: "v1.4.0" })));
+
+    expect(result.current.state).toEqual({ kind: "done", version: "1.4.0" });
+    expect(record.finish.params).toMatchObject({ deviceId: DEVICE_ID });
+    expect(requestPort).not.toHaveBeenCalled();
   });
 
   it("finishes the row as failed when the unit on the port is another one", async () => {

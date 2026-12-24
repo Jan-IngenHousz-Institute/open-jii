@@ -262,6 +262,21 @@
         "failed": "The platform could not be asked which device this unit is.",
         "retry": "Ask again"
       },
+      "flashUnit": {
+        "open": "Flash a unit",
+        "title": "Flash a unit",
+        "description": "Identify a unit plugged into this computer, register it if nobody has, and flash a release onto it.",
+        "family": "Family",
+        "plugIn": "Plug the unit in by its USB cable and choose its port. The unit is read in its bootloader, so a blank unit is found too, and it is left as it was.",
+        "identifying": "Reading the unit's chip and MAC in its bootloader",
+        "identified": "The unit on the port has MAC {{mac}}.",
+        "lookingUp": "Looking for the device registered under this MAC",
+        "matched": "This unit is {{name}}.",
+        "openDevice": "Open the device in a new tab",
+        "mayNotFlash": "You cannot flash {{name}}: flashing needs Can edit access on the device. Ask an owner or admin of its organization to give it to you.",
+        "unregistered": "No device you can see is registered under {{mac}}. Register the unit here and flash it straight away.",
+        "register": "Register this unit"
+      },
       "bulkDialog": {
         "open": "Bulk register",
         "title": "Bulk register devices",

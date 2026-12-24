@@ -262,6 +262,21 @@
         "failed": "Het platform kon niet worden gevraagd welk apparaat dit exemplaar is.",
         "retry": "Opnieuw vragen"
       },
+      "flashUnit": {
+        "open": "Exemplaar flashen",
+        "title": "Een exemplaar flashen",
+        "description": "Herken een exemplaar dat op deze computer is aangesloten, registreer het als niemand dat deed, en flash er een release op.",
+        "family": "Familie",
+        "plugIn": "Sluit het exemplaar aan met zijn USB-kabel en kies de poort. Het exemplaar wordt in zijn bootloader gelezen, dus ook een leeg exemplaar wordt gevonden, en het blijft zoals het was.",
+        "identifying": "De chip en het MAC-adres van het exemplaar worden in zijn bootloader gelezen",
+        "identified": "Het exemplaar op de poort heeft MAC-adres {{mac}}.",
+        "lookingUp": "Het apparaat dat onder dit MAC-adres staat geregistreerd wordt gezocht",
+        "matched": "Dit exemplaar is {{name}}.",
+        "openDevice": "Het apparaat openen in een nieuw tabblad",
+        "mayNotFlash": "U kunt {{name}} niet flashen: flashen vereist „Kan bewerken” op het apparaat. Vraag een eigenaar of beheerder van de organisatie van het apparaat om u die toegang te geven.",
+        "unregistered": "Geen apparaat dat u kunt zien staat geregistreerd onder {{mac}}. Registreer het exemplaar hier en flash het meteen.",
+        "register": "Dit exemplaar registreren"
+      },
       "bulkDialog": {
         "open": "Bulkregistratie",
         "title": "Apparaten in bulk registreren",

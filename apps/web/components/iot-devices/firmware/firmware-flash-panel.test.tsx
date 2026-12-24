@@ -111,6 +111,30 @@ describe("FirmwareFlashPanel", () => {
     expect(connect).toHaveBeenCalled();
   });
 
+  it("asks the unit on a port it was handed at once, with no port to choose meanwhile", () => {
+    withState({ kind: "readingUnit" });
+    const handed = { port: PORT, grantedBefore: [PORT] };
+
+    render(
+      <FirmwareFlashPanel
+        deviceId={DEVICE_ID}
+        serialNumber={SERIAL}
+        releases={RELEASES}
+        reportedVersion={null}
+        port={handed}
+      />,
+    );
+
+    expect(useBenchFlash).toHaveBeenCalledWith(
+      { deviceId: DEVICE_ID, serialNumber: SERIAL },
+      handed,
+    );
+    expect(screen.getByText("iot.devices.firmware.flash.stage.readingUnit")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "iot.devices.firmware.flash.choosePort" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("says flashing needs a browser that reaches a serial port", () => {
     vi.mocked(useIotBrowserSupport).mockReturnValue({
       bluetooth: false,

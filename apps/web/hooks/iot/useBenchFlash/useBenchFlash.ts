@@ -2,7 +2,7 @@
 
 import { orpc, orpcClient } from "@/lib/orpc";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { FlashProgress } from "@repo/iot";
@@ -19,13 +19,14 @@ import type {
   BenchFlashStage,
 } from "./bench-flash";
 import { SerialUnitRestart } from "./serial-unit-restart";
-import type { PortReturnRoute } from "./serial-unit-restart";
+import type { PortReturnRoute, ResetPort } from "./serial-unit-restart";
 import { WebSerialAccess } from "./web-serial-access";
 
 export type BenchFlashState =
   | { kind: "idle" }
   | { kind: "choosingPort" }
-  | { kind: "readingUnit" }
+  /** `route` says how the port came back, for a unit reset before it was asked. */
+  | { kind: "readingUnit"; route?: PortReturnRoute }
   /** The unit on the chosen port was asked which firmware it runs; `reported` is null when it named none. */
   | { kind: "ready"; port: SerialPort; reported: string | null }
   | {
@@ -47,6 +48,9 @@ interface FlashTarget {
 }
 
 const AMBIT = FLASH_FAMILY_SPECS.ambit;
+
+/** Long enough for a reset unit to boot and answer; a blank unit answers, but never names a version. */
+const HANDED_READ_SECONDS = 30;
 
 const serialAccess = new WebSerialAccess();
 
@@ -93,12 +97,17 @@ function flashRecord(target: FlashTarget, tag: string, version: string): BenchFl
 
 /**
  * Flashes an Ambit release onto the registered unit on a bench port and records it. The port is
- * chosen and the unit asked which firmware it runs first, so a release is judged against it.
+ * chosen and the unit asked which firmware it runs first, so a release is judged against it. A
+ * port the caller already chose, and reset the unit on, is handed in: the unit is asked once it
+ * is back, on whichever port it came back on, without the chooser.
  */
-export function useBenchFlash(target: FlashTarget) {
+export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
   const queryClient = useQueryClient();
-  const [state, setState] = useState<BenchFlashState>({ kind: "idle" });
+  const [state, setState] = useState<BenchFlashState>(
+    handed === undefined ? { kind: "idle" } : { kind: "readingUnit" },
+  );
   const restartRef = useRef<SerialUnitRestart | null>(null);
+  const readHandedRef = useRef<ResetPort | null>(null);
 
   const setStage = useCallback((stage: BenchFlashStage) => {
     setState({ kind: "running", stage });
@@ -112,6 +121,35 @@ export function useBenchFlash(target: FlashTarget) {
     setState({ kind: "running", stage: "restarting", route });
   }, []);
 
+  const setReadingRoute = useCallback((route: PortReturnRoute) => {
+    setState({ kind: "readingUnit", route });
+  }, []);
+
+  const readUnit = useCallback(async (port: SerialPort) => {
+    setState({ kind: "readingUnit" });
+    const reply = await serialAccess.read(port);
+
+    setState({ kind: "ready", port, reported: reply?.version ?? null });
+  }, []);
+
+  // Without a port answering by the deadline, the panel offers its own chooser.
+  const readHandedUnit = useCallback(
+    async ({ port, grantedBefore }: ResetPort) => {
+      const restart = new SerialUnitRestart(port, grantedBefore, setReadingRoute, serialAccess);
+      restartRef.current = restart;
+
+      const answer = await restart.awaitUnit(serialAccess.now() + HANDED_READ_SECONDS * 1000);
+      restartRef.current = null;
+
+      setState(
+        answer === undefined
+          ? { kind: "idle" }
+          : { kind: "ready", port: answer.port, reported: answer.reply.version ?? null },
+      );
+    },
+    [setReadingRoute],
+  );
+
   const connect = useCallback(async () => {
     setState({ kind: "choosingPort" });
 
@@ -121,11 +159,18 @@ export function useBenchFlash(target: FlashTarget) {
       return;
     }
 
-    setState({ kind: "readingUnit" });
-    const reply = await serialAccess.read(port);
+    await readUnit(port);
+  }, [readUnit]);
 
-    setState({ kind: "ready", port, reported: reply?.version ?? null });
-  }, []);
+  // A development remount runs the effect twice, and a port is opened by one reader at a time.
+  useEffect(() => {
+    if (handed === undefined || readHandedRef.current === handed) {
+      return;
+    }
+
+    readHandedRef.current = handed;
+    void readHandedUnit(handed);
+  }, [handed, readHandedUnit]);
 
   const flash = useCallback(
     async (port: SerialPort, release: FirmwareRelease) => {
@@ -173,7 +218,7 @@ export function useBenchFlash(target: FlashTarget) {
     [queryClient, setProgress, setRoute, setStage, target],
   );
 
-  /** Hands a port a person chose again to the restart check that is waiting for it. */
+  /** Hands a port a person chose again to the restart check, or the handed read, waiting for it. */
   const chooseAgain = useCallback(async () => {
     const port = await navigator.serial?.requestPort().catch(() => undefined);
     if (port !== undefined) {
