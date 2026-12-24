@@ -92,10 +92,10 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
       : t("iot.devices.firmware.flash.ambyte.done", { version: done.version });
   }
 
-  function renderFailure(failure: BenchFlashFailure) {
+  function renderFailure(failure: BenchFlashFailure, isUnrecorded = false) {
     return (
       <div role="alert">
-        <FirmwareFlashFailure failure={failure} />
+        <FirmwareFlashFailure failure={failure} isUnrecorded={isUnrecorded} />
       </div>
     );
   }
@@ -146,7 +146,7 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
     case "done":
       return renderDone(state);
     case "failed":
-      return renderFailure(state.failure);
+      return renderFailure(state.failure, state.isUnrecorded);
     case "notStarted":
       return (
         <p role="alert" className="text-destructive text-sm">

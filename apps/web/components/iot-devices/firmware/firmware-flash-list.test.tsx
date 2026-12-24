@@ -121,7 +121,7 @@ describe("FirmwareFlashList", () => {
 
     expect(
       within(row).getByText(
-        "iot.devices.firmware.flashes.stoppedAt:iot.devices.firmware.flashes.step.check_partition_table",
+        "iot.devices.firmware.flashes.stoppedBeforeWriting:iot.devices.firmware.flashes.step.check_partition_table",
       ),
     ).toBeInTheDocument();
   });

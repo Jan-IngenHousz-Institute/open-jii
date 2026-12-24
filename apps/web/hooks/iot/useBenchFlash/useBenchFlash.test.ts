@@ -516,7 +516,7 @@ describe("useBenchFlash", () => {
     expect(unit.memory.has(0x9000)).toBe(false);
   });
 
-  it("says the result was not recorded when a write stops before the unit is reached and its row takes no result", async () => {
+  it("says why a write stopped before the unit was reached, though its row takes no result", async () => {
     const credentials = {
       start: vi.fn(() => Promise.resolve()),
       finish: vi.fn(() => Promise.reject(new Error("The result could not be recorded"))),
@@ -536,8 +536,31 @@ describe("useBenchFlash", () => {
       outcome: "failed",
       failure: { step: "download", code: "RELEASE_LAYOUT_REFUSED", values: {} },
     });
-    expect(result.current.state).toEqual({ kind: "unrecorded" });
+    expect(result.current.state).toEqual({
+      kind: "failed",
+      failure: { step: "download", code: "RELEASE_LAYOUT_REFUSED", values: {} },
+      isUnrecorded: true,
+    });
     expect(unit.memory.size).toBe(1);
+  });
+
+  it("says the result was not recorded when a write went through and its row takes no result", async () => {
+    unit.chip = "ESP32-S3";
+    unit.version = "2.2.0";
+    unit.thingName = "ambyte_bench_1";
+    const credentials = {
+      start: vi.fn(() => Promise.resolve()),
+      finish: vi.fn(() => Promise.reject(new Error("The result could not be recorded"))),
+    };
+    const { result } = renderHook(() => useCheckedFlash(AMBYTE));
+
+    const written = await act(() =>
+      result.current.writeSettings(port, { keeps: "2.2.0" }, { held: HELD, record: credentials }),
+    );
+
+    expect(result.current.state).toEqual({ kind: "unrecorded" });
+    expect(written).toBeUndefined();
+    expect(unit.memory.has(0x9000)).toBe(true);
   });
 
   it("writes an Ambyte's settings image alone over the release it runs, finishing only the credentials row", async () => {

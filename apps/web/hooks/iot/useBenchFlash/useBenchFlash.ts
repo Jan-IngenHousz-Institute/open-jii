@@ -72,8 +72,9 @@ export type BenchFlashState =
    * the credentials issued for it, and any row already started is failed.
    */
   | { kind: "notStarted"; withSettings: boolean }
-  | { kind: "failed"; failure: BenchFlashFailure }
-  /** The flash ran, but its result could not be recorded. */
+  /** `isUnrecorded` when the platform did not take the failure. */
+  | { kind: "failed"; failure: BenchFlashFailure; isUnrecorded: boolean }
+  /** The write went through, but its result could not be recorded. */
   | { kind: "unrecorded" };
 
 /** A unit is judged by the MAC it names; one that names none is told apart by its bootloader. */
@@ -204,17 +205,18 @@ export async function checkRelease(
 }
 
 function endState(
-  { hasStarted, result }: BenchFlashSessionEnd,
+  { hasStarted, result, isUnrecorded }: BenchFlashSessionEnd,
   release: CheckedRelease | KeptRelease,
   settings: SettingsWrite | undefined,
 ): BenchFlashState {
-  if (result === undefined) {
-    return hasStarted
-      ? { kind: "unrecorded" }
-      : { kind: "notStarted", withSettings: settings !== undefined };
+  if (!hasStarted) {
+    return { kind: "notStarted", withSettings: settings !== undefined };
   }
-  if (result.outcome === "failed") {
-    return { kind: "failed", failure: result.failure };
+  if (result?.outcome === "failed") {
+    return { kind: "failed", failure: result.failure, isUnrecorded };
+  }
+  if (result === undefined || isUnrecorded) {
+    return { kind: "unrecorded" };
   }
 
   const { unit } = result;
@@ -342,12 +344,13 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
       });
       waitingRef.current = session;
 
-      const { hasStarted, result } = await session.run();
+      const end = await session.run();
       waitingRef.current = null;
 
-      setState(endState({ hasStarted, result }, release, settings));
+      setState(endState(end, release, settings));
       await refreshRecord();
-      return result;
+      // Held settings stay for a retry, which can still be recorded.
+      return end.isUnrecorded ? undefined : end.result;
     },
     [handleStage, refreshRecord, serialAccess, setProgress, setRoute, setStage, target],
   );

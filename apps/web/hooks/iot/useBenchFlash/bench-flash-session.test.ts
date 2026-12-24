@@ -114,21 +114,33 @@ beforeEach(() => {
 
 describe("BenchFlashSession", () => {
   it("returns how the flash ended once every row took its result", async () => {
-    await expect(run(KEPT)).resolves.toEqual({ hasStarted: true, result: NO_ANSWER });
+    await expect(run(KEPT)).resolves.toEqual({
+      hasStarted: true,
+      result: NO_ANSWER,
+      isUnrecorded: false,
+    });
 
     expect(finish.mock.calls).toEqual([[NO_ANSWER]]);
   });
 
-  it("returns no result for a flash whose row was started and could not take it", async () => {
+  it("returns how the flash ended for a row that could not take it", async () => {
     finish.mockRejectedValue(new Error("Offline"));
 
-    await expect(run(KEPT)).resolves.toEqual({ hasStarted: true, result: undefined });
+    await expect(run(KEPT)).resolves.toEqual({
+      hasStarted: true,
+      result: NO_ANSWER,
+      isUnrecorded: true,
+    });
   });
 
   it("says a flash has not started once a row is refused, and fails the row before it", async () => {
     server.mount(contract.iot.startDeviceFlash, { body: createFlashAction(), status: 403 });
 
-    await expect(run(release)).resolves.toEqual({ hasStarted: false, result: undefined });
+    await expect(run(release)).resolves.toEqual({
+      hasStarted: false,
+      result: undefined,
+      isUnrecorded: false,
+    });
 
     expect(finish).toHaveBeenCalledExactlyOnceWith({
       outcome: "failed",

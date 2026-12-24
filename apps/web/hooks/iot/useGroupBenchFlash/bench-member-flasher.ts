@@ -35,23 +35,26 @@ const MOCK_STAGES: readonly BenchFlashStage[] = [
 const MOCK_STAGE_MS = 600;
 
 function endOf(
-  { hasStarted, result }: BenchFlashSessionEnd,
+  { hasStarted, result, isUnrecorded }: BenchFlashSessionEnd,
   release: CheckedRelease | KeptRelease,
 ): MemberFlashEnd {
-  if (result === undefined) {
-    const code = hasStarted ? "FLASH_RESULT_NOT_RECORDED" : "FLASH_NOT_RECORDED";
-    return { kind: "failed", reason: { code, values: {} } };
+  if (!hasStarted) {
+    return { kind: "failed", reason: { code: "FLASH_NOT_RECORDED", values: {} } };
   }
 
-  if (result.outcome === "succeeded") {
-    const version = "keeps" in release ? release.keeps : release.version;
-    return result.unit === undefined
-      ? { kind: "succeeded", version }
-      : { kind: "succeeded", version, unit: result.unit };
+  if (result?.outcome === "failed") {
+    const { step, code, values, deviceMessage } = result.failure;
+    return { kind: "failed", reason: { code, values }, step, deviceMessage, isUnrecorded };
   }
 
-  const { step, code, values, deviceMessage } = result.failure;
-  return { kind: "failed", reason: { code, values }, step, deviceMessage };
+  if (result === undefined || isUnrecorded) {
+    return { kind: "failed", reason: { code: "FLASH_RESULT_NOT_RECORDED", values: {} } };
+  }
+
+  const version = "keeps" in release ? release.keeps : release.version;
+  return result.unit === undefined
+    ? { kind: "succeeded", version }
+    : { kind: "succeeded", version, unit: result.unit };
 }
 
 /**
@@ -128,12 +131,13 @@ export class BenchMemberFlasher implements MemberFlasher {
     });
     this.session = session;
 
-    const { hasStarted, result } = await session.run();
+    const sessionEnd = await session.run();
     flow.isRestarting = false;
     this.session = null;
 
-    const end = endOf({ hasStarted, result }, release);
-    const isUntouched = !hasStarted || (end.kind === "failed" && end.step === "download");
+    const end = endOf(sessionEnd, release);
+    const isUntouched =
+      !sessionEnd.hasStarted || (end.kind === "failed" && end.step === "download");
     return { end, unitReturn: this.unitReturn(access, port, session, end, isUntouched) };
   }
 

@@ -23,6 +23,17 @@ export interface GroupFlashReason {
   values: Record<string, unknown>;
 }
 
+/** Why a member's flash failed. */
+export interface GroupFlashFailure {
+  reason: GroupFlashReason;
+  /** Absent when the flash stopped before its row was started. */
+  step?: BenchFlashStep;
+  /** What the unit printed. */
+  deviceMessage?: string;
+  /** The platform did not take the failure. */
+  isUnrecorded?: boolean;
+}
+
 /** A flash stage, or what comes before it: checking the release, then issuing credentials. */
 export type GroupRunStage = "downloading" | "issuing" | BenchFlashStage;
 
@@ -33,8 +44,7 @@ export type GroupFlashRow =
   /** `unit` is what an Ambyte reported once it named the thing name its credentials carry. */
   | { kind: "succeeded"; version: string; unit?: AmbyteUnitReport }
   | { kind: "skipped"; reason: GroupFlashReason }
-  /** `step` is absent when the flash stopped before its row was started. */
-  | { kind: "failed"; reason: GroupFlashReason; step?: BenchFlashStep; deviceMessage?: string };
+  | ({ kind: "failed" } & GroupFlashFailure);
 
 /** The release picked for a member's family, the one its unit runs, or why there is none. */
 export type MemberRelease =

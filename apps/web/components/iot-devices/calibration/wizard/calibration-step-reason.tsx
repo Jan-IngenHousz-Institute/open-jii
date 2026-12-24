@@ -43,6 +43,7 @@ export function CalibrationStepReason({ reason }: { reason: StepReason }) {
             values: reason.reason.values,
             deviceMessage: reason.deviceMessage,
           }}
+          isUnrecorded={reason.isUnrecorded}
         />
       );
     case "mayNotFlash":

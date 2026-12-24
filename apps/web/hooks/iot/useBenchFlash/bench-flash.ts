@@ -20,6 +20,7 @@ import type { AmbyteUnitReport } from "./ambyte-unit-check";
 import type { AmbyteWifiOutcome } from "./ambyte-wifi-check";
 import type { CheckedRelease } from "./checked-release";
 import { FlashStopped } from "./flash-stopped";
+import { ResultNotRecorded } from "./result-not-recorded";
 
 /** Where a flash stopped, as the device action record keeps it. */
 export const BENCH_FLASH_STEPS = [
@@ -47,6 +48,11 @@ const STEPS_AFTER_WRITING: readonly BenchFlashStep[] = [
   "check_identity",
 ];
 
+/** Whether a flash that stopped at this step left the unit as it was. */
+export function isBeforeFirstWrite(step: BenchFlashStep): boolean {
+  return !STEPS_AFTER_WRITING.includes(step);
+}
+
 /**
  * The release whose write onto a device failed part way at a bench, from the device's flashes,
  * newest first. A flash that stopped before its first write left the unit as it was, so the one
@@ -62,7 +68,7 @@ export function unfinishedWriteOf(flashes: readonly DeviceAction[]): FlashWritte
       return null;
     }
 
-    if (STEPS_AFTER_WRITING.includes(step)) {
+    if (!isBeforeFirstWrite(step)) {
       return entry.written;
     }
   }
@@ -208,7 +214,7 @@ export class BenchFlash {
     }
 
     if (refusals.length > 0) {
-      throw new AggregateError(refusals, "A row did not take the flash's result");
+      throw new ResultNotRecorded(result);
     }
   }
 

@@ -517,6 +517,8 @@
           "release": "Version {{tag}}",
           "by": "Von {{name}}",
           "stoppedAt": "Angehalten beim Schritt „{{step}}“",
+          "stoppedBeforeWriting": "Angehalten beim Schritt „{{step}}“, bevor etwas geschrieben wurde",
+          "notRecorded": "Die Plattform hat dieses Ergebnis nicht erfasst.",
           "step": {
             "download": "Herunterladen",
             "check_release": "Release-Prüfung",

@@ -1,6 +1,7 @@
-import type { BenchFlashStep } from "@/hooks/iot/useBenchFlash/bench-flash";
-import type { GroupFlashReason } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
-import type { GroupFlashEndRow } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
+import type {
+  GroupFlashEndRow,
+  GroupFlashFailure,
+} from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type { ApiErrorText } from "@/util/apiError";
 
 /** What a sitting does for each unit, in the order it does it. */
@@ -14,7 +15,7 @@ export type SessionStep = (typeof SESSION_STEPS)[number];
 export type StepReason =
   | { source: "platform"; error: ApiErrorText }
   | { source: "bench"; headline: string; detail?: ApiErrorText }
-  | { source: "flash"; reason: GroupFlashReason; step?: BenchFlashStep; deviceMessage?: string }
+  | ({ source: "flash" } & GroupFlashFailure)
   | { source: "mayNotFlash"; name: string };
 
 /** One step's outcome, in the per-row shape bulk registration reports: done, or failed and why. */
@@ -134,6 +135,7 @@ export function flashOutcome(end: GroupFlashEndRow): StepOutcome {
           reason: end.reason,
           step: end.step,
           deviceMessage: end.deviceMessage,
+          isUnrecorded: end.isUnrecorded,
         },
       };
   }

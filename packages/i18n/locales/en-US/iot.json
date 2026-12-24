@@ -517,6 +517,8 @@
           "release": "Release {{tag}}",
           "by": "By {{name}}",
           "stoppedAt": "Stopped at {{step}}",
+          "stoppedBeforeWriting": "Stopped at {{step}}, before anything was written",
+          "notRecorded": "The platform did not record this result.",
           "step": {
             "download": "download",
             "check_release": "release check",

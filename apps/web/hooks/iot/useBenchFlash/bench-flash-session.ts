@@ -19,6 +19,7 @@ import type {
   KeptRelease,
 } from "./bench-flash";
 import type { CheckedRelease } from "./checked-release";
+import { ResultNotRecorded } from "./result-not-recorded";
 import { SerialAmbyteClock } from "./serial-ambyte-clock";
 import { SerialAmbyteWifi } from "./serial-ambyte-wifi";
 import { SerialUnitRestart } from "./serial-unit-restart";
@@ -55,13 +56,13 @@ export interface BenchFlashSessionParts {
   wifiOn?: (portOf: AnsweredPort) => AmbyteWifi;
 }
 
-/**
- * How a session ended. Without a result a record refused the start, or could not take the result;
- * `hasStarted` tells the two apart, since a refused start fails the rows before it.
- */
+/** How a session ended. */
 export interface BenchFlashSessionEnd {
+  /** False when a record refused the start, which fails the rows before it and leaves no result. */
   hasStarted: boolean;
   result?: BenchFlashResult;
+  /** A row that was started did not take the result, so the record still says it is running. */
+  isUnrecorded: boolean;
 }
 
 /** The device's flash row in the device action record, started and finished once. */
@@ -149,8 +150,16 @@ export class BenchFlashSession {
       now: () => access.now(),
     });
 
-    const result = await flash.run().catch(() => undefined);
-    return { hasStarted: this.startedRows === records.length, result };
+    try {
+      return { hasStarted: true, result: await flash.run(), isUnrecorded: false };
+    } catch (error) {
+      const hasStarted = this.startedRows === records.length;
+      return {
+        hasStarted,
+        result: error instanceof ResultNotRecorded ? error.result : undefined,
+        isUnrecorded: hasStarted,
+      };
+    }
   }
 
   // The credentials row first: a retry's start can be refused, and must leave no flash row.

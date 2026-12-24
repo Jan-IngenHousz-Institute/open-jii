@@ -169,6 +169,7 @@ const failsUnitCheck: Script = (report) => {
         values: { deviceSerial: "94A9901C2B02", reportedSerial: "94a9901c2bff" },
       },
       step: "check_unit",
+      isUnrecorded: true,
     },
     unitReturn: Promise.resolve<UnitReturn>({ kind: "port", port: fakePort() }),
   });
@@ -456,12 +457,16 @@ describe("GroupBenchFlash", () => {
 
     const mismatch = await resultsRow("Leaf 2");
     expect(within(mismatch).getByText("iot.groups.bench.flash.row.failed")).toBeVisible();
-    expect(mismatch).toHaveTextContent("iot.devices.firmware.flashes.step.check_unit");
+    expect(mismatch).toHaveTextContent(
+      "iot.devices.firmware.flashes.stoppedBeforeWriting:iot.devices.firmware.flashes.step.check_unit",
+    );
     expect(mismatch).toHaveTextContent("errors.reason.UNIT_MISMATCH:94A9901C2B02:94a9901c2bff");
+    expect(mismatch).toHaveTextContent("iot.devices.firmware.flashes.notRecorded");
 
     const unplugged = await resultsRow("Leaf 3");
     expect(unplugged).toHaveTextContent("iot.devices.firmware.flashes.step.write");
     expect(unplugged).toHaveTextContent("errors.reason.FLASH_WRITE_FAILED");
+    expect(unplugged).not.toHaveTextContent("iot.devices.firmware.flashes.notRecorded");
 
     expect(
       within(await resultsRow("PAR 1")).getByText("iot.groups.bench.flash.row.succeeded"),

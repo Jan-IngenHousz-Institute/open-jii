@@ -89,6 +89,7 @@ export function GroupBenchFlashResultRow({
           values: failed.reason.values,
           deviceMessage: failed.deviceMessage,
         }}
+        isUnrecorded={failed.isUnrecorded}
       />
     );
   }

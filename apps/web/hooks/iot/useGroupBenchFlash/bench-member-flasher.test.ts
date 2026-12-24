@@ -354,6 +354,7 @@ describe("BenchMemberFlasher", () => {
         reason: { code: "FLASH_WRITE_FAILED", values: {} },
         step: "write",
         deviceMessage: undefined,
+        isUnrecorded: false,
       },
       unitReturn: { kind: "lost" },
     });
@@ -401,6 +402,47 @@ describe("BenchMemberFlasher", () => {
       unitReturn: { kind: "port", port },
     });
     expect(unit.writes).toBe(0);
+  });
+
+  it("says why a flash stopped, though the record did not take it", async () => {
+    unit.mac = "94:a9:90:1c:2b:3e";
+    serveRecord();
+    server.mount(contract.iot.finishDeviceFlash, { status: 500 });
+
+    const { end } = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(
+        target(fakePort()),
+        { release: ambit },
+        reporter().report,
+      ),
+    );
+
+    expect(end).toMatchObject({
+      kind: "failed",
+      reason: { code: "UNIT_MISMATCH" },
+      step: "check_unit",
+      isUnrecorded: true,
+    });
+    expect(unit.writes).toBe(0);
+  });
+
+  it("says only that the result was not recorded when the write went through", async () => {
+    serveRecord();
+    server.mount(contract.iot.finishDeviceFlash, { status: 500 });
+
+    const { end } = await settled(
+      new BenchMemberFlasher(fakeAccess(() => true)).flash(
+        target(fakePort()),
+        { release: ambit },
+        reporter().report,
+      ),
+    );
+
+    expect(end).toEqual({
+      kind: "failed",
+      reason: { code: "FLASH_RESULT_NOT_RECORDED", values: {} },
+    });
+    expect(unit.writes).toBe(1);
   });
 
   it("walks a mock unit through the stages without recording anything", async () => {

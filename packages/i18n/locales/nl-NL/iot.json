@@ -517,6 +517,8 @@
           "release": "Versie {{tag}}",
           "by": "Door {{name}}",
           "stoppedAt": "Gestopt bij {{step}}",
+          "stoppedBeforeWriting": "Gestopt bij {{step}}, voordat er iets is geschreven",
+          "notRecorded": "Het platform heeft dit resultaat niet vastgelegd.",
           "step": {
             "download": "downloaden",
             "check_release": "releasecontrole",
