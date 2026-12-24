@@ -1010,7 +1010,7 @@
           "unregistered": "Kein für Sie sichtbares Gerät hat die Seriennummer {{serial}}.",
           "unregisteredPart": "Kein für Sie sichtbares Gerät passt zu den vier Bytes {{reported}}. Registrieren Sie es mit seiner vollständigen Bluetooth-Adresse.",
           "register": "In dieser Gruppe registrieren",
-          "uncomparable": "Kein Gerät ist als {{serial}} registriert, aber dieses Exemplar kann ein MiniPAR sein, der unter einer eingetippten Seriennummer registriert ist. Suchen Sie ihn auf der Seite Geräte, bevor Sie ihn erneut registrieren.",
+          "uncomparable": "Kein Gerät ist als {{serial}} registriert, aber dieses Exemplar kann eines sein, das unter einer eingetippten Seriennummer registriert ist. Suchen Sie es auf der Seite Geräte, bevor Sie es erneut registrieren.",
           "checking": "Die Plattform wird gefragt, welches Gerät dies ist."
         },
         "flash": {

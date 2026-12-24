@@ -1010,7 +1010,7 @@
           "unregistered": "No device you can see has the serial {{serial}}.",
           "unregisteredPart": "No device you can see fits the four bytes {{reported}}. Register it by its full Bluetooth address.",
           "register": "Register to this group",
-          "uncomparable": "No device is registered as {{serial}}, but this unit may be a MiniPAR registered under a typed serial. Find it on the Devices page before registering it again.",
+          "uncomparable": "No device is registered as {{serial}}, but this unit may be one registered under a typed serial. Find it on the Devices page before registering it again.",
           "checking": "Asking the platform which device this is."
         },
         "flash": {

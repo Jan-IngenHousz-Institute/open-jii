@@ -193,9 +193,9 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    device answers as the family the procedure is for and every required
    instrument is connected. Started from a device, the wizard also checks the
    serial number the unit reports against that device's record, and a different
-   serial stops the run; a unit that reports no serial, or a MiniPAR registered
-   before it reported its MAC, cannot be checked, so make sure the right one is
-   on the port. Started from a procedure's page, the wizard looks the serial
+   serial stops the run; a unit that reports no serial, or a MiniPAR or an Ambit
+   registered under anything but its MAC, cannot be checked, so make sure the
+   right one is on the port. Started from a procedure's page, the wizard looks the serial
    the unit reports up among the devices you can see, or asks **Which device is
    this?** when the firmware does not report one. An Ambit is asked for its
    serial as it connects, which Ambit firmware 1.3.0 or later answers. An older
@@ -212,8 +212,8 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    registered there with no dialog, and the run is recorded against the new
    device without connecting again. A unit that reports no serial is offered
    **Register this unit** instead, since its serial has to be typed, and so is a
-   MiniPAR that may be one registered before it reported its MAC; the dialog
-   starts on the unit's name. See
+   MiniPAR or an Ambit that may be one registered under a typed serial; the
+   dialog starts on the unit's name. See
    [Register a unit on the spot](/guide/devices-protocols/devices#register-a-unit-on-the-spot).
    Once the wizard knows which device the unit is, it reads the device's record
    and refuses two more units here, before anything is measured. A device marked
@@ -301,9 +301,9 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    put the right unit on the port and select **Reconnect the device**. **Write to device** first asks you to
    confirm, naming the device and its serial; check that the unit on the port is
    that device, then select **Write**. For a unit that did not report its
-   serial, the confirmation says the platform could not check it. A MiniPAR registered
-   before it reported its MAC is written with the same warning, since its registered
-   serial cannot be held against the MAC. **Write** writes each
+   serial, the confirmation says the platform could not check it. A MiniPAR or an
+   Ambit registered under anything but its MAC is written with the same warning, since
+   its registered serial cannot be held against the MAC. **Write** writes each
    approved block and verifies it by reading it back. A block that is not
    verified may have reached the device in part, for example because the cable
    came out during the write, so do not measure with the device until a write has
@@ -426,8 +426,8 @@ calibrated from the phone: a simulated device, a device marked as a
 [bench reference](#bench-references), a MultispeQ on a USB cable whose four address bytes fit
 more than one registered MultispeQ (connect it over Bluetooth instead), or a device
 you do not have **Can edit** on. Whoever registered the device, or an owner or
-admin of its organization, can give you **Can edit**. A MiniPAR that may be one
-registered before openJII could read its serial shows **Calibrate** once you have
+admin of its organization, can give you **Can edit**. A MiniPAR or an Ambit that
+may be one registered under a typed serial shows **Calibrate** once you have
 [said which device it is](/guide/devices-protocols/continuous-sensors#register-an-ambit-or-minipar-from-the-phone).
 The phone runs one calibration at a time: while one is open, a device's row says so
 in place of **Calibrate**, and you can still reconnect the device there. If you close a

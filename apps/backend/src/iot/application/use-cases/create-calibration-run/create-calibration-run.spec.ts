@@ -535,18 +535,25 @@ describe("CreateCalibrationRunUseCase", () => {
       assertSuccess(result);
     });
 
-    // Typed before a MiniPAR reported its MAC, so nothing the unit reports can be held against it.
-    it("accepts any MAC from a MiniPAR registered under a serial that is not one", async () => {
-      const typed = await testApp.createIotDevice({
-        createdBy: userId,
-        deviceType: "minipar",
-        serialNumber: "MP-07",
-      });
+    // The unit reports its MAC, which nothing typed at registration can be held against.
+    it.each(["minipar", "ambit"] as const)(
+      "accepts any MAC from a unit of the %s family registered under a serial that is not one",
+      async (family) => {
+        const typed = await testApp.createIotDevice({
+          createdBy: userId,
+          deviceType: family,
+          serialNumber: "LAB-07",
+        });
 
-      const result = await run({ deviceId: typed.id, reportedSerial: "A4:CF:12:6B:3E:01" });
+        const result = await run({
+          deviceId: typed.id,
+          definitionId: await createDefinition({ family }),
+          reportedSerial: "A4:CF:12:6B:3E:01",
+        });
 
-      assertSuccess(result);
-    });
+        assertSuccess(result);
+      },
+    );
 
     describe("a MultispeQ registered under its full Bluetooth address", () => {
       let multispeqId: string;

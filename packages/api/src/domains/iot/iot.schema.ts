@@ -186,15 +186,17 @@ export function serialSpellings(serial: string, family: SensorFamily): string[] 
   return [normalized, bytes.reverse().join("")];
 }
 
-/** Whether a family's devices may be registered under a serial its units cannot be held against. */
+/**
+ * Whether a family's devices may be registered under a serial its units cannot be held against,
+ * as its units report their address. An Ambyte does too, but is left out: a group's bench offers
+ * no Register while a unit may be such a device, so one typed serial would keep every new Ambyte
+ * from being registered there.
+ */
 export function mayHoldUncomparableSerial(family: SensorFamily): boolean {
-  return family === "minipar";
+  return family === "minipar" || family === "ambit";
 }
 
-/**
- * Whether a registered serial can be held against the one a unit reports. A MiniPAR reports its
- * MAC, so one registered under a serial typed before it did is compared to nothing.
- */
+/** Whether a registered serial can be held against the one a unit reports. */
 export function isComparableSerial(registered: string, family: SensorFamily): boolean {
   return !mayHoldUncomparableSerial(family) || isSixBytes(registered);
 }
@@ -356,7 +358,7 @@ export const zLookupIotDeviceResponse = z.object({
     .array(zIotDevice)
     .optional()
     .describe(
-      "Only when no device matches and the family may hold a serial its units cannot be held against, such as a MiniPAR registered before it reported its MAC: the devices of that family the caller can see under such a serial, without the retired ones. Any of them may be the unit asked about.",
+      "Only when no device matches and the family may hold a serial its units cannot be held against, such as a MiniPAR or an Ambit registered under anything but its MAC: the devices of that family the caller can see under such a serial, without the retired ones. Any of them may be the unit asked about.",
     ),
 });
 

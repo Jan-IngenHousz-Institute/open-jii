@@ -216,24 +216,25 @@ describe("Iot Schema", () => {
       expect(isComparableSerial("a4cf126b3e01", "minipar")).toBe(true);
     });
 
-    // Typed before the platform read a MiniPAR's MAC, so nothing the unit reports can match it.
-    it("holds a MiniPAR registered under any other serial against nothing", () => {
-      expect(isComparableSerial("MP-07", "minipar")).toBe(false);
-      expect(isComparableSerial("SEED-SN-0005", "minipar")).toBe(false);
-      expect(isComparableSerial("A4:CF:12:6B:3E", "minipar")).toBe(false);
-    });
+    // The unit reports its MAC, so nothing it says can match a name or a label typed for it.
+    it.each(["minipar", "ambit"] as const)(
+      "holds one of the %s family registered under any other serial against nothing",
+      (family) => {
+        expect(mayHoldUncomparableSerial(family)).toBe(true);
+        expect(isComparableSerial("A4:CF:12:6B:3E:01", family)).toBe(true);
+        expect(isComparableSerial("MP-07", family)).toBe(false);
+        expect(isComparableSerial("SEED-SN-0005", family)).toBe(false);
+        expect(isComparableSerial("A4:CF:12:6B:3E", family)).toBe(false);
+      },
+    );
 
-    it("holds every other family against whatever it is registered under", () => {
-      expect(isComparableSerial("MP-07", "ambit")).toBe(true);
-      expect(isComparableSerial("MP-07", "multispeq")).toBe(true);
-      expect(isComparableSerial("MP-07", "generic")).toBe(true);
-    });
-
-    it("leaves only a MiniPAR's devices able to hold a serial no unit can be held against", () => {
-      expect(mayHoldUncomparableSerial("minipar")).toBe(true);
-      expect(mayHoldUncomparableSerial("ambit")).toBe(false);
-      expect(mayHoldUncomparableSerial("multispeq")).toBe(false);
-    });
+    it.each(["multispeq", "ambyte", "generic"] as const)(
+      "holds one of the %s family against whatever it is registered under",
+      (family) => {
+        expect(mayHoldUncomparableSerial(family)).toBe(false);
+        expect(isComparableSerial("MP-07", family)).toBe(true);
+      },
+    );
   });
 
   describe("zUpdateIotDeviceBody", () => {

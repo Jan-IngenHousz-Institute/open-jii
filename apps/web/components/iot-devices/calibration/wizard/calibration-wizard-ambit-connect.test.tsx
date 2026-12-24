@@ -11,7 +11,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import { serialsMatch } from "@repo/api/domains/iot/iot.schema";
+import {
+  isComparableSerial,
+  mayHoldUncomparableSerial,
+  serialsMatch,
+} from "@repo/api/domains/iot/iot.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type { ITransportAdapter } from "@repo/iot";
 
@@ -86,20 +90,33 @@ const AMBIT = createIotDevice({
   name: "Greenhouse Ambit",
 });
 
+/** Registered under its label, which nothing an Ambit reports can match. */
+const LABELLED = createIotDevice({
+  deviceType: "ambit",
+  serialNumber: "AMB-07",
+  name: "Ambit 7",
+});
+
 /** A platform holding the devices given, which registers others as they come. */
-function mountPlatform(devices: IotDevice[], uncomparable?: IotDevice[]) {
+function mountPlatform(devices: IotDevice[]) {
   const held = [...devices];
   server.mount(contract.iot.getIotDevice, {
     body: ({ params }: SpyCall) =>
       createIotDeviceDetail(held.find((device) => device.id === params.deviceId)),
   });
   const lookup = server.mount(contract.iot.lookupIotDevice, {
-    body: ({ query }: SpyCall) => ({
-      device:
-        held.find((device) => serialsMatch(query.serialNumber, device.serialNumber, "ambit")) ??
-        null,
-      uncomparable,
-    }),
+    body: ({ query }: SpyCall) => {
+      const match = held.find((device) =>
+        serialsMatch(query.serialNumber, device.serialNumber, "ambit"),
+      );
+      if (match !== undefined || !mayHoldUncomparableSerial("ambit")) {
+        return { device: match ?? null };
+      }
+      const uncomparable = held.filter(
+        (device) => !isComparableSerial(device.serialNumber, "ambit"),
+      );
+      return { device: null, uncomparable };
+    },
   });
   const register = server.mount(contract.iot.registerIotDevice, {
     status: 201,
@@ -198,10 +215,20 @@ describe("an Ambit at the wizard's Connect", { timeout: 30_000 }, () => {
     await waitFor(() => expect(next()).toBeEnabled(), { timeout: 10_000 });
   });
 
-  it("offers Register with its serial filled in beside an Ambit it may be", async () => {
-    const typed = createIotDevice({ deviceType: "ambit", serialNumber: "AMB-07", name: "Ambit 7" });
+  it("asks whether it is the one registered under its label, and registers no second device", async () => {
     plugAmbit(infoReply(REPORTED));
-    const { register } = mountPlatform([], [typed]);
+    const { register } = mountPlatform([LABELLED]);
+    renderSitting();
+    await connect();
+
+    await userEvent.click(await screen.findByRole("radio", { name: /Ambit 7/ }));
+    await waitFor(() => expect(next()).toBeEnabled(), { timeout: 10_000 });
+    expect(register.called).toBe(false);
+  });
+
+  it("offers Register with its serial filled in beside an Ambit it may be", async () => {
+    plugAmbit(infoReply(REPORTED));
+    const { register } = mountPlatform([LABELLED]);
     renderSitting();
     await connect();
 
@@ -221,6 +248,17 @@ describe("an Ambit at the wizard's Connect", { timeout: 30_000 }, () => {
     expect(await screen.findByText("iot.calibration.connect.wrongUnit")).toBeInTheDocument();
     expect(next()).toBeDisabled();
     expect(sent).not.toContain("reboot");
+  });
+
+  it("runs a device registered under its label on its own tab, saying the unit is unchecked", async () => {
+    plugAmbit(infoReply(REPORTED));
+    mountPlatform([LABELLED]);
+    renderForDevice(LABELLED);
+    await connect();
+
+    expect(await screen.findByText("iot.calibration.connect.uncomparableUnit")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.connect.wrongUnit")).toBeNull();
+    await waitFor(() => expect(next()).toBeEnabled(), { timeout: 10_000 });
   });
 
   it("confirms the device's own Ambit on its tab, in either byte order", async () => {
