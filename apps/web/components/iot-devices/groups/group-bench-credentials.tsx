@@ -221,6 +221,7 @@ export function GroupBenchCredentials({
 
         <GroupBenchReleasesCard
           description={t("iot.groups.bench.credentials.releasesDescription")}
+          emptyText={t("iot.groups.bench.credentials.releasesEmpty")}
           families={families}
           keepsRunning
           disabled={isRunning}
@@ -240,6 +241,7 @@ export function GroupBenchCredentials({
       </div>
 
       <GroupBenchResultsCard
+        action="credentials"
         members={members}
         rows={flash.rows}
         runAction={flash.runAction}

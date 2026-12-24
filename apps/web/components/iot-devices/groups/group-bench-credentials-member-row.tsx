@@ -58,7 +58,7 @@ export function GroupBenchCredentialsMemberRow({
         : undefined;
     }
     return eligibility.reason === "mayNotFlash"
-      ? t("iot.devices.flashUnit.mayNotFlash", { name: label })
+      ? t("iot.groups.bench.credentials.mayNotWrite", { name: label })
       : t(`iot.groups.bench.flash.ineligible.${eligibility.reason}`, {
           productName: getSensorFamilyLabel(member.deviceType),
         });

@@ -94,6 +94,7 @@ export function GroupBenchFlash({
         <GroupBenchActionCard action="flash" disabled={isRunning} onActionChange={onActionChange} />
         <GroupBenchReleasesCard
           description={t("iot.groups.bench.flash.releasesDescription")}
+          emptyText={t("iot.groups.bench.flash.releasesEmpty")}
           families={families}
           keepsRunning={false}
           disabled={isRunning}
@@ -113,6 +114,7 @@ export function GroupBenchFlash({
       </div>
 
       <GroupBenchResultsCard
+        action="flash"
         members={members}
         rows={flash.rows}
         runAction={flash.runAction}

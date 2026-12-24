@@ -190,7 +190,7 @@ export function GroupBenchContent() {
 
       {isFlashing && (
         <p role="status" className="text-muted-foreground mb-4 text-sm">
-          {t("iot.groups.bench.flash.connectPaused")}
+          {t(`iot.groups.bench.${flash.runAction}.connectPaused`)}
         </p>
       )}
 

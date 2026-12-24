@@ -357,7 +357,7 @@ describe("GroupBenchCredentials", () => {
 
     await waitFor(() => {
       expect(
-        within(deviceRow("Byte 2")).getByText("iot.devices.flashUnit.mayNotFlash:Byte 2"),
+        within(deviceRow("Byte 2")).getByText("iot.groups.bench.credentials.mayNotWrite:Byte 2"),
       ).toBeVisible();
     });
     expect(
@@ -379,6 +379,22 @@ describe("GroupBenchCredentials", () => {
     expect(
       screen.getByRole("button", { name: "iot.groups.bench.credentials.start:1" }),
     ).toBeEnabled();
+  });
+
+  it("speaks of Credentials while nothing has run and it reaches no member", async () => {
+    const leaf = createDeviceGroupMember({
+      name: "Leaf 1",
+      deviceType: "ambit",
+      serialNumber: "94:A9:90:1C:2B:01",
+    });
+    mountBench({ members: [leaf], units: [unitFor(leaf, "1.3.0")] });
+
+    render(<GroupBenchContent />);
+    expect(await screen.findByText("iot.groups.bench.flash.resultsEmpty")).toBeVisible();
+    await chooseCredentials();
+
+    expect(screen.getByText("iot.groups.bench.credentials.resultsEmpty")).toBeVisible();
+    expect(screen.getByText("iot.groups.bench.credentials.releasesEmpty")).toBeVisible();
   });
 
   it("says a member is bound to other experiments than the one picked", async () => {
@@ -623,6 +639,7 @@ describe("GroupBenchCredentials", () => {
         "iot.devices.firmware.flash.stage.joining",
       );
     });
+    expect(screen.getByText("iot.groups.bench.credentials.connectPaused")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "iot.groups.bench.flash.stop" }));
     joining.finish();
 

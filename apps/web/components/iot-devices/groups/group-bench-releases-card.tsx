@@ -16,6 +16,8 @@ import { GroupBenchFlashReleaseSelect } from "./group-bench-flash-release-select
 
 interface GroupBenchReleasesCardProps {
   description: string;
+  /** Said when the picked action reaches no member that takes a release. */
+  emptyText: string;
   families: GroupBenchFamily[];
   /** No release keeps the one each unit runs, rather than skipping the family's members. */
   keepsRunning: boolean;
@@ -27,6 +29,7 @@ interface GroupBenchReleasesCardProps {
 /** One release for each family among the members the picked action reaches. */
 export function GroupBenchReleasesCard({
   description,
+  emptyText,
   families,
   keepsRunning,
   disabled,
@@ -63,9 +66,7 @@ export function GroupBenchReleasesCard({
         {hasFamilies ? (
           families.map(renderReleaseSelect)
         ) : (
-          <p className="text-muted-foreground text-xs">
-            {t("iot.groups.bench.flash.releasesEmpty")}
-          </p>
+          <p className="text-muted-foreground text-xs">{emptyText}</p>
         )}
       </CardContent>
     </Card>

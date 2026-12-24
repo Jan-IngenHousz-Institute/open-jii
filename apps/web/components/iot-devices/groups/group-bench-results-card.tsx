@@ -14,6 +14,8 @@ import type { GroupBenchAction } from "./group-bench-action-card";
 import { GroupBenchFlashResults } from "./group-bench-flash-results";
 
 interface GroupBenchResultsCardProps {
+  /** The action that is picked. */
+  action: GroupBenchAction;
   members: IotDeviceGroupMember[];
   rows: GroupFlashRows;
   /** The action of the run the rows belong to. */
@@ -25,6 +27,7 @@ interface GroupBenchResultsCardProps {
 
 /** Each member's outcome in this visit's run, else its latest row in the device action record. */
 export function GroupBenchResultsCard({
+  action,
   members,
   rows,
   runAction,
@@ -58,6 +61,7 @@ export function GroupBenchResultsCard({
         </CardHeader>
         <CardContent>
           <GroupBenchFlashResults
+            action={action}
             members={members}
             rows={rows}
             runAction={runAction}
