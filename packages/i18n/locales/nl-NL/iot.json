@@ -873,7 +873,7 @@
         "outsideDraftUnreported": "Dit concept geldt voor firmware {{range}}. Deze unit meldt geen firmwareversie, dus het concept kan er niet op worden geprobeerd.",
         "draftReleased": "Deze kalibratie is vrijgegeven nadat u deze pagina opende, dus er is geen concept meer om te proberen. Start een nieuwe run vanaf de pagina van de kalibratie.",
         "draftUnchecked": "Het concept kon niet op wijzigingen worden gecontroleerd, dus er is niets gestart. Controleer uw verbinding en probeer het opnieuw.",
-        "draftRigChanged": "De instrumenten die dit concept nodig heeft, zijn gewijzigd. Verbind wat hier staat en start daarna opnieuw."
+        "rigChanged": "De instrumenten die deze kalibratie nodig heeft, zijn gewijzigd. Verbind wat hier staat en start daarna opnieuw."
       },
       "prompt": {
         "confirmLabel": "Typ {{token}} om door te gaan",

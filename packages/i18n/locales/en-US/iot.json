@@ -873,7 +873,7 @@
         "outsideDraftUnreported": "This draft applies to firmware {{range}}. This unit reports no firmware version, so the draft cannot be tried on it.",
         "draftReleased": "This calibration was released after you opened this page, so there is no draft left to try. Start a new run from the calibration's page.",
         "draftUnchecked": "The draft could not be checked for changes, so nothing was started. Check your connection and try again.",
-        "draftRigChanged": "The instruments this draft needs have changed. Connect what is listed here, then start again."
+        "rigChanged": "The instruments this calibration needs have changed. Connect what is listed here, then start again."
       },
       "prompt": {
         "confirmLabel": "Type {{token}} to continue",

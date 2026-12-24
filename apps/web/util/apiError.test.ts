@@ -9,7 +9,7 @@ import deCommon from "@repo/i18n/locales/de-DE/common.json";
 import enCommon from "@repo/i18n/locales/en-US/common.json";
 import nlCommon from "@repo/i18n/locales/nl-NL/common.json";
 
-import { describeApiError, parseApiError } from "./apiError";
+import { describeApiError, isRefusal, parseApiError } from "./apiError";
 
 vi.unmock("@repo/i18n/client");
 
@@ -186,6 +186,17 @@ describe("describeApiError", () => {
       );
     });
 
+    it("says a draft's range was changed under the run, and what it is now", () => {
+      const error = refusal("DRAFT_OUT_OF_RANGE", {
+        definitionName: "MiniPAR bench",
+        range: { minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+      });
+
+      expect(describeApiError(error, i18n.t).text).toBe(
+        "The firmware range of MiniPAR bench was changed while you measured. The draft now applies to firmware 1.06 and later, which leaves this unit out, so these readings cannot be recorded.",
+      );
+    });
+
     it("names a range once however many versions share it", () => {
       const error = refusal("FIRMWARE_OUT_OF_RANGE", {
         firmwareVersion: "1.06",
@@ -200,6 +211,25 @@ describe("describeApiError", () => {
         "No released version of this calibration applies to firmware 1.06. The released versions apply to up to 1.05, any firmware.",
       );
     });
+  });
+});
+
+describe("isRefusal", () => {
+  /** As the API client hands an error on: the oRPC error with the response's status. */
+  function answered(status: number) {
+    return Object.assign(new ORPCError("BAD_REQUEST"), { status });
+  }
+
+  it.each([400, 401, 403, 404, 409, 422])("holds a %s for the server's answer", (status) => {
+    expect(isRefusal(answered(status))).toBe(true);
+  });
+
+  it.each([408, 429, 500, 502, 503])("holds a %s for one that may pass next time", (status) => {
+    expect(isRefusal(answered(status))).toBe(false);
+  });
+
+  it("does not take a lost connection for an answer", () => {
+    expect(isRefusal(new TypeError("Failed to fetch"))).toBe(false);
   });
 });
 

@@ -4,6 +4,7 @@ import z from "zod";
 import type { FirmwareRange } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
 import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
@@ -65,6 +66,19 @@ export function parseApiError(
   return undefined;
 }
 
+const SERVER_FAILURE_STATUS = 500;
+/** Request timeout and too many requests: the server asks for the same request later. */
+const LATER_STATUSES = [408, 429];
+
+/**
+ * The server answered and said no, so the same request sent again gets the same answer. A
+ * request that got no answer, or that the server could not carry out, may pass the next time.
+ */
+export function isRefusal(error: unknown): boolean {
+  const status = getOpenAPIError(error)?.status;
+  return status !== undefined && status < SERVER_FAILURE_STATUS && !LATER_STATUSES.includes(status);
+}
+
 // A code in REASON_CODES without an English sentence fails the type check here.
 type ReasonSentenceKey = `errors.reason.${keyof (typeof enCommon)["errors"]["reason"]}`;
 
@@ -95,6 +109,9 @@ export function describeApiError(error: unknown, t: Translate): ApiErrorText {
 
 /** Only the firmware codes carry structured values; their ranges reach the sentence as words. */
 function sentenceValues(values: ReasonCodeDetails<ReasonCode>, t: Translate) {
+  if ("range" in values) {
+    return { ...values, range: firmwareRangeInWords(values.range, t) };
+  }
   if (!("ranges" in values)) {
     return values;
   }
