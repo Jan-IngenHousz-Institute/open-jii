@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { MaintenancePage } from "~/components/maintenance-page";
+import { LocaleMaintenance } from "~/components/error-theme";
 import { loadPostHog } from "~/lib/posthog-client";
 
 export default function LocaleError({ error }: { error: Error & { digest?: string } }) {
@@ -12,5 +12,5 @@ export default function LocaleError({ error }: { error: Error & { digest?: strin
     );
   }, [error]);
 
-  return <MaintenancePage />;
+  return <LocaleMaintenance />;
 }

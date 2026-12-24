@@ -1,6 +1,7 @@
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { notFound } from "next/navigation";
+import { StrictMode } from "react";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -25,7 +26,11 @@ describe("UnsubscribeContent", () => {
       body: { category: "requests_and_invitations" },
     });
 
-    renderContent();
+    render(
+      <StrictMode>
+        <UnsubscribeContent token={TOKEN} locale="en-US" />
+      </StrictMode>,
+    );
 
     expect(screen.getByRole("status")).toHaveTextContent("unsubscribe.working");
     expect(

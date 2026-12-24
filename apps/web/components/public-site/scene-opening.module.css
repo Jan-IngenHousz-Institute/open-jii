@@ -1,0 +1,106 @@
+/* A page may set `--scene-height`, the least height of the photo and card on a wide screen. */
+/* Reaches as far below the title as the photo needs to appear, and no further than the photo. */
+.sky {
+  bottom: -16rem;
+  background: linear-gradient(180deg, #022a40, #00518a 16rem, #0479ba 29rem);
+}
+.scene {
+  --overhang: 5rem;
+  display: flex;
+  min-height: var(--scene-height, calc(max(21rem, 31.5vw) + 14rem));
+}
+.photoBox {
+  top: -1.25rem;
+  bottom: var(--overhang);
+}
+.photo {
+  mask-image: linear-gradient(transparent, black 20%);
+}
+/* A dark photo starts at the top of a dark page, dimmed where the title stands. */
+.darkPhoto .photo {
+  mask-image: none;
+}
+:global(.dark) .darkPhoto .scene {
+  position: static;
+}
+:global(.dark) .darkPhoto .photoBox {
+  top: 0;
+}
+/* On a light page its edges would fade through gray. There it is a framed picture below the title. */
+:global(:root:not(.dark)) .darkPhoto .scene {
+  margin-top: clamp(1.75rem, 3vw, 2.75rem);
+}
+:global(:root:not(.dark)) .framed {
+  & .shade,
+  & .lowerEdge {
+    display: none;
+  }
+  & .scene {
+    min-height: clamp(34rem, 47vw, 45rem);
+  }
+  & .photo {
+    mask-image: none;
+  }
+  & .photoBox {
+    inset-inline: calc(max(0px, (100% - 1440px) / 2) + var(--public-gutter));
+    top: 0;
+    overflow: hidden;
+    border-radius: clamp(1rem, 1.7vw, 1.5rem);
+  }
+  & .card {
+    margin-right: clamp(1rem, 3vw, 3rem);
+  }
+}
+/* As high as the title and its text, and a little more. */
+.shade {
+  position: absolute;
+  inset: 0 0 -8rem;
+  z-index: -5;
+  background: linear-gradient(
+    rgb(0 0 0 / 0.72),
+    rgb(0 0 0 / 0.66) calc(100% - 8rem),
+    rgb(0 0 0 / 0.24) calc(100% - 3.5rem),
+    transparent
+  );
+}
+.lowerEdge {
+  /* A hair further than the photo, whose edge may fall between two pixels. */
+  bottom: -1px;
+  --dissolve-from: calc(100% - 19rem);
+}
+.card {
+  width: min(41%, 35rem);
+  min-width: 26rem;
+}
+@media (max-width: 930px) {
+  .scene {
+    min-height: 0;
+    padding-top: max(17rem, 44vw);
+  }
+  /* A page may set `--scene-photo-height`, so that what matters in the photo ends above the card. */
+  .photoBox {
+    top: 0;
+    height: var(--scene-photo-height, auto);
+  }
+  .photo {
+    mask-image: linear-gradient(transparent, black 12%);
+  }
+  .lowerEdge {
+    --dissolve-from: calc(100% - var(--scene-dissolve, 13rem));
+  }
+  .card {
+    width: 100%;
+    min-width: 0;
+  }
+  :global(:root:not(.dark)) .framed {
+    & .scene {
+      min-height: 0;
+    }
+    & .photoBox {
+      height: calc(max(17rem, 44vw) + 4rem);
+    }
+    & .card {
+      margin-inline: 0.75rem;
+    }
+  }
+}

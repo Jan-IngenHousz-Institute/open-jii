@@ -1,11 +1,13 @@
 import { draftMode } from "next/headers";
+import Link from "next/link";
 import { getTermsAndConditions } from "~/components/cms/fetch-terms-and-conditions";
+import { hasText } from "~/components/cms/public-home/public-rich-text";
 import {
   TermsAndConditionsContent,
   TermsAndConditionsTitle,
 } from "~/components/cms/terms-and-conditions";
+import { withinTimeLimit } from "~/lib/time-limit";
 
-import type { PageTermsAndConditionsFieldsFragment } from "@repo/cms/lib/__generated/sdk";
 import initTranslations from "@repo/i18n/server";
 
 interface TermsAndConditionsDialogProps {
@@ -21,11 +23,9 @@ export async function TermsAndConditionsDialog({ locale }: TermsAndConditionsDia
     namespaces: ["common"],
   });
 
-  try {
-    const termsQuery = await getTermsAndConditions(locale, preview);
-    const termsAndConditions = termsQuery.pageTermsAndConditionsCollection
-      ?.items[0] as PageTermsAndConditionsFieldsFragment;
-
+  const termsQuery = await withinTimeLimit(getTermsAndConditions(locale, preview), null);
+  const termsAndConditions = termsQuery?.pageTermsAndConditionsCollection?.items[0];
+  if (termsAndConditions && hasText(termsAndConditions.content?.json)) {
     return {
       title: (
         <TermsAndConditionsTitle
@@ -42,14 +42,24 @@ export async function TermsAndConditionsDialog({ locale }: TermsAndConditionsDia
         />
       ),
     };
-  } catch {
-    return {
-      title: t("registration.termsAndConditions"),
-      content: (
-        <div className="text-muted-foreground space-y-2 text-sm">
-          <p>{t("errors.termsUnavailable")}</p>
-        </div>
-      ),
-    };
   }
+
+  return {
+    title: t("registration.termsAndConditions"),
+    content: (
+      <div className="text-muted-foreground space-y-2 text-sm">
+        <p>{t("errors.termsUnavailable")}</p>
+        <p>
+          {/* In a new tab, so that a form being filled in stays as it is. */}
+          <Link
+            href={`/${locale}/terms-and-conditions`}
+            target="_blank"
+            className="text-primary underline"
+          >
+            {t("registration.termsAndConditions")}
+          </Link>
+        </p>
+      </div>
+    ),
+  };
 }

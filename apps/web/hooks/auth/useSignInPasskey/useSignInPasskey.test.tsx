@@ -20,9 +20,21 @@ describe("useSignInPasskey", () => {
     const data = await result.current.mutateAsync(undefined);
 
     expect(authClient.signIn.passkey).toHaveBeenCalledWith(undefined);
-    expect(data).toBeNull();
+    expect(data).toEqual({ data: null, isRefreshed: true });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["auth"] });
     expect(revalidateAuth).toHaveBeenCalled();
+  });
+
+  it("stands by a verified sign-in when the pages cannot be refreshed", async () => {
+    vi.mocked(authClient.signIn.passkey).mockResolvedValue({ data: null, error: null } as never);
+    vi.mocked(revalidateAuth).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    const { result } = renderHook(() => useSignInPasskey());
+
+    await expect(result.current.mutateAsync({ autoFill: true })).resolves.toEqual({
+      data: null,
+      isRefreshed: false,
+    });
   });
 
   it("passes autoFill through for conditional UI", async () => {
@@ -31,7 +43,9 @@ describe("useSignInPasskey", () => {
     const { result } = renderHook(() => useSignInPasskey());
     await result.current.mutateAsync({ autoFill: true });
 
-    expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true });
+    expect(authClient.signIn.passkey).toHaveBeenCalledWith(
+      expect.objectContaining({ autoFill: true }),
+    );
   });
 
   it("throws when the response contains an error", async () => {
@@ -82,6 +96,25 @@ describe("useSignInPasskey", () => {
         code: error.code,
         message: error.message,
         isCeremonyCancelled,
+      });
+    },
+  );
+
+  it.each([true, false])(
+    "tells whether a passkey was picked before a failure: %s",
+    async (picked) => {
+      vi.mocked(authClient.signIn.passkey).mockImplementation(async (options) => {
+        if (picked) await options?.fetchOptions?.onRequest?.({} as never);
+        return {
+          data: null,
+          error: { message: "Server error", status: 500, statusText: "Internal Server Error" },
+        };
+      });
+
+      const { result } = renderHook(() => useSignInPasskey());
+
+      await expect(result.current.mutateAsync({ autoFill: true })).rejects.toMatchObject({
+        hasPickedPasskey: picked,
       });
     },
   );

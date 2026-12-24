@@ -74,12 +74,24 @@ export function EmailLoginForm({
       return;
     }
 
+    // The attempt starts by itself, so until a passkey is picked its failure is not theirs to fix.
+    const hasPickedPasskey = error instanceof PasskeySignInError && error.hasPickedPasskey;
+    if (!hasPickedPasskey) return;
+
     toast({ description: t("auth.passkeyError"), variant: "destructive" });
   }
 
-  function handleAutofillPasskeySuccess(data: unknown) {
+  function handleAutofillPasskeySuccess({
+    data,
+    isRefreshed,
+  }: {
+    data: unknown;
+    isRefreshed: boolean;
+  }) {
     if (didFollowAppRedirect(data)) return;
-    navigateFromAuth(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl), router);
+    navigateFromAuth(getExpiredOAuthReturn(locale) ?? getAuthCallback(callbackUrl), router, {
+      isFullLoad: !isRefreshed,
+    });
   }
 
   useEffect(() => {

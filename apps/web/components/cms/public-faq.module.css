@@ -1,0 +1,37 @@
+/* The answer's first sentence, which gives way to the answer. */
+.preview {
+  display: grid;
+  grid-template-rows: 1fr;
+  padding-top: 0.625rem;
+}
+.question[open] .preview {
+  grid-template-rows: 0fr;
+  padding-top: 0;
+  visibility: hidden;
+  opacity: 0;
+}
+/* The browser opens an answer; where it can, the page makes room smoothly instead of jumping. */
+@media (prefers-reduced-motion: no-preference) {
+  .question {
+    interpolate-size: allow-keywords;
+  }
+  .preview {
+    transition:
+      grid-template-rows 320ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      padding-top 320ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      opacity 160ms ease-out;
+  }
+  .question::details-content {
+    height: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      height 320ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      opacity 220ms ease-out,
+      content-visibility 320ms allow-discrete;
+  }
+  .question[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+}

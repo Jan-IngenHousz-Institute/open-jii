@@ -1,11 +1,18 @@
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import { revalidateAuth } from "~/app/actions/revalidate";
+import { navigateFromAuth } from "~/lib/auth-callback";
 import { QueryProvider } from "~/providers/QueryProvider";
 
 import { authClient } from "@repo/auth/client";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { PasskeyLoginButton } from "./passkey-login-button";
+
+vi.mock("~/lib/auth-callback", async (importOriginal) => {
+  const actual = await importOriginal<{ navigateFromAuth: () => void }>();
+  return { ...actual, navigateFromAuth: vi.fn(actual.navigateFromAuth) };
+});
 
 describe("PasskeyLoginButton", () => {
   beforeEach(() => {
@@ -38,6 +45,21 @@ describe("PasskeyLoginButton", () => {
     const { router } = render(<PasskeyLoginButton locale="en-US" callbackUrl={callbackUrl} />);
     await userEvent.setup().click(screen.getByRole("button", { name: "auth.loginWith-passkey" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(expected));
+  });
+
+  it("loads the destination in full when the sign-in worked and the refresh failed", async () => {
+    vi.mocked(revalidateAuth).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    vi.mocked(navigateFromAuth).mockImplementationOnce(() => undefined);
+    render(<PasskeyLoginButton locale="en-US" callbackUrl="/cb" />);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "auth.loginWith-passkey" }));
+
+    await waitFor(() =>
+      expect(navigateFromAuth).toHaveBeenLastCalledWith("/cb", expect.anything(), {
+        isFullLoad: true,
+      }),
+    );
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it("shows a destructive toast and does not redirect on failure", async () => {

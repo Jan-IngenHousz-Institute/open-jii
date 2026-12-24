@@ -1,3 +1,4 @@
+import { ActionLayout } from "@/components/public-action";
 import { TranslationBundles } from "@/components/translation-bundles";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -17,13 +18,10 @@ export default async function UnsubscribeLayout({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  const bundles = await loadNamespaceBundles(locale, ["notifications"]);
+  const [bundles, content] = await Promise.all([
+    loadNamespaceBundles(locale, ["notifications"]),
+    ActionLayout({ locale, children }),
+  ]);
 
-  return (
-    <TranslationBundles resources={bundles}>
-      <main className="flex min-h-screen w-full items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md">{children}</div>
-      </main>
-    </TranslationBundles>
-  );
+  return <TranslationBundles resources={bundles}>{content}</TranslationBundles>;
 }

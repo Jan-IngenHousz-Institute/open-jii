@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { draftMode } from "next/headers";
+import { notFound } from "next/navigation";
 import { cache } from "react";
 import { getTermsAndConditions } from "~/components/cms/fetch-terms-and-conditions";
+import { isPublicSiteLaunched } from "~/components/cms/public-home/load-public-home";
+import { PublicPolicy } from "~/components/cms/reading/public-policy";
 import { TermsAndConditionsPage } from "~/components/cms/terms-and-conditions";
 import { safeMetadata } from "~/lib/safe-metadata";
 
@@ -41,6 +44,13 @@ export default async function TermsAndConditionsPageRoute({ params }: TermsAndCo
   const { locale } = await params;
   const { isEnabled: preview } = await draftMode();
   const termsAndConditions = await getTermsAndConditionsData(locale, preview);
+
+  if (await isPublicSiteLaunched(locale)) {
+    // The query's cast hides that the entry may be missing.
+    const page = termsAndConditions as PageTermsAndConditionsFieldsFragment | undefined;
+    if (!page) notFound();
+    return <PublicPolicy page={page} locale={locale} preview={preview} />;
+  }
 
   return (
     <TermsAndConditionsPage

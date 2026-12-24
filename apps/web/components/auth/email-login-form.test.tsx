@@ -1,14 +1,24 @@
 import { createSession } from "@/test/factories";
+import { barleyPath, droughtPath, polytunnelPath } from "@/test/public-home-fixtures";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { revalidateAuth } from "~/app/actions/revalidate";
+import { navigateFromAuth } from "~/lib/auth-callback";
 import { QueryProvider } from "~/providers/QueryProvider";
 
 import { authClient, cancelPasskeyCeremony } from "@repo/auth/client";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { EmailLoginForm } from "./email-login-form";
+import { PublicAuthPage } from "./public-auth-page";
+
+vi.mock("~/lib/auth-callback", async (importOriginal) => {
+  const actual = await importOriginal<{ navigateFromAuth: () => void }>();
+  return { ...actual, navigateFromAuth: vi.fn(actual.navigateFromAuth) };
+});
+vi.mock("@/components/language-switcher", () => ({ LanguageSwitcher: () => null }));
 
 // InputOTP doesn't work well in jsdom, provide a testable shim
 vi.mock("@repo/ui/components/input-otp", async () => {
@@ -97,6 +107,8 @@ function holdPasskeyUntilCancelled() {
   );
 }
 
+const autofillAttempt: unknown = expect.objectContaining({ autoFill: true });
+
 type PasskeyResult = Awaited<ReturnType<typeof authClient.signIn.passkey>>;
 
 // What the passkey client resolves when its options arrive after the webauthn input has gone.
@@ -109,6 +121,11 @@ const optionsAfterInputGone: PasskeyResult = {
     statusText: "BAD_REQUEST",
   },
 };
+
+const failedWith = (status: number, statusText: string, code?: string): PasskeyResult => ({
+  data: null,
+  error: { code, message: statusText, status, statusText } as NonNullable<PasskeyResult["error"]>,
+});
 
 function holdPasskeyResult() {
   let release: (result: PasskeyResult) => void = () => undefined;
@@ -166,21 +183,52 @@ describe("EmailLoginForm", () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(expected));
   });
 
-  it("keeps Equipment as the destination when email sign-in needs registration", async () => {
-    vi.mocked(authClient.signIn.emailOtp).mockResolvedValue({
-      error: null,
-      data: { user: { registered: false } },
-    });
-    const callbackUrl = "http://localhost:3100/login/openjii";
-    const { router } = render(<EmailLoginForm {...defaultProps} callbackUrl={callbackUrl} />);
-    await submitEmail();
-    await submitOTP();
-    await waitFor(() =>
-      expect(router.push).toHaveBeenCalledWith(
-        `/en-US/register?callbackUrl=${encodeURIComponent(callbackUrl)}`,
-      ),
-    );
-  });
+  it.each([
+    [`/en-US${barleyPath}`, "signIn.experiment"],
+    [`/en-US${droughtPath}`, "signIn.dashboard"],
+    [`/en-US${polytunnelPath}`, "signIn.dashboard"],
+    [undefined, null],
+  ] as const)(
+    "keeps the sign-in context for %s through the email code",
+    async (callbackUrl, reason) => {
+      const { router } = render(
+        await PublicAuthPage({
+          photo: "/login.jpg",
+          locale: "en-US",
+          callback: callbackUrl,
+          children: <EmailLoginForm {...defaultProps} callbackUrl={callbackUrl} />,
+        }),
+      );
+      const checkMessage = () => {
+        if (reason) expect(screen.getByText(reason)).toBeVisible();
+        else expect(screen.queryByText(/^signIn\./)).not.toBeInTheDocument();
+        expect(screen.getByRole("main")).not.toHaveTextContent(/Barley|Tomato|KEA3|experiments\//i);
+      };
+      checkMessage();
+      await submitEmail();
+      checkMessage();
+      await submitOTP();
+      await waitFor(() => expect(router.push).toHaveBeenCalledWith(callbackUrl ?? "/platform"));
+    },
+  );
+
+  it.each(["http://localhost:3100/login/openjii", `/en-US${droughtPath}`])(
+    "keeps %s as the destination when email sign-in needs registration",
+    async (callbackUrl) => {
+      vi.mocked(authClient.signIn.emailOtp).mockResolvedValue({
+        error: null,
+        data: { user: { registered: false } },
+      });
+      const { router } = render(<EmailLoginForm {...defaultProps} callbackUrl={callbackUrl} />);
+      await submitEmail();
+      await submitOTP();
+      await waitFor(() =>
+        expect(router.push).toHaveBeenCalledWith(
+          `/en-US/register?callbackUrl=${encodeURIComponent(callbackUrl)}`,
+        ),
+      );
+    },
+  );
 
   it("renders email input form initially", () => {
     render(<EmailLoginForm {...defaultProps} />);
@@ -212,7 +260,7 @@ describe("EmailLoginForm", () => {
       try {
         const { router } = render(<EmailLoginForm {...defaultProps} callbackUrl={callbackUrl} />);
         await waitFor(() =>
-          expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true }),
+          expect(authClient.signIn.passkey).toHaveBeenCalledWith(autofillAttempt),
         );
         await waitFor(() => expect(router.push).toHaveBeenCalledWith(expected));
       } finally {
@@ -220,6 +268,27 @@ describe("EmailLoginForm", () => {
       }
     },
   );
+
+  it("lets the server decide when a picked passkey signed in and the refresh failed", async () => {
+    vi.mocked(authClient.signIn.passkey).mockResolvedValue({ data: null, error: null } as never);
+    vi.mocked(revalidateAuth).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    vi.mocked(navigateFromAuth).mockImplementationOnce(() => undefined);
+    Object.defineProperty(window, "PublicKeyCredential", {
+      value: { isConditionalMediationAvailable: () => Promise.resolve(true) },
+      configurable: true,
+    });
+    try {
+      render(<EmailLoginForm {...defaultProps} callbackUrl="https://example.com" />);
+      await waitFor(() =>
+        expect(navigateFromAuth).toHaveBeenCalledExactlyOnceWith("/platform", expect.anything(), {
+          isFullLoad: true,
+        }),
+      );
+      expect(toast).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(window, "PublicKeyCredential");
+    }
+  });
 
   it("cancels conditional passkey sign-in when the user continues with email OTP", async () => {
     vi.mocked(authClient.signIn.passkey).mockImplementation(() => new Promise(() => undefined));
@@ -229,9 +298,7 @@ describe("EmailLoginForm", () => {
     });
     try {
       render(<EmailLoginForm {...defaultProps} />);
-      await waitFor(() =>
-        expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true }),
-      );
+      await waitFor(() => expect(authClient.signIn.passkey).toHaveBeenCalledWith(autofillAttempt));
 
       await submitEmail();
 
@@ -249,9 +316,7 @@ describe("EmailLoginForm", () => {
     });
     try {
       const { client } = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
-      await waitFor(() =>
-        expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true }),
-      );
+      await waitFor(() => expect(authClient.signIn.passkey).toHaveBeenCalledWith(autofillAttempt));
 
       await submitEmail();
 
@@ -273,9 +338,7 @@ describe("EmailLoginForm", () => {
     });
     try {
       const { client, router } = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
-      await waitFor(() =>
-        expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true }),
-      );
+      await waitFor(() => expect(authClient.signIn.passkey).toHaveBeenCalledWith(autofillAttempt));
       await submitEmail();
 
       release(lateResult);
@@ -322,9 +385,7 @@ describe("EmailLoginForm", () => {
     });
     try {
       const { client, unmount } = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
-      await waitFor(() =>
-        expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true }),
-      );
+      await waitFor(() => expect(authClient.signIn.passkey).toHaveBeenCalledWith(autofillAttempt));
       unmount();
 
       release(optionsAfterInputGone);
@@ -336,15 +397,38 @@ describe("EmailLoginForm", () => {
     }
   });
 
-  it("shows the passkey error toast once when a picked autofill passkey fails verification", async () => {
-    vi.mocked(authClient.signIn.passkey).mockResolvedValue({
-      data: null,
-      error: {
-        code: "PASSKEY_NOT_FOUND",
-        message: "Passkey not found",
-        status: 401,
-        statusText: "Unauthorized",
-      },
+  it.each<[string, () => Promise<PasskeyResult>]>([
+    ["429", () => Promise.resolve(failedWith(429, "Too Many Requests"))],
+    ["500", () => Promise.resolve(failedWith(500, "Internal Server Error"))],
+    ["no connection", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["a browser that refuses", () => Promise.resolve(optionsAfterInputGone)],
+  ])("stays silent when the autofill attempt fails before a pick: %s", async (_, attempt) => {
+    vi.mocked(authClient.signIn.passkey).mockImplementation(attempt);
+    Object.defineProperty(window, "PublicKeyCredential", {
+      value: { isConditionalMediationAvailable: () => Promise.resolve(true) },
+      configurable: true,
+    });
+    try {
+      const { client, router } = renderInAppQueryClient(<EmailLoginForm {...defaultProps} />);
+      await waitFor(() => expect(authClient.signIn.passkey).toHaveBeenCalledWith(autofillAttempt));
+
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      expect(toast).not.toHaveBeenCalled();
+      expect(router.push).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(window, "PublicKeyCredential");
+    }
+  });
+
+  it.each([
+    ["an unknown passkey", failedWith(401, "Unauthorized", "PASSKEY_NOT_FOUND")],
+    ["429", failedWith(429, "Too Many Requests")],
+    ["500", failedWith(500, "Internal Server Error")],
+  ])("shows the passkey error toast once when a picked passkey fails: %s", async (_, result) => {
+    vi.mocked(authClient.signIn.passkey).mockImplementation(async (options) => {
+      // The client's own order: a pick, then the request that verifies it.
+      await options?.fetchOptions?.onRequest?.({} as never);
+      return result;
     });
     Object.defineProperty(window, "PublicKeyCredential", {
       value: { isConditionalMediationAvailable: () => Promise.resolve(true) },
@@ -378,9 +462,7 @@ describe("EmailLoginForm", () => {
     });
     try {
       const { unmount } = render(<EmailLoginForm {...defaultProps} />);
-      await waitFor(() =>
-        expect(authClient.signIn.passkey).toHaveBeenCalledWith({ autoFill: true }),
-      );
+      await waitFor(() => expect(authClient.signIn.passkey).toHaveBeenCalledWith(autofillAttempt));
 
       unmount();
 

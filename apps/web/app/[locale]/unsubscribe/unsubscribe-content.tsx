@@ -4,7 +4,7 @@ import { useResubscribeEmailByToken } from "@/hooks/notifications/useResubscribe
 import { useUnsubscribeEmailByToken } from "@/hooks/notifications/useUnsubscribeEmailByToken/useUnsubscribeEmailByToken";
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
@@ -25,7 +25,13 @@ export function UnsubscribeContent({ token, locale }: UnsubscribeContentProps) {
   const { mutate: unsubscribeByToken } = unsubscribe;
 
   // The GET that opened this page may be a mail scanner's; only this POST changes anything.
-  useEffect(() => unsubscribeByToken({ token }), [token, unsubscribeByToken]);
+  // React can replay the mount effect. Send the initial request once per token.
+  const submitted = useRef<string | null>(null);
+  useEffect(() => {
+    if (submitted.current === token) return;
+    submitted.current = token;
+    unsubscribeByToken({ token });
+  }, [token, unsubscribeByToken]);
 
   // Once Undo is pressed, the card reports on it rather than on the unsubscribe.
   const latest = resubscribe.isIdle ? unsubscribe : resubscribe;
@@ -92,12 +98,18 @@ export function UnsubscribeContent({ token, locale }: UnsubscribeContentProps) {
   }
 
   return (
-    <Card>
+    <Card className="action-card">
+      <noscript>
+        <div className="mx-auto max-w-md space-y-4 p-6 text-center">
+          <p>{t("unsubscribe.error.body")}</p>
+          <a href={settingsPath}>{t("unsubscribe.settings")}</a>
+        </div>
+      </noscript>
       <CardContent
         role="status"
-        className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm"
+        className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm [@media(scripting:none)]:hidden"
       >
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+        <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
         {t("unsubscribe.working")}
       </CardContent>
     </Card>

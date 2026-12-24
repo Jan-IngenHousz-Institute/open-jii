@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
 import { draftMode } from "next/headers";
+import { notFound } from "next/navigation";
 import { cache } from "react";
 import { FaqContent } from "~/components/cms/faq";
+import { PublicFaq } from "~/components/cms/public-faq";
+import { isPublicSiteLaunched } from "~/components/cms/public-home/load-public-home";
 import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
 import { withoutUnpublishedLinks } from "~/lib/contentful-partial";
@@ -52,6 +55,13 @@ export default async function FaqPage({ params }: FaqPageProps) {
   const { locale } = await params;
   const { isEnabled: preview } = await draftMode();
   const faq = await getFaqData(locale, preview);
+
+  if (await isPublicSiteLaunched(locale)) {
+    // The query's cast hides that the entry may be missing.
+    const published = faq as PageFaqFieldsFragment | undefined;
+    if (!published) notFound();
+    return <PublicFaq faq={published} locale={locale} preview={preview} />;
+  }
 
   return <FaqContent faq={faq} locale={locale} preview={preview} />;
 }

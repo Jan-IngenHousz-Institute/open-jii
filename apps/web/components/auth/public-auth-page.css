@@ -1,0 +1,74 @@
+/* The sign-in forms in the public look. Before the launch the same forms are cards over a photo, so
+   their own classes stay and these rules outweigh them. */
+@layer properties, theme, base, components, utilities;
+
+@layer utilities {
+  .public-auth-form {
+    & > :is(div, section) {
+      max-width: none;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+      padding: 0;
+    }
+    & :is(h1, h2) {
+      font-size: clamp(2.25rem, 1.9rem + 1.5vw, 2.75rem);
+      font-weight: 600;
+      line-height: 1;
+    }
+    & h1 {
+      margin-bottom: 28px;
+    }
+    & :is(label, p, .text-sm, .text-xs) {
+      font-size: 1rem;
+    }
+    & label[for],
+    & label .font-medium {
+      font-weight: 600;
+    }
+    & :is(p, label) button {
+      text-decoration: underline 1px;
+      text-underline-offset: 0.2em;
+    }
+    & input:not([data-input-otp]) {
+      height: 48px;
+      background-color: var(--background);
+      font-size: 1.125rem;
+    }
+    & [data-input-otp-container] {
+      justify-content: flex-start;
+    }
+    /* The error message is centered on its card. */
+    & .text-center {
+      text-align: start;
+    }
+    & .flex-col {
+      align-items: stretch;
+    }
+    & .flex-col > .justify-center {
+      justify-content: flex-start;
+    }
+    /* The buttons that act. Links and icons inside the text keep their size. */
+    & :is(.relative, form, .grid) > button,
+    & a.w-full {
+      height: 48px;
+      border-radius: 8px;
+      font-size: 1.125rem;
+      font-weight: 600;
+      text-decoration: none;
+
+      &:not(.bg-primary) {
+        border: 1.5px solid var(--input);
+        background-color: transparent;
+        color: var(--primary);
+      }
+      &:not(.bg-primary):hover {
+        background-color: var(--accent);
+      }
+    }
+    /* "Last used", on the corner of one of them. */
+    & .relative > span {
+      font-size: 0.8125rem;
+    }
+  }
+}
