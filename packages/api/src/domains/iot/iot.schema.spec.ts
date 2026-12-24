@@ -965,6 +965,28 @@ describe("serialsMatch", () => {
     expect(serialsMatch("--", "a4cf12aa93b0", "ambit")).toBe(false);
   });
 
+  // INFO prints the address forwards, the boot dump prints the same bytes backwards.
+  describe("an Ambit's address in either byte order", () => {
+    const FROM_INFO = "34:85:18:AB:CD:EF";
+    const FROM_DUMP = "efcdab188534";
+
+    it("is one unit, whichever of the two it was registered under", () => {
+      expect(serialsMatch(FROM_INFO, FROM_DUMP, "ambit")).toBe(true);
+      expect(serialsMatch(FROM_DUMP, FROM_INFO, "ambit")).toBe(true);
+      expect(identifyUnit(FROM_INFO, FROM_DUMP, "ambit").kind).toBe("match");
+    });
+
+    it("turns whole bytes around, not digits", () => {
+      expect(serialsMatch(FROM_INFO, "fedcba815843", "ambit")).toBe(false);
+    });
+
+    it("is two units in every other family, and for a serial that is not an address", () => {
+      expect(serialsMatch(FROM_INFO, FROM_DUMP, "minipar")).toBe(false);
+      expect(serialsMatch(FROM_INFO, FROM_DUMP, "generic")).toBe(false);
+      expect(serialsMatch("AMB-12", "12-AMB", "ambit")).toBe(false);
+    });
+  });
+
   describe("a MultispeQ registered under its full Bluetooth address", () => {
     const ADDRESS = "A0:B1:C2:D3:E4:F5";
 

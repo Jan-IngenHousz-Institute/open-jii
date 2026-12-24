@@ -35,7 +35,10 @@ export class RegisterIotDeviceUseCase {
       serialNumber: body.serialNumber,
     });
 
-    const existing = await this.deviceRepository.findHolderOfSerial(body.serialNumber);
+    const existing = await this.deviceRepository.findHolderOfSerial(
+      body.serialNumber,
+      body.deviceType,
+    );
     if (existing.isFailure()) {
       return failure(existing.error);
     }

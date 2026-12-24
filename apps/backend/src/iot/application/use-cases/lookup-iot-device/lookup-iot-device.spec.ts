@@ -101,6 +101,67 @@ describe("LookupIotDeviceUseCase", () => {
     expect(neither.value.device?.id).toBe(oldest.id);
   });
 
+  describe("an Ambit's address in either byte order", () => {
+    const FROM_INFO = "34:85:18:AB:CD:EF";
+    const FROM_DUMP = "efcdab188534";
+
+    it.each([
+      { registered: FROM_DUMP, asked: FROM_INFO },
+      { registered: FROM_INFO, asked: FROM_DUMP },
+    ])("finds the unit registered as $registered when it says $asked", async (spelling) => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "ambit",
+        serialNumber: spelling.registered,
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "ambit", serialNumber: spelling.asked },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value.device?.id).toBe(device.id);
+    });
+
+    it("prefers the byte order it was asked in when both are registered", async () => {
+      await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "ambit",
+        serialNumber: FROM_DUMP,
+      });
+      const sameOrder = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "ambit",
+        serialNumber: "348518abcdef",
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "ambit", serialNumber: FROM_INFO },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value.device?.id).toBe(sameOrder.id);
+    });
+
+    it("leaves a MiniPAR's MAC in the order it was registered", async () => {
+      await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: FROM_DUMP,
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "minipar", serialNumber: FROM_INFO },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value.device).toBeNull();
+    });
+  });
+
   describe("a MultispeQ asked by the four bytes it reports over USB", () => {
     it("answers the MultispeQs whose address holds them at either end, and no device", async () => {
       const first = await testApp.createIotDevice({

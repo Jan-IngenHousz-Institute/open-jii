@@ -163,8 +163,27 @@ export function normalizedSerial(serial: string): string {
 }
 
 /** Six bytes, compared without separators or letter case, as serials are. */
-export function isMultispeqAddress(serial: string): boolean {
+function isSixBytes(serial: string): boolean {
   return /^[0-9a-f]{12}$/.test(normalizedSerial(serial));
+}
+
+export function isMultispeqAddress(serial: string): boolean {
+  return isSixBytes(serial);
+}
+
+/**
+ * The normalized serials that all name one unit, the given spelling first. An Ambit prints its
+ * address in its boot dump with the bytes in the opposite order from `INFO`, and may be
+ * registered from either.
+ */
+export function serialSpellings(serial: string, family: SensorFamily): string[] {
+  const normalized = normalizedSerial(serial);
+  if (family !== "ambit" || !isSixBytes(serial)) {
+    return [normalized];
+  }
+
+  const bytes = normalized.match(/../g) ?? [];
+  return [normalized, bytes.reverse().join("")];
 }
 
 /** Whether a family's devices may be registered under a serial its units cannot be held against. */
@@ -177,7 +196,7 @@ export function mayHoldUncomparableSerial(family: SensorFamily): boolean {
  * MAC, so one registered under a serial typed before it did is compared to nothing.
  */
 export function isComparableSerial(registered: string, family: SensorFamily): boolean {
-  return !mayHoldUncomparableSerial(family) || /^[0-9a-f]{12}$/.test(normalizedSerial(registered));
+  return !mayHoldUncomparableSerial(family) || isSixBytes(registered);
 }
 
 /** The four bytes of its address a MultispeQ reports over USB, never a registration key. */
@@ -200,11 +219,12 @@ export function multispeqAddressHolds(address: string, reported: string): boolea
  * Whether the identifier a unit announced is the platform device's serial number. A MAC is
  * printed with or without separators and in either case, so both sides are reduced to
  * their alphanumerics before comparing. A MultispeQ over USB reports only four bytes of the
- * Bluetooth address it is registered under, which match at its first or last four bytes.
+ * Bluetooth address it is registered under, which match at its first or last four bytes, and an
+ * Ambit's address matches in either byte order.
  */
 export function serialsMatch(reported: string, registered: string, family: SensorFamily): boolean {
-  const left = normalizedSerial(reported);
-  const isSameSerial = left.length > 0 && left === normalizedSerial(registered);
+  const held = normalizedSerial(registered);
+  const isSameSerial = held.length > 0 && serialSpellings(reported, family).includes(held);
   const isHeldPart = family === "multispeq" && multispeqAddressHolds(registered, reported);
   return isSameSerial || isHeldPart;
 }
