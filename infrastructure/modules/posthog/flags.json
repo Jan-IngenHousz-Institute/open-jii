@@ -60,19 +60,45 @@
     }
   },
   "research-assistant": {
-    "name": "Ask openJII, the in-app research assistant. 0% rollout = off for everyone; to release, change its release condition in flags.json.",
-    "active": true,
-    "continuity": false,
-    "tags": ["backend", "feature"],
-    "filters": { "groups": [{ "rollout_percentage": 0 }] }
-  },
-  "assistant-answers": {
-    "name": "Ask openJII answers new questions. 0% rollout = answers paused, threads stay readable. The payload sets the model, effort and daily questions per researcher; change it and the release condition in flags.json.",
+    "name": "Ask openJII, the in-app research assistant. On dev for every user, through the condition on environment, and off in production; to release, change its release conditions in flags.json.",
     "active": true,
     "continuity": false,
     "tags": ["backend", "feature"],
     "filters": {
-      "groups": [{ "rollout_percentage": 0 }],
+      "groups": [
+        {
+          "properties": [
+            {
+              "key": "environment",
+              "type": "person",
+              "value": "dev",
+              "operator": "exact"
+            }
+          ],
+          "rollout_percentage": 100
+        }
+      ]
+    }
+  },
+  "assistant-answers": {
+    "name": "Ask openJII answers new questions. On dev for every user, through the condition on environment, and off in production. 0% rollout = answers paused, threads stay readable. The payload sets the model, effort and daily questions per researcher; change it and the release conditions in flags.json.",
+    "active": true,
+    "continuity": false,
+    "tags": ["backend", "feature"],
+    "filters": {
+      "groups": [
+        {
+          "properties": [
+            {
+              "key": "environment",
+              "type": "person",
+              "value": "dev",
+              "operator": "exact"
+            }
+          ],
+          "rollout_percentage": 100
+        }
+      ],
       "payloads": {
         "true": "{\"model\":\"gpt-6-1-terra\",\"effort\":\"medium\",\"dailyQuestions\":40}"
       }
