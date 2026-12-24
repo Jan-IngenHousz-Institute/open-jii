@@ -29,7 +29,11 @@ export function FirmwareAmbyteHeldImage({
         <AlertDescription>{t("iot.devices.firmware.flash.ambyte.heldNote")}</AlertDescription>
       </Alert>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={onRetry} disabled={!canRetry}>
+        <Button
+          onClick={onRetry}
+          disabled={!canRetry}
+          className="h-auto min-h-9 max-w-full whitespace-normal text-left"
+        >
           <RotateCcw className="mr-2 size-4" aria-hidden />
           {retryLabel}
         </Button>
