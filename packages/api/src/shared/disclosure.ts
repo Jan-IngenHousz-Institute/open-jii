@@ -23,3 +23,9 @@ export const nonDelegable = oc.meta({
   name: "openjii/non-delegable",
   init: (meta) => ({ ...meta, nonDelegable: true }),
 });
+
+// For our own apps. Never published, so no connected app can call it.
+export const interactive = excludedFromBasicReads("account").meta({
+  name: "openjii/interactive",
+  init: (meta) => ({ ...meta, published: false }),
+});
