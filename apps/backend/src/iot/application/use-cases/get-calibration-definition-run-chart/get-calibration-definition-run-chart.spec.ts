@@ -55,7 +55,7 @@ describe("GetCalibrationDefinitionRunChartUseCase", () => {
 
   const runAt = (
     createdAt: Date,
-    overrides: { definitionVersionId?: null; blocks?: null } = {},
+    overrides: { definitionVersionId?: null; blocks?: null; deviceId?: string } = {},
   ) => ({
     definitionId,
     definitionVersionId,
@@ -90,6 +90,32 @@ describe("GetCalibrationDefinitionRunChartUseCase", () => {
       ],
       totalCount: 1,
     });
+  });
+
+  it("leaves another person's device in another organization out of the points and the count", async () => {
+    const otherUserId = await testApp.createTestUser({ name: "Otto Other" });
+    const otherLabId = await testApp.createOrganization();
+    await testApp.addOrganizationMember(otherLabId, otherUserId, "owner");
+    const hidden = await testApp.createIotDevice({
+      createdBy: otherUserId,
+      deviceType: "minipar",
+      name: "MiniPAR 09",
+      organizationId: otherLabId,
+    });
+    await testApp.database
+      .insert(calibrationRuns)
+      .values([
+        runAt(new Date("2026-12-01T10:00:00Z")),
+        runAt(new Date("2026-12-02T10:00:00Z"), { deviceId: hidden.id }),
+      ]);
+
+    const chart = await useCase.execute(definitionId, userId, false);
+    const othersChart = await useCase.execute(definitionId, otherUserId, false);
+
+    assertSuccess(chart);
+    assertSuccess(othersChart);
+    expect(chart.value).toMatchObject({ runs: [{ deviceId }], totalCount: 1 });
+    expect(othersChart.value).toMatchObject({ runs: [{ deviceId: hidden.id }], totalCount: 1 });
   });
 
   it("stops at the newest runs the chart draws and still counts them all", async () => {
