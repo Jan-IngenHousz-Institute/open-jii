@@ -339,6 +339,22 @@ describe("useIotGroupConnections", () => {
     expect(result.current.units.map((unit) => result.current.isConnected(unit.id))).toEqual([true]);
   });
 
+  it("closes an unplugged unit's port once, so the port opens again when it is chosen", async () => {
+    const unit = plug("minipar", "A4:CF:12:6B:3E:01");
+    wire(unit);
+    mockRequestPort.mockResolvedValue(unit.port);
+
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
+    await act(() => result.current.connect("serial"));
+    act(() => unit.adapter.emitStatus(false));
+
+    expect(unit.connector.destroy).toHaveBeenCalledTimes(1);
+
+    await act(() => result.current.connect("serial"));
+
+    expect(result.current.units.map((row) => row.state.kind)).toEqual(["connected"]);
+  });
+
   it("keeps a unit it closed itself, with its port, and opens it again without the list", async () => {
     const unit = plug("minipar", "A4:CF:12:6B:3E:01");
     wire(unit);
