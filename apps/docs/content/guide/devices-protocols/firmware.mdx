@@ -3,7 +3,7 @@ title: "Firmware"
 description: "See which firmware a device runs, what JII has published for it, and flash a release onto an Ambit at the bench."
 ---
 
-{/* verified: code@1af9d37222 2026-12-21 */}
+{/* verified: code@5f7e5be4ff 2026-12-22 */}
 
 MiniPAR, Ambit and Ambyte devices have a **Firmware** tab. It shows the version
 the device last reported under **On this device**, the releases written onto it
@@ -52,7 +52,7 @@ browser and records each flash on the device.
    its manifest. It then connects to the unit's bootloader and checks two
    things before writing anything: that the unit is this device, by comparing
    the MAC the chip reports with the device's serial, and that the unit's
-   partition table is the release's.
+   partition table is the release's, or still erased on a blank unit.
 5. The page writes the four images, reads each one back, and restarts the
    unit. If the unit's port does not come back on its own, the panel asks you
    to choose it again.
@@ -71,8 +71,8 @@ A flash that stops names the step it stopped at and the reason, both in the
 panel and in the device's **Flashes** list. Text the unit printed is shown as
 it printed it, labelled as coming from the device.
 
-If the unit on the port is another device, its partition table differs from the
-release's, or an image does not match its digest, nothing is written to the
-unit, and the attempt is still recorded as a failed flash. If writing stops
-part way or an image reads back differently, flash the release again before you
-use the unit.
+If the unit on the port is another device, its partition table is neither the
+release's nor erased, or an image does not match its digest, nothing is written
+to the unit, and the attempt is still recorded as a failed flash. If writing
+stops part way or an image reads back differently, flash the release again
+before you use the unit.
