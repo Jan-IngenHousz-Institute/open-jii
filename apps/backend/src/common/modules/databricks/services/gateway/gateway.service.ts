@@ -10,7 +10,7 @@ import { AppError, failure, success } from "../../../../utils/fp-utils";
 import type { Result } from "../../../../utils/fp-utils";
 import { DatabricksAuthService } from "../auth/auth.service";
 import { DatabricksConfigService } from "../config/config.service";
-import { embeddingsResponseSchema } from "./gateway.types";
+import { embeddingsResponseSchema, isRefusal } from "./gateway.types";
 
 interface RequestLimits {
   timeoutMs?: number;
@@ -114,7 +114,7 @@ export class DatabricksGatewayService {
           reason: isAxiosError(error) ? error.code : "invalid answer",
         });
         return failure(
-          status === 400 || status === 413 || status === 422
+          isRefusal(status)
             ? AppError.badRequest("The gateway refused the input")
             : AppError.unavailable("The gateway did not answer"),
         );

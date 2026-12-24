@@ -12,6 +12,7 @@ import type {
 import { DatabricksAuthService } from "../auth/auth.service";
 import { DatabricksConfigService } from "../config/config.service";
 import { DatabricksGatewayService } from "./gateway.service";
+import { isRefusal } from "./gateway.types";
 
 const zRequestBody = z.looseObject({ model: z.string(), stream: z.literal(true) });
 
@@ -177,10 +178,6 @@ export class DatabricksResponsesService implements AnswerModel {
   }
 }
 
-/** Only these say something about the question. Every other status is a fault in between. */
-const REFUSED_STATUSES = [400, 413, 422];
-
 function failureOf(status: number | null, code: string | undefined) {
-  const isRefused = code === "refusal" || (status !== null && REFUSED_STATUSES.includes(status));
-  return isRefused ? "provider_refused" : "provider_error";
+  return code === "refusal" || isRefusal(status) ? "provider_refused" : "provider_error";
 }

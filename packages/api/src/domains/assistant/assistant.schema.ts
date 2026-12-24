@@ -100,7 +100,6 @@ const zAssistantFailureReason = z.enum([
   "provider_error",
   "provider_refused",
   "time_limit",
-  "session_ended",
   "interrupted",
   "answer_too_long",
 ]);
