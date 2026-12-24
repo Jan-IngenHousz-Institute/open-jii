@@ -26,7 +26,7 @@ import {
   UnitNameMismatch,
 } from "./operator.ts";
 import type { OperatorPort, ProcedureProgress } from "./operator.ts";
-import type { CaptureProcedure, ProcedureRead } from "./types.ts";
+import type { CaptureProcedure, ProcedureRead, ProcedureStep } from "./types.ts";
 
 /** The Ambit factory rig, as the platform-provided definition declares it. */
 const AMBIT_PROCEDURE: CaptureProcedure = {
@@ -1440,6 +1440,63 @@ describe("runCaptureProcedure", () => {
       expect(aborted.partial.payload).toEqual({ dark: [{ par_raw: 148.2 }] });
     });
 
+    // The question would open with nobody left to answer it, and the rig would never be rested.
+    it.each<{ asked: string; step: ProcedureStep }>([
+      {
+        asked: "whether to keep a prompted reading",
+        step: {
+          kind: "read",
+          series: "panel",
+          prompt: "Hold the device to the panel",
+          read: [{ instrument: "dut", command: "get_par", as: "par_raw" }],
+        },
+      },
+      {
+        asked: "whether to keep a point of a sweep the operator drives",
+        step: {
+          kind: "sweep",
+          series: "par_sweep",
+          stimulus: { operator: "Set the lamp to {value}", values: [100] },
+          read: [{ instrument: "dut", command: "get_par", as: "par_raw" }],
+        },
+      },
+      {
+        asked: "for a value in the same row",
+        step: {
+          kind: "read",
+          series: "par_sweep",
+          read: [
+            { instrument: "dut", command: "get_par", as: "par_raw" },
+            { operator: "Enter the handheld meter reading", as: "par_ref", type: "number" },
+          ],
+        },
+      },
+    ])("never asks $asked once the stop came during the read", async ({ step }) => {
+      const controller = new AbortController();
+      const execute = vi.fn(() => {
+        controller.abort();
+        return Promise.resolve({ success: true, data: 148.2 });
+      });
+      const port = operator();
+      const procedure: CaptureProcedure = { instruments: [{ role: "dut" }], steps: [step] };
+
+      const aborted = await abortOf(
+        runCaptureProcedure(
+          procedure,
+          context({
+            rig: { dut: { read: { execute } } },
+            operator: port,
+            signal: controller.signal,
+          }),
+        ),
+      );
+
+      expect(aborted.reason).toBeInstanceOf(ProcedureStopped);
+      expect(execute).toHaveBeenCalledTimes(1);
+      expect(port.confirmReading).not.toHaveBeenCalled();
+      expect(port.readValue).not.toHaveBeenCalled();
+    });
+
     it("cuts a settle short rather than driving the rig through it", async () => {
       const { rig } = fullRig();
       const controller = new AbortController();
@@ -1589,6 +1646,32 @@ describe("runCaptureProcedure", () => {
       expect(aborted.reason).toBeInstanceOf(ProcedureDeclined);
       expect(execute).not.toHaveBeenCalled();
       expect(naming.readName).not.toHaveBeenCalled();
+    });
+
+    it("asks for no name and writes none once the stop came while the unit was asked for its own", async () => {
+      const { dut, execute, naming } = namedDut("AmbitV003", "Ambit 07");
+      const controller = new AbortController();
+      naming.currentName.mockImplementation(() => {
+        controller.abort();
+        return Promise.resolve("AmbitV003");
+      });
+      const port = operator();
+
+      const aborted = await abortOf(
+        runCaptureProcedure(
+          NAMING_PROCEDURE,
+          context({
+            rig: { dut, lamp: setpointTarget() },
+            operator: port,
+            device: { name: "Ambit 07" },
+            signal: controller.signal,
+          }),
+        ),
+      );
+
+      expect(aborted.reason).toBeInstanceOf(ProcedureStopped);
+      expect(port.confirmName).not.toHaveBeenCalled();
+      expect(execute).not.toHaveBeenCalled();
     });
 
     it("fails the step with both names when the unit reads back another", async () => {

@@ -158,6 +158,20 @@ const TARGET: CalibrationRunTarget = {
   reportedSerial: "A4:CF:12:6B:3E:01",
 };
 
+/** Lights the sensor, then takes a reading the person is asked to keep. */
+const PROMPTED_READING: CalibrationRunTarget["version"]["captureProcedure"] = {
+  instruments: [{ role: "dut" }],
+  steps: [
+    { kind: "set", instrument: "dut", set: "led_setting", value: 200 },
+    {
+      kind: "read",
+      series: "panel",
+      prompt: "Hold the sensor to the target",
+      read: [{ instrument: "dut", command: "get_par", as: "par_raw" }],
+    },
+  ],
+};
+
 const RUN: CalibrationRun = {
   id: "44444444-4444-4444-8444-444444444444",
   definitionId: TARGET.definitionId,
@@ -288,6 +302,40 @@ describe("CalibrationRunBody", () => {
     await waitFor(() =>
       expect(mocks.showAlert).toHaveBeenCalledExactlyOnceWith("run.title", LIGHT),
     );
+  });
+
+  it("switches the light off, and says so if it cannot, when the screen goes away during a reading to keep", async () => {
+    const reading = deferred<CommandResult>();
+    const sent: string[] = [];
+    const executor: DeviceCommandExecutor = {
+      ...EXECUTOR,
+      calibrationDriver: () =>
+        Promise.resolve({
+          family: "ambit",
+          initialize: vi.fn(),
+          execute: <T,>(command: string | object) => {
+            sent.push(typeof command === "string" ? command : JSON.stringify(command));
+            const answer = command === "get_par" ? reading.promise : execute();
+            return answer.then((result): CommandResult<T> => ({ ...result, data: undefined }));
+          },
+          destroy: vi.fn(),
+        }),
+    };
+    const version = { ...TARGET.version, captureProcedure: PROMPTED_READING };
+    const view = openRun({ ...TARGET, executor, version });
+    fireEvent.press(screen.getByText("run.start"));
+    fireEvent.press(await screen.findByText("prompt.continue"));
+    await waitFor(() => expect(sent).toContain("get_par"));
+    const [lit = ""] = sent;
+
+    execute.mockResolvedValue({ success: false, error: new Error("No reply") });
+    view.unmount();
+    reading.resolve({ success: true });
+
+    await waitFor(() =>
+      expect(mocks.showAlert).toHaveBeenCalledExactlyOnceWith("run.title", LIGHT),
+    );
+    expect(sent).toEqual([lit, "get_par", lit.replace(",200,", ",0,")]);
   });
 
   it("goes back from a run closed with its light switched off", async () => {

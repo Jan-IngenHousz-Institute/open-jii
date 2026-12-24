@@ -187,6 +187,15 @@ class ProcedureRunner {
     }
   }
 
+  /**
+   * The only way to the operator. Whoever stopped the run may be gone, and a question asked after
+   * that keeps the rig as it stands until somebody answers it.
+   */
+  private async ask<T>(question: (operator: OperatorPort) => Promise<T>): Promise<T> {
+    this.stopIfRequested();
+    return question(this.context.operator);
+  }
+
   /** A settle that a stop cuts short, rather than one the rig keeps driving through. */
   private pause(ms: number): Promise<void> {
     const signal = this.signal;
@@ -239,10 +248,9 @@ class ProcedureRunner {
   private async runStep(step: ProcedureStep, following: ProcedureStep[]): Promise<void> {
     switch (step.kind) {
       case "operator": {
-        const accepted = await this.context.operator.acknowledge(
-          step.prompt,
-          step.confirm,
-          this.readsUntilAsked([], following),
+        const next = this.readsUntilAsked([], following);
+        const accepted = await this.ask((operator) =>
+          operator.acknowledge(step.prompt, step.confirm, next),
         );
         if (!accepted) throw new ProcedureDeclined(step.prompt);
         return;
@@ -276,28 +284,26 @@ class ProcedureRunner {
     if (unavailable) return this.skipOrFail(step, unavailable);
 
     for (let attempt = 1; ; attempt++) {
-      if (step.prompt) {
-        const accepted = await this.context.operator.acknowledge(
-          step.prompt,
-          undefined,
-          this.readsUntilAsked(step.read, null),
+      const { prompt } = step;
+      if (prompt) {
+        const next = this.readsUntilAsked(step.read, null);
+        const accepted = await this.ask((operator) =>
+          operator.acknowledge(prompt, undefined, next),
         );
         if (!accepted) {
-          return this.skipOrFail(step, `operator declined: ${step.prompt}`, step.prompt);
+          return this.skipOrFail(step, `operator declined: ${prompt}`, prompt);
         }
       }
 
       // A prompted step's row is confirmed; an unprompted one runs straight on.
-      const row = await this.takeReads(step.read, undefined, step.prompt ? null : following);
+      const row = await this.takeReads(step.read, undefined, prompt ? null : following);
 
       // Only a step the operator was asked to set up can be set up again.
       const isKept =
-        step.prompt === undefined ||
-        (await this.context.operator.confirmReading({
-          series: step.series,
-          stimulus: undefined,
-          row,
-        }));
+        prompt === undefined ||
+        (await this.ask((operator) =>
+          operator.confirmReading({ series: step.series, stimulus: undefined, row }),
+        ));
 
       if (isKept) {
         this.report({ kind: "row", series: step.series, index: 0, row });
@@ -355,11 +361,9 @@ class ProcedureRunner {
 
           const isKept =
             !isOperatorDriven ||
-            (await this.context.operator.confirmReading({
-              series: step.series,
-              stimulus: value,
-              row,
-            }));
+            (await this.ask((operator) =>
+              operator.confirmReading({ series: step.series, stimulus: value, row }),
+            ));
 
           if (isKept) {
             rows.push(row);
@@ -386,12 +390,9 @@ class ProcedureRunner {
   /** Read off the narrowed stimulus so an instrument value is a number by type. */
   private async applyStimulus(step: SweepStep, index: number): Promise<boolean> {
     if (!isInstrumentStimulus(step.stimulus)) {
-      const value = step.stimulus.values[index];
-      return this.context.operator.acknowledge(
-        interpolate(step.stimulus.operator, value),
-        undefined,
-        this.readsUntilAsked(step.read, null),
-      );
+      const prompt = interpolate(step.stimulus.operator, step.stimulus.values[index]);
+      const next = this.readsUntilAsked(step.read, null);
+      return this.ask((operator) => operator.acknowledge(prompt, undefined, next));
     }
 
     await this.applySetpoint(
@@ -434,11 +435,9 @@ class ProcedureRunner {
     afterRow: ProcedureStep[] | null,
   ): Promise<SeriesCell | null> {
     if (!isInstrumentRead(read)) {
-      return this.context.operator.readValue(
-        interpolate(read.operator, value),
-        read.type,
-        this.readsUntilAsked(rest, afterRow),
-      );
+      const prompt = interpolate(read.operator, value);
+      const next = this.readsUntilAsked(rest, afterRow);
+      return this.ask((operator) => operator.readValue(prompt, read.type, next));
     }
 
     const target = this.context.rig[read.instrument]?.read;
@@ -508,7 +507,7 @@ class ProcedureRunner {
     }
 
     const current = await naming.currentName();
-    const isConfirmed = await this.context.operator.confirmName({ name, current });
+    const isConfirmed = await this.ask((operator) => operator.confirmName({ name, current }));
     if (!isConfirmed) {
       throw new ProcedureDeclined(`Write the name "${name}" onto the unit`);
     }
