@@ -76,7 +76,7 @@ def temperature_difference(measurement):
     for value in (leaf, ambient):
         if value is True or value is False or not isinstance(value, (int, float)):
             return {"leaf_minus_ambient_c": None, "qc": "invalid_temperature"}
-        if not -273.15 < value < float("inf"):
+        if not -200 < value < float("inf"):
             return {"leaf_minus_ambient_c": None, "qc": "invalid_temperature"}
     return {"leaf_minus_ambient_c": round(leaf - ambient, 2), "qc": "ok"}
 
@@ -86,7 +86,7 @@ return temperature_difference(json)
 
 - Leaf 18.5 and ambient 21 give −2.5: the leaf reads cooler than the sensor itself. Keep the sign.
 - Equal temperatures give `0`, which is a real result.
-- The sensor reports −273.15 when a reading failed. That becomes `None`, not a very cold leaf.
+- Below −200 °C counts as a failed reading: −273.15, or −273.14 in traces. It becomes `None`.
 - Other Python code on the web has only some built-in names, for example no `bool`. The `workbooks-and-macros` guide lists them.
 
 In the workbook, ask for the leaf first, then run the protocol, then this macro directly after it.

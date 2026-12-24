@@ -53,8 +53,8 @@ describe("withAssistantEvent", () => {
 
   it("puts a chart after the text before it, with its source first", () => {
     const source = {
-      ...{ kind: "docs" as const, title: "Charts", section: null },
-      ...{ path: "/guide/charts", text: "Any source" },
+      ...{ kind: "docs" as const, title: "Charts", heading: null },
+      ...{ url: "https://docs.example.org/charts", passage: "Any source" },
     };
     const chart = {
       ...{ type: "chart" as const, experimentId: crypto.randomUUID(), source: 1 },
