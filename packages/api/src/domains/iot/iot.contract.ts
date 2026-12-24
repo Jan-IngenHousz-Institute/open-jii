@@ -213,7 +213,7 @@ export const iotContract = {
   // An Ambyte's bench flash: issues the device's credentials, or rotates them when it holds a
   // certificate, onboards it to one experiment and answers with the settings image to write.
   // The image holds the private key and the Wi-Fi passwords, so it exists only in this answer.
-  issueIotSettingsImage: oc
+  issueIotSettingsImage: nonDelegable
     .meta(
       openapi({
         method: "POST",
