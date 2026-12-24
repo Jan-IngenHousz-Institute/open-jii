@@ -161,19 +161,20 @@ To [connect an assistant](/guide/get-started/connect-an-assistant), start in the
 
 When API changes are enabled, **Can write** means you gave the app permission
 to make changes within your own access. Depending on your permissions and
-enabled features, this can include sharing work, revoking device or group
-credentials and deleting your own account. The app can redeem a code it
-already has or revoke a join code for an experiment you can share. It cannot
-fetch or create an experiment join code, issue or rotate device or group
-credentials, obtain temporary cloud credentials
-or request signed links for uploads or export downloads through this connection.
+enabled features, this can include sharing work and revoking device or group
+credentials. The app can redeem a code it already has or revoke a join code for
+an experiment you can share. It cannot delete your account, fetch or create an
+experiment join code, issue or rotate device or group credentials, obtain
+temporary cloud credentials or request signed links for uploads or export
+downloads through this connection.
 **No write access** means the app cannot make changes.
 If you want to restore this permission,
 [request a new consent prompt](/guide/get-started/create-account#approve-an-app-connection).
 
 Open **Recent changes** to see the operation, time and outcome of each change
 the app requested in the past 90 days. **Failed** includes cases where the API
-responded with `success: false` or denied access before the change began.
+responded with `success: false`, denied access before the change began or refused
+the change, for example because an experiment is archived.
 **Partially completed** means some changes succeeded and others failed.
 **Outcome unknown** means the change may still be in progress or openJII
 couldn't confirm the result. Even a failed operation may have made some
