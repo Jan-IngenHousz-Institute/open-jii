@@ -1,6 +1,7 @@
 import type {
   AssistantLogEvent,
   AssistantStepCode,
+  AssistantStepGuide,
 } from "@repo/api/domains/assistant/assistant.schema";
 
 import type { Result } from "../../common/utils/fp-utils";
@@ -100,14 +101,14 @@ export class AnswerDraft {
     return this.write(rest);
   }
 
-  startStep(code: AssistantStepCode): number {
+  startStep(code: AssistantStepCode, guide?: AssistantStepGuide): number {
     this.endText();
-    this.push({ type: "step", step: ++this.steps, code, state: "started" });
+    this.push({ type: "step", step: ++this.steps, code, state: "started", guide });
     return this.steps;
   }
 
-  finishStep(step: number, code: AssistantStepCode): void {
-    this.push({ type: "step", step, code, state: "finished" });
+  finishStep(step: number, code: AssistantStepCode, guide?: AssistantStepGuide): void {
+    this.push({ type: "step", step, code, state: "finished", guide });
   }
 
   addUsage(usage: TokenUsage): void {

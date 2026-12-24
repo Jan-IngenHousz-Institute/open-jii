@@ -1,7 +1,10 @@
 import { HttpException, Injectable, InternalServerErrorException } from "@nestjs/common";
 import { z } from "zod";
 
-import type { AssistantStepCode } from "@repo/api/domains/assistant/assistant.schema";
+import type {
+  AssistantStepCode,
+  AssistantStepGuide,
+} from "@repo/api/domains/assistant/assistant.schema";
 import { zFetchItemType, zFetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
 
 import { AssistantAccessEnded } from "../../../common/modules/mcp/services/auth/session-authority";
@@ -29,6 +32,8 @@ export interface AskedBy extends Pick<AnswerRequest, "turnId" | "userId" | "orga
 
 export interface ResearchTool extends AnswerTool {
   step: (input: unknown) => AssistantStepCode;
+  /** The guide this call will read, if it may. */
+  guide?: (input: unknown) => AssistantStepGuide | undefined;
 }
 
 const TOO_LARGE = "The answer is too large. Narrow the request or choose a smaller page.";

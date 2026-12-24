@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { withAssistantEvent } from "./assistant-answer.ts";
-import { zAssistantSource } from "./assistant.schema.ts";
+import { zAssistantSource, zAssistantTurnEvent } from "./assistant.schema.ts";
 import type { AssistantAnswer, AssistantTurnEvent } from "./assistant.schema.ts";
 
 const draw = (events: AssistantTurnEvent[], start: AssistantAnswer = []) =>
@@ -48,6 +48,25 @@ describe("withAssistantEvent", () => {
       { type: "step", step: 2, code: "search", state: "started" },
       { type: "source", number: 1, source: docs },
       { type: "text", text: "- Adapt it 【1】.\n- Wait." },
+    ]);
+  });
+
+  it("keeps which guide a step read, and draws a step without one", () => {
+    const events = [
+      { type: "step", position: 1, step: 1, code: "guide", state: "started" },
+      {
+        ...{ type: "step", position: 2, step: 1, code: "guide", state: "finished" },
+        guide: { name: "multispeq", version: "0a1b2c3d4e5f" },
+      },
+      { type: "step", position: 3, step: 2, code: "guide", state: "finished" },
+    ].map((event) => zAssistantTurnEvent.parse(event));
+
+    expect(draw(events)).toStrictEqual([
+      {
+        ...{ type: "step", step: 1, code: "guide", state: "finished" },
+        guide: { name: "multispeq", version: "0a1b2c3d4e5f" },
+      },
+      { type: "step", step: 2, code: "guide", state: "finished" },
     ]);
   });
 

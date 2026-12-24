@@ -34,7 +34,10 @@ const zAssistantStepPart = z.object({
     "library",
     "operations",
     "platform",
+    "guide",
   ]),
+  /** The guide read in a `guide` step. `version` starts the SHA-256 of the exact text. */
+  guide: z.object({ name: z.string(), version: z.string() }).optional(),
   /** Stays at `started` when the answer ended in the middle of the step. */
   state: z.enum(["started", "finished"]),
 });
@@ -257,6 +260,7 @@ export type AssistantFailureReason = z.infer<typeof zAssistantFailureReason>;
 export type AssistantPage = z.infer<typeof zAssistantPage>;
 export type AssistantSource = z.infer<typeof zAssistantSource>;
 export type AssistantStepCode = z.infer<typeof zAssistantStepPart>["code"];
+export type AssistantStepGuide = NonNullable<z.infer<typeof zAssistantStepPart>["guide"]>;
 export type AssistantLogEvent = z.infer<typeof zAssistantLogEvent>;
 export type AssistantStatus = z.infer<typeof zAssistantStatus>;
 export type AssistantTurn = z.infer<typeof zAssistantTurn>;

@@ -7,10 +7,12 @@ import { DatabricksResponsesService } from "../common/modules/databricks/service
 import { ExperimentModule } from "../experiments/experiment.module";
 import { LibraryModule } from "../library/library.module";
 import { SearchModule } from "../search/search.module";
+import { AnswerGuidesService } from "./application/services/answer-guides.service";
 import { AnswerLogRetentionService } from "./application/services/answer-log-retention.service";
 import { AnswerRunnerService } from "./application/services/answer-runner.service";
 import { AnswerSettingsService } from "./application/services/answer-settings.service";
 import { AnswerToolsService } from "./application/services/answer-tools.service";
+import { AssistantGuidesService } from "./application/services/assistant-guides.service";
 import { PageReaderService } from "./application/services/page-reader.service";
 import { TurnWatchService } from "./application/services/turn-watch.service";
 import { DeleteThreadUseCase } from "./application/use-cases/delete-thread/delete-thread";
@@ -46,6 +48,8 @@ import { AssistantController } from "./presentation/assistant.controller";
     AssistantThreadRepository,
     AssistantTurnRepository,
     AssistantPreferencesRepository,
+    AssistantGuidesService,
+    AnswerGuidesService,
     ListThreadsUseCase,
     GetThreadUseCase,
     RenameThreadUseCase,

@@ -77,6 +77,13 @@ jobs:
             TEST_APPS=$(echo "$TEST_APPS" | jq -c '. + ["@repo/auth"] | unique')
             echo "Auth contract inputs changed, so @repo/auth is tested"
           fi
+          # Keep the assistant guide paths in sync with apps/backend/turbo.json.
+          if git diff --name-only "$BASE_SHA" HEAD -- \
+              apps/docs/content/guide/ \
+              apps/macro-sandbox/lib/ | grep -q .; then
+            TEST_APPS=$(echo "$TEST_APPS" | jq -c '. + ["backend"] | unique')
+            echo "Assistant guide inputs changed, so the backend is tested"
+          fi
           echo "test_apps=$TEST_APPS" >> $GITHUB_OUTPUT
           if [ "$(echo "$TEST_APPS" | jq 'length')" -gt 0 ]; then
             echo "has_test_apps=true" >> $GITHUB_OUTPUT
@@ -511,6 +518,11 @@ jobs:
         if: matrix.task == 'build' && contains(matrix.filters, 'backend')
         shell: bash
         run: node --input-type=module -e "await import('./apps/backend/dist/app.module.js')"
+
+      - name: Compare Built Assistant Guides
+        if: matrix.task == 'build' && contains(matrix.filters, 'backend')
+        shell: bash
+        run: diff -r -x README.md apps/backend/{src,dist}/assistant/guides
 
       - name: Type Check Packages
         if: matrix.task == 'types'
