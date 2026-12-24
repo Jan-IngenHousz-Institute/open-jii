@@ -477,7 +477,8 @@ export function CalibrationWizard({
   // From the record the run is kept against, never from what the unit calls itself.
   const unitDeviceName = (deviceDetail.data ?? unitDevice)?.name;
   const recordName = (isSitting ? unitDeviceName : deviceName) ?? null;
-  const active = useActiveDeviceCalibration(runDeviceId);
+  // A run on record is compared with its own device, whatever unit is on the port by its review.
+  const active = useActiveDeviceCalibration(run?.deviceId ?? runDeviceId);
   const { operator, rig } = capture;
   const createRun = useCreateCalibrationRun();
   const decision = useCalibrationRunDecision();

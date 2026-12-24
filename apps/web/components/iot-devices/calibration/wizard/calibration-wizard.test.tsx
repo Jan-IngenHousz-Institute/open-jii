@@ -14,6 +14,8 @@ import type {
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { useIotConnections } from "@/hooks/iot/useIotConnections/useIotConnections";
 import {
+  createActiveCalibrationBlock,
+  createActiveDeviceCalibration,
   createBenchInstrumentDeclaration,
   createCalibrationDefinition,
   createCalibrationDefinitionDetail,
@@ -5426,6 +5428,47 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           await screen.findByText("iot.calibration.sitting.step.recorded.failed"),
         ).toBeInTheDocument();
         expect(screen.getByText("Bench MiniPAR")).toBeInTheDocument();
+      });
+
+      it("reviews a run beside its own device's coefficients, not those of the unit on the port by then", async () => {
+        const next = createIotDevice({
+          deviceType: "minipar",
+          serialNumber: "A4:CF:12:6B:3E:01",
+        });
+        const lookup = server.mount(contract.iot.lookupIotDevice, {
+          body: (call: SpyCall) => ({
+            device: [REGISTERED, next].find(({ serialNumber }) =>
+              serialsMatch(call.query.serialNumber, serialNumber, "minipar"),
+            ),
+          }),
+        });
+        server.mount(contract.iot.getActiveDeviceCalibration, {
+          body: (call: SpyCall) => {
+            const slope = call.params.deviceId === REGISTERED.id ? 0.91 : 0.55;
+            const par = createActiveCalibrationBlock({ coefficients: { slope, intercept: -0.5 } });
+            return createActiveDeviceCalibration({ blocks: { par } });
+          },
+        });
+        server.mount(contract.iot.createCalibrationRun, {
+          status: 201,
+          body: createCalibrationRun({ deviceId: REGISTERED.id, definitionId: DEFINITION_ID }),
+        });
+        attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+        const view = render(<CalibrationWizard family="minipar" onClose={vi.fn()} />);
+        await captureThreePoints();
+        await screen.findByText("iot.calibration.sitting.recorded");
+
+        attachMiniPar([], "a4cf126b3e01");
+        view.rerender(<CalibrationWizard family="minipar" onClose={vi.fn()} />);
+        await waitFor(() => {
+          expect(lookup.calls.at(-1)?.query).toMatchObject({ serialNumber: "a4cf126b3e01" });
+        });
+        await userEvent.click(
+          screen.getByRole("button", { name: "iot.calibration.sitting.review:1" }),
+        );
+
+        expect(await screen.findByText("0.91")).toBeInTheDocument();
+        expect(screen.queryByText("0.55")).toBeNull();
       });
 
       it("marks the reviewed unit written once the write to it is confirmed", async () => {
