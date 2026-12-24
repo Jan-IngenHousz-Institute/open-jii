@@ -12,7 +12,7 @@ import {
 import { API_URL } from "@/test/msw/mount";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
-import { render, screen, waitFor, within } from "@/test/test-utils";
+import { act, createTestQueryClient, render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1567,9 +1567,17 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     describe("a test run of the open draft, from the calibration's own page", () => {
       const DRAFT = createCalibrationDefinitionDetail({ ...DEFINITION, name: "MiniPAR bench" });
 
+      const RELEASED = { ...DRAFT, isDraft: false, latestReleasedVersion: 1 };
+
+      /** What the server holds from here on, whatever the page loaded before. */
+      function serverHolds(definition: CalibrationDefinitionDetail) {
+        return server.mount(contract.iot.getCalibrationDefinition, { body: definition });
+      }
+
       function renderDraftRun(overrides: Partial<CalibrationDefinitionDetail> = {}) {
         const versionSpy = mountProcedure({ ...DRAFT, ...overrides });
         const onClose = vi.fn();
+        const queryClient = createTestQueryClient();
         render(
           <CalibrationWizard
             deviceId={DEVICE_ID}
@@ -1579,8 +1587,33 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
             runsDraft
             onClose={onClose}
           />,
+          { queryClient },
         );
-        return { versionSpy, onClose };
+        return { versionSpy, onClose, queryClient };
+      }
+
+      async function pressNext() {
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+        });
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      }
+
+      async function stopRun() {
+        await screen.findByRole("button", { name: "iot.calibration.prompt.continue" });
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.capture.stop" }));
+        await screen.findByText("iot.calibration.capture.stopped");
+      }
+
+      async function pressRetry() {
+        await userEvent.click(
+          await screen.findByRole("button", { name: "iot.calibration.capture.retry" }),
+        );
+      }
+
+      function expectOnlyClose() {
+        expect(screen.queryByRole("button", { name: "iot.calibration.capture.retry" })).toBeNull();
+        expect(screen.getByRole("button", { name: "iot.calibration.done.close" })).toBeEnabled();
       }
 
       it("records a test run, naming no version", async () => {
@@ -1638,6 +1671,241 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           await screen.findByText("iot.calibration.connect.draftReleased"),
         ).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+      });
+
+      it("asks before Next, and measures nothing on a draft released since the page loaded", async () => {
+        const device = attachMiniPar([420, 150, 8.33], undefined, "1.05");
+        renderDraftRun();
+        await screen.findByText("iot.calibration.connect.connected");
+
+        serverHolds(RELEASED);
+        await pressNext();
+
+        expect(
+          await screen.findByText("iot.calibration.connect.draftReleased"),
+        ).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+        expect(
+          screen.queryByRole("button", { name: "iot.calibration.prompt.continue" }),
+        ).toBeNull();
+        expect(device.sent).toEqual([]);
+      });
+
+      it("asks before Next, and measures nothing on a unit the draft's range now leaves out", async () => {
+        const device = attachMiniPar([420, 150, 8.33], undefined, "1.05");
+        renderDraftRun({ minFirmwareVersion: "1.03" });
+        await screen.findByText("iot.calibration.connect.connected");
+
+        serverHolds({ ...DRAFT, minFirmwareVersion: "1.06" });
+        await pressNext();
+
+        expect(
+          await screen.findByText(
+            "iot.calibration.connect.outsideDraft:errors.firmwareRange.from:1.05",
+          ),
+        ).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+        expect(device.sent).toEqual([]);
+      });
+
+      it("asks before a stopped run is retried, and leaves only Close once the draft is released", async () => {
+        const device = attachMiniPar([420, 150, 8.33], undefined, "1.05");
+        renderDraftRun();
+        await pressNext();
+        await stopRun();
+
+        serverHolds(RELEASED);
+        await pressRetry();
+
+        expect(
+          await screen.findByText("iot.calibration.connect.draftReleased"),
+        ).toBeInTheDocument();
+        expectOnlyClose();
+        expect(
+          screen.queryByRole("button", { name: "iot.calibration.prompt.continue" }),
+        ).toBeNull();
+        expect(device.sent).toEqual([]);
+      });
+
+      it("asks before a run that computed nothing is retried, and leaves only Close once the draft is released", async () => {
+        const device = attachMiniPar([420, 150, 8.33, 420, 150, 8.33], undefined, "1.05");
+        const createSpy = server.mount(contract.iot.createCalibrationRun, {
+          status: 201,
+          body: createCalibrationRun({
+            deviceId: DEVICE_ID,
+            definitionVersionId: null,
+            status: "compute_failed",
+            blocks: null,
+          }),
+        });
+        renderDraftRun();
+        await pressNext();
+        await answerThreePoints();
+        await screen.findByText("iot.calibration.review.computeFailed");
+
+        serverHolds(RELEASED);
+        await pressRetry();
+
+        expect(
+          await screen.findByText("iot.calibration.connect.draftReleased"),
+        ).toBeInTheDocument();
+        expectOnlyClose();
+        expect(screen.getByText("iot.calibration.review.computeFailed")).toBeInTheDocument();
+        expect(device.sent).toHaveLength(3);
+        expect(createSpy.callCount).toBe(1);
+      });
+
+      it("starts nothing while the server cannot be asked, says so, and tries again", async () => {
+        const device = attachMiniPar([420, 150, 8.33], undefined, "1.05");
+        renderDraftRun();
+        await screen.findByText("iot.calibration.connect.connected");
+
+        server.use(
+          http.get(`${API_URL}/api/v1/calibration-definitions/:definitionId`, () =>
+            HttpResponse.error(),
+          ),
+        );
+        await pressNext();
+
+        expect(
+          await screen.findByText("iot.calibration.connect.draftUnchecked"),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole("button", { name: "iot.calibration.prompt.continue" }),
+        ).toBeNull();
+
+        serverHolds(DRAFT);
+        await pressNext();
+        await stopRun();
+
+        expect(screen.queryByText("iot.calibration.connect.draftUnchecked")).toBeNull();
+        expect(device.sent).toEqual([]);
+      });
+
+      it("measures with the steps an edit left, when the bench stays the same", async () => {
+        attachMiniPar([420, 150, 8.33], undefined, "1.05");
+        const createSpy = server.mount(contract.iot.createCalibrationRun, {
+          status: 201,
+          body: createCalibrationRun({ deviceId: DEVICE_ID, definitionVersionId: null }),
+        });
+        renderDraftRun();
+        await screen.findByText("iot.calibration.connect.connected");
+
+        const steps = DRAFT.captureProcedure.steps.map((entry) =>
+          entry.kind === "sweep" ? { ...entry, series: "par_resweep" } : entry,
+        );
+        serverHolds({ ...DRAFT, captureProcedure: { ...DRAFT.captureProcedure, steps } });
+        await pressNext();
+        await answerThreePoints();
+        await screen.findByText("iot.calibration.review.testRun");
+
+        expect(createSpy.body).toMatchObject({ payload: { par_resweep: [{}, {}, {}] } });
+      });
+
+      describe("on a bench with a lamp on a port of its own", () => {
+        const lamp = { role: "lamp", handshake: new KiprimDcSource().identityToken };
+        const LAMP_PROCEDURE: CalibrationDefinition["captureProcedure"] = {
+          instruments: [{ role: "dut" }, lamp],
+          steps: [
+            {
+              kind: "sweep",
+              series: "par_sweep",
+              stimulus: { instrument: "lamp", set: "current_a", values: [0.8] },
+              read: [
+                { instrument: "dut", command: "par_raw", as: "par_raw" },
+                { operator: "Enter the reference meter reading", as: "par_ref", type: "number" },
+              ],
+            },
+          ],
+        };
+        const OTHER_RIG: CalibrationDefinition["captureProcedure"] = {
+          ...LAMP_PROCEDURE,
+          instruments: [{ role: "dut" }, { ...lamp, model: "another supply" }],
+        };
+
+        beforeEach(() => {
+          Object.defineProperty(navigator, "serial", { value: {}, configurable: true });
+          mockOpenSerialPort.mockReset();
+        });
+
+        afterEach(() => {
+          Reflect.deleteProperty(navigator, "serial");
+        });
+
+        async function connectLamp() {
+          const supply = supplyPort();
+          mockOpenSerialPort.mockResolvedValueOnce(supply.transport);
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.connect.roleAction" }),
+          );
+          await screen.findByText("iot.calibration.connect.roleConnected");
+          return supply;
+        }
+
+        it("keeps the lamp connected through the question when the draft is unchanged", async () => {
+          attachMiniPar([420], undefined, "1.05");
+          renderDraftRun({ captureProcedure: LAMP_PROCEDURE });
+          const supply = await connectLamp();
+
+          const askSpy = serverHolds({ ...DRAFT, captureProcedure: LAMP_PROCEDURE });
+          await pressNext();
+          await screen.findByRole("textbox");
+
+          expect(askSpy.callCount).toBe(1);
+          expect(supply.transport.isConnected()).toBe(true);
+          expect(supply.sent).toEqual([KIPRIM_COMMANDS.IDENTIFY, KIPRIM_COMMANDS.setCurrent(0.8)]);
+        });
+
+        it("leaves the lamp alone when an edit reaches the page while the bench measures", async () => {
+          attachMiniPar([420], undefined, "1.05");
+          const createSpy = server.mount(contract.iot.createCalibrationRun, {
+            status: 201,
+            body: createCalibrationRun({ deviceId: DEVICE_ID, definitionVersionId: null }),
+          });
+          const { queryClient } = renderDraftRun({ captureProcedure: LAMP_PROCEDURE });
+          const supply = await connectLamp();
+          await pressNext();
+          const reading = await screen.findByRole("textbox");
+
+          const refetch = serverHolds({ ...DRAFT, captureProcedure: OTHER_RIG });
+          await act(() => queryClient.invalidateQueries());
+          expect(refetch.called).toBe(true);
+          expect(supply.transport.isConnected()).toBe(true);
+
+          await userEvent.type(reading, "402.12");
+          await userEvent.click(
+            screen.getByRole("button", { name: "iot.calibration.prompt.submit" }),
+          );
+          await screen.findByText("iot.calibration.review.testRun");
+          expect(createSpy.body).toMatchObject({
+            payload: { par_sweep: [{ stimulus: 0.8, par_raw: 420, par_ref: 402.12 }] },
+          });
+        });
+
+        it("goes back to Connect when a retry finds the draft needs another instrument", async () => {
+          const device = attachMiniPar([420], undefined, "1.05");
+          renderDraftRun({ captureProcedure: LAMP_PROCEDURE });
+          const supply = await connectLamp();
+          await pressNext();
+          await screen.findByRole("textbox");
+          await userEvent.click(
+            screen.getByRole("button", { name: "iot.calibration.capture.stop" }),
+          );
+          await screen.findByText("iot.calibration.capture.stopped");
+          const sentBefore = device.sent.length;
+
+          serverHolds({ ...DRAFT, captureProcedure: OTHER_RIG });
+          await pressRetry();
+
+          expect(
+            await screen.findByText("iot.calibration.connect.draftRigChanged"),
+          ).toBeInTheDocument();
+          expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+          await waitFor(() => {
+            expect(supply.transport.isConnected()).toBe(false);
+          });
+          expect(device.sent).toHaveLength(sentBefore);
+        });
       });
 
       it("keeps the readings but offers no retry once the draft was released under the run", async () => {
@@ -1738,6 +2006,23 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
       // The tally outlives the unit: the rig and the sitting are still standing.
       expect(await screen.findByText("iot.calibration.sitting.thisSitting")).toBeInTheDocument();
+    });
+
+    it("measures the next unit as it did the first", async () => {
+      const console = attachMiniPar([420, 150, 8.33, 410, 140, 8.1], "a4cf12aa93b0");
+      renderSitting();
+
+      await captureThreePoints();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.sitting.nextUnit" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.cta.next" }),
+      );
+      await answerThreePoints();
+
+      expect(await screen.findByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
+      expect(console.sent).toHaveLength(6);
     });
 
     it("offers the sitting's runs for review once at least one is recorded", async () => {

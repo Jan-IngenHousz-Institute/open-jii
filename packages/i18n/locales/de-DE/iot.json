@@ -871,7 +871,9 @@
         "outsideVersion": "Diese Kalibrierung wurde mit Version {{version}} gemessen, die für Firmware {{range}} gilt. Diese Einheit meldet Firmware {{firmware}}, daher können die Koeffizienten nicht auf sie geschrieben werden.",
         "outsideDraft": "Dieser Entwurf gilt für Firmware {{range}}. Diese Einheit meldet Firmware {{firmware}}, daher kann der Entwurf nicht mit ihr ausprobiert werden.",
         "outsideDraftUnreported": "Dieser Entwurf gilt für Firmware {{range}}. Diese Einheit meldet keine Firmwareversion, daher kann der Entwurf nicht mit ihr ausprobiert werden.",
-        "draftReleased": "Diese Kalibrierung wurde festgeschrieben, nachdem Sie diese Seite geöffnet haben, daher gibt es keinen Entwurf mehr zum Ausprobieren. Starten Sie einen neuen Lauf auf der Seite der Kalibrierung."
+        "draftReleased": "Diese Kalibrierung wurde festgeschrieben, nachdem Sie diese Seite geöffnet haben, daher gibt es keinen Entwurf mehr zum Ausprobieren. Starten Sie einen neuen Lauf auf der Seite der Kalibrierung.",
+        "draftUnchecked": "Der Entwurf konnte nicht auf Änderungen geprüft werden, daher wurde nichts gestartet. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+        "draftRigChanged": "Die Instrumente, die dieser Entwurf benötigt, haben sich geändert. Verbinden Sie, was hier aufgeführt ist, und starten Sie dann erneut."
       },
       "prompt": {
         "confirmLabel": "Geben Sie {{token}} ein, um fortzufahren",

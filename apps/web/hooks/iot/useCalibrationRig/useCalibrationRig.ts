@@ -59,6 +59,38 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function declaredRolesOf(procedure: CaptureProcedure | undefined): DeclaredRole[] {
+  if (!procedure) {
+    return [];
+  }
+
+  const runNeeds = new Set(requiredRoles(procedure));
+
+  return procedure.instruments.flatMap((instrument) =>
+    instrument.role === DUT_ROLE || instrument.handshake === undefined
+      ? []
+      : [
+          {
+            role: instrument.role,
+            handshake: instrument.handshake,
+            model: instrument.model,
+            required: runNeeds.has(instrument.role),
+          },
+        ],
+  );
+}
+
+function signatureOf(declaredRoles: DeclaredRole[]): string {
+  return declaredRoles
+    .map((entry) => `${entry.role}:${entry.handshake}:${entry.model ?? ""}`)
+    .join("|");
+}
+
+/** The same for two procedures that share a rig, so what is connected for one serves the other. */
+export function rigSignature(procedure: CaptureProcedure | undefined): string {
+  return signatureOf(declaredRolesOf(procedure));
+}
+
 /**
  * The bench around the device under test: a lamp supply and a reference sensor, each on a
  * serial port of its own, bound to the role its procedure declared by identity handshake.
@@ -99,26 +131,7 @@ export function useCalibrationRig(
   // Bumped by shutdownAll so a connect already in flight cannot bind its port afterwards.
   const generationRef = useRef(0);
 
-  const declaredRoles = useMemo<DeclaredRole[]>(() => {
-    if (!procedure) {
-      return [];
-    }
-
-    const runNeeds = new Set(requiredRoles(procedure));
-
-    return procedure.instruments.flatMap((instrument) =>
-      instrument.role === DUT_ROLE || instrument.handshake === undefined
-        ? []
-        : [
-            {
-              role: instrument.role,
-              handshake: instrument.handshake,
-              model: instrument.model,
-              required: runNeeds.has(instrument.role),
-            },
-          ],
-    );
-  }, [procedure]);
+  const declaredRoles = useMemo(() => declaredRolesOf(procedure), [procedure]);
 
   const roles = useMemo<RigRole[]>(
     () =>
@@ -326,21 +339,19 @@ export function useCalibrationRig(
 
   // A rig the procedure no longer declares is torn down rather than carried into the
   // next definition, where a role of the same name may want a different instrument.
-  const rigSignature = declaredRoles
-    .map((entry) => `${entry.role}:${entry.handshake}:${entry.model ?? ""}`)
-    .join("|");
+  const signature = signatureOf(declaredRoles);
 
-  const previousSignatureRef = useRef(rigSignature);
+  const previousSignatureRef = useRef(signature);
 
   useEffect(() => {
-    if (previousSignatureRef.current === rigSignature) {
+    if (previousSignatureRef.current === signature) {
       return;
     }
-    previousSignatureRef.current = rigSignature;
+    previousSignatureRef.current = signature;
     void shutdownAllRef.current().catch((error: unknown) => {
       console.error("The bench could not be returned to rest:", error);
     });
-  }, [rigSignature]);
+  }, [signature]);
 
   // Walking away from the wizard must not leave the lamp driving current.
   useEffect(() => {
