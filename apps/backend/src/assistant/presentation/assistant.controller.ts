@@ -12,10 +12,12 @@ import {
   signedInSession,
 } from "../../common/guards/interactive-session.guard";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
+import { DeleteMemoryUseCase } from "../application/use-cases/delete-memory/delete-memory";
 import { DeleteThreadUseCase } from "../application/use-cases/delete-thread/delete-thread";
 import { GetPreferencesUseCase } from "../application/use-cases/get-preferences/get-preferences";
 import { GetStatusUseCase } from "../application/use-cases/get-status/get-status";
 import { GetThreadUseCase } from "../application/use-cases/get-thread/get-thread";
+import { ListMemoriesUseCase } from "../application/use-cases/list-memories/list-memories";
 import { ListThreadsUseCase } from "../application/use-cases/list-threads/list-threads";
 import { RecordFeedbackUseCase } from "../application/use-cases/record-feedback/record-feedback";
 import { RenameThreadUseCase } from "../application/use-cases/rename-thread/rename-thread";
@@ -45,6 +47,8 @@ export class AssistantController {
     private readonly recordFeedbackUseCase: RecordFeedbackUseCase,
     private readonly getPreferencesUseCase: GetPreferencesUseCase,
     private readonly updatePreferencesUseCase: UpdatePreferencesUseCase,
+    private readonly listMemoriesUseCase: ListMemoriesUseCase,
+    private readonly deleteMemoryUseCase: DeleteMemoryUseCase,
   ) {}
 
   @Implement(assistantContract.listThreads)
@@ -160,6 +164,36 @@ export class AssistantController {
       return result.isSuccess()
         ? result.value
         : throwOrpcFailure(result, this.logger, "updatePreferences");
+    });
+  }
+
+  @Implement(assistantContract.listMemories)
+  listMemories(@Session() session: UserSession) {
+    return implement(assistantContract.listMemories).handler(async () => {
+      const result = await this.listMemoriesUseCase.execute(session.user.id);
+      return result.isSuccess()
+        ? result.value
+        : throwOrpcFailure(result, this.logger, "listMemories");
+    });
+  }
+
+  @Implement(assistantContract.deleteMemory)
+  deleteMemory(@Session() session: UserSession) {
+    return implement(assistantContract.deleteMemory).handler(async ({ input }) => {
+      const result = await this.deleteMemoryUseCase.execute(session.user.id, input.id);
+      return result.isSuccess()
+        ? result.value
+        : throwOrpcFailure(result, this.logger, "deleteMemory");
+    });
+  }
+
+  @Implement(assistantContract.deleteAllMemories)
+  deleteAllMemories(@Session() session: UserSession) {
+    return implement(assistantContract.deleteAllMemories).handler(async () => {
+      const result = await this.deleteMemoryUseCase.execute(session.user.id);
+      return result.isSuccess()
+        ? result.value
+        : throwOrpcFailure(result, this.logger, "deleteAllMemories");
     });
   }
 }
