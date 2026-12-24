@@ -1,5 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { CronExpression, SchedulerRegistry } from "@nestjs/schedule";
 
 import { scheduledTaskLeases, sql } from "@repo/database";
 
@@ -297,6 +298,13 @@ describe("DeviceMaintenanceService", () => {
       error,
       expect.objectContaining({ $exception_fingerprint: "device-maintenance:lease" }),
     );
+  });
+
+  it("runs at four in the morning, in UTC", () => {
+    const { cronTime } = testApp.module.get(SchedulerRegistry).getCronJob(DEVICE_MAINTENANCE);
+
+    expect(cronTime.source).toBe(CronExpression.EVERY_DAY_AT_4AM);
+    expect(cronTime.timeZone).toBe("UTC");
   });
 
   it("is wired with the jobs policy step", () => {
