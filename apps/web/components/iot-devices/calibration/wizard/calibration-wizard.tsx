@@ -202,7 +202,6 @@ function readingsOf(result: PhaseResult): CalibrationRunPayload {
   return "partial" in result ? result.partial : {};
 }
 
-/** Bench to coefficient in one sitting; the interpreter asks the operator for what it cannot do itself. */
 /** The blocks a write sent anything for, which the unit may hold whether or not they were verified. */
 function sentBlocks(results: CalibrationWriteResults): string[] {
   return Object.keys(results).filter((name) => results[name].exchanges.length > 0);
@@ -225,6 +224,7 @@ export function CalibrationWizard({
   family,
   serialNumber,
   deviceName,
+/** Bench to coefficient in one sitting; the interpreter asks the operator for what it cannot do itself. */
   presetDefinitionId,
   runsDraft = false,
   writeSession,
