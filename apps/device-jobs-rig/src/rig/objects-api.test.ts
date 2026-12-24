@@ -1,5 +1,7 @@
 import { HeadObjectCommand, NotFound, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createHash } from "node:crypto";
+import { lookup } from "node:dns";
+import { Agent } from "node:http";
 import { Readable } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -9,6 +11,11 @@ import { ObjectStore } from "./object-store.ts";
 
 const image = Buffer.alloc(100_000, "firmware");
 const sha256 = createHash("sha256").update(image).digest("base64");
+
+/** Finds the rig under every name, since not every machine resolves `<bucket>.localhost`. */
+const loopback = new Agent({
+  lookup: (_name, options, callback) => lookup("127.0.0.1", options, callback),
+});
 
 describe("the object calls of the AWS SDK against the rig", () => {
   let bench: RigBench;
@@ -45,6 +52,7 @@ describe("the object calls of the AWS SDK against the rig", () => {
         region: "eu-central-1",
         credentials: { accessKeyId: "test", secretAccessKey: "test" },
         forcePathStyle,
+        requestHandler: { httpAgent: loopback },
       });
       await s3.send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: image }));
       s3.destroy();

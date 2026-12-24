@@ -60,7 +60,7 @@ export class Job {
     return [...this.executions.values()];
   }
 
-  /** The execution of one thing. A target the job was not offered to yet has none, as on AWS. */
+  /** The execution of one thing. A target the job was not offered to yet has none. */
   find(thingName: string): JobExecution | undefined {
     return this.executions.get(thingName);
   }
@@ -77,12 +77,14 @@ export class Job {
       throw new DeviceError(
         "InvalidStateTransition",
         `The execution is ${execution.status} and cannot become ${status}.`,
+        execution.state,
       );
     }
     if (expectedVersion !== undefined && expectedVersion !== execution.versionNumber) {
       throw new DeviceError(
         "VersionMismatch",
         `The execution is at version ${execution.versionNumber}.`,
+        execution.state,
       );
     }
 

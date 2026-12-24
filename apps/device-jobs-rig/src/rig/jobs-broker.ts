@@ -10,8 +10,13 @@ import type { DeviceJobsService } from "./device-jobs-service.ts";
 import type { JobRegistry } from "./job-registry.ts";
 
 const JOBS_TOPIC = /^\$aws\/things\/([^/]+)\/jobs\/(.+)$/;
-/** AWS publishes these itself, so a client that sends one is not asking for anything. */
-const ANSWERS = /(^|\/)(accepted|rejected|notify|notify-next)$/;
+/**
+ * What the platform's jobs policy allows under `$aws/things/<thing>/jobs/`, as
+ * infrastructure/modules/iot-core/main.tf has it. A policy compares the `+` of a subscription as a
+ * plain character, so only these three filters pass.
+ */
+const MAY_SUBSCRIBE = /^(notify-next|\$next\/get\/\+|\+\/update\/\+)$/;
+const MAY_PUBLISH = /^(\$next\/get|.+\/update)$/;
 
 export interface ThingIdentity {
   readonly thingName: string;
@@ -45,9 +50,13 @@ export class JobsBroker {
     );
 
     broker.authorizeSubscribe = (client, subscription, done) =>
-      done(null, this.reaches(client, subscription.topic) ? subscription : null);
+      done(null, this.reaches(client, subscription.topic, MAY_SUBSCRIBE) ? subscription : null);
     broker.authorizePublish = (client, packet, done) =>
-      done(client === null || this.reaches(client, packet.topic) ? null : new Error("Refused"));
+      done(
+        client === null || this.reaches(client, packet.topic, MAY_PUBLISH)
+          ? null
+          : new Error("Refused"),
+      );
     broker.on("publish", (packet, client) => {
       if (client) {
         this.receive(packet.topic, Buffer.from(packet.payload));
@@ -75,27 +84,25 @@ export class JobsBroker {
   }
 
   /** The jobs policy names `${iot:Connection.Thing.ThingName}`, so the client id has to match. */
-  private reaches(client: Client, topic: string): boolean {
+  private reaches(client: Client, topic: string, allowed: RegExp): boolean {
     const { conn } = client;
     if (!(conn instanceof TLSSocket)) {
       return false;
     }
 
     const identity = this.identities.get(conn.getPeerCertificate().fingerprint256);
-    const [, thingName] = JOBS_TOPIC.exec(topic) ?? [];
+    const [, thingName, request = ""] = JOBS_TOPIC.exec(topic) ?? [];
 
     return (
       identity?.hasJobsPolicy === true &&
       identity.thingName === client.id &&
-      identity.thingName === thingName
+      identity.thingName === thingName &&
+      allowed.test(request)
     );
   }
 
   private receive(topic: string, payload: Buffer): void {
     const [, thingName = "", request = ""] = JOBS_TOPIC.exec(topic) ?? [];
-    if (ANSWERS.test(request)) {
-      return;
-    }
 
     try {
       this.publish(`${topic}/accepted`, this.service.answer(thingName, request, payload));
@@ -103,7 +110,7 @@ export class JobsBroker {
       if (!(error instanceof DeviceError)) {
         throw error;
       }
-      this.publish(`${topic}/rejected`, { code: error.code, message: error.message });
+      this.publish(`${topic}/rejected`, this.service.refuse(error, payload));
     }
   }
 

@@ -10,6 +10,7 @@ import type { ObjectStore } from "./object-store.ts";
 
 const NEXT = "$next";
 const DEFAULT_LINK_SECONDS = 3600;
+const zClientToken = z.object({ clientToken: z.string() });
 
 const epochSeconds = () => Math.floor(Date.now() / 1000);
 
@@ -52,6 +53,17 @@ export class DeviceJobsService {
     throw new DeviceError("InvalidTopic", `The Jobs API has no request ${request}.`);
   }
 
+  /** The body on the `/rejected` topic of a request. */
+  refuse({ code, message, executionState }: DeviceError, payload: Buffer): object {
+    return {
+      clientToken: DeviceJobsService.clientTokenOf(payload),
+      timestamp: epochSeconds(),
+      code,
+      message,
+      executionState,
+    };
+  }
+
   /** The body of `notify-next`: the next execution with its document, or none. */
   next(thingName: string): object {
     return this.envelope(this.jobs.pendingFor(thingName).at(0), true);
@@ -73,13 +85,10 @@ export class DeviceJobsService {
     const execution = this.find(thingName, jobId);
     execution.job.update(execution, request);
 
-    const { status, statusDetails, versionNumber } = execution;
     return {
       clientToken: request.clientToken,
       timestamp: epochSeconds(),
-      ...(request.includeJobExecutionState
-        ? { executionState: { status, statusDetails, versionNumber } }
-        : {}),
+      ...(request.includeJobExecutionState ? { executionState: execution.state } : {}),
       ...(request.includeJobDocument ? { jobDocument: this.documentFor(execution) } : {}),
     };
   }
@@ -155,6 +164,15 @@ export class DeviceJobsService {
       throw new DeviceError("InvalidRequest", z.prettifyError(parsed.error));
     }
     return parsed.data;
+  }
+
+  /** A request can be wrong in every other way and still say who asked. */
+  private static clientTokenOf(payload: Buffer): string | undefined {
+    try {
+      return zClientToken.parse(DeviceJobsService.parseJson(payload)).clientToken;
+    } catch {
+      return undefined;
+    }
   }
 
   private static parseJson(payload: Buffer): unknown {

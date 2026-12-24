@@ -6,7 +6,6 @@ import { RigBench } from "../../test/rig-bench.ts";
 
 const THING = "ambyte_28:37:2F:FF:E7:04";
 const JOBS = `$aws/things/${THING}/jobs`;
-const ANSWER = /\/(accepted|rejected|notify|notify-next)$/;
 
 /** Speaks to the broker as any MQTT client would, without the virtual Ambyte's rules. */
 describe("the device API over MQTT", () => {
@@ -39,16 +38,16 @@ describe("the device API over MQTT", () => {
     return client;
   };
 
-  /** Subscribes to every job topic of the thing and keeps the last message of each. */
+  /** Subscribes to all a unit may read and keeps the last message of each topic. */
   const listen = async (client: MqttClient) => {
     const last = new Map<string, unknown>();
     client.on("message", (topic, payload) => {
-      // The broker also hands a client back what it published itself.
-      if (ANSWER.test(topic)) {
-        last.set(topic.slice(JOBS.length + 1), JSON.parse(payload.toString()));
-      }
+      last.set(topic.slice(JOBS.length + 1), JSON.parse(payload.toString()));
     });
-    await client.subscribeAsync(`${JOBS}/#`, { qos: 1 });
+    await client.subscribeAsync(
+      ["notify-next", "$next/get/+", "+/update/+"].map((filter) => `${JOBS}/${filter}`),
+      { qos: 1 },
+    );
 
     return (topic: string) =>
       vi.waitFor(() => {
@@ -70,22 +69,21 @@ describe("the device API over MQTT", () => {
 
     await bench.createJob("job", [THING], document);
 
-    expect(await received("notify-next")).toMatchObject({
+    const announced = await received("notify-next");
+    expect(announced).toMatchObject({
       execution: {
         jobId: "job",
         thingName: THING,
         status: "QUEUED",
         versionNumber: 1,
         executionNumber: 1,
-        jobDocument: {
-          ...document,
-          url: expect.stringMatching(`^${bench.rig.downloadUrl}/`) as string,
-        },
+        jobDocument: { version: document.version, sha256: document.sha256 },
       },
     });
-    expect(await received("notify")).toMatchObject({
-      jobs: { IN_PROGRESS: [], QUEUED: [{ jobId: "job" }] },
-    });
+    expect(announced).toHaveProperty(
+      "execution.jobDocument.url",
+      expect.stringMatching(`^${bench.rig.downloadUrl}/`),
+    );
   });
 
   it("answers no execution to a thing with nothing to do", async () => {
@@ -97,29 +95,6 @@ describe("the device API over MQTT", () => {
     const answer = await received("$next/get/accepted");
     expect(answer).toMatchObject({ clientToken: "mine" });
     expect(answer).not.toHaveProperty("execution");
-  });
-
-  it("starts the next job, describes it by its id and lists it as started", async () => {
-    const client = await connect();
-    const received = await listen(client);
-    await bench.createJob("job", [THING], { hello: "world" });
-    await received("notify-next");
-
-    await ask(client, "start-next", { statusDetails: { step: "one" } });
-    expect(await received("start-next/accepted")).toMatchObject({
-      execution: { jobId: "job", status: "IN_PROGRESS", statusDetails: { step: "one" } },
-    });
-
-    await ask(client, "job/get", { includeJobDocument: false });
-    const described = await received("job/get/accepted");
-    expect(described).toMatchObject({ execution: { status: "IN_PROGRESS", versionNumber: 2 } });
-    expect(described).not.toHaveProperty("execution.jobDocument");
-
-    await ask(client, "get");
-    expect(await received("get/accepted")).toMatchObject({
-      inProgressJobs: [{ jobId: "job" }],
-      queuedJobs: [],
-    });
   });
 
   it("answers an update with the state, and says there is no next job once it is done", async () => {
@@ -143,7 +118,6 @@ describe("the device API over MQTT", () => {
     ["job/update", { status: "CANCELED" }, "InvalidRequest"],
     ["job/update", "{", "InvalidJson"],
     ["other/update", { status: "SUCCEEDED" }, "ResourceNotFound"],
-    ["job/delete", {}, "InvalidTopic"],
   ])("refuses %s with %j as %s", async (request, body, code) => {
     const client = await connect();
     const received = await listen(client);
@@ -183,6 +157,26 @@ describe("the device API over MQTT", () => {
       code: 0x87,
     });
   });
+
+  it.each(["#", "notify", "job/get/+", "job/update/+", "start-next/+"])(
+    "refuses a subscription to %s, which the platform's policy leaves out",
+    async (filter) => {
+      const client = await connect();
+
+      await expect(client.subscribeAsync(`${JOBS}/${filter}`, { qos: 1 })).rejects.toThrow(
+        "Subscribe error: Not authorized",
+      );
+    },
+  );
+
+  it.each(["get", "job/get", "start-next", "notify-next", "job/update/accepted"])(
+    "refuses a publish to %s, which the platform's policy leaves out",
+    async (topic) => {
+      const client = await connect();
+
+      await expect(ask(client, topic)).rejects.toMatchObject({ code: 0x87 });
+    },
+  );
 
   it("serves an MQTT 3.1.1 client too", async () => {
     const client = await connect(true, { protocolVersion: 4 });

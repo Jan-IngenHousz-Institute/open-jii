@@ -3,6 +3,9 @@ import type { Job } from "./job.ts";
 
 const epochSeconds = (milliseconds: number) => Math.floor(milliseconds / 1000);
 
+/** What a device reads about its own execution. */
+export type JobExecutionState = Pick<JobExecution, "status" | "statusDetails" | "versionNumber">;
+
 /** One job on one thing, from the moment the job is offered to it. */
 export class JobExecution {
   readonly executionNumber = 1;
@@ -30,6 +33,11 @@ export class JobExecution {
 
   get isPending(): boolean {
     return this.status === "QUEUED" || this.status === "IN_PROGRESS";
+  }
+
+  get state(): JobExecutionState {
+    const { status, statusDetails, versionNumber } = this;
+    return { status, statusDetails, versionNumber };
   }
 
   become(status: JobExecutionStatus, statusDetails?: Record<string, string>): void {

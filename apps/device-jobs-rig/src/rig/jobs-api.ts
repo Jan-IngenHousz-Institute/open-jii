@@ -11,8 +11,59 @@ import {
 import { RequestBody } from "./request-body.ts";
 import type { Throttle } from "./throttle.ts";
 
+interface JobCall {
+  readonly query: Partial<Record<string, string>>;
+  readonly input: () => object;
+}
+
+interface Route {
+  readonly method: string;
+  readonly path: RegExp;
+  readonly answer: (call: JobCall, first: string, second: string) => object;
+}
+
 /** The job calls of the AWS IoT control plane that a rollout makes, in the SDK's own wire format. */
 export class JobsApi {
+  private readonly routes: Route[] = [
+    {
+      method: "PUT",
+      path: /^\/jobs\/([^/]+)$/,
+      answer: ({ input }, jobId) => this.create(jobId, input()),
+    },
+    {
+      method: "GET",
+      path: /^\/jobs\/([^/]+)$/,
+      answer: (_call, jobId) => ({ job: this.jobs.get(jobId).describe() }),
+    },
+    {
+      method: "GET",
+      path: /^\/jobs\/([^/]+)\/job-document$/,
+      answer: (_call, jobId) => ({ document: this.jobs.get(jobId).request.document }),
+    },
+    {
+      method: "GET",
+      path: /^\/jobs\/([^/]+)\/things$/,
+      answer: ({ query }, jobId) => this.listExecutions(jobId, query),
+    },
+    {
+      method: "PUT",
+      path: /^\/jobs\/([^/]+)\/cancel$/,
+      answer: ({ input }, jobId) => this.cancel(jobId, input()),
+    },
+    {
+      method: "GET",
+      path: /^\/things\/([^/]+)\/jobs\/([^/]+)$/,
+      answer: (_call, thingName, jobId) => ({
+        execution: this.jobs.getExecution(jobId, thingName).describe(),
+      }),
+    },
+    {
+      method: "PUT",
+      path: /^\/things\/([^/]+)\/jobs\/([^/]+)\/cancel$/,
+      answer: ({ input }, thingName, jobId) => this.cancelExecution(jobId, thingName, input()),
+    },
+  ];
+
   constructor(
     private readonly jobs: JobRegistry,
     private readonly throttle: Throttle,
@@ -40,31 +91,15 @@ export class JobsApi {
   }
 
   private answer(method: string, url: URL, bytes: Buffer): object {
-    const segments: (string | undefined)[] = url.pathname
-      .slice(1)
-      .split("/")
-      .map(decodeURIComponent);
-    const [collection, name = "", child, jobId = "", action] = segments;
     const query: Partial<Record<string, string>> = Object.fromEntries(url.searchParams);
     const input = () => ({ ...JobsApi.parseJson(bytes), ...JobsApi.forceOf(query) });
 
-    if (collection === "jobs" && child === undefined) {
-      return method === "PUT" ? this.create(name, input()) : this.describe(name);
-    }
-    if (collection === "jobs" && child === "cancel") {
-      return this.cancel(name, input());
-    }
-    if (collection === "jobs" && child === "things") {
-      return this.listExecutions(name, query);
-    }
-    if (collection === "jobs" && child === "job-document") {
-      return { document: this.jobs.get(name).request.document };
-    }
-    if (collection === "things" && child === "jobs" && action === "cancel") {
-      return this.cancelExecution(jobId, name, input());
-    }
-    if (collection === "things" && child === "jobs" && action === undefined) {
-      return { execution: this.jobs.getExecution(jobId, name).describe() };
+    for (const route of this.routes) {
+      const match = route.method === method ? route.path.exec(url.pathname) : null;
+      if (match !== null) {
+        const [first = "", second = ""] = match.slice(1).map(decodeURIComponent);
+        return route.answer({ query, input }, first, second);
+      }
     }
 
     throw new AwsError(
@@ -76,10 +111,6 @@ export class JobsApi {
   private create(jobId: string, input: object): object {
     const job = this.jobs.create({ ...input, jobId });
     return { jobArn: job.arn, jobId: job.id, description: job.request.description };
-  }
-
-  private describe(jobId: string): object {
-    return { job: this.jobs.get(jobId).describe() };
   }
 
   private cancel(jobId: string, input: object): object {

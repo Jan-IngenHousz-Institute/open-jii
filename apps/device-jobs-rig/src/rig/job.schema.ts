@@ -2,6 +2,15 @@ import { z } from "zod";
 
 export const MAX_TARGETS_PER_JOB = 100;
 
+/** AWS takes no control characters, line breaks included, and no empty text. */
+const zPlainText = z
+  .string()
+  .regex(/^[^\p{C}]+$/u, "text must not be empty or hold control characters or line breaks");
+
+const zStatusDetails = z
+  .record(z.string().regex(/^[a-zA-Z0-9:_-]{1,128}$/), zPlainText.max(1024))
+  .refine((details) => Object.keys(details).length <= 10, "at most 10 status details");
+
 const zJobId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 
 const zThingArn = z
@@ -19,7 +28,7 @@ export const zCreateJobRequest = z.strictObject({
   jobId: zJobId,
   targets: z.array(zThingArn).min(1),
   document: z.string().max(32_768),
-  description: z.string().max(2028).optional(),
+  description: zPlainText.max(2028).optional(),
   targetSelection: z.literal("SNAPSHOT").default("SNAPSHOT"),
   presignedUrlConfig: z
     .strictObject({
@@ -37,7 +46,7 @@ export const zCreateJobRequest = z.strictObject({
           z.strictObject({
             failureType: z.enum(["FAILED", "REJECTED", "TIMED_OUT", "ALL"]),
             action: z.literal("CANCEL"),
-            thresholdPercentage: z.number().max(100),
+            thresholdPercentage: z.number().max(100).multipleOf(0.01, "at most two decimals"),
             minNumberOfExecutedThings: z.int().min(1),
           }),
         )
@@ -72,7 +81,7 @@ export const zCancelJobRequest = z.strictObject({
     .max(128)
     .regex(/^[\p{Lu}\p{Nd}_]+$/u)
     .optional(),
-  comment: z.string().max(2028).optional(),
+  comment: zPlainText.max(2028).optional(),
   force: z.boolean().default(false),
 });
 
@@ -80,7 +89,7 @@ export type CancelJobRequest = z.infer<typeof zCancelJobRequest>;
 
 export const zCancelJobExecutionRequest = z.strictObject({
   expectedVersion: z.int().optional(),
-  statusDetails: z.record(z.string(), z.string()).optional(),
+  statusDetails: zStatusDetails.optional(),
   force: z.boolean().default(false),
 });
 
@@ -94,10 +103,13 @@ export const zListJobExecutionsQuery = z.strictObject({
 
 export type ListJobExecutionsQuery = z.infer<typeof zListJobExecutionsQuery>;
 
+const zNoStepTimeout = z.undefined("the rig runs no step timeout, so leave it out").optional();
+
 /** What a device may send to `jobs/<jobId>/update`. */
 export const zUpdateJobExecutionRequest = z.object({
   status: z.enum(["IN_PROGRESS", "SUCCEEDED", "FAILED", "REJECTED"]),
-  statusDetails: z.record(z.string(), z.string()).optional(),
+  statusDetails: zStatusDetails.optional(),
+  stepTimeoutInMinutes: zNoStepTimeout,
   expectedVersion: z.coerce.number().int().optional(),
   executionNumber: z.int().optional(),
   includeJobExecutionState: z.boolean().default(false),
@@ -111,5 +123,6 @@ export type UpdateJobExecutionRequest = z.infer<typeof zUpdateJobExecutionReques
 export const zJobsRequest = z.object({
   clientToken: z.string().optional(),
   includeJobDocument: z.boolean().default(true),
-  statusDetails: z.record(z.string(), z.string()).optional(),
+  statusDetails: zStatusDetails.optional(),
+  stepTimeoutInMinutes: zNoStepTimeout,
 });

@@ -1,18 +1,31 @@
 import {
+  CancelJobCommand,
+  CancelJobExecutionCommand,
+  DeleteJobCommand,
   DescribeJobCommand,
   InvalidRequestException,
   InvalidStateTransitionException,
   IoTClient,
   LimitExceededException,
+  ListJobExecutionsForThingCommand,
+  ListJobsCommand,
   ResourceAlreadyExistsException,
   ResourceNotFoundException,
   ThrottlingException,
+  UpdateJobCommand,
 } from "@aws-sdk/client-iot";
+import type { AbortConfig } from "@aws-sdk/client-iot";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { RigBench, arnOf } from "../../test/rig-bench.ts";
 
 const things = (count: number) => Array.from({ length: count }, (_, index) => `unit-${index + 1}`);
+
+const abortAt = (thresholdPercentage: number): AbortConfig => ({
+  criteriaList: [
+    { failureType: "FAILED", action: "CANCEL", thresholdPercentage, minNumberOfExecutedThings: 5 },
+  ],
+});
 
 describe("the job calls of the AWS SDK against the rig", () => {
   let bench: RigBench;
@@ -138,10 +151,70 @@ describe("the job calls of the AWS SDK against the rig", () => {
         schedulingConfig: { startTime: "2027-01-01 09:00" },
       },
     ],
+    ["a description with a line break", "description", { description: "A\nrollout" }],
+    ["an abort threshold with three decimals", "threshold", { abortConfig: abortAt(10.999) }],
   ])("refuses %s", async (_name, jobId, settings) => {
     await expect(bench.createJob(jobId, ["unit-1"], {}, settings)).rejects.toBeInstanceOf(
       InvalidRequestException,
     );
+  });
+
+  it("takes an abort threshold with two decimals", async () => {
+    await bench.createJob("two-decimals", ["unit-1"], {}, { abortConfig: abortAt(10.99) });
+
+    expect(await bench.describeJob("two-decimals")).toMatchObject({ abortConfig: abortAt(10.99) });
+  });
+
+  it("refuses a comment with a line break and leaves the job running", async () => {
+    await bench.createJob("comment", ["unit-1"]);
+    const cancel = new CancelJobCommand({ jobId: "comment", comment: "wrong image\nstop" });
+
+    await expect(bench.iot.send(cancel)).rejects.toBeInstanceOf(InvalidRequestException);
+    expect(await bench.describeJob("comment")).toMatchObject({ status: "IN_PROGRESS" });
+  });
+
+  it("refuses status details past AWS's limits, and takes them at the limits", async () => {
+    await createOffered("details", ["unit-1"]);
+    const cancelWith = (statusDetails: Record<string, string>) =>
+      bench.iot.send(
+        new CancelJobExecutionCommand({ jobId: "details", thingName: "unit-1", statusDetails }),
+      );
+    const pairs = (count: number) =>
+      Object.fromEntries(Array.from({ length: count }, (_, index) => [`key-${index}`, "value"]));
+
+    for (const details of [
+      pairs(11),
+      { reason: "" },
+      { reason: "x".repeat(1025) },
+      { reason: "two\nlines" },
+      { "a key": "value" },
+      { ["k".repeat(129)]: "value" },
+    ]) {
+      await expect(cancelWith(details)).rejects.toBeInstanceOf(InvalidRequestException);
+    }
+
+    await cancelWith({ ...pairs(9), ["k".repeat(128)]: "x".repeat(1024) });
+    expect(await bench.describeExecution("details", "unit-1")).toMatchObject({
+      status: "CANCELED",
+    });
+  });
+
+  it.each([
+    ["DeleteJob", (iot: IoTClient) => iot.send(new DeleteJobCommand({ jobId: "kept" }))],
+    [
+      "UpdateJob",
+      (iot: IoTClient) => iot.send(new UpdateJobCommand({ jobId: "kept", description: "New" })),
+    ],
+    ["ListJobs", (iot: IoTClient) => iot.send(new ListJobsCommand({}))],
+    [
+      "ListJobExecutionsForThing",
+      (iot: IoTClient) => iot.send(new ListJobExecutionsForThingCommand({ thingName: "unit-1" })),
+    ],
+  ])("refuses %s, a call it does not answer", async (_name, call) => {
+    const refusal = await call(bench.iot).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(InvalidRequestException);
+    expect(String(refusal)).toContain("The rig does not answer");
   });
 
   it("refuses a presigned link in a document when the job names no role", async () => {
