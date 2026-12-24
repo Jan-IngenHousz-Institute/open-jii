@@ -1152,7 +1152,8 @@
       "FIRMWARE_OUT_OF_RANGE": "Keine festgeschriebene Version dieser Kalibrierung gilt für Firmware {{firmwareVersion}}. Die festgeschriebenen Versionen gelten für {{ranges, list(type: unit)}}.",
       "FIRMWARE_NOT_REPORTED": "Diese Einheit meldet keine Firmwareversion, und keine festgeschriebene Version dieser Kalibrierung gilt für eine solche Einheit. Die festgeschriebenen Versionen gelten für {{ranges, list(type: unit)}}.",
       "CALIBRATION_NOT_RELEASED": "{{definitionName}} hat noch keine festgeschriebene Version und kann daher kein Gerät kalibrieren. Schreiben Sie die Kalibrierung zuerst fest.",
-      "NO_OPEN_DRAFT": "{{definitionName}} wurde festgeschrieben, während Sie gemessen haben, daher können diese Messwerte nicht mehr als Testlauf gespeichert werden. Starten Sie einen neuen Lauf, um dieses Gerät erneut zu messen."
+      "NO_OPEN_DRAFT": "{{definitionName}} wurde festgeschrieben, während Sie gemessen haben, daher können diese Messwerte nicht mehr als Testlauf gespeichert werden. Starten Sie einen neuen Lauf, um dieses Gerät erneut zu messen.",
+      "DRAFT_OUT_OF_RANGE": "Der Firmwarebereich von {{definitionName}} wurde geändert, während Sie gemessen haben. Der Entwurf gilt jetzt für Firmware {{range}} und diese Einheit liegt außerhalb, daher können diese Messwerte nicht gespeichert werden."
     },
     "firmwareRange": {
       "between": "{{oldest}} bis {{newest}}",

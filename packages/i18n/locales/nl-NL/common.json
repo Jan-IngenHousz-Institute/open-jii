@@ -1152,7 +1152,8 @@
       "FIRMWARE_OUT_OF_RANGE": "Geen vrijgegeven versie van deze kalibratie geldt voor firmware {{firmwareVersion}}. De vrijgegeven versies gelden voor {{ranges, list(type: unit)}}.",
       "FIRMWARE_NOT_REPORTED": "Deze unit meldt geen firmwareversie, en geen vrijgegeven versie van deze kalibratie geldt voor zo'n unit. De vrijgegeven versies gelden voor {{ranges, list(type: unit)}}.",
       "CALIBRATION_NOT_RELEASED": "{{definitionName}} heeft nog geen vrijgegeven versie en kan dus geen apparaat kalibreren. Geef de kalibratie eerst vrij.",
-      "NO_OPEN_DRAFT": "{{definitionName}} is vrijgegeven terwijl u aan het meten was, dus deze metingen kunnen niet meer als testrun worden vastgelegd. Start een nieuwe run om dit apparaat opnieuw te meten."
+      "NO_OPEN_DRAFT": "{{definitionName}} is vrijgegeven terwijl u aan het meten was, dus deze metingen kunnen niet meer als testrun worden vastgelegd. Start een nieuwe run om dit apparaat opnieuw te meten.",
+      "DRAFT_OUT_OF_RANGE": "Het firmwarebereik van {{definitionName}} is gewijzigd terwijl u aan het meten was. Het concept geldt nu voor firmware {{range}} en deze unit valt daarbuiten, dus deze metingen kunnen niet worden vastgelegd."
     },
     "firmwareRange": {
       "between": "{{oldest}} tot en met {{newest}}",

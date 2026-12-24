@@ -4,6 +4,7 @@ import {
   REASON_CODES,
   isReasonCode,
   zCalibrationNotReleasedDetails,
+  zDraftOutOfRangeDetails,
   zFirmwareNotReportedDetails,
   zFirmwareOutOfRangeDetails,
   zNoOpenDraftDetails,
@@ -34,6 +35,10 @@ describe("REASON_CODES", () => {
 
   it("lists NO_OPEN_DRAFT with its values schema", () => {
     expect(REASON_CODES.NO_OPEN_DRAFT).toBe(zNoOpenDraftDetails);
+  });
+
+  it("lists DRAFT_OUT_OF_RANGE with its values schema", () => {
+    expect(REASON_CODES.DRAFT_OUT_OF_RANGE).toBe(zDraftOutOfRangeDetails);
   });
 });
 
@@ -79,6 +84,23 @@ describe("zNoOpenDraftDetails", () => {
   });
 });
 
+describe("zDraftOutOfRangeDetails", () => {
+  it("keeps the calibration's name and the draft's range, and drops any other field", () => {
+    const range = { minFirmwareVersion: "1.06", maxFirmwareVersion: null };
+
+    const result = zDraftOutOfRangeDetails.safeParse({
+      definitionName: "MiniPAR PAR calibration",
+      range: { ...range, script: "submit({})" },
+      definitionId: "d-1",
+    });
+
+    expect(result.success && result.data).toEqual({
+      definitionName: "MiniPAR PAR calibration",
+      range,
+    });
+  });
+});
+
 describe("zTestRunNotApprovableDetails", () => {
   it("keeps the calibration's name and drops any other field", () => {
     const result = zTestRunNotApprovableDetails.safeParse({
@@ -119,6 +141,7 @@ describe("isReasonCode", () => {
     expect(isReasonCode("CALIBRATION_NOT_RELEASED")).toBe(true);
     expect(isReasonCode("FIRMWARE_NOT_REPORTED")).toBe(true);
     expect(isReasonCode("NO_OPEN_DRAFT")).toBe(true);
+    expect(isReasonCode("DRAFT_OUT_OF_RANGE")).toBe(true);
   });
 
   it("refuses an unlisted code and a name every object inherits", () => {

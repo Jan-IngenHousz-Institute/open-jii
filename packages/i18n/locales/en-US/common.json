@@ -1152,7 +1152,8 @@
       "FIRMWARE_OUT_OF_RANGE": "No released version of this calibration applies to firmware {{firmwareVersion}}. The released versions apply to {{ranges, list(type: unit)}}.",
       "FIRMWARE_NOT_REPORTED": "This unit reports no firmware version, and no released version of this calibration applies to such a unit. The released versions apply to {{ranges, list(type: unit)}}.",
       "CALIBRATION_NOT_RELEASED": "{{definitionName}} has no released version yet, so it cannot calibrate a device. Release it first.",
-      "NO_OPEN_DRAFT": "{{definitionName}} was released while you measured, so these readings can no longer be recorded as a test run. Start a new run to measure this device again."
+      "NO_OPEN_DRAFT": "{{definitionName}} was released while you measured, so these readings can no longer be recorded as a test run. Start a new run to measure this device again.",
+      "DRAFT_OUT_OF_RANGE": "The firmware range of {{definitionName}} was changed while you measured. The draft now applies to firmware {{range}}, which leaves this unit out, so these readings cannot be recorded."
     },
     "firmwareRange": {
       "between": "{{oldest}} to {{newest}}",

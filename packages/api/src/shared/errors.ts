@@ -17,11 +17,15 @@ export const zTestRunNotApprovableDetails = z.object({
   definitionName: z.string(),
 });
 
-/** The firmware one released version of a calibration applies to; a null end is open. */
-export const zReleasedFirmwareRange = z.object({
-  version: z.number().int().positive(),
+/** The firmware a calibration applies to; a null end is open. */
+const zFirmwareBounds = z.object({
   minFirmwareVersion: z.string().nullable(),
   maxFirmwareVersion: z.string().nullable(),
+});
+
+/** The firmware one released version of a calibration applies to. */
+export const zReleasedFirmwareRange = zFirmwareBounds.extend({
+  version: z.number().int().positive(),
 });
 
 /**
@@ -52,6 +56,15 @@ export const zNoOpenDraftDetails = z.object({
 });
 
 /**
+ * The values of a `DRAFT_OUT_OF_RANGE` refusal: a test run was sent for a unit outside the
+ * draft's own range. A unit that reports no firmware is outside any range that has an end.
+ */
+export const zDraftOutOfRangeDetails = z.object({
+  definitionName: z.string(),
+  range: zFirmwareBounds,
+});
+
+/**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
  * the domain schemas.
@@ -65,6 +78,7 @@ export const REASON_CODES = {
   FIRMWARE_NOT_REPORTED: zFirmwareNotReportedDetails,
   CALIBRATION_NOT_RELEASED: zCalibrationNotReleasedDetails,
   NO_OPEN_DRAFT: zNoOpenDraftDetails,
+  DRAFT_OUT_OF_RANGE: zDraftOutOfRangeDetails,
 } satisfies Record<string, z.ZodObject>;
 
 export type ReasonCode = keyof typeof REASON_CODES;
