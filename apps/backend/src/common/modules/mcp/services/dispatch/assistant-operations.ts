@@ -1,11 +1,8 @@
-import { HttpException, Inject, Injectable, InternalServerErrorException } from "@nestjs/common";
-import { McpRegistry } from "@nestjs/mcp";
-import type { McpContext, McpToolEntry } from "@nestjs/mcp";
-import { z } from "zod";
+import { HttpException, Injectable, InternalServerErrorException } from "@nestjs/common";
+import type { z } from "zod";
 
 import { agentWritesEnabled } from "@repo/auth/mcp";
-import type { DatabaseInstance } from "@repo/database";
-import { MCP_SCOPES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
+import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
 import { ErrorReporterService } from "../../../analytics/services/errors/error-reporter.service";
@@ -15,20 +12,9 @@ import { SessionAuthority } from "../auth/session-authority";
 import type { AssistantCaller } from "../auth/session-authority";
 import { McpCalls } from "../calls/mcp-calls";
 import { publishSchema } from "../catalogue/contract-operations";
-import { findOperations, OperationCatalogue } from "../catalogue/operation-catalogue";
+import { OperationCatalogue } from "../catalogue/operation-catalogue";
 import { invalidInput } from "./operation-guidance";
 import { callInput, findInput, OperationTools } from "./operation-tools";
-
-type Tool = (typeof TOOL_REGISTRY)[ToolName];
-
-/** What a connected app has with basic access, except for asking who it works for. */
-type AssistantTool = Exclude<Tool, { area: "account" }>;
-export type AssistantToolName = AssistantTool["name"];
-
-const isAssistantTool = (tool: Tool): tool is AssistantTool =>
-  tool.scopes.includes(MCP_SCOPES.read) && tool.area !== "account";
-
-const zStructured = z.object({ structuredContent: z.record(z.string(), z.unknown()) });
 
 /** The researcher's yes to one change, exactly as it was shown to them. */
 export interface ChangeApproval {
@@ -60,59 +46,12 @@ export interface AssistantCall {
 @Injectable()
 export class AssistantOperations {
   constructor(
-    @Inject("DATABASE") private readonly db: DatabaseInstance,
     private readonly identity: McpIdentity,
     private readonly catalogue: OperationCatalogue,
     private readonly operations: OperationTools,
     private readonly calls: McpCalls,
     private readonly reporter: ErrorReporterService,
-    private readonly registry: McpRegistry,
   ) {}
-
-  /** The tools as connected apps get them. */
-  tools() {
-    return Object.values(TOOL_REGISTRY)
-      .filter(isAssistantTool)
-      .map(({ name, description }) => ({
-        name,
-        description,
-        inputSchema: publishSchema(this.entry(name).inputSchema, "input"),
-      }));
-  }
-
-  /**
-   * Runs a tool and gives the content a connected app would get. Throws an HttpException whose
-   * message is safe to show the model.
-   */
-  async use(
-    caller: AssistantCaller,
-    tool: AssistantToolName,
-    input: unknown,
-    signal: AbortSignal,
-  ): Promise<unknown> {
-    if (tool === "find_operation") {
-      return { operations: await this.find(caller, checked(findInput, input).query) };
-    }
-    if (tool === "call_operation") return this.call(caller, checked(callInput, input), signal);
-
-    const authority = this.authorityFor(caller);
-    return this.record(tool, authority, async () => {
-      const { handler, inputSchema } = this.entry(tool);
-      const args = checked(inputSchema, input);
-      await authority.resolve();
-      signal.throwIfAborted();
-      // The basic tools read nothing else from their context.
-      const context = { authInfo: authority.agent, signal } as McpContext;
-      const result = await handler(args, context);
-      const structured = zStructured.safeParse(result);
-      return structured.success ? structured.data.structuredContent : result;
-    });
-  }
-
-  /** The check before every tool, for a tool that is the assistant's own. */
-  async requireAccess(caller: AssistantCaller): Promise<void> {
-    await this.authorityFor(caller).resolve();
-  }
 
   /** The operations that match the query, best first. */
   async find(caller: AssistantCaller, query: string) {
@@ -120,11 +59,7 @@ export class AssistantOperations {
     return this.record(TOOL_REGISTRY.find_operation.name, authority, async () => {
       const { query: words } = checked(findInput, { query });
       await authority.resolve();
-      const { reads, api } = this.catalogue;
-      const others = api.filter(
-        ({ name, mutation }) => !this.isBasicRead(name) && (agentWritesEnabled || !mutation),
-      );
-      return findOperations(words, [...reads, ...others]);
+      return this.catalogue.find(words, { write: agentWritesEnabled });
     });
   }
 
@@ -144,7 +79,7 @@ export class AssistantOperations {
         name,
         input,
         idempotencyKey,
-        operation: this.isBasicRead(name) ? undefined : this.catalogue.published(name),
+        operation: this.catalogue.published(name),
         authority,
         signal,
         async confirm(inputDigest) {
@@ -155,13 +90,8 @@ export class AssistantOperations {
     });
   }
 
-  /** Sources cite what a basic read returns, so it keeps that form here too. */
-  private isBasicRead(name: string) {
-    return this.catalogue.reads.some((read) => read.name === name);
-  }
-
   private authorityFor(caller: AssistantCaller) {
-    return new SessionAuthority(this.db, this.identity, caller);
+    return new SessionAuthority(this.identity, caller);
   }
 
   private record<T>(tool: ToolName, { agent }: SessionAuthority, run: () => Promise<T>) {
@@ -171,15 +101,9 @@ export class AssistantOperations {
       } catch (error) {
         reportMcpFailure(this.reporter, error, "tool", tool, undefined);
         if (error instanceof HttpException) throw error;
-        throw new InternalServerErrorException("Internal server error");
+        throw new InternalServerErrorException();
       }
     });
-  }
-
-  private entry(name: AssistantToolName): McpToolEntry & { inputSchema: z.ZodType } {
-    const entry = this.registry.tools.find((tool) => tool.name === name);
-    if (!(entry?.inputSchema instanceof z.ZodType)) throw new Error(`No tool named ${name}`);
-    return { ...entry, inputSchema: entry.inputSchema };
   }
 }
 

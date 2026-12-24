@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { z } from "zod";
 
 import { withAssistantEvent } from "@repo/api/domains/assistant/assistant-answer";
@@ -23,9 +23,7 @@ import {
   gt,
   gte,
   inArray,
-  isLivingUser,
   isNull,
-  lockUserAccount,
   lt,
   max,
   notInArray,
@@ -40,7 +38,7 @@ import type { PositionedEvent, TurnUsage } from "../answer-draft";
 import type { AssistantEffort, AssistantModel } from "../assistant-models";
 import { toAssistantTurn } from "../assistant-turn";
 import type { StoredTurn } from "../assistant-turn";
-import { INSTRUCTIONS_VERSION } from "../instructions";
+import { holdOpenAccount } from "../hold-open-account";
 import { threadNotFound } from "../thread-not-found";
 import { nextUtcDay } from "../usage-day";
 
@@ -94,8 +92,6 @@ export interface PolledTurn {
 
 @Injectable()
 export class AssistantTurnRepository {
-  private readonly logger = new Logger(AssistantTurnRepository.name);
-
   constructor(@Inject("DATABASE") private readonly database: DatabaseInstance) {}
 
   /**
@@ -104,17 +100,14 @@ export class AssistantTurnRepository {
    */
   claim(
     userId: string,
-    { id: threadId, turnId, question, page }: SendAssistantQuestionInput,
+    { id: threadId, turnId, question }: SendAssistantQuestionInput,
     title: string,
     settings: AnswerSettings,
     leaseId: string,
   ): Promise<Result<{ turn: AssistantTurn; isNew: boolean }>> {
     return tryCatch(() =>
       this.database.transaction(async (tx) => {
-        // Account closure takes the same lock, so it either sweeps this turn or refuses it.
-        if (!(await lockUserAccount(tx, userId)) || !(await isLivingUser(tx, userId))) {
-          throw AppError.forbidden("This account is closed");
-        }
+        await holdOpenAccount(tx, userId);
         await tx
           .insert(assistantThreads)
           .values({ id: threadId, userId, title })
@@ -137,14 +130,10 @@ export class AssistantTurnRepository {
           await tx.select().from(assistantTurns).where(eq(assistantTurns.id, turnId))
         ).at(0);
         if (asked) {
-          const turn = toAssistantTurn(asked);
-          const isSame =
-            asked.threadId === threadId &&
-            turn.question === question &&
-            turn.page?.type === page?.type &&
-            turn.page?.id === page?.id;
-          if (!isSame) throw AppError.conflict("This turn already holds another question");
-          return { turn, isNew: false };
+          if (asked.threadId !== threadId || asked.question !== question) {
+            throw AppError.conflict("This turn already holds another question");
+          }
+          return { turn: toAssistantTurn(asked), isNew: false };
         }
 
         if (settings.isPaused) {
@@ -175,11 +164,8 @@ export class AssistantTurnRepository {
             threadId,
             position: (last ?? 0) + 1,
             question,
-            pageType: page?.type,
-            pageId: page?.id,
             model: settings.model,
             effort: settings.effort,
-            instructionsVersion: INSTRUCTIONS_VERSION,
             leaseId,
             leaseExpiresAt: leaseEnd,
           })
@@ -191,17 +177,6 @@ export class AssistantTurnRepository {
         return { turn: toAssistantTurn(turn), isNew: true };
       }),
     );
-  }
-
-  /** Whether an earlier send started this turn. */
-  wasSent(asked: OwnTurn): Promise<Result<boolean>> {
-    return tryCatch(async () => {
-      const turns = await this.database
-        .select({ id: assistantTurns.id })
-        .from(assistantTurns)
-        .where(this.isOwn(asked));
-      return turns.length > 0;
-    });
   }
 
   /**
@@ -255,55 +230,42 @@ export class AssistantTurnRepository {
     usage: TurnUsage,
     ending: AssistantEnding,
   ): Promise<Result<boolean>> {
-    return tryCatch(async () => {
-      const ended = await this.database.transaction(async (tx) => {
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
         const own = await tx
           .select({ id: assistantTurns.id })
           .from(assistantTurns)
           .where(this.heldBy(lease))
           .for("update");
-        if (own.length === 0) return [];
+        if (own.length === 0) return false;
         await this.append(tx, lease.turnId, events);
-        return [await this.close(tx, lease.turnId, ending, usage)];
-      });
-      this.logEnded(ended);
-      return ended.length > 0;
-    });
+        await this.close(tx, lease.turnId, ending, usage);
+        return true;
+      }),
+    );
   }
 
   /** Ends a running turn with the text so far. A finished one stays as it is. */
   stop(asked: OwnTurn): Promise<Result<AssistantTurn | null>> {
-    return tryCatch(async () => {
-      const { turn, ended } = await this.database.transaction(async (tx) => {
+    return tryCatch(() =>
+      this.database.transaction(async (tx) => {
         const turns = await tx.select().from(assistantTurns).where(this.isOwn(asked)).for("update");
         const turn = turns.at(0);
-        if (turn?.state !== "running") return { turn, ended: [] };
-        const stopped = await this.close(tx, turn.id, STOPPED);
-        return { turn: stopped, ended: [stopped] };
-      });
-      this.logEnded(ended);
-      return turn ? toAssistantTurn(turn) : null;
-    });
+        if (!turn) return null;
+        return toAssistantTurn(
+          turn.state === "running" ? await this.close(tx, turn.id, STOPPED) : turn,
+        );
+      }),
+    );
   }
 
   /** Ends a turn whose runner died, so the thread is free again. */
   closeExpired({ threadId, userId }: Omit<OwnTurn, "turnId">): Promise<Result<void>> {
-    return tryCatch(async () => {
-      const ended = await this.database.transaction((tx) =>
+    return tryCatch(() =>
+      this.database.transaction((tx) =>
         this.closeRunningIn(tx, threadId, INTERRUPTED, and(hasExpired, this.ownedBy(userId))),
-      );
-      this.logEnded(ended);
-    });
-  }
-
-  /**
-   * One line for each answer that ended. Call it once that is committed. Metric filters match on the
-   * message and the names of the fields.
-   */
-  logEnded(turns: StoredTurn[]): void {
-    for (const { id: turnId, state, failureReason } of turns) {
-      this.logger.log({ msg: "Answer ended", turnId, state, failureReason });
-    }
+      ),
+    );
   }
 
   /** The turn for a reader, and the last position in its log, which is null without a log. */
@@ -458,21 +420,19 @@ export class AssistantTurnRepository {
       .onConflictDoNothing();
   }
 
-  /** Ends the thread's running turn within the caller's transaction, and gives the turns it ended. */
+  /** Ends the thread's running turn within the caller's transaction, if there is one. */
   async closeRunningIn(
     tx: Transaction,
     threadId: string,
     ending: AssistantEnding = STOPPED,
     onlyIf?: SQL,
-  ): Promise<StoredTurn[]> {
+  ): Promise<void> {
     const turns = await tx
       .select({ id: assistantTurns.id })
       .from(assistantTurns)
       .where(and(eq(assistantTurns.threadId, threadId), isRunning, onlyIf))
       .for("update");
-    const ended: StoredTurn[] = [];
-    for (const { id } of turns) ended.push(await this.close(tx, id, ending));
-    return ended;
+    for (const { id } of turns) await this.close(tx, id, ending);
   }
 
   /**
@@ -512,8 +472,7 @@ export class AssistantTurnRepository {
       .returning();
 
     // A question that brought no text because of a failure is given back.
-    const hasText = answer.some(({ type }) => type === "text");
-    const refund = ending.state === "failed" && !hasText ? 1 : 0;
+    const refund = ending.state === "failed" && answer.length === 0 ? 1 : 0;
     await tx
       .update(assistantUsageDays)
       .set({
