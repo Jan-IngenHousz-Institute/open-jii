@@ -100,7 +100,10 @@ export function FirmwareAmbyteSettingsFields({ form }: FirmwareAmbyteSettingsFie
             <FormLabel>{t("iot.devices.firmware.flash.ambyte.experiment")}</FormLabel>
             <Select value={field.value} onValueChange={field.onChange}>
               <FormControl>
-                <SelectTrigger aria-label={t("iot.devices.firmware.flash.ambyte.experiment")}>
+                <SelectTrigger
+                  className="min-w-0"
+                  aria-label={t("iot.devices.firmware.flash.ambyte.experiment")}
+                >
                   <SelectValue
                     placeholder={t("iot.devices.firmware.flash.ambyte.experimentPlaceholder")}
                   />

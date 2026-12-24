@@ -189,7 +189,10 @@ export function FirmwareAmbyteTimezoneFields({ form }: FirmwareAmbyteTimezoneFie
               <FormLabel>{t("iot.devices.firmware.flash.ambyte.site")}</FormLabel>
               <Select value={pickedSite?.id ?? ""} onValueChange={handlePickSite}>
                 <FormControl>
-                  <SelectTrigger aria-label={t("iot.devices.firmware.flash.ambyte.site")}>
+                  <SelectTrigger
+                    className="min-w-0"
+                    aria-label={t("iot.devices.firmware.flash.ambyte.site")}
+                  >
                     <SelectValue
                       placeholder={t("iot.devices.firmware.flash.ambyte.sitePlaceholder")}
                     />
