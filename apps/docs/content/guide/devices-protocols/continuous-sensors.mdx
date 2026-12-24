@@ -239,7 +239,9 @@ sensor's row shows **Not registered** and **Register**.
 
 Each sensor on a USB hub has its own row and its own **Register**. The row shows
 neither the tag nor **Register** while the phone is offline, before openJII has
-answered, or for a sensor that reports no serial. If the phone goes offline
+answered, or for a sensor that reports no serial. When openJII could not be asked, the
+row says that the registration could not be looked up, with **Try again**. If the phone
+goes offline
 after the row offered **Register**, the app says so and registers nothing. A
 sensor registered to an organization you are not in is refused, and the app
 tells you to ask its owner to move it.
