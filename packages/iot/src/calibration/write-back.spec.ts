@@ -531,6 +531,38 @@ describe("writeCalibrationBlocks", () => {
     });
   });
 
+  // The unit answered the same command before the writes, so its firmware has it.
+  it("reports a block unverified when the unit calls a readback it answered before unknown", async () => {
+    const transport = miniparConsole({
+      get_cal_par: (previousSends) => (previousSends === 1 ? "error:unknown_command\n" : HELD_PAIR),
+    });
+    driver.initialize(transport);
+
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+
+    expect(results.par.verified).toBe(false);
+    expect(results.par.error).toBe(
+      'MiniPAR replied error:unknown_command; what the device held before ("par.slope" 1, "par.intercept" 0) was written back and read back',
+    );
+    expect(writeReach(results)).toBe("notWritten");
+  });
+
+  it("does not count a pair as given back when the unit calls its readback unknown", async () => {
+    const transport = miniparConsole({
+      cal_par_intercept: (previousSends) =>
+        previousSends === 0 ? "error:out_of_range\n" : "\n0.00\n",
+      get_cal_par: (previousSends) => (previousSends === 0 ? HELD_PAIR : "error:unknown_command\n"),
+    });
+    driver.initialize(transport);
+
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+
+    expect(results.par.error).toBe(
+      "MiniPAR replied error:out_of_range; writing back what the device held before failed: MiniPAR replied error:unknown_command",
+    );
+    expect(writeReach(results)).toBe("unverified");
+  });
+
   it("reports a block unverified when the device stops answering at the readback", async () => {
     const transport = miniparConsole({
       get_cal_par: (previousSends) => (previousSends === 0 ? HELD_PAIR : ""),
@@ -879,6 +911,21 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
 
   // A dump that reaches its version line but not its coefficients parses to zeros, and
   // "the device holds 0" is a different and much worse claim than "nobody could read it".
+  // Every Ambit restarts, so a refused restart is never firmware without it.
+  it("reports every block unverified when the restart they are read back from is refused as unknown", async () => {
+    await driver.initialize(ambitConsole());
+    const send = driver.execute.bind(driver);
+    vi.spyOn(driver, "execute").mockImplementation((command, options) =>
+      command === "reboot"
+        ? Promise.resolve({ success: false, error: new Error("error:unknown_command") })
+        : send(command, options),
+    );
+
+    const { results } = await writeCalibrationBlocks(driver, "ambit", AMBIT_BLOCKS, noSleep);
+
+    expect(Object.values(results).map(({ verified }) => verified)).toEqual([false, false, false]);
+  });
+
   it("does not read a dump that stops after the version line as a device holding zero", async () => {
     const transport = ambitConsole({ reboot: "rst:0x1 boot:0x13\nFW: 1.1.3\n" });
     await driver.initialize(transport);

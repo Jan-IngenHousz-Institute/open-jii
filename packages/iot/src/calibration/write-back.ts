@@ -895,7 +895,10 @@ async function writeBlock(
 
     await pacer.next();
     const result = await driver.readBack(readback.command);
-    const disagreement = checkReadback(result, readback, block, written);
+    // Firmware without the command leaves the echoes to stand on their own. A unit that answered it
+    // before the writes has it, so there the line reached the unit garbled and proves nothing.
+    const isCommandMissing = readback !== restore?.readback && isUnknownCommand(result);
+    const disagreement = isCommandMissing ? null : checkReadback(result, readback, block, written);
     if (disagreement) {
       return failWith(disagreement);
     }
@@ -1159,25 +1162,18 @@ async function readBackShared(
   return { disagreements, replies };
 }
 
-/** A MiniPAR whose firmware does not know the command. */
+/** What a MiniPAR answers to a command its firmware does not know, or to a line that arrived garbled. */
 function isUnknownCommand(result: CommandResult<unknown>): boolean {
   return !result.success && (result.error?.message.includes("unknown_command") ?? false);
 }
 
-/**
- * What the device holds after the writes. A firmware without the readback command
- * rejects it as unknown, and the echoes then stand on their own; any other failure,
- * an answer that cannot be read, or a disagreement leaves the block unverified.
- */
+/** Why what the device holds after the writes leaves the block unverified, or null. */
 function checkReadback(
   result: CommandResult<unknown>,
   readback: BlockReadback,
   block: string,
   written: Record<string, CoefficientValue>,
 ): string | null {
-  if (isUnknownCommand(result)) {
-    return null;
-  }
   if (!result.success) {
     return result.error?.message ?? `Reading back "${block}" failed`;
   }
