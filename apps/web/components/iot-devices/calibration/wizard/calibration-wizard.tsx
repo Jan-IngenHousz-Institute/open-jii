@@ -106,6 +106,7 @@ import { CalibrationSittingNotJoined } from "./calibration-sitting-not-joined";
 import { CalibrationSittingPrepare, sittingPrepareFormSchema } from "./calibration-sitting-prepare";
 import type { SittingOrganization, SittingPrepareValues } from "./calibration-sitting-prepare";
 import { CalibrationSittingRelease } from "./calibration-sitting-release";
+import { CalibrationSittingUnchecked } from "./calibration-sitting-unchecked";
 import type { SpotRegistration } from "./calibration-spot-registration";
 import { CalibrationSpotRegistration } from "./calibration-spot-registration";
 import { CalibrationStoredConfiguration } from "./calibration-stored-configuration";
@@ -1656,6 +1657,9 @@ export function CalibrationWizard({
           />
         )}
         {renderGoesBack()}
+        {sittingFlash.release !== null && unitDevice !== undefined && (
+          <CalibrationSittingUnchecked family={family} device={unitDevice} />
+        )}
         {renderFlash()}
         {renderVersionRefusal()}
         {renderStartNotice()}
