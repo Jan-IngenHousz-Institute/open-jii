@@ -16,7 +16,7 @@
     "loadFailed": "De kalibraties konden niet worden geladen. Controleer je verbinding en probeer het opnieuw.",
     "switchedOff": "Kalibratie is nog niet ingeschakeld voor je account.",
     "none": "Voor deze sensor is nog geen kalibratie vrijgegeven.",
-    "benchOnly": "Kalibraties die een bankinstrument aansturen, lopen op de webbank.",
+    "benchOnly": "Kalibraties die een instrument aan de meetbank aansturen, voer je uit aan de meetbank op het web.",
     "version": "Versie {{version}}",
     "refusedHeading": "Niet beschikbaar voor deze sensor",
     "history": "Kalibratiegeschiedenis"
@@ -40,14 +40,14 @@
   },
   "prompt": {
     "continue": "Doorgaan",
-    "decline": "Deze stap lukt me niet",
+    "decline": "Ik kan deze stap niet uitvoeren",
     "confirmLabel": "Typ {{token}} om door te gaan",
     "valueLabel": "Waarde",
     "invalidNumber": "Voer een getal in, met \"{{separator}}\" als decimaalteken.",
     "record": "Vastleggen",
-    "confirmReading": "Deze meting bewaren?",
-    "confirmReadingAt": "Deze meting bij {{stimulus}} bewaren?",
-    "keepReading": "Bewaren",
+    "confirmReading": "Deze meting behouden?",
+    "confirmReadingAt": "Meting bij {{stimulus}} behouden?",
+    "keepReading": "Behouden",
     "retakeReading": "Opnieuw meten",
     "readsNext": "Daarna leest de telefoon {{columns}} zonder het opnieuw te vragen, dus zet eerst alles klaar."
   },
@@ -57,15 +57,15 @@
     "failed": "Kwaliteitscontroles niet geslaagd",
     "block": {
       "computed": "Berekend",
-      "rejected": "Afgekeurd",
+      "rejected": "Afgewezen",
       "skipped": "Overgeslagen"
     },
     "computeFailed": "Het script van de kalibratie leverde geen coëfficiënten op, dus er is niets goed te keuren.",
     "testRun": "Deze run probeerde een concept, dus hij kan niet worden goedgekeurd.",
     "inForce": "nu {{value}}",
-    "nothingInForce": "nog niets van kracht",
+    "nothingInForce": "eerder niets van kracht",
     "approve": "Goedkeuren en schrijven",
-    "reject": "Afkeuren"
+    "reject": "Afwijzen"
   },
   "check": {
     "FIT_TOO_FEW_POINTS": "De fit heeft {{points}} punten, maar heeft er minstens {{required}} nodig.",
@@ -103,21 +103,21 @@
     "openDevices": "Apparaten openen",
     "notStarted": "De kalibratie is goedgekeurd, maar het schrijven is niet begonnen: {{message}}",
     "notStartedDisconnected": "De kalibratie is goedgekeurd, maar het schrijven is niet begonnen omdat de sensor niet verbonden was.",
-    "recordOnlyTitle": "Alleen in het register goedgekeurd",
-    "recordOnly": "De telefoon kan deze coëfficiënten niet naar deze sensor schrijven, dus de kalibratie is alleen in het register van kracht.",
+    "recordOnlyTitle": "Alleen in het record goedgekeurd",
+    "recordOnly": "De telefoon kan deze coëfficiënten niet naar deze sensor schrijven, dus de kalibratie geldt alleen in het record.",
     "done": "Klaar"
   },
   "end": {
-    "written": "Geschreven en geverifieerd. De kalibratie is van kracht en staat op de sensor.",
+    "written": "Geschreven en geverifieerd. De kalibratie geldt en staat op de sensor.",
     "partlyWritten": "Maar een deel van de kalibratie is op de sensor geverifieerd. Een blok dat niet is geverifieerd kan de sensor half hebben bereikt, dus meet er niet mee totdat een schrijfactie is geverifieerd.",
     "unverified": "Het schrijven naar de sensor kon niet worden geverifieerd, dus de sensor bevat mogelijk een deel van de nieuwe kalibratie. Meet er niet mee totdat een schrijfactie is geverifieerd.",
-    "partlySent": "Elk blok dat de telefoon kon versturen, is op de sensor geverifieerd. De andere zijn niet verstuurd en zijn dus alleen in het register van kracht.",
-    "notWritten": "Er is niets naar de sensor verstuurd. De kalibratie is alleen in het register van kracht.",
+    "partlySent": "Elk blok dat de telefoon kon versturen, is op de sensor geverifieerd. De andere zijn niet verstuurd en gelden dus alleen in het record.",
+    "notWritten": "Er is niets naar de sensor verstuurd. De kalibratie geldt alleen in het record.",
     "writeAgain": "Opnieuw schrijven",
     "unrecorded": "De coëfficiënten staan op de sensor, maar openJII heeft het schrijven niet vastgelegd.",
     "notRecorded": "openJII heeft deze schrijfactie niet vastgelegd.",
     "retryReport": "Het schrijven opnieuw vastleggen",
-    "rejected": "De run is afgekeurd. Zijn metingen blijven bewaard en er is niets toegepast.",
+    "rejected": "De run is afgewezen. Zijn metingen blijven bewaard en er is niets toegepast.",
     "cancelled": "De run is gestopt, dus het is geen kalibratie.",
     "disconnected": "De verbinding met de sensor is verbroken, dus de run is gestopt. Verbind hem opnieuw en voer hem nog eens uit.",
     "failed": "De run stopte voordat hij klaar was: {{message}}",
@@ -147,7 +147,7 @@
   },
   "history": {
     "title": "Kalibratiegeschiedenis",
-    "inForce": "Van kracht",
+    "inForce": "Geldend",
     "neverCalibrated": "Deze sensor is nog nooit gekalibreerd.",
     "runs": "Runs",
     "noRuns": "Nog geen runs.",
@@ -162,7 +162,7 @@
       "compute_failed": "Berekening mislukt",
       "error": "Fout",
       "approved": "Goedgekeurd",
-      "rejected": "Afgekeurd"
+      "rejected": "Afgewezen"
     }
   },
   "report": {
