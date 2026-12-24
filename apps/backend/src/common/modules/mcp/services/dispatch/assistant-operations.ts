@@ -4,8 +4,8 @@ import type { McpContext, McpToolEntry } from "@nestjs/mcp";
 import { z } from "zod";
 
 import { agentWritesEnabled } from "@repo/auth/mcp";
-import type { DatabaseInstance, Transaction } from "@repo/database";
-import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
+import type { DatabaseInstance } from "@repo/database";
+import { MCP_SCOPES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
 import { ErrorReporterService } from "../../../analytics/services/errors/error-reporter.service";
@@ -19,18 +19,14 @@ import { findOperations, OperationCatalogue } from "../catalogue/operation-catal
 import { invalidInput } from "./operation-guidance";
 import { callInput, findInput, OperationTools } from "./operation-tools";
 
-/** What a connected app has with basic access, except for asking who it works for. */
-const ASSISTANT_TOOLS = [
-  "search",
-  "fetch",
-  "list_experiments",
-  "list_experiment_tables",
-  "read_experiment_rows",
-  "find_operation",
-  "call_operation",
-] as const satisfies ToolName[];
+type Tool = (typeof TOOL_REGISTRY)[ToolName];
 
-export type AssistantToolName = (typeof ASSISTANT_TOOLS)[number];
+/** What a connected app has with basic access, except for asking who it works for. */
+type AssistantTool = Exclude<Tool, { area: "account" }>;
+export type AssistantToolName = AssistantTool["name"];
+
+const isAssistantTool = (tool: Tool): tool is AssistantTool =>
+  tool.scopes.includes(MCP_SCOPES.read) && tool.area !== "account";
 
 const zStructured = z.object({ structuredContent: z.record(z.string(), z.unknown()) });
 
@@ -75,11 +71,13 @@ export class AssistantOperations {
 
   /** The tools as connected apps get them. */
   tools() {
-    return ASSISTANT_TOOLS.map((name) => ({
-      name,
-      description: TOOL_REGISTRY[name].description,
-      inputSchema: publishSchema(this.entry(name).inputSchema, "input"),
-    }));
+    return Object.values(TOOL_REGISTRY)
+      .filter(isAssistantTool)
+      .map(({ name, description }) => ({
+        name,
+        description,
+        inputSchema: publishSchema(this.entry(name).inputSchema, "input"),
+      }));
   }
 
   /**
@@ -114,11 +112,6 @@ export class AssistantOperations {
   /** The check before every tool, for a tool that is the assistant's own. */
   async requireAccess(caller: AssistantCaller): Promise<void> {
     await this.authorityFor(caller).resolve();
-  }
-
-  /** Keeps the session until `tx` ends, or says that it is gone. `tx` has to hold the user. */
-  holdSession(tx: Transaction, caller: AssistantCaller): Promise<boolean> {
-    return this.authorityFor(caller).hasLiveSession(tx, true);
   }
 
   /** The operations that match the query, best first. */
