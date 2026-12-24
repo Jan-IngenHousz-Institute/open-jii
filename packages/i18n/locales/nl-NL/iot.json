@@ -629,7 +629,7 @@
               "wifi": "Wifi",
               "wifiJoined": "Verbonden met {{networks}}.",
               "wifiNotJoined": "Niet verbonden. Het exemplaar maakte binnen {{seconds}} seconden geen verbinding met {{networks}}.",
-              "wifiNotJoinedNext": "De instellingen staan op het exemplaar en het blijft proberen verbinding te maken. Is {{networks}} binnen bereik van deze werkbank, controleer dan of het wachtwoord klopt en of het netwerk op 2,4 GHz zit, de enige band die het exemplaar gebruikt. Is het netwerk hier niet binnen bereik, controleer het exemplaar dan zodra het op zijn locatie staat.",
+              "wifiNotJoinedNext": "De instellingen staan op het exemplaar en het blijft proberen verbinding te maken. Is {{networks}} binnen bereik van deze werkbank, controleer dan of het wachtwoord klopt en of het netwerk op 2,4 GHz zit, de enige band die het exemplaar gebruikt. Is het netwerk hier niet binnen bereik, controleer het exemplaar dan zodra het is uitgezet.",
               "wifiNotChecked": "Niet gecontroleerd. Het exemplaar meldde niet of het verbinding heeft met zijn netwerk.",
               "broker": "Broker",
               "brokerNotChecked": "Niet gecontroleerd. Het exemplaar meldt niet of het de broker heeft bereikt, dus controleer of het apparaat verbinding maakt zodra het is uitgezet."

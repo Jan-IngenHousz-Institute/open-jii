@@ -255,6 +255,18 @@ describe("FirmwareAmbyteSettingsForm's time zone", () => {
     });
   });
 
+  it("fills the zone in again on another experiment once the typed one is cleared", async () => {
+    renderForm({ [CANOPY.id]: [chamwe()], [GREENHOUSE.id]: [wageningen()] });
+
+    await pickExperiment(CANOPY.name);
+    await screen.findByText(`${FROM}.site:Chamwe`);
+    await user().clear(zoneField());
+    await pickExperiment(GREENHOUSE.name);
+
+    expect(await screen.findByText(`${FROM}.site:Wageningen`)).toBeVisible();
+    expect(zoneField()).toHaveValue("Europe/Amsterdam");
+  });
+
   it("refuses a zone the firmware does not know", async () => {
     const { onWrite } = renderForm({});
 
