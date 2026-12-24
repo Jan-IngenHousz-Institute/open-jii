@@ -5,6 +5,7 @@ import { coefficientText } from "~/features/calibration/domain/coefficient-text"
 import { useTranslation } from "~/shared/i18n";
 import { luxonLocale } from "~/shared/i18n/luxon-locale";
 import { Card } from "~/shared/ui/Card";
+import { cn } from "~/shared/ui/cn";
 
 import type {
   ActiveCalibrationBlock,
@@ -20,7 +21,15 @@ export function CalibrationInForceCard({ active }: CalibrationInForceCardProps) 
   const { t, i18n } = useTranslation("calibration");
   const blocks = Object.entries(active?.blocks ?? {});
 
+  // A failed write may have left part of the block on the sensor, whatever an earlier one put there.
+  function isUnconfirmed({ writeResult }: ActiveCalibrationBlock): boolean {
+    return writeResult?.verified === false;
+  }
+
   function writtenText(block: ActiveCalibrationBlock): string {
+    if (isUnconfirmed(block)) {
+      return t("history.unconfirmed");
+    }
     if (block.writtenToDeviceAt === null) {
       return t("history.notOnSensor");
     }
@@ -46,7 +55,11 @@ export function CalibrationInForceCard({ active }: CalibrationInForceCardProps) 
       <View key={name} className="border-divider gap-1 border-t pt-2">
         <Text className="text-on-surface text-[14px] font-bold">{name}</Text>
         {Object.entries(block.coefficients).map(renderCoefficient)}
-        <Text className="text-muted-body text-[12px]">{writtenText(block)}</Text>
+        <Text
+          className={cn("text-[12px]", isUnconfirmed(block) ? "text-error" : "text-muted-body")}
+        >
+          {writtenText(block)}
+        </Text>
       </View>
     );
   }

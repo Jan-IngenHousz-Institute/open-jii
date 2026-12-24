@@ -91,7 +91,10 @@ const NEVER_CALIBRATED: ActiveDeviceCalibration = {
   benchFirmware: null,
 };
 
-function inForce(writtenToDeviceAt: string | null): ActiveDeviceCalibration {
+function inForce(
+  writtenToDeviceAt: string | null,
+  writeResult = writtenToDeviceAt === null ? null : { verified: true },
+): ActiveDeviceCalibration {
   return {
     deviceId: DEVICE_ID,
     blocks: {
@@ -101,7 +104,7 @@ function inForce(writtenToDeviceAt: string | null): ActiveDeviceCalibration {
         runId: COMPUTED.id,
         validFrom: "2026-12-01T12:00:00.000Z",
         writtenToDeviceAt,
-        writeResult: writtenToDeviceAt === null ? null : { verified: true },
+        writeResult,
         firmwareRange: null,
         onDevice: null,
       },
@@ -185,6 +188,20 @@ describe("SensorCalibrationHistoryScreen", () => {
     renderHistory([{ ...COMPUTED, status: "approved" }], inForce(null));
 
     expect(await screen.findByText("history.notOnSensor")).toBeTruthy();
+    expect(screen.queryByText(/history\.onSensor/)).toBeNull();
+  });
+
+  it.each([
+    { before: "nothing had verified before", writtenToDeviceAt: null },
+    { before: "an earlier write had verified", writtenToDeviceAt: "2026-12-02T12:00:00.000Z" },
+  ])("says the last write was not verified when $before", async ({ writtenToDeviceAt }) => {
+    renderHistory(
+      [{ ...COMPUTED, status: "approved" }],
+      inForce(writtenToDeviceAt, { verified: false }),
+    );
+
+    expect(await screen.findByText("history.unconfirmed")).toBeTruthy();
+    expect(screen.queryByText("history.notOnSensor")).toBeNull();
     expect(screen.queryByText(/history\.onSensor/)).toBeNull();
   });
 

@@ -163,6 +163,7 @@
     "loadFailed": "De geschiedenis kon niet worden geladen.",
     "onSensor": "Op de sensor sinds {{date}}",
     "notOnSensor": "Niet naar de sensor geschreven",
+    "unconfirmed": "De laatste schrijfactie naar de sensor is niet geverifieerd",
     "testRun": "Testrun",
     "status": {
       "running": "Bezig",
