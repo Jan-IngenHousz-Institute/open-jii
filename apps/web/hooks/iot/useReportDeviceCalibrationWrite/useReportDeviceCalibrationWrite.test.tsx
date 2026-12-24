@@ -8,9 +8,11 @@ import { QueryProvider } from "~/providers/QueryProvider";
 import { contract } from "@repo/api/contract";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { useCalibrationDefinitionRuns } from "../useCalibrationDefinitionRuns/useCalibrationDefinitionRuns";
 import { useReportDeviceCalibrationWrite } from "./useReportDeviceCalibrationWrite";
 
 const CALIBRATION_ID = "44444444-4444-4444-8444-444444444444";
+const DEFINITION_ID = "66666666-6666-4666-8666-666666666666";
 const WRITE_ID = "55555555-5555-4555-8555-555555555555";
 
 describe("useReportDeviceCalibrationWrite", () => {
@@ -54,5 +56,27 @@ describe("useReportDeviceCalibrationWrite", () => {
       }),
     ).rejects.toBeDefined();
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  // The Runs tab of the calibration shows each run's outcome and whether it was written.
+  it("refreshes the runs of the calibration", async () => {
+    server.mount(contract.iot.reportDeviceCalibrationWrite, { body: createDeviceCalibration() });
+    const runs = server.mount(contract.iot.listCalibrationDefinitionRuns, { body: [] });
+
+    const { result } = renderHook(() => ({
+      runs: useCalibrationDefinitionRuns(DEFINITION_ID),
+      change: useReportDeviceCalibrationWrite(),
+    }));
+    await waitFor(() => {
+      expect(result.current.runs.isSuccess).toBe(true);
+    });
+    await result.current.change.mutateAsync({
+      calibrationId: CALIBRATION_ID,
+      writeId: WRITE_ID,
+      exchanges: {},
+      writeResults: { par: { verified: true } },
+    });
+
+    expect(runs.callCount).toBe(2);
   });
 });

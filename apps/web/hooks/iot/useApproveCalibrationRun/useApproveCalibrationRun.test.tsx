@@ -8,9 +8,11 @@ import { QueryProvider } from "~/providers/QueryProvider";
 import { contract } from "@repo/api/contract";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { useCalibrationDefinitionRuns } from "../useCalibrationDefinitionRuns/useCalibrationDefinitionRuns";
 import { useApproveCalibrationRun } from "./useApproveCalibrationRun";
 
 const RUN_ID = "33333333-3333-4333-8333-333333333333";
+const DEFINITION_ID = "66666666-6666-4666-8666-666666666666";
 
 describe("useApproveCalibrationRun", () => {
   it("approves a run and receives the applied calibration", async () => {
@@ -39,5 +41,25 @@ describe("useApproveCalibrationRun", () => {
 
     await expect(result.current.mutateAsync({ runId: RUN_ID })).rejects.toBeDefined();
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  // The Runs tab of the calibration shows each run's outcome and whether it was written.
+  it("refreshes the runs of the calibration", async () => {
+    server.mount(contract.iot.approveCalibrationRun, {
+      status: 201,
+      body: createDeviceCalibration(),
+    });
+    const runs = server.mount(contract.iot.listCalibrationDefinitionRuns, { body: [] });
+
+    const { result } = renderHook(() => ({
+      runs: useCalibrationDefinitionRuns(DEFINITION_ID),
+      change: useApproveCalibrationRun(),
+    }));
+    await waitFor(() => {
+      expect(result.current.runs.isSuccess).toBe(true);
+    });
+    await result.current.change.mutateAsync({ runId: RUN_ID });
+
+    expect(runs.callCount).toBe(2);
   });
 });
