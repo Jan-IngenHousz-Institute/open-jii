@@ -63,9 +63,9 @@ export interface FirmwareSighting {
  * The firmware a device runs, by its newest sighting. Time decides and not the number, because
  * a flash can put an older release on.
  */
-export function latestSeenFirmware(sightings: FirmwareSighting[]): string | null {
+export function latestSeenFirmware(sightings: FirmwareSighting[]): FirmwareSighting | null {
   const newestFirst = sightings.toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  return newestFirst.at(0)?.version ?? null;
+  return newestFirst.at(0) ?? null;
 }
 
 const RELEASE_TAG = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;

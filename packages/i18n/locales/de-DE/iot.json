@@ -1080,7 +1080,8 @@
       "recalibration": {
         "needed": "Neukalibrierung nötig",
         "reason": "Auf diesem Gerät läuft Firmware {{firmware}}, und diese Kalibrierung wurde für Firmware {{range}} erstellt.",
-        "reasonEarlier": "Auf diesem Gerät läuft Firmware {{firmware}}, und die frühere Kalibrierung, die noch darauf ist, wurde für Firmware {{range}} erstellt.",
+        "reasonLastVerified": "Auf diesem Gerät läuft Firmware {{firmware}}, und die zuletzt darauf verifizierte Kalibrierung wurde für Firmware {{range}} erstellt.",
+        "unread": "Es konnte nicht geprüft werden, ob eine Neukalibrierung dieses Geräts nötig ist. Laden Sie die Seite neu, um es erneut zu versuchen.",
         "recalibrate": "Neu kalibrieren",
         "openRun": "Freigegebene Sitzung öffnen",
         "openCalibration": "Kalibrierung öffnen",

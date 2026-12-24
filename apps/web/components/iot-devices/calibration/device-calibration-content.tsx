@@ -42,7 +42,9 @@ export default function DeviceCalibrationContent() {
   const isCalibrationFamily = calibrationFamily !== undefined;
 
   const active = useActiveDeviceCalibration(deviceId, { enabled: isCalibrationFamily });
-  const recalibration = useDeviceRecalibration(deviceId, { enabled: isCalibrationFamily });
+  const recalibration = useDeviceRecalibration(deviceId, calibrationFamily, {
+    enabled: isCalibrationFamily,
+  });
   const runs = useDeviceCalibrationRuns(deviceId, { enabled: isCalibrationFamily });
   // A session names its procedure by id; the family's published list is where the names are.
   const definitions = useCalibrationDefinitions(calibrationFamily);

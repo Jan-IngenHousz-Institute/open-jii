@@ -1,7 +1,9 @@
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import { outdatedCalibrationBlocks } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { FirmwareRange } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { calibrationDefinitionVersions, calibrationRuns, eq } from "@repo/database";
 
+import { formatDates } from "../../../../common/utils/date-formatter";
 import { assertSuccess } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
 import { IotCalibrationDefinitionRepository } from "../../../core/repositories/iot-calibration-definition.repository";
@@ -234,11 +236,16 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
     };
 
     it("names the range of the version the run relied on, and nothing on the unit before a write", async () => {
-      await approveRun(PAR, { versionId: await releaseFor(2, TO_1_05), firmwareVersion: "1.05" });
+      const ranAt = new Date("2026-12-01T10:00:00.000Z");
+      await approveRun(PAR, {
+        versionId: await releaseFor(2, TO_1_05),
+        firmwareVersion: "1.05",
+        ranAt,
+      });
 
       const { blocks } = await readActive();
 
-      expect(blocks.par.firmwareRange).toEqual(TO_1_05);
+      expect(blocks.par.firmwareRange).toEqual({ ...TO_1_05, provenAt: ranAt });
       expect(blocks.par.onDevice).toBeNull();
     });
 
@@ -255,15 +262,15 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
 
       const unwritten = await readActive();
       expect(unwritten.blocks.par.calibrationId).toBe(newer);
-      expect(unwritten.blocks.par.firmwareRange).toEqual(FROM_1_06);
-      expect(unwritten.blocks.par.onDevice).toEqual({
+      expect(unwritten.blocks.par.firmwareRange).toMatchObject(FROM_1_06);
+      expect(unwritten.blocks.par.onDevice).toMatchObject({
         calibrationId: older,
         firmwareRange: TO_1_05,
       });
 
       await markVerified(newer);
       const written = await readActive();
-      expect(written.blocks.par.onDevice).toEqual({
+      expect(written.blocks.par.onDevice).toMatchObject({
         calibrationId: newer,
         firmwareRange: FROM_1_06,
       });
@@ -292,7 +299,7 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
         firmwareVersion: "1.04",
       });
 
-      expect((await readActive()).blocks.par.firmwareRange).toEqual(TO_1_05);
+      expect((await readActive()).blocks.par.firmwareRange).toMatchObject(TO_1_05);
     });
 
     it("gives the firmware the unit named in its newest run, whichever run was approved last", async () => {
@@ -311,6 +318,34 @@ describe("GetActiveDeviceCalibrationUseCase", () => {
       await approveRun(PAR, { inputSource: "external_bench", firmwareVersion: "1.04" });
 
       expect((await readActive()).benchFirmware).toBeNull();
+    });
+
+    // The last thing seen on the unit stays the flash: a bench tool moved it on after that.
+    it("marks a flashed device until an approved calibration for its firmware is verified on it", async () => {
+      const flashedAt = "2026-12-02T10:00:00.000Z";
+      const needed = async () =>
+        outdatedCalibrationBlocks(formatDates(await readActive()), "1.06", flashedAt);
+
+      const older = await approveRun(PAR, {
+        versionId: await releaseFor(2, TO_1_05),
+        firmwareVersion: "1.05",
+        ranAt: new Date("2026-12-01T10:00:00.000Z"),
+      });
+      await markVerified(older);
+      expect(await needed()).toMatchObject([{ name: "par", isLastVerified: false }]);
+
+      const newer = await approveRun(PAR, {
+        versionId: await releaseFor(3, { minFirmwareVersion: "1.07", maxFirmwareVersion: null }),
+        inputSource: "external_bench",
+        firmwareVersion: "1.07",
+        ranAt: new Date("2026-12-03T10:00:00.000Z"),
+      });
+      expect(await needed()).toMatchObject([
+        { name: "par", isLastVerified: true, isWriteEnough: true },
+      ]);
+
+      await markVerified(newer);
+      expect(await needed()).toEqual([]);
     });
 
     it("reads a device with many calibrations in two queries", async () => {

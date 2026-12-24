@@ -153,13 +153,18 @@ export type CalibrationDefinitionRunDto = Omit<
   writtenToDeviceAt: Date | null;
 };
 
+/** The range of the version a run relied on, and when that run was recorded. */
+export type ProvenFirmwareRangeDto = FirmwareRange & { provenAt: Date };
+
 /** The rows carry Dates; the controller's `formatDates` is what makes the wire shape. */
 export type ActiveCalibrationBlockDto = Omit<
   ActiveCalibrationBlock,
-  "validFrom" | "writtenToDeviceAt"
+  "validFrom" | "writtenToDeviceAt" | "firmwareRange" | "onDevice"
 > & {
   validFrom: Date;
   writtenToDeviceAt: Date | null;
+  firmwareRange: ProvenFirmwareRangeDto | null;
+  onDevice: { calibrationId: string; firmwareRange: ProvenFirmwareRangeDto | null } | null;
 };
 
 /** Assembled per device from the newest approval of each block, so it has no row of its own. */

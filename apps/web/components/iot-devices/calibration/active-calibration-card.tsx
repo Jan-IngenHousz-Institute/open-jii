@@ -14,13 +14,14 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { RecalibrationActions } from "./recalibration-actions";
 import { RecalibrationBadge } from "./recalibration-badge";
 import { RecalibrationReason } from "./recalibration-reason";
+import { RecalibrationWarning } from "./recalibration-warning";
 import { formatCoefficientValue } from "./result/format-coefficient-value";
 
 interface ActiveCalibrationCardProps {
   calibration: ActiveDeviceCalibration | null | undefined;
   isLoading: boolean;
   isError: boolean;
-  /** Null while nothing says which firmware the device runs. */
+  /** Null while it is being read, and when nothing says which firmware the device runs. */
   recalibration: DeviceRecalibration | null;
   /** Absent when the caller may not calibrate the device. */
   onCalibrate?: () => void;
@@ -47,7 +48,8 @@ export function ActiveCalibrationCard({
   const locale = useLocale();
 
   const blocks = Object.entries(calibration?.blocks ?? {});
-  const outdatedBlocks = recalibration?.blocks ?? [];
+  const judged = recalibration?.kind === "judged" ? recalibration : null;
+  const outdatedBlocks = judged?.blocks ?? [];
 
   // A failed write may have left part of the block on the device, so it outranks never written.
   function renderWriteState(block: ActiveBlock) {
@@ -99,8 +101,8 @@ export function ActiveCalibrationCard({
             })}
           </span>
         </div>
-        {recalibration !== null && outdated !== undefined && (
-          <RecalibrationReason block={outdated} firmware={recalibration.firmware} />
+        {judged !== null && outdated !== undefined && (
+          <RecalibrationReason block={outdated} firmware={judged.firmware} />
         )}
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
           {Object.entries(block.coefficients).map(renderCoefficient)}
@@ -136,5 +138,14 @@ export function ActiveCalibrationCard({
     );
   }
 
-  return <PanelCard title={t("iot.calibration.active.title")}>{renderBody()}</PanelCard>;
+  return (
+    <PanelCard title={t("iot.calibration.active.title")}>
+      <div className="space-y-4">
+        {renderBody()}
+        {recalibration?.kind === "unread" && (
+          <RecalibrationWarning text={t("iot.calibration.recalibration.unread")} />
+        )}
+      </div>
+    </PanelCard>
+  );
 }

@@ -13,7 +13,7 @@ import {
 import type {
   ActiveCalibrationBlock,
   ActiveDeviceCalibration,
-  FirmwareRange,
+  ProvenFirmwareRange,
 } from "./iot-calibration.schema.ts";
 
 describe("compareFirmwareVersions", () => {
@@ -166,8 +166,19 @@ describe("outdatedCalibrationBlocks", () => {
   const IN_FORCE = "33333333-3333-4333-8333-333333333333";
   const EARLIER = "44444444-4444-4444-8444-444444444444";
   const RUN = "55555555-5555-4555-8555-555555555555";
-  const TO_1_05: FirmwareRange = { minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" };
-  const FROM_1_06: FirmwareRange = { minFirmwareVersion: "1.06", maxFirmwareVersion: null };
+  const BEFORE_THE_RUN = "2026-08-31T10:00:00.000Z";
+  const RAN_AT = "2026-09-01T10:00:00.000Z";
+  const AFTER_THE_RUN = "2026-09-02T10:00:00.000Z";
+  const TO_1_05: ProvenFirmwareRange = {
+    minFirmwareVersion: "1.03",
+    maxFirmwareVersion: "1.05",
+    provenAt: RAN_AT,
+  };
+  const FROM_1_06: ProvenFirmwareRange = {
+    minFirmwareVersion: "1.06",
+    maxFirmwareVersion: null,
+    provenAt: RAN_AT,
+  };
 
   function inForce(overrides: Partial<ActiveCalibrationBlock>): ActiveCalibrationBlock {
     return {
@@ -187,11 +198,14 @@ describe("outdatedCalibrationBlocks", () => {
     return { deviceId: "11111111-1111-4111-8111-111111111111", blocks, benchFirmware: null };
   }
 
-  const written = (firmwareRange: FirmwareRange | null) =>
+  const written = (firmwareRange: ProvenFirmwareRange | null) =>
     inForce({ firmwareRange, onDevice: { calibrationId: IN_FORCE, firmwareRange } });
 
-  const waitingToBeWritten = (firmwareRange: FirmwareRange | null) =>
-    inForce({ firmwareRange, onDevice: { calibrationId: EARLIER, firmwareRange: TO_1_05 } });
+  const waitingToBeWritten = (
+    firmwareRange: ProvenFirmwareRange | null,
+    lastVerified: ProvenFirmwareRange | null = TO_1_05,
+  ) =>
+    inForce({ firmwareRange, onDevice: { calibrationId: EARLIER, firmwareRange: lastVerified } });
 
   it.each(["1.03", "1.04", "1.05", "1.05-rc1"])("marks nothing on %s, inside the range", (fw) => {
     expect(outdatedCalibrationBlocks(deviceWith({ par: written(TO_1_05) }), fw)).toEqual([]);
@@ -199,7 +213,7 @@ describe("outdatedCalibrationBlocks", () => {
 
   it.each(["1.02", "1.05.1", "1.06"])("marks a written calibration on %s, outside it", (fw) => {
     expect(outdatedCalibrationBlocks(deviceWith({ par: written(TO_1_05) }), fw)).toEqual([
-      { name: "par", runId: RUN, madeFor: TO_1_05, isEarlierOnDevice: false, isWriteEnough: false },
+      { name: "par", runId: RUN, madeFor: TO_1_05, isLastVerified: false, isWriteEnough: false },
     ]);
   });
 
@@ -215,7 +229,7 @@ describe("outdatedCalibrationBlocks", () => {
 
     expect(outdatedCalibrationBlocks(calibration, "1.05")).toEqual([]);
     expect(outdatedCalibrationBlocks(calibration, "1.06")).toMatchObject([
-      { name: "par", isEarlierOnDevice: false, isWriteEnough: false },
+      { name: "par", isLastVerified: false, isWriteEnough: false },
     ]);
   });
 
@@ -223,7 +237,49 @@ describe("outdatedCalibrationBlocks", () => {
     const calibration = deviceWith({ par: waitingToBeWritten(FROM_1_06) });
 
     expect(outdatedCalibrationBlocks(calibration, "1.06")).toEqual([
-      { name: "par", runId: RUN, madeFor: TO_1_05, isEarlierOnDevice: true, isWriteEnough: true },
+      { name: "par", runId: RUN, madeFor: TO_1_05, isLastVerified: true, isWriteEnough: true },
+    ]);
+  });
+
+  // Writing it would be refused, so the mark is about the approval and not about the unit.
+  it.each([
+    ["fits", { ...TO_1_05, maxFirmwareVersion: null }],
+    ["is unknown", null],
+    ["was left behind too", { ...TO_1_05, maxFirmwareVersion: "1.04" }],
+  ])("judges an unwritten approval when the calibration before it %s", (_case, lastVerified) => {
+    const calibration = deviceWith({ par: waitingToBeWritten(TO_1_05, lastVerified) });
+
+    expect(outdatedCalibrationBlocks(calibration, "1.06")).toEqual([
+      { name: "par", runId: RUN, madeFor: TO_1_05, isLastVerified: false, isWriteEnough: false },
+    ]);
+  });
+
+  it("holds no firmware from before the run against the calibration it gave", () => {
+    const calibration = deviceWith({ par: written(FROM_1_06) });
+
+    expect(outdatedCalibrationBlocks(calibration, "1.05", BEFORE_THE_RUN)).toEqual([]);
+    expect(outdatedCalibrationBlocks(calibration, "1.05", AFTER_THE_RUN)).toHaveLength(1);
+    expect(outdatedCalibrationBlocks(calibration, "1.05")).toHaveLength(1);
+  });
+
+  it("holds it against a block from an earlier run", () => {
+    const calibration = deviceWith({
+      par: written(FROM_1_06),
+      spec: written({ ...FROM_1_06, provenAt: "2026-08-01T10:00:00.000Z" }),
+    });
+
+    expect(outdatedCalibrationBlocks(calibration, "1.05", BEFORE_THE_RUN)).toMatchObject([
+      { name: "spec" },
+    ]);
+  });
+
+  it("offers the write of an approval whose run is newer than the firmware seen", () => {
+    const only1_06 = { ...FROM_1_06, maxFirmwareVersion: "1.06" };
+    const earlier = { ...TO_1_05, provenAt: "2026-08-01T10:00:00.000Z" };
+    const calibration = deviceWith({ par: waitingToBeWritten(only1_06, earlier) });
+
+    expect(outdatedCalibrationBlocks(calibration, "1.07", BEFORE_THE_RUN)).toMatchObject([
+      { name: "par", isLastVerified: true, isWriteEnough: true },
     ]);
   });
 

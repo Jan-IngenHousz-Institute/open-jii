@@ -59,6 +59,7 @@ import type {
   CalibrationRun,
   CalibrationRunDetail,
   DeviceCalibration,
+  ProvenFirmwareRange,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
   CredentialsAction,
@@ -1723,6 +1724,18 @@ export function createCalibrationRunDetail(
     params: null,
     requestedByName: "Bench Operator",
     reviewedByName: null,
+    ...overrides,
+  };
+}
+
+/** A version's range as a run on firmware inside it proved it, on the day the block was approved. */
+export function createProvenFirmwareRange(
+  overrides: Partial<ProvenFirmwareRange> = {},
+): ProvenFirmwareRange {
+  return {
+    minFirmwareVersion: null,
+    maxFirmwareVersion: null,
+    provenAt: "2026-09-01T10:00:00.000Z",
     ...overrides,
   };
 }

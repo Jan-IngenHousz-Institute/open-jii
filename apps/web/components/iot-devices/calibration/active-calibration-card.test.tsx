@@ -159,7 +159,7 @@ describe("ActiveCalibrationCard", () => {
         name: "par",
         runId: RUN_ID,
         madeFor: { minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" },
-        isEarlierOnDevice: false,
+        isLastVerified: false,
         isWriteEnough: false,
         ...overrides,
       };
@@ -179,7 +179,7 @@ describe("ActiveCalibrationCard", () => {
           })}
           isLoading={false}
           isError={false}
-          recalibration={{ firmware: "1.06", blocks }}
+          recalibration={{ kind: "judged", firmware: "1.06", blocks }}
           {...actions}
         />,
       );
@@ -196,11 +196,11 @@ describe("ActiveCalibrationCard", () => {
       ).toBeInTheDocument();
     });
 
-    it("says when the unit still holds an earlier calibration", () => {
-      renderCard([outdated({ isEarlierOnDevice: true })]);
+    it("says when it is the calibration last verified on the unit that no longer fits", () => {
+      renderCard([outdated({ isLastVerified: true })]);
 
       expect(
-        screen.getByText(/^iot\.calibration\.recalibration\.reasonEarlier:1\.06/),
+        screen.getByText(/^iot\.calibration\.recalibration\.reasonLastVerified:1\.06/),
       ).toBeInTheDocument();
     });
 
@@ -222,7 +222,7 @@ describe("ActiveCalibrationCard", () => {
 
     it("leads to the approved session when writing it is enough", async () => {
       const onOpenRun = vi.fn();
-      renderCard([outdated({ isEarlierOnDevice: true, isWriteEnough: true })], {
+      renderCard([outdated({ isLastVerified: true, isWriteEnough: true })], {
         onCalibrate: vi.fn(),
         onOpenRun,
       });
@@ -238,6 +238,7 @@ describe("ActiveCalibrationCard", () => {
       renderCard([], { onCalibrate: vi.fn() });
 
       expect(screen.queryByText("iot.calibration.recalibration.needed")).toBeNull();
+      expect(screen.queryByText("iot.calibration.recalibration.unread")).toBeNull();
       expect(screen.queryByRole("button")).toBeNull();
     });
   });

@@ -59,8 +59,8 @@ describe("latestSeenFirmware", () => {
     const newer = { version: "1.4.0", at: "2026-12-01T10:00:00.000Z" };
     const older = { version: "1.5.0", at: "2026-11-30T10:00:00.000Z" };
 
-    expect(latestSeenFirmware([newer, older])).toBe("1.4.0");
-    expect(latestSeenFirmware([older, newer])).toBe("1.4.0");
+    expect(latestSeenFirmware([newer, older])).toBe(newer);
+    expect(latestSeenFirmware([older, newer])).toBe(newer);
   });
 
   it("knows nothing without a sighting", () => {

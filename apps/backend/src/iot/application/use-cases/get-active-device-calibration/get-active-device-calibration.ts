@@ -1,13 +1,13 @@
 import { Injectable } from "@nestjs/common";
 
 import { firmwareRangeHolds } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { FirmwareRange } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
 import { Result, failure, success } from "../../../../common/utils/fp-utils";
 import type {
   ActiveCalibrationBlockDto,
   ActiveDeviceCalibrationDto,
   DeviceCalibrationSummaryDto,
+  ProvenFirmwareRangeDto,
 } from "../../../core/models/iot-calibration.model";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
 
@@ -87,9 +87,11 @@ export class GetActiveDeviceCalibrationUseCase {
    * range; a run older than the versions took the range its calibration had later. The unit's
    * own firmware in the run is what shows the range applied to it.
    */
-  private madeFor({ run }: DeviceCalibrationSummaryDto): FirmwareRange | null {
+  private madeFor({ run }: DeviceCalibrationSummaryDto): ProvenFirmwareRangeDto | null {
     const isRangeProven = firmwareRangeHolds(run.versionRange, run.firmwareVersion) === true;
-    return isRangeProven ? run.versionRange : null;
+    return run.versionRange !== null && isRangeProven
+      ? { ...run.versionRange, provenAt: run.createdAt }
+      : null;
   }
 
   /** Read from the platform's own runs only: a bench tool may hand in a session months old. */

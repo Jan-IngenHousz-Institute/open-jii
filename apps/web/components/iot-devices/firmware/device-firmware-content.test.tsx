@@ -6,6 +6,7 @@ import {
   createFirmwareRelease,
   createFlashAction,
   createIotDeviceDetail,
+  createProvenFirmwareRange,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
@@ -215,7 +216,7 @@ describe("DeviceFirmwareContent", () => {
       body: createActiveDeviceCalibration({
         blocks: {
           par: createActiveCalibrationBlock({
-            firmwareRange: { minFirmwareVersion: null, maxFirmwareVersion: "1.3.0" },
+            firmwareRange: createProvenFirmwareRange({ maxFirmwareVersion: "1.3.0" }),
           }),
         },
       }),

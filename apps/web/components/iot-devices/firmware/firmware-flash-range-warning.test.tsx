@@ -1,5 +1,9 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
-import { createActiveCalibrationBlock, createActiveDeviceCalibration } from "@/test/factories";
+import {
+  createActiveCalibrationBlock,
+  createActiveDeviceCalibration,
+  createProvenFirmwareRange,
+} from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
@@ -15,11 +19,14 @@ function mountCalibration() {
     body: createActiveDeviceCalibration({
       blocks: {
         par: createActiveCalibrationBlock({
-          firmwareRange: { minFirmwareVersion: "1.3.0", maxFirmwareVersion: "1.5.0" },
+          firmwareRange: createProvenFirmwareRange({
+            minFirmwareVersion: "1.3.0",
+            maxFirmwareVersion: "1.5.0",
+          }),
         }),
         led: createActiveCalibrationBlock({ firmwareRange: null }),
         spec: createActiveCalibrationBlock({
-          firmwareRange: { minFirmwareVersion: "9.0", maxFirmwareVersion: null },
+          firmwareRange: createProvenFirmwareRange({ minFirmwareVersion: "9.0" }),
         }),
       },
     }),
@@ -56,6 +63,25 @@ describe("FirmwareFlashRangeWarning", () => {
 
     expect(await screen.findByText(/afterFlash:spec/)).toBeInTheDocument();
     expect(screen.queryByText(/afterFlash:par/)).not.toBeInTheDocument();
+  });
+
+  it("warns about an approval still to be written, whatever the unit holds", async () => {
+    server.mount(contract.iot.getActiveDeviceCalibration, {
+      body: createActiveDeviceCalibration({
+        blocks: {
+          par: createActiveCalibrationBlock({
+            firmwareRange: createProvenFirmwareRange({ maxFirmwareVersion: "1.5.0" }),
+            onDevice: {
+              calibrationId: crypto.randomUUID(),
+              firmwareRange: createProvenFirmwareRange(),
+            },
+          }),
+        },
+      }),
+    });
+    renderWarning("v1.6.0");
+
+    expect(await screen.findByText(/afterFlash:par:errors\.firmwareRange\.upTo/)).toBeVisible();
   });
 
   it("says nothing for a device that was never calibrated", async () => {

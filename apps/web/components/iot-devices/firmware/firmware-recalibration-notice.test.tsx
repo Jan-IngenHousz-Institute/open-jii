@@ -5,19 +5,22 @@ import {
   createCapabilities,
   createFlashAction,
   createIotDeviceDetail,
+  createProvenFirmwareRange,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import type { FirmwareRange } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
 import { FirmwareRecalibrationNotice } from "./firmware-recalibration-notice";
 
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
-const TO_1_5: FirmwareRange = { minFirmwareVersion: "1.3.0", maxFirmwareVersion: "1.5.0" };
-const FROM_1_6: FirmwareRange = { minFirmwareVersion: "1.6.0", maxFirmwareVersion: null };
+const TO_1_5 = createProvenFirmwareRange({
+  minFirmwareVersion: "1.3.0",
+  maxFirmwareVersion: "1.5.0",
+});
+const FROM_1_6 = createProvenFirmwareRange({ minFirmwareVersion: "1.6.0" });
 
 function mountFlashedTo(version: string) {
   server.mount(contract.iot.listDeviceActions, {
@@ -76,6 +79,23 @@ describe("FirmwareRecalibrationNotice", () => {
     expect(await screen.findByText("iot.calibration.recalibration.needed")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
+
+  it.each(["the flashes", "the calibration"])(
+    "says that the check could not be made when %s could not be read",
+    async (failed) => {
+      mountFlashedTo("1.4.0");
+      server.mount(
+        failed === "the flashes"
+          ? contract.iot.listDeviceActions
+          : contract.iot.getActiveDeviceCalibration,
+        { status: 500 },
+      );
+      renderNotice();
+
+      expect(await screen.findByText("iot.calibration.recalibration.unread")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.recalibration.needed")).not.toBeInTheDocument();
+    },
+  );
 
   // The server refuses the read while calibration is off, so it is not even asked.
   it("asks for nothing while calibration is off for the reader", async () => {

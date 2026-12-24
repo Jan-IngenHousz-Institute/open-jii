@@ -10,6 +10,7 @@ import {
   createFirmwareRelease,
   createFlashAction,
   createIotDeviceDetail,
+  createProvenFirmwareRange,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor, within } from "@/test/test-utils";
@@ -285,7 +286,7 @@ describe("FirmwareFlashPanel", () => {
         body: createActiveDeviceCalibration({
           blocks: {
             par: createActiveCalibrationBlock({
-              firmwareRange: { minFirmwareVersion: null, maxFirmwareVersion: "1.3.0" },
+              firmwareRange: createProvenFirmwareRange({ maxFirmwareVersion: "1.3.0" }),
             }),
           },
         }),

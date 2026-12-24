@@ -3,6 +3,7 @@
 import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { RecalibrationBadge } from "@/components/iot-devices/calibration/recalibration-badge";
 import { RecalibrationReason } from "@/components/iot-devices/calibration/recalibration-reason";
+import { RecalibrationWarning } from "@/components/iot-devices/calibration/recalibration-warning";
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
 import { useDeviceRecalibration } from "@/hooks/iot/useDeviceRecalibration/useDeviceRecalibration";
 import { useLocale } from "@/hooks/useLocale";
@@ -18,10 +19,15 @@ export function FirmwareRecalibrationNotice({ device }: { device: IotDeviceDetai
   const { t } = useTranslation("iot");
   const locale = useLocale();
   const isCalibrationEnabled = useIsCalibrationEnabled();
-  const recalibration = useDeviceRecalibration(device.id, { enabled: isCalibrationEnabled });
+  const recalibration = useDeviceRecalibration(device.id, device.deviceType, {
+    enabled: isCalibrationEnabled,
+  });
 
   const mayCalibrate = allowsDeviceAction(device.capabilities, "calibrate");
 
+  if (recalibration?.kind === "unread") {
+    return <RecalibrationWarning text={t("iot.calibration.recalibration.unread")} />;
+  }
   if (recalibration === null || recalibration.blocks.length === 0) {
     return null;
   }

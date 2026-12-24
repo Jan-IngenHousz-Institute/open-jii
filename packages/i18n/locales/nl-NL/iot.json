@@ -1080,7 +1080,8 @@
       "recalibration": {
         "needed": "Herkalibratie nodig",
         "reason": "Dit apparaat draait firmware {{firmware}} en deze kalibratie is gemaakt voor firmware {{range}}.",
-        "reasonEarlier": "Dit apparaat draait firmware {{firmware}} en de eerdere kalibratie die er nog op staat, is gemaakt voor firmware {{range}}.",
+        "reasonLastVerified": "Dit apparaat draait firmware {{firmware}} en de kalibratie die er het laatst op is geverifieerd, is gemaakt voor firmware {{range}}.",
+        "unread": "Er kon niet worden gecontroleerd of herkalibratie van dit apparaat nodig is. Laad de pagina opnieuw om het nog eens te proberen.",
         "recalibrate": "Opnieuw kalibreren",
         "openRun": "Goedgekeurde sessie openen",
         "openCalibration": "Kalibratie openen",

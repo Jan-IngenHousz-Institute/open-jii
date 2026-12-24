@@ -5,7 +5,9 @@ import {
   createCalibrationRun,
   createCalibrationRunDetail,
   createCapabilities,
+  createFlashAction,
   createIotDeviceDetail,
+  createProvenFirmwareRange,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen } from "@/test/test-utils";
@@ -22,6 +24,18 @@ const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 function mountDevice(overrides: Parameters<typeof createIotDeviceDetail>[0] = {}) {
   server.mount(contract.iot.getIotDevice, {
     body: createIotDeviceDetail({ id: DEVICE_ID, deviceType: "minipar", ...overrides }),
+  });
+}
+
+function mountFlashedTo(version: string) {
+  return server.mount(contract.iot.listDeviceActions, {
+    body: {
+      items: [createFlashAction({ written: { tag: `v${version}`, version } })],
+      page: 1,
+      pageSize: 20,
+      totalPages: 1,
+      totalCount: 1,
+    },
   });
 }
 
@@ -55,28 +69,14 @@ describe("DeviceCalibrationContent", () => {
         deviceId: DEVICE_ID,
         blocks: {
           par: createActiveCalibrationBlock({
-            firmwareRange: { minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" },
+            firmwareRange: createProvenFirmwareRange({ maxFirmwareVersion: "1.05" }),
           }),
         },
-        benchFirmware: { version: "1.05", reportedAt: "2026-12-01T10:00:00.000Z" },
+        benchFirmware: { version: "1.05", reportedAt: "2026-09-01T10:00:00.000Z" },
       }),
     });
     server.mount(contract.iot.listDeviceCalibrationRuns, { body: [] });
-    server.mount(contract.iot.listDeviceActions, {
-      body: { items: [], page: 1, pageSize: 20, totalPages: 1, totalCount: 0 },
-    });
-    server.mount(contract.iot.getDeviceFirmwareHistory, {
-      body: {
-        versions: [
-          {
-            version: "1.06",
-            firstSeen: "2026-12-02T10:00:00.000Z",
-            lastSeen: "2026-12-02T10:00:00.000Z",
-            count: 1,
-          },
-        ],
-      },
-    });
+    mountFlashedTo("1.06");
 
     render(<DeviceCalibrationContent />);
 
@@ -85,6 +85,51 @@ describe("DeviceCalibrationContent", () => {
       screen.getByRole("button", { name: "iot.calibration.recalibration.recalibrate" }),
     );
     expect(await screen.findByText("iot.calibration.choose.hint")).toBeInTheDocument();
+  });
+
+  // A write that failed may have left part of itself, so nothing says what the unit still holds.
+  it("names the calibration last verified on the unit after a write that did not verify", async () => {
+    mountDevice({ capabilities: createCapabilities({ canManage: true }) });
+    server.mount(contract.iot.getActiveDeviceCalibration, {
+      body: createActiveDeviceCalibration({
+        deviceId: DEVICE_ID,
+        blocks: {
+          par: createActiveCalibrationBlock({
+            writeResult: { verified: false },
+            firmwareRange: createProvenFirmwareRange({ minFirmwareVersion: "1.06" }),
+            onDevice: {
+              calibrationId: crypto.randomUUID(),
+              firmwareRange: createProvenFirmwareRange({ maxFirmwareVersion: "1.05" }),
+            },
+          }),
+        },
+      }),
+    });
+    server.mount(contract.iot.listDeviceCalibrationRuns, { body: [] });
+    mountFlashedTo("1.06");
+
+    render(<DeviceCalibrationContent />);
+
+    expect(
+      await screen.findByText(
+        "iot.calibration.recalibration.reasonLastVerified:1.06:errors.firmwareRange.upTo",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.active.unconfirmed")).toBeInTheDocument();
+  });
+
+  it("says when the check could not be made, beside the calibration in force", async () => {
+    mountDevice();
+    server.mount(contract.iot.getActiveDeviceCalibration, {
+      body: createActiveDeviceCalibration({ deviceId: DEVICE_ID }),
+    });
+    server.mount(contract.iot.listDeviceCalibrationRuns, { body: [] });
+    server.mount(contract.iot.listDeviceActions, { status: 500 });
+
+    render(<DeviceCalibrationContent />);
+
+    expect(await screen.findByText("iot.calibration.recalibration.unread")).toBeInTheDocument();
+    expect(screen.getByText("0.96")).toBeInTheDocument();
   });
 
   it("shows a failed session's error and a load failure of the list", async () => {

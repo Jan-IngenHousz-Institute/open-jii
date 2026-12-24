@@ -1,10 +1,10 @@
 "use client";
 
 import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
+import { RecalibrationWarning } from "@/components/iot-devices/calibration/recalibration-warning";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
 import { firmwareRangeInWords } from "@/util/apiError";
 import { bareFirmwareVersion } from "@/util/firmware-family";
-import { AlertTriangle } from "lucide-react";
 
 import { outdatedCalibrationBlocks } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { OutdatedCalibrationBlock } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -26,31 +26,23 @@ export function FirmwareFlashRangeWarning({
     enabled: isCalibrationEnabled,
   });
 
-  function renderWarning(text: string, key?: string) {
-    return (
-      <p key={key} className="flex items-start gap-2 text-sm">
-        <AlertTriangle
-          className="text-status-stale-foreground mt-0.5 size-4 shrink-0"
-          aria-hidden
-        />
-        {text}
-      </p>
-    );
-  }
-
   function renderBlock({ name, madeFor }: OutdatedCalibrationBlock) {
-    return renderWarning(
-      t("iot.calibration.recalibration.afterFlash", {
-        block: name,
-        range: firmwareRangeInWords(madeFor, t),
-        version: releaseVersion,
-      }),
-      name,
+    return (
+      <RecalibrationWarning
+        key={name}
+        text={t("iot.calibration.recalibration.afterFlash", {
+          block: name,
+          range: firmwareRangeInWords(madeFor, t),
+          version: releaseVersion,
+        })}
+      />
     );
   }
 
   if (calibration === undefined) {
-    return isError ? renderWarning(t("iot.calibration.recalibration.afterFlashUnknown")) : null;
+    return isError ? (
+      <RecalibrationWarning text={t("iot.calibration.recalibration.afterFlashUnknown")} />
+    ) : null;
   }
   if (calibration === null) {
     return null;
