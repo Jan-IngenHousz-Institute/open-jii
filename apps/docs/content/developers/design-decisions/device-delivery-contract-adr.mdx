@@ -44,7 +44,9 @@ The platform keeps no table of firmware releases. Its catalogue is the release l
 
 An installable manifest, published with each release, later replaces that rule. The Device firmware delivery project proposes these fields for it: `family`, `supportedHardware`, `version`, `imageDigest`, `approvalReference`, `supportedTransports`, `readableStorageVersions`, `writtenStorageVersion` and `qualifiedFallbackVersion`.
 
-What the platform does store is the rollout record: who requested and approved a delivery, which devices it targets, and what each device answered. The data platform's list of the version each unit was given, `fleet_deployed_versions`, reads that record once the Ambyte repository's deploy workflows have retired.
+What the platform does store is the rollout record: who requested and approved a delivery, which devices it targets, and what each device answered.
+
+JII's data platform keeps its own list of the version each unit was given, `fleet.deployed_versions`. The workflow `refresh-fleet-versions.yml` in the separate repository `jii-data-platform` fills it. For an Ambyte it takes the version from the last successful production run of `fleet-deploy.yml`, so the list would go stale on the day platform rollouts replace that workflow. It has to read the platform's rollout record by then, which is why this is part of the [condition](#what-retires-and-when) under which `fleet-deploy.yml` retires.
 
 ### How a rollout runs
 
@@ -108,7 +110,9 @@ This operation does not exist in any firmware yet. An Ambyte answers it today wi
   },
   "schedule": {
     "url": "<short-lived presigned download URL>",
-    "sha256": "<hex digest of the schedule file>"
+    "sha256": "<hex digest of the schedule file>",
+    "version": "<version of the schedule>",
+    "firmwareVersion": "2.25.1"
   }
 }
 ```
@@ -116,16 +120,20 @@ This operation does not exist in any firmware yet. An Ambyte answers it today wi
 - `revision` counts up for each device. A stored revision never changes.
 - `digest` identifies the configuration. The unit stores it and reports it back as it came. It does not compute it, because two JSON writers rarely produce the same bytes.
 - `configuration` is the whole [configuration file](/developers/device-integration#the-configuration-file), shortened here. `location` is new in it. An operator picks the experiment and the site, and the unit takes its coordinates from there.
-- `experimentId` names the experiment whose `topicPrefix` the unit publishes under and whose schedule it runs.
-- `schedule` points at the measurement schedule, a YAML file the platform builds from the experiment's workbook for one firmware version. The unit checks the digest of the file it downloaded, as it does for `script_update` today.
+- `experimentId` alone decides which experiment the unit publishes under and whose schedule it runs. `location.experimentId` only says which experiment the site belongs to.
+- `schedule` points at the measurement schedule, a YAML file the platform builds from the experiment's workbook for one firmware version. The unit checks the digest of the file it downloaded, as it does for `script_update` today. `version` is the schedule's own version and `firmwareVersion` the firmware it was built for. The unit stores both today, when `script_update` sends them as `script_version` and `built_against_fw`. Without them it reports the schedule as unversioned.
 
 Certificates are never part of a configuration.
 
-**The platform sends every field, every time.** That includes the broker endpoint and the topic prefix, also when only the schedule changed. The platform filters nothing and does not say which fields matter to a unit. The firmware decides what it applies, and it owns applying it safely.
+The topic root an Ambyte stores is longer than the `topicPrefix`. It is that prefix followed by the sensor version and the sensor id, as the guide describes under [Publishing measurements](/developers/device-integration#publishing-measurements). The bench tool fills them in as `v1.0` and the thing name today, and the firmware publishes measurements on the stored root without adding anything. A unit that takes its topic from a configuration job has to build the same root. Its status topic is stored separately, normally as the root followed by `/status`, so it has to change along with the root.
+
+**The platform sends every field, every time.** That includes the broker endpoint and the topic prefix, also when only the schedule changed. The platform filters nothing and does not say which fields matter to a unit. The firmware decides what it applies, and it owns applying it safely. It names in its report what it left out.
 
 The broker endpoint is the field to be most careful with, because a wrong one cuts the unit off from the platform that would correct it. The Ambyte already solves this for Wi-Fi. It tries a new network in memory first, and saves it only after it holds an address there. A changed broker could follow the same pattern.
 
 The document stays below 16 KiB, which is 16,384 bytes, including the envelope that AWS puts around it. The Ambyte drops any larger MQTT message without a reply. AWS itself would accept 32,768 characters, so it does not protect us here, and the platform checks the size before it creates the job. It counts the presigned link at the length AWS delivers, which is over 1 KB. The schedule always goes by link and digest, never inline.
+
+That is the hard limit, and a small document is safer. For any message above 2,048 bytes the Ambyte needs a temporary buffer on its heap. If it cannot get one, it drops the message, again without a reply. A configuration job holds a presigned link of over 1 KB beside the whole configuration, so it is normally above 2,048 bytes. A dropped job is not lost, because the unit asks for its next job again after a reconnect.
 
 The report has the same form as for firmware, with one more detail:
 
@@ -140,18 +148,22 @@ The report has the same form as for firmware, with one more detail:
 }
 ```
 
-| Status        | When a unit reports it                                                                               | `configurationRevision`                 |
-| ------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `IN_PROGRESS` | It has started to download the schedule or to apply the configuration.                               | The revision it still runs              |
-| `SUCCEEDED`   | It runs the revision and has connected with it. A unit that already ran it reports this at once.     | The revision it applied                 |
-| `FAILED`      | It tried, could not, and went back to its previous configuration.                                    | The previous revision, which it runs on |
-| `REJECTED`    | It cannot act on the document, for example because a digest is malformed. It changed nothing at all. | The revision it still runs              |
+| Status        | When a unit reports it                                                                                                                        | `configurationRevision`                 |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `IN_PROGRESS` | It has started to download the schedule or to apply the configuration.                                                                        | The revision it still runs              |
+| `SUCCEEDED`   | It runs the revision, except for fields it names in `notApplied`, and has connected with it. A unit that already ran it reports this at once. | The revision it applied                 |
+| `FAILED`      | It tried, could not, and went back to its previous configuration.                                                                             | The previous revision, which it runs on |
+| `REJECTED`    | It cannot act on the document, for example because a digest is malformed. It changed nothing at all.                                          | The revision it still runs              |
 
-A unit that never received a revision leaves the detail out. The value is a string, because AWS accepts only strings in `statusDetails`.
+A unit that never received a revision leaves the detail out. The value is a string, because AWS accepts only strings in `statusDetails`. A unit already ran a revision when both the revision and the digest are the ones it stored.
+
+A unit may ignore a field that differs from what it runs. It still answers `SUCCEEDED` when the rest works, and it adds the detail `notApplied` with the names of those fields as the document spells them, separated by commas, such as `endpoint,location`. The platform then shows the unit as partly configured. Without that detail, `SUCCEEDED` means that the unit runs everything the document asks for.
+
+The order of the checks and the wording of the reasons are for the firmware developers to name with row 1. They follow the firmware job's.
 
 ### The unit reports its configuration in a shadow
 
-A job says what a unit applied at one moment. Afterwards somebody can change the unit over a cable, and the job knows nothing about it. So a unit also reports what it runs, in its named [device shadow](https://docs.aws.amazon.com/iot/latest/developerguide/iot-device-shadows.html) `config`. It publishes this to `$aws/things/{thingName}/shadow/name/config/update`:
+A job says what a unit applied at one moment. Afterwards somebody can change the unit over a cable, and the job knows nothing about it. So a unit also reports what it runs, in its named [device shadow](https://docs.aws.amazon.com/iot/latest/developerguide/iot-device-shadows.html) `config`. It publishes this to `$aws/things/{thingName}/shadow/name/config/update`. The names inside `reported` are our proposal too, and row 8 is where the firmware developers accept or change them.
 
 ```json
 {
@@ -171,7 +183,11 @@ A job says what a unit applied at one moment. Afterwards somebody can change the
 }
 ```
 
-The unit writes it after a configuration job, after a change to its settings, at boot, and after somebody wrote to it over a cable. The charger keeps its settings only while it has input power, so they are true for the moment the unit reported them. AWS stores that time beside each value.
+The unit writes it after a configuration job, after a change to its settings, at boot, and after somebody wrote to it over a cable. AWS stores the time beside each value.
+
+The charger's settings can change without anybody touching the unit. `automaticRedetection` lives in the Ambyte's memory and is lost when the Ambyte restarts. The three others live in the charger chip. The firmware's documents say that a loss of input power, or of input and battery together, may reset them, and nobody has tested this on the board. So a value is true for the moment the unit reported it.
+
+A unit does not compute the configuration's digest, so after a change over a cable it would keep reporting the old revision and digest, and the platform would see no change. We propose this rule. Once a stored setting no longer matches what the unit applied from the revision, the unit writes `null` to `configurationRevision` and `configurationDigest`. That removes both from the shadow. Leaving them out of the update is not enough, because AWS then keeps the old values. The schedule's digest needs no such rule, because the unit computes it from the installed file and it changes by itself.
 
 The platform reads this shadow and never writes to it. In particular it never writes the `desired` section, and a unit does not subscribe to the shadow's `delta` topic. A configuration reaches a unit only through an approved job.
 
@@ -220,19 +236,21 @@ This matters when an Ambyte moves to another organization or loses its binding t
 
 Several workflows and tools send to devices today. Each one goes when the platform can do its work. Until then it keeps working.
 
-| What sends today                                    | What it sends                                | It retires once                                                                             |
-| --------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `firmware-rollout.yml` in open-jii                  | Firmware jobs. It has never run.             | A rollout from the platform has updated a real Ambyte                                       |
-| `fleet-deploy.yml` in the Ambyte repository         | `ota_update`                                 | Platform rollouts work, and the last unit on the shared legacy certificate has been flashed |
-| `fleet-deploy-schedule.yml`                         | `script_update`                              | The platform sends configuration                                                            |
-| `fleet-deploy-ambit.yml`                            | `ambit_ota`                                  | The platform updates Ambits                                                                 |
-| `tools/fleet_deploy`, when a person runs it by hand | `ota_update`, `script_update` or `ambit_ota` | It stops sending each command on the same condition as the workflow that sends it           |
-| `release.yml`                                       | Nothing to devices. It publishes releases.   | Never. Publishing stays in the firmware repository.                                         |
+| What sends today                                    | What it sends                                | It retires once                                                                                                                                 |
+| --------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `firmware-rollout.yml` in open-jii                  | Firmware jobs. It has never run.             | A rollout from the platform has updated a real Ambyte                                                                                           |
+| `fleet-deploy.yml` in the Ambyte repository         | `ota_update`                                 | Platform rollouts work, the last unit on the shared legacy certificate has been flashed, and `fleet.deployed_versions` reads the rollout record |
+| `fleet-deploy-schedule.yml`                         | `script_update`                              | The platform sends configuration                                                                                                                |
+| `fleet-deploy-ambit.yml`                            | `ambit_ota`                                  | The platform updates Ambits                                                                                                                     |
+| `tools/fleet_deploy`, when a person runs it by hand | `ota_update`, `script_update` or `ambit_ota` | It stops sending each command on the same condition as the workflow that sends it                                                               |
+| `release.yml`                                       | Nothing to devices. It publishes releases.   | Never. Publishing stays in the firmware repository.                                                                                             |
 
 Any other command that `fleet-command.yml`, the fleet tool or a script sends to an Ambyte retires by what it does to the unit. A command added later follows the same two rules and needs no new entry here.
 
 - A command that changes the unit retires once the platform sends the same change as an approved job. In v2.25.1 that means `ambit_flash`, running or cancelling a replay, setting the timezone, location or time, clearing or forcing power protection, setting the charger's limits, switching its current optimisation, triggering or switching its re-detection, and running a schedule.
-- A command that only reads retires once the platform offers the same read through [AWS IoT Commands](https://docs.aws.amazon.com/iot/latest/developerguide/iot-remote-command.html) to a person who can manage the device. In v2.25.1 that means `ping`, the inventory, the status and count of a replay, the timezone, the list and content of logs, the Ambits' versions, the state of power protection, and the charger's settings.
+- A command that only reads retires once the platform offers the same read through [AWS IoT Commands](https://docs.aws.amazon.com/iot/latest/developerguide/iot-remote-command.html) to a person who can manage the device. In v2.25.1 that means `ping`, the inventory, the status and count of a replay, the timezone, the list and content of logs, the Ambits' versions, `ambit_probe`, the state of power protection, and the charger's settings.
+
+`ambit_probe` reads the chip and address of an Ambit, but it is not harmless. It resets all four Ambits and stops a measurement that is running. A person who can manage the device has to ask for it on the platform, and the platform has to say what it does before it sends it.
 
 The goal that every change to a deployed device starts on the platform needs only the first kind to retire. `fleet-command.yml` uses the same GitHub environment and AWS role as the firmware deploy, so both stay for as long as that workflow does.
 
@@ -240,16 +258,16 @@ The goal that every change to a deployed device starts on the platform needs onl
 
 Only row 3 is done. The others are requests, and no firmware developer has agreed to them yet. The third column says what happens until the firmware changes. The lead of the Device firmware delivery project is asked to open a tracking item for each open row.
 
-| #   | Ask                                                                                                                                                                                                                                                               | Until it ships                                                                                                 | State                                                                                                    |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| 1   | Accept a configuration job. Say which fields the unit applies, and how it applies a changed broker endpoint.                                                                                                                                                      | The platform cannot send configuration over the air. A unit answers `REJECTED`.                                | Asked on 30 October 2026. No tracking item yet.                                                          |
-| 2   | Take a new certificate over USB or over the air.                                                                                                                                                                                                                  | A person installs it with a flash at a visit. The old certificate keeps working until then.                    | Asked on 30 October 2026. No tracking item yet.                                                          |
-| 3   | Sign Ambyte images, and let a job carry the same signed image as a phone install.                                                                                                                                                                                 | Nothing to wait for.                                                                                           | Shipped in v2.12.0 on 12 November 2026.                                                                  |
-| 4   | Keep the installed schedule when the unit's settings are rewritten. Today the file survives but the record of which schedule it is does not.                                                                                                                      | The platform treats the schedule as lost and installs it again.                                                | Not opened yet.                                                                                          |
-| 5   | Report the configuration revision over USB.                                                                                                                                                                                                                       | A check over a cable compares the settings the platform wrote, one by one.                                     | Not opened yet.                                                                                          |
-| 6   | Accept a job that updates the attached Ambits. Check each image's digest, skip a channel whose Ambit already runs that version or a newer one, and report a result for each channel. Say which of the [two paths](#ambit-releases) it uses.                       | A unit answers `REJECTED`, and the Ambyte repository's Ambit workflow keeps working.                           | Not opened yet.                                                                                          |
-| 7   | Let a configuration job change the topic root the unit publishes under.                                                                                                                                                                                           | A visit changes it. A moved or unbound unit keeps sending under its old root, and the platform says so.        | Asked on 30 October 2026. No tracking item yet.                                                          |
-| 8   | Write the `config` shadow's `reported` section: the configuration's revision and digest, the schedule's digest and the charger's settings. Write it after a configuration job or a settings change, at boot and after a cable write. Do not subscribe to `delta`. | The platform knows the revision only from the job's report. It does not know about a change made over a cable. | Not opened yet. The input current limit and its optimisation shipped in v2.23.0, but the shadow has not. |
+| #   | Ask                                                                                                                                                                                                                                                                                                                                                         | Until it ships                                                                                                 | State                                                                                                    |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| 1   | Accept a configuration job. Say which fields the unit applies, name the others in `notApplied`, and say how it applies a changed broker endpoint.                                                                                                                                                                                                           | The platform cannot send configuration over the air. A unit answers `REJECTED`.                                | Asked on 30 October 2026. No tracking item yet.                                                          |
+| 2   | Take a new certificate over USB or over the air.                                                                                                                                                                                                                                                                                                            | A person installs it with a flash at a visit. The old certificate keeps working until then.                    | Asked on 30 October 2026. No tracking item yet.                                                          |
+| 3   | Sign Ambyte images, and let a job carry the same signed image as a phone install.                                                                                                                                                                                                                                                                           | Nothing to wait for.                                                                                           | Shipped in v2.12.0 on 12 November 2026.                                                                  |
+| 4   | Keep the installed schedule when the unit's settings are rewritten. Today the file survives but the record of which schedule it is does not.                                                                                                                                                                                                                | The platform treats the schedule as lost and installs it again.                                                | Not opened yet.                                                                                          |
+| 5   | Report the configuration revision over USB.                                                                                                                                                                                                                                                                                                                 | A check over a cable compares the settings the platform wrote, one by one.                                     | Not opened yet.                                                                                          |
+| 6   | Accept a job that updates the attached Ambits. Check each image's digest, skip a channel whose Ambit already runs that version or a newer one, and report a result for each channel. Say which of the [two paths](#ambit-releases) it uses.                                                                                                                 | A unit answers `REJECTED`, and the Ambyte repository's Ambit workflow keeps working.                           | Not opened yet.                                                                                          |
+| 7   | Let a configuration job change the topic root the unit publishes under.                                                                                                                                                                                                                                                                                     | A visit changes it. A moved or unbound unit keeps sending under its old root, and the platform says so.        | Asked on 30 October 2026. No tracking item yet.                                                          |
+| 8   | Write the `config` shadow's `reported` section: the configuration's revision and digest, the schedule's digest and the charger's settings. Write it after a configuration job or a settings change, at boot and after a cable write. Write `null` to the revision and its digest once a stored setting no longer matches them. Do not subscribe to `delta`. | The platform knows the revision only from the job's report. It does not know about a change made over a cable. | Not opened yet. The input current limit and its optimisation shipped in v2.23.0, but the shadow has not. |
 
 ## Consequences
 
@@ -282,6 +300,7 @@ Only row 3 is done. The others are requests, and no firmware developer has agree
 ## Follow-up
 
 - Fill in the number of units on the shared certificate at the review, and update it until it is zero. The platform work can finish before that. Only `fleet-deploy.yml` waits for it.
+- Let `fleet.deployed_versions` read the rollout record before `fleet-deploy.yml` is removed.
 - Update rows 1, 6 and 7 when the firmware developers have answered, and move the agreed document into the integration guide when a firmware release supports it.
 - Test the contract against a virtual Ambyte before a real unit takes its first platform job.
 - Remove `firmware-rollout.yml` after the first real Ambyte has been updated from the platform.
