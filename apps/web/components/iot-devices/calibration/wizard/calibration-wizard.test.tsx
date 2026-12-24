@@ -1528,6 +1528,40 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
     });
 
+    it("ends as stopped when the stop comes while the bench is put to rest after the last reading", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      const supply = supplyPort();
+      const resting = Promise.withResolvers<void>();
+      const write = supply.transport.send;
+      let zeroes = 0;
+      supply.transport.send = async (data: string) => {
+        await write(data);
+        // The sweep's last level is zero itself; the second zero is the rest.
+        if (data === KIPRIM_COMMANDS.setCurrent(0) && ++zeroes === 2) await resting.promise;
+      };
+      mockOpenSerialPort
+        .mockResolvedValueOnce(supply.transport)
+        .mockResolvedValueOnce(referencePort([402.12, 142.92, 6.92]).transport);
+      const createSpy = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      renderWizard();
+      await chooseProcedure();
+      await connectBenchRole(0);
+      await connectBenchRole(1);
+      await pressNext();
+      await waitFor(() => {
+        expect(zeroes).toBe(2);
+      });
+
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.capture.stop" }));
+      resting.resolve();
+
+      expect(await screen.findByText("iot.calibration.capture.stopped")).toBeInTheDocument();
+      expect(createSpy.called).toBe(false);
+    });
+
     it("records the readings again as they were taken, with nothing left on the bench", async () => {
       attachMiniPar([420, 150, 8.33], SERIAL, "1.03");
       const supply = supplyPort();
