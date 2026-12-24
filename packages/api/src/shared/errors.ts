@@ -266,6 +266,30 @@ export const zUnitNotComparableDetails = z.object({
   deviceSerial: z.string(),
 });
 
+/**
+ * The values of a `UNIT_SWAPPED` refusal: the address of the unit a flash began with, and that of
+ * the one that answered later.
+ */
+export const zUnitSwappedDetails = z.object({
+  expectedSerial: z.string(),
+  reportedSerial: z.string(),
+});
+
+/** The values of a `UNIT_IS_OTHER_DEVICE` refusal: the unit's address, and the device it is registered as. */
+export const zUnitIsOtherDeviceDetails = z.object({
+  deviceName: z.string(),
+  reportedSerial: z.string(),
+});
+
+/**
+ * The values of a `UNIT_LOOKUP_FAILED` refusal: the platform did not say whose address the unit has,
+ * and the device's own serial is not one.
+ */
+export const zUnitLookupFailedDetails = z.object({
+  deviceSerial: z.string(),
+  reportedSerial: z.string(),
+});
+
 /** The values of a `FAMILY_TAKES_NO_SETTINGS_IMAGE` refusal: the product a family is sold as. */
 export const zFamilyTakesNoSettingsImageDetails = z.object({
   productName: z.string(),
@@ -404,6 +428,9 @@ export const REASON_CODES = {
   UNIT_NOT_CONNECTED: zNoDetails,
   UNIT_SILENT: zNoDetails,
   UNIT_NOT_COMPARABLE: zUnitNotComparableDetails,
+  UNIT_SWAPPED: zUnitSwappedDetails,
+  UNIT_IS_OTHER_DEVICE: zUnitIsOtherDeviceDetails,
+  UNIT_LOOKUP_FAILED: zUnitLookupFailedDetails,
   FLASH_NOT_RECORDED: zNoDetails,
   FLASH_RESULT_NOT_RECORDED: zNoDetails,
   FAMILY_TAKES_NO_SETTINGS_IMAGE: zFamilyTakesNoSettingsImageDetails,

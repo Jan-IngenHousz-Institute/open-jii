@@ -46,9 +46,12 @@ import {
   zThingNameMismatchDetails,
   zTimezoneNotInFirmwareDetails,
   zTransferRefusalDetails,
+  zUnitIsOtherDeviceDetails,
+  zUnitLookupFailedDetails,
   zUnitMismatchDetails,
   zUnitNameMismatchDetails,
   zUnitNotComparableDetails,
+  zUnitSwappedDetails,
   zUnitWriteUnfinishedDetails,
   zWrongChipDetails,
 } from "./errors.ts";
@@ -109,6 +112,9 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.FLASH_ALREADY_FINISHED).toBe(zFlashAlreadyFinishedDetails);
     expect(REASON_CODES.IMAGE_DIGEST_MISMATCH).toBe(zReleaseFileDetails);
     expect(REASON_CODES.WRONG_CHIP).toBe(zWrongChipDetails);
+    expect(REASON_CODES.UNIT_SWAPPED).toBe(zUnitSwappedDetails);
+    expect(REASON_CODES.UNIT_IS_OTHER_DEVICE).toBe(zUnitIsOtherDeviceDetails);
+    expect(REASON_CODES.UNIT_LOOKUP_FAILED).toBe(zUnitLookupFailedDetails);
     expect(REASON_CODES.PARTITION_TABLE_MISMATCH).toBe(zNoDetails);
     expect(REASON_CODES.RESTART_TIMEOUT).toBe(zRestartTimeoutDetails);
     expect(REASON_CODES.RESTART_VERSION_MISMATCH).toBe(zRestartVersionMismatchDetails);
