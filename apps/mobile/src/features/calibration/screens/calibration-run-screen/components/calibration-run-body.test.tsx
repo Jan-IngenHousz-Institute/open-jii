@@ -6,6 +6,7 @@ import { INITIAL_SESSION } from "~/features/calibration/domain/calibration-sessi
 import type { CaptureOutcome } from "~/features/calibration/hooks/use-calibration-capture";
 import type { CalibrationRunTarget } from "~/features/calibration/hooks/use-calibration-run";
 import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
+import { queryDefaultOptions } from "~/shared/ui/query-defaults";
 
 import type {
   CalibrationDefinitionVersion,
@@ -166,7 +167,59 @@ beforeEach(() => {
   mocks.active.mockResolvedValue({ deviceId: DEVICE_ID, blocks: {} });
 });
 
+const IN_FORCE = { par: { coefficients: { slope: 0.9 } } };
+
+async function reviewed(client?: QueryClient) {
+  renderBody(client);
+  fireEvent.press(screen.getByText("run.start"));
+  expect(await screen.findByText("review.title")).toBeTruthy();
+}
+
 describe("CalibrationRunBody", () => {
+  it("says nothing was in force once the sensor's calibration was read and there is none", async () => {
+    mocks.active.mockResolvedValue(null);
+    await reviewed();
+
+    expect(await screen.findByText("review.nothingInForce")).toBeTruthy();
+  });
+
+  it("sets the fit beside what is in force once that was read", async () => {
+    mocks.active.mockResolvedValue({ deviceId: DEVICE_ID, blocks: IN_FORCE });
+    await reviewed();
+
+    expect(await screen.findByText('review.inForce {"value":"0.9"}')).toBeTruthy();
+  });
+
+  it.each([
+    ["is still being read", () => new Promise(() => undefined)],
+    ["could not be read", () => Promise.reject(new Error("down"))],
+  ])("claims nothing about what is in force while that %s", async (_case, read) => {
+    mocks.active.mockImplementation(read);
+    await reviewed();
+
+    expect(screen.getByText("0.96")).toBeTruthy();
+    expect(screen.queryByText(/^review\.(inForce|nothingInForce)/)).toBeNull();
+  });
+
+  it("does not take an answer from before this run for what is in force now", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { ...queryDefaultOptions.queries, retry: false } },
+    });
+    client.setQueryData(["iot", "active", { deviceId: DEVICE_ID }], null);
+    let answer: (value: unknown) => void = () => undefined;
+    mocks.active.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await reviewed(client);
+    expect(screen.queryByText("review.nothingInForce")).toBeNull();
+
+    answer({ deviceId: DEVICE_ID, blocks: IN_FORCE });
+
+    expect(await screen.findByText('review.inForce {"value":"0.9"}')).toBeTruthy();
+  });
+
   it("names the version the operator started with, whatever is released during the run", async () => {
     const { release } = renderBody();
     fireEvent.press(screen.getByText("run.start"));

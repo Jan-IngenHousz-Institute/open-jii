@@ -38,8 +38,13 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
   const { session, capture } = run;
   const [hasStarted, setHasStarted] = useState(false);
   const active = useQuery(
-    orpc.iot.getActiveDeviceCalibration.queryOptions({ input: { deviceId: target.sensor.id } }),
+    orpc.iot.getActiveDeviceCalibration.queryOptions({
+      input: { deviceId: target.sensor.id },
+      refetchOnMount: true,
+    }),
   );
+  // An answer cached before this run may have been replaced since, so it says nothing about now.
+  const isInForceKnown = active.isSuccess && active.isFetchedAfterMount;
 
   const isOnline = online === true;
   const isRunningOnSensor = session.phase === "capturing" || session.phase === "checking";
@@ -105,7 +110,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
         return session.run === null ? null : (
           <CalibrationReview
             run={session.run}
-            active={active.data}
+            active={isInForceKnown ? active.data : undefined}
             isDeciding={run.isDeciding}
             decisionFailure={session.decisionFailure}
             onApprove={approve}
