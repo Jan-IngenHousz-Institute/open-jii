@@ -868,7 +868,10 @@
         "unnamedUnit": "The unit on this port did not report a serial number, so it cannot be checked against this device's record. Make sure the right one is connected.",
         "unitNamed": "Reports {{serial}}",
         "runsVersion": "This unit runs version {{version}}.",
-        "outsideVersion": "This calibration was measured with version {{version}}, which applies to firmware {{range}}. This unit reports firmware {{firmware}}, so the coefficients cannot be written to it."
+        "outsideVersion": "This calibration was measured with version {{version}}, which applies to firmware {{range}}. This unit reports firmware {{firmware}}, so the coefficients cannot be written to it.",
+        "outsideDraft": "This draft applies to firmware {{range}}. This unit reports firmware {{firmware}}, so the draft cannot be tried on it.",
+        "outsideDraftUnreported": "This draft applies to firmware {{range}}. This unit reports no firmware version, so the draft cannot be tried on it.",
+        "draftReleased": "This calibration was released after you opened this page, so there is no draft left to try. Start a new run from the calibration's page."
       },
       "prompt": {
         "confirmLabel": "Type {{token}} to continue",

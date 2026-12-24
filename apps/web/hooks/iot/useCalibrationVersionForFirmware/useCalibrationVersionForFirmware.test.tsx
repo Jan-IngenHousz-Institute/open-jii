@@ -22,7 +22,7 @@ describe("useCalibrationVersionForFirmware", () => {
       expect(result.current.data?.version).toBe(2);
     });
     expect(spy.params.definitionId).toBe(DEFINITION_ID);
-    expect(spy.calls[0].query).not.toHaveProperty("firmware");
+    expect(spy.calls[0].query).toEqual({});
   });
 
   it("asks with the firmware the unit reported", async () => {
@@ -35,7 +35,20 @@ describe("useCalibrationVersionForFirmware", () => {
     await waitFor(() => {
       expect(result.current.data?.version).toBe(1);
     });
-    expect(spy.calls[0].query.firmware).toBe("1.05");
+    expect(spy.calls[0].query).toEqual({ firmware: "1.05" });
+  });
+
+  it("says so when the unit answered without naming its firmware", async () => {
+    const spy = server.mount(contract.iot.getCalibrationVersionForFirmware, {
+      body: createCalibrationDefinitionVersion({ definitionId: DEFINITION_ID, version: 1 }),
+    });
+
+    const { result } = renderHook(() => useCalibrationVersionForFirmware(DEFINITION_ID, null));
+
+    await waitFor(() => {
+      expect(result.current.data?.version).toBe(1);
+    });
+    expect(spy.calls[0].query).toEqual({ firmwareUnreported: "true" });
   });
 
   it("asks again after a failure that is not a refusal", async () => {

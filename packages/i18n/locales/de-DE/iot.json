@@ -868,7 +868,10 @@
         "unnamedUnit": "Das Gerät an diesem Port hat keine Seriennummer gemeldet, daher lässt es sich nicht mit dem Datensatz dieses Geräts abgleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
         "unitNamed": "Meldet {{serial}}",
         "runsVersion": "Diese Einheit verwendet Version {{version}}.",
-        "outsideVersion": "Diese Kalibrierung wurde mit Version {{version}} gemessen, die für Firmware {{range}} gilt. Diese Einheit meldet Firmware {{firmware}}, daher können die Koeffizienten nicht auf sie geschrieben werden."
+        "outsideVersion": "Diese Kalibrierung wurde mit Version {{version}} gemessen, die für Firmware {{range}} gilt. Diese Einheit meldet Firmware {{firmware}}, daher können die Koeffizienten nicht auf sie geschrieben werden.",
+        "outsideDraft": "Dieser Entwurf gilt für Firmware {{range}}. Diese Einheit meldet Firmware {{firmware}}, daher kann der Entwurf nicht mit ihr ausprobiert werden.",
+        "outsideDraftUnreported": "Dieser Entwurf gilt für Firmware {{range}}. Diese Einheit meldet keine Firmwareversion, daher kann der Entwurf nicht mit ihr ausprobiert werden.",
+        "draftReleased": "Diese Kalibrierung wurde festgeschrieben, nachdem Sie diese Seite geöffnet haben, daher gibt es keinen Entwurf mehr zum Ausprobieren. Starten Sie einen neuen Lauf auf der Seite der Kalibrierung."
       },
       "prompt": {
         "confirmLabel": "Geben Sie {{token}} ein, um fortzufahren",

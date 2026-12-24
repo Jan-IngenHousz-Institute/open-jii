@@ -11,6 +11,7 @@ import { useCalibrationCapture } from "@/hooks/iot/useCalibrationCapture/useCali
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
 import { useCalibrationDefinitionVersion } from "@/hooks/iot/useCalibrationDefinitionVersion/useCalibrationDefinitionVersion";
 import { useCalibrationDefinitions } from "@/hooks/iot/useCalibrationDefinitions/useCalibrationDefinitions";
+import type { UnitFirmware } from "@/hooks/iot/useCalibrationVersionForFirmware/useCalibrationVersionForFirmware";
 import { useCalibrationVersionForFirmware } from "@/hooks/iot/useCalibrationVersionForFirmware/useCalibrationVersionForFirmware";
 import { useCreateCalibrationRun } from "@/hooks/iot/useCreateCalibrationRun/useCreateCalibrationRun";
 import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
@@ -18,7 +19,7 @@ import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/use
 import { useReportDeviceCalibrationWrite } from "@/hooks/iot/useReportDeviceCalibrationWrite/useReportDeviceCalibrationWrite";
 import { useLocale } from "@/hooks/useLocale";
 import type { ApiErrorText } from "@/util/apiError";
-import { describeApiError, firmwareRangeInWords } from "@/util/apiError";
+import { describeApiError, firmwareRangeInWords, parseApiError } from "@/util/apiError";
 import { CheckCircle2, CircleDashed, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -82,6 +83,12 @@ export interface CalibrationWriteSession {
   definitionId: string;
   /** The version the run recorded: its check is what the platform holds the write to. */
   definitionVersion: CalibrationRun["definitionVersion"];
+}
+
+/** Why the readings are not on record yet, and whether sending the same ones again can help. */
+interface SubmitFailure {
+  error: ApiErrorText;
+  canSendAgain: boolean;
 }
 
 interface CalibrationWizardProps {
@@ -148,7 +155,7 @@ export function CalibrationWizard({
   );
   const [payload, setPayload] = useState<CalibrationRunPayload | null>(null);
   const [skipped, setSkipped] = useState<SkippedSeriesList>([]);
-  const [submitError, setSubmitError] = useState<ApiErrorText | null>(null);
+  const [submitFailure, setSubmitFailure] = useState<SubmitFailure | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [run, setRun] = useState<CalibrationRun | null>(null);
   const [applied, setApplied] = useState<DeviceCalibration | null>(
@@ -169,7 +176,7 @@ export function CalibrationWizard({
   const [chosenDeviceId, setChosenDeviceId] = useState<string | null>(null);
   // What the version was last asked for. A unit taken off the port leaves it, so a sitting
   // keeps its rig from one unit to the next on the same firmware.
-  const [askedFirmware, setAskedFirmware] = useState<string | undefined>(undefined);
+  const [askedFirmware, setAskedFirmware] = useState<UnitFirmware>(undefined);
   // The readings belong to the version whose procedure took them, whatever shows by the time
   // they are recorded. A draft's run names none and is a test run.
   const runVersionRef = useRef<number | undefined>(undefined);
@@ -226,14 +233,23 @@ export function CalibrationWizard({
       ? undefined
       : zReportedFirmwareVersion.safeParse(connection.identity.firmwareVersion);
   const reportedFirmware = parsedFirmware?.success === true ? parsedFirmware.data : undefined;
-  const isFirmwareAsked = askedFirmware !== undefined;
+  const unitFirmware: UnitFirmware =
+    connection === undefined ? undefined : (reportedFirmware ?? null);
   // The version shown was picked for the unit on the port, not for the one before it.
-  const isRouteAnswered =
+  const isUnitAsked = unitFirmware !== undefined && askedFirmware === unitFirmware;
+  const isRouteAnswered = isUnitAsked && fitting.isSuccess && !fitting.isPlaceholderData;
+  // Released since the page opened, so the server has no draft left to record a test run of.
+  const isDraftReleased = runsDraft && draft.data?.isDraft === false;
+  const outsideDraft =
+    runsDraft &&
     connection !== undefined &&
-    askedFirmware === reportedFirmware &&
-    (isFirmwareAsked ? fitting.isSuccess && !fitting.isPlaceholderData : latest.isSuccess);
-  // A write holds the unit to its run's version. One that reports no firmware goes ahead, as the
-  // version route lets it.
+    draft.data !== undefined &&
+    firmwareRangeIssue(draft.data, reportedFirmware) !== null
+      ? draft.data
+      : null;
+  const canTryDraft = draft.data !== undefined && !isDraftReleased && outsideDraft === null;
+  // A write holds the unit to its run's version. One that reports no firmware goes ahead, since
+  // nothing it says contradicts the run it already has.
   const outsideRunVersion =
     isWriteOnly &&
     version !== undefined &&
@@ -243,12 +259,13 @@ export function CalibrationWizard({
       : null;
   const isRunVersionHeld =
     connection !== undefined && recorded.isSuccess && outsideRunVersion === null;
-  const isVersionPicked = isWriteOnly ? isRunVersionHeld : runsDraft || isRouteAnswered;
+  const isCaptureVersionPicked = runsDraft ? canTryDraft : isRouteAnswered;
+  const isVersionPicked = isWriteOnly ? isRunVersionHeld : isCaptureVersionPicked;
 
   useEffect(() => {
-    if (connection === undefined) return;
-    setAskedFirmware(reportedFirmware);
-  }, [connection, reportedFirmware]);
+    if (unitFirmware === undefined) return;
+    setAskedFirmware(unitFirmware);
+  }, [unitFirmware]);
 
   // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
   const writableFamily = isSensorFamily(family) ? family : null;
@@ -278,7 +295,7 @@ export function CalibrationWizard({
     if (definitionId === null || !connection || runDeviceId === null) return;
 
     setIsSubmitting(true);
-    setSubmitError(null);
+    setSubmitFailure(null);
     try {
       const created = await createRun.mutateAsync({
         deviceId: runDeviceId,
@@ -307,7 +324,9 @@ export function CalibrationWizard({
       }
       setStep(isSitting ? "recorded" : "review");
     } catch (error) {
-      setSubmitError(describeApiError(error, t));
+      // The draft these readings tried is released, so the same readings are refused every time.
+      const isDraftGone = parseApiError(error)?.code === "NO_OPEN_DRAFT";
+      setSubmitFailure({ error: describeApiError(error, t), canSendAgain: !isDraftGone });
     } finally {
       setIsSubmitting(false);
     }
@@ -542,9 +561,7 @@ export function CalibrationWizard({
   function versionRefusal() {
     if (runsDraft) return null;
     if (isWriteOnly) return recorded.error;
-    return (
-      latest.error ?? (isFirmwareAsked && askedFirmware === reportedFirmware ? fitting.error : null)
-    );
+    return latest.error ?? (isUnitAsked ? fitting.error : null);
   }
 
   function renderVersionRefusal() {
@@ -571,6 +588,26 @@ export function CalibrationWizard({
             firmware,
           })}
         </AlertDescription>
+      </Alert>
+    );
+  }
+
+  function draftRefusal(): string | null {
+    if (isDraftReleased) return t("iot.calibration.connect.draftReleased");
+    if (outsideDraft === null) return null;
+
+    const range = firmwareRangeInWords(outsideDraft, t);
+    return reportedFirmware === undefined
+      ? t("iot.calibration.connect.outsideDraftUnreported", { range })
+      : t("iot.calibration.connect.outsideDraft", { range, firmware: reportedFirmware });
+  }
+
+  function renderDraftRefusal() {
+    const refusal = draftRefusal();
+    if (refusal === null) return null;
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>{refusal}</AlertDescription>
       </Alert>
     );
   }
@@ -655,6 +692,7 @@ export function CalibrationWizard({
         />
         {isUnitUnnamed && renderDeviceChoice()}
         {renderVersionRefusal()}
+        {renderDraftRefusal()}
         {renderOutsideRunVersion()}
         {!runsDraft && isVersionPicked && version !== undefined && (
           <p className="text-muted-foreground text-sm">
@@ -742,11 +780,11 @@ export function CalibrationWizard({
         )}
         {renderCaptureFailure()}
         {renderRestFailure()}
-        {submitError !== null && (
+        {submitFailure !== null && (
           <Alert variant="destructive">
             <AlertDescription>
               {t("iot.calibration.capture.submitFailed")}
-              <ApiErrorDetail error={submitError} />
+              <ApiErrorDetail error={submitFailure.error} />
             </AlertDescription>
           </Alert>
         )}
@@ -770,8 +808,11 @@ export function CalibrationWizard({
     }
     if (isSubmitting) return null;
 
+    if (submitFailure?.canSendAgain === false) {
+      return <CalibrationWizardActions primary={renderClose()} />;
+    }
     // The readings survived; only recording them failed, so that is all a retry repeats.
-    if (submitError !== null) {
+    if (submitFailure !== null) {
       return (
         <CalibrationWizardActions
           secondary={renderCancel()}
@@ -1084,7 +1125,7 @@ export function CalibrationWizard({
     setRun(null);
     setPayload(null);
     setSkipped([]);
-    setSubmitError(null);
+    setSubmitFailure(null);
     setApplied(null);
     setWriteResults(null);
     setPostInfo(undefined);

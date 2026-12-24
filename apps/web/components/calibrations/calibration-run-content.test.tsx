@@ -4,7 +4,7 @@ import {
   createIotDevice,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen, waitFor } from "@/test/test-utils";
+import { act, createTestQueryClient, render, screen, waitFor } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { useParams } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,6 +57,21 @@ describe("CalibrationRunContent", () => {
 
       await screen.findByText("iot.calibration.connect.hint");
       expect(screen.queryByText("iot.calibration.trial.chooseTitle")).toBeNull();
+      expect(versionSpy.called).toBe(false);
+    });
+
+    it("keeps trying the draft it opened on once that draft is released", async () => {
+      const versionSpy = mountVersionRoute();
+      const queryClient = createTestQueryClient();
+      render(<CalibrationRunContent />, { queryClient });
+      await screen.findByText("iot.calibration.connect.hint");
+
+      server.mount(contract.iot.getCalibrationDefinition, {
+        body: { ...definition, isDraft: false, latestReleasedVersion: 1 },
+      });
+      await act(() => queryClient.invalidateQueries());
+
+      expect(await screen.findByText("iot.calibration.connect.draftReleased")).toBeInTheDocument();
       expect(versionSpy.called).toBe(false);
     });
 

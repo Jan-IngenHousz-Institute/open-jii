@@ -93,7 +93,7 @@ export function describeApiError(error: unknown, t: Translate): ApiErrorText {
   return { kind: "message", text: parsed?.message ?? fallback };
 }
 
-/** `FIRMWARE_OUT_OF_RANGE` is the one code with structured values; its ranges reach the sentence as words. */
+/** Only the firmware codes carry structured values; their ranges reach the sentence as words. */
 function sentenceValues(values: ReasonCodeDetails<ReasonCode>, t: Translate) {
   if (!("ranges" in values)) {
     return values;

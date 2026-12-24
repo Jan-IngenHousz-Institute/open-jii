@@ -35,10 +35,8 @@ export function CalibrationRunContent() {
     router.push(`/${locale}/platform/calibrations/${definitionId}`);
   }
 
-  // With only a draft or only releases there is one thing to run, and it runs without asking.
   const releasedVersion = definition.latestReleasedVersion;
   const hasBoth = definition.isDraft && releasedVersion !== null;
-  const target = chosen ?? (definition.isDraft ? "draft" : "released");
 
   if (hasBoth && chosen === null) {
     return (
@@ -51,11 +49,18 @@ export function CalibrationRunContent() {
     );
   }
 
+  if (chosen === null) {
+    // With only a draft or only releases there is one thing to run, and it runs without asking.
+    // Kept from here on, so a release while the bench measures cannot swap the procedure under it.
+    setChosen(definition.isDraft ? "draft" : "released");
+    return null;
+  }
+
   return (
     <CalibrationWizard
       family={definition.family}
       presetDefinitionId={definitionId}
-      runsDraft={target === "draft"}
+      runsDraft={chosen === "draft"}
       onClose={leave}
     />
   );

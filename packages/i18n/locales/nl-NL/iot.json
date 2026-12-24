@@ -868,7 +868,10 @@
         "unnamedUnit": "Het exemplaar op deze poort meldde geen serienummer, dus het kan niet tegen het record van dit apparaat worden gecontroleerd. Zorg dat het juiste is aangesloten.",
         "unitNamed": "Meldt {{serial}}",
         "runsVersion": "Deze unit gebruikt versie {{version}}.",
-        "outsideVersion": "Deze kalibratie is gemeten met versie {{version}}, die geldt voor firmware {{range}}. Deze unit meldt firmware {{firmware}}, dus de coëfficiënten kunnen er niet naartoe worden geschreven."
+        "outsideVersion": "Deze kalibratie is gemeten met versie {{version}}, die geldt voor firmware {{range}}. Deze unit meldt firmware {{firmware}}, dus de coëfficiënten kunnen er niet naartoe worden geschreven.",
+        "outsideDraft": "Dit concept geldt voor firmware {{range}}. Deze unit meldt firmware {{firmware}}, dus het concept kan er niet op worden geprobeerd.",
+        "outsideDraftUnreported": "Dit concept geldt voor firmware {{range}}. Deze unit meldt geen firmwareversie, dus het concept kan er niet op worden geprobeerd.",
+        "draftReleased": "Deze kalibratie is vrijgegeven nadat u deze pagina opende, dus er is geen concept meer om te proberen. Start een nieuwe run vanaf de pagina van de kalibratie."
       },
       "prompt": {
         "confirmLabel": "Typ {{token}} om door te gaan",

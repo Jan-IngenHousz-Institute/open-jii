@@ -176,6 +176,16 @@ describe("describeApiError", () => {
       );
     });
 
+    it("says a unit reported no firmware, and which firmware would fit", () => {
+      const error = refusal("FIRMWARE_NOT_REPORTED", {
+        ranges: [{ version: 1, minFirmwareVersion: "1.06", maxFirmwareVersion: null }],
+      });
+
+      expect(describeApiError(error, i18n.t).text).toBe(
+        "This unit reports no firmware version, and no released version of this calibration applies to such a unit. The released versions apply to 1.06 and later.",
+      );
+    });
+
     it("names a range once however many versions share it", () => {
       const error = refusal("FIRMWARE_OUT_OF_RANGE", {
         firmwareVersion: "1.06",
