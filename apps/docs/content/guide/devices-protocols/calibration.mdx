@@ -484,7 +484,9 @@ bench did not recognise.
 1. Set the **Baud rate** and **Line ending**. The port opens with 8 data bits,
    one stop bit and no parity, and every command ends with that line ending.
 2. Enter an **Identity command**, such as `*IDN?`, and select **Send**. It goes
-   to that role's port and nowhere else.
+   to that role's port and nowhere else. If the page says the serial line lost
+   data, no reply is shown: send the command again, and check the baud rate if it
+   keeps saying so.
 3. Pick the line of the **Reply** that names the instrument. It becomes the
    **Identity text**, which has to keep the name the role connects by.
 4. Give the instrument a **Name**, then add the **Setpoints** the bench may set

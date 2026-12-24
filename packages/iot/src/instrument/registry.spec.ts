@@ -428,6 +428,25 @@ describe("bench instrument registry", () => {
       expect(lines).toEqual(["RIGOL TECHNOLOGIES,DP832", "READY"]);
     });
 
+    it("refuses an answer the line lost part of, and takes the next one", async () => {
+      const transport = respondingWith("RIGOL TECHNOLOGIES,DP832\r\n");
+      vi.mocked(transport.send).mockImplementationOnce(() => {
+        setTimeout(() => {
+          transport.simulateData("RIGOL TECH");
+          transport.simulateDataLoss();
+          transport.simulateData("OGIES,DP832\r\n");
+        }, 0);
+        return Promise.resolve();
+      });
+
+      await expect(askPort(transport, "*IDN?", "crlf")).rejects.toThrow(
+        "The serial line lost data during the reply",
+      );
+      await expect(askPort(transport, "*IDN?", "crlf")).resolves.toEqual([
+        "RIGOL TECHNOLOGIES,DP832",
+      ]);
+    });
+
     it("answers no lines for a port that stays silent", async () => {
       const transport = createMockTransport();
 
