@@ -223,8 +223,11 @@ The run asks once, for every Ambyte in it:
 - the experiment the units measure for. A member bound to other experiments as well says
   how many on its row; its unit sends only to the experiment you pick.
 - the name and password of the Wi-Fi network the units join. Each unit holds one network.
-- the time zone, from your browser. Change it if the units measure elsewhere, and confirm
-  it.
+- the time zone. It comes from the experiment's location, or from your browser when the
+  experiment has none, as
+  [on the **Firmware** tab](/guide/devices-protocols/firmware#where-the-time-zone-comes-from).
+  Every unit in the run gets the same one, so write units for different time zones in
+  separate runs.
 
 What you type stays on the page for the run only. It is never stored, logged or kept
 between visits, and the fields are empty again once the run ends.
@@ -253,9 +256,16 @@ platform issues its credentials and builds its settings image just before its tu
 page holds one Ambyte's image at a time and drops it when that turn ends. The run then
 writes the release and the image, restarts the unit, checks that it names this device's
 thing name and sets its clock. **Results** shows each member's row as for Flash, with
-issuing the credentials as its first step, and the clock and schedule the unit reported
-once it succeeds. **Stop after this device** lets the Ambyte being written finish; the
-ones after it stay **Waiting** and no credentials are issued for them.
+issuing the credentials as its first step, and the clock, schedule and Wi-Fi the unit
+reported once it succeeds. **Stop after this device** lets the Ambyte being written finish;
+the ones after it stay **Waiting** and no credentials are issued for them.
+
+After each write the run waits for that unit to
+[join its Wi-Fi](/guide/devices-protocols/firmware#whether-the-unit-joined-its-wi-fi) before
+it goes on to the next. A unit in range of its network usually takes a few seconds. One that
+does not join takes the full minute, so a run at a bench out of range of the network takes
+about a minute longer for each unit. A unit that did not join still counts as **Succeeded**,
+with a warning on its row.
 
 When the platform refuses to issue an Ambyte's credentials, or its write fails, its row
 reads **Failed** with the step and the reason, and the run goes on with the next Ambyte.
