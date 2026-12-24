@@ -292,6 +292,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
 
     session.writeRequested(sessionId);
     await settleLastWrite();
+    if (!isOngoing()) return;
 
     let driver: IDeviceDriver;
     try {

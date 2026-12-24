@@ -224,6 +224,21 @@ describe("a calibration session", () => {
     });
   });
 
+  it("ends, still warning of the last write, when its report finds the calibration replaced", () => {
+    const refusal = supersededRefusal("2026-12-02T00:00:00.000Z");
+    const unrecorded = after(
+      approved(CALIBRATION),
+      writeStarted("w", SERIAL),
+      writeUnrecorded(writeOf({ par: NOT_VERIFIED }), { kind: "unreachable" }),
+    );
+    const asked = after(unrecorded, writeAgain(unrecorded), writeRequested());
+
+    expect(after(asked, lastWriteReported(asked, refusal))).toMatchObject({
+      phase: "ended",
+      end: { kind: "unrecorded", reach: "unverified", refusal },
+    });
+  });
+
   it("writes nothing of a calibration a later approval replaced before its own was answered", () => {
     const supersededAt = "2026-12-02T00:00:00.000Z";
     const state = after(approved({ ...CALIBRATION, supersededAt }));

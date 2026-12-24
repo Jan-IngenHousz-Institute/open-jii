@@ -190,7 +190,10 @@ export function writeRequested(): Partial<CalibrationSessionState> {
   return { phase: "writing", writeObstacle: null };
 }
 
-/** The last write's report, sent once more before the next write takes its place. */
+/**
+ * The last write's report, sent once more before the next write takes its place. One that finds
+ * the calibration replaced ends the session, since what it would write is no longer in force.
+ */
 export function lastWriteReported(
   state: CalibrationSessionState,
   refusal: CalibrationRefusal | null,
@@ -199,9 +202,14 @@ export function lastWriteReported(
   if (lastWriteEnd?.kind !== "unrecorded") {
     return {};
   }
-  return {
-    lastWriteEnd: refusal === null ? { kind: lastWriteEnd.reach } : { ...lastWriteEnd, refusal },
-  };
+  if (refusal === null) {
+    return { lastWriteEnd: { kind: lastWriteEnd.reach } };
+  }
+
+  const stillUnrecorded: SessionEnd = { ...lastWriteEnd, refusal };
+  return isSuperseded(refusal)
+    ? { phase: "ended", end: stillUnrecorded }
+    : { lastWriteEnd: stillUnrecorded };
 }
 
 export function writeStarted(

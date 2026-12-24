@@ -618,6 +618,33 @@ describe("useCalibrationRun", () => {
     expect(sessionNow().end).toEqual({ kind: "written" });
   });
 
+  it("writes nothing more once the last write's report comes back as replaced", async () => {
+    const supersededAt = "2026-12-02T00:00:00.000Z";
+    mocks.writeBlocks.mockResolvedValueOnce({ par: NOT_VERIFIED });
+    mocks.reportWrite
+      .mockRejectedValueOnce(new TypeError("Network request failed"))
+      .mockRejectedValueOnce(refusedWith("CALIBRATION_SUPERSEDED", { supersededAt }));
+    const view = renderRun();
+    await approvedSession(view);
+    await act(() => view.result.current.write(CALIBRATION));
+
+    act(() => view.result.current.writeAgain());
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.writeBlocks).toHaveBeenCalledTimes(1);
+    expect(sessionNow()).toMatchObject({
+      phase: "ended",
+      end: {
+        kind: "unrecorded",
+        reach: "unverified",
+        refusal: {
+          kind: "reason",
+          reason: { code: "CALIBRATION_SUPERSEDED", details: { supersededAt } },
+        },
+      },
+    });
+  });
+
   it("goes back to the confirmation when the sensor was gone before anything was sent", async () => {
     const view = renderRun(targetWith({ executor: undefined }));
     await approvedSession(view);
