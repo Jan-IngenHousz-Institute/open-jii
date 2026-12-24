@@ -386,6 +386,47 @@ describe("WebBluetoothAdapter", () => {
     });
   });
 
+  describe("a device that went out of reach", () => {
+    async function connected() {
+      const writeChar = createMockCharacteristic();
+      const notifyChar = createMockCharacteristic();
+      const gatt = createMockGATT(writeChar, notifyChar);
+      const device = createMockDevice(gatt);
+      const adapter = await WebBluetoothAdapter.connect(
+        device as unknown as BluetoothDevice,
+        DEFAULT_CONFIG,
+      );
+      const lost = vi.fn<(reason: Error) => void>();
+      adapter.onLost(lost);
+      return { adapter, device, gatt, lost, notifyChar };
+    }
+
+    it("answers with the loss, and is closed without an error", async () => {
+      const { adapter, device, lost, notifyChar } = await connected();
+      const failure = new Error("GATT Server is disconnected.");
+      notifyChar.stopNotifications.mockRejectedValue(failure);
+      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      device.simulateDisconnect();
+      await adapter.disconnect();
+
+      expect(lost).toHaveBeenCalledExactlyOnceWith(new Error("The device has been lost."));
+      await expect(adapter.send("test")).rejects.toThrow("The device has been lost.");
+      expect(consoleSpy).not.toHaveBeenCalled();
+      consoleSpy.mockRestore();
+    });
+
+    // The browser fires the same event for a disconnect the page asked for.
+    it("is not what a device this side closed is taken for", async () => {
+      const { adapter, device, gatt, lost } = await connected();
+      gatt.disconnect.mockImplementation(() => device.simulateDisconnect());
+
+      await adapter.disconnect();
+
+      expect(lost).not.toHaveBeenCalled();
+    });
+  });
+
   describe("requestAndConnect", () => {
     it("should throw when Web Bluetooth is not supported", async () => {
       Object.defineProperty(globalThis, "navigator", {
