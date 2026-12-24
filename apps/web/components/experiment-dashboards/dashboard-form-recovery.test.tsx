@@ -66,16 +66,19 @@ function setupDashboard() {
   function DashboardRoute() {
     const { data, isLoading, error } = useExperimentDashboard(dashboardId, experimentId);
     return (
-      <DashboardFormShell
-        experimentId={experimentId}
-        dashboardId={dashboardId}
-        dashboard={data}
-        isLoading={isLoading}
-        error={error}
-        initialMode="edit"
-      >
-        <p>Dashboard canvas</p>
-      </DashboardFormShell>
+      <>
+        {error !== null && <p>Dashboard read failed</p>}
+        <DashboardFormShell
+          experimentId={experimentId}
+          dashboardId={dashboardId}
+          dashboard={data}
+          isLoading={isLoading}
+          error={error}
+          initialMode="edit"
+        >
+          <p>Dashboard canvas</p>
+        </DashboardFormShell>
+      </>
     );
   }
 
@@ -135,7 +138,7 @@ it("keeps the latest saved title and the editor when a later dashboard read fail
 
     server.mount(contract.experiments.getExperimentDashboard, { status: 503 });
     await act(() => editor.refetch());
-    expect(editor.queryClient.getQueryState(editor.queryKey)?.status).toBe("error");
+    await screen.findByText("Dashboard read failed");
     expect(screen.queryByRole("heading", { name: "errors.error" })).toBeNull();
     expect(screen.getByText("Dashboard canvas")).toBeInTheDocument();
     expect(screen.getByText("Second saved title")).toBeInTheDocument();

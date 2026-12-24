@@ -2214,13 +2214,14 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         await screen.findByText("iot.calibration.sitting.recorded");
       }
 
-      function versionsRecorded(answer: (nth: number) => { status: number; body?: unknown }) {
+      /** The version of each run recorded, with the version route answering as given after the first. */
+      function versionsRecorded(answer: { status: number; body?: unknown }) {
         const recorded: unknown[] = [];
         server.mount(contract.iot.createCalibrationRun, {
           status: 201,
           body: (call: SpyCall) => {
             recorded.push(call.body);
-            answerVersion(answer(recorded.length));
+            answerVersion(answer);
             return createCalibrationRun({
               deviceId: REGISTERED.id,
               definitionId: DEFINITION_ID,
@@ -2230,17 +2231,20 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         return recorded;
       }
 
+      const askedAgain = vi.fn();
+
       function answerVersion({ status, body }: { status: number; body?: unknown }) {
         server.use(
-          http.get(`${API_URL}/api/v1/calibration-definitions/:definitionId/version`, () =>
-            HttpResponse.json(body ?? { message: "Not now" }, { status }),
-          ),
+          http.get(`${API_URL}/api/v1/calibration-definitions/:definitionId/version`, () => {
+            askedAgain();
+            return HttpResponse.json(body ?? { message: "Not now" }, { status });
+          }),
         );
       }
 
       it("runs a version released since the unit before", async () => {
         attachMiniPar([420, 150, 8.33, 410, 140, 8.1], "a4cf12aa93b0");
-        const recorded = versionsRecorded(() => ({ status: 200, body: releasedAs(DEFINITION, 2) }));
+        const recorded = versionsRecorded({ status: 200, body: releasedAs(DEFINITION, 2) });
         renderSitting();
 
         await measureAndTakeTheNext();
@@ -2250,11 +2254,12 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       it("goes on with the version before when the server cannot answer", async () => {
         attachMiniPar([420, 150, 8.33, 410, 140, 8.1], "a4cf12aa93b0");
-        const recorded = versionsRecorded(() => ({ status: 503 }));
+        const recorded = versionsRecorded({ status: 503 });
         renderSitting();
 
         await measureAndTakeTheNext();
 
+        expect(askedAgain).toHaveBeenCalled();
         expect(recorded).toMatchObject([{ definitionVersion: 1 }, { definitionVersion: 1 }]);
       });
     });
