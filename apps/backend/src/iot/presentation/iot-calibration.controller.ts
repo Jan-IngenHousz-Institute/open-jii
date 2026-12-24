@@ -50,25 +50,10 @@ export class IotCalibrationController {
       async ({ input }) => {
         await this.calibrationFlag.requireEnabled(session.user, "listCalibrationDefinitions");
 
-        const result = await this.listCalibrationDefinitionsUseCase.execute(
-          session.user.id,
-          input.family,
-          input.released,
-        );
+        const result = await this.listCalibrationDefinitionsUseCase.execute(session.user.id, input);
 
         if (result.isSuccess()) {
-          return formatDatesList(
-            result.value.map(
-              ({
-                captureProcedure: _p,
-                script: _s,
-                outputSchema: _o,
-                minFirmwareVersion: _f,
-                maxFirmwareVersion: _m,
-                ...summary
-              }) => summary,
-            ),
-          );
+          return formatDatesList(result.value);
         }
 
         return throwOrpcFailure(result, this.logger, "listCalibrationDefinitions");
@@ -219,11 +204,7 @@ export class IotCalibrationController {
         );
 
         if (result.isSuccess()) {
-          return formatDatesList(
-            result.value.map(
-              ({ captureProcedure: _p, script: _s, outputSchema: _o, ...summary }) => summary,
-            ),
-          );
+          return formatDatesList(result.value);
         }
 
         return throwOrpcFailure(result, this.logger, "listCalibrationDefinitionVersions");

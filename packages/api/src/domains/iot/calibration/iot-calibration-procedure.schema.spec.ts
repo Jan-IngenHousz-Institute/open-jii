@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  captureWritesDeviceName,
   payloadSeriesIssue,
   procedureSeriesNames,
   requiredProcedureSeriesNames,
@@ -789,6 +790,12 @@ describe("zCaptureProcedure", () => {
         ],
       });
       expect(result.success, result.success ? "" : JSON.stringify(result.error.issues)).toBe(true);
+      expect(result.data && captureWritesDeviceName(result.data)).toBe(true);
+    });
+
+    it("tells a capture that leaves the device's name alone", () => {
+      const result = zCaptureProcedure.safeParse(manualMiniparProcedure);
+      expect(result.data && captureWritesDeviceName(result.data)).toBe(false);
     });
 
     const NAME_REFUSAL =

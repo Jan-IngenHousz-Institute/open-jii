@@ -60,6 +60,20 @@ export function deviceRungSql() {
     else ${status}::text end`;
 }
 
+/** The devices the caller's Devices page lists, as a condition on `iot_devices` in the query. */
+export function visibleDeviceCondition(
+  database: DatabaseInstance,
+  userId: string,
+  forSearch = false,
+) {
+  const scope = accessibleResourceCondition(resourceColumns(database, "device", userId, forSearch));
+  // Legacy devices may have no owning organization, so their creators retain access
+  // through this fallback. New mobile self-registrations belong to the creator's
+  // personal organization. Once a device has an organization, access follows its
+  // membership and grants rather than authorship.
+  return or(and(isNull(iotDevices.organizationId), eq(iotDevices.createdBy, userId)), scope);
+}
+
 @Injectable()
 export class IotDeviceRepository {
   constructor(
@@ -80,7 +94,7 @@ export class IotDeviceRepository {
     );
     // Status counts cover all matching devices so a filter cannot hide the other rungs.
     const countsWhere = and(
-      this.visibleCondition(userId, !!term),
+      visibleDeviceCondition(this.database, userId, !!term),
       ranked.match,
       family?.length ? inArray(iotDevices.deviceType, family) : undefined,
       this.benchReferenceCondition(benchReference),
@@ -195,7 +209,7 @@ export class IotDeviceRepository {
     options?: { organizationId?: string },
   ): Promise<Result<IotDeviceDto[]>> {
     return tryCatch(async () => {
-      const visible = this.visibleCondition(userId);
+      const visible = visibleDeviceCondition(this.database, userId);
       const organizationId = options?.organizationId;
       return this.database
         .select({ ...deviceColumns, organizationName: owningOrganizationNameSql("iot_devices") })
@@ -216,17 +230,6 @@ export class IotDeviceRepository {
     return marks[0] === "marked"
       ? isNotNull(iotDevices.benchReferenceAt)
       : isNull(iotDevices.benchReferenceAt);
-  }
-
-  private visibleCondition(userId: string, forSearch = false) {
-    const scope = accessibleResourceCondition(
-      resourceColumns(this.database, "device", userId, forSearch),
-    );
-    // Legacy devices may have no owning organization, so their creators retain access
-    // through this fallback. New mobile self-registrations belong to the creator's
-    // personal organization. Once a device has an organization, access follows its
-    // membership and grants rather than authorship.
-    return or(and(isNull(iotDevices.organizationId), eq(iotDevices.createdBy, userId)), scope);
   }
 
   // Loads a device without owner-scoping. Authorization is enforced upstream by
@@ -303,7 +306,7 @@ export class IotDeviceRepository {
           and(
             eq(iotDevices.deviceType, deviceType),
             eq(storedSerial, askedSerial),
-            this.visibleCondition(userId),
+            visibleDeviceCondition(this.database, userId),
           ),
         )
         .orderBy(desc(eq(iotDevices.serialNumber, serialNumber)), asc(iotDevices.createdAt))
@@ -325,7 +328,12 @@ export class IotDeviceRepository {
       const multispeqs = await this.database
         .select(deviceColumns)
         .from(iotDevices)
-        .where(and(eq(iotDevices.deviceType, "multispeq"), this.visibleCondition(userId)))
+        .where(
+          and(
+            eq(iotDevices.deviceType, "multispeq"),
+            visibleDeviceCondition(this.database, userId),
+          ),
+        )
         .orderBy(asc(iotDevices.createdAt));
       return multispeqs.filter((device) => multispeqAddressHolds(device.serialNumber, addressPart));
     });
@@ -347,7 +355,7 @@ export class IotDeviceRepository {
           and(
             eq(iotDevices.deviceType, deviceType),
             ne(iotDevices.status, "retired"),
-            this.visibleCondition(userId),
+            visibleDeviceCondition(this.database, userId),
           ),
         )
         .orderBy(asc(iotDevices.createdAt));

@@ -5,6 +5,8 @@ import { zCaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibra
 import type {
   ActiveCalibrationBlock,
   CalibrationDefinitionRun,
+  CalibrationDefinitionRunPoint,
+  CalibrationFit,
   FirmwareRange,
   RecordedBenchInstrumentList,
   RunBenchInstrumentList,
@@ -99,8 +101,11 @@ export type CalibrationDefinitionVersionDto = z.infer<
   typeof selectCalibrationDefinitionVersionSchema
 >;
 
-/** A version row read with the name of whoever released it. */
-export type CalibrationReleaseDto = CalibrationDefinitionVersionDto & {
+/** A released version without what it runs, and the name of whoever released it. */
+export type CalibrationReleaseDto = Omit<
+  CalibrationDefinitionVersionDto,
+  "captureProcedure" | "script" | "outputSchema"
+> & {
   releasedByName?: string;
 };
 
@@ -113,22 +118,28 @@ export interface CalibrationReleaseStateDto {
   latestReleasedVersion: number | null;
 }
 
-export type CalibrationDefinitionSummaryDto = CalibrationDefinitionDto & CalibrationReleaseStateDto;
+export type CalibrationDefinitionSummaryDto = Omit<
+  CalibrationDefinitionDto,
+  "captureProcedure" | "script" | "outputSchema" | "minFirmwareVersion" | "maxFirmwareVersion"
+> &
+  CalibrationReleaseStateDto;
+
+/** With `fit` when the list was asked for a unit's firmware. */
+export type FittedCalibrationDefinitionDto = CalibrationDefinitionSummaryDto & {
+  fit?: CalibrationFit;
+};
 
 export type CalibrationRunDto = z.infer<typeof selectCalibrationRunSchema>;
 export type DeviceCalibrationWriteDto = z.infer<typeof selectDeviceCalibrationWriteSchema>;
 export type DeviceCalibrationDto = z.infer<typeof selectDeviceCalibrationSchema>;
-export type DeviceCalibrationWriteSummaryDto = Omit<
-  DeviceCalibrationWriteDto,
-  "exchanges" | "reportedByName"
->;
+export type DeviceCalibrationWriteSummaryDto = Omit<DeviceCalibrationWriteDto, "exchanges">;
 /** The firmware the unit named in a calibration's run, and the range of the version the run relied on. */
 export type CalibrationRunFirmwareDto = Pick<
   CalibrationRunDto,
   "inputSource" | "firmwareVersion" | "createdAt"
 > & { versionRange: FirmwareRange | null };
 
-/** A calibration whose writes leave out their exchanges and reporters, for reads that need only the verdicts. */
+/** A calibration whose writes leave out their exchanges, for reads that need only the verdicts. */
 export type DeviceCalibrationSummaryDto = Omit<DeviceCalibrationDto, "writes"> & {
   writes: DeviceCalibrationWriteSummaryDto[];
   run: CalibrationRunFirmwareDto;
@@ -160,6 +171,11 @@ export type CalibrationDefinitionRunDto = Omit<
   finishedAt: Date | null;
   createdAt: Date;
   writtenToDeviceAt: Date | null;
+};
+
+/** A run as the coefficient chart draws it. */
+export type CalibrationDefinitionRunPointDto = Omit<CalibrationDefinitionRunPoint, "createdAt"> & {
+  createdAt: Date;
 };
 
 /** The same run before its declared instruments are named. */

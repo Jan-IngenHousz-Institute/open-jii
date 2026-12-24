@@ -101,7 +101,7 @@ describe("RejectCalibrationRunUseCase", () => {
   it("leaves the device with no active calibration", async () => {
     await useCase.execute(await seedComputedRun(), userId);
 
-    const history = await runRepository.listCalibrationsByDevice(deviceId);
+    const history = await runRepository.listCalibrationSummariesByDevice(deviceId);
     assertSuccess(history);
     expect(history.value).toEqual([]);
   });
@@ -205,7 +205,7 @@ describe("RejectCalibrationRunUseCase", () => {
 
       assertFailure(result);
       expect(result.error.message).toContain("Only a computed or failed run can be rejected");
-      const history = await runRepository.listCalibrationsByDevice(deviceId);
+      const history = await runRepository.listCalibrationSummariesByDevice(deviceId);
       assertSuccess(history);
       expect(history.value.map((row) => row.id)).toEqual([approved.value.id]);
     });

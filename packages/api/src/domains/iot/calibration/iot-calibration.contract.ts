@@ -24,7 +24,9 @@ import {
   zCalibrationDefinitionDetail,
   zCalibrationDefinitionList,
   zCalibrationDefinitionPathParam,
-  zCalibrationDefinitionRunList,
+  zCalibrationDefinitionRunChart,
+  zCalibrationDefinitionRunPage,
+  zCalibrationDefinitionRunsQuery,
   zCalibrationDefinitionVersion,
   zCalibrationDefinitionVersionList,
   zCalibrationDefinitionVersionPathParam,
@@ -40,6 +42,7 @@ import {
   zActiveDeviceCalibration,
   zDeviceCalibration,
   zDeviceCalibrationList,
+  zListCalibrationDefinitionRunsQuery,
   zListCalibrationDefinitionsQuery,
   zReportDeviceCalibrationWriteBody,
 } from "./iot-calibration.schema.ts";
@@ -48,7 +51,7 @@ export const iotCalibrationContract = {
   // A name is a label, as it is for a protocol or a workbook, not a key: two definitions
   // may share one.
   listCalibrationDefinitions: basicRead(
-    "Browse calibration definitions and versions available to you. Filter by device family, or by whether a definition is released, when needed.",
+    "Browse calibration definitions and versions available to you. Filter by device family, or by whether a definition is released, when needed. Given a unit's firmware, each definition says which version runs on it and which instruments that needs, or why none does.",
   )
     .meta(openapi({ method: "GET", path: "/api/v1/calibration-definitions", successStatus: 200 }))
     .input(zListCalibrationDefinitionsQuery)
@@ -194,7 +197,7 @@ export const iotCalibrationContract = {
     )
     .input(zIotDevicePathParam)
     .output(zCalibrationRunList),
-  // Every run of one calibration on the devices the caller's Devices page lists; a device
+  // A calibration's runs on the devices the caller's Devices page lists, newest first; a device
   // readable only through an experiment it is bound to is not one of them.
   listCalibrationDefinitionRuns: excludedFromBasicReads("device-state")
     .meta(
@@ -204,12 +207,36 @@ export const iotCalibrationContract = {
         successStatus: 200,
       }),
     )
-    .input(zCalibrationDefinitionPathParam)
-    .output(zCalibrationDefinitionRunList),
+    .input(zListCalibrationDefinitionRunsQuery)
+    .output(zCalibrationDefinitionRunPage),
+  // The same runs as the chart draws them, the newest of them at most.
+  getCalibrationDefinitionRunChart: excludedFromBasicReads("device-state")
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/calibration-definitions/{definitionId}/runs/chart",
+        successStatus: 200,
+      }),
+    )
+    .input(zCalibrationDefinitionRunsQuery)
+    .output(zCalibrationDefinitionRunChart),
   getCalibrationRun: excludedFromBasicReads("device-state")
     .meta(openapi({ method: "GET", path: "/api/v1/calibration-runs/{runId}", successStatus: 200 }))
     .input(zCalibrationRunPathParam)
     .output(zCalibrationRunDetail),
+  // What approving the run applied to its device, with every write and what the unit answered.
+  getRunDeviceCalibration: excludedFromBasicReads("device-state")
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/calibration-runs/{runId}/calibration",
+        successStatus: 200,
+        description:
+          "Answers with the calibration a run's approval applied, including every write to the unit and its replies, or null while the run has not been approved.",
+      }),
+    )
+    .input(zCalibrationRunPathParam)
+    .output(zDeviceCalibration.nullable()),
 
   // Approval supersedes the blocks it holds; rejection is terminal and keeps the diagnostics.
   approveCalibrationRun: oc

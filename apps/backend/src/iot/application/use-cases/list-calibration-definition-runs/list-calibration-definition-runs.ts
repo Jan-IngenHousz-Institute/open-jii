@@ -1,9 +1,8 @@
 import { Injectable } from "@nestjs/common";
 
-import { Result, failure, success } from "../../../../common/utils/fp-utils";
+import { Result, failure } from "../../../../common/utils/fp-utils";
 import type { CalibrationDefinitionRunDto } from "../../../core/models/iot-calibration.model";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
-import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { RunDeclaredInstruments } from "../../services/run-declared-instruments";
 
 /**
@@ -14,7 +13,6 @@ import { RunDeclaredInstruments } from "../../services/run-declared-instruments"
 @Injectable()
 export class ListCalibrationDefinitionRunsUseCase {
   constructor(
-    private readonly deviceRepository: IotDeviceRepository,
     private readonly runRepository: IotCalibrationRunRepository,
     private readonly declaredInstruments: RunDeclaredInstruments,
   ) {}
@@ -22,21 +20,21 @@ export class ListCalibrationDefinitionRunsUseCase {
   async execute(
     definitionId: string,
     userId: string,
-  ): Promise<Result<CalibrationDefinitionRunDto[]>> {
-    const devicesResult = await this.deviceRepository.listAccessible(userId);
-    if (devicesResult.isFailure()) {
-      return devicesResult;
-    }
-
-    const deviceIds = devicesResult.value.map((device) => device.id);
-    if (deviceIds.length === 0) {
-      return success([]);
-    }
-
-    const runs = await this.runRepository.listByDefinition(definitionId, deviceIds);
+    { testRuns, page, pageSize }: { testRuns: boolean; page: number; pageSize: number },
+  ): Promise<
+    Result<{ items: CalibrationDefinitionRunDto[]; totalCount: number; testRunCount: number }>
+  > {
+    const runs = await this.runRepository.findPageByDefinition(
+      { definitionId, userId, testRuns },
+      page,
+      pageSize,
+    );
     if (runs.isFailure()) {
       return failure(runs.error);
     }
-    return this.declaredInstruments.describe(runs.value);
+
+    const { items, ...counts } = runs.value;
+    const described = await this.declaredInstruments.describe(items);
+    return described.map((named) => ({ items: named, ...counts }));
   }
 }

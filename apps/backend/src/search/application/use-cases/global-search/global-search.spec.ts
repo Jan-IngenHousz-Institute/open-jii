@@ -443,17 +443,14 @@ describe("GlobalSearchUseCase", () => {
 
     const standalone = await testApp.module
       .get(IotCalibrationDefinitionRepository)
-      .listAccessible(userId, { search: "photosynthesis" });
+      .findById(definition.id);
     const global = await useCase.execute(userId, "photosynthesis", 20, true);
 
     assertSuccess(standalone);
-    expect(standalone.value).toMatchObject([
-      {
-        id: definition.id,
-        captureProcedure: definition.captureProcedure,
-        outputSchema: definition.outputSchema,
-      },
-    ]);
+    expect(standalone.value).toMatchObject({
+      captureProcedure: definition.captureProcedure,
+      outputSchema: definition.outputSchema,
+    });
     assertSuccess(global);
     expect(global.value.results).toEqual([
       {

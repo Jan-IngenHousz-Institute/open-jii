@@ -6,16 +6,20 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { iotCalibrationContract } from "@repo/api/domains/iot/calibration/iot-calibration.contract";
 import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
+import { DEFAULT_PAGE_SIZE } from "@repo/api/shared/listing";
 
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
+import { toPage } from "../../common/utils/pagination";
 import { CalibrationFlagService } from "../application/services/calibration-flag.service";
 import { ApproveCalibrationRunUseCase } from "../application/use-cases/approve-calibration-run/approve-calibration-run";
 import { CreateCalibrationRunUseCase } from "../application/use-cases/create-calibration-run/create-calibration-run";
 import { CreateExternalCalibrationRunUseCase } from "../application/use-cases/create-external-calibration-run/create-external-calibration-run";
 import { GetActiveDeviceCalibrationUseCase } from "../application/use-cases/get-active-device-calibration/get-active-device-calibration";
+import { GetCalibrationDefinitionRunChartUseCase } from "../application/use-cases/get-calibration-definition-run-chart/get-calibration-definition-run-chart";
 import { GetCalibrationRunUseCase } from "../application/use-cases/get-calibration-run/get-calibration-run";
+import { GetRunDeviceCalibrationUseCase } from "../application/use-cases/get-run-device-calibration/get-run-device-calibration";
 import { ListCalibrationDefinitionRunsUseCase } from "../application/use-cases/list-calibration-definition-runs/list-calibration-definition-runs";
 import { ListDeviceCalibrationRunsUseCase } from "../application/use-cases/list-device-calibration-runs/list-device-calibration-runs";
 import { ListDeviceCalibrationsUseCase } from "../application/use-cases/list-device-calibrations/list-device-calibrations";
@@ -32,7 +36,9 @@ export class IotCalibrationRunController {
     private readonly createExternalCalibrationRunUseCase: CreateExternalCalibrationRunUseCase,
     private readonly listDeviceCalibrationRunsUseCase: ListDeviceCalibrationRunsUseCase,
     private readonly listCalibrationDefinitionRunsUseCase: ListCalibrationDefinitionRunsUseCase,
+    private readonly getCalibrationDefinitionRunChartUseCase: GetCalibrationDefinitionRunChartUseCase,
     private readonly getCalibrationRunUseCase: GetCalibrationRunUseCase,
+    private readonly getRunDeviceCalibrationUseCase: GetRunDeviceCalibrationUseCase,
     private readonly approveCalibrationRunUseCase: ApproveCalibrationRunUseCase,
     private readonly rejectCalibrationRunUseCase: RejectCalibrationRunUseCase,
     private readonly getActiveDeviceCalibrationUseCase: GetActiveDeviceCalibrationUseCase,
@@ -107,7 +113,7 @@ export class IotCalibrationRunController {
     );
   }
 
-  // Gated on the calibration, as its other routes are; the devices are scoped in the use case.
+  // Gated on the calibration, as its other routes are; the devices are scoped in the query.
   @CanAccess({ resource: "calibration_definition", action: "read", param: "definitionId" })
   @Implement(iotCalibrationContract.listCalibrationDefinitionRuns)
   listCalibrationDefinitionRuns(@Session() session: UserSession) {
@@ -115,16 +121,47 @@ export class IotCalibrationRunController {
       async ({ input }) => {
         await this.calibrationFlag.requireEnabled(session.user, "listCalibrationDefinitionRuns");
 
+        const page = input.page ?? 1;
+        const pageSize = input.pageSize ?? DEFAULT_PAGE_SIZE;
         const result = await this.listCalibrationDefinitionRunsUseCase.execute(
           input.definitionId,
           session.user.id,
+          { testRuns: input.testRuns ?? false, page, pageSize },
         );
 
         if (result.isSuccess()) {
-          return formatDatesList(result.value);
+          return {
+            ...toPage(result.value, page, pageSize, formatDatesList),
+            testRunCount: result.value.testRunCount,
+          };
         }
 
         return throwOrpcFailure(result, this.logger, "listCalibrationDefinitionRuns");
+      },
+    );
+  }
+
+  @CanAccess({ resource: "calibration_definition", action: "read", param: "definitionId" })
+  @Implement(iotCalibrationContract.getCalibrationDefinitionRunChart)
+  getCalibrationDefinitionRunChart(@Session() session: UserSession) {
+    return implement(iotCalibrationContract.getCalibrationDefinitionRunChart).handler(
+      async ({ input }) => {
+        await this.calibrationFlag.requireEnabled(session.user, "getCalibrationDefinitionRunChart");
+
+        const result = await this.getCalibrationDefinitionRunChartUseCase.execute(
+          input.definitionId,
+          session.user.id,
+          input.testRuns ?? false,
+        );
+
+        if (result.isSuccess()) {
+          return {
+            runs: formatDatesList(result.value.runs),
+            totalCount: result.value.totalCount,
+          };
+        }
+
+        return throwOrpcFailure(result, this.logger, "getCalibrationDefinitionRunChart");
       },
     );
   }
@@ -141,6 +178,24 @@ export class IotCalibrationRunController {
       }
 
       return throwOrpcFailure(result, this.logger, "getCalibrationRun");
+    });
+  }
+
+  @Implement(iotCalibrationContract.getRunDeviceCalibration)
+  getRunDeviceCalibration(@Session() session: UserSession) {
+    return implement(iotCalibrationContract.getRunDeviceCalibration).handler(async ({ input }) => {
+      await this.calibrationFlag.requireEnabled(session.user, "getRunDeviceCalibration");
+
+      const result = await this.getRunDeviceCalibrationUseCase.execute(
+        input.runId,
+        session.user.id,
+      );
+
+      if (result.isSuccess()) {
+        return result.value === null ? null : formatDates(result.value);
+      }
+
+      return throwOrpcFailure(result, this.logger, "getRunDeviceCalibration");
     });
   }
 

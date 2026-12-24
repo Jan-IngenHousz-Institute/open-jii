@@ -159,7 +159,7 @@ describe("ApproveCalibrationRunUseCase", () => {
     const second = await useCase.execute(await seedRun(PARTIAL), userId);
     assertSuccess(second);
 
-    const history = await runRepository.listCalibrationsByDevice(deviceId);
+    const history = await runRepository.listCalibrationSummariesByDevice(deviceId);
     assertSuccess(history);
     expect(history.value.filter((row) => row.supersededAt === null).map((row) => row.id)).toEqual([
       second.value.id,
@@ -181,7 +181,7 @@ describe("ApproveCalibrationRunUseCase", () => {
     const applied = [first, second].filter((outcome) => outcome.isSuccess());
     expect(applied).toHaveLength(1);
 
-    const calibrations = await runRepository.listCalibrationsByDevice(deviceId);
+    const calibrations = await runRepository.listCalibrationSummariesByDevice(deviceId);
     assertSuccess(calibrations);
     expect(calibrations.value).toHaveLength(1);
   });
@@ -196,7 +196,7 @@ describe("ApproveCalibrationRunUseCase", () => {
 
       assertSuccess(second);
       expect(second.value).toEqual(first.value);
-      const calibrations = await runRepository.listCalibrationsByDevice(deviceId);
+      const calibrations = await runRepository.listCalibrationSummariesByDevice(deviceId);
       assertSuccess(calibrations);
       expect(calibrations.value.map((row) => row.id)).toEqual([first.value.id]);
     });
@@ -212,7 +212,7 @@ describe("ApproveCalibrationRunUseCase", () => {
       assertSuccess(first);
       assertSuccess(second);
       expect(second.value.id).toBe(first.value.id);
-      const calibrations = await runRepository.listCalibrationsByDevice(deviceId);
+      const calibrations = await runRepository.listCalibrationSummariesByDevice(deviceId);
       assertSuccess(calibrations);
       expect(calibrations.value).toHaveLength(1);
     });
@@ -229,7 +229,7 @@ describe("ApproveCalibrationRunUseCase", () => {
       assertSuccess(again);
       expect(again.value.id).toBe(first.value.id);
       expect(again.value.supersededAt).not.toBeNull();
-      const history = await runRepository.listCalibrationsByDevice(deviceId);
+      const history = await runRepository.listCalibrationSummariesByDevice(deviceId);
       assertSuccess(history);
       expect(history.value.map((row) => row.id)).toEqual([later.value.id, first.value.id]);
     });
@@ -253,7 +253,7 @@ describe("ApproveCalibrationRunUseCase", () => {
 
       assertFailure(result);
       expect(result.error.message).toContain("Only a computed run can be approved");
-      const history = await runRepository.listCalibrationsByDevice(deviceId);
+      const history = await runRepository.listCalibrationSummariesByDevice(deviceId);
       assertSuccess(history);
       expect(history.value).toEqual([]);
     });
@@ -286,7 +286,7 @@ describe("ApproveCalibrationRunUseCase", () => {
     expect(result.error.code).toBe("TEST_RUN_NOT_APPROVABLE");
     expect(result.error.statusCode).toBe(400);
     expect(result.error.details).toEqual({});
-    const history = await runRepository.listCalibrationsByDevice(deviceId);
+    const history = await runRepository.listCalibrationSummariesByDevice(deviceId);
     assertSuccess(history);
     expect(history.value).toEqual([]);
   });

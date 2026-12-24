@@ -41,6 +41,7 @@ import {
   getTableColumns,
   inArray,
   iotDevices,
+  isNotNull,
   profiles,
   sql,
 } from "@repo/database";
@@ -52,6 +53,7 @@ import {
   getAnonymizedLastName,
 } from "../../../common/utils/profile-anonymization";
 import type {
+  CalibrationDefinitionRunPointDto,
   CalibrationRunSummaryDto,
   CalibrationRunWithVersionDto,
   DeviceCalibrationDto,
@@ -61,6 +63,7 @@ import type {
   RecordedCalibrationDefinitionRunDto,
   RecordedCalibrationRunDetailDto,
 } from "../models/iot-calibration.model";
+import { visibleDeviceCondition } from "./iot-device.repository";
 
 interface InsertRunDto {
   definitionId: string;
@@ -93,6 +96,13 @@ interface RunResultDto {
   status: "computed" | "compute_failed" | "error";
   blocks?: CalibrationBlocks;
   errorMessage?: string;
+}
+
+/** One calibration's runs on the devices the caller sees, test runs only when asked for. */
+interface DefinitionRunsScope {
+  definitionId: string;
+  userId: string;
+  testRuns: boolean;
 }
 
 /** One approval on a device as the rule of what is in force reads it. */
@@ -252,18 +262,25 @@ export class IotCalibrationRunRepository {
   }
 
   /**
-   * One calibration's runs on the given devices, newest first, without the readings. Each block
-   * keeps only its coefficients and R², and the write state comes from the run's approval.
+   * One page of a calibration's runs, newest first, without the readings. Each block keeps only
+   * its coefficients and R², and the write state comes from the run's approval.
    */
-  async listByDefinition(
-    definitionId: string,
-    deviceIds: string[],
-  ): Promise<Result<RecordedCalibrationDefinitionRunDto[]>> {
+  async findPageByDefinition(
+    scope: DefinitionRunsScope,
+    page: number,
+    pageSize: number,
+  ): Promise<
+    Result<{
+      items: RecordedCalibrationDefinitionRunDto[];
+      totalCount: number;
+      testRunCount: number;
+    }>
+  > {
     return tryCatch(async () => {
       const requester = alias(profiles, "requester_profiles");
       const reviewer = alias(profiles, "reviewer_profiles");
 
-      const rows = await this.database
+      const listing = this.database
         .select({
           id: calibrationRuns.id,
           definitionId: calibrationRuns.definitionId,
@@ -294,15 +311,13 @@ export class IotCalibrationRunRepository {
         .leftJoin(deviceCalibrations, eq(deviceCalibrations.runId, calibrationRuns.id))
         .leftJoin(requester, eq(calibrationRuns.requestedBy, requester.userId))
         .leftJoin(reviewer, eq(calibrationRuns.reviewedBy, reviewer.userId))
-        .where(
-          and(
-            eq(calibrationRuns.definitionId, definitionId),
-            inArray(calibrationRuns.deviceId, deviceIds),
-          ),
-        )
-        .orderBy(desc(calibrationRuns.createdAt));
+        .where(this.runsOf(scope))
+        .orderBy(desc(calibrationRuns.createdAt), desc(calibrationRuns.id))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize);
+      const [rows, counts] = await Promise.all([listing, this.countRunsOf(scope)]);
 
-      return rows.map(
+      const items = rows.map(
         ({
           requesterFirstName,
           requesterLastName,
@@ -319,6 +334,38 @@ export class IotCalibrationRunRepository {
           instruments: instruments == null ? null : zRecordedBenchInstrumentList.parse(instruments),
         }),
       );
+      return { items, ...counts };
+    });
+  }
+
+  /** The newest of the same runs with each block's single numbers, and how many there are in all. */
+  async findChartByDefinition(
+    scope: DefinitionRunsScope,
+    limit: number,
+  ): Promise<Result<{ runs: CalibrationDefinitionRunPointDto[]; totalCount: number }>> {
+    return tryCatch(async () => {
+      const newest = this.database
+        .select({
+          id: calibrationRuns.id,
+          deviceId: calibrationRuns.deviceId,
+          deviceName: sql<string>`COALESCE(${iotDevices.name}, ${iotDevices.serialNumber})`,
+          createdAt: calibrationRuns.createdAt,
+          blocks: calibrationRuns.blocks,
+        })
+        .from(calibrationRuns)
+        .innerJoin(iotDevices, eq(calibrationRuns.deviceId, iotDevices.id))
+        .where(this.runsOf(scope))
+        .orderBy(desc(calibrationRuns.createdAt), desc(calibrationRuns.id))
+        .limit(limit);
+      const [rows, { totalCount }] = await Promise.all([newest, this.countRunsOf(scope)]);
+
+      return {
+        runs: rows.map(({ blocks, ...run }) => ({
+          ...run,
+          blocks: blocks == null ? {} : this.plottableBlocks(zCalibrationBlocks.parse(blocks)),
+        })),
+        totalCount,
+      };
     });
   }
 
@@ -386,17 +433,10 @@ export class IotCalibrationRunRepository {
     });
   }
 
-  async listCalibrationsByDevice(deviceId: string): Promise<Result<DeviceCalibrationDto[]>> {
-    return tryCatch(async () => {
-      const rows = await this.calibrationRowsByDevice(this.database, deviceId);
-      return this.withWrites(this.database, rows, this.approvalsOf(rows));
-    });
-  }
-
   /**
-   * As listCalibrationsByDevice, without the exchanges a read of what is in force never shows,
-   * and with each run's firmware. Left-joined to the version, so a run without one never hides
-   * its calibration.
+   * Everything approved on the device, newest first, with each run's firmware and without what
+   * the unit printed at each write: that is tens of kilobytes a write, and `findCalibrationByRun`
+   * reads it for one. Left-joined to the version, so a run without one never hides its calibration.
    */
   async listCalibrationSummariesByDevice(
     deviceId: string,
@@ -456,6 +496,28 @@ export class IotCalibrationRunRepository {
     });
   }
 
+  /** What the run's approval applied, with every write whole; null for a run nobody approved. */
+  async findCalibrationByRun(runId: string): Promise<Result<DeviceCalibrationDto | null>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select()
+        .from(deviceCalibrations)
+        .where(eq(deviceCalibrations.runId, runId));
+      return this.withHistory(rows.at(0));
+    });
+  }
+
+  /** The device a run was recorded on, which is what decides who may read it. */
+  async findDeviceIdByRun(runId: string): Promise<Result<string | null>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select({ deviceId: calibrationRuns.deviceId })
+        .from(calibrationRuns)
+        .where(eq(calibrationRuns.id, runId));
+      return rows.at(0)?.deviceId ?? null;
+    });
+  }
+
   /** What this person's approval of the run applied, whether or not a later one superseded it. */
   async findCalibrationApprovedBy(
     runId: string,
@@ -499,7 +561,7 @@ export class IotCalibrationRunRepository {
           .select()
           .from(deviceCalibrations)
           .where(eq(deviceCalibrations.id, calibrationId));
-        const approvals = this.approvalsOf(await this.calibrationRowsByDevice(tx, deviceId));
+        const approvals = await this.approvalsByDevice(tx, deviceId);
         const current = this.parseCalibration(stored, [], approvals);
         if (current.supersededAt !== null) {
           throw AppError.reason(
@@ -550,6 +612,33 @@ export class IotCalibrationRunRepository {
         return applied;
       });
     });
+  }
+
+  /** Correlates with the joined `iot_devices` row, so the page and its counts apply one rule. */
+  private runsOf({ definitionId, userId, testRuns }: DefinitionRunsScope) {
+    return and(
+      eq(calibrationRuns.definitionId, definitionId),
+      testRuns ? undefined : isNotNull(calibrationRuns.definitionVersionId),
+      visibleDeviceCondition(this.database, userId),
+    );
+  }
+
+  /** The test runs are counted whether or not the scope lists them, to say how many it leaves out. */
+  private async countRunsOf(
+    scope: DefinitionRunsScope,
+  ): Promise<{ totalCount: number; testRunCount: number }> {
+    const [counts] = await this.database
+      .select({
+        released: sql<number>`count(${calibrationRuns.definitionVersionId})::int`,
+        all: sql<number>`count(*)::int`,
+      })
+      .from(calibrationRuns)
+      .innerJoin(iotDevices, eq(calibrationRuns.deviceId, iotDevices.id))
+      .where(this.runsOf({ ...scope, testRuns: true }));
+    return {
+      totalCount: scope.testRuns ? counts.all : counts.released,
+      testRunCount: counts.all - counts.released,
+    };
   }
 
   private selectWithVersion() {
@@ -610,19 +699,6 @@ export class IotCalibrationRunRepository {
       .for("no key update");
   }
 
-  /** One query for the logs of every row, so a device's history costs two reads, not one per row. */
-  private async withWrites(
-    db: DbOrTx,
-    rows: (typeof deviceCalibrations.$inferSelect)[],
-    approvals: ApprovalDto[],
-  ): Promise<DeviceCalibrationDto[]> {
-    const writes = await this.writesByCalibration(
-      db,
-      rows.map((row) => row.id),
-    );
-    return rows.map((row) => this.parseCalibration(row, writes.get(row.id) ?? [], approvals));
-  }
-
   /** One calibration, held against everything its device approved since. */
   private async withHistory(
     row: typeof deviceCalibrations.$inferSelect | undefined,
@@ -630,9 +706,9 @@ export class IotCalibrationRunRepository {
     if (row === undefined) {
       return null;
     }
-    const history = await this.calibrationRowsByDevice(this.database, row.deviceId);
-    const [calibration] = await this.withWrites(this.database, [row], this.approvalsOf(history));
-    return calibration;
+    const approvals = await this.approvalsByDevice(this.database, row.deviceId);
+    const writes = await this.writesByCalibration(this.database, [row.id]);
+    return this.parseCalibration(row, writes.get(row.id) ?? [], approvals);
   }
 
   private calibrationRowsByDevice(db: DbOrTx, deviceId: string) {
@@ -643,7 +719,23 @@ export class IotCalibrationRunRepository {
       .orderBy(desc(deviceCalibrations.validFrom));
   }
 
-  private approvalsOf(rows: (typeof deviceCalibrations.$inferSelect)[]): ApprovalDto[] {
+  /** Only what the rule of what is in force reads, however much each calibration verified. */
+  private async approvalsByDevice(db: DbOrTx, deviceId: string): Promise<ApprovalDto[]> {
+    const rows = await db
+      .select({
+        id: deviceCalibrations.id,
+        validFrom: deviceCalibrations.validFrom,
+        blocks: deviceCalibrations.blocks,
+      })
+      .from(deviceCalibrations)
+      .where(eq(deviceCalibrations.deviceId, deviceId))
+      .orderBy(desc(deviceCalibrations.validFrom));
+    return this.approvalsOf(rows);
+  }
+
+  private approvalsOf(
+    rows: Pick<typeof deviceCalibrations.$inferSelect, "id" | "validFrom" | "blocks">[],
+  ): ApprovalDto[] {
     return rows.map(({ id, validFrom, blocks }) => ({
       id,
       validFrom,
@@ -715,14 +807,10 @@ export class IotCalibrationRunRepository {
       .where(inArray(deviceCalibrationWrites.calibrationId, calibrationIds))
       .orderBy(asc(deviceCalibrationWrites.reportedAt));
 
-    return this.groupByCalibration(
-      rows,
-      ({ exchanges, reporterFirstName, reporterLastName, ...write }) => ({
-        ...this.parseWriteSummary(write),
-        reportedByName: this.nameOf(write.reportedBy, reporterFirstName, reporterLastName),
-        exchanges: exchanges == null ? null : zCalibrationWriteExchanges.parse(exchanges),
-      }),
-    );
+    return this.groupByCalibration(rows, ({ exchanges, ...write }) => ({
+      ...this.parseWriteSummary(write),
+      exchanges: exchanges == null ? null : zCalibrationWriteExchanges.parse(exchanges),
+    }));
   }
 
   /** Each calibration's writes, oldest first, without their exchanges. */
@@ -735,8 +823,13 @@ export class IotCalibrationRunRepository {
     }
 
     const rows = await db
-      .select(writeSummaryColumns)
+      .select({
+        ...writeSummaryColumns,
+        reporterFirstName: getAnonymizedFirstName(),
+        reporterLastName: getAnonymizedLastName(),
+      })
       .from(deviceCalibrationWrites)
+      .leftJoin(profiles, eq(deviceCalibrationWrites.reportedBy, profiles.userId))
       .where(inArray(deviceCalibrationWrites.calibrationId, calibrationIds))
       .orderBy(asc(deviceCalibrationWrites.reportedAt));
 
@@ -760,12 +853,18 @@ export class IotCalibrationRunRepository {
   private parseWriteSummary({
     calibrationId: _calibrationId,
     writeId: _writeId,
+    reporterFirstName,
+    reporterLastName,
     ...write
-  }: Omit<
-    typeof deviceCalibrationWrites.$inferSelect,
-    "exchanges"
-  >): DeviceCalibrationWriteSummaryDto {
-    return { ...write, results: zCalibrationWriteResults.parse(write.results) };
+  }: Omit<typeof deviceCalibrationWrites.$inferSelect, "exchanges"> & {
+    reporterFirstName: string;
+    reporterLastName: string;
+  }): DeviceCalibrationWriteSummaryDto {
+    return {
+      ...write,
+      reportedByName: this.nameOf(write.reportedBy, reporterFirstName, reporterLastName),
+      results: zCalibrationWriteResults.parse(write.results),
+    };
   }
 
   /** A block's quality record is free-form; R² is read where the fit reported it as a number. */
@@ -778,6 +877,20 @@ export class IotCalibrationRunRepository {
           coefficients: block.coefficients ?? null,
           r2: typeof block.quality?.r2 === "number" ? block.quality.r2 : null,
         },
+      ]),
+    );
+  }
+
+  /** A line draws one number per run, so a coefficient per channel is left out; its block stays. */
+  private plottableBlocks(blocks: CalibrationBlocks): Record<string, Record<string, number>> {
+    return Object.fromEntries(
+      Object.entries(blocks).map(([name, block]) => [
+        name,
+        Object.fromEntries(
+          Object.entries(block.coefficients ?? {}).filter(
+            (coefficient): coefficient is [string, number] => typeof coefficient[1] === "number",
+          ),
+        ),
       ]),
     );
   }

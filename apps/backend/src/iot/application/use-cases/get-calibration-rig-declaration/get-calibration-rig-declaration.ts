@@ -37,18 +37,20 @@ export class GetCalibrationRigDeclarationUseCase {
       return failure(AppError.notFound("Calibration definition not found"));
     }
 
-    const releases = await this.definitionRepository.listReleases(definitionId);
-    if (releases.isFailure()) {
-      return failure(releases.error);
-    }
-
-    const isNamedByARig = [definition.value, ...releases.value]
-      .flatMap(({ captureProcedure }) => rigDeclarationRefs(captureProcedure))
-      .some(
-        ({ declaration }) => declaration.id === declarationId && declaration.revision === revision,
+    const isNamedByCurrentRig = rigDeclarationRefs(definition.value.captureProcedure).some(
+      ({ declaration }) => declaration.id === declarationId && declaration.revision === revision,
+    );
+    if (!isNamedByCurrentRig) {
+      const isNamedByReleasedRig = await this.definitionRepository.isNamedByReleasedRig(
+        definitionId,
+        { id: declarationId, revision },
       );
-    if (!isNamedByARig) {
-      return failure(AppError.notFound(DECLARATION_NOT_FOUND_MESSAGE));
+      if (isNamedByReleasedRig.isFailure()) {
+        return failure(isNamedByReleasedRig.error);
+      }
+      if (!isNamedByReleasedRig.value) {
+        return failure(AppError.notFound(DECLARATION_NOT_FOUND_MESSAGE));
+      }
     }
 
     const found = await this.declarationRepository.findRigRevision(declarationId, revision);
