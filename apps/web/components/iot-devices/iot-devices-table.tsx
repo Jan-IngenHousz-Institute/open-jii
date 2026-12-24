@@ -34,8 +34,19 @@ export function IotDevicesTable({ devices, isLoading, sorting }: IotDevicesTable
   // The personal workspace is one of them: its devices sit in this list beside a lab's.
   const hasSeveralOrganizations = organizations !== undefined && organizations.length > 1;
 
+  const ownWorkspace = organizations?.find(({ isPersonal }) => isPersonal);
+
+  // Every personal workspace arrives without a name, a colleague's as well as the reader's. A
+  // device that no organization owns is listed only for the person who registered it.
   function organizationLabel(device: IotDeviceWithConnectivity): string {
-    return device.organizationName ?? tCommon("organizations.picker.personal");
+    if (device.organizationName) {
+      return device.organizationName;
+    }
+
+    const isOwn = device.organizationId === null || device.organizationId === ownWorkspace?.id;
+    return isOwn
+      ? tCommon("organizations.picker.personal")
+      : t("iot.devices.otherPersonalWorkspace");
   }
 
   function renderDevice(device: IotDeviceWithConnectivity) {

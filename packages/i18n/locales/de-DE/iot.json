@@ -61,6 +61,7 @@
         "created": "Registriert",
         "family": "Familie"
       },
+      "otherPersonalWorkspace": "Persönlicher Arbeitsbereich einer anderen Person",
       "status": {
         "registered": "Registriert",
         "provisioned": "Bereitgestellt",

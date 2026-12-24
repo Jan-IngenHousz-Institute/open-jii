@@ -48,27 +48,37 @@ describe("IotDevicesTableView", () => {
 
   it("names each device's organization under its name to someone who belongs to more than one", async () => {
     signIn();
+    const ownWorkspace = createMyOrganization({ name: "Ada's workspace", isPersonal: true });
     server.mount(contract.organizations.listMyOrganizations, {
-      body: [
-        createMyOrganization({ name: "Plant Sensing Lab" }),
-        createMyOrganization({ name: "Ada's workspace", isPersonal: true }),
-      ],
+      body: [createMyOrganization({ name: "Plant Sensing Lab" }), ownWorkspace],
     });
     server.mount(contract.iot.listIotDevices, {
       body: devicePage([
         createIotDevice({ name: "Alpha", organizationName: "Plant Sensing Lab" }),
-        createIotDevice({ name: "Beta", organizationName: null }),
+        createIotDevice({
+          name: "Beta",
+          organizationId: ownWorkspace.id,
+          organizationName: null,
+        }),
+        createIotDevice({
+          name: "Gamma",
+          organizationId: crypto.randomUUID(),
+          organizationName: null,
+        }),
+        createIotDevice({ name: "Delta", organizationId: null, organizationName: null }),
       ]),
     });
 
     render(<IotDevicesTableView />);
 
-    const alpha = (await screen.findByRole("link", { name: "Alpha" })).closest("td");
-    const beta = screen.getByRole("link", { name: "Beta" }).closest("td");
+    const nameCell = (name: string) => screen.getByRole("link", { name }).closest("td");
+    await screen.findByRole("link", { name: "Alpha" });
     await waitFor(() => {
-      expect(alpha).toHaveTextContent("Plant Sensing Lab");
+      expect(nameCell("Alpha")).toHaveTextContent("Plant Sensing Lab");
     });
-    expect(beta).toHaveTextContent("organizations.picker.personal");
+    expect(nameCell("Beta")).toHaveTextContent("organizations.picker.personal");
+    expect(nameCell("Gamma")).toHaveTextContent("iot.devices.otherPersonalWorkspace");
+    expect(nameCell("Delta")).toHaveTextContent("organizations.picker.personal");
   });
 
   it("names no organization to someone who belongs to one", async () => {

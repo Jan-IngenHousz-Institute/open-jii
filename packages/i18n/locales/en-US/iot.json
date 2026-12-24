@@ -61,6 +61,7 @@
         "created": "Registered",
         "family": "Family"
       },
+      "otherPersonalWorkspace": "Another person's personal workspace",
       "status": {
         "registered": "Registered",
         "provisioned": "Provisioned",

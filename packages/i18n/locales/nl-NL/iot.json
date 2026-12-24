@@ -61,6 +61,7 @@
         "created": "Geregistreerd",
         "family": "Familie"
       },
+      "otherPersonalWorkspace": "Persoonlijke werkruimte van iemand anders",
       "status": {
         "registered": "Geregistreerd",
         "provisioned": "Geprovisioneerd",
