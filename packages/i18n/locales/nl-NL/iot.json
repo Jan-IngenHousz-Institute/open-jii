@@ -59,7 +59,8 @@
         "status": "Status",
         "lastSeen": "Laatst gezien",
         "created": "Geregistreerd",
-        "family": "Familie"
+        "family": "Familie",
+        "organization": "Organisatie"
       },
       "status": {
         "registered": "Geregistreerd",
@@ -1265,6 +1266,10 @@
         "roleDeclaredIn": "Gedeclareerd in",
         "roleDeclarationUnanswered": "{{name}} is opgeslagen, maar het instrument op deze poort antwoordde niet zoals gedeclareerd.",
         "roleDeclarationSilent": "Het stuurde niets terug.",
+        "roleDeclarationSame": "Is dit {{name}} en antwoordt het nu anders, bewerk het dan. Opslaan legt een nieuwe revisie vast, en de bank verbindt daarna alleen nog met een instrument dat op de nieuwe manier antwoordt. Alleen een eigenaar of beheerder van de organisatie kan dit opslaan.",
+        "roleDeclarationEdit": "{{name}} bewerken",
+        "roleDeclarationOther": "Is dit een ander instrument, declareer het dan ook. {{name}} blijft zoals het is, en de bank blijft ermee verbinden.",
+        "roleDeclareAnother": "Ander instrument declareren",
         "roleNamedLoading": "Revisie {{revision}} van het gedeclareerde instrument dat deze kalibratie noemt wordt gelezen…",
         "roleNamedUnanswered": "Deze kalibratie noemt {{name}}, revisie {{revision}}, voor deze rol. Het instrument op deze poort antwoordde niet als die revisie.",
         "roleNamedUnreadable": "Deze kalibratie noemt revisie {{revision}} van een gedeclareerd instrument voor deze rol, en die revisie kon niet worden gelezen.",
@@ -1279,6 +1284,7 @@
       },
       "declare": {
         "title": "Instrument declareren",
+        "titleEdit": "{{name}} bewerken",
         "description": "Vraag het instrument op de poort van {{role}} zich te melden en geef daarna aan wat de bank het mag sturen. De rol verbindt ermee als het antwoord {{handshake}} bevat.",
         "baudRateLabel": "Baudrate",
         "lineEndingLabel": "Regeleinde",
@@ -1295,9 +1301,10 @@
         "noReply": "De poort stuurde niets terug. Controleer de baudrate en het regeleinde en verstuur opnieuw.",
         "replyHeading": "Antwoord",
         "replyHint": "Kies de regel die dit instrument noemt. De identificatietekst moet {{handshake}} behouden, de naam waarmee deze rol verbindt.",
-        "pickLine": "{{line}} gebruiken als identificatietekst",
+        "pickLine": "De identificatietekst overnemen uit {{line}}",
         "identityTextLabel": "Identificatietekst",
-        "identityTextHint": "Tekst die altijd in het antwoord van dit instrument staat, en in dat van geen ander.",
+        "identityTextHint": "Het deel van het antwoord dat merk en model noemt. Zonder het serienummer en de firmwareversie verbindt de bank ook met een ander instrument van dit model, en met dit instrument na een update. Behoud het serienummer alleen als de bank twee exemplaren uit elkaar moet houden.",
+        "identityMatch": "De bank verbindt met een instrument waarvan het antwoord het gemarkeerde deel bevat:",
         "identityTextMissingHandshake": "De identificatietekst moet {{handshake}} bevatten, anders verbindt deze rol nooit met het instrument.",
         "nameLabel": "Naam",
         "namePlaceholder": "Voeding van de lamp",
@@ -1326,7 +1333,7 @@
         "safeCommandHint": "Wordt verstuurd als een meting stopt of eindigt, zodat het instrument veilig achterblijft.",
         "submit": "Declareren en verbinden",
         "submitEdit": "Opslaan en verbinden",
-        "editing": "{{name}} is al opgeslagen voor deze poort. Opslaan legt er een nieuwe revisie van vast, geen tweede instrument.",
+        "editing": "Opslaan legt een nieuwe revisie van {{name}} vast, geen tweede instrument. De bank verbindt daarna alleen nog met een instrument dat op de nieuwe manier antwoordt.",
         "saveNeedsAnswer": "Verstuur de identificatieopdracht met deze instellingen en neem de identificatietekst uit het antwoord over voordat u opslaat.",
         "saveError": "Het instrument kon niet worden gedeclareerd."
       },

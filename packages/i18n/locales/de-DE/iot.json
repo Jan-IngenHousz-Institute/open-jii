@@ -59,7 +59,8 @@
         "status": "Status",
         "lastSeen": "Zuletzt gesehen",
         "created": "Registriert",
-        "family": "Familie"
+        "family": "Familie",
+        "organization": "Organisation"
       },
       "status": {
         "registered": "Registriert",
@@ -1265,6 +1266,10 @@
         "roleDeclaredIn": "Deklariert in",
         "roleDeclarationUnanswered": "{{name}} ist gespeichert, aber das Instrument an diesem Anschluss hat nicht wie deklariert geantwortet.",
         "roleDeclarationSilent": "Es hat nichts zurückgesendet.",
+        "roleDeclarationSame": "Ist dies {{name}} und antwortet es jetzt anders, bearbeiten Sie es. Beim Speichern entsteht eine neue Revision, und der Prüfstand verbindet sich danach nur noch mit einem Instrument, das auf die neue Weise antwortet. Nur ein Eigentümer oder Administrator der Organisation kann dies speichern.",
+        "roleDeclarationEdit": "{{name}} bearbeiten",
+        "roleDeclarationOther": "Ist dies ein anderes Instrument, deklarieren Sie es zusätzlich. {{name}} bleibt, wie es ist, und der Prüfstand verbindet sich weiterhin damit.",
+        "roleDeclareAnother": "Anderes Instrument deklarieren",
         "roleNamedLoading": "Revision {{revision}} des deklarierten Instruments, das diese Kalibrierung nennt, wird gelesen…",
         "roleNamedUnanswered": "Diese Kalibrierung nennt für diese Rolle {{name}}, Revision {{revision}}. Das Instrument an diesem Anschluss hat nicht als diese Revision geantwortet.",
         "roleNamedUnreadable": "Diese Kalibrierung nennt für diese Rolle Revision {{revision}} eines deklarierten Instruments, und diese Revision konnte nicht gelesen werden.",
@@ -1279,6 +1284,7 @@
       },
       "declare": {
         "title": "Instrument deklarieren",
+        "titleEdit": "{{name}} bearbeiten",
         "description": "Fordern Sie das Instrument am Anschluss von {{role}} auf, sich zu melden, und legen Sie dann fest, was der Prüfstand ihm senden darf. Die Rolle verbindet sich damit, wenn seine Antwort {{handshake}} enthält.",
         "baudRateLabel": "Baudrate",
         "lineEndingLabel": "Zeilenende",
@@ -1295,9 +1301,10 @@
         "noReply": "Der Anschluss hat nichts zurückgesendet. Prüfen Sie Baudrate und Zeilenende und senden Sie erneut.",
         "replyHeading": "Antwort",
         "replyHint": "Wählen Sie die Zeile, die dieses Instrument nennt. Der Identifikationstext muss {{handshake}} behalten, den Namen, über den sich diese Rolle verbindet.",
-        "pickLine": "{{line}} als Identifikationstext verwenden",
+        "pickLine": "Den Identifikationstext aus {{line}} übernehmen",
         "identityTextLabel": "Identifikationstext",
-        "identityTextHint": "Text, den die Antwort dieses Instruments immer enthält und die keines anderen.",
+        "identityTextHint": "Der Teil der Antwort, der Hersteller und Modell nennt. Ohne Seriennummer und Firmwareversion verbindet sich der Prüfstand auch mit einem anderen Instrument dieses Modells und mit diesem nach einem Update. Behalten Sie die Seriennummer nur, wenn der Prüfstand zwei davon unterscheiden muss.",
+        "identityMatch": "Der Prüfstand verbindet sich mit einem Instrument, dessen Antwort den markierten Teil enthält:",
         "identityTextMissingHandshake": "Der Identifikationstext muss {{handshake}} enthalten, sonst verbindet sich diese Rolle nie mit dem Instrument.",
         "nameLabel": "Name",
         "namePlaceholder": "Lampennetzteil",
@@ -1326,7 +1333,7 @@
         "safeCommandHint": "Wird gesendet, wenn ein Lauf stoppt oder endet, damit das Instrument sicher zurückbleibt.",
         "submit": "Deklarieren und verbinden",
         "submitEdit": "Speichern und verbinden",
-        "editing": "{{name}} ist für diesen Anschluss bereits gespeichert. Beim Speichern entsteht eine neue Revision davon, kein zweites Instrument.",
+        "editing": "Beim Speichern entsteht eine neue Revision von {{name}}, kein zweites Instrument. Der Prüfstand verbindet sich danach nur noch mit einem Instrument, das auf die neue Weise antwortet.",
         "saveNeedsAnswer": "Senden Sie den Identifikationsbefehl mit diesen Einstellungen und übernehmen Sie den Identifikationstext aus der Antwort, bevor Sie speichern.",
         "saveError": "Das Instrument konnte nicht deklariert werden."
       },

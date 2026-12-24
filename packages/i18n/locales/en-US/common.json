@@ -878,7 +878,7 @@
       "membershipHint": "You can only transfer to an organization you belong to.",
       "personalNote": "Your personal workspace is yours alone. Everyone who reaches this through the current organization loses access — only people it is shared with directly keep it.",
       "personalCaption": "Only you. No organization members come with it.",
-      "deviceNote": "The device leaves every experiment and group of the current organization, and people who reached it only through that organization lose access to it. Its calibration runs and its certificate move with it, but the runs keep pointing at the current organization's calibrations.",
+      "deviceNote": "The device leaves every experiment and group of the current organization, and people who reached it only through that organization lose access to it. Its calibration runs and its certificate move with it, but the runs keep pointing at the current organization's calibrations. Export the runs you want to keep first: open each one under Bench sessions on the device's Calibration tab and choose Export.",
       "deviceExperimentsWarning_one": "This device is linked to {{count}} experiment of the current organization. A deployed Ambyte keeps sending to it, and the experiment keeps listing the device as sending without onboarding, until someone visits the unit and changes the experiment it sends to.",
       "deviceExperimentsWarning_other": "This device is linked to {{count}} experiments of the current organization. A deployed Ambyte keeps sending to them, and the experiments keep listing the device as sending without onboarding, until someone visits the unit and changes the experiments it sends to.",
       "devicePersonalNote": "Your personal workspace is yours alone. Everyone who reaches this device through the current organization loses access, including its members the device was shared with directly. Only people outside that organization keep a direct share."
@@ -1226,6 +1226,7 @@
       "CALIBRATION_NOT_RELEASED": "{{definitionName}} has no released version yet, so it cannot calibrate a device. Release it first.",
       "NO_OPEN_DRAFT": "{{definitionName}} was released while you measured, so these readings can no longer be recorded as a test run. Start a new run to measure this device again.",
       "DRAFT_OUT_OF_RANGE": "The firmware range of {{definitionName}} was changed while you measured. The draft now applies to firmware {{range}}, which leaves this unit out, so these readings cannot be recorded.",
+      "RIG_INSTRUMENT_MISMATCH": "The calibration names another instrument for the role {{role}} than the one you measured with, so these readings cannot be recorded. Connect the instrument it names and start a new run.",
       "OUTPUT_SCHEMA_FAILED": "The computed coefficients fail the calibration's output schema.",
       "SCHEMA_BLOCK_MISSING": "Block {{block}} is required by the output schema but missing.",
       "SCHEMA_BLOCK_UNDECLARED": "Block {{block}} is not declared in the output schema.",
