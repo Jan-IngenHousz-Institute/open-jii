@@ -38,7 +38,7 @@ export function CalibrationSessionEnd({
 }: CalibrationSessionEndProps) {
   const { t } = useTranslation("calibration");
   const refusalSentence = useRefusalSentence();
-  const { end, writeResults } = state;
+  const { end, standing } = state;
   const isComplete = isSessionComplete(state);
   const canRetryReport = end?.kind === "unrecorded" && canSendAgain(end.refusal);
   const replaced = replacedOnSensor(state);
@@ -99,8 +99,8 @@ export function CalibrationSessionEnd({
         : renderSentence(
             t("confirm.replaced", { count: leftOut.length, blocks: leftOut.join(", ") }),
           )}
-      {writeResults === null ? null : (
-        <View className="gap-1">{Object.entries(writeResults).map(renderBlock)}</View>
+      {standing === null ? null : (
+        <View className="gap-1">{Object.entries(standing).map(renderBlock)}</View>
       )}
       {canRetryReport ? (
         <Button title={t("end.retryReport")} variant="primary" onPress={onRetryReport} />

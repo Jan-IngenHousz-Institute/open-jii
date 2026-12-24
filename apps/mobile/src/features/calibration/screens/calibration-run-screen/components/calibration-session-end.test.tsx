@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { INITIAL_SESSION } from "~/features/calibration/domain/calibration-session";
+import { INITIAL_SESSION, writeRecorded } from "~/features/calibration/domain/calibration-session";
 import type {
   CalibrationSessionState,
   SessionEnd,
@@ -145,6 +145,32 @@ describe("CalibrationSessionEnd", () => {
     expect(screen.getByText('end.blockVerified {"block":"par"}')).toBeTruthy();
     expect(screen.getByText('end.blockNotVerified {"block":"spec"}: read back 0.9')).toBeTruthy();
     expect(screen.queryByText("end.written")).toBeNull();
+  });
+
+  it("lists what all writes together left, as the end does, when the last one could not read a block", () => {
+    const unread = {
+      verified: false,
+      isUnchanged: true,
+      error: "no answer",
+      exchanges: [{ command: "get_cal_par", reply: null, error: "no answer" }],
+    };
+    const outcomeOf = (results: CalibrationWriteResults) => ({
+      results,
+      postInfo: undefined,
+      verification: undefined,
+    });
+    const first = { ...INITIAL_SESSION, calibration: CALIBRATION };
+    const second = { ...first, ...writeRecorded(first, outcomeOf(PARTLY)) };
+
+    renderEnd({
+      ...second,
+      ...writeRecorded(second, outcomeOf({ par: unread, spec: VERIFIED })),
+    });
+
+    expect(screen.getByText("end.written")).toBeTruthy();
+    expect(screen.getByText('end.blockVerified {"block":"par"}')).toBeTruthy();
+    expect(screen.getByText('end.blockVerified {"block":"spec"}')).toBeTruthy();
+    expect(screen.queryByText(/end.blockNotVerified/)).toBeNull();
   });
 
   it("names a block on the sensor that was replaced since, and never says the run is written", () => {
