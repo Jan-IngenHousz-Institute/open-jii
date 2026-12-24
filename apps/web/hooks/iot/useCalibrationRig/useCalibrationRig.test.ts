@@ -495,16 +495,46 @@ describe("useCalibrationRig", () => {
         return rendered;
       }
 
-      it("names a MultispeQ, whose battery keeps its light on, until a device is connected again", async () => {
-        const multispeq: IDeviceDriver = { ...fakeAmbit().driver, family: "multispeq" };
+      function fakeMultispeq(refuseAfter?: number) {
+        const { driver, sent } = fakeAmbit(refuseAfter);
+        const multispeq: IDeviceDriver = { ...driver, family: "multispeq" };
+        return { driver: multispeq, sent };
+      }
 
-        const { result, rerender } = await loseDevice(multispeq, "led_2");
+      async function reconnect(
+        { rerender }: Awaited<ReturnType<typeof loseDevice>>,
+        dut: IDeviceDriver,
+      ) {
+        await act(async () => {
+          rerender({ dut });
+          await Promise.resolve();
+        });
+      }
 
-        expect(await result.current.rest()).toEqual([{ name: "MultispeQ 12", mayStillBeOn: true }]);
+      it("names a MultispeQ, whose battery keeps its light on, until it is back and switched off", async () => {
+        const rendered = await loseDevice(fakeMultispeq().driver, "led_2");
+        const { result } = rendered;
+        const lost = [{ name: "MultispeQ 12", mayStillBeOn: true }];
 
-        rerender({ dut: { ...multispeq } });
+        expect(await act(() => result.current.rest())).toEqual(lost);
+        expect(result.current.restFailures).toEqual(lost);
 
-        expect(await result.current.rest()).toEqual([]);
+        const { driver, sent } = fakeMultispeq();
+        await reconnect(rendered, driver);
+
+        expect(sent).toEqual(["ledDac+2+0+"]);
+        expect(result.current.restFailures).toEqual([]);
+        expect(await act(() => result.current.rest())).toEqual([]);
+      });
+
+      it("still names a MultispeQ that is back and refuses to switch its light off", async () => {
+        const rendered = await loseDevice(fakeMultispeq().driver, "led_2");
+
+        await reconnect(rendered, fakeMultispeq(0).driver);
+
+        expect(rendered.result.current.restFailures).toEqual([
+          { name: "MultispeQ 12", mayStillBeOn: true, message: "port closed" },
+        ]);
       });
 
       it("says nothing of an Ambit, which went dark with its cable", async () => {

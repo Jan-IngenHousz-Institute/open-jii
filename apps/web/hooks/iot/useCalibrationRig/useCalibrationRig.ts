@@ -322,11 +322,17 @@ export function useCalibrationRig(
   );
 
   // One binding per connected device, so resting it knows which setpoints the run drove.
-  const dutSetpoint = useMemo(() => (dut ? bindDeviceSetpoints(dut) : undefined), [dut]);
+  // It takes over what a device lost while lit was left with, so the light is switched off.
   const drivenDeviceRef = useRef<DrivenDevice | undefined>(undefined);
+  const dutSetpoint = useMemo(
+    () => (dut ? bindDeviceSetpoints(dut, drivenDeviceRef.current?.setpoint.driven) : undefined),
+    [dut],
+  );
   const { current: previousDevice } = drivenDeviceRef;
   const wasLostWhileLit =
-    dut === undefined && previousDevice?.setpoint.isSelfPowered && previousDevice.setpoint.isDriven;
+    dut === undefined &&
+    previousDevice?.setpoint.isSelfPowered &&
+    previousDevice.setpoint.driven.length > 0;
   if (wasLostWhileLit) {
     drivenDeviceRef.current = { ...previousDevice, isLost: true };
   } else {
@@ -439,7 +445,8 @@ export function useCalibrationRig(
     }
   }, []);
 
-  // A device lost with its light on is named at once, and no longer once a device is back.
+  // A device lost with its light on is named at once. One connected after it is sent zero, which
+  // does no harm to another unit, and is named only when that fails.
   useEffect(() => {
     void restDevice().then((failure) => nameFailure(DUT_ROLE, failure));
   }, [dut, nameFailure, restDevice]);

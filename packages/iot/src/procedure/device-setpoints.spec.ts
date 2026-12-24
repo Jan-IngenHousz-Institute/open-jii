@@ -169,16 +169,26 @@ describe("bindDeviceSetpoints", () => {
       ]);
     });
 
-    it("counts a device as driven from its first setpoint until it is back at rest", async () => {
+    it("counts a setpoint as driven from its first level until it is back at rest", async () => {
       const target = bindOrFail(fakeDevice("multispeq").driver);
-      const driven = [target.isDriven];
+      const driven = [target.driven];
 
       await target.applySetpoint("led_2", 500);
-      driven.push(target.isDriven);
+      driven.push(target.driven);
       await target.rest();
-      driven.push(target.isDriven);
+      driven.push(target.driven);
 
-      expect(driven).toEqual([false, true, false]);
+      expect(driven).toEqual([[], ["led_2"], []]);
+    });
+
+    it("writes back what an earlier session left driven", async () => {
+      const { driver, execute } = fakeDevice("multispeq");
+      const target = bindDeviceSetpoints(driver, ["led_2"]);
+
+      await target?.rest();
+
+      expect(execute.mock.calls.map(([command]) => command)).toEqual(["ledDac+2+0+"]);
+      expect(target?.driven).toEqual([]);
     });
 
     it("says only a MultispeQ, on its battery, keeps its light without the cable", () => {
