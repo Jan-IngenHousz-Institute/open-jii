@@ -6,6 +6,7 @@ import { DatabricksModule } from "../common/modules/databricks/databricks.module
 import { DatabricksResponsesService } from "../common/modules/databricks/services/gateway/responses.service";
 import { ExperimentModule } from "../experiments/experiment.module";
 import { LibraryModule } from "../library/library.module";
+import { SearchModule } from "../search/search.module";
 import { AnswerLogRetentionService } from "./application/services/answer-log-retention.service";
 import { AnswerRunnerService } from "./application/services/answer-runner.service";
 import { AnswerSettingsService } from "./application/services/answer-settings.service";
@@ -31,7 +32,7 @@ import { AssistantTurnRepository } from "./core/repositories/assistant-turn.repo
 import { AssistantController } from "./presentation/assistant.controller";
 
 @Module({
-  imports: [AnalyticsModule, DatabricksModule, ExperimentModule, LibraryModule],
+  imports: [AnalyticsModule, DatabricksModule, ExperimentModule, LibraryModule, SearchModule],
   controllers: [AssistantController],
   providers: [
     { provide: ANALYTICS_PORT, useExisting: AnalyticsAdapter },

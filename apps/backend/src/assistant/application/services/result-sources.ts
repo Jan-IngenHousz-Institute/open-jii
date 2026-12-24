@@ -1,12 +1,10 @@
+import { getProcedureContractOrThrow } from "@orpc/contract";
+import { getOpenAPIMeta } from "@orpc/openapi";
 import { z } from "zod";
 
+import { contract } from "@repo/api/contract";
 import type { AssistantSource } from "@repo/api/domains/assistant/assistant.schema";
-import {
-  zMeasurementDistinctInput,
-  zMeasurementGetInput,
-  zMeasurementPostInput,
-} from "@repo/api/domains/experiment/data/bounded-measurements.schema";
-import type { ExperimentDataJoin } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { zExperimentDataReadBody } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import {
   zListExperimentTablesToolOutput,
   zReadExperimentRowsToolInput,
@@ -38,11 +36,13 @@ const zOperationCall = z.object({
 const zFields = z.record(z.string(), z.unknown());
 const zMatched = z.object({ totalRows: z.int(), filterEvaluatedAt: z.string().optional() });
 const zRows = zMatched.extend({ rows: z.array(z.unknown()) });
-const zQueriedRows = zMatched.extend({ data: zRows.pick({ rows: true }) });
+const zQueriedTable = z.tuple([zMatched.extend({ data: zRows.pick({ rows: true }) })]);
 const zDistinctValues = z.object({ values: z.array(z.unknown()) });
 
-// Where the operations put a list that is not the whole result.
-const LIST_FIELDS = ["items", "results", "experiments", "organizations", "resources"];
+/** What the input of every read of one table holds, however its operation takes it. */
+const zTableRead = zExperimentDataReadBody
+  .pick({ tableName: true, filters: true, flagged: true, join: true, aggregation: true })
+  .extend({ id: z.string(), column: z.string().optional() });
 
 /** Numbers what one answer's tool results let it cite. */
 export class ResultSources {
@@ -127,14 +127,16 @@ export class ResultSources {
     const fields = zFields.safeParse(result).data ?? {};
     // A search in one collection names its kind, and holds the list or a page of it.
     const view = zSearchResultType.safeParse(fields.view).data;
-    const field = view ? "data" : LIST_FIELDS.find((name) => Array.isArray(fields[name]));
-    if (!field) return null;
-    const cited = this.citeEntries(fields[field], view ?? type ?? itemTypeNamed(field));
-    return cited && { result: { ...fields, [field]: cited.result } };
+    const lists = Object.entries(fields).flatMap(([name, value]) => {
+      const canCite = view !== undefined || Array.isArray(value);
+      const list = canCite && this.citeEntries(value, view ?? type ?? itemTypeNamed(name));
+      return list ? [[name, list.result] as const] : [];
+    });
+    return lists.length > 0 ? { result: { ...fields, ...Object.fromEntries(lists) } } : null;
   }
 
   private async data(read: DataRead): Promise<DataSource | null> {
-    const { id, tableName, join, rows, totalRows } = read;
+    const { id, tableName, join, aggregation, rows, totalRows } = read;
     const experiment = await this.item("experiment", id);
     if (!experiment) return null;
     const nameOf = (table: string) => this.tables.get(`${id}/${table}`) ?? table;
@@ -147,6 +149,9 @@ export class ResultSources {
       filterEvaluatedAt: read.filterEvaluatedAt ?? null,
       flagged: read.flagged ?? null,
       join: join ? { ...join, tableName: nameOf(join.tableName) } : null,
+      aggregation: aggregation
+        ? { ...aggregation, functions: aggregation.functions?.map(({ alias: _, ...item }) => item) }
+        : null,
       column: read.column ?? null,
       ...{ rows, totalRows },
     };
@@ -175,33 +180,35 @@ export class ResultSources {
   }
 }
 
-interface DataRead extends Pick<DataSource, "rows" | "totalRows"> {
-  id: string;
-  tableName: string;
-  filters?: DataSource["filters"];
+interface DataRead extends z.infer<typeof zTableRead>, Pick<DataSource, "rows" | "totalRows"> {
   filterEvaluatedAt?: string;
-  flagged?: DataSource["flagged"];
-  join?: ExperimentDataJoin;
-  column?: string;
 }
 
+/** A read of one table, which its input and its result show. */
 function dataRead(operation: string, input: unknown, result: unknown): DataRead | null {
-  if (operation === "experiments.getDistinctColumnValues") {
-    const read = zMeasurementDistinctInput.safeParse(input).data;
-    const seen = zDistinctValues.safeParse(result).data;
-    return read && seen ? { ...read, rows: seen.values.length, totalRows: null } : null;
-  }
-  const schemas: Partial<Record<string, z.ZodType<DataQuery>>> = {
-    "experiments.getExperimentData": zMeasurementGetInput,
-    "experiments.queryExperimentData": zMeasurementPostInput,
-  };
-  const read = schemas[operation]?.safeParse(input).data;
-  const seen = zQueriedRows.safeParse(result).data;
-  if (!read || !seen) return null;
-  const { data, totalRows, filterEvaluatedAt } = seen;
+  const read = zTableRead.safeParse(contractInput(operation, input)).data;
+  if (!read) return null;
+
+  const values = read.column ? zDistinctValues.safeParse(result).data?.values : undefined;
+  if (values) return { ...read, rows: values.length, totalRows: null };
+
+  const [table] = zQueriedTable.safeParse(result).data ?? [];
+  if (!table) return null;
+  const { data, totalRows, filterEvaluatedAt } = table;
   // A summary's rows are its groups, so they say nothing about how many rows matched.
-  const matched = "aggregation" in read ? null : totalRows;
+  const matched = read.aggregation ? null : totalRows;
   return { ...read, filterEvaluatedAt, rows: data.rows.length, totalRows: matched };
 }
 
-type DataQuery = z.output<typeof zMeasurementGetInput> | z.output<typeof zMeasurementPostInput>;
+/** The input as the operation's own schema reads it, with the path and the body in one object. */
+function contractInput(operation: string, input: unknown): unknown {
+  const procedure = getProcedureContractOrThrow(contract, operation.split("."));
+  const schema: unknown = procedure["~orpc"].inputSchemas?.[0];
+  const read = schema instanceof z.ZodType ? schema.safeParse(input).data : undefined;
+  if (getOpenAPIMeta(procedure)?.inputStructure !== "detailed") return read;
+  const { params, body } = z
+    .object({ params: zFields, body: zFields })
+    .partial()
+    .parse(read ?? {});
+  return { ...params, ...body };
+}

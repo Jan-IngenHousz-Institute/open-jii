@@ -9,7 +9,6 @@ import type {
   AssistantFailureReason,
 } from "@repo/api/domains/assistant/assistant.schema";
 
-import { AssistantAccessEnded } from "../../../common/modules/mcp/services/auth/session-authority";
 import type { AssistantCaller } from "../../../common/modules/mcp/services/auth/session-authority";
 import { AssistantOperations } from "../../../common/modules/mcp/services/dispatch/assistant-operations";
 import { ErrorCodes } from "../../../common/utils/error-codes";
@@ -32,6 +31,8 @@ import type { ResearchTool } from "./answer-tools.service";
 import type { OpenedPage } from "./page-reader.service";
 
 export const TIME_LIMIT_MS = 120_000;
+/** Over both attempts of one answer. */
+export const MAX_MODEL_CALLS = 12;
 const WRITE_MS = 150;
 // How soon a runner without new text notices that its turn was stopped.
 export const RENEW_MS = 2_000;
@@ -56,12 +57,7 @@ const failed = (failureReason: AssistantFailureReason): AssistantEnding => ({
 });
 
 /** Why a run ends before the model does. A lost run is no longer this runner's to end. */
-type Interruption =
-  | "lost"
-  | Extract<AssistantFailureReason, "interrupted" | "time_limit" | "session_ended">;
-
-const endedBy = (error: unknown): Interruption =>
-  error instanceof AssistantAccessEnded ? "session_ended" : "interrupted";
+type Interruption = "lost" | Extract<AssistantFailureReason, "interrupted" | "time_limit">;
 
 class Interrupt {
   private readonly controller = new AbortController();
@@ -152,15 +148,21 @@ export class AnswerRunnerService implements OnModuleDestroy {
       { role: "user", content: run.question },
     ];
     const tools = this.tools
-      .forAnswer(run.caller, sources, signal, () => this.holds(run, draft, interrupt))
+      .forAnswer(run, sources, signal, () => this.holds(run, draft, interrupt))
       .map((tool) => this.withStep(tool, run, draft, interrupt));
 
+    let calls = 0;
+    const confirmSend = async (characters: number) => {
+      const isConfirmed = await this.confirmSend(run, draft, interrupt, characters);
+      if (isConfirmed) calls += 1;
+      return isConfirmed;
+    };
     for (let attempt = 1; ; attempt++) {
       try {
         const chunks = this.model.answer({
           ...{ turnId, userId, organizationId, model, effort },
-          ...{ messages, tools, signal },
-          confirmSend: (characters) => this.confirmSend(run, draft, interrupt, characters),
+          ...{ messages, tools, signal, confirmSend },
+          maxCalls: MAX_MODEL_CALLS - calls,
           onUsage: (usage) => draft.addUsage(usage),
         });
         for await (const text of untilAborted(chunks, signal)) {
@@ -195,8 +197,8 @@ export class AnswerRunnerService implements OnModuleDestroy {
   ): Promise<boolean> {
     try {
       await this.operations.requireAccess(run.caller);
-    } catch (error) {
-      interrupt.raise(endedBy(error));
+    } catch {
+      interrupt.raise("interrupted");
     }
     if (interrupt.ending()) return false;
 
@@ -224,17 +226,20 @@ export class AnswerRunnerService implements OnModuleDestroy {
           const result = await use(input);
           if (!interrupt.ending()) draft.finishStep(step, code);
           return result;
-        } catch (error) {
-          interrupt.raise(endedBy(error));
+        } catch {
+          interrupt.raise("interrupted");
           return "";
         }
       },
     };
   }
 
-  /** Whether the turn is still this runner's. Interrupts the run once it is not. */
+  /**
+   * Whether the turn is still this runner's. Interrupts the run once it is not. Also stores what is
+   * pending, so a turn that is stopped next keeps all of it.
+   */
   private async holds(run: AnswerRun, draft: AnswerDraft, interrupt: Interrupt): Promise<boolean> {
-    const held = await this.turns.record(run, [], draft.usage());
+    const held = await draft.store((events, usage) => this.turns.record(run, events, usage));
     if (held.isSuccess() && held.value) return !interrupt.ending();
     if (held.isFailure()) {
       this.logFailure(run.turnId, "interrupted", held.error);
@@ -288,16 +293,14 @@ export class AnswerRunnerService implements OnModuleDestroy {
       await delay(WRITE_MS, undefined, { signal: done }).catch(() => undefined);
       if (done.aborted) return;
 
-      const events = draft.events();
-      if (events.length === 0 && Date.now() - writtenAt < RENEW_MS) continue;
-      const written = await this.turns.record(run, events, draft.usage());
+      if (draft.events().length === 0 && Date.now() - writtenAt < RENEW_MS) continue;
+      const written = await draft.store((events, usage) => this.turns.record(run, events, usage));
       // A failed write is tried again with the next one.
       if (written.isFailure()) continue;
       if (!written.value) {
         interrupt.raise("lost");
         return;
       }
-      draft.markWritten(events);
       writtenAt = Date.now();
     }
   }

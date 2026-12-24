@@ -1,21 +1,21 @@
-import { HttpException, Inject, Injectable, InternalServerErrorException } from "@nestjs/common";
+import { HttpException, Injectable, InternalServerErrorException } from "@nestjs/common";
 import { McpRegistry } from "@nestjs/mcp";
 import type { McpContext, McpToolEntry } from "@nestjs/mcp";
 import { z } from "zod";
 
 import { agentWritesEnabled } from "@repo/auth/mcp";
-import type { DatabaseInstance } from "@repo/database";
 import { MCP_SCOPES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
 import { ErrorReporterService } from "../../../analytics/services/errors/error-reporter.service";
 import { reportMcpFailure } from "../../../analytics/services/errors/error-reporting.filter";
 import { McpIdentity } from "../auth/mcp-tokens";
+import type { BasicToolContext } from "../auth/mcp-tokens";
 import { SessionAuthority } from "../auth/session-authority";
 import type { AssistantCaller } from "../auth/session-authority";
 import { McpCalls } from "../calls/mcp-calls";
 import { publishSchema } from "../catalogue/contract-operations";
-import { findOperations, OperationCatalogue } from "../catalogue/operation-catalogue";
+import { OperationCatalogue } from "../catalogue/operation-catalogue";
 import { invalidInput } from "./operation-guidance";
 import { callInput, findInput, OperationTools } from "./operation-tools";
 
@@ -60,7 +60,6 @@ export interface AssistantCall {
 @Injectable()
 export class AssistantOperations {
   constructor(
-    @Inject("DATABASE") private readonly db: DatabaseInstance,
     private readonly identity: McpIdentity,
     private readonly catalogue: OperationCatalogue,
     private readonly operations: OperationTools,
@@ -101,9 +100,9 @@ export class AssistantOperations {
       const args = checked(inputSchema, input);
       await authority.resolve();
       signal.throwIfAborted();
-      // The basic tools read nothing else from their context.
-      const context = { authInfo: authority.agent, signal } as McpContext;
-      const result = await handler(args, context);
+      const context: BasicToolContext = { authInfo: authority.agent, signal };
+      // The registry types every handler with all of McpContext. The basic tools take only this part.
+      const result = await handler(args, context as McpContext);
       const structured = zStructured.safeParse(result);
       return structured.success ? structured.data.structuredContent : result;
     });
@@ -120,11 +119,7 @@ export class AssistantOperations {
     return this.record(TOOL_REGISTRY.find_operation.name, authority, async () => {
       const { query: words } = checked(findInput, { query });
       await authority.resolve();
-      const { reads, api } = this.catalogue;
-      const others = api.filter(
-        ({ name, mutation }) => !this.isBasicRead(name) && (agentWritesEnabled || !mutation),
-      );
-      return findOperations(words, [...reads, ...others]);
+      return this.catalogue.find(words, { write: agentWritesEnabled });
     });
   }
 
@@ -144,7 +139,7 @@ export class AssistantOperations {
         name,
         input,
         idempotencyKey,
-        operation: this.isBasicRead(name) ? undefined : this.catalogue.published(name),
+        operation: this.catalogue.published(name),
         authority,
         signal,
         async confirm(inputDigest) {
@@ -155,13 +150,8 @@ export class AssistantOperations {
     });
   }
 
-  /** Sources cite what a basic read returns, so it keeps that form here too. */
-  private isBasicRead(name: string) {
-    return this.catalogue.reads.some((read) => read.name === name);
-  }
-
   private authorityFor(caller: AssistantCaller) {
-    return new SessionAuthority(this.db, this.identity, caller);
+    return new SessionAuthority(this.identity, caller);
   }
 
   private record<T>(tool: ToolName, { agent }: SessionAuthority, run: () => Promise<T>) {

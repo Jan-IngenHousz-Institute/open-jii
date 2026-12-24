@@ -12,13 +12,13 @@ import type {
 import { DatabricksAuthService } from "../auth/auth.service";
 import { DatabricksConfigService } from "../config/config.service";
 import { DatabricksGatewayService } from "./gateway.service";
+import { isRefusal, tagHeader } from "./gateway.types";
 
 const zRequestBody = z.looseObject({ model: z.string(), stream: z.literal(true) });
 
 /** Streams answers from OpenAI models through the AI gateway of the Databricks workspace. */
 @Injectable()
 export class DatabricksResponsesService implements AnswerModel {
-  public static readonly MAX_MODEL_CALLS = 12;
   // Reasoning counts too. The text itself is limited to about 5,000 tokens.
   public static readonly MAX_OUTPUT_TOKENS = 8192;
   // Short enough to leave time for a second attempt within one answer's time limit.
@@ -80,7 +80,7 @@ export class DatabricksResponsesService implements AnswerModel {
           ...{ name, description, execute: run },
         })),
         toolExecution: "sequential",
-        agentLoopStrategy: maxIterations(DatabricksResponsesService.MAX_MODEL_CALLS),
+        agentLoopStrategy: maxIterations(request.maxCalls),
         middleware: [middleware],
         abortController,
         // Its own error log holds what the provider said.
@@ -115,7 +115,7 @@ export class DatabricksResponsesService implements AnswerModel {
 
   /** Sends only what the gateway expects, with a current token and nothing of the SDK's own. */
   private fetchFor(
-    { turnId, userId, organizationId, tools, confirmSend }: AnswerRequest,
+    { turnId, userId, organizationId, tools, maxCalls, confirmSend }: AnswerRequest,
     model: string,
     signal: AbortSignal,
     calls: { count: number; status: number | null },
@@ -133,7 +133,7 @@ export class DatabricksResponsesService implements AnswerModel {
         }));
         // The last call has to answer with what the tools have found by then.
         calls.count += 1;
-        if (calls.count === DatabricksResponsesService.MAX_MODEL_CALLS) body.tool_choice = "none";
+        if (calls.count === maxCalls) body.tool_choice = "none";
       }
       const sent = JSON.stringify(body);
 
@@ -143,7 +143,6 @@ export class DatabricksResponsesService implements AnswerModel {
       // Last, because the account can be closed while the token is on its way.
       if (!(await confirmSend(sent.length))) throw new Error("The question may no longer be sent");
 
-      const tags = { turn_id: turnId, user_id: userId, organization_id: organizationId };
       const silence = new AbortController();
       const timeout = setTimeout(
         () => silence.abort(),
@@ -156,9 +155,7 @@ export class DatabricksResponsesService implements AnswerModel {
           Authorization: `Bearer ${token.value}`,
           "Content-Type": "application/json",
           Accept: "text/event-stream",
-          "Databricks-Ai-Gateway-Request-Tags": JSON.stringify(
-            Object.fromEntries(Object.entries(tags).filter(([, value]) => value !== null)),
-          ),
+          ...tagHeader({ turnId, userId, organizationId }),
         },
         body: sent,
         redirect: "error",
@@ -177,10 +174,6 @@ export class DatabricksResponsesService implements AnswerModel {
   }
 }
 
-/** Only these say something about the question. Every other status is a fault in between. */
-const REFUSED_STATUSES = [400, 413, 422];
-
 function failureOf(status: number | null, code: string | undefined) {
-  const isRefused = code === "refusal" || (status !== null && REFUSED_STATUSES.includes(status));
-  return isRefused ? "provider_refused" : "provider_error";
+  return code === "refusal" || isRefusal(status) ? "provider_refused" : "provider_error";
 }

@@ -7,12 +7,7 @@ import {
   zPaginationQuery,
   zResourceScope,
 } from "../../shared/listing.ts";
-import {
-  changeRequired,
-  hasChanges,
-  zExpectedRevision,
-  zRowRevision,
-} from "../../shared/revision.ts";
+import { requireChange, zExpectedRevision, zRowRevision } from "../../shared/revision.ts";
 import { sanitizeQuestionLabel } from "../../transforms/label-sanitization.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zResourceSeries } from "../metrics/metrics.schema.ts";
@@ -435,8 +430,8 @@ export const zCreateExperimentBody = zCreateExperimentBodyBase.superRefine((val,
   validateEmbargoDate(val.embargoUntil, ctx, ["embargoUntil"]);
 });
 
-export const zUpdateExperimentBody = z
-  .object({
+export const zUpdateExperimentBody = requireChange(
+  z.object({
     expectedRevision: zExpectedRevision,
     name: z
       .string()
@@ -468,8 +463,8 @@ export const zUpdateExperimentBody = z
           "Replace locations with PUT /api/v1/experiments/{id}/locations (requires manage access).",
       })
       .optional(),
-  })
-  .refine(hasChanges, changeRequired);
+  }),
+);
 
 /**
  * Client schema for the settings embargo editor. Visibility moved to the dedicated

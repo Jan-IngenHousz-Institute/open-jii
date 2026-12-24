@@ -43,10 +43,16 @@ export function withoutUnsupportedWriteOptions<S extends z.ZodObject>(schema: S)
 
 export const changeRequired = "Provide at least one editable field besides expectedRevision.";
 
-const notEdits = new Set(["id", "dashboardId", "visualizationId", "expectedRevision"]);
-
-export function hasChanges(body: object) {
-  return Object.entries(body).some(([key, value]) => !notEdits.has(key) && value !== undefined);
+/**
+ * Refuses an edit without a change. Only the body's own fields count, so what a route adds to them,
+ * such as its path parameters, is never taken for one.
+ */
+export function requireChange<S extends z.ZodObject>(body: S) {
+  const { expectedRevision: _, ...edits } = body.shape;
+  return body.refine(
+    (input) => Object.entries(input).some(([key, value]) => key in edits && value !== undefined),
+    changeRequired,
+  );
 }
 
 // Refinements are not part of generated JSON Schema. Use the actual HTTP body

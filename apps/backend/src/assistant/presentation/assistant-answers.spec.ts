@@ -1,5 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 
 import type { AssistantThread, AssistantTurn } from "@repo/api/domains/assistant/assistant.schema";
 import {
@@ -17,7 +18,7 @@ import type { Transaction } from "@repo/database";
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { DatabricksResponsesService } from "../../common/modules/databricks/services/gateway/responses.service";
 import { AppError, assertSuccess, failure } from "../../common/utils/fp-utils";
-import { AnswerClient, storeSession, textOf } from "../../test/assistant/answer-client";
+import { AnswerClient, textOf } from "../../test/assistant/answer-client";
 import { useScriptedModel } from "../../test/assistant/scripted-model";
 import type { ScriptedCall } from "../../test/assistant/scripted-model";
 import { TestHarness } from "../../test/test-harness";
@@ -53,9 +54,8 @@ describe("answers", () => {
   beforeEach(async () => {
     await first.beforeEach();
     userId = await first.createTestUser();
-    const session = await storeSession(first, userId);
-    one = new AnswerClient(first, userId, session);
-    two = new AnswerClient(second, userId, session);
+    one = new AnswerClient(first, userId);
+    two = new AnswerClient(second, userId);
     calls = useScriptedModel(apps);
     settings = { isEnabled: true };
     for (const app of apps) {
@@ -104,7 +104,7 @@ describe("answers", () => {
       .delete(`/api/v1/assistant/threads/${threadId}`)
       .withAuth(userId)
       .unset("Authorization")
-      .set({ Cookie: "test=mock", Origin: "http://localhost:3000" });
+      .set("Cookie", "test=mock");
 
   const closeAccount = () =>
     first.database.transaction((tx) => first.module.get(UserRepository).delete(tx, userId));
@@ -164,7 +164,7 @@ describe("answers", () => {
 
     it("refuses a question for someone else's thread as if it were missing", async () => {
       const { threadId, turnId, call } = await askOne();
-      const other = await AnswerClient.signIn(second, await first.createTestUser());
+      const other = new AnswerClient(second, await first.createTestUser());
       await other.ask(threadId).expect(404);
       await other.stop(threadId, turnId).expect(404);
       expect((await other.watch(threadId, turnId)).status).toBe(404);
@@ -296,7 +296,7 @@ describe("answers", () => {
       await deleteThread(threadId).expect(204);
       await first.database.delete(assistantDeletedThreads);
 
-      const other = await AnswerClient.signIn(second, await first.createTestUser());
+      const other = new AnswerClient(second, await first.createTestUser());
       const otherTurnId = randomUUID();
       await other.ask(threadId, otherTurnId, "Theirs?").expect(200);
       await eventually(() => expect(calls).toHaveLength(1));
@@ -445,7 +445,7 @@ describe("answers", () => {
       const { events, ended: over } = await two.watch(threadId, turnId);
 
       await deleteThread(threadId).expect(204);
-      const other = await AnswerClient.signIn(second, await first.createTestUser());
+      const other = new AnswerClient(second, await first.createTestUser());
       await other.ask(randomUUID(), turnId, "Theirs?").expect(200);
       await eventually(() => expect(calls).toHaveLength(2));
       calls[1].say("Their answer.").end();
@@ -628,6 +628,30 @@ describe("answers", () => {
       expect(await usageDay()).toMatchObject({ costMicroUsd: turn.costMicroUsd });
     });
 
+    it("counts a call that is sent while an older write is on its way", async () => {
+      const { threadId, turnId, call } = await askOne();
+      const repository = first.module.get(AssistantTurnRepository);
+      const older = Promise.withResolvers<void>();
+      const writes = vi.spyOn(repository, "record").mockImplementationOnce(async (...write) => {
+        await older.promise;
+        return second.module.get(AssistantTurnRepository).record(...write);
+      });
+      call.say("Half an answer");
+      await eventually(() => expect(writes).toHaveBeenCalledOnce());
+
+      const sent = call.request.confirmSend(400_000);
+      // Time for the newer write to overtake the older one, if it could.
+      await Promise.race([sent, delay(500)]);
+      older.resolve();
+      expect(await sent).toBe(true);
+      await writes.mock.results[0].value;
+      await two.stop(threadId, turnId).expect(200);
+
+      const { inputTokens, costMicroUsd } = await storedTurn(turnId);
+      expect(inputTokens).toBeGreaterThan(100_000);
+      expect(await usageDay()).toMatchObject({ inputTokens, costMicroUsd });
+    });
+
     it("gives the question back when the runner had died", async () => {
       const { threadId, turnId } = await askOne();
       await expireLease(turnId);
@@ -789,7 +813,7 @@ describe("answers", () => {
       const { threadId, turnId } = await deadTurn();
       await expireLease(turnId);
       const before = await storedTurn(turnId);
-      const other = await AnswerClient.signIn(second, await first.createTestUser());
+      const other = new AnswerClient(second, await first.createTestUser());
       await other.thread(threadId).expect(404);
       await other.ask(threadId).expect(404);
       expect(await storedTurn(turnId)).toEqual(before);
@@ -897,8 +921,7 @@ describe("answers", () => {
       ).mockResolvedValue({ isEnabled: true });
       const threadId = randomUUID();
       const turnId = randomUUID();
-      const client = await AnswerClient.signIn(leaving, userId);
-      await client.ask(threadId, turnId).expect(200);
+      await new AnswerClient(leaving, userId).ask(threadId, turnId).expect(200);
       await eventually(() => expect(calls).toHaveLength(1));
       calls[0].say("Unfinished");
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -917,6 +940,7 @@ describe("answers", () => {
       const { turnId, call } = await askOne();
       call.fail(new AnswerModelError("provider_error"));
       await eventually(() => expect(calls).toHaveLength(2));
+      expect(calls.map(({ request }) => request.maxCalls)).toEqual([12, 11]);
       calls[1].fail(new AnswerModelError("provider_error"));
       await ended(turnId);
 

@@ -71,6 +71,21 @@ describe("DatabricksGatewayService", () => {
     expect(result.value).toEqual(texts.map(fakeEmbedding));
   });
 
+  it("says whom a request was made for", async () => {
+    const sent: string[] = [];
+    nock(host)
+      .post(path)
+      .twice()
+      .reply(200, function () {
+        sent.push(String(this.req.headers["databricks-ai-gateway-request-tags"]));
+        return embeddings(1);
+      });
+    const tags = { turnId: "turn", userId: "researcher", organizationId: null };
+    assertSuccess(await gateway.embed(["one"], { tags }));
+    assertSuccess(await gateway.embed(["one"]));
+    expect(sent).toEqual(['{"turn_id":"turn","user_id":"researcher"}', "undefined"]);
+  });
+
   it.each([429, 500, 503])("tries once more after a %i", async (status) => {
     nock(host).post(path).reply(status);
     nock(host).post(path).reply(200, embeddings(1));
