@@ -9,6 +9,7 @@ import {
   zExperimentDataTable,
   zExperimentGroupByItem,
 } from "../experiment/data/experiment-data.schema.ts";
+import { zCreateExperimentVisualizationBody } from "../experiment/visualizations/experiment-visualizations.schema.ts";
 import { zJsonValue } from "../protocol/protocol.schema.ts";
 import { zSearchResultType } from "../search/search.schema.ts";
 import { zSharingResourceType } from "../sharing/sharing.schema.ts";
@@ -38,6 +39,7 @@ const zAssistantStepPart = z.object({
     "platform",
     "memory",
     "guide",
+    "chart",
   ]),
   /** The guide read in a `guide` step. `version` starts the SHA-256 of the exact text. */
   guide: z.object({ name: z.string(), version: z.string() }).optional(),
@@ -106,10 +108,10 @@ export const zAssistantSource = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("memory"), id: z.guid(), text: z.string() }),
 ]);
 
-/** Sent before the first mark with its number. Only sources that the text marks are sent. */
+/** Sent before the first mark or chart with its number. Only sources that one of them names are sent. */
 const zAssistantSourcePart = z.object({
   type: z.literal("source"),
-  /** Counts from 1 within the answer, in the order of the first marks. */
+  /** Counts from 1 within the answer, in the order they are first named. */
   number: z.int(),
   source: zAssistantSource,
 });
@@ -135,6 +137,19 @@ const zAssistantMemoryPart = z.object({
   previousText: z.string().nullable(),
 });
 
+/** A chart as it would be saved. It holds no rows: a reader reads them again with today's access. */
+export const zAssistantChartPart = z.object({
+  type: z.literal("chart"),
+  experimentId: z.guid(),
+  chart: zCreateExperimentVisualizationBody.safeExtend({
+    config: z
+      .object({ xAxisTitle: z.string().optional(), yAxisTitle: z.string().optional() })
+      .optional(),
+  }),
+  /** The number of the source it draws. */
+  source: z.int(),
+});
+
 /** An answer is its parts in the order they were produced, each source before the text it is in. */
 export const zAssistantAnswer = z.array(
   z.discriminatedUnion("type", [
@@ -143,6 +158,7 @@ export const zAssistantAnswer = z.array(
     zAssistantSourcePart,
     zAssistantChangePart,
     zAssistantMemoryPart,
+    zAssistantChartPart,
   ]),
 );
 
@@ -192,6 +208,7 @@ export const zAssistantLogEvent = z.discriminatedUnion("type", [
   zAssistantSourcePart,
   zAssistantChangePart,
   zAssistantMemoryPart,
+  zAssistantChartPart,
   zAssistantEndEvent,
 ]);
 
@@ -205,6 +222,7 @@ export const zAssistantTurnEvent = z.discriminatedUnion("type", [
   zAssistantSourcePart.extend({ position: z.int() }),
   zAssistantChangePart.extend({ position: z.int() }),
   zAssistantMemoryPart.extend({ position: z.int() }),
+  zAssistantChartPart.extend({ position: z.int() }),
   zAssistantEndEvent.extend({ position: z.int(), canRetry: z.boolean() }),
   z.object({ type: z.literal("answer"), answer: zAssistantAnswer }),
   z.object({ type: z.literal("heartbeat") }),
@@ -447,6 +465,7 @@ export type AssistantChange = z.infer<typeof zAssistantChange>;
 export type AssistantChangePart = z.infer<typeof zAssistantChangePart>;
 export type AssistantChangeProblem = z.infer<typeof zAssistantChangeProblem>;
 export type AssistantChangeState = z.infer<typeof zAssistantChangeState>;
+export type AssistantChartPart = z.infer<typeof zAssistantChartPart>;
 export type AssistantStopReason = z.infer<typeof zAssistantStopReason>;
 export type AssistantUndo = z.infer<typeof zAssistantUndo>;
 export type AssistantEnding = z.infer<typeof zAssistantEnding>;

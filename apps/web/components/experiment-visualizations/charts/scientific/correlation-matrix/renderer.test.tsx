@@ -2,7 +2,8 @@ import { createVisualization } from "@/test/factories";
 import { render, screen } from "@/test/test-utils";
 import { describe, expect, it } from "vitest";
 
-import { aliasForCorrelationPair } from "../../data/correlation-alias";
+import { aliasForCorrelationPair } from "@repo/api/domains/experiment/visualizations/correlation-pairs";
+
 import { correlationMatrixDefaultConfig } from "./defaults";
 import { CorrelationMatrixRenderer } from "./renderer";
 

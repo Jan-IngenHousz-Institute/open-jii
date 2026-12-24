@@ -1,3 +1,4 @@
+import { aggregationOutputName } from "@repo/api/domains/experiment/data/aggregation-output";
 import {
   aggregateKind,
   hasRowWindowGroupingConflict,
@@ -5,7 +6,6 @@ import {
   ROW_WINDOW_GROUPING_MESSAGE,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
-import { aggregationOutputName } from "../aggregation-output";
 import { SqlQueryBuilder } from "../query-builder.base";
 import type { BaseQueryBuilder } from "../query-builder.base";
 import type {

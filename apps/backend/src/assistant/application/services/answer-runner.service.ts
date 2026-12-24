@@ -180,7 +180,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
     }
     const renew = () => this.holds(run, draft, interrupt);
     const tools = [
-      ...this.tools.forAnswer(run, sources, changes, signal, renew),
+      ...this.tools.forAnswer(run, sources, draft, changes, signal, renew),
       this.memory.tool(run, sources, draft),
       this.guides.tool(),
     ].map((tool) => this.withStep(tool, run, draft, interrupt));

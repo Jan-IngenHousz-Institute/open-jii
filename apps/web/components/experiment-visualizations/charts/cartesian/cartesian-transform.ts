@@ -1,3 +1,4 @@
+import { aggregateAliasForSource } from "@repo/api/domains/experiment/visualizations/chart-data-request";
 import type {
   ExperimentDataSourceConfig,
   ExperimentSeriesAxis,
@@ -14,7 +15,6 @@ import { defaultFacetColumns } from "@repo/ui/components/charts/utils";
 import type { ChartFormConfig } from "../chart-config";
 import { resolveColorMode } from "../colors/color-mode";
 import { getCategoryColor, withAlpha } from "../colors/palettes";
-import { aggregateAliasForSource } from "../data/aggregation";
 import { coerceCell, toBucketKey } from "../data/cell-coercion";
 import type { IndexedDataSource } from "../data/data-sources";
 import { dataSourcesByRole } from "../data/data-sources";

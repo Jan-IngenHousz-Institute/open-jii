@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aliasForCorrelationPair, correlationPairFunctions } from "./correlation-alias";
+import { aliasForCorrelationPair, correlationPairFunctions } from "./correlation-pairs.ts";
 
 describe("aliasForCorrelationPair", () => {
   it("emits a corr__a__b alias for a sorted pair", () => {

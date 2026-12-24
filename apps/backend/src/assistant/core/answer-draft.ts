@@ -1,5 +1,6 @@
 import type {
   AssistantChangePart,
+  AssistantChartPart,
   AssistantLogEvent,
   AssistantMemoryPart,
   AssistantStepCode,
@@ -131,6 +132,11 @@ export class AnswerDraft {
     this.push(part);
   }
 
+  /** Its source goes first, under the number that a mark of the same source has. */
+  addChart({ source, ...chart }: Omit<AssistantChartPart, "type">): void {
+    this.push({ type: "chart", ...chart, source: this.cite(source) });
+  }
+
   addUsage(usage: TokenUsage): void {
     count(this.counted, this.open?.model ?? this.model, usage);
     this.open = null;
@@ -225,20 +231,26 @@ export class AnswerDraft {
   private mark(space: string, numbers: number[]): boolean {
     let before = space;
     for (const number of new Set(numbers)) {
-      const source = this.sources.find(number);
-      if (!source) continue;
-      const known = this.cited.get(number);
-      const shown = known ?? this.cited.size + 1;
-      const mark = `${before}【${shown}】`;
+      if (!this.sources.find(number)) continue;
+      const mark = `${before}【${this.cited.get(number) ?? this.cited.size + 1}】`;
       if (this.length + mark.length > ANSWER_MAX_LENGTH) return this.overflow();
-      if (known === undefined) {
-        this.cited.set(number, shown);
-        this.push({ type: "source", number: shown, source });
-      }
+      this.cite(number);
       this.write(mark);
       before = "";
     }
     return true;
+  }
+
+  /** The reader's number of a source, which is sent the first time. */
+  private cite(number: number): number {
+    const known = this.cited.get(number);
+    if (known !== undefined) return known;
+    const source = this.sources.find(number);
+    if (!source) throw new Error(`No source ${number}`);
+    const shown = this.cited.size + 1;
+    this.cited.set(number, shown);
+    this.push({ type: "source", number: shown, source });
+    return shown;
   }
 
   private write(text: string): boolean {
