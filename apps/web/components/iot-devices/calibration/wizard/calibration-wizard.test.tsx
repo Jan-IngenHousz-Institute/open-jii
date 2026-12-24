@@ -42,12 +42,11 @@ import type {
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
-  serialsMatch,
   zAmbitDeviceState,
   zCreateCalibrationRunBody,
   zReportDeviceCalibrationWriteBody,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { zRegisterIotDeviceFields } from "@repo/api/domains/iot/iot.schema";
+import { serialsMatch, zRegisterIotDeviceFields } from "@repo/api/domains/iot/iot.schema";
 import { useSession } from "@repo/auth/client";
 import type { IReopenableTransportAdapter, ITransportAdapter } from "@repo/iot";
 import {

@@ -21,7 +21,6 @@ import {
   zListCalibrationDefinitionsQuery,
   zReportedFirmwareVersion,
   zReportDeviceCalibrationWriteBody,
-  serialsMatch,
 } from "./iot-calibration.schema.ts";
 
 describe("zCalibrationRunPayload", () => {
@@ -772,41 +771,6 @@ describe("zListCalibrationDefinitionsQuery", () => {
 
   it("leaves the filter out when it is not asked for", () => {
     expect(zListCalibrationDefinitionsQuery.parse({})).toEqual({});
-  });
-});
-
-describe("serialsMatch", () => {
-  // An Ambit prints its MAC as twelve hex digits; a registrar may have typed it with colons.
-  it("matches a serial however its separators and case were written", () => {
-    expect(serialsMatch("a4cf12aa93b0", "A4:CF:12:AA:93:B0", "ambit")).toBe(true);
-    expect(serialsMatch("MSQ-0042", "msq0042", "multispeq")).toBe(true);
-  });
-
-  it("refuses a different unit, and an identifier that says nothing", () => {
-    expect(serialsMatch("a4cf12aa93b0", "a4cf12aa93b1", "ambit")).toBe(false);
-    expect(serialsMatch("--", "a4cf12aa93b0", "ambit")).toBe(false);
-  });
-
-  describe("a MultispeQ registered under its full Bluetooth address", () => {
-    const ADDRESS = "A0:B1:C2:D3:E4:F5";
-
-    it("matches the four bytes it reports over USB at either end of the address", () => {
-      expect(serialsMatch("a0:b1:c2:d3", ADDRESS, "multispeq")).toBe(true);
-      expect(serialsMatch("C2D3E4F5", ADDRESS, "multispeq")).toBe(true);
-    });
-
-    // A phone reads the whole address over Bluetooth.
-    it("matches the whole address, as any serial matches", () => {
-      expect(serialsMatch("a0b1c2d3e4f5", ADDRESS, "multispeq")).toBe(true);
-    });
-
-    it("refuses four bytes that fit neither end", () => {
-      expect(serialsMatch("b1:c2:d3:e4", ADDRESS, "multispeq")).toBe(false);
-    });
-
-    it("holds four bytes to the whole serial in any other family", () => {
-      expect(serialsMatch("a0:b1:c2:d3", ADDRESS, "ambit")).toBe(false);
-    });
   });
 });
 

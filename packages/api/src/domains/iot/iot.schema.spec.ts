@@ -23,11 +23,13 @@ import {
   zBrokerlessDeviceType,
   zLookupIotDeviceQuery,
   zLookupIotDeviceResponse,
+  compareFirmwareVersions,
   isComparableSerial,
   mayHoldUncomparableSerial,
   isMultispeqAddress,
-  isMultispeqAddressPart,
+  isAddressPart,
   multispeqAddressHolds,
+  serialsMatch,
 } from "./iot.schema.ts";
 
 describe("Iot Schema", () => {
@@ -191,9 +193,10 @@ describe("Iot Schema", () => {
     });
 
     it("tells the four reported bytes apart from any other serial", () => {
-      expect(isMultispeqAddressPart("aa:bb:cc:dd")).toBe(true);
-      expect(isMultispeqAddressPart("A0:B1:C2:D3:E4:F5")).toBe(false);
-      expect(isMultispeqAddressPart("SN-IN-HAND")).toBe(false);
+      expect(isAddressPart("aa:bb:cc:dd", "multispeq")).toBe(true);
+      expect(isAddressPart("A0:B1:C2:D3:E4:F5", "multispeq")).toBe(false);
+      expect(isAddressPart("SN-IN-HAND", "multispeq")).toBe(false);
+      expect(isAddressPart("aa:bb:cc:dd", "ambit")).toBe(false);
     });
 
     it("finds the reported four bytes at either end of the address, and nowhere else", () => {
@@ -945,5 +948,78 @@ describe("IoT device listing compatibility", () => {
     },
   ])("rejects unsupported listing inputs %j", (input) => {
     expect(zIotDeviceFilterQuery.safeParse(input).success).toBe(false);
+  });
+});
+
+describe("serialsMatch", () => {
+  // An Ambit prints its MAC as twelve hex digits; a registrar may have typed it with colons.
+  it("matches a serial however its separators and case were written", () => {
+    expect(serialsMatch("a4cf12aa93b0", "A4:CF:12:AA:93:B0", "ambit")).toBe(true);
+    expect(serialsMatch("MSQ-0042", "msq0042", "multispeq")).toBe(true);
+  });
+
+  it("refuses a different unit, and an identifier that says nothing", () => {
+    expect(serialsMatch("a4cf12aa93b0", "a4cf12aa93b1", "ambit")).toBe(false);
+    expect(serialsMatch("--", "a4cf12aa93b0", "ambit")).toBe(false);
+  });
+
+  describe("a MultispeQ registered under its full Bluetooth address", () => {
+    const ADDRESS = "A0:B1:C2:D3:E4:F5";
+
+    it("matches the four bytes it reports over USB at either end of the address", () => {
+      expect(serialsMatch("a0:b1:c2:d3", ADDRESS, "multispeq")).toBe(true);
+      expect(serialsMatch("C2D3E4F5", ADDRESS, "multispeq")).toBe(true);
+    });
+
+    // A phone reads the whole address over Bluetooth.
+    it("matches the whole address, as any serial matches", () => {
+      expect(serialsMatch("a0b1c2d3e4f5", ADDRESS, "multispeq")).toBe(true);
+    });
+
+    it("refuses four bytes that fit neither end", () => {
+      expect(serialsMatch("b1:c2:d3:e4", ADDRESS, "multispeq")).toBe(false);
+    });
+
+    it("holds four bytes to the whole serial in any other family", () => {
+      expect(serialsMatch("a0:b1:c2:d3", ADDRESS, "ambit")).toBe(false);
+    });
+  });
+});
+
+describe("compareFirmwareVersions", () => {
+  it("orders by major, minor, then patch", () => {
+    expect(compareFirmwareVersions("1.1.3", "1.1.4")).toBeLessThan(0);
+    expect(compareFirmwareVersions("1.2.0", "1.1.9")).toBeGreaterThan(0);
+    expect(compareFirmwareVersions("2.0.0", "1.9.9")).toBeGreaterThan(0);
+  });
+
+  it("treats equal versions as equivalent", () => {
+    expect(compareFirmwareVersions("1.1.3", "1.1.3")).toBe(0);
+  });
+
+  it("compares numerically, not as strings", () => {
+    // The bug a lexicographic compare would have: "1.1.10" < "1.1.9".
+    expect(compareFirmwareVersions("1.1.10", "1.1.9")).toBeGreaterThan(0);
+  });
+
+  // A release's prerelease suffix is not device-visible: the firmware reports
+  // only the numeric core, so 1.1.3-rc1 satisfies a 1.1.3 requirement.
+  it("ignores a prerelease suffix", () => {
+    expect(compareFirmwareVersions("1.1.3-rc1", "1.1.3")).toBe(0);
+  });
+
+  it("returns null when a version cannot be parsed", () => {
+    expect(compareFirmwareVersions("unknown", "1.1.3")).toBeNull();
+    expect(compareFirmwareVersions("1.1.3", "")).toBeNull();
+    expect(compareFirmwareVersions("1", "1.1.3")).toBeNull();
+  });
+
+  // MiniPAR reports two parts ("1.03"); a definition may still set a
+  // three-part minimum, and the two must compare against each other.
+  it("treats a missing patch as zero", () => {
+    expect(compareFirmwareVersions("1.03", "1.03.0")).toBe(0);
+    expect(compareFirmwareVersions("1.03", "1.03.1")).toBeLessThan(0);
+    expect(compareFirmwareVersions("1.04", "1.03")).toBeGreaterThan(0);
+    expect(compareFirmwareVersions("1.1", "1.03")).toBeLessThan(0);
   });
 });

@@ -2,7 +2,7 @@ import { useIotDeviceLookup } from "@/hooks/iot/useIotDeviceLookup/useIotDeviceL
 import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
 import { lookupSerial, unitOnPort } from "~/components/iot-devices/calibration/wizard/unit-on-port";
 
-import { mayHoldUncomparableSerial } from "@repo/api/domains/iot/iot.schema";
+import { isAddressPart, mayHoldUncomparableSerial } from "@repo/api/domains/iot/iot.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 
 /**
@@ -17,11 +17,10 @@ export function useUnitOnPort(
 ) {
   const isEnabled = options?.enabled ?? true;
   const serial = lookupSerial(reportedSerial, family);
-  const hasReported = (reportedSerial?.trim() ?? "") !== "";
-  const isAddressPart = family === "multispeq" && hasReported && serial === null;
+  const isPart = reportedSerial !== undefined && isAddressPart(reportedSerial, family);
   const lookup = useIotDeviceLookup(family, isEnabled ? serial : null);
   const mayBeUncomparable = lookup.data?.device === null && mayHoldUncomparableSerial(family);
-  const fleet = useIotDevices({ enabled: isEnabled && (isAddressPart || mayBeUncomparable) });
+  const fleet = useIotDevices({ enabled: isEnabled && (isPart || mayBeUncomparable) });
   const hasFailed = lookup.isError || fleet.isError;
 
   // Only the query that failed is asked again; the other may be switched off.

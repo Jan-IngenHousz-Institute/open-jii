@@ -5,9 +5,8 @@ import type {
   BenchUnitState,
 } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 
-import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
-import { isMultispeqAddressPart, normalizedSerial } from "@repo/api/domains/iot/iot.schema";
+import { isAddressPart, normalizedSerial, serialsMatch } from "@repo/api/domains/iot/iot.schema";
 import type { SensorFamily } from "@repo/iot";
 
 /** Where a unit on this computer stands against the group's roster. */
@@ -38,10 +37,6 @@ export interface BenchRoster {
 }
 
 type OpenState = Exclude<BenchUnitState, { kind: "closed" }>;
-
-function isFourBytes(serial: string, family: SensorFamily) {
-  return family === "multispeq" && isMultispeqAddressPart(serial);
-}
 
 /** The members a reported serial picks, with the predicate the calibration checks use. */
 export function membersFitting(
@@ -105,7 +100,7 @@ export function benchRoster(
     const fits = membersFitting(members, state.family, serial).filter(
       (member) => !unitByMember.has(member.deviceId),
     );
-    if (!isFourBytes(serial, state.family)) {
+    if (!isAddressPart(serial, state.family)) {
       const member = fits.at(0);
       return member === undefined
         ? { kind: "outside", family: state.family, serial }

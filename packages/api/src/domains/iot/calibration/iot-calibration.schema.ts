@@ -2,10 +2,9 @@ import { z } from "zod";
 
 import type { OutputSchemaCheck } from "../../../shared/errors.ts";
 import { zResourceCapabilities } from "../../authorization/capabilities.schema.ts";
-import type { SensorFamily } from "../../protocol/protocol.schema.ts";
 import { zSensorFamily } from "../../protocol/protocol.schema.ts";
 import { zVisibility } from "../../visibility/visibility.schema.ts";
-import { multispeqAddressHolds, normalizedSerial, zIotDevicePathParam } from "../iot.schema.ts";
+import { compareFirmwareVersions, zIotDevicePathParam } from "../iot.schema.ts";
 import {
   MAX_PROCEDURE_STEPS,
   MAX_RIG_INSTRUMENTS,
@@ -565,19 +564,6 @@ export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   unitName: zUnitNameWrite.optional(),
 });
 
-/**
- * Whether the identifier a unit announced is the platform device's serial number. A MAC is
- * printed with or without separators and in either case, so both sides are reduced to
- * their alphanumerics before comparing. A MultispeQ over USB reports only four bytes of the
- * Bluetooth address it is registered under, which match at its first or last four bytes.
- */
-export function serialsMatch(reported: string, registered: string, family: SensorFamily): boolean {
-  const left = normalizedSerial(reported);
-  const isSameSerial = left.length > 0 && left === normalizedSerial(registered);
-  const isAddressPart = family === "multispeq" && multispeqAddressHolds(registered, reported);
-  return isSameSerial || isAddressPart;
-}
-
 // Blocks a bench tool computed itself: recorded without running the script; QC still applies at approval.
 export const zCreateExternalCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),
@@ -739,39 +725,6 @@ export const zReportDeviceCalibrationWriteBody = zDeviceCalibrationPathParam.ext
   verification: zCalibrationRunPayload.optional(),
   reportedSerial: zReportedSerial.optional(),
 });
-
-/**
- * Order two firmware versions, or null when either is not one. Devices report only the
- * numeric core, so a release suffix is not compared and a missing patch is zero.
- */
-export function compareFirmwareVersions(a: string, b: string): number | null {
-  const left = parseFirmwareVersion(a);
-  const right = parseFirmwareVersion(b);
-  if (!left || !right) {
-    return null;
-  }
-
-  for (let index = 0; index < 3; index++) {
-    if (left[index] !== right[index]) {
-      return left[index] - right[index];
-    }
-  }
-  return 0;
-}
-
-/**
- * Deliberately looser than `zFirmwareVersion`, which is anchored: that one validates the
- * floor an author declares, this one reads what a device reports, and a device may append
- * a release suffix the numeric core does not carry.
- */
-function parseFirmwareVersion(value: string): [number, number, number] | null {
-  const match = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(value.trim());
-  if (!match) {
-    return null;
-  }
-  const [, major, minor, patch = "0"] = match;
-  return [Number(major), Number(minor), Number(patch)];
-}
 
 /**
  * Why a device's firmware does not meet a definition's floor, or null when it does. Older

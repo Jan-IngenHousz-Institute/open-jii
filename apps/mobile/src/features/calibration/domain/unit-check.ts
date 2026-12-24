@@ -1,5 +1,4 @@
-import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
+import { isComparableSerial, serialsMatch } from "@repo/api/domains/iot/iot.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 
 /**

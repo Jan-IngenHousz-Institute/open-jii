@@ -2,10 +2,9 @@ import { Injectable, Logger } from "@nestjs/common";
 import { StatusCodes } from "http-status-codes";
 
 import { verificationSeriesIssue } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
-import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { ReportDeviceCalibrationWriteBody } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
-import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
+import { isComparableSerial, serialsMatch } from "@repo/api/domains/iot/iot.schema";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";

@@ -1,8 +1,8 @@
-import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
+  isAddressPart,
   isComparableSerial,
-  isMultispeqAddressPart,
   mayHoldUncomparableSerial,
+  serialsMatch,
 } from "@repo/api/domains/iot/iot.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 
@@ -32,10 +32,6 @@ export interface RegisterPrefill {
   serialNumber: string;
   /** The four bytes a MultispeQ reported, which the typed address has to hold. */
   reportedAddressPart?: string;
-}
-
-function isAddressPart(serial: string, family: SensorFamily) {
-  return family === "multispeq" && isMultispeqAddressPart(serial);
 }
 
 /**

@@ -1,9 +1,9 @@
-import { compareFirmwareVersions } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { zFirmwareFamily } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type {
   FirmwareFamily,
   FirmwareRelease,
 } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
+import { compareFirmwareVersions } from "@repo/api/domains/iot/iot.schema";
 import type { DeviceFirmwareVersion } from "@repo/api/domains/iot/iot.schema";
 import { AmbyteFlashBundle } from "@repo/iot";
 

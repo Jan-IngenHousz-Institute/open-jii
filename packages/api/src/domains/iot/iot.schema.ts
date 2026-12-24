@@ -181,8 +181,8 @@ export function isComparableSerial(registered: string, family: SensorFamily): bo
 }
 
 /** The four bytes of its address a MultispeQ reports over USB, never a registration key. */
-export function isMultispeqAddressPart(serial: string): boolean {
-  return /^[0-9a-f]{8}$/.test(normalizedSerial(serial));
+export function isAddressPart(serial: string, family: SensorFamily): boolean {
+  return family === "multispeq" && /^[0-9a-f]{8}$/.test(normalizedSerial(serial));
 }
 
 /**
@@ -192,7 +192,53 @@ export function isMultispeqAddressPart(serial: string): boolean {
 export function multispeqAddressHolds(address: string, reported: string): boolean {
   const full = normalizedSerial(address);
   const part = normalizedSerial(reported);
-  return isMultispeqAddressPart(reported) && (full.startsWith(part) || full.endsWith(part));
+  const holds = full.startsWith(part) || full.endsWith(part);
+  return isAddressPart(reported, "multispeq") && holds;
+}
+
+/**
+ * Whether the identifier a unit announced is the platform device's serial number. A MAC is
+ * printed with or without separators and in either case, so both sides are reduced to
+ * their alphanumerics before comparing. A MultispeQ over USB reports only four bytes of the
+ * Bluetooth address it is registered under, which match at its first or last four bytes.
+ */
+export function serialsMatch(reported: string, registered: string, family: SensorFamily): boolean {
+  const left = normalizedSerial(reported);
+  const isSameSerial = left.length > 0 && left === normalizedSerial(registered);
+  const isHeldPart = family === "multispeq" && multispeqAddressHolds(registered, reported);
+  return isSameSerial || isHeldPart;
+}
+
+/**
+ * Order two firmware versions, or null when either is not one. Devices report only the
+ * numeric core, so a release suffix is not compared and a missing patch is zero.
+ */
+export function compareFirmwareVersions(a: string, b: string): number | null {
+  const left = parseFirmwareVersion(a);
+  const right = parseFirmwareVersion(b);
+  if (!left || !right) {
+    return null;
+  }
+
+  for (let index = 0; index < 3; index++) {
+    if (left[index] !== right[index]) {
+      return left[index] - right[index];
+    }
+  }
+  return 0;
+}
+
+/**
+ * Deliberately looser than the anchored version an author declares as a floor: this one reads
+ * what a device reports, and a device may append a release suffix the numeric core does not carry.
+ */
+function parseFirmwareVersion(value: string): [number, number, number] | null {
+  const match = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(value.trim());
+  if (!match) {
+    return null;
+  }
+  const [, major, minor, patch = "0"] = match;
+  return [Number(major), Number(minor), Number(patch)];
 }
 
 const MULTISPEQ_ADDRESS_MESSAGE =

@@ -1,6 +1,6 @@
 import {
   isMultispeqAddress,
-  isMultispeqAddressPart,
+  isAddressPart,
   multispeqAddressHolds,
 } from "@repo/api/domains/iot/iot.schema";
 import type { IotDevice, LookupIotDeviceResponse } from "@repo/api/domains/iot/iot.schema";
@@ -46,7 +46,7 @@ export function sensorKey(
   if (connectedAddress !== undefined) {
     return { kind: "serial", family, serial: connectedAddress };
   }
-  if (reportedSerial !== undefined && isMultispeqAddressPart(reportedSerial)) {
+  if (reportedSerial !== undefined && isAddressPart(reportedSerial, family)) {
     return { kind: "addressPart", family, addressPart: reportedSerial };
   }
   if (reportedSerial !== undefined && isMultispeqAddress(reportedSerial)) {
