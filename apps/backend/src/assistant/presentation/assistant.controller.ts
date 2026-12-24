@@ -6,7 +6,6 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import { assistantContract } from "@repo/api/domains/assistant/assistant.contract";
 
-import { InteractiveSessionGuard } from "../../common/guards/interactive-session.guard";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { DeleteThreadUseCase } from "../application/use-cases/delete-thread/delete-thread";
 import { GetPreferencesUseCase } from "../application/use-cases/get-preferences/get-preferences";
@@ -18,7 +17,7 @@ import { UpdatePreferencesUseCase } from "../application/use-cases/update-prefer
 import { AssistantAccessGuard } from "./assistant-access.guard";
 
 @Controller()
-@UseGuards(InteractiveSessionGuard, AssistantAccessGuard)
+@UseGuards(AssistantAccessGuard)
 export class AssistantController {
   private readonly logger = new Logger(AssistantController.name);
 

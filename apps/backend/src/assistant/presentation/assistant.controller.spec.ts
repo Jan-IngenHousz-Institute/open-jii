@@ -79,12 +79,7 @@ describe("AssistantController", () => {
     return request;
   }
 
-  /** The request a browser makes: the session cookie and no other credential. */
-  const as = (user: string, ...request: Parameters<typeof send>) =>
-    send(...request)
-      .withAuth(user)
-      .unset("Authorization")
-      .set("Cookie", "test=mock");
+  const as = (user: string, ...request: Parameters<typeof send>) => send(...request).withAuth(user);
 
   async function createThread(owner: string, title = "Drought plots") {
     const created = await app.module
@@ -152,6 +147,10 @@ describe("AssistantController", () => {
       expect(status).toBe(getOpenAPIMeta(contract.assistant[name])?.successStatus);
     });
 
+    it.each(routes)("%s refuses someone who is not signed in", async (name) => {
+      await send(name).withoutAuth().expect(401);
+    });
+
     it.each(routes)("%s refuses a researcher outside the cohort", async (name) => {
       const id = await createFinishedThread(userId);
       const before = await storedThread(id);
@@ -163,15 +162,6 @@ describe("AssistantController", () => {
         message: "The assistant is not available for your account",
       });
       expect(await storedThread(id)).toEqual(before);
-      expect(await app.database.select().from(assistantPreferences)).toEqual([]);
-    });
-
-    it("refuses a session that was revoked while its cookie was still cached", async () => {
-      const request = as(userId, "updatePreferences");
-      const cached: unknown = await app.sessionLookup();
-      app.sessionLookup.mockResolvedValueOnce(cached as never).mockResolvedValueOnce(null);
-
-      await request.expect(403);
       expect(await app.database.select().from(assistantPreferences)).toEqual([]);
     });
   });
