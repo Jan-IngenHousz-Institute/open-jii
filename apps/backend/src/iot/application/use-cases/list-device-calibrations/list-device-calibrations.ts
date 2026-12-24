@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 
-import { Result } from "../../../../common/utils/fp-utils";
+import { Result, failure, success } from "../../../../common/utils/fp-utils";
 import type { DeviceCalibrationSummaryDto } from "../../../core/models/iot-calibration.model";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
 
@@ -10,8 +10,10 @@ export class ListDeviceCalibrationsUseCase {
 
   async execute(deviceId: string): Promise<Result<Omit<DeviceCalibrationSummaryDto, "run">[]>> {
     const history = await this.runRepository.listCalibrationSummariesByDevice(deviceId);
-    return history.map((calibrations) =>
-      calibrations.map(({ run: _run, ...calibration }) => calibration),
-    );
+    if (history.isFailure()) {
+      return failure(history.error);
+    }
+
+    return success(history.value.map(({ run: _run, ...calibration }) => calibration));
   }
 }

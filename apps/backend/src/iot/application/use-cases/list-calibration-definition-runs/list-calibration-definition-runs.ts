@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 
-import { Result, failure } from "../../../../common/utils/fp-utils";
+import { Result, failure, success } from "../../../../common/utils/fp-utils";
 import type { CalibrationDefinitionRunDto } from "../../../core/models/iot-calibration.model";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
 import { RunDeclaredInstruments } from "../../services/run-declared-instruments";
@@ -35,6 +35,10 @@ export class ListCalibrationDefinitionRunsUseCase {
 
     const { items, ...counts } = runs.value;
     const described = await this.declaredInstruments.describe(items);
-    return described.map((named) => ({ items: named, ...counts }));
+    if (described.isFailure()) {
+      return failure(described.error);
+    }
+
+    return success({ items: described.value, ...counts });
   }
 }

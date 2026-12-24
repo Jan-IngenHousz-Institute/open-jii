@@ -31,7 +31,7 @@ import {
 } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
 
-import { Result, tryCatch } from "../../../common/utils/fp-utils";
+import { Result, failure, success, tryCatch } from "../../../common/utils/fp-utils";
 import { owningOrganizationNameSql } from "../../../common/utils/owning-organization";
 import {
   getAnonymizedFirstName,
@@ -342,7 +342,11 @@ export class IotCalibrationDefinitionRepository {
    */
   async listReleases(definitionId: string): Promise<Result<CalibrationReleaseDto[]>> {
     const releases = await this.listReleasesOf([definitionId]);
-    return releases.map((byDefinition) => byDefinition.get(definitionId) ?? []);
+    if (releases.isFailure()) {
+      return failure(releases.error);
+    }
+
+    return success(releases.value.get(definitionId) ?? []);
   }
 
   /** The same of several definitions; one that was never released is not in the map. */
