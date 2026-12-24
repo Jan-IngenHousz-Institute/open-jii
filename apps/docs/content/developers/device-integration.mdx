@@ -7,8 +7,8 @@ This guide walks through everything a device implementer needs to stream measure
 
 ## Prerequisites
 
-1. **Register the device** on the platform under Devices, with its serial number and family. Registration creates the cloud identity (the _thing name_) the device authenticates as.
-2. **Issue a certificate** from the device's Credentials tab. The one-time download bundle contains the device certificate, its private key, and the Amazon Root CA. Store all three on the device; the private key never leaves it.
+1. **Register the device** on the platform under Devices, with its serial number and family. Registration stores the name of the cloud identity the device will authenticate as (the _thing name_) and returns it, but creates nothing in the cloud yet.
+2. **Issue a certificate** from the device's Credentials tab. Issuing creates the cloud identity under that thing name, then the certificate. The one-time download bundle contains the device certificate, its private key, and the Amazon Root CA. Store all three on the device; the private key never leaves it. Only a device that connects to the broker itself is issued credentials: a MiniPAR, an Ambit or a MultispeQ never is.
 3. **Onboard the device** to one or more experiments from its Onboarding tab. Onboarding issues the configuration file described below.
 
 ## Connecting
@@ -97,7 +97,7 @@ Publish with QoS 1. The payload schema per channel is documented in the [AsyncAP
 
 ## How the file reaches the device
 
-The platform assumes nothing about your hardware beyond storage: the downloaded file is the canonical transport, and how it lands on the device is up to your provisioning flow (flashed during setup, copied to an SD card, written by a vendor tool). Every family supports this path.
+The platform assumes nothing about your hardware beyond storage: the downloaded file is the canonical transport, and how it lands on the device is up to your setup flow, the same one that stores the credentials bundle (flashed, copied to an SD card, written by a vendor tool). Every family supports this path.
 
 Push-capable families can additionally receive the file over a direct serial or BLE connection as one command frame:
 
@@ -107,7 +107,7 @@ Push-capable families can additionally receive the file over a direct serial or 
 
 Persist the payload's `config` and treat it as the new full state. A custom build that wants the push must accept this frame; today only generic-family devices do.
 
-The other families are download-only, for two different reasons: MultispeQ, Ambit, and MiniPAR instruments do not store a configuration at all (their procedure travels inline per measurement), while Ambyte edge devices load the file at provisioning time and expose no onboarding commands over a direct connection.
+The other families are download-only, for two different reasons: MultispeQ, Ambit, and MiniPAR instruments do not store a configuration at all (their procedure travels inline per measurement), while Ambyte edge devices load the file during setup and expose no onboarding commands over a direct connection.
 
 How these capabilities are declared inside the platform, and how to add support for a new device, is covered in [Device support](/developers/extending/device-support).
 
@@ -121,7 +121,7 @@ A minimal Arduino/ESP32 sketch using `PubSubClient` and `ArduinoJson`. It reads 
 #include <PubSubClient.h>
 #include <WiFiClientSecure.h>
 
-// Stored on flash during provisioning:
+// Stored on flash during setup:
 //   /config.json    the onboarding configuration file
 //   /device.crt     device certificate        (credentials bundle)
 //   /device.key     device private key        (credentials bundle)
@@ -187,7 +187,7 @@ void publishExperiment(JsonObjectConst experiment) {
 void setup() {
   LittleFS.begin();
   deserializeJson(config, readFile("/config.json"));
-  WiFi.begin();  // credentials from your provisioning flow
+  WiFi.begin();  // credentials from your setup flow
   while (WiFi.status() != WL_CONNECTED) delay(500);
   connectMqtt();
 }

@@ -8,7 +8,7 @@ import {
   isReasonCode,
   zOutputSchemaFailedDetails,
 } from "@repo/api/shared/errors";
-import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
+import type { ReasonCode, ReasonCodeDetails, ReasonRefusal } from "@repo/api/shared/errors";
 import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
@@ -136,14 +136,24 @@ export function describeReason(
   return t(key, formatted);
 }
 
+function reasonSentence(
+  code: string | undefined,
+  details: unknown,
+  t: Translate,
+  locale: string,
+): { code: ReasonCode; text: string } | null {
+  if (code === undefined || !isReasonCode(code)) return null;
+
+  const text = describeReason(code, details, t, locale);
+  return text === null ? null : { code, text };
+}
+
 /** The sentence a code lists reads as, or the server's own message. */
 export function describeApiError(error: unknown, t: Translate, locale: string): ApiErrorText {
   const parsed = parseApiError(error);
 
-  if (parsed?.code !== undefined && isReasonCode(parsed.code)) {
-    const text = describeReason(parsed.code, parsed.details, t, locale);
-    if (text !== null) return { kind: "reason", code: parsed.code, text };
-  }
+  const reason = reasonSentence(parsed?.code, parsed?.details, t, locale);
+  if (reason !== null) return { kind: "reason", ...reason };
 
   const fallback = error instanceof Error ? error.message : String(error);
   return { kind: "message", text: parsed?.message ?? fallback };
@@ -191,4 +201,15 @@ export function firmwareRangeInWords(
     return t("errors.firmwareRange.upTo", { newest });
   }
   return t("errors.firmwareRange.any");
+}
+
+/** A batch row's refusal reads like a thrown one: its reason's sentence, else the server's message. */
+export function describeRowError(
+  error: string,
+  reason: ReasonRefusal | null,
+  t: Translate,
+  locale: string,
+): ApiErrorText {
+  const sentence = reason === null ? null : reasonSentence(reason.code, reason.details, t, locale);
+  return sentence === null ? { kind: "message", text: error } : { kind: "reason", ...sentence };
 }

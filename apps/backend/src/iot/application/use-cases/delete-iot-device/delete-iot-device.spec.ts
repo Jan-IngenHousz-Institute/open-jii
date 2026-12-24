@@ -22,6 +22,8 @@ import {
   seedResourceAudience,
 } from "../../../../test/resource-audience";
 import { TestHarness } from "../../../../test/test-harness";
+import { makeAwsUnreachable } from "../../../../test/unreachable-aws";
+import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { DeleteIotDeviceUseCase } from "./delete-iot-device";
 
@@ -97,6 +99,85 @@ describe("DeleteIotDeviceUseCase", () => {
       "arn:aws:iot:eu-central-1:000000000000:cert/cert-live",
     );
     expect(deleteThingSpy).toHaveBeenCalledWith(device.thingName);
+  });
+
+  it("deletes a device whose thing was never created with no AWS call at all", async () => {
+    vi.restoreAllMocks();
+    const awsCalls = makeAwsUnreachable(awsAdapter);
+    const device = await testApp.createIotDevice({
+      createdBy: userId,
+      deviceType: "minipar",
+      thingArn: null,
+    });
+
+    assertSuccess(await useCase.execute(device.id, userId));
+
+    const stored = await repo.findById(device.id);
+    assertSuccess(stored);
+    expect(stored.value).toBeNull();
+    for (const call of awsCalls) {
+      expect(call).not.toHaveBeenCalled();
+    }
+  });
+
+  describe("a device with recorded calibration runs", () => {
+    const recordRuns = async (deviceId: string, count: number) => {
+      const definition = await testApp.createCalibrationDefinition({
+        name: "PAR slope",
+        createdBy: userId,
+      });
+      const runRepository = testApp.module.get(IotCalibrationRunRepository);
+      for (let run = 0; run < count; run++) {
+        assertSuccess(
+          await runRepository.create({
+            definitionId: definition.id,
+            deviceId,
+            requestedBy: userId,
+            inputSource: "external_bench",
+            status: "computed",
+          }),
+        );
+      }
+    };
+
+    it("is refused with DEVICE_HAS_CALIBRATION_RUNS before anything is revoked", async () => {
+      const revoke = vi.spyOn(awsAdapter, "setCertificateStatus");
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        status: "active",
+        certificateId: "cert-live",
+        certificateArn: "arn:aws:iot:eu-central-1:000000000000:cert/cert-live",
+      });
+      await recordRuns(device.id, 2);
+
+      const result = await useCase.execute(device.id, userId);
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(409);
+      expect(result.error.code).toBe("DEVICE_HAS_CALIBRATION_RUNS");
+      expect(result.error.details).toEqual({ runCount: 2 });
+      expect(result.error.message).toContain("Retire it instead");
+      expect(revoke).not.toHaveBeenCalled();
+      expect(deleteThingSpy).not.toHaveBeenCalled();
+
+      const stored = await repo.findById(device.id);
+      assertSuccess(stored);
+      expect(stored.value?.certificateId).toBe("cert-live");
+    });
+
+    it("is refused for a device whose thing was never created too", async () => {
+      const device = await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        thingArn: null,
+      });
+      await recordRuns(device.id, 1);
+
+      const result = await useCase.execute(device.id, userId);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("DEVICE_HAS_CALIBRATION_RUNS");
+    });
   });
 
   it("returns 404 for a missing device", async () => {

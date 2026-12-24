@@ -84,6 +84,7 @@ describe("RotateIotDeviceGroupCredentialsUseCase", () => {
       thingName: active.thingName,
       credentials: NEW_CERT,
       error: null,
+      reason: null,
     });
     expect(retireSpy).toHaveBeenCalledWith("cert-old", "REVOKED");
     // Nothing to rotate: that row fails, the batch does not.
@@ -127,6 +128,7 @@ describe("RotateIotDeviceGroupCredentialsUseCase", () => {
         thingName: null,
         credentials: null,
         error: "Not a member of this group",
+        reason: null,
       },
     ]);
   });

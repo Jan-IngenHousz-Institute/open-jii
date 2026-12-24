@@ -114,7 +114,7 @@
           "processing": "In der Pipeline berechnet"
         },
         "inspectHint": "Wählen Sie einen Knoten aus, um ihn zu inspizieren.",
-        "thingNameLabel": "Thing-Name",
+        "thingNameLabel": "Gerätekennung",
         "serialLabel": "Seriennummer",
         "familyLabel": "Familie",
         "statusLabel": "Status",
@@ -123,7 +123,7 @@
         "connectivityLabel": "Verbindung",
         "uptimeLabel": "Verfügbarkeit",
         "sessionsLabel": "Sitzungen im Zeitraum",
-        "brokerHint": "Der Broker stempelt jede Zeile, die dieses Gerät veröffentlicht, mit seinem Thing-Namen als client_id, sodass Warehouse-Zeilen fälschungssicher zu ihm zurückführen.",
+        "brokerHint": "Der Broker stempelt jede Zeile, die dieses Gerät veröffentlicht, mit seiner Gerätekennung als client_id, sodass Warehouse-Zeilen fälschungssicher zu ihm zurückführen.",
         "warehouseHint": "Zeilen gelangen über die Broker-Regel nach Bronze, werden nach Silber bereinigt und speisen von dort die Experiment-Tabellen.",
         "lastDataLabel": "Letzte Daten",
         "experimentLabel": "Experiment",
@@ -304,7 +304,11 @@
       },
       "dialog": {
         "title": "Gerät registrieren",
-        "description": "Registrieren Sie ein Hardware-Gerät. In diesem Schritt wird kein Zertifikat ausgestellt.",
+        "description": {
+          "default": "Registrieren Sie ein Hardware-Gerät.",
+          "credentials": "Registrieren Sie ein Hardware-Gerät. In diesem Schritt wird kein Zertifikat ausgestellt.",
+          "noCredentials": "Registrieren Sie ein Hardware-Gerät. Diese Gerätefamilie verbindet sich nie mit dem Broker und erhält daher nie ein Zertifikat."
+        },
         "serialLabel": "Seriennummer",
         "serialPlaceholder": "E8:F6:0A:B1:1D:D4",
         "typeLabel": "Gerätetyp",
@@ -319,7 +323,8 @@
       "remove": {
         "title": "Gerät löschen",
         "confirm": "Dies löscht {{name}} und seinen Gerätedatensatz endgültig.",
-        "success": "Gerät gelöscht"
+        "success": "Gerät gelöscht",
+        "error": "Das Gerät konnte nicht gelöscht werden"
       },
       "detail": {
         "back": "Zurück zu Geräten",
@@ -377,10 +382,14 @@
         }
       },
       "credentials": {
-        "registeredDescription": "Dieses Gerät hat noch kein Zertifikat. Stellen Sie eines aus, um es bereitzustellen und die Verbindung zu AWS IoT zu ermöglichen.",
+        "registeredDescription": {
+          "ambyte": "Dieses Ambyte hat noch kein Zertifikat. Wenn Sie Anmeldedaten ausstellen, erhält es unter seiner Gerätekennung eine Identität beim Broker. Installieren Sie sie auf dem Gateway, damit es die Messwerte seiner Sensoren senden kann.",
+          "generic": "Dieses Gerät hat noch kein Zertifikat. Wenn Sie Anmeldedaten ausstellen, erhält es unter seiner Gerätekennung eine Identität beim Broker. Installieren Sie sie auf dem Gerät, damit es seine Daten veröffentlichen kann."
+        },
         "issue": "Zertifikat ausstellen",
         "reissue": "Zertifikat neu ausstellen",
         "issueError": "Zertifikat konnte nicht ausgestellt werden",
+        "rotateError": "Zertifikat konnte nicht rotiert werden",
         "activeLabel": "Zertifikat aktiv",
         "rotate": "Zertifikat rotieren",
         "rotateTitle": "Zertifikat rotieren",
@@ -492,7 +501,10 @@
       },
       "reinstate": {
         "title": "Gerät wieder aufnehmen",
-        "confirm": "{{name}} kehrt als registriertes Gerät in die Registry zurück. Stellen Sie ein neues Zertifikat aus, um es wieder in Betrieb zu nehmen.",
+        "confirm": {
+          "credentials": "{{name}} kehrt als registriertes Gerät in die Registry zurück. Stellen Sie ein neues Zertifikat aus, um es wieder in Betrieb zu nehmen.",
+          "noCredentials": "{{name}} kehrt als registriertes Gerät in die Registry zurück und ist wieder einsatzbereit."
+        },
         "success": "Gerät wieder aufgenommen",
         "error": "Das Gerät konnte nicht wieder aufgenommen werden"
       }
@@ -512,7 +524,7 @@
       "loadError": "Experimente konnten nicht geladen werden. Bitte erneut versuchen.",
       "inactiveDevice": "Dieses Gerät hat keine aktiven Zugangsdaten und kann daher nicht onboardet werden. Stellen Sie zuerst Zugangsdaten aus.",
       "inlineProcedureNote": "Dieses Gerät akzeptiert keine gespeicherte Konfiguration; es erhält sein Verfahren pro Messung. Laden Sie die Konfiguration stattdessen herunter.",
-      "provisionNote": "Dieses Gerät kann nicht über eine Direktverbindung konfiguriert werden. Laden Sie die Konfiguration herunter und übertragen Sie sie bei der Bereitstellung auf das Gerät.",
+      "provisionNote": "Dieses Gerät kann nicht über eine Direktverbindung konfiguriert werden. Laden Sie die Konfiguration herunter und übertragen Sie sie auf das Gerät, wenn Sie die ausgestellten Anmeldedaten installieren.",
       "includeWorkbook": "Workbook-Prozeduren in die Konfiguration aufnehmen",
       "questionsTitle": "Antworten auf Messfragen vorbelegen",
       "questionsDescription": "Ein Gerät kann Fragen nicht interaktiv beantworten; hier gesetzte Antworten reisen in der Konfiguration mit und werden jeder Messung angehängt.",
@@ -537,7 +549,7 @@
         "issuedAt": "Ausgegeben {{time}}",
         "updating": "Wird aktualisiert…",
         "stale": "Veraltet",
-        "thingName": "Thing-Name",
+        "thingName": "Gerätekennung",
         "endpoint": "Broker-Endpunkt",
         "resolvedWhenIssued": "Wird bei Ausgabe aufgelöst",
         "copy": "Kopieren",
@@ -722,6 +734,7 @@
         "devicesDescription": "Nur für die gewählte Aktion geeignete Geräte können ausgewählt werden.",
         "devicesSelected": "{{selected}} von {{total}}",
         "mobileIneligible": "Für Telefone nicht anwendbar",
+        "familyIneligible": "Verbindet sich nie mit dem Broker",
         "hasCredentialsIneligible": "Hat bereits Zugangsdaten",
         "noCertificateIneligible": "Kein Zertifikat",
         "submitIssue_one": "{{count}} Zertifikat ausstellen",

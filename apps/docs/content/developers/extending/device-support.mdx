@@ -11,7 +11,7 @@ This page is the internal counterpart to [Device Integration](/developers/device
 
 ## How a device receives its configuration
 
-The onboarding configuration file is the canonical interface, and it assumes nothing about the device beyond storage: the operator downloads the JSON and loads it however the hardware allows (flashing during provisioning, SD card, a vendor tool). Every family supports this path, and for most it is the only one.
+The onboarding configuration file is the canonical interface, and it assumes nothing about the device beyond storage: the operator downloads the JSON and loads it however the hardware allows (flashing during setup, SD card, a vendor tool). Every family supports this path, and for most it is the only one.
 
 On top of that baseline there is one optional capability, declared per family in the registry:
 
@@ -20,7 +20,7 @@ On top of that baseline there is one optional capability, declared per family in
 | Download (always available) | none                         | The Onboarding tab offers the file; the operator delivers it out of band.                                                     |
 | Direct push (`SET_CONFIG`)  | `supportsStoredConfig: true` | The Onboarding tab additionally offers connect + push over serial or BLE; the file arrives as one `SET_CONFIG` command frame. |
 
-When push is off, the panel explains why with a per-family note: the inline-procedure families (MultispeQ, Ambit, MiniPAR) receive their procedure per measurement and have nothing to store, while Ambyte edge devices load their configuration at provisioning time and expose no onboarding commands over a direct connection. Only the generic family opts into the push today.
+When push is off, the panel explains why with a per-family note: the inline-procedure families (MultispeQ, Ambit, MiniPAR) receive their procedure per measurement and have nothing to store, while Ambyte edge devices load their configuration during setup and expose no onboarding commands over a direct connection. Only the generic family opts into the push today.
 
 A device that wants push support must implement the `SET_CONFIG` frame documented in [Device Integration](/developers/device-integration#how-the-file-reaches-the-device), persist the delivered `config`, and treat each delivery as full desired state.
 

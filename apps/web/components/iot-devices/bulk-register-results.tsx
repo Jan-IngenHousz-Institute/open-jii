@@ -2,6 +2,7 @@
 
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
 import { useLocale } from "@/hooks/useLocale";
+import { describeRowError } from "@/util/apiError";
 import { AlertTriangle, Check, ExternalLink } from "lucide-react";
 
 import type { BulkRegisterIotDevicesResult } from "@repo/api/domains/iot/iot.schema";
@@ -25,6 +26,11 @@ export function BulkRegisterResults({ result }: BulkRegisterResultsProps) {
   const failed = result.devices.length - created;
 
   function renderRow(row: BulkRegisterIotDevicesResult["devices"][number]) {
+    const detail =
+      row.error === null
+        ? (row.device?.name ?? "")
+        : describeRowError(row.error, row.reason, t, locale).text;
+
     return (
       <li key={row.serialNumber} className="flex items-center gap-2 px-3 py-1.5 text-sm">
         {row.error === null ? (
@@ -42,9 +48,7 @@ export function BulkRegisterResults({ result }: BulkRegisterResultsProps) {
             {row.serialNumber}
           </IntentLink>
         )}
-        <span className="text-muted-foreground min-w-0 flex-1 break-words text-xs">
-          {row.error ?? row.device?.name ?? ""}
-        </span>
+        <span className="text-muted-foreground min-w-0 flex-1 break-words text-xs">{detail}</span>
         {row.device !== null && (
           <ExternalLink className="text-muted-foreground h-3.5 w-3.5 shrink-0" aria-hidden />
         )}

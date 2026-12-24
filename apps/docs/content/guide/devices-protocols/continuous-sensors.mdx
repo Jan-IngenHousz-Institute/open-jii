@@ -18,21 +18,34 @@ families; MiniPAR is normally operated locally.
 
 ## Register the device and issue credentials
 
-Registration and credentials are the same for any continuous sensor:
+Registration is the same for every family, and only a device that connects to
+the broker itself, such as an Ambyte or a generic device, goes on to credentials:
 
-1. Open **Devices** and register the device using its physical identifier.
-2. Issue device credentials (certificates) from the registered device's
-   **Credentials** tab.
+1. Open **Devices** and register the device using its physical identifier. This
+   stores its device identifier, the name its identity on the broker will have,
+   and creates nothing on the broker yet. A serial that another organization
+   already holds is refused, without naming who holds it.
+2. Issue credentials from the registered device's **Credentials** tab. Issuing
+   creates the device's identity on the broker under that device identifier, then
+   its certificate.
 3. Install the credentials on the device or its gateway so it can authenticate
    against the platform's MQTT endpoint.
+
+A MiniPAR, an Ambit and a MultispeQ never connect to the broker: a MiniPAR is
+read over a direct connection, an Ambit's readings travel through its Ambyte or a
+phone, and a MultispeQ's through the mobile app. Their device page has no
+**Credentials** or **Onboarding** tab and suggests no next step, and they stay
+**Registered**.
 
 The device's status follows these steps. A device is **Registered** once it is in
 the registry, **Provisioned** once it holds a certificate, and **Onboarded** once
 it is bound to at least one experiment. **Revoked** means its certificate was
 withdrawn and a new one restores it. **Retired** takes a device out of service on
 purpose: its certificate is revoked, it drops out of attention lists and pickers,
-and its record and history stay until you reinstate or delete it. Whether the
-device is currently on the broker is a separate live indicator beside the status:
+and its record and history stay until you reinstate or delete it. A device with
+recorded calibration runs cannot be deleted, because deleting it would delete the
+runs too, so retire it instead. Whether the device is currently on the broker is
+a separate live indicator beside the status:
 Online, Offline, Never connected, or Unknown when the fleet index is unavailable.
 A phone has no certificate and picks its experiment in the app, so it shows the
 connectivity indicator only, reading Idle when the app is closed. Retiring one is

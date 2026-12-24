@@ -46,7 +46,15 @@ describe("GroupCredentialResults", () => {
     const user = userEvent.setup();
     renderResults({
       action: "issue",
-      rows: [{ deviceId: DEVICE_ID, thingName: "ambyte_GW-1", credentials: CERT, error: null }],
+      rows: [
+        {
+          deviceId: DEVICE_ID,
+          thingName: "ambyte_GW-1",
+          credentials: CERT,
+          error: null,
+          reason: null,
+        },
+      ],
     });
 
     expect(screen.getByText("iot.devices.credentials.showOnceWarning")).toBeInTheDocument();
@@ -61,12 +69,19 @@ describe("GroupCredentialResults", () => {
     renderResults({
       action: "rotate",
       rows: [
-        { deviceId: DEVICE_ID, thingName: "ambyte_GW-1", credentials: CERT, error: null },
+        {
+          deviceId: DEVICE_ID,
+          thingName: "ambyte_GW-1",
+          credentials: CERT,
+          error: null,
+          reason: null,
+        },
         {
           deviceId: "22222222-2222-4222-8222-222222222222",
           thingName: "ambyte_GW-2",
           credentials: null,
           error: "still rotating",
+          reason: null,
         },
       ],
     });
@@ -77,6 +92,24 @@ describe("GroupCredentialResults", () => {
     await user.click(screen.getByRole("button", { name: /iot.groups.credentials.downloadAll/ }));
 
     expect(downloads).toEqual(["Field-trial-credentials.zip"]);
+  });
+
+  it("says why a member was refused, in the sentence written for its reason code", () => {
+    renderResults({
+      action: "issue",
+      rows: [
+        {
+          deviceId: DEVICE_ID,
+          thingName: "minipar_A4-CF",
+          credentials: null,
+          error: "A MiniPAR never connects to the broker",
+          reason: { code: "FAMILY_NEVER_CONNECTS", details: { productName: "MiniPAR" } },
+        },
+      ],
+    });
+
+    expect(screen.getByText("errors.reason.FAMILY_NEVER_CONNECTS:MiniPAR")).toBeInTheDocument();
+    expect(screen.queryByText("A MiniPAR never connects to the broker")).not.toBeInTheDocument();
   });
 
   it("reports revocations without offering any download", () => {

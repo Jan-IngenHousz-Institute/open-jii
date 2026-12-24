@@ -13,6 +13,7 @@ import {
   describeApiError,
   describeOutputSchemaChecks,
   describeReason,
+  describeRowError,
   parseApiError,
 } from "./apiError";
 
@@ -212,6 +213,35 @@ describe("describeApiError", () => {
       expect(describeApiError(error, i18n.t, "en-US").text).toBe(
         "No released version of this calibration applies to firmware 1.06. The released versions apply to up to 1.05, any firmware.",
       );
+    });
+  });
+});
+
+describe("describeRowError", () => {
+  function translate() {
+    return renderHook(() => useTranslation()).result.current.t;
+  }
+
+  it("reads a row's listed reason with values that parse as the code's sentence", () => {
+    const reason = { code: "FAMILY_NEVER_CONNECTS", details: { productName: "MiniPAR" } };
+
+    expect(describeRowError("Never connects", reason, translate(), "en-US")).toEqual({
+      kind: "reason",
+      code: "FAMILY_NEVER_CONNECTS",
+      text: "errors.reason.FAMILY_NEVER_CONNECTS:MiniPAR",
+    });
+  });
+
+  it("reads a row without a reason, or with values that do not parse, as its message", () => {
+    const unparsed = { code: "FAMILY_NEVER_CONNECTS", details: {} };
+
+    expect(describeRowError("boom", null, translate(), "en-US")).toEqual({
+      kind: "message",
+      text: "boom",
+    });
+    expect(describeRowError("boom", unparsed, translate(), "en-US")).toEqual({
+      kind: "message",
+      text: "boom",
     });
   });
 });

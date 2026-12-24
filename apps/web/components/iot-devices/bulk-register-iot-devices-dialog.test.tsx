@@ -9,7 +9,7 @@ import { contract } from "@repo/api/contract";
 import { BulkRegisterIotDevicesDialog } from "./bulk-register-iot-devices-dialog";
 
 function successRow(serialNumber: string) {
-  return { serialNumber, device: createIotDevice({ serialNumber }), error: null };
+  return { serialNumber, device: createIotDevice({ serialNumber }), error: null, reason: null };
 }
 
 function mountBase(existing: ReturnType<typeof createIotDevice>[] = []) {
@@ -173,7 +173,7 @@ describe("BulkRegisterIotDevicesDialog", () => {
       body: {
         devices: [
           successRow("S-1"),
-          { serialNumber: "S-2", device: null, error: "already registered" },
+          { serialNumber: "S-2", device: null, error: "already registered", reason: null },
         ],
         groupId: group.id,
         groupError: null,

@@ -831,6 +831,8 @@ export class TestHarness {
     status?: "registered" | "active" | "revoked" | "retired";
     certificateId?: string;
     certificateArn?: string;
+    /** Explicit `null` seeds a device whose thing does not exist yet. */
+    thingArn?: string | null;
     visibility?: "private" | "public";
     organizationId?: string;
   }) {
@@ -845,7 +847,10 @@ export class TestHarness {
       .insert(iotDevices)
       .values({
         thingName,
-        thingArn: `arn:aws:iot:eu-central-1:000000000000:thing/${thingName}`,
+        thingArn:
+          data.thingArn === undefined
+            ? `arn:aws:iot:eu-central-1:000000000000:thing/${thingName}`
+            : data.thingArn,
         serialNumber,
         name: data.name === undefined ? "Test device" : data.name,
         deviceType: data.deviceType ?? "generic",

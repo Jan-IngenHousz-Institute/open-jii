@@ -9,8 +9,8 @@ import { BulkRegisterResults } from "./bulk-register-results";
 function buildResult(overrides: Partial<BulkRegisterIotDevicesResult> = {}) {
   const result: BulkRegisterIotDevicesResult = {
     devices: [
-      { serialNumber: "AA:BB:CC:01", device: createIotDevice(), error: null },
-      { serialNumber: "AA:BB:CC:02", device: null, error: "Already registered" },
+      { serialNumber: "AA:BB:CC:01", device: createIotDevice(), error: null, reason: null },
+      { serialNumber: "AA:BB:CC:02", device: null, error: "Already registered", reason: null },
     ],
     groupId: null,
     groupError: null,
@@ -29,6 +29,22 @@ describe("BulkRegisterResults", () => {
     const failedRow = screen.getByText("AA:BB:CC:02").closest("li");
     expect(failedRow?.querySelector("svg")).toHaveClass("text-status-stale-foreground");
     expect(screen.getByText("Already registered")).toBeInTheDocument();
+  });
+
+  it("says why a serial was refused, in the sentence written for its reason code", () => {
+    const refused = {
+      serialNumber: "AA:BB:CC:03",
+      device: null,
+      error: "A device with serial number AA:BB:CC:03 is registered to another organization.",
+      reason: { code: "SERIAL_IN_OTHER_ORGANIZATION", details: { serialNumber: "AA:BB:CC:03" } },
+    };
+
+    render(<BulkRegisterResults result={buildResult({ devices: [refused] })} />);
+
+    expect(
+      screen.getByText("errors.reason.SERIAL_IN_OTHER_ORGANIZATION:AA:BB:CC:03"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(refused.error)).not.toBeInTheDocument();
   });
 
   it("shows the group error line when linking failed", () => {

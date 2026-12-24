@@ -7,11 +7,13 @@ interface RegisterIotDeviceProps {
   onSuccess?: (device: IotDevice) => void;
 }
 
+/** Callers show a failure where it happened, so the app-wide toast stays quiet. */
 export const useRegisterIotDevice = (props: RegisterIotDeviceProps = {}) => {
   const queryClient = useQueryClient();
 
   return useMutation(
     orpc.iot.registerIotDevice.mutationOptions({
+      meta: { errorToast: false },
       onSettled: async () => {
         await queryClient.invalidateQueries({ queryKey: orpc.iot.listIotDevices.key() });
       },

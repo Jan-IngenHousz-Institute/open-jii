@@ -1165,6 +1165,9 @@
     },
     "reason": {
       "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}.",
+      "FAMILY_NEVER_CONNECTS": "A {{productName}} never connects to the broker itself, so it has no credentials to issue.",
+      "DEVICE_HAS_CALIBRATION_RUNS": "This device has recorded calibration runs ({{runCount}}), and deleting it would delete them too. Retire the device instead.",
+      "SERIAL_IN_OTHER_ORGANIZATION": "The unit with serial {{serialNumber}} is registered to another organization. Ask its owner to move it.",
       "CALIBRATION_SUPERSEDED": "A later approval on this device replaced this calibration on {{supersededAt}}, so it can no longer be written.",
       "TEST_RUN_NOT_APPROVABLE": "This is a test run of {{definitionName}}, which is still a draft, so it cannot be approved. Release the calibration and run it again to calibrate this device.",
       "FIRMWARE_OUT_OF_RANGE": "No released version of this calibration applies to firmware {{firmwareVersion}}. The released versions apply to {{ranges, list(type: unit)}}.",

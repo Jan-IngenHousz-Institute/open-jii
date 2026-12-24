@@ -114,7 +114,7 @@
           "processing": "Berekend in de pijplijn"
         },
         "inspectHint": "Selecteer een knooppunt om het te inspecteren.",
-        "thingNameLabel": "Thing-naam",
+        "thingNameLabel": "Apparaat-identificatie",
         "serialLabel": "Serienummer",
         "familyLabel": "Familie",
         "statusLabel": "Status",
@@ -123,7 +123,7 @@
         "connectivityLabel": "Verbinding",
         "uptimeLabel": "Uptime",
         "sessionsLabel": "Sessies in periode",
-        "brokerHint": "De broker stempelt elke rij die dit apparaat publiceert met zijn thing-naam als client_id, zodat warehouse-rijen onvervalsbaar naar het apparaat terugleiden.",
+        "brokerHint": "De broker stempelt elke rij die dit apparaat publiceert met zijn apparaat-identificatie als client_id, zodat warehouse-rijen onvervalsbaar naar het apparaat terugleiden.",
         "warehouseHint": "Rijen komen via de broker-regel in brons binnen, worden opgeschoond naar zilver en voeden van daaruit de experiment-tabellen.",
         "lastDataLabel": "Laatste gegevens",
         "experimentLabel": "Experiment",
@@ -304,7 +304,11 @@
       },
       "dialog": {
         "title": "Apparaat registreren",
-        "description": "Registreer een hardware-apparaat. In deze stap wordt geen certificaat uitgegeven.",
+        "description": {
+          "default": "Registreer een hardware-apparaat.",
+          "credentials": "Registreer een hardware-apparaat. In deze stap wordt geen certificaat uitgegeven.",
+          "noCredentials": "Registreer een hardware-apparaat. Deze apparaatfamilie maakt nooit verbinding met de broker en krijgt dus nooit een certificaat."
+        },
         "serialLabel": "Serienummer",
         "serialPlaceholder": "E8:F6:0A:B1:1D:D4",
         "typeLabel": "Apparaattype",
@@ -319,7 +323,8 @@
       "remove": {
         "title": "Apparaat verwijderen",
         "confirm": "Hiermee worden {{name}} en zijn apparaatrecord permanent verwijderd.",
-        "success": "Apparaat verwijderd"
+        "success": "Apparaat verwijderd",
+        "error": "Het apparaat kon niet worden verwijderd"
       },
       "detail": {
         "back": "Terug naar apparaten",
@@ -377,10 +382,14 @@
         }
       },
       "credentials": {
-        "registeredDescription": "Dit apparaat heeft nog geen certificaat. Geef er een uit om het in te richten en verbinding met AWS IoT toe te staan.",
+        "registeredDescription": {
+          "ambyte": "Deze Ambyte heeft nog geen certificaat. Door inloggegevens uit te geven krijgt hij een identiteit op de broker onder zijn apparaat-identificatie. Installeer ze op de gateway zodat hij de metingen van zijn sensoren kan versturen.",
+          "generic": "Dit apparaat heeft nog geen certificaat. Door inloggegevens uit te geven krijgt het een identiteit op de broker onder zijn apparaat-identificatie. Installeer ze op het apparaat zodat het zijn data kan publiceren."
+        },
         "issue": "Certificaat uitgeven",
         "reissue": "Certificaat opnieuw uitgeven",
         "issueError": "Certificaat uitgeven mislukt",
+        "rotateError": "Certificaat roteren mislukt",
         "activeLabel": "Certificaat actief",
         "rotate": "Certificaat roteren",
         "rotateTitle": "Certificaat roteren",
@@ -492,7 +501,10 @@
       },
       "reinstate": {
         "title": "Apparaat weer in gebruik nemen",
-        "confirm": "{{name}} keert terug in het register als geregistreerd apparaat. Geef een nieuw certificaat uit om het weer in gebruik te nemen.",
+        "confirm": {
+          "credentials": "{{name}} keert terug in het register als geregistreerd apparaat. Geef een nieuw certificaat uit om het weer in gebruik te nemen.",
+          "noCredentials": "{{name}} keert terug in het register als geregistreerd apparaat en is weer klaar voor gebruik."
+        },
         "success": "Apparaat weer in gebruik genomen",
         "error": "Het apparaat kon niet weer in gebruik worden genomen"
       }
@@ -512,7 +524,7 @@
       "loadError": "Kon de experimenten niet laden. Probeer het opnieuw.",
       "inactiveDevice": "Dit apparaat heeft geen actieve inloggegevens en kan daarom niet worden onboardet. Geef eerst inloggegevens uit.",
       "inlineProcedureNote": "Dit apparaat accepteert geen opgeslagen configuratie; het ontvangt zijn procedure per meting. Download de configuratie in plaats daarvan.",
-      "provisionNote": "Dit apparaat kan niet via een directe verbinding worden geconfigureerd. Download de configuratie en laad deze op het apparaat tijdens het provisionen.",
+      "provisionNote": "Dit apparaat kan niet via een directe verbinding worden geconfigureerd. Download de configuratie en laad deze op het apparaat wanneer u de uitgegeven inloggegevens installeert.",
       "includeWorkbook": "Workbook-procedures opnemen in de configuratie",
       "questionsTitle": "Antwoorden op meetvragen vooraf invullen",
       "questionsDescription": "Een apparaat kan vragen niet interactief beantwoorden; hier ingevulde antwoorden reizen mee in de configuratie en worden aan elke meting toegevoegd.",
@@ -537,7 +549,7 @@
         "issuedAt": "Uitgegeven {{time}}",
         "updating": "Bijwerken…",
         "stale": "Verouderd",
-        "thingName": "Thing-naam",
+        "thingName": "Apparaat-identificatie",
         "endpoint": "Broker-endpoint",
         "resolvedWhenIssued": "Wordt bij uitgifte bepaald",
         "copy": "Kopiëren",
@@ -722,6 +734,7 @@
         "devicesDescription": "Alleen apparaten die voor de gekozen actie in aanmerking komen, zijn selecteerbaar.",
         "devicesSelected": "{{selected}} van {{total}}",
         "mobileIneligible": "Niet van toepassing op telefoons",
+        "familyIneligible": "Maakt nooit verbinding met de broker",
         "hasCredentialsIneligible": "Heeft al inloggegevens",
         "noCertificateIneligible": "Geen certificaat",
         "submitIssue_one": "{{count}} certificaat uitgeven",

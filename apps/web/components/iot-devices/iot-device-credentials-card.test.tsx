@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { IotDeviceCredentialsCard } from "./iot-device-credentials-card";
@@ -40,6 +41,19 @@ describe("IotDeviceCredentialsCard", () => {
       screen.getByRole("button", { name: "iot.devices.credentials.downloadAll" }),
     ).toBeInTheDocument();
   });
+
+  it.each(["ambyte", "generic"] satisfies IotDevice["deviceType"][])(
+    "explains what issuing credentials does for a registered %s",
+    (deviceType) => {
+      render(
+        <IotDeviceCredentialsCard device={createIotDevice({ status: "registered", deviceType })} />,
+      );
+
+      expect(
+        screen.getByText(`iot.devices.credentials.registeredDescription.${deviceType}`),
+      ).toBeInTheDocument();
+    },
+  );
 
   it("offers rotate and revoke for an active device", () => {
     render(
@@ -188,6 +202,59 @@ describe("IotDeviceCredentialsCard", () => {
 
     await waitFor(() => {
       expect(toast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
+    });
+  });
+
+  it("says why issuing was refused, in the sentence written for its reason code", async () => {
+    const user = userEvent.setup();
+    server.mount(contract.iot.issueIotCredentials, {
+      status: 400,
+      body: {
+        defined: false,
+        code: "BAD_REQUEST",
+        status: 400,
+        message: "A MiniPAR never connects to the broker",
+        data: { code: "FAMILY_NEVER_CONNECTS", details: { productName: "MiniPAR" } },
+      },
+    });
+    render(<IotDeviceCredentialsCard device={createIotDevice({ status: "registered" })} />);
+
+    await user.click(screen.getByRole("button", { name: "iot.devices.credentials.issue" }));
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith({
+        title: "iot.devices.credentials.issueError",
+        description: "errors.reason.FAMILY_NEVER_CONNECTS:MiniPAR",
+        variant: "destructive",
+      });
+    });
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why rotating failed, under its own title", async () => {
+    const user = userEvent.setup();
+    server.mount(contract.iot.rotateIotCredentials, {
+      status: 500,
+      body: { defined: false, code: "INTERNAL_SERVER_ERROR", status: 500, message: "Nope" },
+    });
+    render(
+      <IotDeviceCredentialsCard
+        device={createIotDevice({ status: "active", certificateId: "cert-x" })}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "iot.devices.credentials.rotate" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "iot.devices.credentials.rotate" }),
+    );
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith({
+        title: "iot.devices.credentials.rotateError",
+        description: "Nope",
+        variant: "destructive",
+      });
     });
   });
 

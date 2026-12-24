@@ -90,7 +90,11 @@ export class EnsureMobileDeviceUseCase {
         return this.resolveExisting(raced.value, userId, body.name);
       }
 
-      await this.awsPort.deleteThing(thing.thingName);
+      // Install ids that sanitize to one name share a Thing, so a Thing this call did not
+      // create belongs to another phone.
+      if (thing.created) {
+        await this.awsPort.deleteThing(thing.thingName);
+      }
       return failure(createResult.error);
     }
 

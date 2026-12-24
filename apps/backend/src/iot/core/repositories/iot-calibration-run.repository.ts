@@ -203,6 +203,17 @@ export class IotCalibrationRunRepository {
     });
   }
 
+  /** A device with runs cannot be deleted: the delete would take its runs and calibrations with it. */
+  async countByDevice(deviceId: string): Promise<Result<number>> {
+    return tryCatch(async () => {
+      const [row] = await this.database
+        .select({ runs: sql<number>`count(*)::int` })
+        .from(calibrationRuns)
+        .where(eq(calibrationRuns.deviceId, deviceId));
+      return row.runs;
+    });
+  }
+
   /** The readings stay out of the list: they are read once per run, not once per device page. */
   async listByDevice(deviceId: string): Promise<Result<CalibrationRunSummaryDto[]>> {
     return tryCatch(async () => {
