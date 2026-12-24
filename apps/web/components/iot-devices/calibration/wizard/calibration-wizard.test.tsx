@@ -2126,7 +2126,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
   });
 
   describe("the device's record", () => {
-    it("refuses a device marked as a bench reference before anything is measured", async () => {
+    it("refuses a device marked as a bench reference before anything is measured, until the mark is gone", async () => {
       const console = attachMiniPar([420, 150, 8.33], SERIAL);
       mountDeviceDetail({ serialNumber: SERIAL, benchReferenceAt: "2026-12-01T00:00:00.000Z" });
       renderWizard();
@@ -2142,6 +2142,17 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       ).toHaveAttribute("href", `/en-US/platform/devices/${DEVICE_ID}`);
       expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
       expect(console.sent.filter((line) => line.startsWith("par"))).toEqual([]);
+
+      // The mark is removed in the tab the link opened.
+      mountDeviceDetail({ serialNumber: SERIAL });
+      act(() => {
+        window.dispatchEvent(new Event("visibilitychange"));
+      });
+
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+      });
+      expect(screen.queryByText(`errors.reason.BENCH_REFERENCE:${SERIAL}`)).toBeNull();
     });
   });
 
