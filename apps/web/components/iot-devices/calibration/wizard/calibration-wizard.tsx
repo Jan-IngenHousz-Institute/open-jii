@@ -794,6 +794,8 @@ export function CalibrationWizard({
   beginOnDraftRef.current = beginOnDraft;
 
   const isLeavingRef = useRef(false);
+  // A second click reaches the confirmation while it closes, before any render knows of the first.
+  const isWriteInFlightRef = useRef(false);
 
   /**
    * The one way into a whole procedure. It costs the operator minutes, so a test run first asks
@@ -922,7 +924,7 @@ export function CalibrationWizard({
   }
 
   async function write() {
-    if (!applied || writableFamily === null) return;
+    if (!applied || writableFamily === null || isWriteInFlightRef.current) return;
     // The port can be pulled between approving and writing. Returning quietly here left an
     // enabled button that did nothing at all.
     if (!connection) {
@@ -932,6 +934,7 @@ export function CalibrationWizard({
 
     const serial = reportedSerialOf(writeUnit);
     const id = crypto.randomUUID();
+    isWriteInFlightRef.current = true;
     updateUnitRun({ ...NOTHING_WRITTEN, writtenSerial: serial, isWriting: true });
     try {
       const { results, postInfo: state } = await writeCalibrationBlocks(
@@ -948,6 +951,7 @@ export function CalibrationWizard({
         await recordWrite(id, results, state, serial, checked);
       }
     } finally {
+      isWriteInFlightRef.current = false;
       updateUnitRun({ isWriting: false });
     }
   }

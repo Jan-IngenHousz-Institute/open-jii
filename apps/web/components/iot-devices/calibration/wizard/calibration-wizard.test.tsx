@@ -4001,6 +4001,32 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
     });
 
+    // The dialog stays clickable while it closes, so a second click reaches Write before the first
+    // one's coefficients have been answered.
+    it("sends the coefficients once for a double click on Write", async () => {
+      const console = attachMiniPar([420, 150, 8.33]);
+      const { reportSpy } = mountWrite();
+      renderWizard();
+      await approveCapture();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.write.action" }),
+      );
+
+      const confirm = await screen.findByRole("button", {
+        name: "iot.calibration.write.confirm.action",
+      });
+      act(() => {
+        confirm.click();
+        confirm.click();
+      });
+
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "iot.calibration.done.close" })).toBeEnabled();
+      });
+      expect(console.sent.filter((command) => command.startsWith("cal_par_slope"))).toHaveLength(1);
+      expect(reportSpy.callCount).toBe(1);
+    });
+
     // The platform reads a MiniPAR's serial, so one that reports none did not say rather than
     // being a family the platform cannot read.
     it("warns that a MiniPAR which reported no serial went unchecked, and reports no serial for it", async () => {
