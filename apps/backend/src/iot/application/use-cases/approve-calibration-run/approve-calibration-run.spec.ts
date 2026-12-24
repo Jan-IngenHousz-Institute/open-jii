@@ -325,7 +325,7 @@ describe("ApproveCalibrationRunUseCase", () => {
 
     assertFailure(result);
     expect(result.error.message).toContain(
-      "Coefficient 'par.slope' is below the allowed minimum 0.000001",
+      "Coefficient 'par.slope' is 0, below the allowed minimum 0.000001",
     );
   });
 

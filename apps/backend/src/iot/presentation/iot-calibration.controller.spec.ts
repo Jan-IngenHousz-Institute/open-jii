@@ -820,6 +820,7 @@ describe("IotCalibrationController", () => {
       const declarationId = await declare();
       const created = await createDefinition({
         ...DEFINITION_BODY,
+        visibility: "public",
         organizationId,
         captureProcedure: naming({ id: declarationId, revision: 1 }),
       });
@@ -844,6 +845,7 @@ describe("IotCalibrationController", () => {
       await reviseLampSupply(declarationId);
       const created = await createDefinition({
         ...DEFINITION_BODY,
+        visibility: "public",
         organizationId,
         captureProcedure: naming({ id: declarationId, revision: 1 }),
       });
