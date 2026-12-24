@@ -1,6 +1,7 @@
 import type { AssistantAnswer } from "@repo/api/domains/assistant/assistant.schema";
 
 import { ChartPart } from "./chart-part";
+import { MemoryPart } from "./memory-part";
 import { TextPart } from "./text-part";
 
 interface AnswerPartProps {
@@ -15,6 +16,8 @@ export function AnswerPart({ part, turnId, isGrowing }: AnswerPartProps) {
   switch (part.type) {
     case "text":
       return <TextPart text={part.text} isGrowing={isGrowing} />;
+    case "memory":
+      return <MemoryPart part={part} />;
     case "chart":
       return <ChartPart part={part} turnId={turnId} />;
     // A tab opened before a deploy can also hold a kind it does not know.

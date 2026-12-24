@@ -23,16 +23,17 @@ import { Spinner } from "@repo/ui/components/spinner";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { AssistantChat, SpokenState } from "./assistant-chat";
-import { AssistantChats } from "./assistant-chats";
 import { AssistantComposer } from "./assistant-composer";
 import type { Assistant } from "./assistant-context";
 import { AssistantFeedback } from "./assistant-feedback";
 import { AssistantHeader } from "./assistant-header";
+import { AssistantLists } from "./assistant-lists";
 import { AssistantNotice } from "./assistant-notice";
 import { AssistantPageChip, useAssistantPage } from "./assistant-page";
 import { AssistantPrompts } from "./assistant-prompts";
 import { AssistantRefusal } from "./assistant-refusal";
 import { AssistantShell } from "./assistant-shell";
+import { MemoryContext } from "./parts/memory-part";
 
 export function AssistantPanel({ assistant }: { assistant: Assistant }) {
   const { userId, isOpen, threadId, focusRequest, open, setThreadId, withdraw } = assistant;
@@ -40,8 +41,8 @@ export function AssistantPanel({ assistant }: { assistant: Assistant }) {
 
   /** What is in the question box, with the turn it was sent as. */
   const [draft, setDraft] = React.useState<{ text: string; turnId?: string }>({ text: "" });
-  /** Whether the chats are shown in place of the chat. */
-  const [isListing, setIsListing] = React.useState(false);
+  /** Whether the chats and the memory are shown in place of the chat. */
+  const [list, setList] = React.useState<"chats" | "memory" | null>(null);
   /** The chat that was left, while the researcher is asked whether it was helpful. */
   const [leftChat, setLeftChat] = React.useState<{
     id: string;
@@ -63,7 +64,7 @@ export function AssistantPanel({ assistant }: { assistant: Assistant }) {
   const status = useAssistantStatus(userId, isOpen);
   const thread = useAssistantThread(threadId, userId, {
     isSending: ask.isPending,
-    isShown: !isListing,
+    isShown: list === null,
   });
 
   const sent = ask.variables;
@@ -143,7 +144,7 @@ export function AssistantPanel({ assistant }: { assistant: Assistant }) {
   };
 
   const showChat = () => {
-    setIsListing(false);
+    setList(null);
     open();
   };
 
@@ -205,35 +206,36 @@ export function AssistantPanel({ assistant }: { assistant: Assistant }) {
       header={
         <AssistantHeader
           title={saved?.title ?? t("newChat")}
-          isListing={isListing}
-          onListingChange={(next) => (next ? setIsListing(true) : showChat())}
+          isListing={list !== null}
+          onListingChange={(next) => (next ? setList("chats") : showChat())}
           canStartChat={!ask.isPending}
           onNewChat={startNewChat}
         />
       }
     >
-      {isListing ? (
-        <section aria-label={t("lists.chats")} className="min-h-0 flex-1 overflow-y-auto">
-          <AssistantChats
-            userId={userId}
-            threadId={threadId}
-            canSwitch={!ask.isPending}
-            onOpen={openChat}
-            onDeleted={forgetChat}
-          />
-        </section>
+      {list ? (
+        <AssistantLists
+          first={list}
+          userId={userId}
+          threadId={threadId}
+          canSwitch={!ask.isPending}
+          onOpen={openChat}
+          onDeleted={forgetChat}
+        />
       ) : (
         <>
           {turns.length > 0 ? (
-            <AssistantChat
-              key={threadId}
-              turns={turns}
-              onRetry={
-                ask.isPending || isBlocked
-                  ? undefined
-                  : (turn) => send(turn.question, turn.page ?? undefined)
-              }
-            />
+            <MemoryContext value={{ userId, show: () => setList("memory") }}>
+              <AssistantChat
+                key={threadId}
+                turns={turns}
+                onRetry={
+                  ask.isPending || isBlocked
+                    ? undefined
+                    : (turn) => send(turn.question, turn.page ?? undefined)
+                }
+              />
+            </MemoryContext>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 text-sm">
               {chatFailed ? (
