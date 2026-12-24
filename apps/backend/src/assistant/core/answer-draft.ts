@@ -1,5 +1,6 @@
 import type {
   AssistantLogEvent,
+  AssistantMemoryPart,
   AssistantStepCode,
 } from "@repo/api/domains/assistant/assistant.schema";
 
@@ -106,6 +107,16 @@ export class AnswerDraft {
 
   finishStep(step: number, code: AssistantStepCode): void {
     this.push({ type: "step", step, code, state: "finished" });
+  }
+
+  /** Every event not yet written and then `part`, for a write that has to store them together. */
+  eventsWith(part: AssistantMemoryPart): PositionedEvent[] {
+    return [...this.events(), { position: this.position + 1, event: part }];
+  }
+
+  /** Call it once `eventsWith` is stored, so the part keeps the position it was stored under. */
+  addMemory(part: AssistantMemoryPart): void {
+    this.push(part);
   }
 
   addUsage(usage: TokenUsage): void {

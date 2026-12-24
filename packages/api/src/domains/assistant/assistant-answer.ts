@@ -33,6 +33,10 @@ export function withAssistantEvent(
       const part = { type, number, source };
       return last ? [...answer.slice(0, -1), part, last] : [...answer, part];
     }
+    case "memory": {
+      const { type, action, id, kind, text, previousText } = event;
+      return [...answer, { type, action, id, kind, text, previousText }];
+    }
     case "answer":
       return event.answer;
     // A tab opened before a deploy can also receive a type it does not know.

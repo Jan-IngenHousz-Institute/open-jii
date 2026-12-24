@@ -111,7 +111,8 @@ export class SessionAuthority implements OperationAuthority {
     );
   }
 
-  private async hasLiveSession(db: DbOrTx, hold = false) {
+  /** With `hold`, the session cannot end before the transaction does. Lock the user first. */
+  async hasLiveSession(db: DbOrTx, hold = false) {
     const { id, userId } = this.caller.session;
     // An API key's stand-in session need not have a UUID, which Postgres would reject.
     if (!isUuid(id)) return false;

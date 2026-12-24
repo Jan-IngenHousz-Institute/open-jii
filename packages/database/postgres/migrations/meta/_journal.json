@@ -582,6 +582,13 @@
       "when": 1798122086965,
       "tag": "0082_row_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798124038766,
+      "tag": "0083_assistant_memories",
+      "breakpoints": true
     }
   ]
 }
