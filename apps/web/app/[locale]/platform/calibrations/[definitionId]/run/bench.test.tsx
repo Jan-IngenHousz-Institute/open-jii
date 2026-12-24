@@ -6,7 +6,7 @@ import {
   createIotDevice,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { act, createTestQueryClient, render, screen } from "@/test/test-utils";
+import { act, createTestQueryClient, render, screen, waitFor } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { useParams, usePathname } from "next/navigation";
 import { describe, expect, it, vi } from "vitest";
@@ -64,6 +64,8 @@ describe("the bench under the calibration's layout", () => {
     });
     server.mount(contract.iot.getCalibrationDefinition, { body: DEFINITION });
     server.mount(contract.iot.listIotDevices, { body: [DEVICE] });
+    server.mount(contract.iot.lookupIotDevice, { body: { device: DEVICE } });
+    server.mount(contract.iot.listIotFirmwareReleases, { body: { releases: [] } });
     server.mount(contract.iot.getActiveDeviceCalibration, { body: null });
     const createSpy = server.mount(contract.iot.createCalibrationRun, {
       status: 201,
@@ -77,7 +79,9 @@ describe("the bench under the calibration's layout", () => {
       { queryClient },
     );
     await screen.findByText("iot.calibration.connect.connected");
-    await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+    const next = screen.getByRole("button", { name: "iot.calibration.cta.next" });
+    await waitFor(() => expect(next).toBeEnabled());
+    await userEvent.click(next);
     await userEvent.type(await screen.findByRole("textbox"), "40");
 
     const failedRead = server.mount(contract.iot.getCalibrationDefinition, { status: 503 });
