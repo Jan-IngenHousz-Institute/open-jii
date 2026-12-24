@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   canWriteAgain,
   isSessionComplete,
+  replacedOnSensor,
 } from "~/features/calibration/domain/calibration-session";
 import { useOpenRunStore } from "~/features/calibration/stores/use-open-run-store";
 import { useSensorWriteStore } from "~/features/calibration/stores/use-sensor-write-store";
@@ -41,6 +42,8 @@ const mocks = vi.hoisted(() => ({
   capture: vi.fn<(procedure: unknown) => Promise<CaptureOutcome>>(),
   verify: vi.fn<(procedure: unknown) => Promise<CaptureOutcome>>(),
   leave: vi.fn<() => Promise<boolean>>(),
+  calibrations: vi.fn<() => Promise<unknown>>(),
+  showAlert: vi.fn<(title: string, message: string) => void>(),
   connected: vi.fn<() => Promise<{ id: string }[]>>(),
 }));
 
@@ -61,8 +64,24 @@ vi.mock("~/shared/api/orpc", () => ({
       approveCalibrationRun: mutation("approve", (body) => mocks.approveRun(body)),
       rejectCalibrationRun: mutation("reject", (body) => mocks.rejectRun(body)),
       reportDeviceCalibrationWrite: mutation("report", (body) => mocks.reportWrite(body)),
+      listDeviceCalibrations: {
+        queryOptions: ({ input, ...options }: { input: unknown } & Record<string, unknown>) => ({
+          ...options,
+          queryKey: ["iot", "calibrations", input],
+          queryFn: () => mocks.calibrations(),
+        }),
+      },
     },
   },
+}));
+vi.mock("~/shared/i18n", () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: Record<string, unknown>) =>
+      values ? `${key} ${JSON.stringify(values)}` : key,
+  }),
+}));
+vi.mock("~/shared/ui/AlertDialog", () => ({
+  showAlert: (title: string, message: string) => mocks.showAlert(title, message),
 }));
 vi.mock("~/features/connection/services/device-connection-manager/device-queries", () => ({
   getConnectedDevices: () => mocks.connected(),
@@ -184,6 +203,20 @@ const WITH_CHECK: CalibrationDefinitionVersion = {
   },
 };
 
+const REPLACED_AT = "2026-12-02T00:00:00.000Z";
+
+/** The approved calibration with a second block, the named ones replaced by later approvals. */
+function twoBlocks(...replaced: string[]): DeviceCalibration {
+  const replacedAt = (block: string) => (replaced.includes(block) ? REPLACED_AT : null);
+  return {
+    ...CALIBRATION,
+    blocks: { ...CALIBRATION.blocks, spec: { coefficients: { gain: 0.8 } } },
+    supersededAt: replaced.length === 2 ? REPLACED_AT : null,
+    blockSupersededAt: { par: replacedAt("par"), spec: replacedAt("spec") },
+    blockWrittenAt: { par: null, spec: null },
+  };
+}
+
 const VERIFIED = { verified: true, exchanges: [] };
 const NOT_VERIFIED = {
   verified: false,
@@ -270,6 +303,7 @@ beforeEach(() => {
   mocks.rejectRun.mockResolvedValue(undefined);
   mocks.reportWrite.mockResolvedValue(CALIBRATION);
   mocks.leave.mockResolvedValue(false);
+  mocks.calibrations.mockResolvedValue([CALIBRATION]);
   mocks.connected.mockResolvedValue([DEVICE]);
 });
 
@@ -522,24 +556,99 @@ describe("useCalibrationRun", () => {
     expect(sessionNow(view).end).toEqual({ kind: "written" });
   });
 
-  it("writes only the blocks no later approval replaced", async () => {
-    mocks.writeBlocks.mockResolvedValue(outcomeOf({ par: VERIFIED }));
-    const view = renderRun();
+  describe("a calibration that later approvals replaced blocks of while its screen was open", () => {
+    beforeEach(() => {
+      mocks.approveRun.mockResolvedValue(twoBlocks());
+      mocks.reportWrite.mockResolvedValue(twoBlocks());
+    });
+
+    it("is read again before the first byte, and only what is still in force is written", async () => {
+      mocks.calibrations.mockResolvedValue([twoBlocks("spec")]);
+      mocks.reportWrite.mockResolvedValue(twoBlocks("spec"));
+      mocks.writeBlocks.mockResolvedValue(outcomeOf({ par: VERIFIED }));
+      const view = renderRun();
+      await approvedSession(view);
+
+      await act(() => view.result.current.write(twoBlocks()));
+
+      expect(mocks.writeBlocks).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        "minipar",
+        CALIBRATION.blocks,
+      );
+      expect(sessionNow(view).end).toEqual({ kind: "written" });
+    });
+
+    it("sends nothing once every block is replaced, and says so", async () => {
+      mocks.calibrations.mockResolvedValue([twoBlocks("par", "spec")]);
+      const view = renderRun();
+      await approvedSession(view);
+
+      await act(() => view.result.current.write(twoBlocks()));
+
+      expect(mocks.writeBlocks).not.toHaveBeenCalled();
+      expect(mocks.reportWrite).not.toHaveBeenCalled();
+      expect(sessionNow(view).end).toEqual({
+        kind: "refused",
+        refusal: {
+          kind: "reason",
+          reason: { code: "CALIBRATION_SUPERSEDED", details: { supersededAt: REPLACED_AT } },
+        },
+      });
+    });
+
+    it("is written as the session holds it when that read fails", async () => {
+      mocks.calibrations.mockRejectedValue(new TypeError("Network request failed"));
+      mocks.writeBlocks.mockResolvedValue(outcomeOf({ par: VERIFIED, spec: VERIFIED }));
+      const view = renderRun();
+      await approvedSession(view);
+
+      await act(() => view.result.current.write(twoBlocks()));
+
+      expect(mocks.calibrations).toHaveBeenCalledTimes(1);
+      expect(mocks.writeBlocks).toHaveBeenCalledWith(
+        expect.anything(),
+        "minipar",
+        twoBlocks().blocks,
+      );
+      expect(sessionNow(view).end).toEqual({ kind: "written" });
+    });
+
+    it("never ends as written when the report's answer calls a written block replaced", async () => {
+      mocks.calibrations.mockResolvedValue([twoBlocks()]);
+      mocks.writeBlocks.mockResolvedValue(outcomeOf({ par: VERIFIED, spec: VERIFIED }));
+      mocks.reportWrite.mockResolvedValue(twoBlocks("par"));
+      const view = renderRun();
+      await approvedSession(view);
+
+      await act(() => view.result.current.write(twoBlocks()));
+
+      expect(sessionNow(view).end).toEqual({ kind: "replaced", reach: "written" });
+      expect(replacedOnSensor(sessionNow(view))).toEqual(["par"]);
+      expect(isSessionComplete(sessionNow(view))).toBe(false);
+    });
+  });
+
+  it("asks to confirm again when the sensor reconnected while the calibration was read", async () => {
+    const reading = deferred<DeviceCalibration[]>();
+    mocks.calibrations.mockReturnValue(reading.promise);
+    const view = renderHook(({ target }) => useCalibrationRun(target), {
+      wrapper,
+      initialProps: { target: targetWith() },
+    });
     await approvedSession(view);
+    const written = view.result.current.write(CALIBRATION);
+    await vi.waitFor(() => expect(mocks.calibrations).toHaveBeenCalled());
 
-    await act(() =>
-      view.result.current.write({
-        ...CALIBRATION,
-        blocks: { ...CALIBRATION.blocks, led: { coefficients: { gain: 0.8 } } },
-        blockSupersededAt: { par: null, led: "2026-12-02T00:00:00.000Z" },
-      }),
-    );
+    view.rerender({ target: targetWith() });
+    reading.resolve([CALIBRATION]);
+    await act(() => written);
 
-    expect(mocks.writeBlocks).toHaveBeenCalledWith(
-      expect.anything(),
-      "minipar",
-      CALIBRATION.blocks,
-    );
+    expect(mocks.writeBlocks).not.toHaveBeenCalled();
+    expect(view.result.current.session).toMatchObject({
+      phase: "confirming",
+      writeObstacle: { kind: "disconnected" },
+    });
   });
 
   it("reports what a stopped check read, and the write stands", async () => {
@@ -556,20 +665,83 @@ describe("useCalibrationRun", () => {
     expect(sessionNow(view).end).toEqual({ kind: "written" });
   });
 
-  it("starts no check once the screen was closed during the write, and leaves the write on record", async () => {
-    mocks.writeBlocks.mockResolvedValue(outcomeOf({ par: VERIFIED }));
-    const view = renderRun(targetWith({ version: WITH_CHECK }));
-    mocks.reportWrite.mockImplementation(async () => {
-      await view.result.current.leave();
-      return CALIBRATION;
+  describe("closed during a write", () => {
+    function renderWriting(target = targetWith({ version: WITH_CHECK })) {
+      return renderHook(({ target }) => useCalibrationRun(target), {
+        wrapper,
+        initialProps: { target },
+      });
+    }
+
+    /** A run whose write is on its way, and what closing it has come to so far. */
+    async function closeWhileWriting() {
+      const writing = deferred<CalibrationWriteOutcome>();
+      mocks.writeBlocks.mockReturnValue(writing.promise);
+      const view = renderWriting();
+      await approvedSession(view);
+      void view.result.current.write(CALIBRATION);
+      await vi.waitFor(() => expect(mocks.writeBlocks).toHaveBeenCalled());
+
+      const closed = vi.fn<(hasToTell: boolean) => void>();
+      act(() => void view.result.current.leave().then(closed));
+      await act(() => Promise.resolve());
+      return { view, writing, closed };
+    }
+
+    it("waits for the write and its report, starts no check, and ends as written", async () => {
+      const report = deferred<DeviceCalibration>();
+      mocks.reportWrite.mockReturnValue(report.promise);
+      const { view, writing, closed } = await closeWhileWriting();
+      expect(view.result.current.session.isClosing).toBe(true);
+      expect(closed).not.toHaveBeenCalled();
+
+      writing.resolve(outcomeOf({ par: VERIFIED }));
+      await vi.waitFor(() => expect(mocks.reportWrite).toHaveBeenCalled());
+      expect(closed).not.toHaveBeenCalled();
+
+      report.resolve(CALIBRATION);
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledWith(false));
+      expect(mocks.reportWrite).toHaveBeenCalledTimes(1);
+      expect(mocks.verify).not.toHaveBeenCalled();
+      expect(view.result.current.session.end).toEqual({ kind: "written" });
     });
-    await approvedSession(view);
 
-    await act(() => view.result.current.write(CALIBRATION));
+    it("stays at the end of a write that was not verified", async () => {
+      const { view, writing, closed } = await closeWhileWriting();
 
-    expect(mocks.reportWrite).toHaveBeenCalledTimes(1);
-    expect(mocks.verify).not.toHaveBeenCalled();
-    expect(sessionNow(view).end).toEqual({ kind: "cancelled" });
+      writing.resolve(outcomeOf({ par: NOT_VERIFIED }));
+
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledWith(true));
+      expect(view.result.current.session).toMatchObject({
+        end: { kind: "unverified" },
+        isClosing: false,
+      });
+    });
+
+    it("stops waiting once the sensor went away, and says what it may hold", async () => {
+      const { view, closed } = await closeWhileWriting();
+
+      view.rerender({ target: targetWith({ version: WITH_CHECK, executor: undefined }) });
+
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledWith(false));
+      expect(mocks.showAlert).toHaveBeenCalledExactlyOnceWith("run.title", "end.unverified");
+    });
+
+    it("sends nothing of a write that had not started", async () => {
+      const reading = deferred<DeviceCalibration[]>();
+      mocks.calibrations.mockReturnValue(reading.promise);
+      const view = renderRun();
+      await approvedSession(view);
+      const written = view.result.current.write(CALIBRATION);
+      await vi.waitFor(() => expect(mocks.calibrations).toHaveBeenCalled());
+
+      await expect(act(() => view.result.current.leave())).resolves.toBe(false);
+      reading.resolve([CALIBRATION]);
+      await act(() => written);
+
+      expect(mocks.writeBlocks).not.toHaveBeenCalled();
+      expect(sessionNow(view).end).toEqual({ kind: "cancelled" });
+    });
   });
 
   it("records an Ambit's stored configuration before the run, and what the write read after it", async () => {
@@ -620,7 +792,7 @@ describe("useCalibrationRun", () => {
       }),
     );
     expect(sessionNow(view).end).toEqual({ kind: "unverified" });
-    expect(canWriteAgain(sessionNow(view).end)).toBe(true);
+    expect(canWriteAgain(sessionNow(view))).toBe(true);
   });
 
   it("writes the same calibration again after an unverified write, under a write id of its own", async () => {
@@ -746,8 +918,8 @@ describe("useCalibrationRun", () => {
     });
   });
 
-  describe("a run closed while its write was under way", () => {
-    async function closeDuringWrite(
+  describe("a run whose screen went away by itself while it wrote", () => {
+    async function goAwayDuringWrite(
       writing: Promise<CalibrationWriteOutcome>,
       target = targetWith(),
     ) {
@@ -763,17 +935,20 @@ describe("useCalibrationRun", () => {
 
     it("puts the write on record and leaves the later run as it was", async () => {
       const writing = deferred<CalibrationWriteOutcome>();
-      const { written, later } = await closeDuringWrite(
+      const { written, later } = await goAwayDuringWrite(
         writing.promise,
         targetWith({ version: WITH_CHECK }),
       );
       const asOpened = sessionNow(later);
       expect(isHeld()).toBe(true);
 
+      mocks.reportWrite.mockImplementation(() => {
+        expect(isHeld()).toBe(false);
+        return Promise.resolve(CALIBRATION);
+      });
       writing.resolve(outcomeOf({ par: VERIFIED }));
       await act(() => written);
 
-      expect(isHeld()).toBe(false);
       expect(mocks.reportWrite).toHaveBeenCalledTimes(1);
       expect(mocks.verify).not.toHaveBeenCalled();
       expect(sessionNow(later)).toEqual(asOpened);
@@ -903,6 +1078,28 @@ describe("useCalibrationRun", () => {
 
     expect(mocks.leave).toHaveBeenCalled();
     expect(sessionNow(view).end).toEqual({ kind: "cancelled" });
+  });
+
+  it("names a light left on when its screen goes away by itself", async () => {
+    mocks.leave.mockResolvedValue(true);
+    const view = renderRun();
+
+    view.unmount();
+
+    const message = `run.mayStillBeOn ${JSON.stringify({ name: "Bench MiniPAR" })}`;
+    await vi.waitFor(() =>
+      expect(mocks.showAlert).toHaveBeenCalledExactlyOnceWith("run.title", message),
+    );
+  });
+
+  it("says nothing when its screen goes away with the light off", async () => {
+    const view = renderRun();
+
+    view.unmount();
+    await vi.waitFor(() => expect(mocks.leave).toHaveBeenCalled());
+    await Promise.resolve();
+
+    expect(mocks.showAlert).not.toHaveBeenCalled();
   });
 
   it("says when the run it left may have left the sensor's light on", async () => {

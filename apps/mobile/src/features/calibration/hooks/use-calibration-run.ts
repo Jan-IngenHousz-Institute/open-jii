@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useStore } from "zustand";
 import {
@@ -7,6 +7,7 @@ import {
   canSendAgain,
 } from "~/features/calibration/domain/calibration-refusal";
 import type { CalibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
+import { isSessionComplete } from "~/features/calibration/domain/calibration-session";
 import type {
   CapturedReadings,
   WriteObstacle,
@@ -19,7 +20,9 @@ import type { RegisterableSensor } from "~/features/connection/domain/sensor-reg
 import type { DeviceCommandExecutor } from "~/features/connection/services/device-command-executor";
 import { getConnectedDevices } from "~/features/connection/services/device-connection-manager/device-queries";
 import { orpc } from "~/shared/api/orpc";
+import { useTranslation } from "~/shared/i18n";
 import type { Device } from "~/shared/types/device";
+import { showAlert } from "~/shared/ui/AlertDialog";
 
 import { writeReportOf } from "@repo/api/domains/iot/calibration/iot-calibration-write-report";
 import type {
@@ -32,7 +35,12 @@ import {
   zReportedFirmwareVersion,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
-import type { CalibrationWriteResults, DeviceIdentity, IDeviceDriver } from "@repo/iot";
+import type {
+  CalibrationWriteOutcome,
+  CalibrationWriteResults,
+  DeviceIdentity,
+  IDeviceDriver,
+} from "@repo/iot";
 import { AmbitDriver, writeCalibrationBlocks } from "@repo/iot";
 
 import { useCalibrationCapture } from "./use-calibration-capture";
@@ -64,6 +72,18 @@ interface LastWriteReport {
   refusal: CalibrationRefusal | null;
 }
 
+/** A write from its first command until it is on record, which closing the run waits for. */
+interface RunningWrite {
+  executor: DeviceCommandExecutor;
+  /** Settles once the write has no command left to send. */
+  sent: Promise<unknown>;
+  /** Settles once its report and its check are done too. */
+  done: Promise<void>;
+  /** Settles once the connection it goes over is gone, which may be long before `sent` does. */
+  sensorGone: Promise<void>;
+  loseSensor: () => void;
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -84,6 +104,7 @@ async function isStillConnected(device: Device): Promise<boolean> {
  */
 export function useCalibrationRun(target: CalibrationRunTarget) {
   const { device, executor, identity, sensor, family, definitionId, reportedSerial } = target;
+  const { t } = useTranslation("calibration");
   const queryClient = useQueryClient();
   const [store] = useState(createCalibrationSessionStore);
   const session = useStore(store);
@@ -100,10 +121,31 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     return () => closeRun(localRunId);
   }, [openRun, closeRun, localRunId]);
 
-  /** False once the operator left the run, when nobody is there to go on with it. */
+  const writingRef = useRef<RunningWrite | null>(null);
+  const executorRef = useRef(executor);
+  executorRef.current = executor;
+  useEffect(() => {
+    const writing = writingRef.current;
+    if (writing !== null && writing.executor !== executor) writing.loseSensor();
+  }, [executor]);
+
+  /** Lets go of the sensor when the screen went away by itself, with nobody left to read its end. */
+  async function leaveWithoutScreen() {
+    const isLightLeftOn = await capture.leave();
+    if (!isLightLeftOn) return;
+    const name = sensor.name ?? sensor.serialNumber;
+    showAlert(t("run.title"), t("run.mayStillBeOn", { name }));
+  }
+
+  const leaveWithoutScreenRef = useRef(leaveWithoutScreen);
+  leaveWithoutScreenRef.current = leaveWithoutScreen;
+  useEffect(() => () => void leaveWithoutScreenRef.current(), []);
+
+  /** False once the operator is leaving the run or left it, when nobody is there to go on with it. */
   function isOngoing(): boolean {
     const isOpen = useOpenRunStore.getState().runs.has(localRunId);
-    return isOpen && store.getState().phase !== "ended";
+    const { phase, isClosing } = store.getState();
+    return isOpen && !isClosing && phase !== "ended";
   }
 
   const invalidateHistory = () =>
@@ -206,7 +248,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
 
   /**
    * The coefficients are on the unit by the time this can fail, so it records without writing
-   * again; a refusal is what it answers with.
+   * again; a refusal is what it answers with. An answer says what is still in force by now.
    */
   async function report(
     calibration: DeviceCalibration,
@@ -215,7 +257,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     { results, postInfo, verification }: WriteOutcome,
   ): Promise<CalibrationRefusal | null> {
     try {
-      await reportWrite.mutateAsync({
+      const reported = await reportWrite.mutateAsync({
         calibrationId: calibration.id,
         writeId,
         ...writeReportOf(results),
@@ -223,6 +265,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
         verification,
         reportedSerial: writtenSerial,
       });
+      session.calibrationRead(reported);
       return null;
     } catch (error) {
       return calibrationRefusal(error);
@@ -268,7 +311,25 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     if (reported !== null) session.lastWriteReported(reported.refusal);
   }
 
-  async function write(calibration: DeviceCalibration) {
+  /**
+   * The calibration as it stands now, since later approvals may have replaced blocks of it while
+   * this screen was open. Without an answer, the one the session holds is written.
+   */
+  async function readAgain(held: DeviceCalibration): Promise<DeviceCalibration> {
+    const calibrations = await queryClient
+      .fetchQuery(
+        orpc.iot.listDeviceCalibrations.queryOptions({
+          input: { deviceId: sensor.id },
+          networkMode: "always",
+          retry: false,
+          meta: { suppressToast: true },
+        }),
+      )
+      .catch((): DeviceCalibration[] => []);
+    return calibrations.find(({ id }) => id === held.id) ?? held;
+  }
+
+  async function write(approved: DeviceCalibration) {
     if (executor === undefined) {
       session.writeUnsent({ kind: "disconnected" });
       return;
@@ -277,6 +338,16 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     session.writeRequested();
     await settleLastWrite();
     if (!isOngoing()) return;
+
+    const calibration = await readAgain(store.getState().calibration ?? approved);
+    if (!isOngoing()) return;
+
+    session.calibrationRead(calibration);
+    const isAnyInForce = Object.keys(blocksInForce(calibration)).length > 0;
+    if (!isAnyInForce) {
+      session.nothingInForce();
+      return;
+    }
 
     let driver: IDeviceDriver;
     try {
@@ -290,23 +361,50 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     }
 
     if (!isOngoing()) return;
-    holdSensor(sensor.id);
-    try {
-      await writeOver(driver, calibration);
-    } finally {
-      releaseSensor(sensor.id);
+    // Whatever is connected by now, the operator confirmed the sensor of the earlier connection.
+    if (executorRef.current !== executor) {
+      session.writeUnsent({ kind: "disconnected" });
+      return;
     }
+
+    const writing = startWrite(executor, driver, calibration);
+    writingRef.current = writing;
+    await writing.done;
+    writingRef.current = null;
   }
 
-  async function writeOver(driver: IDeviceDriver, calibration: DeviceCalibration) {
+  function startWrite(
+    executor: DeviceCommandExecutor,
+    driver: IDeviceDriver,
+    calibration: DeviceCalibration,
+  ): RunningWrite {
+    let loseSensor: () => void = () => undefined;
+    const sensorGone = new Promise<void>((resolve) => {
+      loseSensor = resolve;
+    });
+
     const writeId = uuidv4();
     session.writeStarted(writeId, reportedSerial);
-
-    const { results, postInfo } = await writeCalibrationBlocks(
-      driver,
-      family,
-      blocksInForce(calibration),
+    holdSensor(sensor.id);
+    const sent = writeCalibrationBlocks(driver, family, blocksInForce(calibration)).finally(() =>
+      releaseSensor(sensor.id),
     );
+
+    return {
+      executor,
+      sent,
+      done: recordWrite(sent, calibration, writeId),
+      sensorGone,
+      loseSensor,
+    };
+  }
+
+  async function recordWrite(
+    sent: Promise<CalibrationWriteOutcome>,
+    calibration: DeviceCalibration,
+    writeId: string,
+  ): Promise<void> {
+    const { results, postInfo } = await sent;
     // Before the check starts: a check is operator-paced and the phone may not outlive it.
     const refusal = await report(calibration, writeId, reportedSerial, {
       results,
@@ -314,10 +412,8 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
       verification: undefined,
     });
 
-    // Closed while writing: the write is on record, and nobody is left to answer a check.
-    if (!isOngoing()) return;
-
-    const verification = await check(results);
+    // Nobody is left to answer a check of a run that is closing or gone.
+    const verification = isOngoing() ? await check(results) : undefined;
     const outcome: WriteOutcome = { results, postInfo, verification };
     // A check the server did not take stays open to record again, as a failed first report does.
     const standingRefusal =
@@ -353,14 +449,34 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     session.writeAgain();
   }
 
+  /** Whether the sensor went away with commands of the write still to send. */
+  function isCutOff({ sent, sensorGone }: RunningWrite): Promise<boolean> {
+    return Promise.race([sent.then(() => false), sensorGone.then(() => true)]);
+  }
+
   /**
-   * Stop whatever runs on the sensor, and end a session that had not ended as cancelled. True when
-   * that cut a run short and the sensor's light may still be on.
+   * Stop whatever is read from the sensor, wait for a write and its report, and end a session that
+   * had not ended as cancelled. True when its end has something to tell the operator first: a
+   * light that may still be on, or a write that did not end as written.
    */
   async function leave(): Promise<boolean> {
+    session.closing();
     const isLightLeftOn = await capture.leave();
-    if (isOngoing()) session.cancelled();
-    return isLightLeftOn;
+
+    const writing = writingRef.current;
+    if (writing !== null) {
+      if (await isCutOff(writing)) {
+        showAlert(t("run.title"), t("end.unverified"));
+        return false;
+      }
+      await writing.done;
+    }
+    if (store.getState().phase !== "ended") session.cancelled();
+
+    const isWriteShort = writing !== null && !isSessionComplete(store.getState());
+    const hasToTell = isLightLeftOn || isWriteShort;
+    if (hasToTell) session.keptOpen();
+    return hasToTell;
   }
 
   return {
