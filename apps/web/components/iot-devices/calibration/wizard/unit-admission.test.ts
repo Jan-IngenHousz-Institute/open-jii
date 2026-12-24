@@ -43,6 +43,13 @@ describe("admitUnit", () => {
     });
   });
 
+  it("refuses a device the platform does not let the operator open", () => {
+    expect(admitUnit("minipar", MATCHED, { kind: "forbidden" })).toEqual({
+      kind: "refused",
+      refusal: { kind: "noEditAccess" },
+    });
+  });
+
   it("refuses a bench reference, and says who may remove the mark", () => {
     const marked = onRecord({ id: "device-1", benchReferenceAt: MARKED });
     const viewed = onRecord({

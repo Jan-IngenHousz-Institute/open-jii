@@ -5639,6 +5639,22 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(createRun.called).toBe(false);
       });
 
+      it("refuses a unit whose device the operator may not open, with nothing to ask again", async () => {
+        attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+        server.mount(contract.iot.getIotDevice, { status: 403, body: { message: "Forbidden" } });
+        server.mount(contract.iot.lookupIotDevice, { body: { device: REGISTERED } });
+        renderSitting();
+        await chooseProcedure();
+
+        expect(await screen.findAllByText("iot.calibration.editAccessNeeded")).toHaveLength(2);
+        expect(screen.queryByText("iot.calibration.connect.deviceUnread")).toBeNull();
+        expect(screen.queryByRole("button", { name: "iot.devices.unitLookup.retry" })).toBeNull();
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+        expect(
+          screen.getByRole("button", { name: "iot.calibration.sitting.nextUnit" }),
+        ).toBeInTheDocument();
+      });
+
       it("says the device's record could not be read, and reads it again", async () => {
         attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
         server.mount(contract.iot.getIotDevice, { status: 500 });

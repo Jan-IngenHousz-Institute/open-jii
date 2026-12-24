@@ -12,6 +12,8 @@ export type DeviceRead =
   | { kind: "unmatched" }
   | { kind: "reading" }
   | { kind: "failed" }
+  /** The platform answered that the operator may not open the device, so asking again changes nothing. */
+  | { kind: "forbidden" }
   | { kind: "read"; device: DeviceOnRecord };
 
 /** The unit as its port answered. */
@@ -64,7 +66,11 @@ export function admitUnit(
   unit: AnsweredUnit | undefined,
   record: DeviceRead,
 ): UnitAdmission {
-  const refusal = refuseWrite(expected, unit) ?? refuseDevice(record);
+  const unitRefusal = refuseWrite(expected, unit);
+  if (record.kind === "forbidden") {
+    return { kind: "refused", refusal: unitRefusal ?? { kind: "noEditAccess" } };
+  }
+  const refusal = unitRefusal ?? refuseDevice(record);
   if (refusal !== null) {
     return { kind: "refused", refusal };
   }

@@ -69,6 +69,7 @@ import {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { identifyUnit, reportedSerialOf } from "@repo/api/domains/iot/iot.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
 import type { CalibrationWriteResults, CaptureProcedure } from "@repo/iot";
 import {
@@ -591,6 +592,8 @@ export function CalibrationWizard({
 
   function deviceOnRecord(): DeviceRead {
     if (runDeviceId === null) return { kind: "unmatched" };
+    // Before what the page holds, which can be from before the operator lost the device.
+    if (getOpenAPIError(deviceDetail.failureReason)?.status === 403) return { kind: "forbidden" };
     if (deviceDetail.data !== undefined) return { kind: "read", device: deviceDetail.data };
     return { kind: deviceDetail.isError ? "failed" : "reading" };
   }
