@@ -28584,6 +28584,51 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "exchanges": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                },
+                                "additionalProperties": {
+                                  "maxItems": 256,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "command": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 512
+                                      },
+                                      "reply": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "error": {
+                                        "type": "string"
+                                      },
+                                      "cut": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "command",
+                                      "reply"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -28591,7 +28636,8 @@
                           "reportedAt",
                           "reportedBy",
                           "reportedSerial",
-                          "results"
+                          "results",
+                          "exchanges"
                         ],
                         "additionalProperties": false
                       }
@@ -29381,6 +29427,51 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "exchanges": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                  },
+                                  "additionalProperties": {
+                                    "maxItems": 256,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "command": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 512
+                                        },
+                                        "reply": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "error": {
+                                          "type": "string"
+                                        },
+                                        "cut": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "command",
+                                        "reply"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -29388,7 +29479,8 @@
                             "reportedAt",
                             "reportedBy",
                             "reportedSerial",
-                            "results"
+                            "results",
+                            "exchanges"
                           ],
                           "additionalProperties": false
                         }
@@ -29567,6 +29659,44 @@
                       ]
                     }
                   },
+                  "exchanges": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                    },
+                    "additionalProperties": {
+                      "maxItems": 256,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "command": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "reply": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "error": {
+                            "type": "string"
+                          },
+                          "cut": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "command",
+                          "reply"
+                        ]
+                      }
+                    },
+                    "description": "Per block, every command sent to the unit and its reply, in order, up to where the block stopped."
+                  },
                   "postInfo": {
                     "type": "object",
                     "propertyNames": {
@@ -29643,7 +29773,8 @@
                 },
                 "required": [
                   "writeId",
-                  "writeResults"
+                  "writeResults",
+                  "exchanges"
                 ]
               }
             }
@@ -29859,6 +29990,51 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "exchanges": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                                },
+                                "additionalProperties": {
+                                  "maxItems": 256,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "command": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 512
+                                      },
+                                      "reply": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "error": {
+                                        "type": "string"
+                                      },
+                                      "cut": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "command",
+                                      "reply"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -29866,7 +30042,8 @@
                           "reportedAt",
                           "reportedBy",
                           "reportedSerial",
-                          "results"
+                          "results",
+                          "exchanges"
                         ],
                         "additionalProperties": false
                       }

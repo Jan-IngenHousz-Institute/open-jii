@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { MAX_PROCEDURE_STEPS } from "./iot-calibration-procedure.schema.ts";
 import {
+  BLOCK_REPLIES_MAX_CHARS,
   MAX_PAYLOAD_SERIES,
   MAX_SERIES_CELL_TEXT,
   zCalibrationBlocks,
@@ -425,15 +426,87 @@ describe("serialsMatch", () => {
 describe("zReportDeviceCalibrationWriteBody", () => {
   const calibrationId = "33333333-3333-4333-8333-333333333333";
   const writeId = "77777777-7777-4777-8777-777777777777";
+  const exchanges = {
+    par: [
+      { command: "set_spec, 1.1893", reply: null },
+      { command: "reboot", reply: "FW: 1.1.3" },
+    ],
+  };
+
+  /** One block whose replies hold this many characters together, split over two replies. */
+  function reportWithReplies(characters: number) {
+    const first = Math.floor(characters / 2);
+    return {
+      calibrationId,
+      writeId,
+      writeResults: { par: { verified: true } },
+      exchanges: {
+        par: [
+          { command: "cal_par_slope,0.96", reply: "x".repeat(first) },
+          { command: "get_cal_par", reply: "x".repeat(characters - first) },
+        ],
+      },
+    };
+  }
 
   it("records what each block's write came to", () => {
     const result = zReportDeviceCalibrationWriteBody.safeParse({
       calibrationId,
       writeId,
       writeResults: { par: { verified: true } },
+      exchanges,
       reportedSerial: "a4cf12aa93b0",
     });
+    expect(result.data?.exchanges).toEqual(exchanges);
+  });
+
+  it("refuses a report without the commands it sent", () => {
+    const result = zReportDeviceCalibrationWriteBody.safeParse({
+      calibrationId,
+      writeId,
+      writeResults: { par: { verified: true } },
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("takes a block whose replies hold exactly the cap", () => {
+    const result = zReportDeviceCalibrationWriteBody.safeParse(
+      reportWithReplies(BLOCK_REPLIES_MAX_CHARS),
+    );
     expect(result.success).toBe(true);
+  });
+
+  it("refuses a block whose replies go one character over the cap", () => {
+    const result = zReportDeviceCalibrationWriteBody.safeParse(
+      reportWithReplies(BLOCK_REPLIES_MAX_CHARS + 1),
+    );
+    expect(result.success).toBe(false);
+  });
+
+  it("keeps a refused command's error beside a null reply", () => {
+    const refused = {
+      par: [
+        { command: "get_cal_par", reply: null, error: "MiniPAR replied error:unknown_command" },
+      ],
+    };
+    const result = zReportDeviceCalibrationWriteBody.safeParse({
+      calibrationId,
+      writeId,
+      writeResults: { par: { verified: true } },
+      exchanges: refused,
+    });
+    expect(result.data?.exchanges).toEqual(refused);
+  });
+
+  it("counts a block's errors toward the cap with its replies", () => {
+    const atCap = reportWithReplies(BLOCK_REPLIES_MAX_CHARS - 1);
+    const withError = {
+      ...atCap,
+      exchanges: {
+        par: [...atCap.exchanges.par, { command: "set_spec, 1.1893", reply: null, error: "xy" }],
+      },
+    };
+    expect(zReportDeviceCalibrationWriteBody.safeParse(withError).success).toBe(false);
   });
 
   // An empty report would still stamp the calibration as written to the device.
@@ -442,6 +515,7 @@ describe("zReportDeviceCalibrationWriteBody", () => {
       calibrationId,
       writeId,
       writeResults: {},
+      exchanges: {},
     });
     expect(result.success).toBe(false);
   });
@@ -451,6 +525,7 @@ describe("zReportDeviceCalibrationWriteBody", () => {
     const result = zReportDeviceCalibrationWriteBody.safeParse({
       calibrationId,
       writeResults: { par: { verified: true } },
+      exchanges,
     });
     expect(result.success).toBe(false);
   });
@@ -474,6 +549,7 @@ describe("zDeviceCalibration", () => {
         reportedBy: "55555555-5555-4555-8555-555555555555",
         reportedSerial: null,
         results: { par: { verified: true } },
+        exchanges: { par: [{ command: "cal_par_slope,0.96", reply: "0.96" }] },
       },
     ],
     blockWrittenAt: { par: "2026-09-01T10:06:00.000Z" },
@@ -505,6 +581,17 @@ describe("zDeviceCalibration", () => {
     });
 
     expect(result.data?.writes).toEqual([backfilled]);
+  });
+
+  it("carries a write recorded before reports kept commands as missing, not as none", () => {
+    const earlier = { ...calibration.writes[0], exchanges: null };
+    const result = zDeviceCalibration.safeParse({
+      ...calibration,
+      writtenSerial: null,
+      writes: [earlier],
+    });
+
+    expect(result.data?.writes[0].exchanges).toBeNull();
   });
 
   it("carries a block no report has verified yet as null", () => {

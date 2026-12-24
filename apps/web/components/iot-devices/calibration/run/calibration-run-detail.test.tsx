@@ -32,6 +32,7 @@ const VERIFIED_REPORT = {
   reportedBy: null,
   reportedSerial: null,
   results: { par: { verified: true } },
+  exchanges: null,
 };
 
 function renderDetail(onBack = vi.fn()) {

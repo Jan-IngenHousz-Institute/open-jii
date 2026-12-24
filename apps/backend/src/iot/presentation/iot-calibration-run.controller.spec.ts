@@ -3,6 +3,7 @@ import { StatusCodes } from "http-status-codes";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import { BLOCK_REPLIES_MAX_CHARS } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
   CalibrationDefinition,
   CalibrationRun,
@@ -49,6 +50,12 @@ const DEFINITION_BODY = {
 const PAYLOAD = { par_sweep: [{ par_raw: 148.2 }] };
 
 const PARAMS = { lamp_output: 1523.456789, fixture_id: "FX-07", dark_corrected: true };
+const PAR_EXCHANGES = {
+  par: [
+    { command: "cal_par_slope,1.19", reply: "1.19" },
+    { command: "get_cal_par", reply: "slope=1.190000" },
+  ],
+};
 
 const COMPUTED = {
   status: "computed",
@@ -237,7 +244,11 @@ describe("IotCalibrationRunController", () => {
             }),
           )
           .withAuth(userId)
-          .send({ writeId: crypto.randomUUID(), writeResults: { par: { verified: true } } })
+          .send({
+            writeId: crypto.randomUUID(),
+            writeResults: { par: { verified: true } },
+            exchanges: {},
+          })
           .expect(StatusCodes.CONFLICT);
 
         const history: SuperTestResponse<DeviceCalibration[]> = await testApp
@@ -438,6 +449,7 @@ describe("IotCalibrationRunController", () => {
         .send({
           writeId: crypto.randomUUID(),
           writeResults: { par: { verified: true } },
+          exchanges: PAR_EXCHANGES,
           postInfo: { helloReply: "MiniPAR 1.03 cal_par_slope=1.19" },
           verification: { par_check: [{ par: 402.9 }] },
         })
@@ -452,6 +464,7 @@ describe("IotCalibrationRunController", () => {
         reportedBy: userId,
         reportedSerial: null,
         results: { par: { verified: true } },
+        exchanges: PAR_EXCHANGES,
       });
       expect(response.body.blockWrittenAt).toEqual({ par: response.body.writtenToDeviceAt });
 
@@ -476,7 +489,29 @@ describe("IotCalibrationRunController", () => {
         .send({
           writeId: crypto.randomUUID(),
           writeResults: { par: { verified: true } },
+          exchanges: {},
           verification: { par_sweep: [{ par_raw: 1 }] },
+        })
+        .expect(StatusCodes.BAD_REQUEST);
+    });
+
+    it("returns 400 for a block whose replies go over the cap", async () => {
+      const run = await createRun(definitionId);
+      const applied = await approveRun(run.body.id);
+
+      await testApp
+        .post(
+          testApp.resolveOrpcPath(contract.iot.reportDeviceCalibrationWrite, {
+            calibrationId: applied.body.id,
+          }),
+        )
+        .withAuth(userId)
+        .send({
+          writeId: crypto.randomUUID(),
+          writeResults: { par: { verified: true } },
+          exchanges: {
+            par: [{ command: "reboot", reply: "x".repeat(BLOCK_REPLIES_MAX_CHARS + 1) }],
+          },
         })
         .expect(StatusCodes.BAD_REQUEST);
     });
@@ -492,7 +527,11 @@ describe("IotCalibrationRunController", () => {
           }),
         )
         .withAuth(userId)
-        .send({ writeId: crypto.randomUUID(), writeResults: { led: { verified: true } } })
+        .send({
+          writeId: crypto.randomUUID(),
+          writeResults: { led: { verified: true } },
+          exchanges: {},
+        })
         .expect(StatusCodes.BAD_REQUEST);
     });
 
@@ -508,7 +547,11 @@ describe("IotCalibrationRunController", () => {
             testApp.resolveOrpcPath(contract.iot.reportDeviceCalibrationWrite, { calibrationId }),
           )
           .withAuth(grantee)
-          .send({ writeResults: { par: { verified: true } } });
+          .send({
+            writeId: crypto.randomUUID(),
+            writeResults: { par: { verified: true } },
+            exchanges: PAR_EXCHANGES,
+          });
 
       beforeEach(async () => {
         grantee = await testApp.createTestUser({ name: "Cora Colleague" });
@@ -682,7 +725,9 @@ describe("IotCalibrationRunController", () => {
         calibrationId: applied.body.id,
       });
       const write = {
+        writeId: crypto.randomUUID(),
         writeResults: { par: { verified: true } },
+        exchanges: PAR_EXCHANGES,
         verification: { par_check: [{ par: 402.9 }] },
       };
 
@@ -816,7 +861,11 @@ describe("IotCalibrationRunController", () => {
                 }),
               )
               .withAuth(userId)
-              .send({ writeId: crypto.randomUUID(), writeResults: { par: { verified: true } } }),
+              .send({
+                writeId: crypto.randomUUID(),
+                writeResults: { par: { verified: true } },
+                exchanges: {},
+              }),
         },
       ];
 

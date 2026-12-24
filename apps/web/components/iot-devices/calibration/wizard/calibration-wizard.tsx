@@ -30,13 +30,12 @@ import type {
   CalibrationFamily,
   CalibrationRun,
   CalibrationRunPayload,
-  CalibrationWriteResults,
   DeviceCalibration,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
-import type { IDeviceDriver } from "@repo/iot";
+import type { CalibrationWriteResults, IDeviceDriver } from "@repo/iot";
 import {
   canReadSerialOverInfo,
   canWriteCalibration,
@@ -67,6 +66,7 @@ import { CalibrationWriteStep } from "./calibration-write-step";
 import type { SessionUnit } from "./session-unit";
 import { unitAlreadyDone } from "./session-unit";
 import { unitOnPort } from "./unit-on-port";
+import { writeReportOf } from "./write-report";
 
 type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "write" | "done";
 
@@ -431,7 +431,7 @@ export function CalibrationWizard({
       await reportWrite.mutateAsync({
         calibrationId: applied.id,
         writeId: id,
-        writeResults: results,
+        ...writeReportOf(results),
         postInfo: state,
         verification: checked,
         reportedSerial: serial,

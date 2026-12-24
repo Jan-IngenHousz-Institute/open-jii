@@ -4,7 +4,7 @@ import { Result, failure, success } from "../../../../common/utils/fp-utils";
 import type {
   ActiveCalibrationBlockDto,
   ActiveDeviceCalibrationDto,
-  DeviceCalibrationDto,
+  DeviceCalibrationSummaryDto,
 } from "../../../core/models/iot-calibration.model";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
 
@@ -22,7 +22,7 @@ export class GetActiveDeviceCalibrationUseCase {
   constructor(private readonly runRepository: IotCalibrationRunRepository) {}
 
   async execute(deviceId: string): Promise<Result<ActiveDeviceCalibrationDto | null>> {
-    const history = await this.runRepository.listCalibrationsByDevice(deviceId);
+    const history = await this.runRepository.listCalibrationSummariesByDevice(deviceId);
     if (history.isFailure()) {
       return failure(history.error);
     }
@@ -35,7 +35,7 @@ export class GetActiveDeviceCalibrationUseCase {
 
   /** Approvals arrive newest first, so the first sighting of a block is the one in force. */
   private newestBlockPerName(
-    history: DeviceCalibrationDto[],
+    history: DeviceCalibrationSummaryDto[],
   ): Record<string, ActiveCalibrationBlockDto> {
     const inForce: Record<string, ActiveCalibrationBlockDto> = {};
 

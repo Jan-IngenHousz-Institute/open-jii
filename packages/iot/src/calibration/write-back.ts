@@ -18,9 +18,20 @@ export type AppliedCalibrationBlocks = Record<
   { coefficients: Record<string, CoefficientValue> }
 >;
 
+/** One command as it went to the device, and what the device printed back. */
+export interface DeviceExchange {
+  command: string;
+  // Null when the device printed nothing, or when the command failed: then `error` says why.
+  reply: string | null;
+  /** The driver's reason the command failed, which quotes the device's line when it printed one. */
+  error?: string;
+}
+
 export interface CoefficientWriteResult {
   verified: boolean;
   error?: string;
+  /** Every command sent for the block and its reply, in order, up to where the block stopped. */
+  exchanges: DeviceExchange[];
 }
 
 export type CalibrationWriteResults = Record<string, CoefficientWriteResult>;
@@ -318,6 +329,35 @@ export function canWriteCalibration(
   return writableCalibrationBlocks(family, blocks).length > 0;
 }
 
+/** One block's view of the device: every command it sends is kept with the reply. */
+class RecordingDriver {
+  readonly exchanges: DeviceExchange[] = [];
+
+  constructor(private readonly driver: IDeviceDriver) {}
+
+  async execute(command: string): Promise<CommandResult<unknown>> {
+    const result = await this.driver.execute(command);
+    this.record(command, result);
+    return result;
+  }
+
+  record(command: string, result: CommandResult<unknown>): void {
+    if (!result.success) {
+      const error = result.error?.message ?? `"${command}" failed`;
+      this.exchanges.push({ command, reply: null, error: storable(error) });
+      return;
+    }
+
+    const reply = typeof result.data === "string" ? storable(result.data) : null;
+    this.exchanges.push({ command, reply });
+  }
+}
+
+/** A record cannot hold NUL, and one stray byte from the device must not cost the write its record. */
+function storable(text: string): string {
+  return text.split("\u0000").join("\uFFFD");
+}
+
 /** Spaces every command in one session by the family's pause. */
 class WritePacer {
   private sent = false;
@@ -338,6 +378,7 @@ interface PendingReadback {
   block: string;
   readback: BlockReadback;
   written: Record<string, CoefficientValue>;
+  recorder: RecordingDriver;
 }
 
 /** A block is verified only when every coefficient was confirmed; the first failure stops the block. */
@@ -354,27 +395,33 @@ export async function writeCalibrationBlocks(
   const pending: PendingReadback[] = [];
 
   for (const [block, { coefficients }] of Object.entries(blocks)) {
-    results[block] = writers
-      ? await writeBlock(driver, writers, block, coefficients, pacer, sleep, pending)
+    const recording = new RecordingDriver(driver);
+    const outcome = writers
+      ? await writeBlock(recording, writers, block, coefficients, pacer, sleep, pending)
       : { verified: false, error: `The platform cannot write calibrations to a ${family} device` };
+    results[block] = {
+      ...outcome,
+      ...(outcome.error !== undefined && { error: storable(outcome.error) }),
+      exchanges: recording.exchanges,
+    };
   }
 
   for (const [block, error] of await readBackShared(driver, pending, pacer)) {
-    results[block] = { verified: false, error };
+    results[block] = { ...results[block], verified: false, error: storable(error) };
   }
 
   return results;
 }
 
 async function writeBlock(
-  driver: IDeviceDriver,
+  driver: RecordingDriver,
   family: FamilyCalibrationWriters,
   block: string,
   coefficients: Record<string, CoefficientValue>,
   pacer: WritePacer,
   sleep: (ms: number) => Promise<void>,
   pending: PendingReadback[],
-): Promise<CoefficientWriteResult> {
+): Promise<Omit<CoefficientWriteResult, "exchanges">> {
   const writers = family.blocks[block];
   if (!writers) {
     return { verified: false, error: `No writers for block "${block}"` };
@@ -402,7 +449,7 @@ async function writeBlock(
   const readback = writers.readback;
   if (readback?.shared) {
     // The shared reply is read once the whole session is written; it downgrades this there.
-    pending.push({ block, readback, written: coefficients });
+    pending.push({ block, readback, written: coefficients, recorder: driver });
     return { verified: true };
   }
 
@@ -418,7 +465,7 @@ async function writeBlock(
 }
 
 function writeCoefficient(
-  driver: IDeviceDriver,
+  driver: RecordingDriver,
   writer: CoefficientWriter,
   label: string,
   value: CoefficientValue,
@@ -436,7 +483,7 @@ function writeCoefficient(
 }
 
 async function writeScalar(
-  driver: IDeviceDriver,
+  driver: RecordingDriver,
   writer: Extract<CoefficientWriter, { kind: "scalar" }>,
   label: string,
   value: CoefficientValue,
@@ -455,7 +502,7 @@ async function writeScalar(
 }
 
 async function writeArray(
-  driver: IDeviceDriver,
+  driver: RecordingDriver,
   writer: Extract<CoefficientWriter, { kind: "array" }>,
   label: string,
   value: CoefficientValue,
@@ -481,7 +528,7 @@ async function writeArray(
 
 /** One command carries the whole vector, so a value the firmware cannot take is refused first. */
 async function writeVector(
-  driver: IDeviceDriver,
+  driver: RecordingDriver,
   writer: Extract<CoefficientWriter, { kind: "vector" }>,
   label: string,
   value: CoefficientValue,
@@ -518,7 +565,7 @@ function outsideEntryRange(entries: VectorEntryRange, values: number[]): string 
 }
 
 async function sendAndVerify(
-  driver: IDeviceDriver,
+  driver: RecordingDriver,
   command: string,
   verify: (reply: unknown) => boolean,
   label: string,
@@ -534,7 +581,7 @@ async function sendAndVerify(
 }
 
 async function sendReadback(
-  driver: IDeviceDriver,
+  driver: IDeviceDriver | RecordingDriver,
   command: string,
   pacer: WritePacer,
 ): Promise<CommandResult<unknown>> {
@@ -545,7 +592,8 @@ async function sendReadback(
 /**
  * Blocks whose values all come out of one reply, Ambit's boot dump among them: the
  * command runs once per session, after every block has been written, and each block
- * reads its own coefficients out of the same answer. Only the disagreements come back.
+ * reads its own coefficients out of the same answer, which each block keeps among its
+ * exchanges. Only the disagreements come back.
  */
 async function readBackShared(
   driver: IDeviceDriver,
@@ -555,12 +603,13 @@ async function readBackShared(
   const replies = new Map<string, CommandResult<unknown>>();
   const failures = new Map<string, string>();
 
-  for (const { block, readback, written } of pending) {
+  for (const { block, readback, written, recorder } of pending) {
     let reply = replies.get(readback.command);
     if (!reply) {
       reply = await sendReadback(driver, readback.command, pacer);
       replies.set(readback.command, reply);
     }
+    recorder.record(readback.command, reply);
 
     const disagreement = checkReadback(reply, readback, block, written);
     if (disagreement) {
@@ -589,7 +638,8 @@ function checkReadback(
 
   const reported = readback.parse(result.data);
   if (!reported) {
-    return `Device readback for "${block}" could not be read: ${JSON.stringify(result.data)}`;
+    // The reply itself is among the block's exchanges; a boot dump would not fit in an error.
+    return `Device readback for "${block}" could not be read`;
   }
 
   const tolerance = readback.tolerance ?? DEFAULT_READBACK_TOLERANCE;

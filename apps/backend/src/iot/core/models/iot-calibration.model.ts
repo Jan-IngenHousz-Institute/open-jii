@@ -10,6 +10,7 @@ import {
   zCalibrationOutputSchema,
   zCalibrationRunParams,
   zCalibrationRunPayload,
+  zCalibrationWriteExchanges,
   zCalibrationWriteResults,
   zSkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -55,7 +56,10 @@ export const selectCalibrationRunSchema = createSelectSchema(calibrationRuns).ex
 
 export const selectDeviceCalibrationWriteSchema = createSelectSchema(deviceCalibrationWrites)
   .omit({ calibrationId: true, writeId: true })
-  .extend({ results: zCalibrationWriteResults });
+  .extend({
+    results: zCalibrationWriteResults,
+    exchanges: zCalibrationWriteExchanges.nullable(),
+  });
 
 export const selectDeviceCalibrationSchema = createSelectSchema(deviceCalibrations).extend({
   blocks: zAppliedCalibrationBlocks,
@@ -73,6 +77,11 @@ export type CalibrationDefinitionDto = z.infer<typeof selectCalibrationDefinitio
 export type CalibrationRunDto = z.infer<typeof selectCalibrationRunSchema>;
 export type DeviceCalibrationWriteDto = z.infer<typeof selectDeviceCalibrationWriteSchema>;
 export type DeviceCalibrationDto = z.infer<typeof selectDeviceCalibrationSchema>;
+export type DeviceCalibrationWriteSummaryDto = Omit<DeviceCalibrationWriteDto, "exchanges">;
+/** A calibration whose writes leave out their exchanges, for reads that need only the verdicts. */
+export type DeviceCalibrationSummaryDto = Omit<DeviceCalibrationDto, "writes"> & {
+  writes: DeviceCalibrationWriteSummaryDto[];
+};
 
 /** Run row plus the version of the definition that produced it (join-derived). */
 export type CalibrationRunWithVersionDto = CalibrationRunDto & { definitionVersion: number };

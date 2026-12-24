@@ -376,12 +376,52 @@ export const zCalibrationRunPathParam = z.object({
  * another. Nothing is rolled back, so a block that failed part way through may
  * have left earlier coefficients on the device; the error names the one that failed.
  */
+export const WRITE_ERROR_MAX_CHARS = 2000;
+
 export const zCalibrationWriteResult = z.object({
   verified: z.boolean(),
-  error: z.string().max(2000).optional(),
+  error: z.string().max(WRITE_ERROR_MAX_CHARS).optional(),
 });
 
 export const zCalibrationWriteResults = z.record(zCoefficientName, zCalibrationWriteResult);
+
+/**
+ * What one block's replies and errors may hold together. An Ambit's read-back is its whole
+ * boot dump, and every block it verifies keeps a copy, so the cap is sized to that dump with
+ * room to spare. A client cuts a longer reply to fit, so the write is still recorded.
+ */
+export const BLOCK_REPLIES_MAX_CHARS = 16_384;
+
+/** Far above the longest block a writer sends, a MiniPAR's spectral channels and their read-back. */
+const MAX_BLOCK_EXCHANGES = 256;
+
+/** One command as it went to the unit and what the unit printed back. */
+export const zDeviceExchange = z.object({
+  command: z.string().min(1).max(512),
+  // Null when the unit printed nothing back, or when the command failed and `error` says why.
+  reply: z.string().nullable(),
+  // The driver's reason a command failed, quoting the unit's line when it printed one.
+  error: z.string().optional(),
+  // Set when the reply or error ran past the block's share and only its start was kept.
+  cut: z.boolean().optional(),
+});
+
+/** One block's exchanges with the unit, in the order they crossed the wire. */
+export const zBlockExchanges = z
+  .array(zDeviceExchange)
+  .max(MAX_BLOCK_EXCHANGES)
+  .refine(
+    (exchanges) =>
+      exchanges.reduce(
+        (total, { reply, error }) => total + (reply?.length ?? 0) + (error?.length ?? 0),
+        0,
+      ) <= BLOCK_REPLIES_MAX_CHARS,
+    {
+      message: `A block's replies and errors hold at most ${BLOCK_REPLIES_MAX_CHARS} characters together`,
+    },
+  );
+
+export const zCalibrationWriteExchanges = z.record(zCoefficientName, zBlockExchanges);
 
 /** One write to the unit as it was reported. The log is append-only, so a later write never rewrites an earlier one. */
 export const zCalibrationWrite = z.object({
@@ -391,6 +431,8 @@ export const zCalibrationWrite = z.object({
   reportedBy: z.string().guid().nullable(),
   reportedSerial: zReportedSerial.nullable(),
   results: zCalibrationWriteResults,
+  // Null for a write recorded before reports kept the commands and replies.
+  exchanges: zCalibrationWriteExchanges.nullable(),
 });
 
 export const zDeviceCalibration = z.object({
@@ -460,6 +502,9 @@ export const zReportDeviceCalibrationWriteBody = zDeviceCalibrationPathParam.ext
   writeResults: zCalibrationWriteResults.refine((results) => Object.keys(results).length > 0, {
     message: "A write report names at least one block",
   }),
+  exchanges: zCalibrationWriteExchanges.describe(
+    "Per block, every command sent to the unit and its reply, in order, up to where the block stopped.",
+  ),
   // Device state after the write; the counterpart of preInfo.
   postInfo: zInfoRecord.optional(),
   verification: zCalibrationRunPayload.optional(),
@@ -719,6 +764,8 @@ export type AppliedCalibrationBlocks = z.infer<typeof zAppliedCalibrationBlocks>
 export type CalibrationRunParams = z.infer<typeof zCalibrationRunParams>;
 export type SkippedSeriesList = z.infer<typeof zSkippedSeriesList>;
 export type CalibrationWriteResults = z.infer<typeof zCalibrationWriteResults>;
+export type DeviceExchange = z.infer<typeof zDeviceExchange>;
+export type CalibrationWriteExchanges = z.infer<typeof zCalibrationWriteExchanges>;
 export type CalibrationWrite = z.infer<typeof zCalibrationWrite>;
 export type CalibrationRunStatus = z.infer<typeof zCalibrationRunStatus>;
 export type CalibrationInputSource = z.infer<typeof zCalibrationInputSource>;

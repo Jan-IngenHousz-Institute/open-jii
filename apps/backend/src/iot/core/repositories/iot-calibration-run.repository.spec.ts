@@ -94,7 +94,15 @@ describe("IotCalibrationRunRepository", () => {
   const report = (
     writeResults: CalibrationWriteResults,
     extra: Partial<Parameters<IotCalibrationRunRepository["markWritten"]>[1]> = {},
-  ) => ({ writeId: crypto.randomUUID(), reportedBy: userId, writeResults, ...extra });
+  ) => ({
+    writeId: crypto.randomUUID(),
+    reportedBy: userId,
+    writeResults,
+    exchanges: Object.fromEntries(
+      Object.keys(writeResults).map((block) => [block, [{ command: `set_${block}`, reply: null }]]),
+    ),
+    ...extra,
+  });
 
   it("persists a run and joins the definition version", async () => {
     const run = await createComputedRun();
@@ -295,6 +303,66 @@ describe("IotCalibrationRunRepository", () => {
       expect(written.value.writes[0].reportedAt).toEqual(written.value.writtenToDeviceAt);
     });
 
+    it("keeps each block's commands and replies on the write's entry, in order", async () => {
+      const approved = await approveTwoBlocks();
+      const exchanges = {
+        par: [
+          { command: "set_spec, 1.1900", reply: null },
+          { command: "reboot", reply: "FW: MAC:A0B1C2D3E4F5\nFW: 1.1.3" },
+        ],
+        led: [
+          { command: "set_act, 0.8000", reply: null, error: "Ambit refused set_act: range" },
+          { command: "reboot", reply: "FW: MAC:A0B1C2D3E4F5\nFW: 1.1.3", cut: true },
+        ],
+      };
+
+      const written = await repository.markWritten(
+        approved.id,
+        report({ par: { verified: true }, led: { verified: false } }, { exchanges }),
+      );
+      assertSuccess(written);
+
+      const read = await repository.findCalibrationById(approved.id);
+      assertSuccess(read);
+      expect(read.value?.writes.map((write) => write.exchanges)).toEqual([exchanges]);
+    });
+
+    it("lists a device's calibrations as the full list does, without each write's exchanges", async () => {
+      const approved = await approveTwoBlocks();
+      const written = await repository.markWritten(
+        approved.id,
+        report({ par: { verified: true }, led: { verified: false } }),
+      );
+      assertSuccess(written);
+
+      const full = await repository.listCalibrationsByDevice(deviceId);
+      const summaries = await repository.listCalibrationSummariesByDevice(deviceId);
+      assertSuccess(full);
+      assertSuccess(summaries);
+
+      expect(summaries.value[0].writes[0]).not.toHaveProperty("exchanges");
+      expect(summaries.value).toEqual(
+        full.value.map(({ writes, ...calibration }) => ({
+          ...calibration,
+          writes: writes.map(({ exchanges: _exchanges, ...write }) => write),
+        })),
+      );
+    });
+
+    it("reads an entry logged before reports kept commands as missing, not as none sent", async () => {
+      const approved = await approveTwoBlocks();
+      await testApp.database.insert(deviceCalibrationWrites).values({
+        calibrationId: approved.id,
+        writeId: crypto.randomUUID(),
+        reportedBy: null,
+        results: { par: { verified: true } },
+      });
+
+      const read = await repository.findCalibrationById(approved.id);
+      assertSuccess(read);
+      expect(read.value?.writes.map((write) => write.exchanges)).toEqual([null]);
+    });
+
     // A reader joining the log to the calibration on that time must find the entry.
     it("stores the written time as exactly the completing entry's time", async () => {
       const approved = await approveTwoBlocks();
@@ -444,6 +512,7 @@ describe("IotCalibrationRunRepository", () => {
       const repeated = await repository.markWritten(approved.id, {
         ...write,
         writeResults: { par: { verified: true }, led: { verified: true } },
+        exchanges: { par: [{ command: "set_spec, 1.1900", reply: "other" }] },
         reportedSerial: "a4cf12aa93b0",
       });
       assertSuccess(repeated);
