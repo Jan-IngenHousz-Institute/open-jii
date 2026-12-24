@@ -12,6 +12,7 @@ import type {
 import {
   and,
   asc,
+  assistantChanges,
   assistantDeletedThreads,
   assistantThreads,
   assistantTurnEvents,
@@ -30,7 +31,7 @@ import {
   or,
   sql,
 } from "@repo/database";
-import type { DatabaseInstance, SQL, Transaction } from "@repo/database";
+import type { DatabaseInstance, DbOrTx, SQL, Transaction } from "@repo/database";
 
 import { AppError, tryCatch } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
@@ -201,8 +202,9 @@ export class AssistantTurnRepository {
   }
 
   /**
-   * The thread's earlier turns that can inform an answer, newest first. None once the runner has
-   * lost its turn, because the thread may be someone else's by then.
+   * The thread's earlier turns that can inform an answer, newest first. A failed one can when it
+   * changed something. None once the runner has lost its turn, because the thread may be someone
+   * else's by then.
    */
   history(run: OwnTurn & TurnLease): Promise<Result<AssistantTurn[]>> {
     return tryCatch(async () => {
@@ -213,7 +215,18 @@ export class AssistantTurnRepository {
           and(
             eq(assistantTurns.threadId, run.threadId),
             this.ownedBy(run.userId),
-            inArray(assistantTurns.state, ["succeeded", "stopped"]),
+            or(
+              inArray(assistantTurns.state, ["succeeded", "stopped"]),
+              and(
+                eq(assistantTurns.state, "failed"),
+                exists(
+                  this.database
+                    .select({ id: assistantChanges.id })
+                    .from(assistantChanges)
+                    .where(eq(assistantChanges.turnId, assistantTurns.id)),
+                ),
+              ),
+            ),
             exists(
               this.database
                 .select({ id: assistantTurns.id })
@@ -226,6 +239,15 @@ export class AssistantTurnRepository {
         .limit(HISTORY_TURNS);
       return turns.map(toAssistantTurn);
     });
+  }
+
+  /** Whether the runner may still act for this turn. */
+  async isHeld(db: DbOrTx, lease: TurnLease): Promise<boolean> {
+    const held = await db
+      .select({ id: assistantTurns.id })
+      .from(assistantTurns)
+      .where(this.heldBy(lease));
+    return held.length > 0;
   }
 
   /** Writes what the runner has so far and renews its lease. False once the turn is not its own. */

@@ -5,6 +5,9 @@ import { z } from "zod";
 import { interactive } from "../../shared/disclosure.ts";
 import { zPaginationQuery } from "../../shared/listing.ts";
 import {
+  zApplyAssistantChangeInput,
+  zAssistantChange,
+  zAssistantChangePathParams,
   zAssistantFeedback,
   zAssistantMemoryIdPathParam,
   zAssistantMemoryList,
@@ -17,6 +20,8 @@ import {
   zAssistantTurn,
   zAssistantTurnEvent,
   zAssistantTurnPathParams,
+  zAssistantUndo,
+  zAssistantUndoList,
   zRecordAssistantFeedbackInput,
   zRenameAssistantThreadInput,
   zSendAssistantQuestionInput,
@@ -76,6 +81,56 @@ export const assistantContract = {
     )
     .input(zAssistantTurnPathParams)
     .output(zAssistantTurn),
+  getChange: interactive
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/assistant/threads/{id}/changes/{changeId}",
+        successStatus: 200,
+      }),
+    )
+    .input(zAssistantChangePathParams)
+    .output(zAssistantChange),
+  applyChange: interactive
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/assistant/threads/{id}/changes/{changeId}/apply",
+        successStatus: 200,
+      }),
+    )
+    .input(zApplyAssistantChangeInput)
+    .output(zAssistantChange),
+  rejectChange: interactive
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/assistant/threads/{id}/changes/{changeId}/reject",
+        successStatus: 200,
+      }),
+    )
+    .input(zAssistantChangePathParams)
+    .output(zAssistantChange),
+  undoChange: interactive
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/assistant/threads/{id}/changes/{changeId}/undo",
+        successStatus: 200,
+      }),
+    )
+    .input(zAssistantChangePathParams)
+    .output(zAssistantUndo),
+  undoTurn: interactive
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/assistant/threads/{id}/turns/{turnId}/undo",
+        successStatus: 200,
+      }),
+    )
+    .input(zAssistantTurnPathParams)
+    .output(zAssistantUndoList),
   getStatus: interactive
     .meta(openapi({ method: "GET", path: "/api/v1/assistant/status", successStatus: 200 }))
     .input(z.object({}))

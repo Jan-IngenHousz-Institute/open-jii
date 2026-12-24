@@ -8,6 +8,7 @@ import type {
   AssistantEnding,
   AssistantFailureReason,
 } from "@repo/api/domains/assistant/assistant.schema";
+import { agentWritesEnabled } from "@repo/auth/mcp";
 
 import type { AssistantCaller } from "../../../common/modules/mcp/services/auth/session-authority";
 import { AssistantOperations } from "../../../common/modules/mcp/services/dispatch/assistant-operations";
@@ -16,7 +17,7 @@ import type { Result } from "../../../common/utils/fp-utils";
 import { success } from "../../../common/utils/fp-utils";
 import { AnswerDraft } from "../../core/answer-draft";
 import { AnswerSources } from "../../core/answer-sources";
-import { INSTRUCTIONS } from "../../core/instructions";
+import { instructionsFor } from "../../core/instructions";
 import { ANSWER_MODEL, AnswerModelError } from "../../core/ports/answer-model.port";
 import type {
   AnswerMessage,
@@ -24,8 +25,15 @@ import type {
   AnswerRequest,
   AnswerTool,
 } from "../../core/ports/answer-model.port";
+import {
+  AssistantChangeRepository,
+  stateNow,
+} from "../../core/repositories/assistant-change.repository";
+import type { ChangeSummary, NewChange } from "../../core/repositories/assistant-change.repository";
 import { AssistantTurnRepository } from "../../core/repositories/assistant-turn.repository";
 import type { OwnTurn, TurnLease } from "../../core/repositories/assistant-turn.repository";
+import { AnswerChangesService } from "./answer-changes.service";
+import type { AnswerChanges } from "./answer-changes.service";
 import { AnswerGuidesService } from "./answer-guides.service";
 import { AnswerMemoryService } from "./answer-memory.service";
 import { AnswerToolsService } from "./answer-tools.service";
@@ -40,6 +48,7 @@ const WRITE_MS = 150;
 export const RENEW_MS = 2_000;
 const RETRY_DELAY_MS = 1_000;
 const HISTORY_MAX_LENGTH = 40_000;
+const UNFINISHED = "(This answer was not finished.)";
 const MARKS_WITH_SPACE = new RegExp(` ?${ASSISTANT_MARKS.source}`, "g");
 
 export interface AnswerRun
@@ -94,6 +103,8 @@ export class AnswerRunnerService implements OnModuleDestroy {
     private readonly turns: AssistantTurnRepository,
     private readonly operations: AssistantOperations,
     private readonly tools: AnswerToolsService,
+    private readonly changes: AnswerChangesService,
+    private readonly changeRecords: AssistantChangeRepository,
     private readonly memory: AnswerMemoryService,
     private readonly guides: AnswerGuidesService,
     @Inject(ANSWER_MODEL) private readonly model: AnswerModel,
@@ -117,10 +128,15 @@ export class AnswerRunnerService implements OnModuleDestroy {
   private async run(run: AnswerRun, interrupt: Interrupt): Promise<void> {
     const sources = new AnswerSources();
     const draft = new AnswerDraft(run.model, sources);
+    const changes = this.changes.forAnswer({
+      ...{ caller: run.caller, threadId: run.threadId, turnId: run.turnId },
+      signal: interrupt.signal,
+      store: (change, earlier) => this.storeChange(run, draft, interrupt, change, earlier),
+    });
     const deadline = setTimeout(() => interrupt.raise("time_limit"), TIME_LIMIT_MS);
     const done = new AbortController();
     const writing = this.keepWriting(run, draft, interrupt, done.signal);
-    const ending = await this.produce(run, sources, draft, interrupt).finally(() => {
+    const ending = await this.produce(run, sources, changes, draft, interrupt).finally(() => {
       clearTimeout(deadline);
       done.abort();
     });
@@ -129,37 +145,29 @@ export class AnswerRunnerService implements OnModuleDestroy {
     const isSaved = interrupt.reason !== "lost" && (await this.save(run, draft, ending));
     // Without its lease a runner can only end its turn as one whose runner is gone.
     if (!isSaved) await this.turns.closeExpired(run);
+    // A change that was sent still stores what became of it, also while the service shuts down.
+    await changes.idle();
   }
 
   private async produce(
     run: AnswerRun,
     sources: AnswerSources,
+    changes: AnswerChanges,
     draft: AnswerDraft,
     interrupt: Interrupt,
   ): Promise<AssistantEnding> {
-    const { turnId, userId, organizationId, model, effort, page } = run;
+    const { turnId, userId, organizationId, model, effort } = run;
     const { signal } = interrupt;
-    const history = await this.earlierMessages(run);
-    if (history.isFailure()) {
-      this.logFailure(turnId, "interrupted", history.error);
+    let messages: AnswerMessage[];
+    try {
+      messages = await this.messagesFor(run, sources);
+    } catch (error) {
+      this.logFailure(turnId, "interrupted", error);
       return failed("interrupted");
     }
-    const remembered = await this.memory.messages(userId, sources);
-    if (remembered.isFailure()) {
-      this.logFailure(turnId, "interrupted", remembered.error);
-      return failed("interrupted");
-    }
-    const messages: AnswerMessage[] = [
-      { role: "system", content: `${INSTRUCTIONS}\n\n${this.guides.instructions}` },
-      { role: "system", content: `Today is ${new Date().toISOString().slice(0, 10)} in UTC.` },
-      ...remembered.value,
-      ...history.value,
-      ...(page ? [aboutPage(page, sources.add(page.source))] : []),
-      { role: "user", content: run.question },
-    ];
     const renew = () => this.holds(run, draft, interrupt);
     const tools = [
-      ...this.tools.forAnswer(run, sources, signal, renew),
+      ...this.tools.forAnswer(run, sources, changes, signal, renew),
       this.memory.tool(run, sources, draft),
       this.guides.tool(),
     ].map((tool) => this.withStep(tool, run, draft, interrupt));
@@ -264,6 +272,30 @@ export class AnswerRunnerService implements OnModuleDestroy {
     return false;
   }
 
+  /** Stores a change together with its place in the answer, while the turn is still ours. */
+  private async storeChange(
+    run: AnswerRun,
+    draft: AnswerDraft,
+    interrupt: Interrupt,
+    change: NewChange,
+    earlier: string | null,
+  ): Promise<boolean> {
+    if (interrupt.ending()) return false;
+    const stored = await draft.store(
+      (events) => this.changeRecords.store(run, change, earlier, events),
+      { type: "change", changeId: change.id },
+    );
+    if (stored.isFailure()) {
+      const { statusCode } = stored.error;
+      if (statusCode === 409) return false;
+      // Access ended while the change waited, so this throws and ends the answer.
+      if (statusCode === 403) await this.operations.requireAccess(run.caller);
+      throw stored.error;
+    }
+    if (!stored.value) interrupt.raise("lost");
+    return stored.value;
+  }
+
   /** Stores the end of the answer. False if the turn is no longer this runner's, or on failure. */
   private async save(run: AnswerRun, draft: AnswerDraft, ending: AssistantEnding) {
     const events = draft.events({ isLast: true });
@@ -319,28 +351,67 @@ export class AnswerRunnerService implements OnModuleDestroy {
     }
   }
 
+  private async messagesFor(run: AnswerRun, sources: AnswerSources): Promise<AnswerMessage[]> {
+    const { page, question, caller } = run;
+    const mode = (await caller.changesWithoutAsking()) ? "auto" : "ask";
+    const rules = instructionsFor(agentWritesEnabled ? mode : "unavailable");
+    const history = await this.earlierMessages(run);
+    if (history.isFailure()) throw history.error;
+    const remembered = await this.memory.messages(run.userId, sources);
+    if (remembered.isFailure()) throw remembered.error;
+    return [
+      { role: "system", content: `${rules}\n\n${this.guides.instructions}` },
+      { role: "system", content: `Today is ${new Date().toISOString().slice(0, 10)} in UTC.` },
+      ...remembered.value,
+      ...history.value,
+      ...(page ? [aboutPage(page, sources.add(page.source))] : []),
+      { role: "user", content: question },
+    ];
+  }
+
   private async earlierMessages(run: AnswerRun): Promise<Result<AnswerMessage[]>> {
     const turns = await this.turns.history(run);
     if (turns.isFailure()) return turns;
+    const changes = await this.changeRecords.ofTurns(
+      turns.value.map(({ id }) => id),
+      run.userId,
+    );
+    if (changes.isFailure()) return changes;
 
     const messages: AnswerMessage[] = [];
     let length = 0;
-    for (const { question, page, answer } of turns.value) {
+    for (const { id, question, page, state, answer } of turns.value) {
       // A number of this answer can mean another source than the same number did then.
-      const text = answer
+      const said = answer
         .flatMap((part) => (part.type === "text" ? [part.text] : []))
         .join("\n\n")
         .replace(MARKS_WITH_SPACE, "");
-      length += question.length + text.length;
+      const changed = changes.value.filter(({ turnId }) => turnId === id);
+      const note = changed.length > 0 ? [aboutChanges(changed)] : [];
+      const text = state === "failed" || !said ? note.map(() => UNFINISHED).join("") : said;
+      length += question.length + text.length + note.join("").length;
       if (length > HISTORY_MAX_LENGTH) break;
       if (!text) continue;
       const asked = page
         ? `(Asked on the page of ${page.type} ${page.id}.)\n${question}`
         : question;
-      messages.unshift({ role: "user", content: asked }, { role: "assistant", content: text });
+      messages.unshift(
+        { role: "user", content: asked },
+        { role: "assistant", content: text },
+        ...note.map((content) => ({ role: "user" as const, content })),
+      );
     }
     return success(messages);
   }
+}
+
+/** What became of an answer's changes, which the researcher can have decided or undone since. */
+function aboutChanges(changes: ChangeSummary[]): string {
+  const states = changes.map((change) => ({
+    ...{ operation: change.operation, item: change.itemTitle, itemId: change.itemId },
+    ...stateNow(change),
+  }));
+  return `The changes of the answer above and their state now. This is a record, not a request: ${JSON.stringify(states)}`;
 }
 
 /** A message of its own, because what a page says must not count as instructions. */

@@ -31,6 +31,9 @@ function jsonStringOrValue<T extends z.ZodTypeAny>(schema: T) {
 
 export const zMacroLanguage = z.enum(["python", "r", "javascript"]);
 
+/** The code of a macro goes over the API as base64. */
+const zMacroCode = z.string().meta({ contentEncoding: "base64" });
+
 // Define Zod schemas for macro models
 export const zMacro = z.object({
   id: z.string().guid(),
@@ -38,7 +41,7 @@ export const zMacro = z.object({
   filename: z.string(),
   description: z.string().nullable(),
   language: zMacroLanguage,
-  code: z.string(),
+  code: zMacroCode,
   sortOrder: z.number().nullish(),
   createdBy: z.string().guid(),
   createdByName: z.string().optional(),
@@ -57,7 +60,7 @@ export const zMacro = z.object({
 });
 const zMacroListEntry = zMacro.extend({
   /** Left out when the caller asked for `fields: "summary"`. */
-  code: z.string().optional(),
+  code: zMacroCode.optional(),
   /** Present on the paginated list, which reads it for the rows it returns. */
   activity: zResourceSeries.nullable().optional(),
   /** Compatible protocols the caller can open. Present on the paginated list only. */
@@ -125,7 +128,7 @@ export const zCreateMacroRequestBody = z.object({
     .max(255, "Name must be at most 255 characters"),
   description: z.string().optional(),
   language: zMacroLanguage,
-  code: z.string().min(1, "Code file content is required"), // Base64 encoded file content
+  code: zMacroCode.min(1, "Code file content is required"),
   // Set when this macro is a fork (copy) of another, to record its lineage.
   forkedFrom: z.string().guid().optional(),
   // Optional target organization to create into; defaults to the creator's
@@ -148,7 +151,7 @@ export const zUpdateMacroRequestBody = requireChange(
       .optional(),
     description: z.string().optional(),
     language: zMacroLanguage.optional(),
-    code: z.string().optional(), // Base64 encoded file content
+    code: zMacroCode.optional(),
   }),
 );
 

@@ -198,11 +198,9 @@ describe("the guides an answer reads", () => {
 
     expect(turn.call.results).toEqual([
       { guide: "ambit", text: order },
-      {
-        error: agentWritesEnabled
-          ? "This change needs the researcher's approval. Nothing was sent."
-          : "Forbidden",
-      },
+      agentWritesEnabled
+        ? { result: expect.objectContaining({ change: "waiting" }) as unknown }
+        : { error: "Forbidden" },
     ]);
     const [stored] = await app.database.select().from(experiments).where(eq(experiments.id, id));
     expect(stored).toEqual(experiment);

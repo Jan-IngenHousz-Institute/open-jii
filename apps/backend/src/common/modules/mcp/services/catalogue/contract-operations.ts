@@ -13,6 +13,8 @@ export interface ContractOperation {
   name: string;
   keys: string[];
   procedure: AnyProcedureContract;
+  /** What it does in a few words, for people. */
+  label: string;
   description: string;
   encode(
     data: unknown,
@@ -28,7 +30,7 @@ export function contractOperations(router: RouterContract = contract): ContractO
     const { method, path, summary, description } = getOpenAPIMeta(procedure) ?? {};
     const meta = procedure["~orpc"].meta;
     const basic = zBasicRead.safeParse("basicRead" in meta ? meta.basicRead : undefined);
-    const label = keys[keys.length - 1].replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+    const label = summary ?? keys[keys.length - 1].replace(/([a-z0-9])([A-Z])/g, "$1 $2");
     const pattern =
       path &&
       new RegExp(
@@ -63,10 +65,11 @@ export function contractOperations(router: RouterContract = contract): ContractO
       keys,
       name: keys.join("."),
       procedure,
+      label,
       description:
         basic.success && (!basic.data.projection || basic.data.projection === "legacy")
           ? basic.data.description
-          : [summary ?? label, description ?? `${method} ${path}`].join(". "),
+          : [label, description ?? `${method} ${path}`].join(". "),
     });
   });
   return operations;

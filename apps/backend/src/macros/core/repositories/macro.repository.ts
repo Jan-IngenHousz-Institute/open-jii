@@ -17,7 +17,7 @@ import {
   getTableColumns,
   ensurePersonalOrganization,
 } from "@repo/database";
-import type { DatabaseInstance, SQL } from "@repo/database";
+import type { DatabaseInstance, DbOrTx, SQL } from "@repo/database";
 
 import {
   activityTotalsSource,
@@ -341,11 +341,16 @@ export class MacroRepository {
     );
   }
 
-  async update(id: string, data: UpdateMacroDto): Promise<Result<MacroDto[]>> {
+  /** Within a transaction, call `invalidateCache` as well once that is committed. */
+  async update(
+    id: string,
+    data: UpdateMacroDto,
+    db: DbOrTx = this.database,
+  ): Promise<Result<MacroDto[]>> {
     const { expectedRevision: revision, ...changes } = data;
     return tryCatch(async () => {
       // The filename is based on the macro ID hash and should not change during updates
-      const results = await this.database
+      const results = await db
         .update(macros)
         .set({
           ...changes,

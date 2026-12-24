@@ -21,7 +21,7 @@ import {
   workbookVersions,
   workbooks,
 } from "@repo/database";
-import type { DatabaseInstance, SQL } from "@repo/database";
+import type { DatabaseInstance, DbOrTx, SQL } from "@repo/database";
 
 import {
   activityTotalsSource,
@@ -421,10 +421,14 @@ export class WorkbookRepository {
     );
   }
 
-  async update(id: string, data: UpdateWorkbookDto): Promise<Result<WorkbookDto[]>> {
+  async update(
+    id: string,
+    data: UpdateWorkbookDto,
+    db: DbOrTx = this.database,
+  ): Promise<Result<WorkbookDto[]>> {
     const { expectedRevision: revision, ...changes } = data;
     return tryCatch(async () => {
-      const results = await this.database
+      const results = await db
         .update(workbooks)
         .set(changes)
         .where(and(eq(workbooks.id, id), atRevision(workbooks.revision, revision)))

@@ -299,7 +299,8 @@ export class OperationTools {
   }
 }
 
-function hashInput(input: unknown) {
+/** What a yes to a change is bound to. */
+export function hashInput(input: unknown) {
   try {
     return digest(input);
   } catch (error) {

@@ -1,7 +1,9 @@
 import { ASSISTANT_MARKS, withAssistantEvent } from "@repo/api/domains/assistant/assistant-answer";
 import type { AssistantSource } from "@repo/api/domains/assistant/assistant.schema";
 
+import { success } from "../../common/utils/fp-utils";
 import { ANSWER_MAX_LENGTH, AnswerDraft } from "./answer-draft";
+import type { PositionedEvent } from "./answer-draft";
 import { AnswerSources } from "./answer-sources";
 
 const source = (title: string): AssistantSource => ({
@@ -91,6 +93,33 @@ describe("AnswerDraft", () => {
     expect(draft.events({ isLast: true }).map(({ event }) => event)).toEqual([
       { type: "text", text: words },
     ]);
+  });
+
+  it("puts a change where it was made, and keeps text that came while it was stored", async () => {
+    const draft = new AnswerDraft("gpt-6-1-terra", new AnswerSources());
+    draft.add("Before.");
+    const answer: PositionedEvent[] = [];
+    const write = (events: PositionedEvent[]) => {
+      answer.push(...events);
+      return Promise.resolve(success(true));
+    };
+    await draft.store(
+      (events) => {
+        draft.add(" After.");
+        // The regular write waits until the change is stored.
+        void draft.store(write);
+        return write(events);
+      },
+      { type: "change", changeId: "id" },
+    );
+    await draft.store(write);
+    expect(answer.map(({ event }) => event).reduce(withAssistantEvent, [])).toEqual([
+      { type: "text", text: "Before." },
+      { type: "change", changeId: "id" },
+      { type: "text", text: " After." },
+    ]);
+    const positions = answer.map(({ position }) => position);
+    expect(positions).toEqual([...new Set(positions)].toSorted((a, b) => a - b));
   });
 
   it("counts a call that was not sent only until the end", () => {

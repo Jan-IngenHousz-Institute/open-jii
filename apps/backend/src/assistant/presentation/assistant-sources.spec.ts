@@ -7,7 +7,6 @@ import type {
   AssistantThread,
   AssistantTurnEvent,
 } from "@repo/api/domains/assistant/assistant.schema";
-import { agentWritesEnabled } from "@repo/auth/mcp";
 import {
   agentWrites,
   assistantThreads,
@@ -19,6 +18,7 @@ import {
   protocolMacros,
   protocols,
   sql,
+  workbooks,
 } from "@repo/database";
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
@@ -197,7 +197,7 @@ describe("answers from openJII data and the library", () => {
             params: { id },
             body: {
               ...{ tableName: "raw_data", limit: 10 },
-              aggregation: { functions: [{ column: "phi", function: "avg" }] },
+              aggregation: { functions: [{ column: "phi", function: "avg", alias: "mean" }] },
             },
           },
         })
@@ -688,14 +688,8 @@ describe("answers from openJII data and the library", () => {
       const system = call.request.messages.filter(({ role }) => role === "system");
       expect(JSON.stringify(system)).not.toContain(order);
       expect(JSON.stringify(call.results[0])).toContain(order);
-      expect(call.results.slice(1)).toEqual([
-        {
-          error: agentWritesEnabled
-            ? "This change needs the researcher's approval. Nothing was sent."
-            : "Forbidden",
-        },
-        { error: "Invalid input. Check the published schema." },
-      ]);
+      expect(call.results.at(-1)).toEqual({ error: "Invalid input. Check the published schema." });
+      expect(await first.database.select().from(workbooks)).toEqual([]);
       expect(await first.database.select().from(agentWrites)).toEqual([]);
     });
   });

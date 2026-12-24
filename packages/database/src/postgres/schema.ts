@@ -1941,6 +1941,58 @@ export const assistantUsageDays = pgTable(
   (t) => [primaryKey({ name: "assistant_usage_days_key", columns: [t.userId, t.day] })],
 );
 
+const assistantChangeStates = [
+  "waiting",
+  "rejected",
+  "expired",
+  "running",
+  "done",
+  "partial",
+  "failed",
+  "unknown",
+  "undone",
+] as const;
+const assistantChangeProblems = ["changed_since", "no_access", "refused", "asked_again"] as const;
+
+// Every change the assistant made or proposed. The id is also the idempotency key of its write, which
+// leads through agent_create_requests to what became of it.
+export const assistantChanges = pgTable(
+  "assistant_changes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    turnId: uuid("turn_id")
+      .notNull()
+      .references(() => assistantTurns.id, { onDelete: "cascade" }),
+    // Which of the turn's tool calls asked for it.
+    call: integer("call").notNull(),
+    operation: text("operation").notNull(),
+    // Null for something new, until it exists.
+    itemType: text("item_type"),
+    itemId: uuid("item_id"),
+    itemTitle: text("item_title"),
+    input: jsonb("input").$type<Record<string, unknown>>().notNull(),
+    inputDigest: text("input_digest").notNull(),
+    state: text("state", { enum: assistantChangeStates }).notNull(),
+    problem: text("problem", { enum: assistantChangeProblems }),
+    // The values an undo writes back, by the name of the field.
+    before: jsonb("before").$type<Record<string, unknown>>(),
+    revisionBefore: rowRevision("revision_before"),
+    revisionAfter: rowRevision("revision_after"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("assistant_changes_call").on(t.turnId, t.call),
+    index("assistant_changes_by_item").on(t.itemId),
+    index("assistant_changes_waiting")
+      .on(t.turnId)
+      .where(sql`${t.state} = 'waiting'`),
+    check("assistant_changes_state", isOneOf(t.state, assistantChangeStates)),
+    check("assistant_changes_problem", isOneOf(t.problem, assistantChangeProblems)),
+  ],
+);
+
 // No row means every setting is at its default.
 export const assistantPreferences = pgTable("assistant_preferences", {
   userId: uuid("user_id")

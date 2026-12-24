@@ -1162,7 +1162,8 @@
       "ASSISTANT_DAILY_LIMIT": "You have asked all {{limit}} questions for today. You can ask again after midnight UTC.",
       "ASSISTANT_ANSWER_RUNNING": "Another answer is still running in this thread. Wait for it or stop it first.",
       "ASSISTANT_QUESTION_TOO_LONG": "This question is too long. The limit is {{maxLength}} characters.",
-      "ASSISTANT_PAGE_UNAVAILABLE": "This page is not available to you."
+      "ASSISTANT_PAGE_UNAVAILABLE": "This page is not available to you.",
+      "ASSISTANT_CHANGE_CLOSED": "This proposal is closed. Its card says what happened."
     },
     "pageNotFound": "Page not found",
     "pageNotFoundDescription": "This page doesn't seem to exist. <0>Click here</0> to go back to the homepage.",

@@ -18,7 +18,7 @@ import {
   ensurePersonalOrganization,
 } from "@repo/database";
 import { profiles } from "@repo/database";
-import type { DatabaseInstance, SQL } from "@repo/database";
+import type { DatabaseInstance, DbOrTx, SQL } from "@repo/database";
 
 import {
   activityTotalsSource,
@@ -331,10 +331,11 @@ export class ProtocolRepository {
     id: string,
     updateProtocolDto: UpdateProtocolDto,
     expected?: { family: typeof protocols.$inferSelect.family; codeText: string },
+    db: DbOrTx = this.database,
   ): Promise<Result<ProtocolDto[]>> {
     const { expectedRevision: revision, ...changes } = updateProtocolDto;
     return tryCatch(async () => {
-      const results = await this.database
+      const results = await db
         .update(protocols)
         .set({
           ...changes,

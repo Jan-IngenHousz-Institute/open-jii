@@ -5,12 +5,14 @@ import { z } from "zod";
 import { FEATURE_FLAGS } from "@repo/analytics";
 import { contract } from "@repo/api/contract";
 import type {
+  AssistantChangeState,
   AssistantFeedback,
   AssistantThread,
   AssistantThreadSummary,
 } from "@repo/api/domains/assistant/assistant.schema";
 import type { PaginatedList } from "@repo/api/shared/listing";
 import {
+  assistantChanges,
   assistantMemories,
   assistantPreferences,
   assistantThreads,
@@ -32,6 +34,7 @@ import { UserRepository } from "../../users/core/repositories/user.repository";
 import { AssistantPreferencesRepository } from "../core/repositories/assistant-preferences.repository";
 import { AssistantTurnRepository } from "../core/repositories/assistant-turn.repository";
 
+const quiet = { isWaitingForYes: false, didLastAnswerFail: false };
 const finished = { finishedAt: new Date(), leaseId: null, leaseExpiresAt: null };
 
 type RouteName = keyof typeof contract.assistant;
@@ -49,6 +52,11 @@ const bodies: Record<RouteName, object | undefined> = {
   watchTurn: undefined,
   stopTurn: undefined,
   getStatus: undefined,
+  getChange: undefined,
+  applyChange: { inputDigest: "f00d" },
+  rejectChange: undefined,
+  undoChange: undefined,
+  undoTurn: undefined,
   listMemories: undefined,
   deleteMemory: undefined,
   deleteAllMemories: undefined,
@@ -97,7 +105,7 @@ describe("AssistantController", () => {
     const method = z
       .enum(["get", "post", "put", "patch", "delete"])
       .parse(getOpenAPIMeta(route)?.method?.toLowerCase());
-    const request = app[method](app.resolveOrpcPath(route, { id, turnId: id }));
+    const request = app[method](app.resolveOrpcPath(route, { id, turnId: id, changeId: id }));
     if (body) request.send(body);
     return request;
   }
@@ -130,12 +138,20 @@ describe("AssistantController", () => {
     return id;
   }
 
+  /** With the id of its thread and turn, so a route of a change needs no second one either. */
+  const createChange = (id: string, state: AssistantChangeState) =>
+    app.database.insert(assistantChanges).values({
+      ...{ id, turnId: id, call: 1, inputDigest: "f00d", state },
+      ...{ operation: "workbooks.createWorkbook", input: { name: "Leaf light" } },
+    });
+
   const storedThread = async (id: string) =>
     (await app.database.select().from(assistantThreads).where(eq(assistantThreads.id, id))).at(0);
 
   describe("access", () => {
     it.each(routes)("%s answers a researcher in the cohort", async (name) => {
       const id = await createFinishedThread(userId);
+      await createChange(id, name === "rejectChange" ? "waiting" : "done");
       const { status } = await as(userId, name, id);
       expect(status).toBe(getOpenAPIMeta(contract.assistant[name])?.successStatus);
     });
@@ -180,8 +196,8 @@ describe("AssistantController", () => {
       ).query({ page: 1, pageSize: 2 });
       expect(first.body).toEqual({
         items: [
-          { id: newest, title: "Newest", lastUsedAt: "2026-01-03T00:00:00.000Z" },
-          { id: middle, title: "Middle", lastUsedAt: "2026-01-02T00:00:00.000Z" },
+          { id: newest, title: "Newest", lastUsedAt: "2026-01-03T00:00:00.000Z", ...quiet },
+          { id: middle, title: "Middle", lastUsedAt: "2026-01-02T00:00:00.000Z", ...quiet },
         ],
         page: 1,
         pageSize: 2,
@@ -323,6 +339,7 @@ describe("AssistantController", () => {
         id: threadId,
         title: "a".repeat(120),
         lastUsedAt: before?.lastUsedAt.toISOString(),
+        ...quiet,
       });
       for (const title of ["", "   ", "a\u0000b", "a".repeat(121)]) {
         await as(userId, "renameThread", threadId, { title }).expect(400);

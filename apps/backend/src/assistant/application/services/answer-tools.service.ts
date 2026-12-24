@@ -18,6 +18,8 @@ import type { FoundPassage, LibraryKind } from "../../../library/core/models/lib
 import type { AnswerSources } from "../../core/answer-sources";
 import type { AnswerRequest, AnswerTool } from "../../core/ports/answer-model.port";
 import { shorten } from "../../core/shorten";
+import type { AnswerChanges } from "./answer-changes.service";
+import { ChangeRoutesService } from "./change-routes.service";
 import { ResultSources } from "./result-sources";
 
 /** What the model gets from one tool, with everything around the result itself. */
@@ -48,6 +50,7 @@ const zLibraryInput = z.strictObject({
 });
 
 const zOperationResult = z.object({ result: z.unknown() });
+const zOperationName = z.object({ name: z.string() });
 
 const STEPS = {
   search: "search",
@@ -73,6 +76,7 @@ export class AnswerToolsService {
   constructor(
     private readonly operations: AssistantOperations,
     private readonly library: LibrarySearchService,
+    private readonly routes: ChangeRoutesService,
   ) {}
 
   /**
@@ -82,6 +86,7 @@ export class AnswerToolsService {
   forAnswer(
     { caller, turnId, userId, organizationId }: AskedBy,
     sources: AnswerSources,
+    changes: AnswerChanges,
     signal: AbortSignal,
     renew: () => Promise<unknown>,
   ): ResearchTool[] {
@@ -106,10 +111,18 @@ export class AnswerToolsService {
       },
       run: (input: unknown) =>
         guarded(async () => {
+          const change = tool.name === "call_operation" ? this.operations.changeIn(input) : null;
+          if (change) return { result: await changes.make(change.name, change.input) };
           const answer = await this.operations.use(caller, tool.name, input, signal);
           const found =
-            tool.name === "call_operation" ? zOperationResult.parse(answer).result : answer;
+            tool.name === "call_operation"
+              ? this.routes.plainResult(
+                  zOperationName.parse(input).name,
+                  zOperationResult.parse(answer).result,
+                )
+              : answer;
           const { value, note } = fitting(tool.name, found);
+          changes.noteRead(tool.name, input, value);
           return { ...note, ...(await results.cite(tool.name, input, found, value)) };
         }),
     }));

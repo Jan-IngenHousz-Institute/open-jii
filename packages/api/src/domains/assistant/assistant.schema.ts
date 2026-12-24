@@ -9,7 +9,9 @@ import {
   zExperimentDataTable,
   zExperimentGroupByItem,
 } from "../experiment/data/experiment-data.schema.ts";
+import { zJsonValue } from "../protocol/protocol.schema.ts";
 import { zSearchResultType } from "../search/search.schema.ts";
+import { zSharingResourceType } from "../sharing/sharing.schema.ts";
 
 /** Holds marks such as `【2】`, each after the claim that rests on the source with that number. */
 const zAssistantTextPart = z.object({ type: z.literal("text"), text: z.string() });
@@ -113,6 +115,12 @@ const zAssistantSourcePart = z.object({
 });
 
 /**
+ * Where in the answer a change stands. What became of it is read apart, because a proposal is
+ * decided, and a change undone, after the answer is saved.
+ */
+const zAssistantChangePart = z.object({ type: z.literal("change"), changeId: z.guid() });
+
+/**
  * A change to what the assistant remembers. It stays when the item is deleted later, so only the
  * list of memories says whether `id` still exists.
  */
@@ -133,6 +141,7 @@ export const zAssistantAnswer = z.array(
     zAssistantTextPart,
     zAssistantStepPart,
     zAssistantSourcePart,
+    zAssistantChangePart,
     zAssistantMemoryPart,
   ]),
 );
@@ -181,6 +190,7 @@ export const zAssistantLogEvent = z.discriminatedUnion("type", [
   zAssistantTextPart,
   zAssistantStepPart,
   zAssistantSourcePart,
+  zAssistantChangePart,
   zAssistantMemoryPart,
   zAssistantEndEvent,
 ]);
@@ -193,6 +203,7 @@ export const zAssistantTurnEvent = z.discriminatedUnion("type", [
   zAssistantTextPart.extend({ position: z.int() }),
   zAssistantStepPart.extend({ position: z.int() }),
   zAssistantSourcePart.extend({ position: z.int() }),
+  zAssistantChangePart.extend({ position: z.int() }),
   zAssistantMemoryPart.extend({ position: z.int() }),
   zAssistantEndEvent.extend({ position: z.int(), canRetry: z.boolean() }),
   z.object({ type: z.literal("answer"), answer: zAssistantAnswer }),
@@ -214,6 +225,8 @@ export const zAssistantThreadSummary = z.object({
   id: z.guid(),
   title: z.string(),
   lastUsedAt: z.iso.datetime(),
+  isWaitingForYes: z.boolean(),
+  didLastAnswerFail: z.boolean(),
 });
 
 export const zAssistantThreadList = zPaginated(zAssistantThreadSummary);
@@ -257,6 +270,112 @@ export const zAssistantTurnPathParams = zAssistantThreadIdPathParam.extend({
   turnId: zAssistantId,
 });
 
+const zAssistantChangeState = z.enum([
+  "waiting",
+  "rejected",
+  "expired",
+  "running",
+  "done",
+  /** Saved for some of the things it names. */
+  "partial",
+  /** Nothing was saved. */
+  "failed",
+  /** Nobody can say whether it was saved. It is never sent again by itself. */
+  "unknown",
+  "undone",
+]);
+
+/** Why a change expired early or failed. Any other refusal is `refused`. */
+const zAssistantChangeProblem = z.enum([
+  "changed_since",
+  /** Also when the item is gone, which nobody without access may tell apart. */
+  "no_access",
+  "refused",
+  /** The researcher asked for the same change again, and the newer card took its place. */
+  "asked_again",
+]);
+
+/** Everything with access rules of its own, and the parts of an experiment with a revision. */
+export const zAssistantItemType = z.enum([
+  ...zSharingResourceType.options,
+  "dashboard",
+  "visualization",
+  "flow",
+]);
+export type AssistantItemType = z.infer<typeof zAssistantItemType>;
+
+/** One change the assistant made or proposed. Only the owner of its thread can read it. */
+export const zAssistantChange = z.object({
+  id: z.guid(),
+  turnId: z.guid(),
+  /** Such as `protocols.updateProtocol`. */
+  operation: z.string(),
+  /** What the operation does, such as "Update protocol". Always in English. */
+  description: z.string(),
+  state: zAssistantChangeState,
+  problem: zAssistantChangeProblem.nullable(),
+  /**
+   * What it changes. Null when the operation names no item with access rules. For something new it
+   * is what that goes into, or null, until it exists. Also in `done` when the reply was lost: it was saved then, but only the
+   * researcher's own list shows which item it is.
+   */
+  item: z
+    .object({
+      type: zAssistantItemType,
+      title: z.string(),
+      /** The name of the experiment that a dashboard or a visualization is in, if they can see it. */
+      experiment: z.string().nullable(),
+      path: z.string(),
+    })
+    .nullable(),
+  /**
+   * Everything that is sent, apart from what names the item. Something new for which nobody chose an
+   * organization has `organizationId` null here, because it goes to the personal workspace.
+   */
+  fields: z.array(
+    z.object({
+      name: z.string(),
+      /** Left out when there is no earlier value to show. */
+      before: zJsonValue.optional(),
+      after: zJsonValue,
+    }),
+  ),
+  /** What people call the ids in `fields`, such as the person who gets access. */
+  names: z.record(z.guid(), z.string()),
+  /** Send it back with a yes, so the yes counts for what was shown. */
+  inputDigest: z.string(),
+  /** Only while it waits. */
+  expiresAt: z.iso.datetime().nullable(),
+  /** When a new private experiment becomes public by itself. */
+  publicAt: z.iso.datetime().nullable(),
+  /**
+   * `available` only for edits of a protocol, a macro or a workbook and for links between the first
+   * two. For added links also `never` when it is not known which of them this change made.
+   */
+  undo: z.enum(["available", "changed_since", "never"]),
+  createdAt: z.iso.datetime(),
+  finishedAt: z.iso.datetime().nullable(),
+});
+
+/** `refusal` says why the change stays. An undo that was already made is no refusal. */
+export const zAssistantUndo = z.object({
+  change: zAssistantChange,
+  refusal: z
+    .enum(["changed_since", "no_access", "new_item", "name_taken", "cannot_undo"])
+    .nullable(),
+});
+
+/** In the order they were undone, so the last change comes first. */
+export const zAssistantUndoList = z.array(zAssistantUndo);
+
+export const zAssistantChangePathParams = zAssistantThreadIdPathParam.extend({
+  changeId: zAssistantId,
+});
+
+export const zApplyAssistantChangeInput = zAssistantChangePathParams.extend({
+  inputDigest: z.string().max(128),
+});
+
 // What a position is stored as.
 const POSITION_MAX = 2 ** 31 - 1;
 
@@ -275,6 +394,8 @@ export const zAssistantStatus = z.object({
   dailyQuestions: z.int(),
   questionsLeft: z.int(),
   resetsAt: z.iso.datetime(),
+  /** False while openJII takes no changes from any assistant. `allowChanges` has no effect then. */
+  canMakeChanges: z.boolean(),
 });
 
 export const zAssistantPreferences = z.object({
@@ -298,6 +419,11 @@ export const zAssistantMemoryList = z.object({ items: z.array(zAssistantMemory) 
 export const zAssistantMemoryIdPathParam = z.object({ id: zAssistantId });
 
 export type AssistantAnswer = z.infer<typeof zAssistantAnswer>;
+export type AssistantChange = z.infer<typeof zAssistantChange>;
+export type AssistantChangePart = z.infer<typeof zAssistantChangePart>;
+export type AssistantChangeProblem = z.infer<typeof zAssistantChangeProblem>;
+export type AssistantChangeState = z.infer<typeof zAssistantChangeState>;
+export type AssistantUndo = z.infer<typeof zAssistantUndo>;
 export type AssistantEnding = z.infer<typeof zAssistantEnding>;
 export type AssistantFailureReason = z.infer<typeof zAssistantFailureReason>;
 export type AssistantMemory = z.infer<typeof zAssistantMemory>;

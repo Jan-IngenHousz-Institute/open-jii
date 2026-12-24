@@ -1,4 +1,5 @@
 import type {
+  AssistantChangePart,
   AssistantLogEvent,
   AssistantMemoryPart,
   AssistantStepCode,
@@ -159,13 +160,18 @@ export class AnswerDraft {
     return [...this.unwritten];
   }
 
-  /** Stores what is pending. Each write waits for the one before, so usage never goes backwards. */
+  /**
+   * Stores what is pending. Each write waits for the one before, so usage never goes backwards. A
+   * `change` goes with this write or not at all.
+   */
   store(
     write: (events: PositionedEvent[], usage: TurnUsage) => Promise<Result<boolean>>,
+    change?: AssistantChangePart,
   ): Promise<Result<boolean>> {
     const stored = this.stored.then(async () => {
       const events = this.events();
-      const written = await write(events, this.usage());
+      const part = change ? [{ position: ++this.position, event: change }] : [];
+      const written = await write([...events, ...part], this.usage());
       if (written.isSuccess() && written.value) {
         this.unwritten = this.unwritten.slice(events.length);
       }

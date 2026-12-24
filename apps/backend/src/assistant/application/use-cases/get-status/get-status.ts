@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 
 import type { AssistantStatus } from "@repo/api/domains/assistant/assistant.schema";
+import { agentWritesEnabled } from "@repo/auth/mcp";
 
 import { success } from "../../../../common/utils/fp-utils";
 import type { Result } from "../../../../common/utils/fp-utils";
@@ -24,6 +25,7 @@ export class GetStatusUseCase {
       dailyQuestions,
       questionsLeft: Math.max(0, dailyQuestions - asked.value),
       resetsAt: nextUtcDay().toISOString(),
+      canMakeChanges: agentWritesEnabled,
     });
   }
 }

@@ -152,7 +152,10 @@ describe("reads", () => {
       expect(own).toHaveLength(7);
       for (const { name, description, inputSchema } of own) {
         const listed = tools.find((tool) => tool.name === name);
-        expect(description).toBe(listed?.description);
+        // openJII asks for a yes itself, so the assistant must not be told to ask before a change.
+        if (/^(find|call)_operation$/.test(name))
+          expect(description).not.toMatch(/ask|permission/i);
+        else expect(description).toBe(listed?.description);
         expect(withoutDialect(inputSchema)).toEqual(withoutDialect(listed?.inputSchema ?? {}));
       }
 
@@ -606,7 +609,11 @@ it.runIf(agentWritesEnabled)(
     const catalogue = app.module.get(OperationCatalogue);
     for (const { name } of contractOperations(contract)) {
       const found = await person.find(name);
-      expect(found, name).toEqual(catalogue.find(name, { write: true }));
+      // The assistant reads and writes the code of a macro as plain text.
+      const published = JSON.stringify(catalogue.find(name, { write: true }));
+      expect(JSON.stringify(found), name).toEqual(
+        published.replaceAll(',"contentEncoding":"base64"', ""),
+      );
       if (!catalogue.published(name)) {
         expect(found.map((item) => item.name)).not.toContain(name);
         expect((await refusal(person.call({ name, input: {} }))).getStatus(), name).toBe(404);
