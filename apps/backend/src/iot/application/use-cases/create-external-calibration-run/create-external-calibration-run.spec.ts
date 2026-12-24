@@ -92,6 +92,18 @@ describe("CreateExternalCalibrationRunUseCase", () => {
     expect(result.value.finishedAt).not.toBeNull();
   });
 
+  it("records the sitting a bench tool named, and none when it named none", async () => {
+    const sittingId = crypto.randomUUID();
+
+    const inSitting = await submit({ sittingId });
+    const alone = await submit();
+
+    assertSuccess(inSitting);
+    expect(inSitting.value.sittingId).toBe(sittingId);
+    assertSuccess(alone);
+    expect(alone.value.sittingId).toBeNull();
+  });
+
   // The Ambit bench tool uploads here, so a calibration never released takes test runs.
   it("records a submission against a calibration never released as a test run", async () => {
     const result = await submit();
@@ -275,9 +287,9 @@ describe("CreateExternalCalibrationRunUseCase", () => {
       await testApp.releaseCalibrationDefinition(parSweepId, userId);
     });
 
-    const submitAsRequester = (blocks: CalibrationBlocks) =>
+    const submitAsRequester = (blocks: CalibrationBlocks, sittingId?: string) =>
       useCase.execute(
-        { deviceId: audience.deviceId, definitionId: parSweepId, blocks },
+        { deviceId: audience.deviceId, definitionId: parSweepId, blocks, sittingId },
         audience.requester,
       );
 
@@ -285,6 +297,31 @@ describe("CreateExternalCalibrationRunUseCase", () => {
       assertSuccess(
         await submitAsRequester({ par: { status: "computed", coefficients: { spec: 1.19 } } }),
       );
+
+      expect(await calibrationNotifications(testApp, audience)).toEqual(
+        heardBy(audience, ["owner", "manager"], (recipientId) => ({
+          type: "calibration_run_awaiting_approval",
+          recipientId,
+          actorId: audience.requester,
+          resourceType: "device",
+          resourceId: audience.deviceId,
+          params: { deviceName: "Test device", definitionName: "PAR sweep" },
+        })),
+      );
+      expect(await calibrationDeliveries(testApp, audience)).toEqual(
+        heardBy(audience, ["owner", "manager"], () => ({
+          type: "calibration_run_awaiting_approval",
+          status: "pending",
+        })),
+      );
+    });
+
+    it("tells them once about two units a bench tool submitted in one sitting", async () => {
+      const sittingId = crypto.randomUUID();
+      const blocks = { par: { status: "computed" as const, coefficients: { spec: 1.19 } } };
+
+      assertSuccess(await submitAsRequester(blocks, sittingId));
+      assertSuccess(await submitAsRequester(blocks, sittingId));
 
       expect(await calibrationNotifications(testApp, audience)).toEqual(
         heardBy(audience, ["owner", "manager"], (recipientId) => ({

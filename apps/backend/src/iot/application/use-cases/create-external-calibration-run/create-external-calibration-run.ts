@@ -118,6 +118,7 @@ export class CreateExternalCalibrationRunUseCase {
       preInfo: body.preInfo,
       postInfo: body.postInfo,
       firmwareVersion: body.firmwareVersion,
+      sittingId: body.sittingId,
       finishedAt: new Date(),
     });
     if (run.isFailure()) {

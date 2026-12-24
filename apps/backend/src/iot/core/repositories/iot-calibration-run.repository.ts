@@ -73,6 +73,7 @@ interface InsertRunDto {
   preInfo?: Record<string, unknown>;
   postInfo?: Record<string, unknown>;
   firmwareVersion?: string;
+  sittingId?: string;
   finishedAt?: Date;
 }
 

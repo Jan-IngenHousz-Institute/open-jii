@@ -1727,6 +1727,8 @@ export const calibrationRuns = pgTable(
     reviewedBy: uuid("reviewed_by").references(() => users.id),
     reviewedAt: timestamp("reviewed_at"),
     finishedAt: timestamp("finished_at"),
+    // Named by the client, so every run of one visit to the bench carries the same id.
+    sittingId: uuid("sitting_id"),
     ...timestamps,
   },
   (t) => [

@@ -603,6 +603,13 @@
       "when": 1797870649688,
       "tag": "0085_device_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797954140291,
+      "tag": "0086_calibration_run_sitting",
+      "breakpoints": true
     }
   ]
 }

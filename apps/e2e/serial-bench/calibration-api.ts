@@ -67,6 +67,12 @@ export class CalibrationApi {
       .length;
   }
 
+  /** The sitting each of the device's runs was recorded in, by run id. */
+  async sittingsByRun(deviceId: string): Promise<Map<string, string | null>> {
+    const runs = await this.runs(deviceId);
+    return new Map(runs.map((run) => [run.id, run.sittingId]));
+  }
+
   /** The id of the one definition whose name the pattern matches. */
   async definitionId(name: RegExp): Promise<string> {
     const definitions = zCalibrationDefinitionList.parse(

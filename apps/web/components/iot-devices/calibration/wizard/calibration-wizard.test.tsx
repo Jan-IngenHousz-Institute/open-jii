@@ -30,6 +30,7 @@ import type {
 import {
   serialsMatch,
   zAmbitDeviceState,
+  zCreateCalibrationRunBody,
   zReportDeviceCalibrationWriteBody,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useSession } from "@repo/auth/client";
@@ -502,6 +503,7 @@ function renderWizard(onClose = vi.fn()) {
 /** The id a write report names its write by. */
 const writeIdOf = zReportDeviceCalibrationWriteBody.pick({ writeId: true });
 const exchangesOf = zReportDeviceCalibrationWriteBody.pick({ exchanges: true });
+const sittingOf = zCreateCalibrationRunBody.pick({ sittingId: true });
 
 /** Write to device opens a confirmation; its Write is what writes. */
 async function writeToDevice() {
@@ -1593,6 +1595,21 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       await screen.findByRole("button", { name: "iot.calibration.review.approve" });
 
       expect(createSpy.body).toMatchObject({ reportedSerial: "A4:CF:12:6B:3E:01" });
+    });
+
+    // A device's own tab calibrates that one device, which is no sitting.
+    it("names no sitting for a run on the device's own page", async () => {
+      attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+      const createSpy = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+      await screen.findByRole("button", { name: "iot.calibration.review.approve" });
+
+      expect(createSpy.body).not.toHaveProperty("sittingId");
     });
   });
 
@@ -2864,6 +2881,19 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       render(<CalibrationWizard family="minipar" onClose={vi.fn()} />);
     }
 
+    async function chooseProcedure() {
+      await userEvent.click(await screen.findByRole("radio"));
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+    }
+
+    /** A MiniPAR names no unit, so the operator names it from the fleet before its run. */
+    async function recordNamedUnit() {
+      await userEvent.click(await screen.findByRole("radio", { name: /Bench MiniPAR/ }));
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      await answerThreePoints();
+      await screen.findByText("iot.calibration.sitting.recorded");
+    }
+
     beforeEach(() => {
       server.mount(contract.iot.listIotDevices, { body: [REGISTERED] });
       server.mount(contract.iot.lookupIotDevice, {
@@ -2906,6 +2936,54 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(createRun.params.deviceId).toBe(REGISTERED.id);
       });
       expect(createRun.body).toMatchObject({ reportedSerial: "a4cf12aa93b0" });
+    });
+
+    it("measures the next unit, and records it under the same sitting", async () => {
+      attachMiniPar([420, 150, 8.33, 420, 150, 8.33]);
+      const createRun = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: REGISTERED.id, definitionId: DEFINITION_ID }),
+      });
+      renderSitting();
+
+      await chooseProcedure();
+      await recordNamedUnit();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.sitting.nextUnit" }),
+      );
+      await recordNamedUnit();
+
+      await waitFor(() => {
+        expect(createRun.callCount).toBe(2);
+      });
+      const [first, second] = createRun.calls.map((call) => sittingOf.parse(call.body).sittingId);
+      expect(first).toEqual(expect.any(String));
+      expect(second).toBe(first);
+    });
+
+    it("names its runs by the sitting, and the next sitting by another", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      const createRun = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: REGISTERED.id, definitionId: DEFINITION_ID }),
+      });
+      const view = render(<CalibrationWizard family="minipar" onClose={vi.fn()} />);
+      await chooseProcedure();
+      await recordNamedUnit();
+      view.unmount();
+
+      attachMiniPar([420, 150, 8.33]);
+      renderSitting();
+      await chooseProcedure();
+      await recordNamedUnit();
+
+      await waitFor(() => {
+        expect(createRun.callCount).toBe(2);
+      });
+      const [first, next] = createRun.calls.map((call) => sittingOf.parse(call.body).sittingId);
+      expect(first).toEqual(expect.any(String));
+      expect(next).toEqual(expect.any(String));
+      expect(next).not.toBe(first);
     });
 
     it("keeps the sitting's tally so a unit is not run twice", async () => {

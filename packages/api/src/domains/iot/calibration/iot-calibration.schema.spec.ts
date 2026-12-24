@@ -562,6 +562,7 @@ describe("zCalibrationRunDetail", () => {
     reviewedBy: "77777777-7777-4777-8777-777777777777",
     reviewedAt: "2026-09-01T10:05:00.000Z",
     finishedAt: "2026-09-01T10:00:05.000Z",
+    sittingId: null,
     createdAt: "2026-09-01T10:00:00.000Z",
     updatedAt: "2026-09-01T10:05:00.000Z",
     payload: null,

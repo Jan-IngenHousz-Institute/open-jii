@@ -116,6 +116,7 @@ export class CreateCalibrationRunUseCase {
       instruments: body.instruments,
       preInfo: body.preInfo,
       firmwareVersion: body.firmwareVersion,
+      sittingId: body.sittingId,
     });
     if (run.isFailure()) {
       return failure(run.error);
