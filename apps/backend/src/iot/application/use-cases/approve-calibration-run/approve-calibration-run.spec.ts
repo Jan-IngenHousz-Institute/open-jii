@@ -300,9 +300,11 @@ describe("ApproveCalibrationRunUseCase", () => {
       userId,
     );
     assertSuccess(definition);
+    const ambitDefinitionId = definition.value[0].id;
 
     const created = await runRepository.create({
-      definitionId: definition.value[0].id,
+      definitionId: ambitDefinitionId,
+      definitionVersionId: await testApp.releaseCalibrationDefinition(ambitDefinitionId, userId),
       deviceId: ambit.id,
       requestedBy: userId,
       inputSource: "bench_wizard",

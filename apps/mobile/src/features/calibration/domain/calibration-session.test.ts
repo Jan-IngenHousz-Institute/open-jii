@@ -34,6 +34,8 @@ const RUN: CalibrationRun = {
   definitionVersionId: "66666666-6666-4666-8666-666666666666",
   deviceId: "11111111-1111-4111-8111-111111111111",
   requestedBy: "22222222-2222-4222-8222-222222222222",
+  unitName: null,
+  sittingId: null,
   inputSource: "bench_wizard",
   status: "computed",
   blocks: { par: { status: "computed", coefficients: { slope: 0.96, intercept: -1.08 } } },

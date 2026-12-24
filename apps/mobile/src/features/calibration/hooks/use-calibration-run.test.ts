@@ -88,6 +88,8 @@ const SENSOR: IotDevice = {
   createdBy: "22222222-2222-4222-8222-222222222222",
   organizationId: "33333333-3333-4333-8333-333333333333",
   visibility: "private",
+  benchReferenceAt: null,
+  benchReferenceBy: null,
   createdAt: "2026-12-01T00:00:00.000Z",
   updatedAt: "2026-12-01T00:00:00.000Z",
 };
@@ -115,6 +117,8 @@ const RUN: CalibrationRun = {
   definitionVersionId: VERSION.id,
   deviceId: SENSOR.id,
   requestedBy: SENSOR.createdBy,
+  unitName: null,
+  sittingId: null,
   inputSource: "bench_wizard",
   status: "computed",
   blocks: { par: { status: "computed", coefficients: { slope: 0.96, intercept: -1.08 } } },
