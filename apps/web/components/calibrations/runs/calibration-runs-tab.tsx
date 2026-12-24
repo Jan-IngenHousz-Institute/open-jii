@@ -76,19 +76,20 @@ export function CalibrationRunsTab({ definitionId, calibrationName }: Calibratio
   }
 
   const points = chart.data?.runs ?? NO_POINTS;
-  const comparison = compare(items);
+  const comparison = compare(items, block);
   const hasSeveralBlocks = comparison.blocks.length > 1;
   const plotted =
     coefficient !== undefined && comparison.plottableCoefficients.includes(coefficient)
       ? coefficient
       : comparison.plottableCoefficients.at(0);
 
-  function compare(listed: CalibrationDefinitionRun[]) {
-    return new CalibrationRunComparison(listed, points, block, t, tCommon, locale);
+  function compare(listed: CalibrationDefinitionRun[], chosenBlock: string | undefined) {
+    return new CalibrationRunComparison(listed, points, chosenBlock, t, tCommon, locale);
   }
 
+  // The runs of every page can open on another block than the page on screen.
   function csvOf(listed: CalibrationDefinitionRun[]) {
-    return compare(listed).csv();
+    return compare(listed, comparison.block).csv();
   }
 
   function changeShowTestRuns(isShown: boolean) {

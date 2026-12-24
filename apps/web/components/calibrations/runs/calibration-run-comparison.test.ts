@@ -296,6 +296,10 @@ describe("CalibrationRunComparison", () => {
       expect(comparison.plottableCoefficients).toEqual([]);
     });
 
+    it("moves to the first block with a coefficient when no run or point holds the chosen one", () => {
+      expect(compare(runs, { block: "dark" }).block).toBe("gain");
+    });
+
     it("falls back to the first block when no block holds a coefficient", () => {
       const allSkipped = createCalibrationDefinitionRun({
         status: "compute_failed",

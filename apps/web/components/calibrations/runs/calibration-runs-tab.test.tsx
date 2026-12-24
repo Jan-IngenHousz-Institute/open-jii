@@ -403,6 +403,54 @@ describe("CalibrationRunsTab", () => {
       ]);
     });
 
+    describe("with runs whose blocks differ from page to page", () => {
+      const PAR_RUN = createCalibrationDefinitionRun({ deviceName: "MiniPAR 01" });
+      const DARK_RUN = createCalibrationDefinitionRun({
+        deviceName: "MiniPAR 02",
+        createdAt: "2026-08-01T10:00:00.000Z",
+        blocks: { dark: { status: "computed", coefficients: { offset: 3.5 }, r2: 0.91 } },
+      });
+
+      async function expectParExported() {
+        expect(screen.getByRole("columnheader", { name: "slope" })).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("button", EXPORT));
+
+        const [header, ...rows] = (await exportedLines()).map((line) => line.split(","));
+        expect(header).toEqual(expect.arrayContaining(["slope", "intercept"]));
+        expect(header).not.toContain("offset");
+        expect(rows.map(([device]) => device)).toEqual(["MiniPAR 01", "MiniPAR 02"]);
+      }
+
+      it("writes the block on screen, not one chosen on a page that listed it", async () => {
+        mountRuns([PAR_RUN, DARK_RUN], 1);
+        server.mount(contract.iot.getCalibrationDefinitionRunChart, {
+          body: createCalibrationDefinitionRunChart([createCalibrationDefinitionRunPoint(PAR_RUN)]),
+        });
+        renderPage();
+        await userEvent.click(await screen.findByRole("button", NEXT_PAGE));
+        await screen.findByRole("link", { name: "MiniPAR 02" });
+        await userEvent.click(
+          screen.getByRole("combobox", { name: "iot.calibration.runsTab.block" }),
+        );
+        await userEvent.click(screen.getByRole("option", { name: "dark" }));
+        expect(screen.getByRole("columnheader", { name: "offset" })).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "pagination.previous" }));
+        await screen.findByRole("link", { name: "MiniPAR 01" });
+
+        await expectParExported();
+      });
+
+      it("writes the block the tab opened on when the chart could not be read", async () => {
+        mountRuns([PAR_RUN, DARK_RUN], 1);
+        server.mount(contract.iot.getCalibrationDefinitionRunChart, { status: 500 });
+        renderPage();
+        await screen.findByRole("table");
+
+        await expectParExported();
+      });
+    });
+
     it("writes no file and says so when a page could not be read", async () => {
       renderTab([RELEASED]);
       const button = await screen.findByRole("button", EXPORT);
