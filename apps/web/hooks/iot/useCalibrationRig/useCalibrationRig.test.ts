@@ -2,6 +2,7 @@ import { createBenchInstrumentDeclaration } from "@/test/factories";
 import { renderHook, act, assertExists } from "@/test/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+import type { BenchInstrumentBaudRate } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type {
   CaptureProcedure,
   IDeviceDriver,
@@ -1056,8 +1057,8 @@ describe("useCalibrationRig", () => {
       await act(() => result.current.connectRole("lamp"));
 
       expect(statusOf(result.current, "lamp")).toEqual({
-        kind: "declarationUnanswered",
-        declaration: LAMP_DECLARATION,
+        kind: "declarationsUnanswered",
+        declarations: [LAMP_DECLARATION],
         replies: ["KEYSIGHT TECHNOLOGIES,E36312A"],
       });
       expect(port.transport.isConnected()).toBe(false);
@@ -1086,7 +1087,7 @@ describe("useCalibrationRig", () => {
 
       mockOpenSerialPort.mockResolvedValue(answering("RIGOL TECHNOLOGIES,DP832,DP8B777"));
       await act(() => result.current.connectRole("lamp"));
-      expect(statusOf(result.current, "lamp")?.kind).toBe("declarationUnanswered");
+      expect(statusOf(result.current, "lamp")?.kind).toBe("declarationsUnanswered");
 
       await act(() => result.current.connectDeclaration("lamp", model));
       expect(statusOf(result.current, "lamp")).toMatchObject({
@@ -1104,22 +1105,68 @@ describe("useCalibrationRig", () => {
       });
     });
 
-    it("leaves a port unrecognised when several saved declarations were tried and none answered", async () => {
-      const port = unknownPort("KEYSIGHT TECHNOLOGIES,E36312A");
-      mockOpenSerialPort.mockResolvedValue(port.transport);
-      const otherUnit = createBenchInstrumentDeclaration({
-        latestRevision: { ...LAMP, baudRate: 19200 },
+    describe("when a second instrument was declared for the role", () => {
+      const LOAD_ID = "2c9d1f7a-3b4e-4f6d-8a21-5e7c9b0d1f33";
+      const LOAD_DECLARATION = createBenchInstrumentDeclaration({
+        id: LOAD_ID,
+        latestRevision: {
+          ...LAMP,
+          declarationId: LOAD_ID,
+          name: "Rigol load",
+          identityCommand: "ID?",
+          baudRate: 19200,
+        },
       });
 
-      const { result } = renderHook(() =>
-        useCalibrationRig(DECLARED_RIG, undefined, {
-          declarations: [LAMP_DECLARATION, otherUnit],
-        }),
-      );
-      await act(() => result.current.connectRole("lamp"));
+      it("offers each of them to edit when none answered, with everything the port said", async () => {
+        const port = unknownPort("KEYSIGHT TECHNOLOGIES,E36312A");
+        mockOpenSerialPort.mockResolvedValue(port.transport);
 
-      expect(statusOf(result.current, "lamp")?.kind).toBe("unrecognised");
-      expect(port.openings.map(({ settings }) => settings.baudRate)).toEqual([115200, 9600, 19200]);
+        const { result } = renderHook(() =>
+          useCalibrationRig(DECLARED_RIG, undefined, {
+            declarations: [LAMP_DECLARATION, LOAD_DECLARATION],
+          }),
+        );
+        await act(() => result.current.connectRole("lamp"));
+
+        expect(statusOf(result.current, "lamp")).toEqual({
+          kind: "declarationsUnanswered",
+          declarations: [LAMP_DECLARATION, LOAD_DECLARATION],
+          replies: ["KEYSIGHT TECHNOLOGIES,E36312A"],
+        });
+        expect(port.openings.map(({ settings }) => settings.baudRate)).toEqual([
+          115200, 9600, 19200,
+        ]);
+      });
+
+      it("connects the first again once it was edited to how it answers now", async () => {
+        const port = declaredPort({ ...LAMP, baudRate: 57600 });
+        mockOpenSerialPort.mockResolvedValue(port.transport);
+        const edited = (baudRate: BenchInstrumentBaudRate) => ({
+          ...LAMP_DECLARATION,
+          latestRevision: { ...LAMP, revision: 2, baudRate },
+        });
+        const { result } = renderHook(() =>
+          useCalibrationRig(DECLARED_RIG, undefined, {
+            declarations: [LAMP_DECLARATION, LOAD_DECLARATION],
+          }),
+        );
+        await act(() => result.current.connectRole("lamp"));
+
+        const stillWrong = edited(38400);
+        await act(() => result.current.connectDeclaration("lamp", stillWrong));
+        expect(statusOf(result.current, "lamp")).toMatchObject({
+          kind: "declarationsUnanswered",
+          declarations: [stillWrong, LOAD_DECLARATION],
+        });
+
+        await act(() => result.current.connectDeclaration("lamp", edited(57600)));
+        expect(statusOf(result.current, "lamp")).toMatchObject({
+          kind: "connected",
+          declaration: { id: LAMP_DECLARATION.id, revision: 2 },
+        });
+        expect(mockOpenSerialPort).toHaveBeenCalledOnce();
+      });
     });
 
     it("leaves a declaration out of a role whose handshake its identity text does not carry", async () => {
@@ -1201,8 +1248,8 @@ describe("useCalibrationRig", () => {
       await act(() => result.current.connectDeclaration("lamp", wrongRate));
 
       expect(statusOf(result.current, "lamp")).toEqual({
-        kind: "declarationUnanswered",
-        declaration: wrongRate,
+        kind: "declarationsUnanswered",
+        declarations: [wrongRate],
         replies: ["ERR"],
       });
       expect(lamp.transport.isConnected()).toBe(false);

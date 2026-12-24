@@ -210,7 +210,7 @@ export interface DeclaredUnrecognised {
   /** The port as last reopened, for the caller to release. */
   transport: IReopenableTransportAdapter;
 
-  /** The lines the port answered the last candidate's identity command with. */
+  /** What the port answered the candidates' identity commands. Empty when it stayed silent. */
   replies: string[];
 }
 
@@ -225,18 +225,24 @@ export async function identifyDeclaredInstrument<T extends BenchInstrumentDeclar
   candidates: readonly T[],
   logger?: Logger,
 ): Promise<DeclaredIdentification<T> | DeclaredUnrecognised> {
+  const replies: string[] = [];
   let port = transport;
-  let replies: string[] = [];
 
   for (const declaration of candidates) {
     const instrument = new DeclaredBenchInstrument(declaration, undefined, logger);
     port = await port.reopen(instrument.serialSettings);
     await instrument.initialize(port);
     // A port that cannot be written to just means "not this one".
-    replies = await instrument.identityReply().catch(() => []);
-    const reply = replies.find((line) => identityMatches(instrument, line));
+    const lines = await instrument.identityReply().catch(() => []);
+    const reply = lines.find((line) => identityMatches(instrument, line));
     if (reply !== undefined) {
       return { kind: "identified", instrument, declaration, reply, transport: port };
+    }
+
+    for (const line of lines) {
+      if (!replies.includes(line)) {
+        replies.push(line);
+      }
     }
     // Dropped, not destroyed: destroy() sends the safe command of an instrument that is not there.
   }

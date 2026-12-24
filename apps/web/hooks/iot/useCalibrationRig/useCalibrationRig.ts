@@ -53,6 +53,26 @@ type DeclaredCandidate = Omit<CalibrationRigDeclaration, "organizationName"> & {
   organizationName?: string | null;
 };
 
+/** The latest revision of a saved declaration, which a role that names no revision may connect to. */
+interface SavedCandidate extends DeclaredCandidate {
+  saved: BenchInstrumentDeclaration;
+}
+
+/** The saved declarations a role's port is asked for, in the order it is asked. */
+function savedCandidatesFor(
+  declarations: readonly BenchInstrumentDeclaration[],
+  handshake: string,
+): SavedCandidate[] {
+  return declarationsForHandshake(
+    declarations.map((saved) => ({
+      ...saved.latestRevision,
+      organizationId: saved.organizationId,
+      saved,
+    })),
+    handshake,
+  );
+}
+
 function rigDeclarationOf(candidate: DeclaredCandidate): RigDeclaration {
   return {
     id: candidate.declarationId,
@@ -101,8 +121,12 @@ export type RigRoleStatus =
   /** The declared model under another name, held open until the operator accepts or releases it. */
   | { kind: "nameMismatch"; model: string; reply: string; declaration?: RigDeclaration }
   | { kind: "unrecognised"; replies: string[] }
-  /** A declaration saved for this port whose instrument did not answer as declared, kept to be edited. */
-  | { kind: "declarationUnanswered"; declaration: BenchInstrumentDeclaration; replies: string[] }
+  /** The port answered as none of the declarations saved for its role, each kept to be edited. */
+  | {
+      kind: "declarationsUnanswered";
+      declarations: BenchInstrumentDeclaration[];
+      replies: string[];
+    }
   /** A role naming a revision whose port did not answer as it; no other declaration can stand in. */
   | { kind: "namedUnanswered"; replies: string[] }
   | { kind: "failed"; message: string };
@@ -488,15 +512,13 @@ export function useCalibrationRig(
         // of them carries sends its identity command, and only to that role's port. A role that
         // names a revision tries that revision alone, so the run sends the commands its author chose.
         const { declaration: namedRef } = declared;
+        const savedCandidates =
+          namedRef === undefined
+            ? savedCandidatesFor(declarationsRef.current, declared.handshake)
+            : [];
         const candidates: DeclaredCandidate[] =
           namedRef === undefined
-            ? declarationsForHandshake(
-                declarationsRef.current.map((declaration) => ({
-                  ...declaration.latestRevision,
-                  organizationId: declaration.organizationId,
-                })),
-                declared.handshake,
-              )
+            ? savedCandidates
             : rigDeclarationsRef.current.filter((candidate) => isRevision(candidate, namedRef));
         const declaredIdentification = await identifyDeclaredInstrument(transport, candidates);
         transport = declaredIdentification.transport;
@@ -511,20 +533,16 @@ export function useCalibrationRig(
           return;
         }
 
-        // The one saved declaration that did not answer is the one to edit. Among several, any
-        // could be the one meant, so the port stays unrecognised. A role's named revision is
-        // not edited from here: a new revision would not be the one the role names.
-        const unanswered =
-          candidates.length === 1 && namedRef === undefined
-            ? declarationsRef.current.find(({ id }) => id === candidates[0].declarationId)
-            : undefined;
+        // A role's named revision is not edited from here: a new revision would not be the one
+        // the role names.
+        const hasSavedCandidates = savedCandidates.length > 0;
         const status: RigRoleStatus =
           namedRef !== undefined
             ? { kind: "namedUnanswered", replies: declaredIdentification.replies }
-            : unanswered
+            : hasSavedCandidates
               ? {
-                  kind: "declarationUnanswered",
-                  declaration: unanswered,
+                  kind: "declarationsUnanswered",
+                  declarations: savedCandidates.map(({ saved }) => saved),
                   replies: declaredIdentification.replies,
                 }
               : { kind: "unrecognised", replies: identification.replies };
@@ -608,15 +626,18 @@ export function useCalibrationRig(
       }
 
       // The same rule a later Connect applies, so a declaration that connects now connects again.
-      const candidates = declarationsForHandshake(
-        [{ ...declaration.latestRevision, organizationId: declaration.organizationId }],
+      const candidates = savedCandidatesFor([declaration], declared.handshake);
+      const others = savedCandidatesFor(
+        declarationsRef.current.filter(({ id }) => id !== declaration.id),
         declared.handshake,
       );
 
-      // Kept on the port it was declared from, so the operator edits it rather than declaring it twice.
+      // Kept on the port it was declared from, so the operator edits it rather than declaring it
+      // twice. The others saved for the role stay beside it, or they could be edited only after
+      // another Connect.
       await identifyHeld(role, candidates, (replies) => ({
-        kind: "declarationUnanswered",
-        declaration,
+        kind: "declarationsUnanswered",
+        declarations: [declaration, ...others.map(({ saved }) => saved)],
         replies,
       }));
     },

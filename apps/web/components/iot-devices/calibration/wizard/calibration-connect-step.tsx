@@ -55,7 +55,7 @@ const ROLE_STATE: Record<RigRole["status"]["kind"], PortState> = {
   mismatch: "failed",
   nameMismatch: "idle",
   unrecognised: "failed",
-  declarationUnanswered: "failed",
+  declarationsUnanswered: "failed",
   namedUnanswered: "failed",
   failed: "failed",
 };
@@ -372,14 +372,16 @@ export function CalibrationConnectStep({
             </AlertDescription>
           </Alert>
         );
-      case "declarationUnanswered":
+      case "declarationsUnanswered":
         return (
           <Alert variant="destructive">
             <AlertDescription className="space-y-2">
               <span className="block">
-                {t("iot.calibration.connect.roleDeclarationUnanswered", {
-                  name: status.declaration.latestRevision.name,
-                })}
+                {status.declarations.length > 1
+                  ? t("iot.calibration.connect.roleDeclarationsUnanswered")
+                  : t("iot.calibration.connect.roleDeclarationUnanswered", {
+                      name: status.declarations[0].latestRevision.name,
+                    })}
               </span>
               {status.replies.length > 0 ? (
                 status.replies.map(renderReply)
@@ -387,9 +389,9 @@ export function CalibrationConnectStep({
                 <span className="block">{t("iot.calibration.connect.roleDeclarationSilent")}</span>
               )}
               <CalibrationDeclarationChoice
-                name={status.declaration.latestRevision.name}
+                declarations={status.declarations}
                 disabled={isPortActionBlocked}
-                onEdit={() => setDeclaring({ role, saved: status.declaration })}
+                onEdit={(saved) => setDeclaring({ role, saved })}
                 onDeclareAnother={() => setDeclaring({ role })}
               />
             </AlertDescription>

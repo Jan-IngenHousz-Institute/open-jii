@@ -426,6 +426,19 @@ describe("bench instrument registry", () => {
       expect(port.openings).toHaveLength(2);
     });
 
+    it("keeps each distinct line the port answered, over all the candidates", async () => {
+      const port = reopenablePort((_payload, settings) =>
+        settings.baudRate === LAMP.baudRate ? "KEYSIGHT TECHNOLOGIES,E36312A\r\n" : "ERR\n",
+      );
+
+      const result = await identifyDeclaredInstrument(port.transport, [LAMP, LAMP, REFERENCE]);
+
+      expect(result).toMatchObject({
+        kind: "unrecognised",
+        replies: ["KEYSIGHT TECHNOLOGIES,E36312A", "ERR"],
+      });
+    });
+
     it("asks a port one command and keeps every line it answers, without the echo", async () => {
       const transport = respondingWith("*IDN?\r\nRIGOL TECHNOLOGIES,DP832\r\nREADY\r\n");
 
