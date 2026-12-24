@@ -1523,10 +1523,14 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       const device = attachMiniPar([420, 150, 8.33]);
       const ranges = [{ version: 1, minFirmwareVersion: "1.06", maxFirmwareVersion: null }];
       server.use(
-        http.get(`${API_URL}/api/v1/calibration-definitions/:definitionId/version`, ({ request }) =>
-          new URL(request.url).searchParams.has("firmwareUnreported")
-            ? HttpResponse.json(refusal("FIRMWARE_NOT_REPORTED", 400, { ranges }), { status: 400 })
-            : HttpResponse.json({ ...releasedAs(DEFINITION, 1), minFirmwareVersion: "1.06" }),
+        http.get(
+          `${API_URL}/api/v1/calibration-definitions/:definitionId/version`,
+          ({ request }) =>
+            new URL(request.url).searchParams.has("firmwareUnreported")
+              ? HttpResponse.json(refusal("FIRMWARE_NOT_REPORTED", 400, { ranges }), {
+                  status: 400,
+                })
+              : HttpResponse.json({ ...releasedAs(DEFINITION, 1), minFirmwareVersion: "1.06" }),
         ),
       );
       renderWizard();

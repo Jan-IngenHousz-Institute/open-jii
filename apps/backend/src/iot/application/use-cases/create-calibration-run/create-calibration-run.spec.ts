@@ -207,9 +207,9 @@ describe("CreateCalibrationRunUseCase", () => {
       assertFailure(result);
       expect(result.error.code).toBe("NO_OPEN_DRAFT");
       expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
-      expect(result.error.details).toEqual({
-        definitionName: expect.stringContaining("PAR calibration"),
-      });
+      const definition = await definitionRepository.findById(definitionId);
+      assertSuccess(definition);
+      expect(result.error.details).toEqual({ definitionName: definition.value?.name });
       const runs = await testApp.database
         .select({ versionId: calibrationRuns.definitionVersionId })
         .from(calibrationRuns)
