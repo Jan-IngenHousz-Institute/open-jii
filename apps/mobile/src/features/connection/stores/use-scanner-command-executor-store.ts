@@ -5,11 +5,12 @@ import type {
   DeviceCommandProgress,
 } from "~/features/connection/services/device-command-executor";
 import { createDeviceCommandExecutor } from "~/features/connection/services/device-connection-manager/device-connection";
+import { planScan } from "~/features/connection/utils/plan-scan";
+import type { ScanTiming } from "~/features/connection/utils/plan-scan";
 import { createLogger } from "~/shared/observability/logger";
 import type { Device } from "~/shared/types/device";
 
 import type { DeviceIdentity } from "@repo/iot";
-import { matchesProfile, schedule } from "@repo/multispeq-protocol/schedule";
 
 const log = createLogger("scanner-executor");
 
@@ -31,15 +32,7 @@ export interface DeviceExecutorEntry {
   /** Epoch ms when the entry's current scan started; drives the elapsed-time UI. */
   scanStartedAt: number | undefined;
   /** Known schedule and device match for the current command. */
-  timing?: {
-    totalMs: number;
-    pulseMs: number;
-    waitMs: number;
-    illuminationMs: number;
-    partial: boolean;
-    verified: boolean;
-    clamp: boolean;
-  };
+  timing?: ScanTiming;
 }
 
 export type DeviceCommandOutcome =
@@ -257,21 +250,7 @@ export const useScannerCommandExecutorStore = create<ScannerCommandExecutorStore
         return entry.executor.execute(command, options);
       }
 
-      const plan =
-        entry.identity?.family === "multispeq" && typeof command === "object"
-          ? schedule(command)
-          : undefined;
-      const timing = plan
-        ? {
-            totalMs: plan.totalUs / 1000,
-            pulseMs: plan.pulseUs / 1000,
-            waitMs: plan.waitUs / 1000,
-            illuminationMs: plan.illuminationUs / 1000,
-            partial: plan.partial,
-            verified: matchesProfile(entry.identity),
-            clamp: plan.issues.some((i) => i.rule === "multispeq.clamp"),
-          }
-        : undefined;
+      const timing = planScan(command, entry.identity);
       const { roundId } = get();
       const patch = (updates: Partial<DeviceExecutorEntry>) => {
         if (get().roundId === roundId && get().executors.get(deviceId)?.executor === entry.executor)

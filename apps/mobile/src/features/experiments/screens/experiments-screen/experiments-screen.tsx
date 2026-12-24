@@ -58,7 +58,7 @@ export function ExperimentsScreen() {
 
         {selectedExperimentId && (
           <TouchableOpacity
-            className="border-border bg-muted shadow-xs h-11 w-11 items-center justify-center rounded-lg border"
+            className="border-border bg-muted h-11 w-11 items-center justify-center rounded-lg border"
             onPress={handleRefresh}
             disabled={isFetching}
           >

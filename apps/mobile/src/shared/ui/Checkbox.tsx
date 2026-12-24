@@ -1,5 +1,6 @@
 import { clsx } from "clsx";
 import { Check } from "lucide-react-native";
+import type { LucideIcon } from "lucide-react-native";
 import React from "react";
 import { TouchableOpacity, View } from "react-native";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
@@ -10,7 +11,8 @@ interface CheckboxProps {
   text: string;
   onChange: (value: boolean) => void;
   textSize?: "sm" | "base";
-  icon?: React.ReactNode;
+  /** Stands in for the check box: a setting beside a question, which must not look like an answer. */
+  icon?: LucideIcon;
   disabled?: boolean;
 }
 
@@ -19,32 +21,27 @@ export function Checkbox({
   text,
   onChange,
   textSize = "base",
-  icon,
+  icon: Icon,
   disabled = false,
 }: CheckboxProps) {
-  const themeColors = useThemeColors();
+  const { primary, mutedForeground, primaryForeground } = useThemeColors();
 
-  // WORKAROUND: Key with timestamp to force remount on every render
-  // This bypasses React Native's native style caching bug in Expo SDK 54
-  // The timestamp ensures remount even when props stay the same (which was causing the issue)
-  const renderId = Date.now();
-
-  const checkbox = (
+  const checkbox = Icon ? (
+    <Icon size={20} color={value ? primary : mutedForeground} />
+  ) : (
     <View
-      className="h-6 w-6 items-center justify-center rounded-lg border-2"
-      style={{
-        borderColor: value ? themeColors.primary : themeColors.foreground,
-        backgroundColor: value ? themeColors.primary : "transparent",
-      }}
+      className={clsx(
+        "h-6 w-6 items-center justify-center rounded-md border-2",
+        value ? "border-primary bg-primary" : "border-foreground bg-transparent",
+      )}
     >
-      {value && <Check size={14} color={themeColors.primaryForeground} strokeWidth={3} />}
+      {value && <Check size={14} color={primaryForeground} strokeWidth={3} />}
     </View>
   );
 
   return (
     <TouchableOpacity
-      key={renderId}
-      className="flex-row items-center gap-2"
+      className="min-h-[48px] flex-row items-center gap-2"
       onPress={() => onChange(!value)}
       disabled={disabled}
       style={disabled ? { opacity: 0.5 } : undefined}
@@ -54,10 +51,19 @@ export function Checkbox({
     >
       {checkbox}
       <View className="flex-row items-center gap-1">
-        <Text className={clsx(textSize === "sm" ? "text-sm" : "text-base", "text-foreground")}>
+        <Text
+          className={clsx(
+            textSize === "sm" ? "text-sm" : "text-base",
+            !Icon
+              ? "text-foreground"
+              : value
+                ? "text-primary font-semibold"
+                : "text-muted-foreground",
+          )}
+        >
           {text}
         </Text>
-        {icon}
+        {Icon && value ? <Check size={16} color={primary} strokeWidth={3} /> : null}
       </View>
     </TouchableOpacity>
   );

@@ -13,7 +13,7 @@ collection, provided the experiment flow was cached first.
 
 1. Sign in while online; a first login cannot be completed offline.
 2. Let the app cache your experiments and their pinned workbook versions.
-3. Choose each field experiment and confirm **Offline ready**.
+3. Open **Measure** and confirm that each field experiment says **Offline ready**.
 4. Run one complete test flow with the intended device.
 
 An experiment without an attached workbook version cannot become offline ready.
@@ -21,8 +21,13 @@ New experiments and workbook updates need a later online refresh.
 
 ![An experiment selected with the Offline ready badge](/img/mobile/offline-ready.png)
 
-The badge applies to the selected cached flow. It does not mean a new or changed
-workbook has already been refreshed.
+**Offline ready** applies to the workbook version on the phone. It does not mean
+a new or changed workbook has already been refreshed. Two other lines can stand
+in its place:
+
+- **Needs a connection first**: the workbook is not on this phone yet. Connect
+  once and open the app.
+- **Nothing to measure yet**: the experiment has no workbook.
 
 A paused flow resumes where you left off, including offline. In the rare case
 that the app no longer holds the workbook code for that flow, it shows **Can't
@@ -42,20 +47,26 @@ a connection.
 
 ## What happens to a saved reading
 
-On **Recent**, a cloud icon at each reading shows where it stands:
+**Recent** groups your readings by where they stand, with failed ones first:
 
-| Icon                     | Meaning                                                                                                                                                                                                               |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Blue cloud with an arrow | Saved on the phone and waiting to upload, or uploading now.                                                                                                                                                           |
-| Green cloud with a check | Synced in the app: for a reading up to 128 KiB, the message broker acknowledged receipt; for a larger one, the platform's file store confirmed the upload. Neither confirms that the reading has finished processing. |
-| Red cloud with an alert  | The upload failed. A red line under the reading says why. The reading stays on the phone.                                                                                                                             |
+| Group    | Meaning                                                                                                                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Failed   | The upload failed. A line under the reading says why. The reading stays on the phone.                                                                                                              |
+| Waiting  | Saved on the phone and waiting to upload, or uploading now.                                                                                                                                        |
+| Uploaded | For a reading up to 128 KiB, the message broker acknowledged receipt; for a larger one, the platform's file store confirmed the upload. Neither confirms that the reading has finished processing. |
 
-The **Synced** and **Unsynced** filters split the list along the same line; a
-reading waiting to upload and a failed one both count as unsynced. While uploads
-run, a blue number on the upload button in the header counts them.
+The **Uploaded** and **Not uploaded** filters split the list along the same line;
+a reading waiting to upload and a failed one both count as not uploaded. A number
+on the upload button in the header counts the readings in the upload queue now:
+the waiting ones, and the failed ones that the app is trying again.
+
+A reading with a stored preview shows a curve, the first result number, or both,
+depending on what the macro returns. Older readings, and readings without a
+preview, show a plain row. Nothing is missing from their data. Tap any reading
+to see its answers and result.
 
 <Callout type="warn">
-  A green cloud for a reading up to 128 KiB confirms broker receipt, not that the platform has
+  **Uploaded** for a reading up to 128 KiB confirms broker receipt, not that the platform has
   retained it. Delivery to storage can still fail after acknowledgement. Keep the local reading
   until you have exported it or confirmed that it is available on the web platform.
 </Callout>
@@ -67,19 +78,21 @@ to three times, about 1, 4 and 15 seconds apart, before marking the reading
 failed. A problem that trying again cannot fix, such as an expired session,
 marks it failed at once.
 
-A failed reading is not given up on. The app tries every unsynced reading again,
-failed ones included, when it starts, when the connection returns, and when you
-bring it back to the foreground.
+A failed reading is not given up on. The app tries the readings that are not
+uploaded again, failed ones included, when it starts, when the connection
+returns, and when you bring it back to the foreground. When you
+only switch back to the app, it does this at most once every 10 seconds, so a
+quick return can skip it.
 
 ### Why an upload failed
 
-| Red line under the reading                      | What it means                                                         | What to do                                                                                                                                                                                    |
-| ----------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Could not reach the server. Swipe to try again. | The phone could not get the reading to the platform before giving up. | Wait for a connection, or swipe the reading and select **Upload**.                                                                                                                            |
-| Your session expired. Sign in again to upload.  | The upload could not be authenticated as you.                         | Sign in again, then upload the reading.                                                                                                                                                       |
-| You can no longer upload to this experiment.    | You no longer have access to the experiment, or it no longer exists.  | Keep the reading. If the experiment still exists, ask someone who manages it to restore your access. If it was deleted, export the reading and [get in touch](/guide/reference/getting-help). |
-| The server would not accept this measurement.   | The platform refused the reading itself.                              | Keep the reading, export it as below, and [get in touch](/guide/reference/getting-help).                                                                                                      |
-| Upload failed. Swipe to try again.              | Something else went wrong.                                            | Swipe the reading and select **Upload**.                                                                                                                                                      |
+| Line under the reading                                                                    | What it means                                                         | What to do                                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Could not reach openJII. It tries again by itself when you are online.                    | The phone could not get the reading to the platform before giving up. | Wait for a connection, or tap the reading and select **Try again**.                                                                                                                           |
+| Your sign-in expired. Sign in again, then it uploads.                                     | The upload could not be authenticated as you.                         | Sign in again.                                                                                                                                                                                |
+| You no longer have access to this experiment. Ask for access again, then try again.       | You no longer have access to the experiment, or it no longer exists.  | Keep the reading. If the experiment still exists, ask someone who manages it to restore your access. If it was deleted, export the reading and [get in touch](/guide/reference/getting-help). |
+| openJII did not accept this reading. Export it and send it to the experiment's organizer. | The platform refused the reading itself.                              | Keep the reading, export it as below, and send it to the organizer or [get in touch](/guide/reference/getting-help).                                                                          |
+| The upload failed. Try again, or export the reading to be safe.                           | Something else went wrong.                                            | Tap the reading and select **Try again**.                                                                                                                                                     |
 
 ![The Recent screen showing one synced demo measurement and no unsynced rows](/img/mobile/sync-state.png)
 
@@ -88,15 +101,23 @@ bring it back to the foreground.
 
 ## Recover safely
 
-Open **Recent** and filter to **Unsynced**. Swipe a reading and select **Upload**
-to send that one; the action is hidden while the phone is offline. The upload
-button in the header sends every unsynced reading after you confirm **Upload
-All**; it is unavailable while uploads are already running. Do not delete a local
-reading until you have exported it or confirmed that it is available on the web
-platform. A green cloud alone is not enough.
+Open **Recent**, filter to **Not uploaded** and tap a failed reading. The **Not
+uploaded** message at the top says what went wrong and offers:
+
+- **Try again** to upload it now;
+- **Export this reading** to save it as a file;
+- **Open the experiment**, when you lost access and need to ask for it again.
+
+You can also swipe a reading and select **Upload**; the action is hidden while
+the phone is offline. The upload button in the header sends every reading that is
+not uploaded after you confirm **Upload All**; it is unavailable while uploads are
+already running.
+
+Do not delete a local reading until you have exported it or confirmed that it is
+available on the web platform. **Uploaded** alone is not enough.
 
 The mobile **Export measurements** action creates JSON, but the current
-implementation selects failed and synced rows rather than every in-flight queued
-row. Check that the exported JSON contains the readings you need before deleting
+implementation selects failed and uploaded readings, not the ones still
+waiting. Check that the exported JSON contains the readings you need before deleting
 them. Dataset exports from the web platform use the formats described in
 [Exporting data](/guide/data-analysis/exporting-data).

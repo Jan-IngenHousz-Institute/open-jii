@@ -1,6 +1,5 @@
-import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { Clock } from "lucide-react-native";
-import React, { useRef } from "react";
+import React, { useState } from "react";
 import { View } from "react-native";
 import { JoinRequestSheet } from "~/features/organizations/components/join-request-sheet";
 import { isJoinable } from "~/features/organizations/domain/membership";
@@ -35,7 +34,7 @@ export function OrganizationJoinCta({
   const { statusStaleForeground } = useThemeColors();
   const { data: online } = useIsOnline();
   const isOffline = online === false;
-  const sheetRef = useRef<BottomSheetModal>(null);
+  const [isRequesting, setIsRequesting] = useState(false);
   const { cancelRequest, isPending: isCancelling } = useCancelMyJoinRequest();
 
   if (membershipStatus === "member") return null;
@@ -48,10 +47,10 @@ export function OrganizationJoinCta({
         [
           {
             text: t("organizations:join.cancel"),
-            variant: "danger",
+            variant: "destructive",
             onPress: () => cancelRequest({ id }),
           },
-          { text: t("common:cancel"), variant: "ghost" },
+          { text: t("common:cancel"), variant: "quiet" },
         ],
       );
     };
@@ -59,14 +58,14 @@ export function OrganizationJoinCta({
     return (
       <View className="mt-3 gap-2">
         <Banner
-          variant="yellow"
+          variant="warning"
           title={t("organizations:join.pending")}
           icon={<Clock size={18} color={statusStaleForeground} />}
         />
         <Button
           title={t("organizations:join.cancel")}
           onPress={confirmCancel}
-          variant="light"
+          variant="secondary"
           isDisabled={isOffline || isCancelling}
           isLoading={isCancelling}
         />
@@ -85,16 +84,20 @@ export function OrganizationJoinCta({
     <View className="mt-3 gap-2">
       <Button
         title={t("organizations:join.cta")}
-        onPress={() => sheetRef.current?.present()}
+        onPress={() => setIsRequesting(true)}
         isDisabled={isOffline}
-        size="lg"
       />
       {isOffline ? (
         <Text className="text-muted-foreground text-center text-[12px]">
           {t("organizations:join.offlineHint")}
         </Text>
       ) : null}
-      <JoinRequestSheet ref={sheetRef} organizationId={id} organizationName={name} />
+      <JoinRequestSheet
+        visible={isRequesting}
+        onClose={() => setIsRequesting(false)}
+        organizationId={id}
+        organizationName={name}
+      />
     </View>
   );
 }

@@ -17,11 +17,8 @@ export const MeasurementsDayHeader = memo(function MeasurementsDayHeader({ secti
         ? "recentMeasurements:sectionHeader.yesterday"
         : "recentMeasurements:sectionHeader.other";
   return (
-    <View className="bg-background px-4 pb-1.5 pt-3">
-      <Text
-        className="text-muted-foreground text-[12px] font-bold uppercase"
-        style={{ letterSpacing: 0.6 }}
-      >
+    <View className="bg-background px-[22px] pb-1.5 pt-3">
+      <Text className="text-muted-foreground text-[15px] font-semibold">
         {t(i18nKey, { date: section.dateLabel })}
       </Text>
     </View>

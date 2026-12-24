@@ -1,38 +1,30 @@
 {
   "filters": {
     "all": "All",
-    "synced": "Synced",
-    "unsynced": "Unsynced"
+    "synced": "Uploaded",
+    "unsynced": "Not uploaded"
   },
   "sectionHeader": {
     "today": "Today · {{date}}",
     "yesterday": "Yesterday · {{date}}",
     "other": "{{date}}"
   },
-  "tag": {
-    "synced": "Synced",
-    "queued": "Queued",
-    "uploading": "Uploading",
-    "failed": "Failed"
-  },
   "toolbar": {
-    "deleteAllSyncedAccessibilityLabel": "Delete all synced measurements",
-    "deleteAllSyncedAccessibilityHint": "Removes measurements that have already been uploaded",
-    "syncAllAccessibilityLabel": "Sync all measurements",
-    "syncAllAccessibilityHint": "Uploads all unsynced measurements"
+    "deleteAllSyncedAccessibilityLabel": "Delete all uploaded measurements",
+    "deleteAllSyncedAccessibilityHint": "Removes uploaded measurements from this phone",
+    "syncAllAccessibilityLabel": "Upload all measurements",
+    "syncAllAccessibilityHint": "Uploads every measurement that is still only on this phone"
   },
   "list": {
     "swipeHint": "Swipe",
-    "emptyTitle": "No measurements found",
-    "emptyHintAll": "Start measuring to see your data here",
-    "emptyHintSynced": "No synced measurements yet",
-    "emptyHintUnsynced": "All measurements have been synced",
+    "emptyTitle": "No readings here yet",
+    "emptyHintAll": "Take a reading to see it here.",
+    "emptyHintSynced": "No uploaded measurements on this phone",
+    "emptyHintUnsynced": "Everything has been uploaded",
     "exportButton": "Export measurements",
     "noQuestionsAnswered": "No questions answered",
     "runMeasurementCount_one": "{{count}} measurement",
-    "runMeasurementCount_other": "{{count}} measurements",
-    "expandRun": "Expand workbook run",
-    "collapseRun": "Collapse workbook run"
+    "runMeasurementCount_other": "{{count}} measurements"
   },
   "swipe": {
     "uploadButton": "Upload",
@@ -77,32 +69,36 @@
     "uploadMeasurementError": "Failed to upload measurement. Please try again.",
     "deleteMeasurementTitle": "Delete Measurement",
     "removeMeasurementTitle": "Remove Measurement",
-    "deleteMeasurementMessage": "Are you sure you want to delete \"{{name}}\" from local storage?",
-    "removeMeasurementMessage": "Are you sure you want to remove \"{{name}}\"? This will delete it from local storage.",
+    "deleteMeasurementMessage": "\"{{name}}\" has not been uploaded. If you delete it here, it is gone.",
+    "removeMeasurementMessage": "Remove \"{{name}}\" from this phone? It has already been uploaded.",
     "removeButton": "Remove",
     "deleteMeasurementError": "Failed to delete measurement. Please try again.",
     "uploadRunTitle": "Upload Workbook Run",
-    "uploadRunMessage_one": "Upload {{count}} unsynced measurement from this \"{{name}}\" run?",
-    "uploadRunMessage_other": "Upload {{count}} unsynced measurements from this \"{{name}}\" run?",
+    "uploadRunMessage_one": "Upload {{count}} measurement from this \"{{name}}\" run?",
+    "uploadRunMessage_other": "Upload {{count}} measurements from this \"{{name}}\" run?",
     "deleteRunTitle": "Delete Workbook Run",
-    "deleteRunMessage_one": "Delete this measurement of the \"{{name}}\" run from local storage?",
-    "deleteRunMessage_other": "Delete these {{count}} measurements of the \"{{name}}\" run from local storage?",
+    "deleteRunMessage_one": "Remove this measurement of the \"{{name}}\" run from this phone? It has already been uploaded.",
+    "deleteRunMessage_other": "Remove these {{count}} measurements of the \"{{name}}\" run from this phone? They have already been uploaded.",
     "uploadAllTitle": "Upload All Measurements",
-    "uploadAllMessage_one": "Are you sure you want to sync {{count}} unsynced measurement?",
-    "uploadAllMessage_other": "Are you sure you want to sync {{count}} unsynced measurements?",
+    "uploadAllMessage_one": "Upload {{count}} measurement that is still only on this phone?",
+    "uploadAllMessage_other": "Upload {{count}} measurements that are still only on this phone?",
     "uploadAllButton": "Upload All",
-    "uploadAllError": "Sync failed. Please try again.",
-    "deleteAllSyncedTitle": "Delete all synced measurements",
-    "deleteAllSyncedMessage": "Are you sure you want to delete all {{count}} synced measurements from local storage?",
-    "deleteAllSyncedError": "Failed to delete synced measurements",
+    "uploadAllError": "Upload failed. Please try again.",
+    "deleteAllSyncedTitle": "Delete all uploaded measurements",
+    "deleteAllSyncedMessage": "Remove all {{count}} uploaded measurements from this phone?",
+    "deleteAllSyncedError": "Failed to delete uploaded measurements",
     "exportError": "Export failed. Please try again.",
     "saveErrorTitle": "Something went wrong",
     "saveErrorMessage": "Could not save the measurement. Would you like to save it as a file instead?",
     "saveToFileButton": "Save to File",
     "saveToFileError": "Could not save measurement. Please try again.",
-    "commentSaveError": "Could not save the comment. Please try again."
+    "commentSaveError": "Could not save the comment. Please try again.",
+    "deleteUnsentRunMessage_one": "This measurement of the \"{{name}}\" run has not been uploaded. If you delete it here, it is gone.",
+    "deleteUnsentRunMessage_other": "These {{count}} measurements of the \"{{name}}\" run have not been uploaded. If you delete them here, they are gone."
   },
   "accessibility": {
+    "comment": "Has a comment",
+    "curve": "{{name}} curve",
     "expandRun_one": "Expand workbook run: {{name}}, {{count}} measurement",
     "expandRun_other": "Expand workbook run: {{name}}, {{count}} measurements",
     "collapseRun_one": "Collapse workbook run: {{name}}, {{count}} measurement",
@@ -115,10 +111,38 @@
     "savedQueued": "Saved. Uploading in the background."
   },
   "failureReason": {
-    "connection": "Could not reach the server. Swipe to try again.",
-    "credentials": "Your session expired. Sign in again to upload.",
-    "permission": "You can no longer upload to this experiment.",
-    "rejected": "The server would not accept this measurement.",
-    "unknown": "Upload failed. Swipe to try again."
+    "connection": "Could not reach openJII. It tries again by itself when you are online.",
+    "credentials": "Your sign-in expired. Sign in again, then it uploads.",
+    "permission": "You no longer have access to this experiment. Ask for access again, then try again.",
+    "rejected": "openJII did not accept this reading. Export it and send it to the experiment's organizer.",
+    "unknown": "The upload failed. Try again, or export the reading to be safe."
+  },
+  "group": {
+    "failed": {
+      "title_one": "{{count}} failed",
+      "title_other": "{{count}} failed",
+      "hint": "Still on this phone. Tap one to see what you can do."
+    },
+    "pending": {
+      "title_one": "{{count}} waiting",
+      "title_other": "{{count}} waiting",
+      "hint": "Uploads by itself when you are online."
+    },
+    "successful": {
+      "title_one": "{{count}} uploaded",
+      "title_other": "{{count}} uploaded",
+      "hint": "Arrived at openJII. Processing can take longer. Stays on this phone until 7 days after the reading."
+    }
+  },
+  "readError": {
+    "title": "The readings on this phone could not be loaded",
+    "hint": "Some may still have to be uploaded. Try again to see them."
+  },
+  "failedPanel": {
+    "title": "Not uploaded",
+    "kept": "The reading stays on this phone until it is uploaded or you delete it.",
+    "export": "Export this reading",
+    "openExperiment": "Open the experiment",
+    "retry": "Try again"
   }
 }

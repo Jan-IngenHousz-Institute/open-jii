@@ -8,6 +8,7 @@ interface SwipeableMeasurementRowProps {
   id: string;
   timestamp: string;
   experimentName: string;
+  protocolName?: string;
   status: MeasurementStatus;
   failureReason?: string | null;
   questions?: AnswerData[];
@@ -25,6 +26,7 @@ export const SwipeableMeasurementRow = memo(function SwipeableMeasurementRow({
   id,
   timestamp,
   experimentName,
+  protocolName,
   status,
   failureReason,
   questions,
@@ -54,7 +56,7 @@ export const SwipeableMeasurementRow = memo(function SwipeableMeasurementRow({
         failureReason={failureReason}
         questions={questions}
         onPress={onPress}
-        hideActions
+        protocolName={protocolName}
         hasComment={hasComment}
         indented={indented}
       />

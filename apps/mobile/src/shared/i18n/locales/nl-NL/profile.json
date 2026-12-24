@@ -12,20 +12,20 @@
     "devices": "Apparaten",
     "devicesSubConnected": "{{name}}",
     "devicesSubDisconnected": "Niet verbonden",
-    "dataSync": "Gegevens & sync",
-    "dataSyncSubQueued_one": "{{count}} upload in wachtrij · laatst gesynchroniseerd {{lastSync}}",
-    "dataSyncSubQueued_other": "{{count}} uploads in wachtrij · laatst gesynchroniseerd {{lastSync}}",
-    "dataSyncSubAllSynced": "Helemaal bij · laatst gesynchroniseerd {{lastSync}}",
+    "dataSync": "Gegevens en uploads",
+    "dataSyncSubQueued_one": "{{count}} meting niet geüpload · laatste upload {{lastSync}}",
+    "dataSyncSubQueued_other": "{{count}} metingen niet geüpload · laatste upload {{lastSync}}",
+    "dataSyncSubAllSynced": "Alles geüpload · laatste upload {{lastSync}}",
     "dataSyncSubNever": "Nog geen uploads"
   },
   "account": {
     "section": "Account",
-    "discover": "Experimenten en organisaties vinden",
-    "discoverSub": "Openbare experimenten, organisaties of een deelnamecode",
     "appSettings": "App-instellingen",
-    "appSettingsSub": "Thema, eenheden, offlinemodus",
+    "appSettingsSub": "Thema en taal",
     "helpFeedback": "Help & feedback",
-    "openWebProfileSub": "Bekijk je onderzoekersprofiel online"
+    "openWebProfileSub": "Bekijk je onderzoekersprofiel online",
+    "organizations": "Organisaties",
+    "organizationsSub": "Zoek een organisatie en vraag om deel te nemen"
   },
   "signOut": {
     "title": "Uitloggen",

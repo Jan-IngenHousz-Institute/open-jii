@@ -18,6 +18,7 @@ import {
   nextStepState,
   previousStepState,
   recordBranchJumpState,
+  recordScanState,
   resetFlowState,
   retryIterationState,
   returnToOverviewState,
@@ -120,6 +121,7 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
           branchVisitCounts: {},
           lastMatchedPath: undefined,
           branchReturnStack: [],
+          measuredNodeIds: [],
         }),
 
       rehydrateFlowNodes: (nodes) => set({ flowNodes: nodes }),
@@ -135,6 +137,7 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
           branchVisitCounts: {},
           lastMatchedPath: undefined,
           branchReturnStack: [],
+          measuredNodeIds: [],
         }),
 
       setLastMatchedPath: (path) => set({ lastMatchedPath: path }),
@@ -156,19 +159,22 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
       finishFlow: () => set(finishFlowState),
 
       setScanResult: (result, producerCellId) =>
-        set({
-          scanResult: result,
-          scanResults: result === undefined ? undefined : [{ result }],
-          producerCellId,
-        }),
+        set((state) =>
+          recordScanState(state, result === undefined ? undefined : [{ result }], producerCellId),
+        ),
 
       setScanResults: (results, producerCellId) =>
-        set({ scanResults: results, scanResult: results[0]?.result, producerCellId }),
+        set((state) => recordScanState(state, results, producerCellId)),
 
       setCellOutput: (cellId, data) =>
         set((state) => ({ cellOutputs: { ...state.cellOutputs, [cellId]: data } })),
 
-      setDevicePlan: (plan, consumedNodeIds) => set({ devicePlan: plan, consumedNodeIds }),
+      setDevicePlan: (plan, consumedNodeIds) =>
+        set((state) => ({
+          devicePlan: plan,
+          consumedNodeIds,
+          dispatch: plan && { step: state.currentFlowStep, plan, consumedNodeIds },
+        })),
 
       completeDevicePlan: () => set({ devicePlan: undefined }),
 
@@ -178,7 +184,7 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
         set((state) => ({ ...dismissQuestionsSubmitState(state), workbookRunId: uuidv4() })),
 
       navigateToQuestionFromOverview: (questionIndex) =>
-        set(navigateToQuestionFromOverviewState(questionIndex)),
+        set((state) => navigateToQuestionFromOverviewState(state, questionIndex)),
 
       returnToOverview: () => set(returnToOverviewState),
     }),
@@ -193,6 +199,14 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
       version: 3,
       migrate: (persisted, version) =>
         (version < 3 ? initialFlowState : persisted) as MeasurementFlowStore,
+      // Flows paused before measuredNodeIds was saved know only their last scan.
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<FlowState> | undefined;
+        const { scanResult, producerCellId } = saved ?? {};
+        const measuredNodeIds =
+          saved?.measuredNodeIds ?? (scanResult && producerCellId ? [producerCellId] : []);
+        return { ...current, ...saved, measuredNodeIds };
+      },
       // protocolId was dropped from the persisted slice; uploads resolve it
       // from the exact producer measurement node. Legacy payloads carrying it
       // merge in as an ignored extra key.
@@ -218,11 +232,13 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
         producerCellId: state.producerCellId,
         cellOutputs: state.cellOutputs,
         isFromOverview: state.isFromOverview,
+        overviewReturnStep: state.overviewReturnStep,
         cells: state.cells,
         edges: state.edges,
         branchVisitCounts: state.branchVisitCounts,
         lastMatchedPath: state.lastMatchedPath,
         branchReturnStack: state.branchReturnStack,
+        measuredNodeIds: state.measuredNodeIds,
       }),
     },
   ),

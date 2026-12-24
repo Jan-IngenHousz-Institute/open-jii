@@ -8,6 +8,7 @@ import type {
 } from "~/features/connection/services/scan-manager/utils/partition-scan-outcomes";
 import { useScannerCommandExecutorStore } from "~/features/connection/stores/use-scanner-command-executor-store";
 import type { DeviceCommandOutcome } from "~/features/connection/stores/use-scanner-command-executor-store";
+import type { ScanTiming } from "~/features/connection/utils/plan-scan";
 import { i18n } from "~/shared/i18n";
 import type { Device } from "~/shared/types/device";
 
@@ -19,7 +20,7 @@ export type DeviceScanStatus = "idle" | "scanning" | "done" | "error";
 export interface DeviceScanState {
   device: Device;
   identity?: DeviceIdentity;
-  timing?: import("~/features/connection/stores/use-scanner-command-executor-store").DeviceExecutorEntry["timing"];
+  timing?: ScanTiming;
   receiving?: boolean;
   startedAt?: number;
   status: DeviceScanStatus;

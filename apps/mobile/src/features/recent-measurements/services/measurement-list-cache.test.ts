@@ -8,6 +8,7 @@ import {
 import type {
   MeasurementFilter,
   MeasurementItem,
+  MeasurementPage,
 } from "~/features/recent-measurements/services/measurement-list-cache";
 import type { SettledItem } from "~/features/recent-measurements/services/outbox";
 import type { MeasurementCounts } from "~/shared/db/measurements-storage";
@@ -35,8 +36,8 @@ function item(id: string, status: Status): MeasurementItem {
 }
 
 function seedList(qc: QueryClient, filter: MeasurementFilter, rows: MeasurementItem[]) {
-  qc.setQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list(filter), {
-    pages: [rows],
+  qc.setQueryData<InfiniteData<MeasurementPage>>(queryKeys.list(filter), {
+    pages: [{ rows, next: undefined }],
     pageParams: [0],
   });
 }
@@ -53,8 +54,8 @@ describe("applySettledPatchBatch — list pages", () => {
 
     applySettledPatchBatch(qc, [{ id: "r1", status: "successful" }]);
 
-    const data = qc.getQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("all"));
-    expect(data?.pages[0][0].status).toBe("successful");
+    const data = qc.getQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("all"));
+    expect(data?.pages[0].rows[0].status).toBe("successful");
   });
 
   it("drops a row from the 'unsynced' list when it moves to successful", () => {
@@ -62,8 +63,8 @@ describe("applySettledPatchBatch — list pages", () => {
 
     applySettledPatchBatch(qc, [{ id: "r1", status: "successful" }]);
 
-    const data = qc.getQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("unsynced"));
-    expect(data?.pages[0].map((r) => r.key)).toEqual(["r2"]);
+    const data = qc.getQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("unsynced"));
+    expect(data?.pages[0].rows.map((r) => r.key)).toEqual(["r2"]);
   });
 
   it("keeps the row in 'unsynced' when status flips to failed (still in-set)", () => {
@@ -71,18 +72,18 @@ describe("applySettledPatchBatch — list pages", () => {
 
     applySettledPatchBatch(qc, [{ id: "r1", status: "failed" }]);
 
-    const data = qc.getQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("unsynced"));
-    expect(data?.pages[0][0]).toMatchObject({ key: "r1", status: "failed" });
+    const data = qc.getQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("unsynced"));
+    expect(data?.pages[0].rows[0]).toMatchObject({ key: "r1", status: "failed" });
   });
 
   it("returns the same object reference when nothing changed (no spurious re-renders)", () => {
     seedList(qc, "all", [item("r1", "successful")]);
-    const before = qc.getQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("all"));
+    const before = qc.getQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("all"));
 
     // Item not in cache — no patch.
     applySettledPatchBatch(qc, [{ id: "x", status: "successful" }]);
 
-    const after = qc.getQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("all"));
+    const after = qc.getQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("all"));
     expect(after).toBe(before);
   });
 
@@ -92,10 +93,10 @@ describe("applySettledPatchBatch — list pages", () => {
 
     applySettledPatchBatch(qc, [{ id: "r1", status: "successful" }]);
 
-    const all = qc.getQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("all"));
-    const unsynced = qc.getQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("unsynced"));
-    expect(all?.pages[0][0].status).toBe("successful");
-    expect(unsynced?.pages[0]).toHaveLength(0);
+    const all = qc.getQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("all"));
+    const unsynced = qc.getQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("unsynced"));
+    expect(all?.pages[0].rows[0].status).toBe("successful");
+    expect(unsynced?.pages[0].rows).toHaveLength(0);
   });
 });
 
@@ -146,6 +147,7 @@ describe("applySettledPatchBatch — top (home preview)", () => {
 
 describe("applySettledPatchBatch — counts", () => {
   it("moves a success from pending to successful", () => {
+    seedList(qc, "all", [item("r1", "pending")]);
     qc.setQueryData<MeasurementCounts>(queryKeys.counts, { pending: 2, failed: 0, successful: 1 });
 
     applySettledPatchBatch(qc, [{ id: "r1", status: "successful" }]);
@@ -154,6 +156,7 @@ describe("applySettledPatchBatch — counts", () => {
   });
 
   it("moves a failure from pending to failed", () => {
+    seedList(qc, "all", [item("r1", "pending")]);
     qc.setQueryData<MeasurementCounts>(queryKeys.counts, { pending: 1, failed: 0, successful: 0 });
 
     applySettledPatchBatch(qc, [{ id: "r1", status: "failed" }]);
@@ -161,7 +164,29 @@ describe("applySettledPatchBatch — counts", () => {
     expect(qc.getQueryData(queryKeys.counts)).toEqual({ pending: 0, failed: 1, successful: 0 });
   });
 
+  it("takes a retried reading out of failed, not out of waiting", () => {
+    seedList(qc, "all", [item("f", "failed"), item("p", "pending")]);
+    qc.setQueryData<MeasurementCounts>(queryKeys.counts, { pending: 1, failed: 1, successful: 0 });
+
+    applySettledPatchBatch(qc, [{ id: "f", status: "successful" }]);
+
+    expect(qc.getQueryData(queryKeys.counts)).toEqual({ pending: 1, failed: 0, successful: 1 });
+  });
+
+  it("patches the list of one experiment as well", () => {
+    qc.setQueryData<InfiniteData<MeasurementPage>>(queryKeys.experimentList("exp-1"), {
+      pages: [{ rows: [item("p", "pending")], next: undefined }],
+      pageParams: [0],
+    });
+
+    applySettledPatchBatch(qc, [{ id: "p", status: "successful" }]);
+
+    const data = qc.getQueryData<InfiniteData<MeasurementPage>>(queryKeys.experimentList("exp-1"));
+    expect(data?.pages[0].rows[0].status).toBe("successful");
+  });
+
   it("applies the net delta for a mixed multi-id batch", () => {
+    seedList(qc, "all", [item("a", "pending"), item("b", "pending"), item("c", "pending")]);
     qc.setQueryData<MeasurementCounts>(queryKeys.counts, { pending: 3, failed: 1, successful: 0 });
 
     const items: SettledItem[] = [
@@ -177,9 +202,33 @@ describe("applySettledPatchBatch — counts", () => {
 });
 
 describe("applySettledPatchBatch — edge cases", () => {
+  it("leaves an earlier answer in error after a refresh failed, until a read succeeds", async () => {
+    const page: MeasurementPage = { rows: [item("r1", "pending")], next: undefined };
+    const answers: [readonly unknown[], unknown][] = [
+      [queryKeys.list("unsynced"), { pages: [page], pageParams: [undefined] }],
+      [queryKeys.day("a", "b"), [item("r1", "pending")]],
+      [queryKeys.counts, { pending: 1, failed: 0, successful: 0 }],
+    ];
+    for (const [queryKey, answer] of answers) {
+      qc.setQueryData(queryKey, answer);
+      const queryFn = () => Promise.reject(new Error("disk"));
+      await qc.fetchQuery({ queryKey, queryFn, retry: false }).catch(() => undefined);
+    }
+
+    applySettledPatchBatch(qc, [
+      { id: "unrelated", status: "successful" },
+      { id: "r1", status: "successful" },
+    ]);
+
+    for (const [queryKey, answer] of answers) {
+      expect(qc.getQueryState(queryKey)?.status).toBe("error");
+      expect(qc.getQueryData(queryKey)).toEqual(answer);
+    }
+  });
+
   it("no-ops on empty items", () => {
     seedList(qc, "all", [item("r1", "pending")]);
-    const before = qc.getQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("all"));
+    const before = qc.getQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("all"));
 
     applySettledPatchBatch(qc, []);
 

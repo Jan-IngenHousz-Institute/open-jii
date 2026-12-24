@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import type { AnalysisContent, FlowNode } from "~/shared/measurements/flow-node";
+import { deferred } from "~/shared/testing/deferred";
 import type { Device } from "~/shared/types/device";
 
 import { AnalysisNode } from "./analysis-node";
@@ -79,14 +80,14 @@ vi.mock("./analysis-macro-result", () => ({
   AnalysisMacroResult: (props: {
     ctx?: Record<string, unknown>;
     inputError?: Error;
-    onProcessed?: (outputs: Record<string, unknown>[]) => void;
+    onProcessed: (outputs: Record<string, unknown>[], resultIndex: number) => void;
   }) => {
     macroResultProps(props);
     return null;
   },
 }));
 vi.mock("./analysis-action-bar", () => ({
-  AnalysisActionBar: (props: { onUpload: () => void }) => {
+  AnalysisActionBar: (props: { onUpload: () => void; onRetry: () => void }) => {
     actionBarProps(props);
     return null;
   },
@@ -252,16 +253,19 @@ describe("AnalysisNode macro output", () => {
     useMeasurementFlowStore.setState({ cellOutputs: {} });
     render(<AnalysisNode content={CONTENT} nodeId="m1" />);
     const onProcessed = macroResultProps.mock.calls.at(-1)?.[0]?.onProcessed as
-      | ((outputs: Record<string, unknown>[]) => void)
+      | ((outputs: Record<string, unknown>[], resultIndex: number) => void)
       | undefined;
 
-    act(() => onProcessed?.([]));
+    act(() => onProcessed?.([], 0));
     expect(useMeasurementFlowStore.getState().cellOutputs.m1).toBeUndefined();
 
-    act(() => onProcessed?.([{ chlorophyll: 42 }]));
+    act(() => onProcessed?.([{ chlorophyll: 42 }], 0));
     expect(useMeasurementFlowStore.getState().cellOutputs.m1).toEqual({ chlorophyll: 42 });
 
-    act(() => onProcessed?.([{ chlorophyll: 42 }]));
+    act(() => onProcessed?.([{ chlorophyll: 42 }], 0));
+    expect(useMeasurementFlowStore.getState().cellOutputs.m1).toEqual({ chlorophyll: 42 });
+
+    act(() => onProcessed?.([{ chlorophyll: 7 }], 1));
     expect(useMeasurementFlowStore.getState().cellOutputs.m1).toEqual({ chlorophyll: 42 });
   });
 
@@ -413,7 +417,7 @@ describe("AnalysisNode upload with a command in the flow", () => {
     render(<AnalysisNode content={withMacro} nodeId="m1" />);
 
     const props = actionBarProps.mock.calls.at(-1)?.[0] as
-      | { onUpload: () => Promise<void> }
+      | { onUpload: () => Promise<void>; onRetry: () => void }
       | undefined;
     if (!props) {
       throw new Error("AnalysisActionBar did not render");
@@ -450,6 +454,67 @@ describe("AnalysisNode upload with a command in the flow", () => {
     });
 
     expect(uploadMeasurements).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not discard the scan while it is saved, and does after a failed save", async () => {
+    const save = deferred<void>();
+    const props = renderReadyToAccept(vi.fn(() => save.promise));
+    const step = useMeasurementFlowStore.getState().currentFlowStep;
+
+    let accepted: Promise<void> = Promise.resolve();
+    act(() => {
+      accepted = props.onUpload();
+      props.onRetry();
+    });
+    expect(useMeasurementFlowStore.getState().currentFlowStep).toBe(step);
+
+    await act(async () => {
+      save.reject(new Error("storage full"));
+      await accepted;
+    });
+    act(() => props.onRetry());
+    expect(useMeasurementFlowStore.getState().currentFlowStep).toBe(step - 1);
+  });
+
+  it("has nothing to accept without a reading, and goes back", async () => {
+    const uploadMeasurements = vi.fn(() => Promise.resolve());
+    renderReadyToAccept(uploadMeasurements);
+    act(() => {
+      useMeasurementFlowStore.setState({ scanResult: undefined });
+    });
+    const props = actionBarProps.mock.lastCall?.[0] as {
+      canAccept: boolean;
+      onUpload: () => Promise<void>;
+      onRetry: () => void;
+    };
+    expect(props.canAccept).toBe(false);
+
+    await act(async () => props.onUpload());
+    act(() => props.onRetry());
+
+    expect(uploadMeasurements).not.toHaveBeenCalled();
+    expect(useMeasurementFlowStore.getState().currentFlowStep).toBe(1);
+  });
+
+  it("does not move a flow that was started while the scan was saved", async () => {
+    const save = deferred<void>();
+    const props = renderReadyToAccept(vi.fn(() => save.promise));
+    let accepted: Promise<void> = Promise.resolve();
+    act(() => {
+      accepted = props.onUpload();
+      useMeasurementFlowStore.setState({ workbookRunId: "run-2" });
+    });
+
+    await act(async () => {
+      save.resolve();
+      await accepted;
+    });
+
+    expect(useMeasurementFlowStore.getState()).toMatchObject({
+      workbookRunId: "run-2",
+      currentFlowStep: 2,
+      iterationCount: 0,
+    });
   });
 
   it("lets a later tap retry the scan after a failed save", async () => {

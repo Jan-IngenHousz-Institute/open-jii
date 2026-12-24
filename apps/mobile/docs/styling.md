@@ -26,7 +26,7 @@ the next release into a full build.
   Stock Tailwind colors do not exist, so `bg-gray-500` has no effect.
 - Success is `status-active`, a warning is `status-stale`, an error is `destructive`, information is
   `status-published`. Charts use `chart-1` to `chart-5`.
-- `brand-accent` is a light yellow in both modes. Text on it is `brand-chrome`.
+- `brand-accent` (gold) belongs on the `brand-chrome` surface.
 - Import `Text` and `TextInput` from `~/shared/ui/text`. The ones from `react-native` show the system
   font.
 - A weight is a font file: `font-medium`, `font-semibold`, `font-bold`, and `font-mono` for codes and
@@ -48,10 +48,49 @@ const colors = useThemeColors();
   screenOptions={{
     headerStyle: { backgroundColor: colors.card },
     headerTintColor: colors.foreground,
-    headerTitleStyle: { fontFamily: themeFonts.bold },
+    headerTitleStyle: { fontFamily: themeFonts.semibold },
   }}
 />;
 ```
 
 A logo that belongs to someone else keeps its own colors, with a lint exception that says whose logo
 it is.
+
+## Shared parts
+
+A screen puts these together and does not style its own version of them.
+
+| Need                             | Component                                     |
+| -------------------------------- | --------------------------------------------- |
+| A page of a tab, with its header | `shared/composition/tab-stack.tsx`            |
+| A button                         | `shared/ui/Button.tsx`                        |
+| A panel that slides up           | `shared/ui/sheet.tsx`                         |
+| A question that needs an answer  | `showAlert()` in `shared/ui/AlertDialog.tsx`  |
+| The fixed main action of a page  | `shared/ui/page-footer.tsx`                   |
+| One step of a measurement        | `StepPage` and `StepTitle` in `step-page.tsx` |
+| The device in a header           | `shared/composition/header-device-chip.tsx`   |
+| The ways to a new experiment     | `shared/composition/join-card.tsx`            |
+
+Text follows the system font size everywhere. Only the native header has a fixed height, so its text
+stops at `HEADER_MAX_FONT_SCALE`, and `useNarrowHeader()` says when the device chip has to be compact.
+
+## Pictures and motion
+
+Home has the field and Recent has a strip of barley. Every other screen stays plain. Text on a picture
+stands on `brand-chrome`, in both modes.
+
+A measurement has no picture, because people do it with a leaf and an instrument in their hands. The
+question starts right under the header and gets the space, answers and buttons are at least 56 px high,
+and the main action (`size="lg"`) sits at the bottom, near the thumb. While the device measures, only
+the timer and the line of the scheduled time move.
+
+`useMotionLevel()` decides how much may move, and every effect asks it:
+
+| Level    | When                                           | What moves                   |
+| -------- | ---------------------------------------------- | ---------------------------- |
+| `full`   | The default                                    | Everything                   |
+| `simple` | 4 GB of memory or less                         | One layer, opacity and moves |
+| `none`   | The person turned animations off in the system | Nothing, the end state shows |
+
+An effect shows only what the app knows. The line under the timer appears only when the schedule of the
+protocol is known and complete.

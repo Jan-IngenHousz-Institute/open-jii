@@ -7,8 +7,9 @@ import type {
 import { useAllMeasurements } from "~/features/recent-measurements/hooks/use-all-measurements";
 import { useExportMeasurements } from "~/features/recent-measurements/hooks/use-export-measurements";
 import { useMeasurements } from "~/features/recent-measurements/hooks/use-measurements";
-import { UNSYNCED_STATUSES } from "~/shared/db/measurement-status";
-import type { StoredMeasurement } from "~/shared/db/measurements-storage";
+import { useSaveMeasurementComment } from "~/features/recent-measurements/hooks/use-save-measurement-comment";
+import { UNSYNCED_STATUSES, isUnsynced } from "~/shared/db/measurement-status";
+import type { MeasurementStatus } from "~/shared/db/measurement-status";
 import { getMeasurementIdsByRunId } from "~/shared/db/measurements-storage";
 import { useTranslation } from "~/shared/i18n";
 import { showAlert } from "~/shared/ui/AlertDialog";
@@ -19,7 +20,7 @@ interface ConfirmConfig {
   title: string;
   message: string;
   confirmText: string;
-  variant: "primary" | "danger";
+  variant: "primary" | "destructive";
   errorMessage: string;
   run: () => Promise<void>;
 }
@@ -36,13 +37,21 @@ function confirmAndRun(
         void run().catch(() => toast.error(errorMessage));
       },
     },
-    { text: t("common:cancel"), variant: "ghost" },
+    { text: t("common:cancel"), variant: "quiet" },
   ]);
 }
 
 export function useRecentMeasurementsActions(filter: MeasurementFilter) {
-  const { measurements, invalidate, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useAllMeasurements(filter);
+  const {
+    measurements,
+    isLoading,
+    isError,
+    retry,
+    invalidate,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useAllMeasurements(filter);
   const {
     uploadAll,
     uploadOne,
@@ -50,8 +59,8 @@ export function useRecentMeasurementsActions(filter: MeasurementFilter) {
     removeMeasurement,
     removeMeasurements,
     clearSyncedMeasurements,
-    updateMeasurementComment,
   } = useMeasurements();
+  const saveComment = useSaveMeasurementComment();
   const { t } = useTranslation(["common", "recentMeasurements"]);
   const { exportMeasurements } = useExportMeasurements();
 
@@ -89,7 +98,7 @@ export function useRecentMeasurementsActions(filter: MeasurementFilter) {
           ? t("recentMeasurements:alerts.removeMeasurementMessage", { name: m.experimentName })
           : t("recentMeasurements:alerts.deleteMeasurementMessage", { name: m.experimentName }),
         confirmText: isSynced ? t("recentMeasurements:alerts.removeButton") : t("common:delete"),
-        variant: "danger",
+        variant: "destructive",
         errorMessage: t("recentMeasurements:alerts.deleteMeasurementError"),
         run: async () => {
           try {
@@ -151,13 +160,16 @@ export function useRecentMeasurementsActions(filter: MeasurementFilter) {
   );
 
   const confirmDeleteRun = useCallback(
-    async (runId: string, experimentName: string) => {
-      // Whole-run semantics, deliberately: deleting from the Aug-17 day row of
-      // a midnight-straddling run also deletes its Aug-18 members. The
-      // confirmation discloses the true (whole-run) count.
+    async (runId: string, experimentName: string, status: MeasurementStatus) => {
+      // Across days, deliberately: deleting from the Aug-17 day row of a
+      // midnight-straddling run also deletes its Aug-18 members, and the
+      // confirmation discloses that count. Not across statuses: the row stands
+      // in one status group, and deleting an uploaded run must not take its
+      // readings that have not been uploaded with it.
+      const statuses = [status];
       let keys: string[];
       try {
-        keys = await getMeasurementIdsByRunId(runId);
+        keys = await getMeasurementIdsByRunId(runId, statuses);
       } catch {
         toast.error(t("recentMeasurements:alerts.deleteMeasurementError"));
         return;
@@ -169,18 +181,19 @@ export function useRecentMeasurementsActions(filter: MeasurementFilter) {
       }
       confirmAndRun(t, {
         title: t("recentMeasurements:alerts.deleteRunTitle"),
-        message: t("recentMeasurements:alerts.deleteRunMessage", {
-          count: keys.length,
-          name: experimentName,
-        }),
+        message: t(
+          isUnsynced(status)
+            ? "recentMeasurements:alerts.deleteUnsentRunMessage"
+            : "recentMeasurements:alerts.deleteRunMessage",
+          { count: keys.length, name: experimentName },
+        ),
         confirmText: t("common:delete"),
-        variant: "danger",
+        variant: "destructive",
         errorMessage: t("recentMeasurements:alerts.deleteMeasurementError"),
         run: async () => {
           try {
-            // Re-resolve on confirm, like confirmSyncRun.
-            const fresh = await getMeasurementIdsByRunId(runId);
-            if (fresh.length > 0) await removeMeasurements(fresh);
+            // Unlike confirmSyncRun, never more than the question counted.
+            await removeMeasurements(keys, statuses);
           } finally {
             invalidate();
           }
@@ -210,7 +223,7 @@ export function useRecentMeasurementsActions(filter: MeasurementFilter) {
       title: t("recentMeasurements:alerts.deleteAllSyncedTitle"),
       message: t("recentMeasurements:alerts.deleteAllSyncedMessage", { count: syncedCount }),
       confirmText: t("common:delete"),
-      variant: "danger",
+      variant: "destructive",
       errorMessage: t("recentMeasurements:alerts.deleteAllSyncedError"),
       run: async () => {
         try {
@@ -221,21 +234,11 @@ export function useRecentMeasurementsActions(filter: MeasurementFilter) {
       },
     });
 
-  const saveComment = async (m: StoredMeasurement, text: string) => {
-    try {
-      await updateMeasurementComment(m.id, m.data, text);
-    } catch (err) {
-      // Rethrown so the comment modal stays open (it only closes once the save
-      // resolves) instead of losing the edit.
-      toast.error(t("recentMeasurements:alerts.commentSaveError"));
-      throw err;
-    } finally {
-      invalidate();
-    }
-  };
-
   return {
     measurements,
+    isLoading,
+    isError,
+    retry,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,

@@ -27,7 +27,6 @@ describe("shouldPersistQuery", () => {
   });
 
   it("persists the offline-critical plain-key roots", () => {
-    expect(shouldPersistQuery(query(["precache-experiment-data", "e1"]))).toBe(true);
     expect(shouldPersistQuery(query(["contentful", "force-update", "en-US"]))).toBe(true);
   });
 

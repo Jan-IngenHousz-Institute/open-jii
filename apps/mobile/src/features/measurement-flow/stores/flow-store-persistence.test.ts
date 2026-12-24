@@ -83,11 +83,13 @@ const MEASUREMENT_FIXTURE = `{
     "producerCellId": "node-m1",
     "cellOutputs": { "node-a1": { "spad_avg": 40.5 } },
     "isFromOverview": true,
+    "overviewReturnStep": 2,
     "cells": [{ "id": "cell-b1", "type": "branch", "name": "N branch" }],
     "edges": [{ "id": "edge-1", "source": "node-q1", "target": "node-m1" }],
     "lastMatchedPath": { "label": "High N", "color": "#22c55e" },
     "branchVisitCounts": { "node-b1": 2 },
-    "branchReturnStack": [{ "landing": 3, "step": 1 }]
+    "branchReturnStack": [{ "landing": 3, "step": 1 }],
+    "measuredNodeIds": ["node-m1"]
   },
   "version": 3
 }`;
@@ -177,6 +179,8 @@ describe("measurement-flow-storage v3 wire format", () => {
       "isQuestionsSubmitPending",
       "iterationCount",
       "lastMatchedPath",
+      "measuredNodeIds",
+      "overviewReturnStep",
       "producerCellId",
       "scanResult",
       "scanResults",
@@ -428,5 +432,27 @@ describe("flow stores discard pre-fix v0 payloads on upgrade", () => {
     expect(state.answersHistory).toEqual([]);
     expect(state.autoincrementSettings).toEqual({});
     expect(state.rememberAnswerSettings).toEqual({});
+  });
+});
+
+describe("a flow paused before measuredNodeIds was saved", () => {
+  const resume = async (saved: Record<string, unknown>) => {
+    const { measuredNodeIds: _, ...older } = MEASUREMENT_STATE;
+    const state = { ...older, ...saved };
+    await AsyncStorage.setItem(MEASUREMENT_KEY, JSON.stringify({ state, version: 3 }));
+    await useMeasurementFlowStore.persist.rehydrate();
+    return useMeasurementFlowStore.getState().measuredNodeIds;
+  };
+
+  it("starts the list with the step that gave the saved result", async () => {
+    expect(await resume({})).toEqual(["node-m1"]);
+  });
+
+  it("starts with an empty list without a result", async () => {
+    expect(await resume({ scanResult: undefined, scanResults: undefined })).toEqual([]);
+  });
+
+  it("keeps a list that was saved, also an empty one", async () => {
+    expect(await resume({ measuredNodeIds: [] })).toEqual([]);
   });
 });

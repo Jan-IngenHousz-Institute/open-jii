@@ -17,6 +17,12 @@ export interface ExperimentFlowMeta {
   durationMin: number;
 }
 
+/**
+ * Whether the exact workbook version an experiment pins is on this phone.
+ * An earlier version does not count: the experiment would not start with it.
+ */
+export type OfflineState = "ready" | "missing" | "unknown";
+
 function metadata(nodes: FlowNode[]): ExperimentFlowMeta {
   return {
     requiresDevice: nodes.some((n) => n.type === "measurement"),
@@ -33,9 +39,10 @@ function versionMeta({ cells, entitySnapshots }: WorkbookVersion) {
 
 type ExperimentRef = Pick<ExperimentListItem, "id" | "workbookId" | "workbookVersionId">;
 
-export function useExperimentsFlowMeta(
-  experiments: ExperimentRef[],
-): Record<string, ExperimentFlowMeta> {
+export function useExperimentsFlowMeta(experiments: ExperimentRef[]): {
+  meta: Record<string, ExperimentFlowMeta>;
+  offline: Record<string, OfflineState>;
+} {
   // Published versions are immutable and already prefetched for offline use.
   // Several experiments can share the same pin.
   const pins = new Map<string, string>();
@@ -54,11 +61,14 @@ export function useExperimentsFlowMeta(
   });
   const byVersion = new Map(Array.from(pins.keys(), (id, i) => [id, versions[i]]));
   const out: Record<string, ExperimentFlowMeta> = {};
+  const offline: Record<string, OfflineState> = {};
   const fallback = experiments.filter(({ id, workbookVersionId }) => {
     const version = workbookVersionId && byVersion.get(workbookVersionId);
     if (!version) return true;
     if (version.data) out[id] = version.data;
-    return !version.data && (version.isError || version.isPaused);
+    const isMissing = !version.data && (version.isError || version.isPaused);
+    offline[id] = version.data ? "ready" : isMissing ? "missing" : "unknown";
+    return isMissing;
   });
 
   // Preserve the graph-only heuristic when no pinned version is available.
@@ -75,5 +85,5 @@ export function useExperimentsFlowMeta(
     if (data?.graph)
       out[fallback[i].id] = metadata(orderFlowNodes(data.graph.nodes, data.graph.edges));
   });
-  return out;
+  return { meta: out, offline };
 }

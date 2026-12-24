@@ -35,6 +35,7 @@ function resetStore() {
     scanResults: undefined,
     scanResult: undefined,
     isFromOverview: false,
+    overviewReturnStep: undefined,
     cells: [],
     edges: [],
     lastMatchedPath: undefined,
@@ -42,6 +43,8 @@ function resetStore() {
     branchReturnStack: [],
     devicePlan: undefined,
     consumedNodeIds: [],
+    measuredNodeIds: [],
+    dispatch: undefined,
   });
 }
 
@@ -432,6 +435,120 @@ describe("useMeasurementFlowStore", () => {
       expect(state.currentFlowStep).toBe(2);
       expect(state.isFromOverview).toBe(true);
       expect(state.isQuestionsSubmitPending).toBe(false);
+    });
+  });
+
+  describe("measuredNodeIds", () => {
+    const measured = () => useMeasurementFlowStore.getState().measuredNodeIds;
+
+    it("lists each step that gave a result once", () => {
+      const { setScanResult, setScanResults } = useMeasurementFlowStore.getState();
+      setScanResults([{ result: { value: 1 } }], "m1");
+      setScanResult({ value: 2 }, "cmd");
+      setScanResults([{ result: { value: 3 } }], "m1");
+      expect(measured()).toEqual(["m1", "cmd"]);
+    });
+
+    it("lists nothing without a result or without a step", () => {
+      const { setScanResult, setScanResults } = useMeasurementFlowStore.getState();
+      setScanResult(undefined, "cmd");
+      setScanResults([], "m1");
+      setScanResult({ value: 1 });
+      expect(measured()).toEqual([]);
+    });
+
+    it.each([
+      ["a new graph", () => useMeasurementFlowStore.getState().setFlowGraph([], [], [])],
+      ["new nodes", () => useMeasurementFlowStore.getState().setFlowNodes([])],
+      ["a retry", () => useMeasurementFlowStore.getState().retryCurrentIteration()],
+    ])("starts again with %s", (_, start) => {
+      useMeasurementFlowStore.getState().setScanResult({ value: 1 }, "cmd");
+      start();
+      expect(measured()).toEqual([]);
+    });
+  });
+
+  describe("a changed answer after devices ran their own protocols", () => {
+    const store = () => useMeasurementFlowStore.getState();
+    const step = (id: string) => store().flowNodes.findIndex((n) => n.id === id);
+    const currentId = () => store().flowNodes[store().currentFlowStep].id;
+    const PLAN = [
+      { deviceId: "d0", targetCellId: "A" },
+      { deviceId: "d1", targetCellId: "B" },
+    ];
+    // Both devices run at A, then the flow goes on to the step after it.
+    const dispatchAtA = (nodes: FlowNode[]) => {
+      useMeasurementFlowStore.setState({
+        experimentId: "exp-1",
+        flowNodes: nodes,
+        currentFlowStep: nodes.findIndex((n) => n.id === "dispatch"),
+      });
+      store().incrementBranchVisit("dispatch");
+      store().setDevicePlan(PLAN, ["B"]);
+      store().setCurrentFlowStep(step("A"));
+      store().setScanResults([{ result: { value: 1 } }], "A");
+      store().completeDevicePlan();
+      store().nextStep();
+    };
+    const measure = (id: string) => {
+      store().setScanResults([{ result: { value: 2 } }], id);
+      store().nextStep();
+    };
+    const reopen = (id: string) => {
+      store().navigateToQuestionFromOverview(step(id));
+      store().returnToOverview();
+    };
+
+    it.each([
+      ["before the skip", "C"],
+      ["after the skip", "D"],
+    ])("skips the protocol that already ran, opened %s", (_, from) => {
+      dispatchAtA([
+        makeBranch("dispatch"),
+        makeMeasurement("A"),
+        makeQuestion("plot"),
+        makeBranch("b1"),
+        makeMeasurement("C"),
+        makeMeasurement("B"),
+        makeMeasurement("D"),
+      ]);
+      store().nextStep();
+      store().incrementBranchVisit("b1");
+      store().nextStep();
+      if (from === "D") measure("C");
+      expect(currentId()).toBe(from);
+
+      reopen("plot");
+      expect(currentId()).toBe("b1");
+      store().nextStep();
+      measure("C");
+      expect(currentId()).toBe("D");
+    });
+
+    it("runs both protocols again when the round itself is repeated", () => {
+      dispatchAtA([
+        makeBranch("dispatch"),
+        makeQuestion("plot"),
+        makeMeasurement("A"),
+        makeMeasurement("C"),
+        makeMeasurement("B"),
+      ]);
+      reopen("plot");
+      expect(currentId()).toBe("A");
+      expect(store()).toMatchObject({ devicePlan: PLAN, consumedNodeIds: ["B"] });
+    });
+
+    it("forgets the round when the branch that made it decides again", () => {
+      dispatchAtA([
+        makeQuestion("plot"),
+        makeBranch("dispatch"),
+        makeMeasurement("A"),
+        makeMeasurement("C"),
+        makeMeasurement("B"),
+      ]);
+      reopen("plot");
+      expect(currentId()).toBe("dispatch");
+      expect(store()).toMatchObject({ devicePlan: undefined, consumedNodeIds: [] });
     });
   });
 

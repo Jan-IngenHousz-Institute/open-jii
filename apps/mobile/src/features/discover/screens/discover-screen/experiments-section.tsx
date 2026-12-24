@@ -7,7 +7,6 @@ import { DiscoverExperimentRow } from "~/features/discover/components/discover-e
 import { useJoinCodeEntrySheet } from "~/features/experiments/hooks/use-join-code-entry-sheet";
 import { experimentDirectoryQuery } from "~/shared/api/directory-queries";
 import { useTranslation } from "~/shared/i18n";
-import { Card } from "~/shared/ui/Card";
 import { RowItem } from "~/shared/ui/RowItem";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
@@ -32,21 +31,17 @@ export function ExperimentsSection(props: DiscoverSectionProps) {
       query={query}
       header={
         <>
-          <Card padded={false} style={{ marginTop: 10 }}>
-            <RowItem
-              icon={<KeyRound size={18} color={colors.secondaryForeground} />}
-              iconBackgroundClassName="bg-secondary"
-              title={t("haveCode")}
-              subtitle={t("haveCodeHint")}
-              onPress={open}
-              isLast
-            />
-          </Card>
+          <RowItem
+            icon={<KeyRound size={22} color={colors.primary} />}
+            title={t("haveCode")}
+            subtitle={t("haveCodeHint")}
+            onPress={open}
+          />
           {sheet}
         </>
       }
-      renderItem={({ item }) => (
-        <DiscoverExperimentRow experiment={item} onPress={openExperiment} />
+      renderRow={(experiment, isLast) => (
+        <DiscoverExperimentRow experiment={experiment} isLast={isLast} onPress={openExperiment} />
       )}
     />
   );

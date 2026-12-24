@@ -1,17 +1,13 @@
-import { BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet";
 import { cva } from "class-variance-authority";
 import { clsx } from "clsx";
-import { X } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
-import { Keyboard, TouchableOpacity, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { AnswerData } from "~/shared/measurements/convert-cycle-answers-to-array";
 import { formatTimeAgo } from "~/shared/time/format-time-ago";
 import { Button } from "~/shared/ui/Button";
 import { Input } from "~/shared/ui/Input";
-import { useBottomSheetController } from "~/shared/ui/hooks/use-bottom-sheet-controller";
-import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Sheet } from "~/shared/ui/sheet";
 import { Text } from "~/shared/ui/text";
 
 const answersValueStyle = cva("flex-1", {
@@ -42,13 +38,10 @@ export function CommentModal({
   questions,
   timestamp,
 }: CommentModalProps) {
-  const colors = useThemeColors();
   const { t } = useTranslation(["common", "recentMeasurements"]);
 
   const textRef = useRef(initialText);
   const [inputKey, setInputKey] = useState(0);
-  const { sheetRef, renderBackdrop } = useBottomSheetController({ visible });
-  const insets = useSafeAreaInsets();
 
   const [prevOpen, setPrevOpen] = useState({ visible, initialText });
   if (prevOpen.visible !== visible || prevOpen.initialText !== initialText) {
@@ -75,86 +68,62 @@ export function CommentModal({
   };
 
   return (
-    <BottomSheetModal
-      ref={sheetRef}
-      enableDynamicSizing
-      backdropComponent={renderBackdrop}
-      onDismiss={() => {
-        Keyboard.dismiss();
-        onCancel();
-      }}
-      handleIndicatorStyle={{ backgroundColor: colors.mutedForeground }}
-      backgroundStyle={{ backgroundColor: colors.card }}
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      stackBehavior="push"
-    >
-      <BottomSheetView className="gap-4 px-4" style={{ paddingBottom: insets.bottom + 16 }}>
-        <View className="flex-row items-center justify-between">
-          <Text className="text-foreground text-lg font-bold">
-            {t("recentMeasurements:commentModal.title")}
+    <Sheet visible={visible} onClose={onCancel} title={t("recentMeasurements:commentModal.title")}>
+      <View className="gap-1.5">
+        <View className="flex-row items-center">
+          <Text className="text-foreground font-semibold">
+            {t("recentMeasurements:commentModal.answersLabel")}
           </Text>
 
-          <TouchableOpacity onPress={onCancel} className="p-1">
-            <X size={24} color={colors.foreground} />
-          </TouchableOpacity>
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            className={clsx(
+              answersValueStyle({ hasAnswers: questions.length > 0 }),
+              "text-muted-foreground",
+            )}
+          >
+            {questions.length === 0
+              ? t("recentMeasurements:list.noQuestionsAnswered")
+              : questions.map((q) => q.question_answer).join(" | ")}
+          </Text>
         </View>
-        <View className="bg-muted gap-1.5 rounded-xl p-4">
+        {experimentName && (
           <View className="flex-row items-center">
             <Text className="text-foreground font-semibold">
-              {t("recentMeasurements:commentModal.answersLabel")}
+              {t("recentMeasurements:commentModal.experimentLabel")}
             </Text>
-
-            <Text
-              numberOfLines={1}
-              ellipsizeMode="tail"
-              className={clsx(
-                answersValueStyle({ hasAnswers: questions.length > 0 }),
-                "text-muted-foreground",
-              )}
-            >
-              {questions.length === 0
-                ? t("recentMeasurements:list.noQuestionsAnswered")
-                : questions.map((q) => q.question_answer).join(" | ")}
+            <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">
+              {experimentName}
             </Text>
           </View>
-          {experimentName && (
-            <View className="flex-row items-center">
-              <Text className="text-foreground font-semibold">
-                {t("recentMeasurements:commentModal.experimentLabel")}
-              </Text>
-              <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">
-                {experimentName}
-              </Text>
-            </View>
-          )}
-          {timestamp && (
-            <View className="flex-row items-center">
-              <Text className="text-foreground font-semibold">
-                {t("recentMeasurements:commentModal.measurementDoneLabel")}
-              </Text>
-              <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">
-                {formatTimeAgo(timestamp)}
-              </Text>
-            </View>
-          )}
-        </View>
-        <Input
-          key={inputKey}
-          asBottomSheet
-          defaultValue={initialText}
-          onChangeText={(value) => {
-            textRef.current = value;
-          }}
-          placeholder={t("recentMeasurements:commentModal.placeholder")}
-          multiline
-          numberOfLines={4}
-          textAlignVertical="top"
-          style={{ minHeight: 100 }}
-          containerStyle={{ marginBottom: 0 }}
-        />
-        <Button title={t("recentMeasurements:commentModal.saveButton")} onPress={handleSave} />
-      </BottomSheetView>
-    </BottomSheetModal>
+        )}
+        {timestamp && (
+          <View className="flex-row items-center">
+            <Text className="text-foreground font-semibold">
+              {t("recentMeasurements:commentModal.measurementDoneLabel")}
+            </Text>
+            <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">
+              {formatTimeAgo(timestamp, t)}
+            </Text>
+          </View>
+        )}
+      </View>
+      <Input
+        key={inputKey}
+        asBottomSheet
+        defaultValue={initialText}
+        onChangeText={(value) => {
+          textRef.current = value;
+        }}
+        placeholder={t("recentMeasurements:commentModal.placeholder")}
+        multiline
+        numberOfLines={4}
+        textAlignVertical="top"
+        style={{ minHeight: 100 }}
+        containerStyle={{ marginBottom: 0 }}
+      />
+      <Button title={t("recentMeasurements:commentModal.saveButton")} onPress={handleSave} />
+    </Sheet>
   );
 }

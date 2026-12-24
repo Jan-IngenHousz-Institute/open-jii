@@ -151,8 +151,7 @@ class OutboxImpl implements Outbox {
         const kind = errorKind(err);
         log.error("worker exhausted retries - marking failed", { id, kind, err: err.message });
         getTrace(id)?.end("error", { err: err.message, kind, closed_by: "retry_exhausted" });
-        this.scheduleSettled({ id, status: "failed", reason: kind, stage: "retries_exhausted" });
-        void this.markFailedAfterExhaustion(id, kind);
+        void this.settleAfterExhaustion(id, kind);
       },
       onSettled: (id) => {
         log.debug("settled", { id });
@@ -428,8 +427,9 @@ class OutboxImpl implements Outbox {
 
   // Mark a row failed after the retryer exhausted every attempt. Invoked
   // fire-and-forget from onError (a void callback that can't await); the
-  // terminal settle and trace close already happened synchronously there.
-  private async markFailedAfterExhaustion(id: string, kind?: string): Promise<void> {
+  // trace close already happened synchronously there. The settle comes after the
+  // write, because a list may read the row again because of it.
+  private async settleAfterExhaustion(id: string, kind?: string): Promise<void> {
     try {
       await markAsFailed(id, kind);
     } catch (err) {
@@ -438,6 +438,7 @@ class OutboxImpl implements Outbox {
         err: (err as Error)?.message,
       });
     }
+    this.scheduleSettled({ id, status: "failed", reason: kind, stage: "retries_exhausted" });
   }
 
   private wireNetworkListener() {

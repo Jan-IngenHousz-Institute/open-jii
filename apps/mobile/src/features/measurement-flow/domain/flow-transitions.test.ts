@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { FlowNode } from "~/shared/measurements/flow-node";
 
 import type { FlowState } from "./flow-transitions";
-import { flowMode, initialFlowState, nextStepState, previousStepState } from "./flow-transitions";
+import {
+  flowMode,
+  initialFlowState,
+  navigateToQuestionFromOverviewState,
+  nextStepState,
+  previousStepState,
+  returnToOverviewState,
+} from "./flow-transitions";
 
 // Edge transitions the store suite doesn't reach, plus the flowMode table.
 // The bulk of the transition behavior is covered through the store wrapper
@@ -57,6 +64,7 @@ describe("edge transitions", () => {
       branchReturnStack: [],
       devicePlan: undefined,
       consumedNodeIds: [],
+      measuredNodeIds: [],
     });
   });
 
@@ -98,5 +106,167 @@ describe("edge transitions", () => {
     expect(result.experimentId).toBeUndefined();
     expect(result.flowNodes).toEqual([]);
     expect("isFromOverview" in result).toBe(false);
+  });
+});
+
+describe("the way back from an answer that was opened from the overview", () => {
+  const branch = (id: string): FlowNode =>
+    ({ id, type: "branch", name: id, content: {} }) as FlowNode;
+  // q1 decides at b1: either q2, b2 and m1, or m2 followed by m3.
+  const flowNodes = [
+    makeQuestion("q1"),
+    branch("b1"),
+    makeQuestion("q2"),
+    branch("b2"),
+    makeMeasurement("m1"),
+    makeMeasurement("m2"),
+    makeMeasurement("m3"),
+  ];
+  const detour = (from: string, question: string, visited: string[]) => {
+    const step = (id: string) => flowNodes.findIndex((n) => n.id === id);
+    const state = inFlow({
+      flowNodes,
+      currentFlowStep: step(from),
+      branchVisitCounts: Object.fromEntries(visited.map((id) => [id, 1])),
+      devicePlan: [{ deviceId: "a", targetCellId: from }],
+    });
+    return { ...state, ...navigateToQuestionFromOverviewState(state, step(question)) };
+  };
+
+  it.each([
+    ["returnToOverview", returnToOverviewState],
+    ["nextStep", nextStepState],
+    ["previousStep", previousStepState],
+  ])("%s goes to the branch that has to decide again", (_, back) => {
+    const state = detour("m2", "q1", ["b1"]);
+    expect(back(state)).toMatchObject({ currentFlowStep: 1, isFromOverview: false });
+  });
+
+  it("returns to the step it came from when no branch lies in between", () => {
+    const state = {
+      ...inFlow({
+        flowNodes: [makeQuestion("q1"), makeMeasurement("m1"), makeMeasurement("m2")],
+        currentFlowStep: 2,
+        devicePlan: [{ deviceId: "a", targetCellId: "m2" }],
+      }),
+    };
+    const open = { ...state, ...navigateToQuestionFromOverviewState(state, 0) };
+    const back = { ...open, ...returnToOverviewState(open) };
+    expect(back).toMatchObject({ currentFlowStep: 2, isFromOverview: false });
+    expect(back.devicePlan).toEqual(state.devicePlan);
+  });
+
+  it("leaves out a branch on a path that was not taken", () => {
+    expect(returnToOverviewState(detour("m2", "q2", ["b1"]))).toMatchObject({
+      currentFlowStep: 5,
+    });
+  });
+
+  it("goes to the first measurement for a flow that an older version paused", () => {
+    const state = inFlow({ flowNodes, isFromOverview: true, branchVisitCounts: { b1: 1 } });
+    expect(returnToOverviewState(state)).toMatchObject({ currentFlowStep: 1 });
+    expect(returnToOverviewState({ ...state, branchVisitCounts: {} })).toMatchObject({
+      currentFlowStep: 4,
+    });
+  });
+
+  it("goes back to the review of a flow with questions only", () => {
+    const state = inFlow({
+      flowNodes: [makeQuestion("q1"), makeQuestion("q2")],
+      currentFlowStep: 2,
+      isQuestionsSubmitPending: true,
+    });
+    const open = { ...state, ...navigateToQuestionFromOverviewState(state, 0) };
+    for (const back of [returnToOverviewState, nextStepState, previousStepState])
+      expect(back(open)).toMatchObject({ isQuestionsSubmitPending: true, isFromOverview: false });
+  });
+
+  describe("when a step in between has used the answer", () => {
+    // The person is at the last step and opens the answer to the first question.
+    const opened = (nodes: FlowNode[], used: Partial<FlowState>) => {
+      const state = inFlow({
+        flowNodes: nodes,
+        currentFlowStep: nodes.length - 1,
+        devicePlan: [{ deviceId: "a", targetCellId: "mB" }],
+        consumedNodeIds: ["mC"],
+        ...used,
+      });
+      return {
+        ...state,
+        ...navigateToQuestionFromOverviewState(
+          state,
+          nodes.findIndex((n) => n.id === "plot"),
+        ),
+      };
+    };
+    const scan = (id: string): Partial<FlowState> => ({
+      measuredNodeIds: [id],
+      producerCellId: id,
+      scanResult: { value: 1 },
+      scanResults: [{ result: { value: 1 } }],
+    });
+    const NO_SCAN = { producerCellId: undefined, scanResult: undefined, scanResults: undefined };
+    const plot = makeQuestion("plot");
+    const [mA, mB] = [makeMeasurement("mA"), makeMeasurement("mB")];
+
+    it.each([
+      ["returnToOverview", returnToOverviewState],
+      ["nextStep", nextStepState],
+      ["previousStep", previousStepState],
+    ])("%s goes to the measurement and drops its result", (_, back) => {
+      const state = opened([plot, mA, branch("b1"), mB], {
+        ...scan("mA"),
+        branchVisitCounts: { b1: 1 },
+        lastMatchedPath: { label: "Long", color: "#000" },
+        cellOutputs: { mA: { value: 1 } },
+      });
+      expect(back(state)).toMatchObject({
+        currentFlowStep: 1,
+        isFromOverview: false,
+        ...NO_SCAN,
+        measuredNodeIds: [],
+        branchVisitCounts: {},
+        lastMatchedPath: undefined,
+        cellOutputs: {},
+        devicePlan: undefined,
+        consumedNodeIds: [],
+      });
+    });
+
+    it("goes to the branch when the measurement after it was not taken", () => {
+      const state = opened([plot, branch("b1"), mA, mB], { branchVisitCounts: { b1: 1 } });
+      expect(returnToOverviewState(state)).toMatchObject({
+        currentFlowStep: 1,
+        devicePlan: undefined,
+        consumedNodeIds: [],
+      });
+    });
+
+    it("leaves out a measurement that was not taken", () => {
+      expect(returnToOverviewState(opened([plot, mA, mB], {}))).toMatchObject({
+        currentFlowStep: 2,
+      });
+    });
+
+    it("keeps what was there before the question", () => {
+      const before = { ...scan("mA"), cellOutputs: { mA: { value: 1 } } };
+      const state = opened([mA, plot, branch("b1"), mB], {
+        ...before,
+        branchVisitCounts: { b1: 1 },
+      });
+      expect({ ...state, ...returnToOverviewState(state) }).toMatchObject({
+        currentFlowStep: 2,
+        ...before,
+      });
+    });
+
+    it("keeps everything on the direct way back", () => {
+      const state = opened([mA, plot, mB], scan("mA"));
+      expect({ ...state, ...returnToOverviewState(state) }).toEqual({
+        ...state,
+        currentFlowStep: 2,
+        isFromOverview: false,
+      });
+    });
   });
 });

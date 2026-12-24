@@ -34,7 +34,7 @@ export function ExperimentTables({ tables, isLoading }: ExperimentTablesProps) {
 
   return (
     <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-      <Text className="text-foreground mb-4 text-xl font-bold">
+      <Text className="text-foreground mb-4 text-xl font-semibold">
         {t("experiments:tables.heading", { count: tables.length })}
       </Text>
 

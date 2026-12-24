@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { View, ActivityIndicator } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import type { DeviceScanState } from "~/features/connection/hooks/use-multi-scanner";
 import type { DeviceCommandProgress } from "~/features/connection/services/device-command-executor";
 import { useTranslation } from "~/shared/i18n";
-import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { cn } from "~/shared/ui/cn";
 import { Text } from "~/shared/ui/text";
 
+import { StepTitle } from "../../../step-page";
 import { DeviceScanProgressList } from "./device-scan-progress-list";
+import { TimeLine } from "./time-line";
 
 interface ScanningStateProps {
   protocolName?: string;
@@ -19,6 +21,8 @@ interface ScanningStateProps {
   /** Protocol pauses for a physical open/close of the clamp (par_led gates). */
   requiresInteraction?: boolean;
 }
+
+const ROOMY_HEIGHT = 520;
 
 /** Format a duration as `m:ss`, or `Ns` under a minute. */
 function formatDuration(ms: number): string {
@@ -44,8 +48,8 @@ function ScanningStateView({
   scanStartedAt,
   requiresInteraction,
 }: ScanningStateProps) {
-  const colors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
+  const { height, fontScale } = useWindowDimensions();
   const isMultiDevice = (deviceStates?.length ?? 0) > 1;
 
   // Tick once a second so the elapsed clock advances even while the device is
@@ -58,19 +62,14 @@ function ScanningStateView({
   }, [scanStartedAt]);
 
   const active = deviceStates?.filter((d) => d.status === "scanning") ?? [];
+  // A device that finished in an earlier round has no start in this one.
+  const round = deviceStates?.filter((d) => d.status === "scanning" || d.startedAt) ?? [];
   const elapsedMs = scanStartedAt ? Math.max(0, now - scanStartedAt) : 0;
   const plans = active.flatMap((d) => (d.timing ? [d.timing] : []));
-  const longest = plans.reduce<DeviceScanState["timing"]>(
-    (a, b) => (a && a.totalMs > b.totalMs ? a : b),
-    undefined,
-  );
+  // One device with an unknown wait makes the end of the round unknown.
+  const isTimeKnown = active.length > 0 && active.every((d) => d.timing && !d.timing.partial);
+  const totalMs = isTimeKnown ? Math.max(...round.map((d) => d.timing?.totalMs ?? 0)) : 0;
   const isReceiving = active.some((d) => d.receiving) || progress?.phase === "receiving";
-  const title = isMultiDevice
-    ? t("measurementFlow:measurementNode.multiScan.scanningOnCount", {
-        count: deviceStates?.length,
-      })
-    : t("measurementFlow:measurementNode.scanning.title");
-
   // The MultispeQ stays silent until the protocol finishes, so until the final
   // reply lands the only honest status is "measuring"; it flips to "receiving"
   // the instant the result burst arrives.
@@ -78,72 +77,75 @@ function ScanningStateView({
     ? t("measurementFlow:measurementNode.scanning.receiving")
     : t("measurementFlow:measurementNode.scanning.measuring");
 
+  // Minutes, a list of devices, or a small phone with large text leave less room for the clock.
+  const isSmallClock = elapsedMs >= 60_000 || isMultiDevice || height / fontScale < ROOMY_HEIGHT;
+
   return (
-    <View className="flex-1 items-center justify-center gap-3">
-      <Text className="text-foreground text-center text-xl font-bold">{title}</Text>
+    <View className="grow">
+      <StepTitle accessibilityLiveRegion="polite">
+        {isMultiDevice
+          ? t("measurementFlow:measurementNode.multiScan.scanningOnCount", {
+              count: deviceStates?.length,
+            })
+          : activityLabel}
+      </StepTitle>
       {protocolName && (
-        <Text className="text-muted-foreground text-center text-base">{protocolName}</Text>
+        <Text className="text-muted-foreground pt-1 text-[18px]">{protocolName}</Text>
       )}
-
-      {isMultiDevice && deviceStates ? (
-        <DeviceScanProgressList deviceStates={deviceStates} now={now} />
-      ) : (
-        <ActivityIndicator size="large" color={colors.primary} />
-      )}
-
-      {/* Total elapsed, the primary, always-visible clock. Tabular figures so
-          the width doesn't jitter as the digits tick. */}
-      <Text
-        className="text-foreground text-center text-4xl font-bold"
-        style={{ fontVariant: ["tabular-nums"] }}
-      >
-        {formatDuration(elapsedMs)}
-      </Text>
-      {longest && (
-        <View className="gap-1">
-          <Text className="text-foreground text-center text-base font-semibold">
-            {t(
-              longest.partial
-                ? "measurementFlow:measurementNode.scanning.subtotal"
-                : "measurementFlow:measurementNode.scanning.scheduled",
-              { ms: longest.totalMs },
-            )}
-          </Text>
-          <Text className="text-muted-foreground text-center text-xs">
-            {t("measurementFlow:measurementNode.scanning.breakdown", {
-              pulse: longest.pulseMs,
-              wait: longest.waitMs,
-              illumination: longest.illuminationMs,
-            })}
-          </Text>
-          {plans.some((p) => p.partial) && (
-            <Text className="text-muted-foreground text-center text-xs">
-              {t("measurementFlow:measurementNode.scanning.partial")}
-            </Text>
-          )}
-          {plans.some((p) => !p.verified) && (
-            <Text className="text-muted-foreground text-center text-xs">
-              {t("measurementFlow:measurementNode.scanning.unverified")}
-            </Text>
-          )}
-        </View>
-      )}
-      {/* Secondary: plainly states the device is silent, flips to "receiving". */}
-      <Text className="text-muted-foreground text-center text-xs">{activityLabel}</Text>
 
       {/* Interactive protocols pause for the user to open/close the clamp. The
           device gives no app-visible signal when it is waiting, so tell the user
           up front to follow the device's own prompts. */}
       {(requiresInteraction === true || plans.some((p) => p.clamp)) && (
-        <View className="bg-muted mt-2 max-w-xs rounded-lg p-3">
-          <Text className="text-foreground text-center text-sm font-semibold">
+        <View className="gap-1 pt-4">
+          <Text className="text-foreground text-[18px] font-semibold">
             {t("measurementFlow:measurementNode.scanning.interactionTitle")}
           </Text>
-          <Text className="text-muted-foreground mt-1 text-center text-xs leading-relaxed">
+          <Text className="text-foreground text-[16px] leading-[23px]">
             {t("measurementFlow:measurementNode.scanning.interactionHint")}
           </Text>
         </View>
       )}
+
+      {/* Total elapsed, the primary, always-visible clock. Tabular figures so
+          the width doesn't jitter as the digits tick. */}
+      <View className={cn("justify-center py-4", !isMultiDevice && "grow")}>
+        <Text
+          className={cn(
+            "text-foreground font-bold tabular-nums",
+            isSmallClock
+              ? "text-[104px] leading-[116px] tracking-[-4px]"
+              : "text-[168px] leading-[184px] tracking-[-8px]",
+          )}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={1.2}
+        >
+          {formatDuration(elapsedMs)}
+        </Text>
+        {totalMs > 0 && (
+          <TimeLine
+            elapsedMs={elapsedMs}
+            totalMs={totalMs}
+            accessibilityLabel={t("measurementFlow:measurementNode.scanning.elapsedOfEstimate", {
+              elapsed: formatDuration(elapsedMs),
+              estimate: formatDuration(Math.ceil(totalMs / 1000) * 1000),
+            })}
+          />
+        )}
+      </View>
+
+      {isMultiDevice && (
+        <Text className="text-foreground text-[18px] font-medium" accessibilityLiveRegion="polite">
+          {activityLabel}
+        </Text>
+      )}
+
+      {isMultiDevice && deviceStates ? (
+        <View className="grow pb-3">
+          <DeviceScanProgressList deviceStates={deviceStates} now={now} />
+        </View>
+      ) : null}
     </View>
   );
 }

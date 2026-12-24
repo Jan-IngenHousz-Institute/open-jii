@@ -28,6 +28,14 @@ The MQTT destination string that routes a Measurement to the correct AWS IoT rul
 
 Every upload made from a workbook flow carries a `workbook_run_id`. One UUID identifies one complete workbook attempt, so sequential measurement nodes and every device result in a Multi-scan round share it until the flow starts its next iteration. Retrying or revisiting a step keeps the current run ID and can produce multiple rows for the same position; `(workbook_run_id, macro_id)` is therefore not a unique key. There is no run entity locally or server-side and no batched publish; the Outbox still sends independent messages whose shared ID provides the correlation.
 
+### Reading
+
+What the screens call a Measurement ("meting" in Dutch). Code, tests and the database keep Measurement.
+
+### Reading preview
+
+The small picture of one Reading in Recent, My readings and Home: the macro's first number under its own name, and a thinned trace of at most 64 points when the result has one. Taken from the result the person accepted and kept in its own file on the phone (`shared/db/reading-previews.ts`), so the stored Measurement and its upload stay as they were. A Measurement without one, such as one saved by an older version, shows its answers instead.
+
 ---
 
 ## Devices
@@ -88,15 +96,15 @@ The react-query cache that backs the Recent Measurements list. Keyed by filter (
 `features/recent-measurements/services/measurement-list-cache.ts` is the single home of:
 
 - `queryKeys` — the canonical key builder. Every consumer (hooks, bridge, invalidations) goes through it.
-- `applySettledPatchBatch(queryClient, items)` — pure cache mutator. Given `{id, status}[]` from the Outbox, flips row status in cached pages (or drops the row when status no longer matches the page's filter), updates status counts, and patches the pending-or-failed key. **No SQLite reads.** Unchanged rows keep their object refs so memo'd list items skip re-renders.
+- `applySettledPatchBatch(queryClient, items)` — pure cache mutator. Given `{id, status}[]` from the Outbox, flips row status in cached pages (or drops the row when status no longer matches the page's filter), updates status counts, and patches the pending-or-failed key. No SQLite reads for rows a page holds. For a row that no page holds it has the counts read again, and also the lists when that row failed, because failed rows come first. A query in error is left alone. Unchanged rows keep their object refs so memo'd list items skip re-renders.
 
-The patcher is pure (queryClient + items in, mutations out). Unit-testable without rendering hooks.
+The patcher only touches the query client (queryClient + items in, mutations out). Unit-testable without rendering hooks.
 
 ### Outbox bridge
 
 The wire from Outbox settled events to the Measurement list cache. Lives in `features/recent-measurements/services/outbox-to-query-cache-bridge.ts`, mounted **once** at the app root (`app/_layout.tsx`) via `mountOutboxBridge(queryClient)`, which returns an unmount fn.
 
-Always-on. Same fresh cache for Recent + Home tab. No per-screen focus gate. Cost per burst = one `setQueryData` per affected query per microtask, no DB.
+Always-on. Same fresh cache for Recent + Home tab. No per-screen focus gate. Cost per burst = one `setQueryData` per affected query, at most every 2 seconds, plus one read of the counts and lists when a row that is not loaded settled.
 
 Tests substitute a fake Outbox (emit settled events) and a fresh `QueryClient`.
 

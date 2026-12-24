@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
-import { TouchableOpacity } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FailureCard, ThrottledCard } from "./join-code-failure-card";
@@ -17,8 +16,7 @@ vi.mock("~/shared/i18n", () => ({
 }));
 
 function retryDisabled() {
-  return (screen.UNSAFE_getByType(TouchableOpacity) as { props: { disabled?: boolean } }).props
-    .disabled;
+  return (screen.getByRole("button").props.accessibilityState as { disabled: boolean }).disabled;
 }
 
 beforeEach(() => {
@@ -88,7 +86,7 @@ describe("FailureCard", () => {
     render(<FailureCard message="Something went wrong" />);
 
     expect(screen.getByText("Something went wrong")).toBeTruthy();
-    expect(screen.UNSAFE_queryAllByType(TouchableOpacity)).toHaveLength(0);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("runs the action when it is enabled", () => {

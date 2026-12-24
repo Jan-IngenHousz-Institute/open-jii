@@ -7,13 +7,13 @@ import {
   presentMobileDevice,
 } from "~/features/connection/services/mobile-device-presentation";
 import { useTranslation } from "~/shared/i18n";
-import { themeFonts } from "~/shared/theme/tokens.generated";
 import type { Device } from "~/shared/types/device";
 import { Button } from "~/shared/ui/Button";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
-import { Text } from "~/shared/ui/text";
 
 import type { DeviceIdentity } from "@repo/iot";
+
+import { DeviceRow } from "./device-row";
 
 interface ConnectedDeviceRowProps {
   device: Device;
@@ -49,33 +49,24 @@ export function ConnectedDeviceRow({
   );
 
   return (
-    <View className="bg-muted border-border rounded-xl border p-3.5">
-      <View className="flex-row items-center gap-3">
-        <View
-          className="h-12 w-12 items-center justify-center"
-          style={{ borderRadius: 14, backgroundColor: colors.secondary }}
-        >
-          <Icon size={22} color={colors.secondaryForeground} />
-        </View>
-        <View className="min-w-0 flex-1">
-          <Text
-            className="text-foreground"
-            style={{ fontFamily: themeFonts.bold, fontSize: 15 }}
-            numberOfLines={1}
-          >
-            {title}
-          </Text>
-          <Text className="text-muted-foreground mt-0.5 text-[12px]" numberOfLines={1}>
-            {secondary.join(" · ")}
-          </Text>
-        </View>
-        <Button
-          title={t("deviceSheet.disconnect")}
-          variant="ghost"
-          size="sm"
-          onPress={() => onDisconnect(device)}
-        />
-      </View>
+    <View className="py-2">
+      <DeviceRow
+        icon={
+          <View className="w-6 items-center">
+            <Icon size={22} color={colors.primary} />
+          </View>
+        }
+        title={title}
+        subtitle={secondary.join(" · ")}
+        action={
+          <Button
+            title={t("deviceSheet.disconnect")}
+            variant="quiet"
+            size="sm"
+            onPress={() => onDisconnect(device)}
+          />
+        }
+      />
     </View>
   );
 }

@@ -1,29 +1,29 @@
-import { cva } from "class-variance-authority";
-import { clsx } from "clsx";
-import { Bookmark, HelpCircle, Repeat2 } from "lucide-react-native";
+import { Bookmark, ChevronRight, Repeat2 } from "lucide-react-native";
 import React from "react";
-import { View, ScrollView, TouchableOpacity } from "react-native";
+import { Pressable, View } from "react-native";
+import type { ScanTiming } from "~/features/connection/utils/plan-scan";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import { useTranslation } from "~/shared/i18n";
 import type { FlowNode } from "~/shared/measurements/flow-node";
+import { cn } from "~/shared/ui/cn";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { Text } from "~/shared/ui/text";
 
-const answerText = cva("shrink text-base", {
-  variants: {
-    state: {
-      answered: "font-semibold",
-      unanswered: "italic",
-    },
-  },
-});
+import { StepTitle } from "../../../step-page";
+import { ScanPlan } from "./scan-plan";
+
+/** Up to this many answers get tall rows. More stay close together, so there is less to scroll. */
+const ROOMY_ROWS = 4;
 
 interface ReadyStateProps {
+  /** The schedule of the scan that follows, if there is one. */
+  timings?: (ScanTiming | undefined)[];
   onCardPress: (index: number) => void;
 }
 
-export function ReadyState({ onCardPress }: ReadyStateProps) {
+/** The answers so far, each one a way back to its question, and what the device will do. */
+export function ReadyState({ timings = [], onCardPress }: ReadyStateProps) {
   const themeColors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
   const { flowNodes, iterationCount } = useMeasurementFlowStore();
@@ -33,78 +33,65 @@ export function ReadyState({ onCardPress }: ReadyStateProps) {
     .map((node, index) => ({ node, index }))
     .filter(({ node }) => node.type === "question");
 
-  const hasQuestions = questionEntries.length > 0;
-
-  if (!hasQuestions) {
-    return (
-      <View className="flex-1 items-center justify-center gap-4 px-4">
-        <View className="bg-muted h-14 w-14 items-center justify-center rounded-full">
-          <HelpCircle size={26} color={themeColors.foreground} />
-        </View>
-        <Text className="text-muted-foreground text-center text-base font-medium">
-          {t("measurementFlow:measurementNode.readyState.noQuestions")}
-        </Text>
-      </View>
-    );
-  }
+  const title =
+    questionEntries.length > 0
+      ? t("measurementFlow:measurementNode.readyState.overviewHeading")
+      : t("measurementFlow:measurementNode.readyState.noQuestions");
 
   return (
-    <View className="flex-1">
-      <View className="px-4 pt-4">
-        <Text className="text-foreground text-lg font-bold">
-          {t("measurementFlow:measurementNode.readyState.overviewHeading")}
-        </Text>
-      </View>
+    <View className="grow">
+      <StepTitle className="pb-3 text-[24px] leading-[30px]">{title}</StepTitle>
 
-      <ScrollView
-        className="flex-1 p-4"
-        showsVerticalScrollIndicator
-        keyboardShouldPersistTaps="handled"
-      >
-        {questionEntries.map(({ node, index }) => {
-          const label =
-            node.content?.text ??
-            node.name ??
-            t("measurementFlow:measurementNode.readyState.defaultQuestionLabel");
-          const answer = getAnswer(iterationCount, node.id);
-          const hasAnswer = !!answer?.trim();
-          const isAutoincrement = isAutoincrementEnabled(node.id);
-          const isRemember = isRememberAnswerEnabled(node.id);
+      {questionEntries.map(({ node, index }) => {
+        const label =
+          node.content?.text ??
+          node.name ??
+          t("measurementFlow:measurementNode.readyState.defaultQuestionLabel");
+        const answer = getAnswer(iterationCount, node.id);
+        const hasAnswer = !!answer?.trim();
+        const isAutoincrement = isAutoincrementEnabled(node.id);
+        const Kept = isAutoincrement ? Repeat2 : Bookmark;
 
-          return (
-            <TouchableOpacity
-              key={node.id}
-              onPress={() => onCardPress(index)}
-              activeOpacity={0.7}
-              className="bg-muted mb-2 flex-row items-stretch gap-4 rounded-xl p-4"
-            >
-              <View className="flex-1 gap-1">
-                <Text className="text-muted-foreground text-xs font-medium" numberOfLines={1}>
-                  {label}
+        return (
+          <Pressable
+            key={node.id}
+            accessibilityRole="button"
+            onPress={() => onCardPress(index)}
+            className={cn(
+              "border-border flex-row items-center gap-3 border-t py-2.5 active:opacity-70",
+              questionEntries.length <= ROOMY_ROWS ? "min-h-[96px]" : "min-h-[68px]",
+            )}
+          >
+            <View className="min-w-0 flex-1 gap-0.5">
+              <Text className="text-muted-foreground text-[15px]" numberOfLines={2}>
+                {label}
+              </Text>
+              <View className="flex-row items-center gap-1.5">
+                <Text
+                  numberOfLines={2}
+                  className={
+                    hasAnswer
+                      ? "text-foreground shrink text-[22px] font-semibold"
+                      : "text-muted-foreground shrink text-[22px]"
+                  }
+                >
+                  {hasAnswer ? answer : t("measurementFlow:measurementNode.readyState.notSet")}
                 </Text>
-                <View className="flex-row items-center gap-1">
-                  <Text
-                    numberOfLines={1}
-                    className={clsx(
-                      answerText({ state: hasAnswer ? "answered" : "unanswered" }),
-                      hasAnswer ? "text-foreground" : "text-muted-foreground",
-                    )}
-                  >
-                    {hasAnswer ? answer : t("measurementFlow:measurementNode.readyState.notSet")}
-                  </Text>
-
-                  {(isAutoincrement || isRemember) &&
-                    (isAutoincrement ? (
-                      <Repeat2 size={16} color={themeColors.foreground} />
-                    ) : (
-                      <Bookmark size={16} color={themeColors.foreground} />
-                    ))}
-                </View>
+                {(isAutoincrement || isRememberAnswerEnabled(node.id)) && (
+                  <Kept size={16} color={themeColors.foreground} />
+                )}
               </View>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+            </View>
+            <ChevronRight size={20} color={themeColors.mutedForeground} />
+          </Pressable>
+        );
+      })}
+
+      {timings.some(Boolean) && (
+        <View className="border-border mt-auto border-t pt-3">
+          <ScanPlan timings={timings} />
+        </View>
+      )}
     </View>
   );
 }

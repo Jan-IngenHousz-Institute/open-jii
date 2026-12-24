@@ -11,21 +11,11 @@ const mocks = vi.hoisted(() => ({
   hasBluetoothPermission: vi.fn<() => Promise<boolean>>(),
 }));
 
-vi.mock("@gorhom/bottom-sheet", () => ({
-  BottomSheetModal: ({ children }: { children: React.ReactNode }) => <View>{children}</View>,
-  BottomSheetView: ({ children }: { children: React.ReactNode }) => <View>{children}</View>,
-}));
-vi.mock("react-native-gesture-handler", () => ({
-  ScrollView: ({ children }: { children: React.ReactNode }) => <View>{children}</View>,
-}));
-vi.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+vi.mock("~/shared/ui/sheet", () => ({
+  Sheet: ({ children }: { children: React.ReactNode }) => <View>{children}</View>,
 }));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
-}));
-vi.mock("~/shared/ui/hooks/use-bottom-sheet-controller", () => ({
-  useBottomSheetController: () => ({ sheetRef: { current: null }, renderBackdrop: () => null }),
 }));
 vi.mock("~/features/connection/stores/use-device-sheet-store", () => {
   const state = { isOpen: true, close: () => undefined };

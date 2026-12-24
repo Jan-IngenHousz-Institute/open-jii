@@ -11,19 +11,20 @@ analysis steps appear.
 
 ## Take a reading
 
-1. Open the measurement flow and choose an experiment. The app labels flows as
-   device required, questions only, or device plus questions. If no experiments
-   are listed, you are not in one yet: see
-   [Join an experiment from the app](/guide/measuring/joining-an-experiment).
+1. Open **Measure** and choose an experiment. The line under each name says
+   whether you need a device or only answer questions, how many steps there are
+   and about how long they take. If no experiments are listed, you are not in one
+   yet: see [Join an experiment from the app](/guide/measuring/joining-an-experiment).
 2. If a device is required, open **Devices** and connect your measurement device.
-3. Select **Start measurement** (or the named measurement action).
+3. Select **Start measuring**.
 4. Follow the workbook in order. Answer required questions and act on any field
    instructions.
 5. At a measurement step, select **Start measurement** and follow prompts from
    the device. Some protocols pause for clamp interaction.
-6. Review the result and any macro output. Select **Accept data** to save it, or
+6. Review the result. The first number from the macro is shown large, with its
+   curve and the other values below it. Select **Accept data** to save it, or
    **Discard & retry** to measure again.
-7. Check **Recent** for the saved reading and its sync state.
+7. Check **Recent** for the saved reading and whether it is uploaded.
 
 When you choose an experiment, the app uses its pinned workbook version
 for the time estimate when available. It uses a rough estimate for steps
@@ -32,7 +33,8 @@ whose duration depends on the device.
 For MultispeQ scans, compare the scheduled time with the elapsed clock.
 The schedule lists pulses, pre-illumination and waits. The clock
 keeps running while you open or close the clamp and while the device sends
-data. Follow the device prompts even if the elapsed time exceeds the estimate.
+data. While the data comes in, the app says **Receiving the reading**. Follow
+the device prompts even if the elapsed time exceeds the estimate.
 When you retry a failed device, its clock and the round clock start again.
 Successful readings from the previous round stay available.
 
@@ -57,15 +59,26 @@ not represent a device protocol run or show final submission._
 ## If something interrupts the flow
 
 - **Pause** keeps the current answers and progress; **Discard** removes the
-  attempt.
+  attempt and stops a measurement that is running. In a second or later reading,
+  a paused measurement can open again on an earlier step than the one you left.
+- A measurement that was running when you paused can still finish. If you open
+  one of your answers from the overview before it does, the app stops it, and you
+  start the measurement again.
+- If you open an answer that an earlier measurement or branch has already used,
+  the app returns to that step. Take that measurement again, so that it belongs
+  to the answer. A reading you already accepted stays saved.
+- With several wired devices, get to the review of the results before you pause.
+  When only some devices failed, choose **Continue** or **Retry failed devices**
+  first. Until the review is open, pausing can lose the readings that already
+  succeeded, also while a retry is running.
 - If the device disconnects, reconnect it before retrying the measurement step.
-- If upload is unavailable, the accepted reading remains local and can be synced
-  later from **Recent**.
+- If upload is unavailable, the accepted reading stays on the phone and uploads
+  later. **Recent** shows it as waiting, or as failed if the app gave up for now.
 - For several wired devices, the result review is per device. See
   [Multi-device measurements](/guide/devices-protocols/multi-device).
 
 The app records a synchronized timestamp and timezone. When you select
-**Start measurement** to begin a flow, the app asks for foreground location
+**Start measuring** to begin a flow, the app asks for foreground location
 permission before the first step; it does not ask earlier, such as when you
 open the app or sign in. If you allow it, the app makes a best-effort attempt to
 add latitude and longitude to each upload, including questions-only

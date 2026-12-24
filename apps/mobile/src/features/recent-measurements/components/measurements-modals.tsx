@@ -1,4 +1,5 @@
 import React from "react";
+import { FailedUploadPanel } from "~/features/recent-measurements/components/failed-upload-panel";
 import { MeasurementMacroPreview } from "~/features/recent-measurements/components/measurement-macro-preview";
 import type { StoredMeasurement } from "~/shared/db/measurements-storage";
 import { parseQuestions } from "~/shared/measurements/convert-cycle-answers-to-array";
@@ -8,8 +9,11 @@ import { MeasurementQuestionsModal } from "~/shared/ui/measurement/measurement-q
 
 export type ModalState =
   | { kind: "none" }
-  | { kind: "questions"; measurement: StoredMeasurement }
-  | { kind: "comment"; measurement: StoredMeasurement };
+  | {
+      kind: "questions" | "comment";
+      measurement: StoredMeasurement;
+      failureReason: string | null;
+    };
 
 interface Props {
   state: ModalState;
@@ -26,6 +30,11 @@ export function MeasurementsModals({ state, onClose, onSaveComment }: Props) {
         measurement={m}
         onClose={onClose}
         onSaveComment={(text) => onSaveComment(m, text)}
+        notice={
+          m.status === "failed" ? (
+            <FailedUploadPanel measurement={m} reason={state.failureReason} onDone={onClose} />
+          ) : null
+        }
       >
         {/* Mounted with the sheet, so the macro is fetched and re-run only
             once a measurement is actually opened. */}

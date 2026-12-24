@@ -18,7 +18,7 @@ interface CategoryMeta {
 
 const CATEGORY_META: Record<ReleaseCategory, CategoryMeta> = {
   new_feature: { labelKey: "category.new_feature", tagVariant: "sensor" },
-  improvement: { labelKey: "category.improvement", tagVariant: "questions" },
+  improvement: { labelKey: "category.improvement", tagVariant: "synced" },
   bug_fix: { labelKey: "category.bug_fix", tagVariant: "default" },
   announcement: { labelKey: "category.announcement", tagVariant: "queued" },
 };

@@ -55,7 +55,7 @@ function OAuthIcons({
     <View className="mb-3 flex-col gap-3">
       <Button
         title={t("github")}
-        variant="surface"
+        variant="secondary"
         onPress={onGitHubPress}
         isDisabled={githubLoading || online === false}
         isLoading={githubLoading}
@@ -68,7 +68,7 @@ function OAuthIcons({
 
       <Button
         title={t("orcid")}
-        variant="surface"
+        variant="secondary"
         onPress={onOrcidPress}
         isDisabled={orcidLoading || online === false}
         isLoading={orcidLoading}
@@ -231,10 +231,10 @@ export default function LoginScreen() {
             <Pressable onPress={handleHeaderTap} hitSlop={10}>
               <Image
                 source={require("../../../../assets/splash-icon.png")}
-                className="h-24 w-24 rounded-[20px]"
+                className="h-24 w-24 rounded-xl"
               />
             </Pressable>
-            <Text className="text-foreground mt-4 text-[28px] font-bold">{t("appName")}</Text>
+            <Text className="text-foreground mt-4 text-[28px] font-semibold">{t("appName")}</Text>
             <Text className="text-muted-foreground mt-2 text-base">{t("appTagline")}</Text>
           </View>
 
@@ -249,7 +249,7 @@ export default function LoginScreen() {
 
             {!showOTPInput ? (
               <>
-                <Text className="text-foreground mb-4 text-2xl font-bold">
+                <Text className="text-foreground mb-4 text-2xl font-semibold">
                   {t("auth:headerLogin")}
                 </Text>
 
@@ -315,7 +315,7 @@ export default function LoginScreen() {
                   <MaterialIcons name="arrow-back" size={24} color={themeColors.foreground} />
                 </Pressable>
 
-                <Text className="text-foreground mb-4 text-2xl font-bold">
+                <Text className="text-foreground mb-4 text-2xl font-semibold">
                   {t("auth:checkEmailTitle")}
                 </Text>
                 <Text className="text-muted-foreground mb-5 text-sm leading-5">

@@ -38,5 +38,22 @@
     "member": "Joined",
     "requested": "Requested",
     "private": "Private"
+  },
+  "tabs": {
+    "home": "Home",
+    "measure": "Measure",
+    "recent": "Recent",
+    "profile": "Profile",
+    "recentUnsyncedA11y_one": "Recent, {{count}} measurement not uploaded",
+    "recentUnsyncedA11y_other": "Recent, {{count}} measurements not uploaded"
+  },
+  "timeAgo": {
+    "now": "just now",
+    "minutes_one": "{{count}} minute ago",
+    "minutes_other": "{{count}} minutes ago",
+    "hours_one": "{{count}} hour ago",
+    "hours_other": "{{count}} hours ago",
+    "days_one": "{{count}} day ago",
+    "days_other": "{{count}} days ago"
   }
 }

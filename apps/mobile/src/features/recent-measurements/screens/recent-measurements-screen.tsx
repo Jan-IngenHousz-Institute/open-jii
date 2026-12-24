@@ -1,26 +1,35 @@
 import { FlashList } from "@shopify/flash-list";
-import { useIsFocused } from "expo-router";
-import { useNavigation } from "expo-router";
+import type { FlashListRef } from "@shopify/flash-list";
+import { useIsFocused, useNavigation, useScrollToTop } from "expo-router";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
+import { BarleyEdge } from "~/features/recent-measurements/components/barley-edge";
 import { MeasurementsDayHeader } from "~/features/recent-measurements/components/measurements-day-header";
+import { MeasurementsGroupHeader } from "~/features/recent-measurements/components/measurements-group-header";
 import { MeasurementsHeaderActions } from "~/features/recent-measurements/components/measurements-header-actions";
 import { MeasurementsListEmpty } from "~/features/recent-measurements/components/measurements-list-empty";
 import { MeasurementsModals } from "~/features/recent-measurements/components/measurements-modals";
-import type { ModalState } from "~/features/recent-measurements/components/measurements-modals";
 import { MeasurementsRow } from "~/features/recent-measurements/components/measurements-row";
 import { MeasurementsRunRow } from "~/features/recent-measurements/components/measurements-run-row";
 import { MeasurementsToolbar } from "~/features/recent-measurements/components/measurements-toolbar";
+import {
+  ReadingArrival,
+  useReadingArrival,
+} from "~/features/recent-measurements/components/reading-arrival";
+import { RefreshWhenDrained } from "~/features/recent-measurements/components/refresh-when-drained";
 import type {
   MeasurementFilter,
   MeasurementItem,
 } from "~/features/recent-measurements/hooks/use-all-measurements";
+import { useMeasurementDetail } from "~/features/recent-measurements/hooks/use-measurement-detail";
 import { useRecentMeasurementsActions } from "~/features/recent-measurements/hooks/use-recent-measurements-actions";
 import type { MeasurementDaySection } from "~/features/recent-measurements/utils/group-measurements-by-day";
 import { groupMeasurementsByDay } from "~/features/recent-measurements/utils/group-measurements-by-day";
 import type { MeasurementRunEntry } from "~/features/recent-measurements/utils/group-measurements-by-run";
 import { groupMeasurementsByRun } from "~/features/recent-measurements/utils/group-measurements-by-run";
-import { getMeasurement } from "~/shared/db/measurements-storage";
+import { groupMeasurementsByStatus } from "~/features/recent-measurements/utils/group-measurements-by-status";
+import { ReadingsError } from "~/shared/composition/readings-error";
+import type { MeasurementStatus } from "~/shared/db/measurement-status";
 import { useTranslation } from "~/shared/i18n";
 import { luxonLocale } from "~/shared/i18n/luxon-locale";
 import { createLogger } from "~/shared/observability/logger";
@@ -29,25 +38,30 @@ import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 const log = createLogger("recent-measurements");
 
 type ListRow =
+  | { kind: "group"; key: string; status: MeasurementStatus }
   | { kind: "header"; key: string; section: MeasurementDaySection }
   | { kind: "row"; key: string; item: MeasurementItem }
   | { kind: "run"; key: string; entry: MeasurementRunEntry; expanded: boolean }
   | { kind: "child"; key: string; item: MeasurementItem };
 
-const FLASHLIST_CONTENT_STYLE = { paddingTop: 12, paddingBottom: 16 };
+const FLASHLIST_CONTENT_STYLE = { paddingTop: 4, flexGrow: 1 };
 
 export function RecentMeasurementsScreen() {
   const colors = useThemeColors();
   const navigation = useNavigation();
   const { i18n } = useTranslation(["common", "recentMeasurements"]);
   const [filter, setFilter] = useState<MeasurementFilter>("all");
-  const [modal, setModal] = useState<ModalState>({ kind: "none" });
-  const closeModal = useCallback(() => setModal({ kind: "none" }), []);
+  const { state: modal, open: openModal, close: closeModal } = useMeasurementDetail();
   const isFocused = useIsFocused();
+  const listRef = useRef<FlashListRef<ListRow>>(null);
+  useScrollToTop(listRef);
   const [peekToken, setPeekToken] = useState(0);
 
   const {
     measurements,
+    isLoading,
+    isError,
+    retry,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -59,6 +73,8 @@ export function RecentMeasurementsScreen() {
     confirmDeleteRun,
     saveComment,
   } = useRecentMeasurementsActions(filter);
+
+  const { arriving, motion, listProps } = useReadingArrival(measurements, listRef);
 
   // Which workbook runs are open. Collapsed is the default: the point of the
   // run row is to keep one attempt to one list entry.
@@ -98,49 +114,55 @@ export function RecentMeasurementsScreen() {
     });
   }, [navigation, confirmSyncAll, confirmDeleteAllSynced]);
 
-  // The list row is lean (no `measurement_result`). Loading the full payload
-  // on tap is fast (~5-20 ms locally); see Scenario J in measurements-perf.
-  const openModal = useCallback(async (kind: "questions" | "comment", id: string) => {
-    const full = await getMeasurement(id);
-    if (full) setModal({ kind, measurement: full });
-  }, []);
-
   const handleEndReached = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) {
+    if (hasNextPage && !isFetchingNextPage && !isError) {
       void fetchNextPage();
     }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
 
   const locale = luxonLocale(i18n.language);
 
-  // Day sections + run entries, keyed on the measurements alone: expanding a
-  // run must not re-run the day bucketing (Luxon, per-item) that OJD-1470
-  // keeps off the interaction path.
-  const sectionEntries = useMemo(() => {
-    // Runs collapse within a day, so a run that straddles midnight still
-    // lands under both day headers rather than jumping out of one. The day
-    // scopes the run key, keeping those two rows independent.
-    return groupMeasurementsByDay(measurements, undefined, locale).map((section) => ({
-      section,
-      entries: groupMeasurementsByRun(section.data, section.key),
-    }));
-  }, [measurements, locale]);
+  // Groups + day sections + run entries, keyed on the measurements alone:
+  // expanding a run must not re-run the day bucketing (Luxon, per-item) that
+  // OJD-1470 keeps off the interaction path.
+  const groups = useMemo(
+    () =>
+      groupMeasurementsByStatus(measurements).map(({ status, items }) => ({
+        status,
+        // What still has to leave the phone is one short list. Only uploaded
+        // readings are split by day.
+        sections:
+          status === "successful"
+            ? // Runs collapse within a day, so a run that straddles midnight still
+              // lands under both day headers rather than jumping out of one. The
+              // day scopes the run key, keeping those two rows independent.
+              groupMeasurementsByDay(items, undefined, locale).map((day) => ({
+                day,
+                entries: groupMeasurementsByRun(day.data, day.key),
+              }))
+            : [{ day: null, entries: groupMeasurementsByRun(items, status) }],
+      })),
+    [measurements, locale],
+  );
 
   const data = useMemo<ListRow[]>(() => {
     const t0 = Date.now();
     const out: ListRow[] = [];
-    for (const { section, entries } of sectionEntries) {
-      out.push({ kind: "header", key: `h:${section.key}`, section });
-      for (const entry of entries) {
-        if (!entry.runId) {
-          out.push({ kind: "row", key: entry.key, item: entry.items[0] });
-          continue;
-        }
-        const expanded = !!expandedRuns[entry.key];
-        out.push({ kind: "run", key: entry.key, entry, expanded });
-        if (!expanded) continue;
-        for (const item of entry.items) {
-          out.push({ kind: "child", key: item.key, item });
+    for (const { status, sections } of groups) {
+      out.push({ kind: "group", key: `g:${status}`, status });
+      for (const { day, entries } of sections) {
+        if (day) out.push({ kind: "header", key: `h:${day.key}`, section: day });
+        for (const entry of entries) {
+          if (!entry.runId) {
+            out.push({ kind: "row", key: entry.key, item: entry.items[0] });
+            continue;
+          }
+          const expanded = !!expandedRuns[entry.key];
+          out.push({ kind: "run", key: entry.key, entry, expanded });
+          if (!expanded) continue;
+          for (const item of entry.items) {
+            out.push({ kind: "child", key: item.key, item });
+          }
         }
       }
     }
@@ -153,7 +175,7 @@ export function RecentMeasurementsScreen() {
       });
     }
     return out;
-  }, [sectionEntries, expandedRuns, measurements.length]);
+  }, [groups, expandedRuns, measurements.length]);
 
   const firstRowKey = useMemo(
     () => data.find((r) => r.kind === "row" || r.kind === "run")?.key,
@@ -168,11 +190,11 @@ export function RecentMeasurementsScreen() {
   useEffect(() => {
     if (isFocused && !wasFocused.current) peekedThisFocus.current = false;
     wasFocused.current = isFocused;
-    if (isFocused && listReady && firstRowKey && !peekedThisFocus.current) {
+    if (motion === "full" && isFocused && listReady && firstRowKey && !peekedThisFocus.current) {
       peekedThisFocus.current = true;
       setPeekToken((t) => t + 1);
     }
-  }, [isFocused, listReady, firstRowKey]);
+  }, [isFocused, listReady, firstRowKey, motion]);
 
   const itemsById = useMemo(() => {
     const map = new Map<string, MeasurementItem>();
@@ -198,15 +220,17 @@ export function RecentMeasurementsScreen() {
 
   const onRowPress = useCallback(
     (id: string) => {
-      void openModal("questions", id);
+      const item = itemsById.get(id);
+      if (item) void openModal("questions", item);
     },
-    [openModal],
+    [itemsById, openModal],
   );
   const onRowComment = useCallback(
     (id: string) => {
-      void openModal("comment", id);
+      const item = itemsById.get(id);
+      if (item) void openModal("comment", item);
     },
-    [openModal],
+    [itemsById, openModal],
   );
   const onRowDelete = useCallback(
     (id: string) => {
@@ -225,9 +249,9 @@ export function RecentMeasurementsScreen() {
   const onRunDelete = useCallback(
     (runKey: string) => {
       const entry = runsByKeyRef.current.get(runKey);
-      // Run actions resolve membership from storage by run id; the entry only
-      // supplies the id and the experiment name for the confirmation copy.
-      if (entry?.runId) void confirmDeleteRun(entry.runId, entry.items[0].experimentName);
+      if (!entry?.runId) return;
+      const { experimentName, status } = entry.items[0];
+      void confirmDeleteRun(entry.runId, experimentName, status);
     },
     [confirmDeleteRun],
   );
@@ -241,11 +265,14 @@ export function RecentMeasurementsScreen() {
 
   const renderItem = useCallback(
     ({ item: row }: { item: ListRow }) => {
+      if (row.kind === "group") {
+        return <MeasurementsGroupHeader status={row.status} />;
+      }
       if (row.kind === "header") {
         return <MeasurementsDayHeader section={row.section} />;
       }
       if (row.kind === "run") {
-        return (
+        const run = (
           <MeasurementsRunRow
             entry={row.entry}
             expanded={row.expanded}
@@ -255,8 +282,13 @@ export function RecentMeasurementsScreen() {
             peekToken={row.key === firstRowKey ? peekToken : 0}
           />
         );
+        return arriving.length && row.entry.items.some((item) => arriving.includes(item.id)) ? (
+          <ReadingArrival>{run}</ReadingArrival>
+        ) : (
+          run
+        );
       }
-      return (
+      const reading = (
         <MeasurementsRow
           item={row.item}
           onPress={onRowPress}
@@ -267,8 +299,10 @@ export function RecentMeasurementsScreen() {
           indented={row.kind === "child"}
         />
       );
+      return arriving.includes(row.item.id) ? <ReadingArrival>{reading}</ReadingArrival> : reading;
     },
     [
+      arriving,
       onRowPress,
       onRowComment,
       onRowDelete,
@@ -284,20 +318,39 @@ export function RecentMeasurementsScreen() {
   const keyExtractor = useCallback((row: ListRow) => row.key, []);
   const getItemType = useCallback((row: ListRow) => row.kind, []);
 
-  const listEmpty = useMemo(() => <MeasurementsListEmpty filter={filter} />, [filter]);
+  const listEmpty = useMemo(
+    () => (
+      <MeasurementsListEmpty
+        filter={filter}
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={retry}
+      />
+    ),
+    [filter, isLoading, isError, retry],
+  );
+  const listFooter = useMemo(() => {
+    if (isError && measurements.length > 0) return <ReadingsError onRetry={retry} />;
+    return hasNextPage || isLoading || isError ? null : <BarleyEdge />;
+  }, [isError, isLoading, hasNextPage, measurements.length, retry]);
 
   return (
     <View className="bg-background flex-1">
+      <RefreshWhenDrained />
       <MeasurementsToolbar filter={filter} onFilterChange={setFilter} />
 
       {listReady ? (
         <FlashList
+          ref={listRef}
+          {...listProps}
           data={data}
           keyExtractor={keyExtractor}
           getItemType={getItemType}
           renderItem={renderItem}
           contentContainerStyle={FLASHLIST_CONTENT_STYLE}
           ListEmptyComponent={listEmpty}
+          ListFooterComponentStyle={{ marginTop: "auto" }}
+          ListFooterComponent={listFooter}
           onEndReached={handleEndReached}
           onEndReachedThreshold={0.5}
           drawDistance={150}

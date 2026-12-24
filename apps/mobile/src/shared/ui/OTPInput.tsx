@@ -83,19 +83,17 @@ export function OTPInput({
   };
 
   return (
-    <View className="flex-row justify-center gap-2">
+    <View className="flex-row justify-center gap-3">
       {digits.map((digit, index) => {
         const isFocused = focusedIndex === index;
         const boxBorder = error
-          ? "border-2 border-destructive"
+          ? "border-destructive"
           : isFocused
-            ? "border-2 border-primary"
-            : "border border-border";
+            ? "border-primary"
+            : "border-input";
         return (
           <Pressable key={index} onPress={() => handleBoxPress(index)}>
-            <View
-              className={`bg-muted h-14 w-12 items-center justify-center rounded-lg ${boxBorder}`}
-            >
+            <View className={`h-14 w-11 items-center justify-center border-b-2 ${boxBorder}`}>
               <TextInput
                 ref={(ref) => {
                   inputRefs.current[index] = ref;

@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from "react-native";
 import { FlowNode } from "~/shared/measurements/flow-node";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
+import { StepPage } from "../../step-page";
 import { ErrorState } from "../measurement-node/components/error-state";
 import { evaluateAndRoute } from "../utils/evaluate-and-route";
 
@@ -23,11 +24,18 @@ export function BranchNode({ node }: BranchNodeProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node.id]);
 
-  if (routingError) return <ErrorState error={routingError} />;
+  if (routingError)
+    return (
+      <StepPage>
+        <ErrorState error={routingError} />
+      </StepPage>
+    );
 
   return (
-    <View className="flex-1 items-center justify-center">
-      <ActivityIndicator color={colors.primary} />
-    </View>
+    <StepPage>
+      <View className="items-start">
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    </StepPage>
   );
 }

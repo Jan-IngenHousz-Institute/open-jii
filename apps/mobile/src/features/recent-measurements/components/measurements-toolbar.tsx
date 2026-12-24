@@ -14,29 +14,29 @@ export function MeasurementsToolbar({ filter, onFilterChange }: Props) {
   // Subscribe to counts inside the toolbar so settle-tick re-renders are
   // scoped to this small subtree, not the whole screen + FlashList.
   // See OJD-1470.
-  const { syncedCount, unsyncedCount } = useMeasurementCounts();
+  const { counts, syncedCount, unsyncedCount } = useMeasurementCounts();
   const { t } = useTranslation(["common", "recentMeasurements"]);
 
-  const tabs: { key: MeasurementFilter; label: string; count: number }[] = [
+  const tabs: { key: MeasurementFilter; label: string; count?: number }[] = [
     {
       key: "all",
       label: t("recentMeasurements:filters.all"),
-      count: syncedCount + unsyncedCount,
+      count: counts && syncedCount + unsyncedCount,
     },
     {
       key: "synced",
       label: t("recentMeasurements:filters.synced"),
-      count: syncedCount,
+      count: counts && syncedCount,
     },
     {
       key: "unsynced",
       label: t("recentMeasurements:filters.unsynced"),
-      count: unsyncedCount,
+      count: counts && unsyncedCount,
     },
   ];
 
   return (
-    <View className="px-4 pt-2">
+    <View className="px-[22px] pt-2">
       <TabBar variant="underline" tabs={tabs} activeTab={filter} onTabChange={onFilterChange} />
     </View>
   );

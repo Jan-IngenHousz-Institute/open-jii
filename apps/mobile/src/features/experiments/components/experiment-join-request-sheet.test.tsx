@@ -1,6 +1,6 @@
-import { act, fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
-import { TextInput, TouchableOpacity } from "react-native";
+import { TextInput } from "react-native";
 import type { Mock } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,16 +25,16 @@ vi.mock("~/features/experiments/hooks/use-request-join-experiment", () => ({
     isPending: state.isPending,
   }),
 }));
-vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
+  useThemeColors: () => ({ mutedForeground: "#777777", card: "#FFFFFF" }),
+}));
 vi.mock("@gorhom/bottom-sheet", async () => {
   const { TextInput: RNTextInput } = await import("react-native");
-  return {
-    BottomSheetModal: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-    BottomSheetView: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-    BottomSheetBackdrop: () => null,
-    BottomSheetTextInput: RNTextInput,
-  };
+  return { BottomSheetTextInput: RNTextInput };
 });
+vi.mock("~/shared/ui/sheet", () => ({
+  Sheet: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string) =>
@@ -51,19 +51,17 @@ vi.mock("~/shared/i18n", () => ({
   }),
 }));
 
-/**
- * `fireEvent.press` still fires on a disabled touchable under this harness, so
- * the buttons' own `disabled` props are the only honest signal.
- */
-function buttonStates(queryAllByType: (t: typeof TouchableOpacity) => { props: unknown }[]) {
-  const touchables = queryAllByType(TouchableOpacity) as { props: { disabled?: boolean } }[];
-  expect(touchables).toHaveLength(2);
-  return { send: touchables[0]?.props.disabled, cancel: touchables[1]?.props.disabled };
-}
+const isDisabled = (name: string) =>
+  screen.getByRole("button", { name }).props.accessibilityState.disabled as boolean;
 
 function renderSheet() {
   return render(
-    <ExperimentJoinRequestSheet experimentId="exp-1" experimentName="Canopy Phi2 Sweep" />,
+    <ExperimentJoinRequestSheet
+      visible
+      onClose={() => undefined}
+      experimentId="exp-1"
+      experimentName="Canopy Phi2 Sweep"
+    />,
   );
 }
 
@@ -75,20 +73,19 @@ beforeEach(() => {
 
 describe("ExperimentJoinRequestSheet", () => {
   it("offers Send while online, with no offline hint", () => {
-    const { UNSAFE_queryAllByType, queryByText } = renderSheet();
+    const { queryByText } = renderSheet();
 
-    expect(buttonStates(UNSAFE_queryAllByType).send).toBe(false);
+    expect(isDisabled("Send request")).toBe(false);
     expect(queryByText("You're offline. Reconnect to send this.")).toBeNull();
   });
 
   it("disables Send but keeps Cancel usable when connectivity drops with the sheet open", () => {
     state.online = false;
 
-    const { UNSAFE_queryAllByType, getByText } = renderSheet();
+    const { getByText } = renderSheet();
 
-    const { send, cancel } = buttonStates(UNSAFE_queryAllByType);
-    expect(send).toBe(true);
-    expect(cancel).toBe(false);
+    expect(isDisabled("Send request")).toBe(true);
+    expect(isDisabled("Cancel")).toBe(false);
     expect(getByText("You're offline. Reconnect to send this.")).toBeTruthy();
   });
 
@@ -142,8 +139,9 @@ describe("ExperimentJoinRequestSheet", () => {
   it("locks both buttons while the request is in flight", () => {
     state.isPending = true;
 
-    const { UNSAFE_queryAllByType } = renderSheet();
+    renderSheet();
 
-    expect(buttonStates(UNSAFE_queryAllByType)).toEqual({ send: true, cancel: true });
+    expect(isDisabled("Sending…")).toBe(true);
+    expect(isDisabled("Cancel")).toBe(true);
   });
 });

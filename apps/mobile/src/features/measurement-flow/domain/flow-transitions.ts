@@ -33,6 +33,13 @@ export interface DevicePlanEntry {
   targetCellId: string;
 }
 
+/** A device-scoped branch's routing as it was made, and the step of that branch. */
+export interface Dispatch {
+  step: number;
+  plan: DevicePlanEntry[];
+  consumedNodeIds: string[];
+}
+
 /** The branch path the flow last routed through, surfaced inline in the hero. */
 export interface MatchedPath {
   label: string;
@@ -79,6 +86,8 @@ export interface FlowState {
   // can read them on-device (the web runtime stores these as output cells).
   cellOutputs: Record<string, unknown>;
   isFromOverview: boolean;
+  // The step whose overview opened the question. Absent in flows paused by older versions.
+  overviewReturnStep?: number;
   // Workbook-derived data for on-device branch evaluation; empty for legacy
   // flow-only experiments. Persisted so a resumed branching flow keeps routing.
   cells: WorkbookCell[];
@@ -91,6 +100,12 @@ export interface FlowState {
   devicePlan?: DevicePlanEntry[];
   // Dispatch targets already executed this round; nextStep skips each once.
   consumedNodeIds: string[];
+  // The last dispatch of this iteration, kept after its round is done and its
+  // skips are used up. Transient like devicePlan.
+  dispatch?: Dispatch;
+  // Measurement and command steps that gave a result in this iteration. The
+  // answers before them are in use.
+  measuredNodeIds: string[];
 }
 
 export const initialFlowState: FlowState = {
@@ -110,6 +125,7 @@ export const initialFlowState: FlowState = {
   producerCellId: undefined,
   cellOutputs: {},
   isFromOverview: false,
+  overviewReturnStep: undefined,
   cells: [],
   edges: [],
   lastMatchedPath: undefined,
@@ -117,6 +133,8 @@ export const initialFlowState: FlowState = {
   branchReturnStack: [],
   devicePlan: undefined,
   consumedNodeIds: [],
+  dispatch: undefined,
+  measuredNodeIds: [],
 };
 
 // Iteration-scoped branch routing, cleared on every new iteration, retry,
@@ -127,6 +145,8 @@ const clearedBranchIteration: Partial<FlowState> = {
   branchReturnStack: [],
   devicePlan: undefined,
   consumedNodeIds: [],
+  dispatch: undefined,
+  measuredNodeIds: [],
 };
 
 // One readable interpretation of the mode flags. Precedence mirrors the
@@ -147,7 +167,7 @@ function firstMeasurementStep(flowNodes: FlowNode[]): number {
 
 export function nextStepState(state: FlowState): Partial<FlowState> {
   if (state.isFromOverview) {
-    return { currentFlowStep: firstMeasurementStep(state.flowNodes), isFromOverview: false };
+    return returnToOverviewState(state);
   }
   if (state.experimentId && state.flowNodes.length > 0) {
     // Skip dispatch targets the last device round already executed, each once.
@@ -184,7 +204,7 @@ export function nextStepState(state: FlowState): Partial<FlowState> {
 
 export function previousStepState(state: FlowState): Partial<FlowState> {
   if (state.isFromOverview) {
-    return { currentFlowStep: firstMeasurementStep(state.flowNodes), isFromOverview: false };
+    return returnToOverviewState(state);
   }
   if (state.experimentId && state.flowNodes.length > 0) {
     if (state.isQuestionsSubmitPending) {
@@ -268,23 +288,86 @@ export function dismissQuestionsSubmitState(state: FlowState): Partial<FlowState
   };
 }
 
-export function navigateToQuestionFromOverviewState(questionIndex: number): Partial<FlowState> {
+export function navigateToQuestionFromOverviewState(
+  state: FlowState,
+  questionIndex: number,
+): Partial<FlowState> {
   return {
     currentFlowStep: questionIndex,
+    overviewReturnStep: state.currentFlowStep,
     isFromOverview: true,
     isQuestionsSubmitPending: false,
     branchReturnStack: [],
   };
 }
 
+// Back to the step the question was opened from, or to an earlier one that has
+// used the answer in this iteration: the answer may have changed, so that step
+// measures or decides again.
 export function returnToOverviewState(state: FlowState): Partial<FlowState> {
   if (isQuestionsOnlyFlow(state.flowNodes)) {
     return { isQuestionsSubmitPending: true, isFromOverview: false, branchReturnStack: [] };
   }
+  const from = state.overviewReturnStep ?? firstMeasurementStep(state.flowNodes);
+  const used = state.flowNodes.findIndex(
+    ({ id }, i) =>
+      i > state.currentFlowStep &&
+      i < from &&
+      (state.measuredNodeIds.includes(id) || state.branchVisitCounts[id]),
+  );
   return {
-    currentFlowStep: firstMeasurementStep(state.flowNodes),
+    ...(used === -1 ? {} : clearedFromStep(state, used)),
+    currentFlowStep: used === -1 ? from : used,
     isFromOverview: false,
     branchReturnStack: [],
+  };
+}
+
+// Drops what `step` and the steps after it produced. A macro before `step` does
+// not run again, so its output stays.
+function clearedFromStep(state: FlowState, step: number): Partial<FlowState> {
+  const kept = new Set(state.flowNodes.slice(0, step).map((n) => n.id));
+  const keepIds = <T>(record: Record<string, T>) =>
+    Object.fromEntries(Object.entries(record).filter(([id]) => kept.has(id)));
+  const isScanKept = state.producerCellId !== undefined && kept.has(state.producerCellId);
+  return {
+    ...clearedBranchIteration,
+    ...dispatchFromStep(state, step),
+    ...(isScanKept
+      ? {}
+      : { scanResult: undefined, scanResults: undefined, producerCellId: undefined }),
+    cellOutputs: keepIds(state.cellOutputs),
+    branchVisitCounts: keepIds(state.branchVisitCounts),
+    measuredNodeIds: state.measuredNodeIds.filter((id) => kept.has(id)),
+  };
+}
+
+// A dispatch made before `step` still stands, so its protocols are skipped again.
+// When its round lies ahead, every device needs its own protocol again.
+function dispatchFromStep({ dispatch, flowNodes }: FlowState, step: number): Partial<FlowState> {
+  if (!dispatch || dispatch.step >= step) return {};
+  const targets = new Set(dispatch.plan.map((p) => p.targetCellId));
+  const isRoundAhead = flowNodes.findIndex((n) => targets.has(n.id)) >= step;
+  const ahead = new Set(flowNodes.slice(step).map((n) => n.id));
+  return {
+    dispatch,
+    devicePlan: isRoundAhead ? dispatch.plan : undefined,
+    consumedNodeIds: dispatch.consumedNodeIds.filter((id) => ahead.has(id)),
+  };
+}
+
+export function recordScanState(
+  state: FlowState,
+  results: ScanResultEntry[] | undefined,
+  producerCellId: string | undefined,
+): Partial<FlowState> {
+  const isNew =
+    !!results?.length && !!producerCellId && !state.measuredNodeIds.includes(producerCellId);
+  return {
+    scanResults: results,
+    scanResult: results?.[0]?.result,
+    producerCellId,
+    ...(isNew ? { measuredNodeIds: [...state.measuredNodeIds, producerCellId] } : {}),
   };
 }
 

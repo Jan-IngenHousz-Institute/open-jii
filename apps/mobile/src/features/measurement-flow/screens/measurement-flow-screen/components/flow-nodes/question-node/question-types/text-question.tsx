@@ -20,13 +20,18 @@ export function TextQuestion({ content, value, onChange }: TextQuestionProps) {
         placeholder={content.placeholder ?? t("measurementFlow:questionTypes.text.placeholder")}
         value={value}
         onChangeText={onChange}
+        look="line"
+        accessibilityLabel={content.text}
+        // The keyboard is the next thing needed, except when there is an answer to look at.
+        autoFocus={!value}
         multiline
         numberOfLines={3}
         textAlignVertical="top"
+        style={{ minHeight: 88, fontSize: 18, lineHeight: 26 }}
         containerStyle={{ marginBottom: 0 }}
       />
       {content.required && !value && (
-        <Text className="text-destructive mt-2 text-sm">
+        <Text className="text-muted-foreground mt-2 text-[15px]">
           {t("measurementFlow:questionTypes.text.required")}
         </Text>
       )}

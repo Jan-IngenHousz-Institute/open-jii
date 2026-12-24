@@ -7,15 +7,18 @@ import type { OrganizationDirectoryEntry } from "@repo/api/domains/organization/
 
 import { OrganizationCard } from "./organization-card";
 
+vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
+  useThemeColors: () => ({ mutedForeground: "#777777" }),
+}));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string, values?: { count?: number }) => {
       const labels: Record<string, string> = {
         "organizations:type.research_institute": "Research institute",
         "organizations:type.university": "University",
-        "membership.private": "Private",
-        "membership.member": "Joined",
-        "membership.requested": "Requested",
+        "common:membership.private": "Private",
+        "common:membership.member": "Joined",
+        "common:membership.requested": "Requested",
       };
       if (key === "memberCount") {
         return `${String(values?.count)} ${values?.count === 1 ? "member" : "members"}`;
@@ -104,7 +107,9 @@ describe("OrganizationCard", () => {
       />,
     );
 
-    expect(screen.getByText("Private")).toBeTruthy();
+    expect(
+      screen.getByText("Private · Joined · Research institute · Utrecht · 12 members"),
+    ).toBeTruthy();
     expect(screen.getByText("Joined")).toBeTruthy();
     expect(screen.queryByText("Member")).toBeNull();
   });
@@ -128,7 +133,7 @@ describe("OrganizationCard", () => {
     expect(images[0]?.props.source).toEqual({ uri: "https://cdn.example.org/logo.png" });
   });
 
-  it("truncates a long name to one line so the tags keep their slot", () => {
+  it("truncates a long name to two lines so one name does not fill the list", () => {
     render(
       <OrganizationCard
         organization={entry({
@@ -142,7 +147,7 @@ describe("OrganizationCard", () => {
     const name = screen.getByText(
       "Wageningen University & Research Centre for Crop Systems Analysis",
     );
-    expect(name.props.numberOfLines).toBe(1);
+    expect(name.props.numberOfLines).toBe(2);
     expect(screen.getByText("Joined")).toBeTruthy();
   });
 
