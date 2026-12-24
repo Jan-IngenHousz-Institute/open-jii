@@ -7,14 +7,10 @@ export function useCalibrationReport(runId: string) {
   const run = useQuery(
     orpc.iot.getCalibrationRun.queryOptions({ input: { runId }, refetchOnMount: true }),
   );
-  const deviceId = run.data?.deviceId;
   const definitionId = run.data?.definitionId;
 
-  const calibrations = useQuery(
-    orpc.iot.listDeviceCalibrations.queryOptions({
-      input: deviceId === undefined ? skipToken : { deviceId },
-      refetchOnMount: true,
-    }),
+  const calibration = useQuery(
+    orpc.iot.getRunDeviceCalibration.queryOptions({ input: { runId }, refetchOnMount: true }),
   );
   const definition = useQuery(
     orpc.iot.getCalibrationDefinition.queryOptions({
@@ -25,9 +21,10 @@ export function useCalibrationReport(runId: string) {
 
   return {
     run: run.data,
-    calibration: calibrations.data?.find((candidate) => candidate.runId === runId),
+    // Null once the read says the run was never approved.
+    calibration: calibration.data ?? undefined,
     definitionName: definition.data?.name,
-    // Without the calibrations nothing says whether the run was ever written to the sensor.
-    ...screenReads([run, calibrations]),
+    // Without the calibration nothing says whether the run was ever written to the sensor.
+    ...screenReads([run, calibration]),
   };
 }

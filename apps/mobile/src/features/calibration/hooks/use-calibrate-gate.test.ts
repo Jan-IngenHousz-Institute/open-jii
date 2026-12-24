@@ -14,6 +14,7 @@ import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type { DeviceIdentity } from "@repo/iot";
 
 import { useCalibrateGate } from "./use-calibrate-gate";
+import { useCalibrationOffer } from "./use-calibration-offer";
 
 const mocks = vi.hoisted(() => ({
   detail: vi.fn<(input: { deviceId: string }) => Promise<unknown>>(),
@@ -74,7 +75,12 @@ const SENSOR: IotDevice = {
 };
 
 const USB_MINIPAR: Device = { type: "usb", id: "usb-minipar", name: "MiniPAR" };
-const IDENTITY: DeviceIdentity = { family: "minipar", deviceId: SENSOR.serialNumber, raw: {} };
+const IDENTITY: DeviceIdentity = {
+  family: "minipar",
+  deviceId: SENSOR.serialNumber,
+  firmwareVersion: "1.4.0",
+  raw: {},
+};
 const REGISTERED: SensorRegistration = {
   kind: "registered",
   key: { kind: "serial", family: "minipar", serial: SENSOR.serialNumber },
@@ -129,7 +135,28 @@ describe("useCalibrateGate", () => {
     expect(result.current.gate).toEqual({ kind: "checkingAccess" });
     await waitFor(() => expect(result.current.gate).toEqual({ kind: "open", device: SENSOR }));
     expect(mocks.detail).toHaveBeenCalledWith({ deviceId: SENSOR.id });
-    expect(mocks.probe).toHaveBeenCalledWith({ family: "minipar", released: "true" });
+    expect(mocks.probe).toHaveBeenCalledWith({
+      family: "minipar",
+      released: "true",
+      firmware: "1.4.0",
+    });
+  });
+
+  // The two share one cached answer only while they ask the same question.
+  it("asks what the calibrate sheet asks, so opening the sheet asks nothing again", async () => {
+    const client = new QueryClient({ defaultOptions: queryDefaultOptions });
+    mocks.detail.mockResolvedValue(detailWith(true));
+    const { result } = renderGate(REGISTERED, client);
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "open", device: SENSOR }));
+
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client }, children);
+    const sheet = renderHook(() => useCalibrationOffer("minipar", IDENTITY.firmwareVersion, true), {
+      wrapper,
+    });
+
+    expect(sheet.result.current.offer.isSettled).toBe(true);
+    expect(mocks.probe).toHaveBeenCalledTimes(1);
   });
 
   it("asks what the operator may do on the device they said the sensor is", async () => {

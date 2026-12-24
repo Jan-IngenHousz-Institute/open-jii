@@ -6,10 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalibrationOffer } from "~/features/calibration/domain/calibration-offer";
 import type { Device } from "~/shared/types/device";
 
-import type {
-  CalibrationDefinitionSummary,
-  CalibrationDefinitionVersion,
-} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { CalibrationDefinitionSummary } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 
 import { CalibrateSensorSheet } from "./calibrate-sensor-sheet";
@@ -108,19 +105,6 @@ const MANUAL = definition("manual", "MiniPAR PAR calibration, manual bench");
 const SPECTRAL = definition("spectral", "MiniPAR spectral PAR calibration, manual bench");
 const AUTOMATED = definition("automated", "MiniPAR PAR calibration, automated bench");
 
-const MANUAL_V3: CalibrationDefinitionVersion = {
-  id: "manual-v3",
-  definitionId: MANUAL.id,
-  version: 3,
-  captureProcedure: { instruments: [{ role: "dut" }], steps: [] },
-  script: "",
-  outputSchema: { blocks: {} },
-  minFirmwareVersion: null,
-  maxFirmwareVersion: null,
-  createdBy: SENSOR.createdBy,
-  createdAt: "2026-12-01T00:00:00.000Z",
-};
-
 function offering(patch: Partial<CalibrationOffer>) {
   const offer: CalibrationOffer = {
     offered: [],
@@ -152,7 +136,7 @@ describe("CalibrateSensorSheet", () => {
   });
 
   it("opens the run screen for the picked calibration, leaving both sheets", () => {
-    offering({ offered: [{ definition: MANUAL, version: MANUAL_V3 }] });
+    offering({ offered: [{ definition: MANUAL, version: 3 }] });
     const { onClose } = renderSheet();
 
     expect(screen.getByText('sheet.version {"version":3}')).toBeTruthy();
@@ -168,19 +152,24 @@ describe("CalibrateSensorSheet", () => {
 
   it("lists a calibration refused for this sensor with the refusal's sentence, and opens nothing for it", () => {
     offering({
-      refused: [{ definition: SPECTRAL, error: new TypeError("Network request failed") }],
+      refused: [
+        {
+          definition: SPECTRAL,
+          reason: { code: "FIRMWARE_NOT_REPORTED", details: { ranges: [] } },
+        },
+      ],
     });
     renderSheet();
 
     expect(screen.getByText("sheet.refusedHeading")).toBeTruthy();
-    expect(screen.getByText("refusal unreachable")).toBeTruthy();
+    expect(screen.getByText("refusal reason")).toBeTruthy();
     fireEvent.press(screen.getByText(SPECTRAL.name));
 
     expect(mocks.push).not.toHaveBeenCalled();
   });
 
   it("leaves a calibration that drives a bench instrument to the web bench, and says so", () => {
-    offering({ offered: [{ definition: MANUAL, version: MANUAL_V3 }], benchOnly: [AUTOMATED] });
+    offering({ offered: [{ definition: MANUAL, version: 3 }], benchOnly: [AUTOMATED] });
     renderSheet();
 
     expect(screen.getByText("sheet.benchOnly")).toBeTruthy();

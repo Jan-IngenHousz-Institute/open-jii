@@ -2,13 +2,31 @@ import { describe, expect, it } from "vitest";
 
 import type {
   CalibrationDefinitionSummary,
-  CalibrationDefinitionVersion,
+  CalibrationFit,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
-import { calibrationOffer, needsNoBench } from "./calibration-offer";
-import type { VersionAnswer } from "./calibration-offer";
+import {
+  calibrationOffer,
+  needsNoBench,
+  offerQuery,
+  reportedFirmware,
+  versionQuery,
+} from "./calibration-offer";
 
-function definition(id: string, name: string): CalibrationDefinitionSummary {
+type FittingVersion = Extract<CalibrationFit, { fits: true }>;
+
+const SENSOR_ONLY: FittingVersion = {
+  fits: true,
+  version: 1,
+  instruments: [{ role: "dut" }],
+  writesDeviceName: false,
+};
+const WITH_LAMP: FittingVersion = {
+  ...SENSOR_ONLY,
+  instruments: [{ role: "dut" }, { role: "lamp", handshake: "KIPRIM", model: "kiprim-dc" }],
+};
+
+function definition(id: string, name: string, fit: CalibrationFit): CalibrationDefinitionSummary {
   return {
     id,
     family: "minipar",
@@ -24,108 +42,93 @@ function definition(id: string, name: string): CalibrationDefinitionSummary {
     releasedAt: "2026-12-01T00:00:00.000Z",
     releasedBy: "22222222-2222-4222-8222-222222222222",
     latestReleasedVersion: 1,
+    fit,
   };
 }
 
-type Instruments = CalibrationDefinitionVersion["captureProcedure"]["instruments"];
+const MANUAL = definition("manual", "MiniPAR PAR calibration, manual bench", SENSOR_ONLY);
+const AUTOMATED = definition("automated", "MiniPAR PAR calibration, automated bench", WITH_LAMP);
 
-function version(definitionId: string, instruments: Instruments): CalibrationDefinitionVersion {
-  return {
-    id: `${definitionId}-v1`,
-    definitionId,
-    version: 1,
-    captureProcedure: { instruments, steps: [{ kind: "operator", prompt: "Ready" }] },
-    script: "",
-    outputSchema: { blocks: {} },
-    minFirmwareVersion: null,
-    maxFirmwareVersion: null,
-    createdBy: "22222222-2222-4222-8222-222222222222",
-    createdAt: "2026-12-01T00:00:00.000Z",
-  };
-}
+describe("reportedFirmware", () => {
+  it("keeps what the sensor reported, and leaves out what the contract would refuse", () => {
+    const identity = { family: "minipar", raw: {} } as const;
 
-const MANUAL = definition("manual", "MiniPAR PAR calibration, manual bench");
-const AUTOMATED = definition("automated", "MiniPAR PAR calibration, automated bench");
-const SPECTRAL = definition("spectral", "MiniPAR spectral PAR calibration, manual bench");
+    expect(reportedFirmware({ ...identity, firmwareVersion: " 1.4.0-rc1 " })).toBe("1.4.0-rc1");
+    expect(reportedFirmware({ ...identity, firmwareVersion: "unknown" })).toBeUndefined();
+    expect(reportedFirmware(identity)).toBeUndefined();
+    expect(reportedFirmware(undefined)).toBeUndefined();
+  });
+});
 
-const SENSOR_ONLY: Instruments = [{ role: "dut" }];
-const WITH_LAMP: Instruments = [
-  { role: "dut" },
-  { role: "lamp", handshake: "KIPRIM", model: "kiprim-dc" },
-];
+describe("what the server is asked", () => {
+  it("names the firmware to the list and to the version route alike", () => {
+    expect(offerQuery("minipar", "1.4.0")).toEqual({
+      family: "minipar",
+      released: "true",
+      firmware: "1.4.0",
+    });
+    expect(versionQuery("manual", "1.4.0")).toEqual({ definitionId: "manual", firmware: "1.4.0" });
+  });
+
+  it("says that the sensor named no firmware, so the version is one its run is accepted with", () => {
+    expect(offerQuery("minipar", undefined)).toEqual({
+      family: "minipar",
+      released: "true",
+      firmwareUnreported: "true",
+    });
+    expect(versionQuery("manual", undefined)).toEqual({
+      definitionId: "manual",
+      firmwareUnreported: "true",
+    });
+  });
+});
 
 describe("needsNoBench", () => {
-  it("holds for a procedure whose one instrument is the sensor under test", () => {
-    expect(needsNoBench(version("manual", SENSOR_ONLY).captureProcedure)).toBe(true);
+  it("holds for a version whose one instrument is the sensor under test", () => {
+    expect(needsNoBench(SENSOR_ONLY)).toBe(true);
   });
 
   it("does not hold once a bench instrument is declared", () => {
-    expect(needsNoBench(version("automated", WITH_LAMP).captureProcedure)).toBe(false);
+    expect(needsNoBench(WITH_LAMP)).toBe(false);
   });
 
-  it("does not hold for a procedure that writes the device's name onto the sensor", () => {
-    expect(
-      needsNoBench({
-        instruments: SENSOR_ONLY,
-        steps: [
-          {
-            kind: "read",
-            series: "unit_name",
-            read: [{ instrument: "dut", command: "set_name,{device.name}", as: "name" }],
-          },
-        ],
-      }),
-    ).toBe(false);
+  it("does not hold for a version that writes the device's name onto the sensor", () => {
+    expect(needsNoBench({ ...SENSOR_ONLY, writesDeviceName: true })).toBe(false);
   });
 });
 
 describe("calibrationOffer", () => {
-  it("offers only the calibrations that need no bench instrument", () => {
-    const answers = new Map<string, VersionAnswer>([
-      ["manual", { kind: "fits", version: version("manual", SENSOR_ONLY) }],
-      ["automated", { kind: "fits", version: version("automated", WITH_LAMP) }],
-    ]);
+  it("offers only the calibrations that need no bench instrument, at the version that fits", () => {
+    const offer = calibrationOffer([MANUAL, AUTOMATED]);
 
-    const offer = calibrationOffer([MANUAL, AUTOMATED], answers);
-
-    expect(offer.offered.map((choice) => choice.definition.id)).toEqual(["manual"]);
-    expect(offer.refused).toEqual([]);
-    expect(offer.isSettled).toBe(true);
+    expect(offer).toEqual({
+      offered: [{ definition: MANUAL, version: 1 }],
+      refused: [],
+      benchOnly: [AUTOMATED],
+      isSettled: true,
+    });
   });
 
-  it("offers nothing the list route did not answer, so a calibration the operator cannot open never shows", () => {
-    const answers = new Map<string, VersionAnswer>([
-      ["manual", { kind: "fits", version: version("manual", SENSOR_ONLY) }],
-      ["spectral", { kind: "fits", version: version("spectral", SENSOR_ONLY) }],
-    ]);
+  it("lists a calibration none of whose versions fit with the reason, before any run starts", () => {
+    const reason = {
+      code: "FIRMWARE_OUT_OF_RANGE",
+      details: { firmwareVersion: "1.4.0", ranges: [] },
+    };
+    const later = definition("later", "MiniPAR PAR calibration, firmware 2", {
+      fits: false,
+      reason,
+    });
 
-    const offer = calibrationOffer([MANUAL], answers);
-
-    expect(offer.offered.map((choice) => choice.definition.id)).toEqual(["manual"]);
-  });
-
-  it("lists a calibration the version route refused with its refusal, before any run starts", () => {
-    const refusal = new Error("firmware outside every released range");
-    const answers = new Map<string, VersionAnswer>([
-      ["manual", { kind: "refused", error: refusal }],
-    ]);
-
-    const offer = calibrationOffer([MANUAL], answers);
-
-    expect(offer.offered).toEqual([]);
-    expect(offer.refused).toEqual([{ definition: MANUAL, error: refusal }]);
-  });
-
-  it("is not settled while a version has still to answer", () => {
-    const answers = new Map<string, VersionAnswer>([
-      ["manual", { kind: "fits", version: version("manual", SENSOR_ONLY) }],
-    ]);
-
-    expect(calibrationOffer([MANUAL, SPECTRAL], answers).isSettled).toBe(false);
+    expect(calibrationOffer([later])).toEqual({
+      offered: [],
+      refused: [{ definition: later, reason }],
+      benchOnly: [],
+      isSettled: true,
+    });
   });
 
   it("is not settled before the list route answers, so it never reads as an empty offer", () => {
-    expect(calibrationOffer(undefined, new Map())).toEqual({
+    expect(calibrationOffer(undefined)).toEqual({
       offered: [],
       refused: [],
       benchOnly: [],
@@ -133,13 +136,12 @@ describe("calibrationOffer", () => {
     });
   });
 
-  it("offers nothing and keeps the bench-only ones aside when every calibration needs a bench", () => {
-    const answers = new Map<string, VersionAnswer>([
-      ["automated", { kind: "fits", version: version("automated", WITH_LAMP) }],
-    ]);
-
-    const offer = calibrationOffer([AUTOMATED], answers);
-
-    expect(offer).toEqual({ offered: [], refused: [], benchOnly: [AUTOMATED], isSettled: true });
+  it("has nothing to offer once the list route answered with no calibration", () => {
+    expect(calibrationOffer([])).toEqual({
+      offered: [],
+      refused: [],
+      benchOnly: [],
+      isSettled: true,
+    });
   });
 });

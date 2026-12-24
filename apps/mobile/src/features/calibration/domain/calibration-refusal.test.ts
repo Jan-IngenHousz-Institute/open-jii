@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/client";
 import { describe, expect, it } from "vitest";
 
-import { calibrationRefusal, canSendAgain } from "./calibration-refusal";
+import { calibrationRefusal, canSendAgain, carriedRefusal } from "./calibration-refusal";
 
 // As the OpenAPI link decodes it: the HTTP status rides beside the oRPC error.
 function refusedWith(status: number, data?: unknown) {
@@ -105,5 +105,27 @@ describe("canSendAgain", () => {
         reason: { code: "CALIBRATION_NOT_RELEASED", details: { definitionName: "SPAD cards" } },
       }),
     ).toBe(false);
+  });
+});
+
+describe("carriedRefusal", () => {
+  it("reads a refusal the calibration list carries as the version route's own", () => {
+    const refusal = {
+      code: "FIRMWARE_OUT_OF_RANGE",
+      details: {
+        firmwareVersion: "1.2.0",
+        ranges: [{ version: 1, minFirmwareVersion: "1.3.0", maxFirmwareVersion: null }],
+      },
+    };
+
+    expect(carriedRefusal(refusal)).toEqual(calibrationRefusal(refusedWith(400, refusal)));
+    expect(carriedRefusal(refusal)).toEqual({ kind: "reason", reason: refusal });
+  });
+
+  it("has no sentence for a code the phone does not know", () => {
+    expect(carriedRefusal({ code: "A_LATER_CODE", details: {} })).toEqual({
+      kind: "refused",
+      message: null,
+    });
   });
 });

@@ -10,6 +10,7 @@ import {
   zTestRunNotApprovableDetails,
   zUnitMismatchDetails,
 } from "@repo/api/shared/errors";
+import type { ReasonRefusal } from "@repo/api/shared/errors";
 import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 
 // The reason codes a calibration can meet on the phone, each with its own values.
@@ -72,6 +73,14 @@ export function calibrationRefusal(error: unknown): CalibrationRefusal {
     kind: "refused",
     message: zAppRefusal.safeParse(data).success ? apiError.message : null,
   };
+}
+
+/** A refusal an answer carries as data, read as the refusal of a request would be. */
+export function carriedRefusal(refusal: ReasonRefusal): CalibrationRefusal {
+  const reason = zCalibrationReason.safeParse(refusal);
+  return reason.success
+    ? { kind: "reason", reason: reason.data }
+    : { kind: "refused", message: null };
 }
 
 /** A later approval replaced the calibration, so what it applied is no longer in force. */

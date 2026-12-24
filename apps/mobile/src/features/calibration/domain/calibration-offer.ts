@@ -1,24 +1,24 @@
+import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
   CalibrationDefinitionSummary,
-  CalibrationDefinitionVersion,
+  CalibrationFamily,
+  CalibrationFit,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { CaptureProcedure } from "@repo/iot";
-import { DUT_ROLE, writesDeviceName } from "@repo/iot";
+import type { ReasonRefusal } from "@repo/api/shared/errors";
+import type { DeviceIdentity } from "@repo/iot";
+import { DUT_ROLE } from "@repo/iot";
 
-/** What the version route answered for one calibration, asked with the firmware the sensor reported. */
-export type VersionAnswer =
-  | { kind: "pending" }
-  | { kind: "fits"; version: CalibrationDefinitionVersion }
-  | { kind: "refused"; error: unknown };
+type FittingVersion = Extract<CalibrationFit, { fits: true }>;
 
 export interface OfferedCalibration {
   definition: CalibrationDefinitionSummary;
-  version: CalibrationDefinitionVersion;
+  /** The released version the sensor's firmware runs. */
+  version: number;
 }
 
 export interface RefusedCalibration {
   definition: CalibrationDefinitionSummary;
-  error: unknown;
+  reason: ReasonRefusal;
 }
 
 export interface CalibrationOffer {
@@ -27,66 +27,71 @@ export interface CalibrationOffer {
   refused: RefusedCalibration[];
   /** Released and fitting, and left to the web bench since they need more than the phone has. */
   benchOnly: CalibrationDefinitionSummary[];
-  /** Every calibration has its answer, so an empty offer means the phone has none to run. */
+  /** The list has answered, so an empty offer means the phone has none to run. */
   isSettled: boolean;
 }
 
-/**
- * What the version route is asked, as the run will be checked: a sensor that named no firmware
- * fits only a version open at both ends. The flag travels in a query string, so it is text.
- */
+/** What the sensor reported, less a version the contract would refuse, as the run leaves it out. */
+export function reportedFirmware(identity: DeviceIdentity | undefined): string | undefined {
+  return zReportedFirmwareVersion.safeParse(identity?.firmwareVersion).data;
+}
+
+/** A sensor that named no firmware fits only a version open at both ends. A query string is text. */
+function firmwareQuery(firmware: string | undefined) {
+  return firmware === undefined ? { firmwareUnreported: "true" } : { firmware };
+}
+
+/** What the version route is asked, as the run will be checked. */
 export function versionQuery(definitionId: string, firmware: string | undefined) {
-  return firmware === undefined
-    ? { definitionId, firmwareUnreported: "true" }
-    : { definitionId, firmware };
+  return { definitionId, ...firmwareQuery(firmware) };
+}
+
+/**
+ * What the list route is asked for one sensor: the family's released calibrations, each with
+ * the version its firmware runs. The gate and the sheet ask the same, so they share one answer.
+ */
+export function offerQuery(family: CalibrationFamily, firmware: string | undefined) {
+  return { family, released: "true", ...firmwareQuery(firmware) };
 }
 
 /**
  * The phone runs a calibration only when its one instrument is the sensor under test, and only
  * when it leaves the sensor's name alone: a name write is confirmed on the web bench.
  */
-export function needsNoBench(procedure: CaptureProcedure): boolean {
-  const isSensorAlone = procedure.instruments.every((instrument) => instrument.role === DUT_ROLE);
-  return isSensorAlone && !writesDeviceName(procedure, false);
+export function needsNoBench({ instruments, writesDeviceName }: FittingVersion): boolean {
+  const isSensorAlone = instruments.every((instrument) => instrument.role === DUT_ROLE);
+  return isSensorAlone && !writesDeviceName;
 }
 
 /**
- * The released calibrations of the family the operator can open, as the list route answers
- * them, kept when the version fitting the sensor's firmware needs no bench instrument. Until
- * the list route answers, nothing is settled.
+ * The released calibrations of the family the operator can open, as the list route answers them
+ * for this sensor, kept when the version its firmware runs needs no bench instrument. Until the
+ * route answers, nothing is settled.
  */
 export function calibrationOffer(
   definitions: readonly CalibrationDefinitionSummary[] | undefined,
-  answers: ReadonlyMap<string, VersionAnswer>,
 ): CalibrationOffer {
   const offered: OfferedCalibration[] = [];
   const refused: RefusedCalibration[] = [];
   const benchOnly: CalibrationDefinitionSummary[] = [];
-  if (definitions === undefined) {
-    return { offered, refused, benchOnly, isSettled: false };
-  }
 
-  let isSettled = true;
-
-  for (const definition of definitions) {
-    const answer = answers.get(definition.id) ?? { kind: "pending" };
-
-    if (answer.kind === "pending") {
-      isSettled = false;
+  for (const definition of definitions ?? []) {
+    const { fit } = definition;
+    if (fit === undefined) {
       continue;
     }
 
-    if (answer.kind === "refused") {
-      refused.push({ definition, error: answer.error });
+    if (!fit.fits) {
+      refused.push({ definition, reason: fit.reason });
       continue;
     }
 
-    if (needsNoBench(answer.version.captureProcedure)) {
-      offered.push({ definition, version: answer.version });
+    if (needsNoBench(fit)) {
+      offered.push({ definition, version: fit.version });
     } else {
       benchOnly.push(definition);
     }
   }
 
-  return { offered, refused, benchOnly, isSettled };
+  return { offered, refused, benchOnly, isSettled: definitions !== undefined };
 }

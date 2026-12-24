@@ -1,4 +1,3 @@
-import { ORPCError } from "@orpc/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import React from "react";
@@ -6,20 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
   CalibrationDefinitionSummary,
-  CalibrationDefinitionVersion,
+  CalibrationFit,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
 import { useCalibrationOffer } from "./use-calibration-offer";
 
-interface VersionQuery {
-  definitionId: string;
-  firmware?: string;
-  firmwareUnreported?: string;
-}
-
 const mocks = vi.hoisted(() => ({
   definitions: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(),
-  version: vi.fn<(input: VersionQuery) => Promise<unknown>>(),
 }));
 
 vi.mock("~/shared/api/orpc", () => ({
@@ -32,22 +24,15 @@ vi.mock("~/shared/api/orpc", () => ({
           queryFn: () => mocks.definitions(input),
         }),
       },
-      getCalibrationVersionForFirmware: {
-        queryOptions: ({ input, ...options }: { input: VersionQuery }) => ({
-          ...options,
-          queryKey: ["getCalibrationVersionForFirmware", input],
-          queryFn: () => mocks.version(input),
-        }),
-      },
     },
   },
 }));
 
-function definition(id: string, name: string): CalibrationDefinitionSummary {
+function definition(id: string, fit: CalibrationFit): CalibrationDefinitionSummary {
   return {
     id,
     family: "minipar",
-    name,
+    name: `MiniPAR PAR calibration, ${id}`,
     description: null,
     version: 1,
     organizationId: null,
@@ -59,35 +44,29 @@ function definition(id: string, name: string): CalibrationDefinitionSummary {
     releasedAt: "2026-12-01T00:00:00.000Z",
     releasedBy: "22222222-2222-4222-8222-222222222222",
     latestReleasedVersion: 1,
+    fit,
   };
 }
 
-function versionOf(
-  definitionId: string,
-  instruments: CalibrationDefinitionVersion["captureProcedure"]["instruments"],
-): CalibrationDefinitionVersion {
-  return {
-    id: `${definitionId}-v1`,
-    definitionId,
-    version: 1,
-    captureProcedure: { instruments, steps: [{ kind: "operator", prompt: "Ready" }] },
-    script: "",
-    outputSchema: { blocks: {} },
-    minFirmwareVersion: "1.0.0",
-    maxFirmwareVersion: null,
-    createdBy: "22222222-2222-4222-8222-222222222222",
-    createdAt: "2026-12-01T00:00:00.000Z",
-  };
-}
-
-const MANUAL = definition("manual", "MiniPAR PAR calibration, manual bench");
-const AUTOMATED = definition("automated", "MiniPAR PAR calibration, automated bench");
-const LATER = definition("later", "MiniPAR PAR calibration, firmware 2");
-
-const VERSIONS = new Map([
-  ["manual", versionOf("manual", [{ role: "dut" }])],
-  ["automated", versionOf("automated", [{ role: "dut" }, { role: "lamp", handshake: "KIPRIM" }])],
-]);
+const MANUAL = definition("manual", {
+  fits: true,
+  version: 1,
+  instruments: [{ role: "dut" }],
+  writesDeviceName: false,
+});
+const AUTOMATED = definition("automated", {
+  fits: true,
+  version: 1,
+  instruments: [{ role: "dut" }, { role: "lamp", handshake: "KIPRIM" }],
+  writesDeviceName: false,
+});
+const LATER = definition("later", {
+  fits: false,
+  reason: {
+    code: "FIRMWARE_OUT_OF_RANGE",
+    details: { firmwareVersion: "1.4.0", ranges: [] },
+  },
+});
 
 function renderOffer(enabled = true, sensor: { firmware?: string } = { firmware: "1.4.0" }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -97,66 +76,53 @@ function renderOffer(enabled = true, sensor: { firmware?: string } = { firmware:
 }
 
 beforeEach(() => {
-  mocks.definitions.mockReset();
-  mocks.version.mockReset();
-  mocks.definitions.mockResolvedValue([MANUAL, AUTOMATED, LATER]);
-  mocks.version.mockImplementation(({ definitionId }) => {
-    const version = VERSIONS.get(definitionId);
-    if (version !== undefined) return Promise.resolve(version);
-    return Promise.reject(
-      Object.assign(
-        new ORPCError("UNPROCESSABLE_CONTENT", {
-          message: "Out of range",
-          data: { code: "FIRMWARE_OUT_OF_RANGE", details: { firmwareVersion: "1.4.0" } },
-        }),
-        { status: 422 },
-      ),
-    );
-  });
+  mocks.definitions.mockReset().mockResolvedValue([MANUAL, AUTOMATED, LATER]);
 });
 
 describe("useCalibrationOffer", () => {
-  it("asks the server for the family's released calibrations, so a new release needs no app release", async () => {
+  it("asks once for the family's released calibrations and the version the firmware runs", async () => {
     const { result } = renderOffer();
 
     await waitFor(() => expect(result.current.offer.isSettled).toBe(true));
-    expect(mocks.definitions).toHaveBeenCalledWith({ family: "minipar", released: "true" });
+    expect(mocks.definitions.mock.calls).toEqual([
+      [{ family: "minipar", released: "true", firmware: "1.4.0" }],
+    ]);
   });
 
-  it("asks each calibration for the version that fits the reported firmware", async () => {
-    const { result } = renderOffer();
-
-    await waitFor(() => expect(result.current.offer.isSettled).toBe(true));
-    expect(mocks.version).toHaveBeenCalledWith({ definitionId: "manual", firmware: "1.4.0" });
-    expect(mocks.version).toHaveBeenCalledWith({ definitionId: "automated", firmware: "1.4.0" });
-  });
-
-  it("says that the sensor named no firmware, so the version is one its run is accepted with", async () => {
+  it("says that the sensor named no firmware", async () => {
     const { result } = renderOffer(true, {});
 
     await waitFor(() => expect(result.current.offer.isSettled).toBe(true));
-    expect(mocks.version).toHaveBeenCalledWith({
-      definitionId: "manual",
+    expect(mocks.definitions).toHaveBeenCalledWith({
+      family: "minipar",
+      released: "true",
       firmwareUnreported: "true",
     });
   });
 
-  it("offers only what the sensor runs alone, and lists the refused one with its error", async () => {
+  it("offers only what the sensor runs alone, and lists the refused one", async () => {
     const { result } = renderOffer();
 
     await waitFor(() => expect(result.current.offer.isSettled).toBe(true));
-    expect(result.current.offer.offered.map(({ definition: offered }) => offered.id)).toEqual([
-      "manual",
-    ]);
-    expect(result.current.offer.refused.map(({ definition: refused }) => refused.id)).toEqual([
-      "later",
-    ]);
+    expect(result.current.offer).toMatchObject({
+      offered: [{ definition: { id: "manual" }, version: 1 }],
+      refused: [{ definition: { id: "later" }, reason: { code: "FIRMWARE_OUT_OF_RANGE" } }],
+      benchOnly: [{ id: "automated" }],
+    });
+  });
+
+  it("passes on why the list could not be read", async () => {
+    const failure = new TypeError("Network request failed");
+    mocks.definitions.mockRejectedValue(failure);
+    const { result } = renderOffer();
+
+    await waitFor(() => expect(result.current.error).toBe(failure));
+    expect(result.current.offer.isSettled).toBe(false);
   });
 
   it("asks nothing while it is not wanted", () => {
     renderOffer(false);
 
     expect(mocks.definitions).not.toHaveBeenCalled();
-    expect(mocks.version).not.toHaveBeenCalled();
   });
 });
