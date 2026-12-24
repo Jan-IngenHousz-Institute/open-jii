@@ -4199,6 +4199,42 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(console.sent).toContain("cal_par_slope,0.96");
       });
 
+      it("sends nothing when the page is left while the calibration is read before the write", async () => {
+        const console = attachMiniPar([420, 150, 8.33]);
+        const { applied, reportSpy } = mountWrite();
+        const answer = Promise.withResolvers<void>();
+        const read = server.mount(contract.iot.listDeviceCalibrations, {
+          body: [applied],
+          unblock: answer.promise,
+        });
+        const queryClient = createTestQueryClient();
+        const keepAnswer = vi.spyOn(queryClient, "setQueryData");
+        const { unmount } = render(
+          <CalibrationWizard
+            deviceId={DEVICE_ID}
+            family="minipar"
+            serialNumber={SERIAL}
+            onClose={vi.fn()}
+          />,
+          { queryClient },
+        );
+        await approveCapture();
+        await writeToDevice();
+        await waitFor(() => {
+          expect(read.called).toBe(true);
+        });
+        const sentBefore = console.sent.length;
+
+        unmount();
+        answer.resolve();
+        await waitFor(() => {
+          expect(keepAnswer).toHaveBeenCalled();
+        });
+
+        expect(console.sent).toHaveLength(sentBefore);
+        expect(reportSpy.called).toBe(false);
+      });
+
       it("names a block it wrote that the answer to its report calls replaced, and does not end as confirmed", async () => {
         attachMiniPar([420, 150, 8.33]);
         const { applied } = mountWrite(PAR_AND_SPEC);
