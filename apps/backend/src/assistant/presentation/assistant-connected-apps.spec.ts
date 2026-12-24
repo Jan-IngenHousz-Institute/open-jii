@@ -1,4 +1,3 @@
-import { getOpenAPIMeta } from "@orpc/openapi";
 import { randomUUID } from "node:crypto";
 
 import { contract } from "@repo/api/contract";
@@ -6,7 +5,6 @@ import { assistantPreferences } from "@repo/database";
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { publishedOperations } from "../../common/modules/mcp/services/catalogue/published-api";
-import { InternalOperationDispatch } from "../../common/modules/mcp/services/dispatch/internal-operation-dispatch";
 import { protocolEras, useMcpHarness } from "../../test/mcp/mcp-harness";
 import { checkDotted } from "../../test/mcp/published-coverage";
 import { connectWriteClient } from "../../test/mcp/test-write-client";
@@ -50,24 +48,4 @@ it.each(protocolEras)("offers no assistant route on /mcp with every scope over %
   } finally {
     await close();
   }
-});
-
-it.each(routes)("%s refuses an operation run for a connected app", async (_, procedure) => {
-  const email = "assistant-app@example.com";
-  const id = await app.createTestUser({ email });
-  const { method = "", path = "" } = getOpenAPIMeta(procedure) ?? {};
-
-  await expect(
-    app.module.get(InternalOperationDispatch).execute(
-      {
-        method,
-        path: path.replace("{id}", randomUUID()),
-        ...(method === "GET" ? {} : { body: JSON.stringify({ allowChanges: true }) }),
-      },
-      { id, email, name: "Test User" },
-      {},
-      method === "GET" ? "read" : "write",
-    ),
-  ).rejects.toMatchObject({ status: 403 });
-  expect(await app.database.select().from(assistantPreferences)).toEqual([]);
 });

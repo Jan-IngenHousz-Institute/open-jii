@@ -8,7 +8,7 @@ import { FEATURE_FLAGS } from "@repo/analytics";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
 
-/** The assistant stays dark until PostHog targets someone. The session guards run first. */
+/** The assistant stays dark until PostHog targets someone. The session guard runs first. */
 @Injectable()
 export class AssistantAccessGuard implements CanActivate {
   constructor(@Inject(ANALYTICS_PORT) private readonly analytics: AnalyticsPort) {}
