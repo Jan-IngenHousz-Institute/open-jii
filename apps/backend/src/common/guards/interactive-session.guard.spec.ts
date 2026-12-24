@@ -8,6 +8,7 @@ import { contract } from "@repo/api/contract";
 import type * as AuthServer from "@repo/auth/server";
 import { agentWrites, eq, sessions, verifications } from "@repo/database";
 
+import { WEB_ORIGIN } from "../../test/assistant/answer-client";
 import { TestHarness } from "../../test/test-harness";
 
 describe("a route for signed-in people only", () => {
@@ -72,9 +73,9 @@ describe("a route for signed-in people only", () => {
       const send = (headers: Record<string, string>) =>
         request(app.application.getHttpServer())
           [z.enum(["get", "post", "put", "patch", "delete"]).parse(method.toLowerCase())](
-            app.resolveOrpcPath(route, { id: randomUUID() }),
+            app.resolveOrpcPath(route, { id: randomUUID(), turnId: randomUUID() }),
           )
-          .set(headers);
+          .set({ origin: WEB_ORIGIN, ...headers });
       const refused = await send({ "x-api-key": key }).expect(403);
       expect(refused.body).toMatchObject({ message: "Forbidden resource" });
       await send({ authorization: `Bearer ${token}` }).expect(401);
