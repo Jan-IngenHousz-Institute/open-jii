@@ -14,7 +14,6 @@ import {
   assistantPreferences,
   assistantThreads,
   assistantTurns,
-  assistantUsageDays,
   createSecondaryDatabase,
   eq,
   sql,
@@ -23,16 +22,12 @@ import type { Transaction } from "@repo/database";
 
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { assertSuccess } from "../../common/utils/fp-utils";
-import { WEB_ORIGIN } from "../../test/assistant/answer-client";
-import { useScriptedModel } from "../../test/assistant/scripted-model";
 import { barrier } from "../../test/barrier";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { UserRepository } from "../../users/core/repositories/user.repository";
 import { AssistantPreferencesRepository } from "../core/repositories/assistant-preferences.repository";
-import { AssistantTurnRepository } from "../core/repositories/assistant-turn.repository";
-
-const finished = { finishedAt: new Date(), leaseId: null, leaseExpiresAt: null };
+import { AssistantThreadRepository } from "../core/repositories/assistant-thread.repository";
 
 type RouteName = keyof typeof contract.assistant;
 
@@ -45,21 +40,12 @@ const bodies: Record<RouteName, object | undefined> = {
   recordFeedback: { answer: "yes" },
   getPreferences: undefined,
   updatePreferences: { allowChanges: true },
-  sendQuestion: { turnId: randomUUID(), question: "Which plots dried out?" },
-  watchTurn: undefined,
-  stopTurn: undefined,
-  getStatus: undefined,
 };
 const routes = z
   .array(z.enum(Object.keys(bodies) as RouteName[]))
   .parse(Object.keys(contract.assistant));
-const threadRoutes = routes.filter(
-  (name) =>
-    // A question sent to a thread that does not exist starts it.
-    name !== "sendQuestion" && getOpenAPIMeta(contract.assistant[name])?.path?.includes("{id}"),
-);
-const unsafeRoutes = routes.filter(
-  (name) => getOpenAPIMeta(contract.assistant[name])?.method !== "GET",
+const threadRoutes = routes.filter((name) =>
+  getOpenAPIMeta(contract.assistant[name])?.path?.includes("{id}"),
 );
 
 describe("AssistantController", () => {
@@ -79,59 +65,37 @@ describe("AssistantController", () => {
       (flag, user) =>
         Promise.resolve(flag === FEATURE_FLAGS.RESEARCH_ASSISTANT && cohort.has(user.id)),
     );
-    vi.spyOn(app.module.get(AnalyticsAdapter), "readEnvironmentFeatureFlag").mockResolvedValue({
-      isEnabled: true,
-    });
-    useScriptedModel([app], (call) => call.say("Plots 3 and 5.").end());
   });
   afterEach(() => app.afterEach());
   afterAll(() => app.teardown());
 
-  function send(
-    name: RouteName,
-    id: string = randomUUID(),
-    body: object | null | undefined = bodies[name],
-  ) {
+  function send(name: RouteName, id: string = randomUUID(), body = bodies[name]) {
     const route = contract.assistant[name];
     const method = z
       .enum(["get", "post", "put", "patch", "delete"])
       .parse(getOpenAPIMeta(route)?.method?.toLowerCase());
-    const request = app[method](app.resolveOrpcPath(route, { id, turnId: id }));
+    const request = app[method](app.resolveOrpcPath(route, { id }));
     if (body) request.send(body);
-    return request.set("Origin", WEB_ORIGIN);
+    return request;
   }
 
-  /** The request a browser makes: the session cookie and no other credential. */
-  const as = (user: string, ...request: Parameters<typeof send>) =>
-    send(...request)
-      .withAuth(user)
-      .unset("Authorization")
-      .set("Cookie", "test=mock");
+  const as = (user: string, ...request: Parameters<typeof send>) => send(...request).withAuth(user);
 
-  const claimTurn = (owner: string, threadId: string, title: string) =>
-    app.module.get(AssistantTurnRepository).claim(
-      owner,
-      // One id for both, so a route of a turn needs no second one.
-      { id: threadId, turnId: threadId, question: "Which plots dried out?" },
-      title,
-      { isPaused: false, model: "gpt-6-1-terra", effort: "medium", dailyQuestions: 40 },
-      randomUUID(),
-    );
-
-  /** A thread whose first answer is still running. */
   async function createThread(owner: string, title = "Drought plots") {
-    const id = randomUUID();
-    assertSuccess(await claimTurn(owner, id, title));
-    return id;
+    const created = await app.module
+      .get(AssistantThreadRepository)
+      .createWithFirstTurn(owner, { title, question: "Which plots dried out?", model: "test" });
+    assertSuccess(created);
+    return created.value;
   }
 
   async function createFinishedThread(owner: string) {
-    const id = await createThread(owner);
+    const created = await createThread(owner);
     await app.database
       .update(assistantTurns)
-      .set({ ...finished, state: "succeeded" })
-      .where(eq(assistantTurns.id, id));
-    return id;
+      .set({ state: "succeeded", finishedAt: new Date() })
+      .where(eq(assistantTurns.id, created.turnId));
+    return created.threadId;
   }
 
   const storedThread = async (id: string) =>
@@ -183,6 +147,10 @@ describe("AssistantController", () => {
       expect(status).toBe(getOpenAPIMeta(contract.assistant[name])?.successStatus);
     });
 
+    it.each(routes)("%s refuses someone who is not signed in", async (name) => {
+      await send(name).withoutAuth().expect(401);
+    });
+
     it.each(routes)("%s refuses a researcher outside the cohort", async (name) => {
       const id = await createFinishedThread(userId);
       const before = await storedThread(id);
@@ -192,36 +160,8 @@ describe("AssistantController", () => {
 
       expect(response.body).toMatchObject({
         message: "The assistant is not available for your account",
-        code: "ASSISTANT_UNAVAILABLE",
       });
       expect(await storedThread(id)).toEqual(before);
-      expect(await app.database.select().from(assistantPreferences)).toEqual([]);
-    });
-
-    it.each(unsafeRoutes)("%s refuses a request the web app did not make", async (name) => {
-      const id = await createFinishedThread(userId);
-      const before = await storedThread(id);
-
-      for (const origin of ["https://docs.openjii.org", "null", ""]) {
-        // A form can post text without a preflight, so the refusal cannot be left to CORS.
-        await as(userId, name, id, null)
-          .set({ Origin: origin, "Content-Type": "text/plain" })
-          .send(JSON.stringify(bodies[name] ?? {}))
-          .expect(403);
-      }
-      await as(userId, name, id).unset("Origin").expect(403);
-
-      expect(await storedThread(id)).toEqual(before);
-      expect(await app.database.select().from(assistantTurns)).toHaveLength(1);
-      expect(await app.database.select().from(assistantPreferences)).toEqual([]);
-    });
-
-    it("refuses a session that was revoked while its cookie was still cached", async () => {
-      const request = as(userId, "updatePreferences");
-      const cached: unknown = await app.sessionLookup();
-      app.sessionLookup.mockResolvedValueOnce(cached as never).mockResolvedValueOnce(null);
-
-      await request.expect(403);
       expect(await app.database.select().from(assistantPreferences)).toEqual([]);
     });
   });
@@ -232,7 +172,7 @@ describe("AssistantController", () => {
       const newest = await createThread(userId, "Newest");
       const middle = await createThread(userId, "Middle");
       await createThread(otherId, "Someone else's");
-      const usedAt = { [oldest]: 1, [middle]: 2, [newest]: 3 };
+      const usedAt = { [oldest.threadId]: 1, [middle.threadId]: 2, [newest.threadId]: 3 };
       for (const [id, day] of Object.entries(usedAt)) {
         await app.database
           .update(assistantThreads)
@@ -246,8 +186,8 @@ describe("AssistantController", () => {
       ).query({ page: 1, pageSize: 2 });
       expect(first.body).toEqual({
         items: [
-          { id: newest, title: "Newest", lastUsedAt: "2026-01-03T00:00:00.000Z" },
-          { id: middle, title: "Middle", lastUsedAt: "2026-01-02T00:00:00.000Z" },
+          { id: newest.threadId, title: "Newest", lastUsedAt: "2026-01-03T00:00:00.000Z" },
+          { id: middle.threadId, title: "Middle", lastUsedAt: "2026-01-02T00:00:00.000Z" },
         ],
         page: 1,
         pageSize: 2,
@@ -280,7 +220,7 @@ describe("AssistantController", () => {
     });
 
     it("returns every turn in order, with the reason a failed one stopped", async () => {
-      const threadId = await createThread(userId);
+      const { threadId, turnId } = await createThread(userId);
       const finishedAt = new Date(Date.UTC(2026, 0, 2));
       const text = [
         { type: "text", text: "Plots 3 " },
@@ -288,33 +228,13 @@ describe("AssistantController", () => {
       ];
       await app.database
         .update(assistantTurns)
-        .set({ ...finished, state: "failed", failureReason: "time_limit", finishedAt })
-        .where(eq(assistantTurns.id, threadId));
-      const turn = { threadId, model: "test", effort: "medium", finishedAt };
-      const running = {
-        state: "running",
-        finishedAt: null,
-        leaseId: randomUUID(),
-        leaseExpiresAt: new Date(Date.now() + 60_000),
-      } as const;
+        .set({ state: "failed", failureReason: "time_limit", finishedAt })
+        .where(eq(assistantTurns.id, turnId));
+      const turn = { threadId, model: "test", finishedAt };
       await app.database.insert(assistantTurns).values([
-        { ...turn, id: randomUUID(), position: 4, question: "Fourth", ...running },
-        {
-          ...turn,
-          id: randomUUID(),
-          position: 3,
-          question: "Third",
-          state: "succeeded",
-          answer: text,
-        },
-        {
-          ...turn,
-          id: randomUUID(),
-          position: 2,
-          question: "Second",
-          state: "stopped",
-          answer: [text[0]],
-        },
+        { ...turn, position: 4, question: "Fourth", state: "running", finishedAt: null },
+        { ...turn, position: 3, question: "Third", state: "succeeded", answer: text },
+        { ...turn, position: 2, question: "Second", state: "stopped", answer: [text[0]] },
       ]);
 
       const response: SuperTestResponse<AssistantThread> = await as(userId, "getThread", threadId);
@@ -360,25 +280,16 @@ describe("AssistantController", () => {
       { state: "stopped", failureReason: "interrupted" },
       { state: "succeeded", finishedAt: null },
       { state: "running" },
-      { state: "running", finishedAt: null },
-      { state: "succeeded", leaseId: randomUUID() },
     ] as const)("cannot store a turn as $state that contradicts itself", async (columns) => {
-      const threadId = await createFinishedThread(userId);
-      const turn = {
-        id: randomUUID(),
-        threadId,
-        position: 2,
-        question: "Why?",
-        model: "test",
-        effort: "medium",
-      };
+      const { threadId } = await createThread(userId);
+      const turn = { threadId, position: 2, question: "Why?", model: "test" };
       await expect(
         app.database.insert(assistantTurns).values({ ...turn, finishedAt: new Date(), ...columns }),
       ).rejects.toMatchObject({ cause: { code: "23514" } });
     });
 
     it("renames with a trimmed title and leaves the last use alone", async () => {
-      const threadId = await createThread(userId);
+      const { threadId } = await createThread(userId);
       const before = await storedThread(threadId);
 
       const renamed = await as(userId, "renameThread", threadId, {
@@ -390,21 +301,21 @@ describe("AssistantController", () => {
         title: "a".repeat(120),
         lastUsedAt: before?.lastUsedAt.toISOString(),
       });
-      for (const title of ["", "   ", "a\u0000b", "a".repeat(121)]) {
+      for (const title of ["", "   ", "a".repeat(121)]) {
         await as(userId, "renameThread", threadId, { title }).expect(400);
       }
       expect((await storedThread(threadId))?.title).toBe("a".repeat(120));
     });
 
     it("deletes a thread with its turns and nothing else", async () => {
-      const threadId = await createThread(userId);
+      const { threadId } = await createThread(userId);
       const kept = await createThread(userId);
 
       await as(userId, "deleteThread", threadId).expect(204);
 
       await as(userId, "getThread", threadId).expect(404);
       const turns = await app.database.select().from(assistantTurns);
-      expect(turns.map((turn) => turn.threadId)).toEqual([kept]);
+      expect(turns.map((turn) => turn.threadId)).toEqual([kept.threadId]);
     });
   });
 
@@ -448,7 +359,7 @@ describe("AssistantController", () => {
     });
 
     it("waits for a finished turn", async () => {
-      const threadId = await createThread(userId);
+      const { threadId } = await createThread(userId);
       await as(userId, "recordFeedback", threadId).expect(409);
       expect((await storedThread(threadId))?.feedback).toBeNull();
     });
@@ -456,7 +367,6 @@ describe("AssistantController", () => {
     it.each([
       { answer: "dismissed", improvement: "Shorter" },
       { answer: "yes", improvement: "a".repeat(1001) },
-      { answer: "yes", improvement: "a\u0000b" },
       { answer: "maybe" },
     ])("rejects invalid feedback %#", async (body) => {
       const id = await createFinishedThread(userId);
@@ -493,14 +403,16 @@ describe("AssistantController", () => {
       database.transaction((tx) => app.module.get(UserRepository).delete(tx, userId));
     const savePreference = () =>
       app.module.get(AssistantPreferencesRepository).save(userId, { allowChanges: true });
-    const startThread = () => claimTurn(userId, randomUUID(), "Late");
+    const startThread = () =>
+      app.module
+        .get(AssistantThreadRepository)
+        .createWithFirstTurn(userId, { title: "Late", question: "Late?", model: "test" });
     const left = async () => ({
       threads: await app.database.select().from(assistantThreads),
       turns: await app.database.select().from(assistantTurns),
       preferences: await app.database.select().from(assistantPreferences),
-      days: await app.database.select().from(assistantUsageDays),
     });
-    const nothing = { threads: [], turns: [], preferences: [], days: [] };
+    const nothing = { threads: [], turns: [], preferences: [] };
 
     it("removes the closed account's assistant data and keeps everyone else's", async () => {
       const id = await createFinishedThread(userId);
@@ -514,11 +426,10 @@ describe("AssistantController", () => {
         .withAuth(userId)
         .expect(204);
 
-      const { threads, turns, preferences, days } = await left();
+      const { threads, turns, preferences } = await left();
       expect(threads.map((thread) => thread.id)).toEqual([kept]);
       expect(turns.map((turn) => turn.threadId)).toEqual([kept]);
       expect(preferences.map((row) => row.userId)).toEqual([otherId]);
-      expect(days.map((row) => row.userId)).toEqual([otherId]);
     });
 
     it.each([

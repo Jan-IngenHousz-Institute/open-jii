@@ -1,35 +1,23 @@
-import { Controller, Logger, Req, UseGuards } from "@nestjs/common";
+import { Controller, Logger, UseGuards } from "@nestjs/common";
 import { Implement } from "@orpc/nest";
 import { implement } from "@orpc/server";
 import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
-import type { Request } from "express";
 
 import { assistantContract } from "@repo/api/domains/assistant/assistant.contract";
 
-import {
-  InteractiveSessionGuard,
-  signedInSession,
-} from "../../common/guards/interactive-session.guard";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { DeleteThreadUseCase } from "../application/use-cases/delete-thread/delete-thread";
 import { GetPreferencesUseCase } from "../application/use-cases/get-preferences/get-preferences";
-import { GetStatusUseCase } from "../application/use-cases/get-status/get-status";
 import { GetThreadUseCase } from "../application/use-cases/get-thread/get-thread";
 import { ListThreadsUseCase } from "../application/use-cases/list-threads/list-threads";
 import { RecordFeedbackUseCase } from "../application/use-cases/record-feedback/record-feedback";
 import { RenameThreadUseCase } from "../application/use-cases/rename-thread/rename-thread";
-import { SendQuestionUseCase } from "../application/use-cases/send-question/send-question";
-import { StopTurnUseCase } from "../application/use-cases/stop-turn/stop-turn";
 import { UpdatePreferencesUseCase } from "../application/use-cases/update-preferences/update-preferences";
-import { WatchTurnUseCase } from "../application/use-cases/watch-turn/watch-turn";
 import { AssistantAccessGuard } from "./assistant-access.guard";
-import { AssistantOriginGuard } from "./assistant-origin.guard";
-
-type ActiveSession = UserSession & { session: { activeOrganizationId?: string | null } };
 
 @Controller()
-@UseGuards(AssistantOriginGuard, InteractiveSessionGuard, AssistantAccessGuard)
+@UseGuards(AssistantAccessGuard)
 export class AssistantController {
   private readonly logger = new Logger(AssistantController.name);
 
@@ -38,10 +26,6 @@ export class AssistantController {
     private readonly getThreadUseCase: GetThreadUseCase,
     private readonly renameThreadUseCase: RenameThreadUseCase,
     private readonly deleteThreadUseCase: DeleteThreadUseCase,
-    private readonly sendQuestionUseCase: SendQuestionUseCase,
-    private readonly watchTurnUseCase: WatchTurnUseCase,
-    private readonly stopTurnUseCase: StopTurnUseCase,
-    private readonly getStatusUseCase: GetStatusUseCase,
     private readonly recordFeedbackUseCase: RecordFeedbackUseCase,
     private readonly getPreferencesUseCase: GetPreferencesUseCase,
     private readonly updatePreferencesUseCase: UpdatePreferencesUseCase,
@@ -82,51 +66,6 @@ export class AssistantController {
       return result.isSuccess()
         ? result.value
         : throwOrpcFailure(result, this.logger, "deleteThread");
-    });
-  }
-
-  @Implement(assistantContract.sendQuestion)
-  sendQuestion(@Session() { user, session }: ActiveSession) {
-    return implement(assistantContract.sendQuestion).handler(async ({ input }) => {
-      const asker = { id: user.id, organizationId: session.activeOrganizationId ?? null };
-      const result = await this.sendQuestionUseCase.execute(asker, input);
-      return result.isSuccess()
-        ? result.value
-        : throwOrpcFailure(result, this.logger, "sendQuestion");
-    });
-  }
-
-  @Implement(assistantContract.watchTurn)
-  watchTurn(@Session() session: UserSession, @Req() request: Request) {
-    return implement(assistantContract.watchTurn).handler(async ({ input, signal }) => {
-      const { id: threadId, turnId, after } = input;
-      const isSignedIn = async () =>
-        (await signedInSession(request.headers))?.session.id === session.session.id;
-      const result = await this.watchTurnUseCase.execute(
-        {
-          ...{ threadId, turnId, after, isSignedIn },
-          userId: session.user.id,
-          sessionId: session.session.id,
-        },
-        signal,
-      );
-      return result.isSuccess() ? result.value : throwOrpcFailure(result, this.logger, "watchTurn");
-    });
-  }
-
-  @Implement(assistantContract.stopTurn)
-  stopTurn(@Session() session: UserSession) {
-    return implement(assistantContract.stopTurn).handler(async ({ input }) => {
-      const result = await this.stopTurnUseCase.execute(input.id, input.turnId, session.user.id);
-      return result.isSuccess() ? result.value : throwOrpcFailure(result, this.logger, "stopTurn");
-    });
-  }
-
-  @Implement(assistantContract.getStatus)
-  getStatus(@Session() session: UserSession) {
-    return implement(assistantContract.getStatus).handler(async () => {
-      const result = await this.getStatusUseCase.execute(session.user.id);
-      return result.isSuccess() ? result.value : throwOrpcFailure(result, this.logger, "getStatus");
     });
   }
 
