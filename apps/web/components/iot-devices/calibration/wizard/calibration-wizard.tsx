@@ -345,11 +345,11 @@ export function CalibrationWizard({
     isPreparing && admission.kind === "refused" && admission.refusal.kind !== "wrongFamily"
       ? admission.refusal
       : null;
-  // A write-only session creates no run, so there is no state before it to record, and a unit
-  // that is not measured is not restarted to be read.
+  // A write-only session creates no run, so there is no state before it to record. The read
+  // restarts the unit, so it waits until the unit is known to be one that may be measured.
   const storedConfiguration = useAmbitStoredConfiguration(
     capture.connection?.driver,
-    !isWriteOnly && admission.kind !== "refused",
+    !isWriteOnly && admission.kind === "admitted",
   );
   const sittingFlash = useSittingFlash(family, { enabled: isPreparing });
   /** The port said nothing that names it, so the operator does. */

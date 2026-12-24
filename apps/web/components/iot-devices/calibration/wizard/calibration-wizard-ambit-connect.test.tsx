@@ -1,6 +1,7 @@
 import {
   createCalibrationDefinition,
   createCalibrationDefinitionVersion,
+  createCapabilities,
   createIotDevice,
   createIotDeviceDetail,
 } from "@/test/factories";
@@ -16,7 +17,7 @@ import {
   mayHoldUncomparableSerial,
   serialsMatch,
 } from "@repo/api/domains/iot/iot.schema";
-import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+import type { IotDevice, IotDeviceDetail } from "@repo/api/domains/iot/iot.schema";
 import type { ITransportAdapter } from "@repo/iot";
 
 import { CalibrationWizard } from "./calibration-wizard";
@@ -97,14 +98,29 @@ const LABELLED = createIotDevice({
   name: "Ambit 7",
 });
 
+interface PlatformAnswers {
+  /** What the platform holds of every device beside its registration. */
+  record?: Partial<IotDeviceDetail>;
+  recordHeld?: Promise<void>;
+  lookupHeld?: Promise<void>;
+}
+
 /** A platform holding the devices given, which registers others as they come. */
-function mountPlatform(devices: IotDevice[]) {
+function mountPlatform(
+  devices: IotDevice[],
+  { record, recordHeld, lookupHeld }: PlatformAnswers = {},
+) {
   const held = [...devices];
-  server.mount(contract.iot.getIotDevice, {
+  const deviceRead = server.mount(contract.iot.getIotDevice, {
+    unblock: recordHeld,
     body: ({ params }: SpyCall) =>
-      createIotDeviceDetail(held.find((device) => device.id === params.deviceId)),
+      createIotDeviceDetail({
+        ...held.find((device) => device.id === params.deviceId),
+        ...record,
+      }),
   });
   const lookup = server.mount(contract.iot.lookupIotDevice, {
+    unblock: lookupHeld,
     body: ({ query }: SpyCall) => {
       const match = held.find((device) =>
         serialsMatch(query.serialNumber, device.serialNumber, "ambit"),
@@ -130,7 +146,7 @@ function mountPlatform(devices: IotDevice[]) {
       return device;
     },
   });
-  return { lookup, register };
+  return { deviceRead, lookup, register };
 }
 
 async function connect() {
@@ -248,6 +264,59 @@ describe("an Ambit at the wizard's Connect", { timeout: 30_000 }, () => {
     expect(await screen.findByText("iot.calibration.connect.wrongUnit")).toBeInTheDocument();
     expect(next()).toBeDisabled();
     expect(sent).not.toContain("reboot");
+  });
+
+  describe("in a tray whose platform answers late", () => {
+    /** Connects a unit whose lookup answers, then its device's record, each once asked for. */
+    async function connectToLatePlatform(record?: Partial<IotDeviceDetail>) {
+      const lookupHeld = Promise.withResolvers<void>();
+      const recordHeld = Promise.withResolvers<void>();
+      const { sent } = plugAmbit(infoReply(REPORTED));
+      const { deviceRead, lookup } = mountPlatform([AMBIT], {
+        record,
+        lookupHeld: lookupHeld.promise,
+        recordHeld: recordHeld.promise,
+      });
+      renderSitting();
+      await connect();
+
+      await waitFor(() => expect(lookup.called).toBe(true));
+      lookupHeld.resolve();
+      await waitFor(() => expect(deviceRead.called).toBe(true));
+      const sentBeforeRecord = [...sent];
+      recordHeld.resolve();
+      return { sent, sentBeforeRecord };
+    }
+
+    it.each([
+      {
+        named: "a bench reference",
+        record: { benchReferenceAt: "2026-12-01T00:00:00.000Z" },
+        refusal: `errors.reason.BENCH_REFERENCE:${AMBIT.serialNumber}`,
+      },
+      {
+        named: "a device the operator can only view",
+        record: { capabilities: createCapabilities({ canManage: false }) },
+        refusal: "iot.calibration.editAccessNeeded",
+      },
+    ])("never restarts $named", async ({ record, refusal }) => {
+      const { sent } = await connectToLatePlatform(record);
+
+      expect(
+        await screen.findByText("iot.calibration.sitting.step.recorded.failed"),
+      ).toBeInTheDocument();
+      expect(screen.getAllByText(refusal)).toHaveLength(2);
+      expect(next()).toBeDisabled();
+      expect(sent).not.toContain("reboot");
+    });
+
+    it("restarts one that may be measured once its record says so", async () => {
+      const { sent, sentBeforeRecord } = await connectToLatePlatform();
+
+      await waitFor(() => expect(next()).toBeEnabled(), { timeout: 10_000 });
+      expect(sentBeforeRecord).not.toContain("reboot");
+      expect(sent.filter((line) => line === "reboot")).toHaveLength(1);
+    });
   });
 
   it("runs a device registered under its label on its own tab, saying the unit is unchecked", async () => {
