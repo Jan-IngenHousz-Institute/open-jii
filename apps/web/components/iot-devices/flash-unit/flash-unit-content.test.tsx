@@ -1,5 +1,6 @@
 import { ShortcutsRoot } from "@/components/shortcuts/shortcuts-root";
 import { BenchFlashSession } from "@/hooks/iot/useBenchFlash/bench-flash-session";
+import type { NamedFamily } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import { ambyteBundle, ambyteImages } from "@/test/bench-release";
 import { stubBlobReading } from "@/test/blob-reading";
 import {
@@ -67,6 +68,9 @@ const bench = vi.hoisted(() => {
     granted: unknown[];
     /** Other Ambits on the bench, by port, with the version each runs. */
     others: Map<unknown, string>;
+    /** The family the unit's app names before its bootloader is entered; absent for a silent one. */
+    named?: NamedFamily;
+    isPortBusy: boolean;
     /** Every port a read asked. */
     asked: unknown[];
     clock: number;
@@ -89,6 +93,7 @@ const bench = vi.hoisted(() => {
     onBus: new Map(),
     granted: [],
     others: new Map(),
+    isPortBusy: false,
     asked: [],
     clock: 0,
     isClockRunning: true,
@@ -143,6 +148,9 @@ vi.mock("@/hooks/iot/useBenchFlash/web-serial-access", () => ({
       const storage = identity && { kind: "declared", formats: identity.storage };
       const serial = version === undefined ? undefined : bench.unit.mac;
       return Promise.resolve({ version, serial, printed: "", identity, storage });
+    }
+    static askFamily() {
+      return Promise.resolve(bench.isPortBusy ? undefined : { family: bench.named });
     }
     static grantedPorts() {
       return Promise.resolve([...bench.granted]);
@@ -330,6 +338,8 @@ beforeEach(() => {
   bench.onBus = new Map([[port, 0]]);
   bench.granted = [port];
   bench.others.clear();
+  bench.named = undefined;
+  bench.isPortBusy = false;
   bench.asked.length = 0;
   bench.clock = 0;
   bench.isClockRunning = true;
@@ -401,6 +411,64 @@ describe("FlashUnitContent", () => {
     ]);
     expect(hasWrittenAnything()).toBe(false);
     expect(lookup.called).toBe(false);
+  });
+
+  it("refuses a MiniPAR while Ambit is chosen, before its bootloader and Register, and goes on with it as a MiniPAR", async () => {
+    bench.named = "minipar";
+    const lookup = server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+    const requestPort = stubSerial();
+    render(<FlashUnitContent />);
+
+    await chooseThePort();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "iot.devices.flashUnit.otherFamily:MiniPAR:Ambit",
+    );
+    expect(bench.sessions).toEqual([]);
+    expect(lookup.called).toBe(false);
+    expect(
+      screen.queryByRole("button", { name: "iot.devices.flashUnit.register" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "iot.devices.flashUnit.goOnAs:MiniPAR" }));
+
+    expect(
+      await screen.findByText(`iot.devices.flashUnit.unregistered:${MAC}`),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "iot.devices.flashUnit.family" }),
+    ).toHaveTextContent("MiniPAR");
+    expect(bench.sessions).toHaveLength(1);
+    expect(requestPort).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers nothing to go on with for a MultispeQ, which is not flashed here", async () => {
+    bench.named = "multispeq";
+    stubSerial();
+    render(<FlashUnitContent />);
+
+    await chooseThePort();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "iot.devices.flashUnit.otherFamilyNotFlashed:MultispeQ",
+    );
+    expect(screen.queryByRole("button", { name: /goOnAs/ })).not.toBeInTheDocument();
+    expect(bench.sessions).toEqual([]);
+  });
+
+  it("says a port that does not open is held elsewhere, and enters no bootloader", async () => {
+    bench.isPortBusy = true;
+    stubSerial();
+    render(<FlashUnitContent />);
+
+    await chooseThePort();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "iot.groups.bench.unit.failed.portInUse",
+    );
+    expect(bench.sessions).toEqual([]);
   });
 
   it("says the bootloader did not answer, records no flash row and writes nothing", async () => {
@@ -1293,14 +1361,16 @@ describe("FlashUnitContent for an Ambyte", () => {
   });
 
   it("writes nothing when the unit on the port is not the device whose write was cut off", async () => {
-    const { finish } = await chooseSilentAmbyte([cutOff(V140)]);
+    const { issue } = await chooseSilentAmbyte([cutOff(V140)]);
 
     await screen.findByText("iot.devices.firmware.flash.ambyte.unitUnfinished:v1.4.0");
     bench.unit = { chip: "ESP32-S3", mac: "94:a9:90:1c:2b:ff" };
     await fillAmbyteSettings();
 
-    await waitFor(() => expect(finish.called).toBe(true));
-    expect(finish.body).toMatchObject({ failure: { step: "check_unit", code: "UNIT_MISMATCH" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      `errors.reason.UNIT_MISMATCH:${MAC}:94:a9:90:1c:2b:ff`,
+    );
+    expect(issue.called).toBe(false);
     expect(hasWrittenAnything()).toBe(false);
   });
 
@@ -1401,6 +1471,20 @@ describe("FlashUnitContent for an Ambyte", () => {
     }
 
     it("issues nothing when another unit was put on the port meanwhile", async () => {
+      const { issue, rotate } = await fillUpToRotation();
+      bench.unit = { ...bench.unit, mac: NEXT_MAC };
+
+      await userEvent.setup().click(rotate);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        `errors.reason.UNIT_MISMATCH:${MAC}:${NEXT_MAC}`,
+      );
+      expect(issue.called).toBe(false);
+      expect(hasWrittenAnything()).toBe(false);
+    });
+
+    it("issues nothing for another blank unit on the port, which only its bootloader tells apart", async () => {
+      bench.app.version = undefined;
       const { issue, rotate } = await fillUpToRotation();
       bench.unit = { ...bench.unit, mac: NEXT_MAC };
 

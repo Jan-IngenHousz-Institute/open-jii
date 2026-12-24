@@ -1,4 +1,5 @@
 import { BenchFlashSession } from "@/hooks/iot/useBenchFlash/bench-flash-session";
+import type { NamedFamily } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { FakeAmbitBootloader } from "@/test/fake-ambit-bootloader";
 import { act, renderHook, waitFor } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +15,16 @@ const bench = vi.hoisted(() => {
     unit: BootloaderUnit;
     /** An answer the bootloader holds back, for as long as the test likes. */
     pending?: Promise<BootloaderUnit>;
-  } = { sessions: [], unit: { chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" } };
+    /** What the unit's app says of itself; undefined for a port that does not open. */
+    hello: { family?: NamedFamily } | undefined;
+    /** Every port asked for a hello. */
+    asked: SerialPort[];
+  } = {
+    sessions: [],
+    unit: { chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" },
+    hello: {},
+    asked: [],
+  };
   return state;
 });
 
@@ -38,6 +48,18 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", async () => {
   };
 });
 
+vi.mock("@/hooks/iot/useBenchFlash/web-serial-access", () => ({
+  WebSerialAccess: class {
+    static askFamily(port: SerialPort) {
+      bench.asked.push(port);
+      return Promise.resolve(bench.hello);
+    }
+    static async grantedPorts() {
+      return (await navigator.serial?.getPorts()) ?? [];
+    }
+  },
+}));
+
 const port: SerialPort = {
   readable: null,
   writable: null,
@@ -60,6 +82,8 @@ beforeEach(() => {
   bench.sessions.length = 0;
   bench.unit = { chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" };
   bench.pending = undefined;
+  bench.hello = {};
+  bench.asked.length = 0;
 });
 
 afterEach(() => {
@@ -151,5 +175,53 @@ describe("useBenchIdentification", () => {
     expect(bench.sessions).toEqual([]);
 
     isRunningOn.mockRestore();
+  });
+
+  it("goes on to the bootloader for a unit that names the chosen family", async () => {
+    bench.hello = { family: "ambit" };
+    stubSerial(() => Promise.resolve(port), [port]);
+    const { result } = renderHook(() => useBenchIdentification("ambit"));
+
+    await act(() => result.current.identify());
+
+    expect(result.current.state.kind).toBe("identified");
+    expect(bench.asked).toEqual([port]);
+  });
+
+  it("leaves a unit that names another family out of its bootloader", async () => {
+    bench.hello = { family: "minipar" };
+    stubSerial(() => Promise.resolve(port));
+    const { result } = renderHook(() => useBenchIdentification("ambit"));
+
+    await act(() => result.current.identify());
+
+    expect(result.current.state).toEqual({ kind: "otherFamily", named: "minipar", port });
+    expect(bench.sessions).toEqual([]);
+  });
+
+  it("tells a port that does not open from a silent unit", async () => {
+    bench.hello = undefined;
+    stubSerial(() => Promise.resolve(port));
+    const { result } = renderHook(() => useBenchIdentification("ambit"));
+
+    await act(() => result.current.identify());
+
+    expect(result.current.state).toEqual({ kind: "portNotOpened" });
+    expect(bench.sessions).toEqual([]);
+  });
+
+  it("reads a handed port once, without the chooser or another hello", async () => {
+    const requestPort = vi.fn(() => Promise.resolve(port));
+    stubSerial(requestPort, [port]);
+
+    const { result } = renderHook(() => useBenchIdentification("minipar", port), {
+      reactStrictMode: true,
+    });
+
+    expect(result.current.state).toEqual({ kind: "identifying" });
+    await waitFor(() => expect(result.current.state.kind).toBe("identified"));
+    expect(bench.sessions).toHaveLength(1);
+    expect(bench.asked).toEqual([]);
+    expect(requestPort).not.toHaveBeenCalled();
   });
 });

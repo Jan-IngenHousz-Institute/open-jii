@@ -65,7 +65,7 @@ const writeSettings =
       settings: SettingsWrite,
     ) => Promise<BenchFlashResult | undefined>
   >();
-const confirmUnit = vi.fn<(ready: ReadyUnit) => Promise<boolean>>();
+const confirmUnit = vi.fn<(ready: ReadyUnit) => Promise<ReadyUnit | undefined>>();
 const chooseAgain = vi.fn<() => Promise<void>>();
 
 const PORT: SerialPort = {
@@ -150,7 +150,7 @@ async function pick(version: string) {
 beforeEach(() => {
   connect.mockReset().mockResolvedValue(undefined);
   check.mockReset().mockImplementation(() => Promise.resolve(checked));
-  confirmUnit.mockReset().mockResolvedValue(true);
+  confirmUnit.mockReset().mockImplementation((ready) => Promise.resolve(ready));
   flash.mockReset().mockResolvedValue(undefined);
   writeSettings.mockReset().mockResolvedValue(undefined);
   chooseAgain.mockReset().mockResolvedValue(undefined);
@@ -850,6 +850,53 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     expect(issue.called).toBe(false);
   });
 
+  it("names both families when the unit is another than the device, and offers only another port", () => {
+    withState({ kind: "otherFamily", named: "minipar", registered: "ambyte" });
+
+    renderAmbyte();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "iot.devices.firmware.flash.otherFamily:MiniPAR:Ambyte",
+    );
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "iot.devices.firmware.flash.chooseOtherPort",
+    ]);
+  });
+
+  it.each([
+    ["portInUse", "iot.groups.bench.unit.failed.portInUse"],
+    ["openFailed", "iot.groups.bench.unit.failed.openFailed"],
+    ["portLost", "iot.devices.firmware.flash.portLost"],
+  ] as const)("says why the port gave no unit: %s, and offers no release", (reason, text) => {
+    withState({ kind: "portUnread", reason });
+
+    renderAmbyte();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(text);
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "iot.devices.firmware.flash.choosePort",
+    ]);
+  });
+
+  it("writes to the port the unit came back on when it was read once more", async () => {
+    withUnitReporting(null, { serial: undefined, storage: { kind: "blank" } });
+    const back = { ...PORT };
+    confirmUnit.mockImplementation((ready) => Promise.resolve({ ...ready, port: back }));
+    serveSettingsImage();
+    flash.mockImplementation(sessionEnding({ outcome: "succeeded" }));
+    renderAmbyte();
+    const user = await fillSettings();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "iot.devices.firmware.flash.ambyte.flashWithSettings:v2.3.0",
+      }),
+    );
+
+    await waitFor(() => expect(flash).toHaveBeenCalledTimes(1));
+    expect(flash.mock.calls[0]?.[0].port).toBe(back);
+  });
+
   it("issues nothing until the time zone is confirmed", async () => {
     withUnitReporting("2.2.0");
     const { issue } = serveSettingsImage();
@@ -913,7 +960,7 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     "asks the unit once more before it issues for %s, and issues nothing for one that is gone",
     async (_name, action) => {
       withUnitReporting("2.2.0");
-      confirmUnit.mockResolvedValue(false);
+      confirmUnit.mockResolvedValue(undefined);
       const { issue } = serveSettingsImage();
       renderAmbyte();
       const user = await fillSettings();

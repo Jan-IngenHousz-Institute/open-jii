@@ -134,7 +134,7 @@ export function FirmwareFlashPanel({
   const portHint = hasSerial ? plugIn : t("iot.devices.firmware.flash.noSerial");
   const canFlash = picked !== undefined && !isRefused;
   const isReadingHandedPort = port !== undefined && state.kind === "readingUnit";
-  const isOtherUnit = state.kind === "otherUnit";
+  const isOtherUnit = state.kind === "otherUnit" || state.kind === "otherFamily";
   const showsPortStep =
     state.kind !== "ready" && state.kind !== "running" && !isOtherUnit && !isReadingHandedPort;
   // A device with a certificate loses it the moment a settings image is issued.
@@ -237,7 +237,8 @@ export function FirmwareFlashPanel({
    */
   async function issueAndWrite(ready: ReadyUnit, { values, target }: PendingWrite) {
     const onto = await checkTarget(ready, target);
-    if (onto === undefined || !(await confirmUnit(ready))) {
+    const unit = onto && (await confirmUnit(ready));
+    if (onto === undefined || unit === undefined) {
       return;
     }
 
@@ -253,7 +254,7 @@ export function FirmwareFlashPanel({
     }
 
     holdFor(target);
-    await writeHeld(ready, held, onto);
+    await writeHeld(unit, held, onto);
   }
 
   async function retryHeld(ready: ReadyUnit, held: HeldSettingsImage, target: SettingsTarget) {

@@ -292,6 +292,9 @@
         "matched": "Dit exemplaar is {{name}}.",
         "openDevice": "Het apparaat openen in een nieuw tabblad",
         "mayNotFlash": "U kunt {{name}} niet flashen: flashen vereist „Kan bewerken” op het apparaat. Vraag een eigenaar of beheerder van de organisatie van het apparaat om u die toegang te geven.",
+        "otherFamily": "Het exemplaar op de poort noemt {{named}} als familie, maar hier is {{chosen}} gekozen, dus het exemplaar is met rust gelaten.",
+        "otherFamilyNotFlashed": "Het exemplaar op de poort noemt {{named}} als familie, en die wordt hier niet geflasht, dus het exemplaar is met rust gelaten.",
+        "goOnAs": "Verder met {{family}}",
         "unregistered": "Geen apparaat dat u kunt zien staat geregistreerd onder {{mac}}. Registreer het exemplaar hier en flash het meteen.",
         "register": "Dit exemplaar registreren"
       },
@@ -567,6 +570,8 @@
           "chooseOtherPort": "Andere poort kiezen",
           "unitRuns": "Het exemplaar meldt dat het {{version}} draait.",
           "otherUnitNext": "Er wordt niets naar geschreven. Sluit het exemplaar van dit apparaat aan, of kies de poort waarop het zit.",
+          "otherFamily": "Het exemplaar op de poort noemt {{named}} als familie, maar dit apparaat staat geregistreerd als {{registered}}.",
+          "portLost": "De poort verdween terwijl het exemplaar werd bevraagd. Sluit het exemplaar opnieuw aan en kies daarna de poort.",
           "portFlashing": "Op deze poort loopt nog een flash, dus het exemplaar is met rust gelaten. Kies de poort opnieuw zodra de flash klaar is.",
           "unchecked": {
             "title": "{{version}} op {{name}} flashen?",

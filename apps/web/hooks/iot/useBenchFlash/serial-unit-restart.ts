@@ -64,6 +64,7 @@ export class SerialUnitRestart implements UnitRestart {
   /** What the unit printed last, also when its port went before it answered. */
   private printed = "";
   private wasResetAgain = false;
+  private readonly unwanted = new AbortController();
 
   constructor(
     private readonly port: SerialPort,
@@ -91,6 +92,15 @@ export class SerialUnitRestart implements UnitRestart {
     this.offered = port;
   }
 
+  /** Ends a search nobody waits for any more, and lets go of the port it holds. */
+  stop(): void {
+    this.unwanted.abort();
+  }
+
+  isStopped(): boolean {
+    return this.unwanted.signal.aborted;
+  }
+
   /** Whether a port is the unit's own: the one it left on, came back on, or was chosen for it. */
   uses(port: SerialPort): boolean {
     return port === this.port || port === this.offered || port === this.answered;
@@ -113,9 +123,9 @@ export class SerialUnitRestart implements UnitRestart {
   }
 
   /**
-   * The port a unit answered on with a version, whichever unit it is, or else the last one it
-   * answered on by the deadline, keeping the last thing it printed; undefined when no port
-   * answered at all.
+   * The port a unit answered on with a version or as another family, whichever unit it is, or else
+   * the last one it answered on by the deadline, keeping the last thing it printed; undefined when
+   * no port answered at all, or once the search was stopped.
    */
   awaitUnit(deadline: number): Promise<UnitAnswer | undefined> {
     return this.search(deadline);
@@ -143,8 +153,12 @@ export class SerialUnitRestart implements UnitRestart {
     let last: (Pick<UnitAnswer, "port"> & Pick<UnitReply, "storage">) | undefined;
     await this.access.pause(BOOT_WAIT_MS);
 
-    while (this.access.now() < deadline) {
+    while (!this.isStopped() && this.access.now() < deadline) {
       const answer = await this.reopen();
+      if (this.isStopped()) {
+        return undefined;
+      }
+
       const otherSerial = answer && expected && otherSerialOf(answer.reply, expected);
 
       if (answer === undefined) {
@@ -164,7 +178,8 @@ export class SerialUnitRestart implements UnitRestart {
           await this.resetOnceMore(answer.port);
         }
 
-        if (answer.reply.version !== undefined) {
+        const isOtherFamily = expected === undefined && answer.reply.otherFamily !== undefined;
+        if (answer.reply.version !== undefined || isOtherFamily) {
           return { port: answer.port, reply: answer.reply };
         }
 
@@ -175,11 +190,17 @@ export class SerialUnitRestart implements UnitRestart {
       await this.access.pause(RETRY_MS);
     }
 
+    if (this.isStopped()) {
+      return undefined;
+    }
     return last && { port: last.port, reply: { printed: this.printed, storage: last.storage } };
   }
 
   private read(port: SerialPort): Promise<UnitReply | undefined> {
-    return this.access.read(port, (printed) => this.keepPrinted(printed));
+    return this.access.read(port, {
+      onLost: (printed) => this.keepPrinted(printed),
+      signal: this.unwanted.signal,
+    });
   }
 
   private keepPrinted(printed: string): void {

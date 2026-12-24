@@ -446,7 +446,7 @@ describe("BenchFlash", () => {
     const flashed = serialPort();
     let clock = 0;
     const restart = new SerialUnitRestart(flashed, [flashed], () => undefined, {
-      read: (_port, onLost) => {
+      read: (_port, { onLost } = {}) => {
         onLost?.("Guru Meditation Error: Core 0 panic'ed");
         return Promise.resolve(undefined);
       },

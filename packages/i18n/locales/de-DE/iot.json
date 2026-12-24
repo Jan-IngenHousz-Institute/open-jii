@@ -292,6 +292,9 @@
         "matched": "Dieses Gerät ist {{name}}.",
         "openDevice": "Gerät in einem neuen Tab öffnen",
         "mayNotFlash": "Sie können {{name}} nicht flashen: Zum Flashen braucht es „Kann bearbeiten“ für das Gerät. Bitten Sie einen Eigentümer oder Administrator der Organisation des Geräts, Ihnen diesen Zugriff zu geben.",
+        "otherFamily": "Das Gerät am Port nennt als Familie {{named}}, hier ist aber {{chosen}} gewählt. Das Gerät wurde daher in Ruhe gelassen.",
+        "otherFamilyNotFlashed": "Das Gerät am Port nennt als Familie {{named}}, und die wird hier nicht geflasht. Das Gerät wurde daher in Ruhe gelassen.",
+        "goOnAs": "Mit {{family}} fortfahren",
         "unregistered": "Kein Gerät, das Sie sehen können, ist unter {{mac}} registriert. Registrieren Sie das Gerät hier und flashen Sie es gleich.",
         "register": "Dieses Gerät registrieren"
       },
@@ -567,6 +570,8 @@
           "chooseOtherPort": "Anderen Port wählen",
           "unitRuns": "Das Gerät meldet, dass es {{version}} ausführt.",
           "otherUnitNext": "Darauf wird nichts geschrieben. Schließen Sie das Gerät mit der registrierten Seriennummer an oder wählen Sie seinen Port.",
+          "otherFamily": "Das Gerät am Port nennt als Familie {{named}}, registriert ist dieses Gerät aber als {{registered}}.",
+          "portLost": "Der Port verschwand, während das Gerät abgefragt wurde. Schließen Sie das Gerät wieder an und wählen Sie dann seinen Port.",
           "portFlashing": "An diesem Port läuft noch ein Flash-Vorgang, daher wurde das Gerät in Ruhe gelassen. Wählen Sie den Port erneut, sobald der Flash-Vorgang beendet ist.",
           "unchecked": {
             "title": "{{version}} auf {{name}} flashen?",

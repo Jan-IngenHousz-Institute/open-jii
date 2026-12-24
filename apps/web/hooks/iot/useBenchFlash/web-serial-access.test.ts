@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import { WebSerialAccess } from "./web-serial-access";
+import type { PortFailure } from "./web-serial-access";
 
 const PROMPT = "ambyte> ";
 const consoleReply = (reply: string) => `\r\n${reply}\r\n${PROMPT}`;
@@ -115,7 +116,7 @@ async function read(family: BenchFlashFamily, port: SerialPort) {
   const startedAt = Date.now();
   const lost: string[] = [];
   const settled = new WebSerialAccess(family)
-    .read(port, (printed) => lost.push(printed))
+    .read(port, { onLost: (printed) => lost.push(printed) })
     .then((reply) => ({ reply, lost, seconds: (Date.now() - startedAt) / 1000 }));
   await vi.advanceTimersByTimeAsync(120_000);
 
@@ -154,11 +155,105 @@ describe("WebSerialAccess", () => {
     expect(reply?.version).toBe("1.7.1");
   });
 
-  it("names no version for a unit of another family", async () => {
-    const reply = await readUnit("ambit", greeting("MiniPAR,1.1,1.7.1\r\n"));
+  it.each([
+    ["ambit", "minipar", greeting("MiniPAR,1.1,1.7.1\r\n")],
+    ["minipar", "ambit", greeting("NEW AmbitV003 Ready FW:1.4.0\r\n")],
+    ["ambit", "multispeq", greeting("MultispeQ Ready\r\n")],
+    ["minipar", "ambyte", (line: string) => (line === "hello" ? consoleReply("") : "")],
+  ] as const)("asked as a %s, names a unit's own family, %s", async (family, own, answer) => {
+    const reply = await readUnit(family, answer);
+
+    expect(reply).toMatchObject({ otherFamily: own });
+    expect(reply?.version).toBeUndefined();
+  });
+
+  it.each([
+    ["says nothing", () => ""],
+    ["names a family the platform does not know", greeting('{"device":"CO2Dot","version":"2"}\n')],
+  ])("names no other family for a unit that %s", async (_case, answer) => {
+    const reply = await readUnit("ambit", answer);
 
     expect(reply).toBeDefined();
-    expect(reply?.version).toBeUndefined();
+    expect(reply?.otherFamily).toBeUndefined();
+  });
+
+  it.each([
+    ["Failed to open serial port.", "portInUse"],
+    ["The device has been lost.", "openFailed"],
+  ] as const)("says why a port did not open: %s", async (message, failure) => {
+    const { port } = unitOnPort({});
+    port.open = () => Promise.reject(new Error(message));
+    const failures: PortFailure[] = [];
+
+    const reading = new WebSerialAccess("ambit").read(port, {
+      onNotOpened: (reason) => failures.push(reason),
+    });
+
+    expect(await reading).toBeUndefined();
+    expect(failures).toEqual([failure]);
+  });
+
+  it("closes the port the moment nobody wants the answer any more, and opens none after", async () => {
+    const { port, count } = unitOnPort({});
+    const access = new WebSerialAccess("ambyte");
+    const unwanted = new AbortController();
+
+    const reading = access.read(port, { signal: unwanted.signal });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(count).toEqual({ opens: 1, closes: 0 });
+    unwanted.abort();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(count).toEqual({ opens: 1, closes: 1 });
+
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(await reading).toBeUndefined();
+    expect(await access.read(port, { signal: unwanted.signal })).toBeUndefined();
+    expect(count.opens).toBe(1);
+  });
+
+  describe("asked only for a unit's family", () => {
+    async function askFamily(port: SerialPort) {
+      const startedAt = Date.now();
+      const asked = WebSerialAccess.askFamily(port).then((hello) => ({
+        hello,
+        seconds: (Date.now() - startedAt) / 1000,
+      }));
+      await vi.advanceTimersByTimeAsync(60_000);
+      return asked;
+    }
+
+    it("has it from the hello, and closes the port", async () => {
+      const { port, count } = unitOnPort({ answer: greeting("MiniPAR,1.1,1.7.1\r\n") });
+
+      const { hello } = await askFamily(port);
+
+      expect(hello).toEqual({ family: "minipar" });
+      expect(count).toEqual({ opens: 1, closes: 1 });
+    });
+
+    it("gives a blank unit up within six seconds", async () => {
+      const { hello, seconds } = await askFamily(unitOnPort({}).port);
+
+      expect(hello?.family).toBeUndefined();
+      expect(seconds).toBeLessThan(6);
+    });
+
+    it("takes no line of a starting Ambyte's log for another family's hello", async () => {
+      const cutLine = "layer ready (internal store)\r\n";
+      const { port } = unitOnPort({ logAtMs: 1_000, answer: () => cutLine });
+
+      const { hello } = await askFamily(port);
+
+      expect(hello).toBeDefined();
+      expect(hello?.family).toBeUndefined();
+    });
+
+    it("tells a port that does not open from a silent unit", async () => {
+      const { port } = unitOnPort({});
+      port.open = () => Promise.reject(new Error("Failed to open serial port."));
+
+      expect((await askFamily(port)).hello).toBeUndefined();
+    });
   });
 
   it("asks an Ambit for its MAC, which older firmware does not say", async () => {
@@ -203,6 +298,28 @@ describe("WebSerialAccess on an Ambyte", () => {
     const reply = await readUnit("ambyte", ambyteConsole(consoleReply("Unrecognized command")));
 
     expect(reply).toMatchObject({ storage: { kind: "declared", formats: null } });
+  });
+
+  it("names a MiniPAR on an Ambyte's port, instead of waiting for an Ambyte to start", async () => {
+    const { port } = unitOnPort({
+      answer: (line) => (line === "hello" ? "MiniPAR,1.1,1.7.1\r\n" : "error:unknown_command\r\n"),
+    });
+
+    const { reply, seconds } = await read("ambyte", port);
+
+    expect(reply).toMatchObject({ otherFamily: "minipar", storage: { kind: "unknown" } });
+    expect(seconds).toBeLessThan(12);
+  });
+
+  it("takes no line of its own log, cut short, for another family's hello", async () => {
+    const { port } = unitOnPort({
+      logAtMs: 3_000,
+      answer: () => "layer ready (internal store)\r\n",
+    });
+
+    const { reply } = await read("ambyte", port);
+
+    expect(reply?.otherFamily).toBeUndefined();
   });
 
   it("knows nothing of a unit that printed no prompt, and keeps what it did print", async () => {

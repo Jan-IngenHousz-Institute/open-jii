@@ -3,7 +3,8 @@
 import { BenchFlashSession } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { ResetPort } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import { WebSerialAccess } from "@/hooks/iot/useBenchFlash/web-serial-access";
-import { useCallback, useState } from "react";
+import type { NamedFamily } from "@/hooks/iot/useBenchFlash/web-serial-access";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { serialsMatch } from "@repo/api/domains/iot/iot.schema";
 import { FLASH_FAMILY_SPECS } from "@repo/iot";
@@ -19,7 +20,12 @@ export interface IdentifiedUnit {
 }
 
 /** Why a chosen port gave no unit; a port a flash still runs on is left alone. */
-export type NoUnit = { kind: "refused"; refusal: IdentificationRefusal } | { kind: "portFlashing" };
+export type NoUnit =
+  | { kind: "refused"; refusal: IdentificationRefusal }
+  | { kind: "portFlashing" }
+  | { kind: "portNotOpened" }
+  /** The unit named another family, so it was not read any further. */
+  | { kind: "otherFamily"; named: NamedFamily; port: SerialPort };
 
 /** What a port chosen while the identified unit is kept came to. */
 export type NextUnit = { kind: "identifying" } | { kind: "other"; unit: IdentifiedUnit } | NoUnit;
@@ -33,10 +39,15 @@ export type BenchIdentificationState =
 /**
  * Chooses a bench port and identifies the unit on it in its bootloader. The port stays with the
  * caller, so whatever follows runs on it without the chooser opening again. The unit is reset
- * out afterwards, so the port goes with the ports granted before that reset.
+ * out afterwards, so the port goes with the ports granted before that reset. The chip does not tell
+ * a MiniPAR from an Ambit, so the unit is asked its family first. `handedPort` holds a unit that
+ * named this family already, and is read without the chooser.
  */
-export function useBenchIdentification(family: FlashFamily) {
-  const [state, setState] = useState<BenchIdentificationState>({ kind: "idle" });
+export function useBenchIdentification(family: FlashFamily, handedPort?: SerialPort) {
+  const [state, setState] = useState<BenchIdentificationState>({
+    kind: handedPort === undefined ? "idle" : "identifying",
+  });
+  const readHandedRef = useRef<SerialPort | null>(null);
   const [isChoosingPort, setIsChoosingPort] = useState(false);
 
   /** Undefined when the chooser was closed, which leaves whatever was there before. */
@@ -47,7 +58,7 @@ export function useBenchIdentification(family: FlashFamily) {
     return port;
   }, []);
 
-  const readUnit = useCallback(
+  const readChip = useCallback(
     async (port: SerialPort): Promise<({ kind: "identified" } & IdentifiedUnit) | NoUnit> => {
       if (BenchFlashSession.isRunningOn(port)) {
         return { kind: "portFlashing" };
@@ -63,6 +74,35 @@ export function useBenchIdentification(family: FlashFamily) {
     },
     [family],
   );
+
+  const readUnit = useCallback(
+    async (port: SerialPort): Promise<({ kind: "identified" } & IdentifiedUnit) | NoUnit> => {
+      if (BenchFlashSession.isRunningOn(port)) {
+        return { kind: "portFlashing" };
+      }
+
+      const hello = await WebSerialAccess.askFamily(port);
+      if (hello === undefined) {
+        return { kind: "portNotOpened" };
+      }
+
+      const { family: named } = hello;
+      return named === undefined || named === family
+        ? readChip(port)
+        : { kind: "otherFamily", named, port };
+    },
+    [family, readChip],
+  );
+
+  // A development remount runs the effect twice, and a port is opened by one reader at a time.
+  useEffect(() => {
+    if (handedPort === undefined || readHandedRef.current === handedPort) {
+      return;
+    }
+
+    readHandedRef.current = handedPort;
+    void readChip(handedPort).then(setState);
+  }, [handedPort, readChip]);
 
   /** Whatever unit was identified before is dropped the moment a port is chosen. */
   const identify = useCallback(async () => {

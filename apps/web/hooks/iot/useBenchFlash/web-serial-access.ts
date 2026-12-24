@@ -1,18 +1,18 @@
 import type { BenchFlashFamily } from "@/util/firmware-family";
 
-import type { AmbyteIdentity, AmbyteStorage } from "@repo/iot";
+import type { AmbyteIdentity, AmbyteStorage, SensorFamily } from "@repo/iot";
 import {
   AMBIT_SERIAL_DEFAULTS,
-  AMBYTE_FRAMING,
   AMBYTE_SERIAL_DEFAULTS,
   AmbyteDriver,
   AmbyteRefusal,
+  GENERIC_SERIAL_DEFAULTS,
   MINIPAR_SERIAL_DEFAULTS,
   identifyDevice,
   readSerialOverInfo,
 } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
-import { WebSerialAdapter } from "@repo/iot/transport/web";
+import { SerialPortInUseError, WebSerialAdapter } from "@repo/iot/transport/web";
 
 import { OverheardTransport } from "./overheard-transport";
 
@@ -25,6 +25,12 @@ export type UnitStorage =
   | { kind: "blank" }
   | { kind: "unknown" };
 
+/** A family a unit can name. One that names none answers as `generic`. */
+export type NamedFamily = Exclude<SensorFamily, "generic">;
+
+/** Why a port gave no unit to ask. */
+export type PortFailure = "portInUse" | "openFailed";
+
 export interface UnitReply {
   /** The whole firmware version the unit printed, absent when it named none. */
   version?: string;
@@ -35,16 +41,26 @@ export interface UnitReply {
   identity?: AmbyteIdentity;
   /** An Ambyte's only. The other families declare nothing about what they keep. */
   storage?: UnitStorage;
+  /** The family the unit named, when it is another than the one it was asked as. */
+  otherFamily?: NamedFamily;
   /** The port was open for `SILENT_MS` and not a byte came: the unit never left its downloader. */
   isSilent?: boolean;
+}
+
+export interface ReadOptions {
+  onNotOpened?: (failure: PortFailure) => void;
+  /** Takes what the unit had printed when its port went while it was asked. */
+  onLost?: (printed: string) => void;
+  /** Lets go of the port at once when nobody wants the answer any more. */
+  signal?: AbortSignal;
 }
 
 export interface SerialAccess {
   /**
    * Asks the unit on a port which firmware it runs and closes the port; undefined when the port does
-   * not open, or goes while the unit is asked. `onLost` then takes what the unit had printed.
+   * not open, or goes while the unit is asked.
    */
-  read(port: SerialPort, onLost?: (printed: string) => void): Promise<UnitReply | undefined>;
+  read(port: SerialPort, options?: ReadOptions): Promise<UnitReply | undefined>;
   grantedPorts(): Promise<SerialPort[]>;
   pause(ms: number): Promise<void>;
   now(): number;
@@ -53,6 +69,12 @@ export interface SerialAccess {
 const LISTEN_MS = 1500;
 /** An Ambyte that starts prints its log within seconds; one still in its downloader prints nothing. */
 const SILENT_MS = 10_000;
+const PROBE_MS = 1000;
+/** One more look for an Ambyte's prompt, then two hellos and an INFO. */
+const OTHER_FAMILY_MS = 4 * PROBE_MS;
+
+/** An Ambyte's log while it starts, whose lines cut short can read as another family's hello. */
+const AMBYTE_LOG = /^[EWIDV] \(\d+\) /m;
 
 /**
  * What the ESP32-S3's boot ROM prints for the header at 0x0 of an erased flash. A flash it could
@@ -70,8 +92,12 @@ const SERIAL_DEFAULTS = {
 export class WebSerialAccess implements SerialAccess {
   constructor(private readonly family: BenchFlashFamily) {}
 
-  async read(port: SerialPort, onLost?: (printed: string) => void): Promise<UnitReply | undefined> {
-    const adapter = await WebSerialAdapter.connect(port, SERIAL_DEFAULTS[this.family]).catch(
+  /**
+   * Asks the unit on a port only which family it is, which takes about five seconds for one that
+   * says nothing; undefined when the port does not open.
+   */
+  static async askFamily(port: SerialPort): Promise<{ family?: NamedFamily } | undefined> {
+    const adapter = await WebSerialAdapter.connect(port, GENERIC_SERIAL_DEFAULTS).catch(
       () => undefined,
     );
     if (adapter === undefined) {
@@ -80,6 +106,40 @@ export class WebSerialAccess implements SerialAccess {
 
     const unit = new OverheardTransport(adapter);
     try {
+      await WebSerialAccess.wait(LISTEN_MS);
+      return { family: await WebSerialAccess.familyOf(unit) };
+    } catch {
+      return {};
+    } finally {
+      await adapter.disconnect().catch(() => undefined);
+    }
+  }
+
+  async read(
+    port: SerialPort,
+    { onNotOpened, onLost, signal }: ReadOptions = {},
+  ): Promise<UnitReply | undefined> {
+    if (signal?.aborted) {
+      return undefined;
+    }
+
+    const adapter = await WebSerialAdapter.connect(port, SERIAL_DEFAULTS[this.family]).catch(
+      (error: unknown) => {
+        onNotOpened?.(error instanceof SerialPortInUseError ? "portInUse" : "openFailed");
+        return undefined;
+      },
+    );
+    if (adapter === undefined) {
+      return undefined;
+    }
+
+    const unit = new OverheardTransport(adapter);
+    const letGo = () => void adapter.disconnect().catch(() => undefined);
+    signal?.addEventListener("abort", letGo, { once: true });
+    try {
+      if (signal?.aborted) {
+        return undefined;
+      }
       return this.family === "ambyte" ? await this.identifyAmbyte(unit) : await this.identify(unit);
     } catch (error) {
       const { printed } = unit;
@@ -90,8 +150,25 @@ export class WebSerialAccess implements SerialAccess {
 
       return { printed, storage: WebSerialAccess.storageWithoutIdentity(error, printed) };
     } finally {
+      signal?.removeEventListener("abort", letGo);
       await adapter.disconnect().catch(() => undefined);
     }
+  }
+
+  private static wait(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  private static async familyOf(unit: OverheardTransport): Promise<NamedFamily | undefined> {
+    if (AMBYTE_LOG.test(unit.printed)) {
+      return undefined;
+    }
+
+    const { family } = await identifyDevice(unit, {
+      probeTimeoutMs: PROBE_MS,
+      recogniseAmbyte: true,
+    });
+    return family === "generic" ? undefined : family;
   }
 
   /** Firmware from before `identity` says it does not know the command, and so declares nothing. */
@@ -114,7 +191,7 @@ export class WebSerialAccess implements SerialAccess {
   }
 
   pause(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+    return WebSerialAccess.wait(ms);
   }
 
   now(): number {
@@ -125,12 +202,15 @@ export class WebSerialAccess implements SerialAccess {
     await this.pause(LISTEN_MS);
     const { printed } = unit;
 
-    const { family, info, connector } = await identifyDevice(unit);
+    const { family, info, connector } = await identifyDevice(unit, { recogniseAmbyte: true });
     const hello = typeof info.raw.helloReply === "string" ? info.raw.helloReply : "";
     const reply = [printed, hello].filter((part) => part !== "").join("\n");
 
-    if (family !== this.family) {
+    if (family === "generic") {
       return { printed: reply };
+    }
+    if (family !== this.family) {
+      return { printed: reply, otherFamily: family };
     }
 
     const serial =
@@ -143,16 +223,29 @@ export class WebSerialAccess implements SerialAccess {
     await this.pause(LISTEN_MS);
     const { printed } = unit;
 
-    const driver = new AmbyteDriver({ consoleReadyTimeoutMs: SILENT_MS - LISTEN_MS });
-    await driver.initialize(unit);
+    const starting = new AmbyteDriver({
+      consoleReadyTimeoutMs: SILENT_MS - LISTEN_MS - OTHER_FAMILY_MS,
+    });
+    await starting.initialize(unit);
+    const hasConsole = await starting.waitForConsole(PROBE_MS).then(
+      () => true,
+      () => false,
+    );
     if (!unit.isConnected()) {
       throw new Error("The port went while the unit started");
+    }
+
+    const named = hasConsole ? this.family : await WebSerialAccess.familyOf(unit);
+    if (named !== undefined && named !== this.family) {
+      return { printed: unit.printed, storage: { kind: "unknown" }, otherFamily: named };
     }
     if (!unit.hasPrinted) {
       return { printed: "", storage: { kind: "unknown" }, isSilent: true };
     }
 
-    await driver.waitForConsole(AMBYTE_FRAMING.CONSOLE_READY_TIMEOUT);
+    // The question about the family took the line over, so another driver asks the console.
+    const driver = new AmbyteDriver();
+    await driver.initialize(unit);
     const identity = await driver.identity();
 
     return {

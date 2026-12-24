@@ -4,6 +4,7 @@ import type { BenchFlashFailure } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type { BenchFlashState, ReadyUnit } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { useLocale } from "@/hooks/useLocale";
 import { describeReason } from "@/util/apiError";
+import { getSensorFamilyLabel } from "@/util/sensor-family";
 import { CheckCircle2, Loader2 } from "lucide-react";
 
 import { useTranslation } from "@repo/i18n";
@@ -21,6 +22,8 @@ interface FirmwareFlashStatusProps {
 
 type RunningState = Extract<BenchFlashState, { kind: "running" }>;
 type DoneState = Extract<BenchFlashState, { kind: "done" }>;
+type OtherFamilyState = Extract<BenchFlashState, { kind: "otherFamily" }>;
+type PortUnreadState = Extract<BenchFlashState, { kind: "portUnread" }>;
 type OtherUnitState = Extract<BenchFlashState, { kind: "otherUnit" }>;
 type ReadingState = Extract<BenchFlashState, { kind: "readingUnit" }>;
 
@@ -139,6 +142,30 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
     );
   }
 
+  function renderOtherFamily({ named, registered }: OtherFamilyState) {
+    return (
+      <div role="alert" className="space-y-1 text-sm">
+        <p className="text-destructive">
+          {t("iot.devices.firmware.flash.otherFamily", {
+            named: getSensorFamilyLabel(named),
+            registered: getSensorFamilyLabel(registered),
+          })}
+        </p>
+        <p>{t("iot.devices.firmware.flash.otherUnitNext")}</p>
+      </div>
+    );
+  }
+
+  function renderPortUnread({ reason }: PortUnreadState) {
+    return (
+      <p role="alert" className="text-destructive text-sm">
+        {reason === "portLost"
+          ? t("iot.devices.firmware.flash.portLost")
+          : t(`iot.groups.bench.unit.failed.${reason}`)}
+      </p>
+    );
+  }
+
   function renderDone(done: DoneState) {
     return (
       <div className="space-y-3">
@@ -158,6 +185,10 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
       return renderCheck(state);
     case "otherUnit":
       return renderOtherUnit(state);
+    case "otherFamily":
+      return renderOtherFamily(state);
+    case "portUnread":
+      return renderPortUnread(state);
     case "portFlashing":
       return (
         <p role="alert" className="text-destructive text-sm">

@@ -12,24 +12,38 @@ import type {
 import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
 import { useLocale } from "@/hooks/useLocale";
 import { describeReason } from "@/util/apiError";
+import { isBenchFlashFamily } from "@/util/firmware-family";
 import type { BenchFlashFamily } from "@/util/firmware-family";
+import { getSensorFamilyLabel } from "@/util/sensor-family";
 import { Loader2, Usb } from "lucide-react";
 
 import { useTranslation } from "@repo/i18n";
+import type { SerialPort } from "@repo/iot/transport/web";
 import { Button } from "@repo/ui/components/button";
 
 import { FlashUnitMatch } from "./flash-unit-match";
 
 interface FlashUnitIdentifyProps {
   family: BenchFlashFamily;
+  /** The port of a unit that named this family while another was chosen. */
+  port?: SerialPort;
   /** A settings image issued for the identified unit is in memory only. */
   holdsImage: boolean;
+  /** Starts over for the family the unit on a port named. */
+  onOtherFamily: (family: BenchFlashFamily, port: SerialPort) => void;
   onHeldChange: (holdsImage: boolean) => void;
   onFlashingChange: (isFlashing: boolean) => void;
 }
 
+type OtherFamily = Extract<NoUnit, { kind: "otherFamily" }>;
+
 function foundNoUnit(read: BenchIdentificationState | NextUnit): read is NoUnit {
-  return read.kind === "refused" || read.kind === "portFlashing";
+  return (
+    read.kind === "refused" ||
+    read.kind === "portFlashing" ||
+    read.kind === "portNotOpened" ||
+    read.kind === "otherFamily"
+  );
 }
 
 /**
@@ -39,14 +53,19 @@ function foundNoUnit(read: BenchIdentificationState | NextUnit): read is NoUnit 
  */
 export function FlashUnitIdentify({
   family,
+  port,
   holdsImage,
+  onOtherFamily,
   onHeldChange,
   onFlashingChange,
 }: FlashUnitIdentifyProps) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
   const { serial: hasSerial } = useIotBrowserSupport(family);
-  const { state, isChoosingPort, identify, identifyKeeping, goOn } = useBenchIdentification(family);
+  const { state, isChoosingPort, identify, identifyKeeping, goOn } = useBenchIdentification(
+    family,
+    port,
+  );
 
   const next = state.kind === "identified" ? state.next : undefined;
   const isIdentifying = state.kind === "identifying" || next?.kind === "identifying";
@@ -63,20 +82,52 @@ export function FlashUnitIdentify({
     }
   }
 
+  function otherFamilyText({ named }: OtherFamily) {
+    const label = getSensorFamilyLabel(named);
+    return isBenchFlashFamily(named)
+      ? t("iot.devices.flashUnit.otherFamily", {
+          named: label,
+          chosen: getSensorFamilyLabel(family),
+        })
+      : t("iot.devices.flashUnit.otherFamilyNotFlashed", { named: label });
+  }
+
   function noUnitText(noUnit: NoUnit) {
-    if (noUnit.kind === "portFlashing") {
-      return t("iot.devices.firmware.flash.portFlashing");
+    switch (noUnit.kind) {
+      case "portFlashing":
+        return t("iot.devices.firmware.flash.portFlashing");
+      case "portNotOpened":
+        return t("iot.groups.bench.unit.failed.portInUse");
+      case "otherFamily":
+        return otherFamilyText(noUnit);
+      case "refused": {
+        const { code, values } = noUnit.refusal;
+        return describeReason(code, values, t, locale) ?? code;
+      }
+    }
+  }
+
+  // Another family drops what is held for this one, so nothing is offered while an image is.
+  function renderGoOnAs({ named, port: namedOn }: OtherFamily) {
+    if (holdsImage || !isBenchFlashFamily(named)) {
+      return null;
     }
 
-    const { code, values } = noUnit.refusal;
-    return describeReason(code, values, t, locale) ?? code;
+    return (
+      <Button variant="outline" onClick={() => onOtherFamily(named, namedOn)}>
+        {t("iot.devices.flashUnit.goOnAs", { family: getSensorFamilyLabel(named) })}
+      </Button>
+    );
   }
 
   function renderNoUnit(noUnit: NoUnit) {
     return (
-      <p role="alert" className="text-destructive text-sm">
-        {noUnitText(noUnit)}
-      </p>
+      <div className="space-y-3">
+        <p role="alert" className="text-destructive text-sm">
+          {noUnitText(noUnit)}
+        </p>
+        {noUnit.kind === "otherFamily" && renderGoOnAs(noUnit)}
+      </div>
     );
   }
 

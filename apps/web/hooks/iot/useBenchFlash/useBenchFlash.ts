@@ -4,10 +4,11 @@ import { useRefreshDeviceActions } from "@/hooks/iot/useRefreshDeviceActions/use
 import { bareFirmwareVersion } from "@/util/firmware-family";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 import { unzipSync } from "fflate";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { FlashWritten } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
+import { identifyUnit } from "@repo/api/domains/iot/iot.schema";
 import type { ReasonCodeDetails } from "@repo/api/shared/errors";
 import type { FlashProgress } from "@repo/iot";
 import {
@@ -29,11 +30,12 @@ import { BenchFlashSession, flashRecord } from "./bench-flash-session";
 import type { BenchFlashSessionEnd, FlashTarget, SettingsWrite } from "./bench-flash-session";
 import { CheckedRelease } from "./checked-release";
 import type { BenchFlashRelease, ReleaseCheck } from "./checked-release";
+import { ChipRead } from "./chip-read";
 import { FirmwareFiles } from "./firmware-files";
 import { SerialUnitRestart, otherSerialOf } from "./serial-unit-restart";
 import type { PortReturnRoute, ResetPort } from "./serial-unit-restart";
 import { WebSerialAccess } from "./web-serial-access";
-import type { UnitReply, UnitStorage } from "./web-serial-access";
+import type { NamedFamily, PortFailure, UnitReply, UnitStorage } from "./web-serial-access";
 
 /**
  * The unit on the chosen port, asked which firmware it runs; `reported` is null when it named none.
@@ -64,6 +66,10 @@ export type BenchFlashState =
   | ReadyUnit
   /** The unit on the port named another MAC than the device's, so nothing is offered for it. */
   | { kind: "otherUnit"; values: ReasonCodeDetails<"UNIT_MISMATCH"> }
+  /** The unit on the port said it is of another family than the device, so nothing is offered. */
+  | { kind: "otherFamily"; named: NamedFamily; registered: BenchFlashFamily }
+  /** The port did not open, or went while its unit was asked, so nothing is known of the unit. */
+  | { kind: "portUnread"; reason: PortFailure | "portLost" }
   /** Another flash still runs on the port, so its unit was not asked anything. */
   | { kind: "portFlashing" }
   | {
@@ -90,10 +96,14 @@ export type BenchFlashState =
 function unitState(
   target: FlashTarget,
   port: SerialPort,
-  reply: UnitReply | undefined,
-  serial = reply?.serial,
-): BenchFlashState {
-  const reportedSerial = reply && otherSerialOf(reply, target);
+  reply: UnitReply,
+  serial = reply.serial,
+): ReadyUnit | Extract<BenchFlashState, { kind: "otherUnit" | "otherFamily" }> {
+  if (reply.otherFamily !== undefined) {
+    return { kind: "otherFamily", named: reply.otherFamily, registered: target.family };
+  }
+
+  const reportedSerial = otherSerialOf(reply, target);
   if (reportedSerial !== undefined) {
     return {
       kind: "otherUnit",
@@ -105,8 +115,8 @@ function unitState(
     kind: "ready",
     port,
     serial,
-    reported: reply?.version ?? null,
-    storage: reply?.storage ?? { kind: "unknown" },
+    reported: reply.version ?? null,
+    storage: reply.storage ?? { kind: "unknown" },
   };
 }
 
@@ -240,7 +250,12 @@ function endState(
  * caller already chose, and reset the unit on, is handed in: the unit is asked once it is back,
  * on whichever port it came back on, without the chooser.
  */
-export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
+export function useBenchFlash({ deviceId, serialNumber, family }: FlashTarget, handed?: ResetPort) {
+  // Callers build the target while they render, and a search for its unit outlives a render.
+  const target = useMemo(
+    (): FlashTarget => ({ deviceId, serialNumber, family }),
+    [deviceId, serialNumber, family],
+  );
   const refreshRecord = useRefreshDeviceActions();
   const [state, setState] = useState<BenchFlashState>(
     handed === undefined ? { kind: "idle" } : { kind: "readingUnit" },
@@ -248,6 +263,7 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
   const [readsFor, setReadsFor] = useState(handed);
   const waitingRef = useRef<Pick<SerialUnitRestart, "offer"> | null>(null);
   const readHandedRef = useRef<ResetPort | null>(null);
+  const readingRef = useRef<AbortController | null>(null);
 
   // Another port handed in for the same device: what the last one came to is over.
   if (handed !== undefined && handed !== readsFor) {
@@ -282,15 +298,28 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     setState({ kind: "readingUnit", route });
   }, []);
 
-  const { family } = target;
   const serialAccess = SERIAL_ACCESS[family];
+
+  // Nothing waits for a chosen unit's answer once the page is gone.
+  useEffect(() => () => readingRef.current?.abort(), []);
 
   const readUnit = useCallback(
     async (port: SerialPort) => {
       setState({ kind: "readingUnit" });
-      const reply = await serialAccess.read(port);
+      const reading = new AbortController();
+      readingRef.current = reading;
 
-      setState(unitState(target, port, reply));
+      let reason: PortFailure | "portLost" = "portLost";
+      const reply = await serialAccess.read(port, {
+        onNotOpened: (failure) => {
+          reason = failure;
+        },
+        signal: reading.signal,
+      });
+
+      setState(
+        reply === undefined ? { kind: "portUnread", reason } : unitState(target, port, reply),
+      );
     },
     [serialAccess, target],
   );
@@ -311,13 +340,12 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     await readUnit(port);
   }, [readUnit]);
 
-  // A development remount runs the effect twice, and a port is opened by one reader at a time.
+  // The search opens its port only after a wait, so the one a development remount stops never does.
   useEffect(() => {
     if (handed === undefined || readHandedRef.current === handed) {
       return;
     }
 
-    readHandedRef.current = handed;
     const { port, mac, grantedBefore } = handed;
     const restart = new SerialUnitRestart(port, grantedBefore, setReadingRoute, serialAccess);
     waitingRef.current = restart;
@@ -325,15 +353,18 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     // Without a port answering by the deadline, the panel offers its own chooser.
     const deadline = serialAccess.now() + HANDED_READ_SECONDS * 1000;
     void restart.awaitUnit(deadline).then((answer) => {
-      if (readHandedRef.current !== handed) {
+      if (restart.isStopped()) {
         return;
       }
 
+      readHandedRef.current = handed;
       waitingRef.current = null;
       setState(
         answer === undefined ? { kind: "idle" } : unitState(target, answer.port, answer.reply, mac),
       );
     });
+
+    return () => restart.stop();
   }, [handed, serialAccess, setReadingRoute, target]);
 
   const runSession = useCallback(
@@ -396,31 +427,54 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
   );
 
   /**
-   * Asks the ready unit once more, straight before its device's certificate is replaced: false,
-   * with the reason shown, when another unit is on the port or one that answered no longer does.
+   * Asks the ready unit once more, straight before its device's certificate is replaced: undefined,
+   * with the reason shown, when another unit is on the port or one that answered no longer does. A
+   * unit that names no MAC is told apart by its chip, and may come back on another port after that.
    */
   const confirmUnit = useCallback(
-    async ({ port, serial, reported, storage }: ReadyUnit): Promise<boolean> => {
+    async ({ port, serial, reported, storage }: ReadyUnit): Promise<ReadyUnit | undefined> => {
       const ready: ReadyUnit = { kind: "ready", port, serial, reported, storage };
       setState({ ...ready, check: { kind: "confirming" } });
 
       const reply = await serialAccess.read(port);
-      const now = unitState(target, port, reply);
-      if (now.kind === "otherUnit") {
+      const now = reply && unitState(target, port, reply);
+      if (now !== undefined && now.kind !== "ready") {
         setState(now);
-        return false;
+        return undefined;
       }
 
       const hasStoppedAnswering = reported !== null && reply?.version === undefined;
       if (reply === undefined || hasStoppedAnswering) {
         setState({ ...ready, check: { kind: "refused", failure: UNIT_SILENT } });
-        return false;
+        return undefined;
       }
 
-      setState(ready);
-      return true;
+      const namesItself = identifyUnit(reply.serial, serialNumber, family).kind !== "unnamed";
+      if (namesItself) {
+        setState(ready);
+        return ready;
+      }
+
+      const chip = await new ChipRead(family, port, serialAccess).run();
+      const back: ReadyUnit = { ...ready, port: chip.port };
+      if (chip.identity.outcome === "refused") {
+        const failure: BenchFlashFailure = { step: "connect", ...chip.identity.refusal };
+        setState({ ...back, check: { kind: "refused", failure } });
+        return undefined;
+      }
+
+      const { mac } = chip.identity;
+      const read = unitState(target, chip.port, { ...reply, serial: mac });
+      if (read.kind !== "ready") {
+        setState(read);
+        return undefined;
+      }
+
+      const confirmed: ReadyUnit = { ...back, serial: mac };
+      setState(confirmed);
+      return confirmed;
     },
-    [serialAccess, target],
+    [family, serialAccess, serialNumber, target],
   );
 
   /** Writes a checked release, with the settings image in the same session when one is held. */

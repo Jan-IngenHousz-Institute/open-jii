@@ -25,7 +25,7 @@ import type { SerialPort } from "@repo/iot/transport/web";
 import type { FlashTarget, SettingsWrite } from "./bench-flash-session";
 import { useBenchFlash } from "./useBenchFlash";
 import type { ReadyUnit } from "./useBenchFlash";
-import type { UnitStorage } from "./web-serial-access";
+import type { NamedFamily, PortFailure, ReadOptions, UnitStorage } from "./web-serial-access";
 
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 const FLASH_ID = "22222222-2222-4222-8222-222222222222";
@@ -55,6 +55,19 @@ const unit = vi.hoisted(() => {
     joining: Promise<void>;
     /** Holds a write back until it resolves. */
     writing: Promise<void>;
+    /** The other family the unit named, absent when it is the one it was asked as. */
+    otherFamily?: NamedFamily;
+    /** Why the unit's port gives no answer: it does not open, or goes while the unit is asked. */
+    gone?: PortFailure | "lost";
+    /** Holds the unit's answer back until it resolves. */
+    answering: Promise<void>;
+    /** What each question was told to stop on. */
+    signals: (AbortSignal | undefined)[];
+    bootloaderSilent: boolean;
+    /** The ports the browser hands back, which a reset unit can change. */
+    granted: SerialPort[];
+    /** Runs once the bootloader has reset the unit, which can change the port. */
+    afterReset: () => void;
     /** How often the unit's app and its bootloader were asked. */
     reads: number;
     connects: number;
@@ -65,6 +78,11 @@ const unit = vi.hoisted(() => {
     memory: new Map(),
     joining: Promise.resolve(),
     writing: Promise.resolve(),
+    answering: Promise.resolve(),
+    signals: [],
+    bootloaderSilent: false,
+    granted: [],
+    afterReset: () => undefined,
     reads: 0,
     connects: 0,
   };
@@ -77,6 +95,9 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
     connect(): Promise<BootloaderUnit> {
       unit.connects += 1;
       return Promise.resolve({ chip: unit.chip, mac: unit.mac });
+    }
+    identify(): Promise<BootloaderUnit> {
+      return unit.bootloaderSilent ? Promise.reject(new Error("No answer")) : this.connect();
     }
     regionMd5(offset: number, size: number) {
       const region = new Uint8Array(size).fill(0xff);
@@ -92,6 +113,7 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
       unit.version = isRelease ? "1.4.0" : unit.version;
     }
     leave() {
+      unit.afterReset();
       return Promise.resolve();
     }
     close() {
@@ -103,8 +125,19 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
 /** The unit's app, which names the version it runs in its hello. */
 vi.mock("./web-serial-access", () => ({
   WebSerialAccess: class {
-    read() {
+    async read(_port: SerialPort, { onNotOpened, onLost, signal }: ReadOptions = {}) {
       unit.reads += 1;
+      unit.signals.push(signal);
+      await unit.answering;
+      if (unit.gone === "lost") {
+        onLost?.("");
+        return undefined;
+      }
+      if (unit.gone !== undefined) {
+        onNotOpened?.(unit.gone);
+        return undefined;
+      }
+
       const identity = unit.thingName && {
         mac: unit.mac,
         thingName: unit.thingName,
@@ -114,11 +147,11 @@ vi.mock("./web-serial-access", () => ({
         capabilities: ["identity", "rtc"],
         storage: null,
       };
-      const { version, serial, storage } = unit;
-      return Promise.resolve({ version, serial, printed: "", identity, storage });
+      const { version, serial, storage, otherFamily } = unit;
+      return { version, serial, printed: "", identity, storage, otherFamily };
     }
     grantedPorts() {
-      return Promise.resolve([]);
+      return Promise.resolve([...unit.granted]);
     }
     pause() {
       return Promise.resolve();
@@ -257,6 +290,13 @@ beforeEach(() => {
   unit.memory.set(0x8000, PARTITION_TABLE);
   unit.joining = Promise.resolve();
   unit.writing = Promise.resolve();
+  unit.otherFamily = undefined;
+  unit.gone = undefined;
+  unit.answering = Promise.resolve();
+  unit.signals = [];
+  unit.bootloaderSilent = false;
+  unit.granted = [];
+  unit.afterReset = () => undefined;
   unit.reads = 0;
   unit.connects = 0;
 });
@@ -371,6 +411,102 @@ describe("useBenchFlash", () => {
 
     const { result } = renderHook(() => useCheckedFlash(AMBIT, handed));
     await waitFor(() => expect(result.current.state).toEqual(otherUnit));
+  });
+
+  it("names the family of a unit of another one, on a chosen port and on one it was handed", async () => {
+    unit.version = undefined;
+    unit.otherFamily = "minipar";
+    const otherFamily = { kind: "otherFamily", named: "minipar", registered: "ambit" };
+    stubSerial(() => Promise.resolve(port));
+    const chosen = renderHook(() => useCheckedFlash(AMBIT));
+    const handed = { port, mac: MAC, grantedBefore: [port] };
+
+    await act(() => chosen.result.current.connect());
+    expect(chosen.result.current.state).toEqual(otherFamily);
+
+    const { result } = renderHook(() => useCheckedFlash(AMBIT, handed));
+    await waitFor(() => expect(result.current.state).toEqual(otherFamily));
+  });
+
+  it.each([
+    ["does not open because another program holds it", "portInUse", "portInUse"],
+    ["does not open", "openFailed", "openFailed"],
+    ["goes while the unit is asked", "lost", "portLost"],
+  ] as const)("offers no release on a port that %s", async (_case, gone, reason) => {
+    unit.gone = gone;
+    stubSerial(() => Promise.resolve(port));
+    const { result } = renderHook(() => useCheckedFlash(AMBIT));
+
+    await act(() => result.current.connect());
+
+    expect(result.current.state).toEqual({ kind: "portUnread", reason });
+  });
+
+  describe("when the page is gone while its unit is asked", () => {
+    /** The unit's answer, held back for as long as the test likes. */
+    function holdAnswer() {
+      let answer: () => void = () => undefined;
+      unit.answering = new Promise((resolve) => {
+        answer = resolve;
+      });
+      return () => answer();
+    }
+
+    it("lets go of a chosen port", async () => {
+      const answer = holdAnswer();
+      stubSerial(() => Promise.resolve(port));
+      const { result, unmount } = renderHook(() => useCheckedFlash(AMBIT));
+      const connecting = result.current.connect();
+      await waitFor(() => expect(unit.reads).toBe(1));
+
+      unmount();
+
+      expect(unit.signals[0]?.aborted).toBe(true);
+      answer();
+      await connecting;
+    });
+
+    it("lets go of a handed port, and asks it no more", async () => {
+      unit.version = undefined;
+      const answer = holdAnswer();
+      const handed = { port, mac: MAC, grantedBefore: [port] };
+      const { unmount } = renderHook(() => useCheckedFlash(AMBIT, handed));
+      await waitFor(() => expect(unit.reads).toBe(1));
+
+      unmount();
+
+      expect(unit.signals[0]?.aborted).toBe(true);
+      answer();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(unit.reads).toBe(1);
+    });
+
+    it("still reads a handed port after a development remount, and only once", async () => {
+      const handed = { port, mac: MAC, grantedBefore: [port] };
+      const { result } = renderHook(() => useCheckedFlash(AMBIT, handed), {
+        reactStrictMode: true,
+      });
+
+      await waitFor(() => expect(result.current.state).toEqual({ ...readyUnit(), serial: MAC }));
+
+      expect(unit.signals.filter((signal) => signal?.aborted === false)).toHaveLength(1);
+    });
+
+    it("leaves a flash under way alone", async () => {
+      await serveRelease();
+      const record = serveRecord();
+      const write = Promise.withResolvers<undefined>();
+      unit.writing = write.promise.then(() => undefined);
+      const { result, unmount } = renderHook(() => useCheckedFlash(AMBIT));
+      const flashing = result.current.checkAndFlash(createFirmwareRelease());
+      await waitFor(() => expect(unit.connects).toBe(1));
+
+      unmount();
+      write.resolve(undefined);
+      await flashing;
+
+      expect(record.finish.body).toEqual({ outcome: "succeeded" });
+    });
   });
 
   it("reads the unit again on another port handed in for the same device", async () => {
@@ -612,21 +748,26 @@ describe("useBenchFlash", () => {
 
     async function confirm(ready: ReadyUnit) {
       const { result } = renderHook(() => useCheckedFlash(AMBYTE));
-      const isThere = await act(() => result.current.confirmUnit(ready));
-      return { isThere, state: result.current.state };
+      const confirmed = await act(() => result.current.confirmUnit(ready));
+      return { confirmed, state: result.current.state };
     }
 
-    it("lets a unit that still names the device's MAC through", async () => {
+    beforeEach(() => {
+      unit.chip = "ESP32-S3";
+    });
+
+    it("lets a unit that still names the device's MAC through, without a reset", async () => {
       unit.serial = unit.mac;
 
-      expect(await confirm(READY)).toEqual({ isThere: true, state: READY });
+      expect(await confirm(READY)).toEqual({ confirmed: READY, state: READY });
+      expect(unit.connects).toBe(0);
     });
 
     it("stops with the other unit's MAC when another one is on the port by now", async () => {
       unit.serial = "94:a9:90:1c:2b:3e";
 
       expect(await confirm(READY)).toEqual({
-        isThere: false,
+        confirmed: undefined,
         state: {
           kind: "otherUnit",
           values: { deviceSerial: SERIAL, reportedSerial: "94:a9:90:1c:2b:3e" },
@@ -634,11 +775,21 @@ describe("useBenchFlash", () => {
       });
     });
 
+    it("stops at a unit of another family that is on the port by now", async () => {
+      unit.otherFamily = "minipar";
+
+      expect(await confirm(READY)).toEqual({
+        confirmed: undefined,
+        state: { kind: "otherFamily", named: "minipar", registered: "ambyte" },
+      });
+      expect(unit.connects).toBe(0);
+    });
+
     it("stops at a unit that named its firmware and no longer answers", async () => {
       unit.version = undefined;
 
       expect(await confirm(READY)).toEqual({
-        isThere: false,
+        confirmed: undefined,
         state: {
           ...READY,
           check: {
@@ -649,11 +800,50 @@ describe("useBenchFlash", () => {
       });
     });
 
-    it("lets a unit through that never named any firmware, which only its bootloader tells apart", async () => {
-      unit.version = undefined;
-      const blank = readyUnit(null, { kind: "blank" });
+    describe("of a unit that names no MAC", () => {
+      const BLANK = readyUnit(null, { kind: "blank" });
 
-      expect(await confirm(blank)).toEqual({ isThere: true, state: blank });
+      beforeEach(() => {
+        unit.version = undefined;
+        unit.granted = [port];
+      });
+
+      it("takes the device's own chip, on the port it came back on after the reset", async () => {
+        const returned = { ...port };
+        unit.afterReset = () => {
+          unit.granted = [returned];
+        };
+        const { result } = renderHook(() => useCheckedFlash(AMBYTE));
+
+        const confirmed = await act(() => result.current.confirmUnit(BLANK));
+
+        const back = { ...BLANK, port: returned, serial: MAC };
+        expect(confirmed).toEqual(back);
+        expect(confirmed?.port).toBe(returned);
+        expect(result.current.state).toEqual(back);
+      });
+
+      it("stops at another chip, with its MAC", async () => {
+        unit.mac = OTHER_MAC;
+
+        expect(await confirm(BLANK)).toEqual({
+          confirmed: undefined,
+          state: {
+            kind: "otherUnit",
+            values: { deviceSerial: SERIAL, reportedSerial: OTHER_MAC },
+          },
+        });
+      });
+
+      it("stops at a unit that does not answer in its bootloader either", async () => {
+        unit.bootloaderSilent = true;
+
+        const failure = { step: "connect", code: "BOOTLOADER_NO_ANSWER", values: {} };
+        expect(await confirm(BLANK)).toEqual({
+          confirmed: undefined,
+          state: { ...BLANK, check: { kind: "refused", failure } },
+        });
+      });
     });
   });
 

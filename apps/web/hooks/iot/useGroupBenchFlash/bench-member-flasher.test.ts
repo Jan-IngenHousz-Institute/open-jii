@@ -643,7 +643,7 @@ describe("BenchMemberFlasher for an Ambyte", () => {
     });
     expect(unit.plans).toEqual(["0,8000,f000,20000"]);
     expect(unit.memory.has(0x9000)).toBe(false);
-    expect(ambyteRead).toHaveBeenCalledWith(port, expect.any(Function));
+    expect(ambyteRead.mock.calls.map(([asked]) => asked)).toEqual([port]);
     expect(ambitRead).not.toHaveBeenCalled();
     expect(record.start.body).toEqual({ tag: "v1.4.0", version: "1.4.0" });
     expect(record.finish.body).toEqual({ outcome: "succeeded" });

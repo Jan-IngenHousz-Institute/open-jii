@@ -29,6 +29,8 @@ interface FakeSerial {
   granted: SerialPort[];
   replies: (UnitReply | Lost)[];
   asked?: SerialPort[];
+  /** What each question was told to stop on. */
+  signals?: AbortSignal[];
   /** Called after each answer, with how many are left. */
   onAnswered?: (left: number) => void;
 }
@@ -40,18 +42,22 @@ function fakeAccess({
   granted,
   replies,
   asked = [],
+  signals = [],
   onAnswered,
 }: FakeSerial): SerialAccess {
   let clock = 0;
 
   return {
-    read: (candidate, onLost) => {
+    read: (candidate, { onLost, signal } = {}) => {
       const isBack = clock >= backAt && opens.has(candidate);
       if (!isBack) {
         return Promise.resolve(undefined);
       }
 
       asked.push(candidate);
+      if (signal !== undefined) {
+        signals.push(signal);
+      }
       const reply = replies.shift() ?? { printed: "" };
       onAnswered?.(replies.length);
       if ("lost" in reply) {
@@ -405,6 +411,61 @@ describe("SerialUnitRestart", () => {
 
     expect(await restart.awaitReport(60_000, "a4:cf:12:6b:3e:01")).toEqual(own);
     expect(restart.answeredOn).toBe(flashed);
+  });
+
+  it("ends at once on a unit that names another family, whose version it never gives", async () => {
+    const flashed = port();
+    const otherFamily: UnitReply = { printed: "MiniPAR,1.1,1.7.1", otherFamily: "minipar" };
+    const asked: SerialPort[] = [];
+    const { restart } = check(flashed, {
+      opens: new Set([flashed]),
+      granted: [],
+      replies: [otherFamily],
+      asked,
+    });
+
+    expect(await restart.awaitUnit(30_000)).toEqual({ port: flashed, reply: otherFamily });
+    expect(asked).toHaveLength(1);
+  });
+
+  it("asks no port again once it is stopped, and lets go of the one it was asking", async () => {
+    const flashed = port();
+    const asked: SerialPort[] = [];
+    const signals: AbortSignal[] = [];
+    const { restart, routes } = check(flashed, {
+      opens: new Set([flashed]),
+      granted: [],
+      replies: [{ printed: "one" }, { printed: "two" }, { printed: "three" }],
+      asked,
+      signals,
+      onAnswered: (left) => {
+        if (left === 1) {
+          restart.stop();
+        }
+      },
+    });
+
+    expect(await restart.awaitUnit(30_000)).toBeUndefined();
+    expect(asked).toHaveLength(2);
+    expect(routes).toEqual(["same-port"]);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+  });
+
+  it("opens nothing when it is stopped while the unit still boots", async () => {
+    const flashed = port();
+    const asked: SerialPort[] = [];
+    const { restart } = check(flashed, {
+      opens: new Set([flashed]),
+      granted: [],
+      replies: [{ version: "1.4.0", printed: "" }],
+      asked,
+    });
+
+    const search = restart.awaitUnit(30_000);
+    restart.stop();
+
+    expect(await search).toBeUndefined();
+    expect(asked).toEqual([]);
   });
 
   it("lets the unit boot before it first reopens the port, so a normal restart never asks for it", async () => {
