@@ -88,7 +88,7 @@ export function useCalibrationCapture(
       setIsRunning(true);
       setEvents([]);
 
-      const attempt = (async (): Promise<CaptureOutcome> => {
+      const runAndRest = async (): Promise<CaptureOutcome> => {
         let setpoint: ReturnType<typeof bindDeviceSetpoints>;
 
         try {
@@ -129,7 +129,14 @@ export function useCalibrationCapture(
           inFlightRef.current = null;
           setIsRunning(false);
         }
-      })();
+      };
+
+      const attempt = runAndRest().then((outcome): CaptureOutcome => {
+        // The last reading was in and the sensor was being put to rest when the operator stopped.
+        const isStoppedAtRest =
+          outcome.kind === "captured" && controller.signal.aborted && !lostRef.current;
+        return isStoppedAtRest ? { kind: "stopped", partial: outcome.payload } : outcome;
+      });
 
       inFlightRef.current = attempt;
       return attempt;
