@@ -228,7 +228,7 @@ export class CalibrationRunComparison {
     return `${slug}-${format(exportedAt, "yyyy-MM-dd")}.csv`;
   }
 
-  /** Only an approved run is written; the calibration counts once every block verified. */
+  /** Only an approved run is written; it counts once every block still in force verified. */
   private writtenWord(run: CalibrationDefinitionRun): string | null {
     if (run.status !== "approved") {
       return null;

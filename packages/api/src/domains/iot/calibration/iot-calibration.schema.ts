@@ -524,7 +524,7 @@ export const zCalibrationDefinitionRun = z.object({
   createdAt: z.string().datetime(),
   blocks: z.record(zCoefficientName, zCalibrationRunBlockSummary).nullable(),
   instruments: zRecordedBenchInstrumentList.nullable(),
-  // Set once every block its approval applied has verified on the device; null until then.
+  // Set once every block of its calibration still in force has verified on the device; null until then.
   writtenToDeviceAt: z.string().datetime().nullable(),
 });
 
