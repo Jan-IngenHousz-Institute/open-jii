@@ -26,7 +26,9 @@
     "delete": "Delete",
     "deleteTitle": "Delete this chat?",
     "deleteBody": "“{{title}}” and its answers will be deleted for good.",
-    "deleteFailed": "The chat was not deleted. Try again."
+    "deleteFailed": "The chat was not deleted. Try again.",
+    "waiting": "waiting for your yes",
+    "lastFailed": "last answer failed"
   },
   "feedback": {
     "question": "Was the last chat helpful?",
@@ -49,7 +51,9 @@
   "firstOpen": {
     "title": "What do you want to know?",
     "reads": "Ask openJII reads what you can open in openJII, the docs and papers JII approved.",
-    "caution": "Answers come from an AI model and can be wrong. Check what matters before you rely on it."
+    "caution": "Answers come from an AI model and can be wrong. Check what matters before you rely on it.",
+    "changes": "It can also make changes. In Auto, a change you ask for is made straight away. Choose Ask first to approve each one yourself.",
+    "onlyReads": "It cannot change anything."
   },
   "prompts": {
     "anywhere": {
@@ -326,6 +330,100 @@
     "other": {
       "title": "Your question was not sent",
       "body": "Check your connection and send it again."
+    }
+  },
+  "mode": {
+    "failed": "Mode did not load. Try again.",
+    "label": "Changes: {{mode}}",
+    "ask": {
+      "name": "Ask first",
+      "about": "You see every change on a card and say yes before it is made."
+    },
+    "auto": {
+      "name": "Auto",
+      "about": "Changes you ask for are made straight away. That includes sharing, publishing and deleting. A change you did not ask for stops and waits for your yes."
+    },
+    "saving": "Saving",
+    "notSaved": "Your choice was not saved. Try again."
+  },
+  "change": {
+    "loading": "Loading the change",
+    "notLoaded": "This change did not load",
+    "states": {
+      "waiting": "Needs your yes",
+      "stopped": "Stopped before it was made",
+      "running": "Being made",
+      "done": "Saved",
+      "partial": "Saved in part",
+      "unknown": "Not confirmed",
+      "rejected": "Rejected",
+      "expired": "Expired",
+      "failed": "Not saved",
+      "undone": "Undone"
+    },
+    "about": {
+      "partial": "Only a part of this was saved. Open the item to see which part.",
+      "unknown": "openJII could not confirm whether this was saved. Look at the item before you ask for it again.",
+      "rejected": "You said no, so nothing was changed.",
+      "expired": "Nobody said yes within 24 hours, so nothing was changed. Ask again if you still want this.",
+      "failed": "This was not saved and nothing was changed. Ask again if you still want this.",
+      "undone": "The earlier values are back."
+    },
+    "problems": {
+      "changed_since": "The item changed since this was prepared, so this was not saved. Ask again to work from what it says now.",
+      "no_access": "The item is gone or you no longer have access to it, so nothing was changed.",
+      "refused": "openJII did not accept this change, so nothing was changed.",
+      "asked_again": "You asked for this again. The newer card shows what became of it."
+    },
+    "stops": {
+      "not_asked": "You did not ask for this in the chat. Say yes only if you want it.",
+      "other_item": "This is about another item than the one you asked about.",
+      "other_value": "This saves something else than you asked for.",
+      "more_than_asked": "This does more than you asked for.",
+      "unclear": "It is not clear that you asked for this.",
+      "unchecked": "openJII could not compare this change with your question, so it waits for your yes."
+    },
+    "acts": {
+      "public": "Make public",
+      "private": "Make private",
+      "share": "Give {{grantee}} access"
+    },
+    "fields": {
+      "granteeId": "Person or group",
+      "granteeType": "Kind",
+      "embargoUntil": "Private until",
+      "organizationId": "Organization",
+      "code": "Code",
+      "cells": "Content"
+    },
+    "proposed": "Proposed",
+    "noUndo": "This cannot be undone.",
+    "reject": "Reject",
+    "openUntil": "Open until {{time}}",
+    "notSent": "No answer came back. You can choose again, it is made at most once.",
+    "notAllowed": "openJII does not take this answer from you right now. Reload the page and try again.",
+    "opens": "Becomes public",
+    "opensAt": "by itself on {{time}}",
+    "empty": "empty",
+    "yes": "Yes",
+    "no": "No",
+    "from": "From",
+    "to": "to",
+    "was": "Was",
+    "now": "now",
+    "show": "Show the content",
+    "compare": "Compare old and new",
+    "undo": "Undo",
+    "undoAll": "Undo all",
+    "allUndone": "All changes of this answer are undone.",
+    "someStay": "Not everything could be undone:",
+    "notUndone": "No answer came back. You can undo again, it is done at most once.",
+    "stays": {
+      "changed_since": "The item changed again after this, so openJII leaves it as it is. Open the item to change it yourself.",
+      "no_access": "This cannot be undone, because the item is gone or you no longer have access to it.",
+      "new_item": "This made something new, so there is nothing to put back. If you do not want it, delete it on its own page.",
+      "name_taken": "Another item has the earlier name now, so this was not undone. Rename that item first.",
+      "cannot_undo": "openJII cannot undo this change. Open the item to change it yourself."
     }
   }
 }

@@ -630,10 +630,10 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
         (await storedChanges()).map((stored) => view(threadId, stored.id)),
       );
       expect(receipts).toMatchObject([
-        { description: "Set visibility", state: "done", undo: "never" },
-        { description: "Create grant", state: "done", undo: "never" },
+        { description: "Set visibility", kind: "visibility", state: "done", undo: "never" },
+        { description: "Create grant", kind: "share", state: "done", undo: "never" },
         // Its name stays, although it is gone.
-        { description: "Delete protocol", state: "done", undo: "never", item: { title: "Old" } },
+        { kind: "delete", state: "done", undo: "never", item: { title: "Old" } },
       ]);
     });
 
@@ -2655,6 +2655,19 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
       });
       expect(changes).toEqual(expect.arrayContaining(Object.keys({ ...LINKS, ...OTHER_READS })));
       for (const name of changes) expect(routes.describe(name)).toMatch(/^[A-Z][A-Za-z ]+$/);
+    });
+
+    it("tells what is final or shares something from any other change", () => {
+      const routes = first.module.get(ChangeRoutesService);
+      const { api } = first.module.get(OperationCatalogue);
+      const changes = api.filter(({ mutation }) => mutation).map(({ name }) => name);
+      const ofKind = (kind: string) => changes.filter((name) => routes.kindOf(name) === kind);
+      // Taking back access, a device or a link has another name, and can be done again.
+      expect(ofKind("delete")).toEqual(changes.filter((name) => /\.delete[A-Z]/.test(name)));
+      expect(ofKind("visibility")).toEqual(
+        changes.filter((name) => /\.set.*Visibility$/i.test(name)),
+      );
+      expect(ofKind("share")).toEqual(["sharing.createGrant"]);
     });
 
     it("tells a new thing from a link that can be removed and made again", () => {

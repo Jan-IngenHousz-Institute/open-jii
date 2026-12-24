@@ -1,9 +1,15 @@
 import type { Page } from "@playwright/test";
 
+import { zAssistantPreferences } from "@repo/api/domains/assistant/assistant.schema";
+import type { AssistantPreferences } from "@repo/api/domains/assistant/assistant.schema";
+
+import { cleanupDataExperiment, seedDataExperiment } from "../experiment-data-fixtures.ts";
 import { expect, test } from "../fixtures.ts";
 import { dismissCookieBanner, locale } from "../helpers.ts";
 
 const experiments = `/${locale}/platform/experiments`;
+const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3020";
+const preferences = `${api}/api/v1/assistant/preferences`;
 
 const panel = (page: Page) => page.getByRole("complementary", { name: "Ask openJII" });
 const chat = (page: Page) => panel(page).getByRole("region", { name: "Chat" });
@@ -22,6 +28,13 @@ async function open(page: Page) {
   await expect(page.getByRole("button", { name: "Ask openJII" })).toBeVisible();
   await page.keyboard.press("ControlOrMeta+j");
   await expect(box(page)).toBeFocused();
+}
+
+async function chooseMode(page: Page, mode: "Ask first" | "Auto") {
+  const button = panel(page).getByRole("button", { name: /^Changes: / });
+  await button.click();
+  await page.getByRole("menuitemradio", { name: mode }).click();
+  await expect(button).toHaveAccessibleName(`Changes: ${mode}`);
 }
 
 test.describe("Ask openJII", () => {
@@ -151,5 +164,73 @@ test.describe("Ask openJII", () => {
     await page.keyboard.press("Escape");
     await expect(panel(page)).toBeHidden();
     await expect(page.getByRole("button", { name: "Ask openJII" })).toBeFocused();
+  });
+
+  test.describe("changes the name of an experiment", () => {
+    const oldName = "[E2E] Assistant shade trial";
+    const newName = "[E2E] Assistant heat trial";
+    const title = (page: Page, name: string) =>
+      page.getByRole("heading", { level: 1, name, exact: true });
+    const card = (page: Page) => chat(page).getByRole("region", { name: "Update experiment" });
+
+    async function askForNewName(page: Page, mode: "Ask first" | "Auto") {
+      await page.keyboard.press("ControlOrMeta+j");
+      await expect(panel(page)).toContainText(`About this page: ${oldName}`);
+      await chooseMode(page, mode);
+      await box(page).fill(`Rename this experiment to ${newName}`);
+      await box(page).press("Enter");
+    }
+
+    const cleanUp = async () => {
+      await cleanupDataExperiment(oldName);
+      await cleanupDataExperiment(newName);
+    };
+    let savedMode: AssistantPreferences;
+    test.beforeEach(async ({ page }) => {
+      const saved = await page.request.get(preferences);
+      savedMode = zAssistantPreferences.parse(await saved.json());
+      await cleanUp();
+      await page.goto(`${experiments}/${await seedDataExperiment(oldName)}`);
+      await dismissCookieBanner(page);
+      await expect(title(page, oldName)).toBeVisible();
+    });
+    test.afterEach(cleanUp);
+    test.afterEach(async ({ page }) => {
+      await expect(await page.request.patch(preferences, { data: savedMode })).toBeOK();
+    });
+
+    test("in Auto at once, and takes it back with Undo", async ({ page }) => {
+      let loads = 0;
+      page.on("load", () => (loads += 1));
+      await askForNewName(page, "Auto");
+
+      await expect(card(page).getByRole("status")).toHaveText("Saved", { timeout: 20_000 });
+      await expect(title(page, newName)).toBeVisible();
+
+      await card(page).getByRole("button", { name: "Undo" }).click();
+      await expect(card(page).getByRole("status")).toHaveText("Undone");
+      await expect(card(page).getByRole("link", { name: oldName, exact: true })).toBeVisible();
+      await expect(title(page, oldName)).toBeVisible();
+      expect(loads).toBe(0);
+    });
+
+    test("in Ask first only after a yes", async ({ page }) => {
+      await askForNewName(page, "Ask first");
+      await expect(card(page).getByRole("status")).toHaveText("Needs your yes", {
+        timeout: 20_000,
+      });
+      await expect(chat(page)).toContainText("The card shows the new name.");
+      await expect(title(page, oldName)).toBeVisible();
+
+      await page.reload();
+      await expect(card(page).getByRole("status")).toHaveText("Needs your yes");
+      await expect(title(page, oldName)).toBeVisible();
+
+      await card(page).getByRole("button", { name: "Update experiment" }).click();
+      await expect(card(page).getByRole("status")).toHaveText("Saved");
+      await expect(title(page, newName)).toBeVisible();
+      await page.reload();
+      await expect(title(page, newName)).toBeVisible();
+    });
   });
 });

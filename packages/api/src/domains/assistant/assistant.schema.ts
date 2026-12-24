@@ -335,12 +335,26 @@ export const zAssistantItemType = z.enum([
 ]);
 export type AssistantItemType = z.infer<typeof zAssistantItemType>;
 
+/** The kinds of change that a card has words of its own for. */
+const zAssistantChangeKind = z.enum([
+  /** Takes away a thing that somebody made, with all it holds. */
+  "delete",
+  "visibility",
+  /** Gives a person, a team or an organization access. */
+  "share",
+  "other",
+]);
+
+/** Why a saved change cannot be undone, known before anybody tries. */
+const zAssistantUndoReason = z.enum(["changed_since", "no_access", "new_item"]);
+
 /** One change the assistant made or proposed. Only the owner of its thread can read it. */
 export const zAssistantChange = z.object({
   id: z.guid(),
   turnId: z.guid(),
   /** Such as `protocols.updateProtocol`. */
   operation: z.string(),
+  kind: zAssistantChangeKind,
   /** What the operation does, such as "Update protocol". Always in English. */
   description: z.string(),
   state: zAssistantChangeState,
@@ -396,7 +410,7 @@ export const zAssistantChange = z.object({
    * the item is gone. `never` also when it is not known what this change made, or when it would open
    * an experiment to everyone at once.
    */
-  undo: z.enum(["available", "changed_since", "no_access", "new_item", "never"]),
+  undo: z.enum(["available", "never", ...zAssistantUndoReason.options]),
   createdAt: z.iso.datetime(),
   finishedAt: z.iso.datetime().nullable(),
 });
@@ -404,9 +418,7 @@ export const zAssistantChange = z.object({
 /** `refusal` says why the change stays. An undo that was already made is no refusal. */
 export const zAssistantUndo = z.object({
   change: zAssistantChange,
-  refusal: z
-    .enum(["changed_since", "no_access", "new_item", "name_taken", "cannot_undo"])
-    .nullable(),
+  refusal: z.enum(["name_taken", "cannot_undo", ...zAssistantUndoReason.options]).nullable(),
 });
 
 /** In the order they were undone, so the last change comes first. */
@@ -464,6 +476,7 @@ export const zAssistantMemoryIdPathParam = z.object({ id: zAssistantId });
 
 export type AssistantAnswer = z.infer<typeof zAssistantAnswer>;
 export type AssistantChange = z.infer<typeof zAssistantChange>;
+export type AssistantChangeKind = z.infer<typeof zAssistantChangeKind>;
 export type AssistantChangePart = z.infer<typeof zAssistantChangePart>;
 export type AssistantChangeProblem = z.infer<typeof zAssistantChangeProblem>;
 export type AssistantChangeState = z.infer<typeof zAssistantChangeState>;

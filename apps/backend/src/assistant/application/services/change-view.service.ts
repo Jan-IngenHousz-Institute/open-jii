@@ -43,6 +43,7 @@ export class ChangeViewService {
       const expiresAt = new Date(createdAt.getTime() + PROPOSAL_HOURS * 60 * 60 * 1000);
       return {
         ...{ id, turnId, operation, state, problem, inputDigest },
+        kind: this.routes.kindOf(operation),
         stopped: reason && { reason, sentence },
         item: await this.itemOf(change),
         ...{ description, names },

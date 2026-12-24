@@ -4,7 +4,10 @@ import { z } from "zod";
 
 import { contract } from "@repo/api/contract";
 import { zAssistantItemType } from "@repo/api/domains/assistant/assistant.schema";
-import type { AssistantItemType } from "@repo/api/domains/assistant/assistant.schema";
+import type {
+  AssistantChangeKind,
+  AssistantItemType,
+} from "@repo/api/domains/assistant/assistant.schema";
 import { zSharingResourceType } from "@repo/api/domains/sharing/sharing.schema";
 import type { ResourceAction } from "@repo/auth/access";
 
@@ -91,6 +94,32 @@ export class ChangeRoutesService {
     const label = this.catalogue.published(operation)?.entry.label ?? operation;
     const words = label.replace(/\biot /i, "").toLowerCase();
     return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
+  /** What the card needs to know to name it, and to warn that it is final. */
+  kindOf(operation: string): AssistantChangeKind {
+    const { path = "", inputSchema } = this.catalogue.published(operation) ?? {};
+    if (this.deletes(operation)) return "delete";
+    const sent = Object.keys(propertiesOf(inputSchema)).filter(
+      (name) => !namesIn(path).includes(name),
+    );
+    if (sent.join() === "visibility") return "visibility";
+    return sent.includes("granteeId") ? "share" : "other";
+  }
+
+  /** Whether it takes away a thing that was made, and not only a link that can be made again. */
+  private deletes(operation: string): boolean {
+    const { method, path } = this.catalogue.published(operation) ?? {};
+    // The route for many at once takes their ids in a body, so its path says what it does.
+    if (method === "POST" && path?.endsWith("/bulk-delete")) return true;
+    if (!path || method !== "DELETE") return false;
+    const list = path.slice(0, path.lastIndexOf("/"));
+    const isThing = this.catalogue.api.some(
+      (other) => other.path === path && other.method !== "DELETE",
+    );
+    return (
+      isThing && this.catalogue.api.some((other) => other.path === list && this.isNew(other.name))
+    );
   }
 
   /** Whether it makes something new each time, so that a second one like it is a mistake. */

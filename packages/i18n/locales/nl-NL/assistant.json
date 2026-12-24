@@ -26,7 +26,9 @@
     "delete": "Verwijderen",
     "deleteTitle": "Dit gesprek verwijderen?",
     "deleteBody": "“{{title}}” en de antwoorden erin worden definitief verwijderd.",
-    "deleteFailed": "Het gesprek is niet verwijderd. Probeer het opnieuw."
+    "deleteFailed": "Het gesprek is niet verwijderd. Probeer het opnieuw.",
+    "waiting": "wacht op je ja",
+    "lastFailed": "laatste antwoord mislukt"
   },
   "feedback": {
     "question": "Was het laatste gesprek nuttig?",
@@ -49,7 +51,9 @@
   "firstOpen": {
     "title": "Wat wil je weten?",
     "reads": "Ask openJII leest wat je in openJII kunt openen, de documentatie en artikelen die JII heeft goedgekeurd.",
-    "caution": "Antwoorden komen van een AI-model en kunnen fout zijn. Controleer wat belangrijk is voordat je erop vertrouwt."
+    "caution": "Antwoorden komen van een AI-model en kunnen fout zijn. Controleer wat belangrijk is voordat je erop vertrouwt.",
+    "changes": "Het kan ook wijzigingen maken. Met Auto wordt een wijziging waar je om vraagt meteen uitgevoerd. Met Eerst vragen keur je elke wijziging zelf goed.",
+    "onlyReads": "Het kan niets wijzigen."
   },
   "prompts": {
     "anywhere": {
@@ -326,6 +330,104 @@
     "other": {
       "title": "Je vraag is niet verstuurd",
       "body": "Controleer je verbinding en verstuur de vraag opnieuw."
+    }
+  },
+  "mode": {
+    "failed": "Modus is niet geladen. Probeer het opnieuw.",
+    "label": "Wijzigingen: {{mode}}",
+    "ask": {
+      "name": "Eerst vragen",
+      "about": "Je ziet elke wijziging op een kaart en zegt ja voordat die wordt gemaakt."
+    },
+    "auto": {
+      "name": "Auto",
+      "about": "Wijzigingen waar je om vraagt, worden meteen gemaakt. Dat geldt ook voor delen, publiceren en verwijderen. Een wijziging waar je niet om vroeg, stopt en wacht op je ja."
+    },
+    "saving": "Wordt opgeslagen",
+    "notSaved": "Je keuze is niet opgeslagen. Probeer het opnieuw."
+  },
+  "change": {
+    "loading": "De wijziging wordt geladen",
+    "notLoaded": "Deze wijziging is niet geladen",
+    "states": {
+      "waiting": "Wacht op je ja",
+      "stopped": "Gestopt voordat het werd gemaakt",
+      "running": "Wordt gemaakt",
+      "done": "Opgeslagen",
+      "partial": "Deels opgeslagen",
+      "unknown": "Niet bevestigd",
+      "rejected": "Afgewezen",
+      "expired": "Verlopen",
+      "failed": "Niet opgeslagen",
+      "undone": "Ongedaan gemaakt"
+    },
+    "about": {
+      "partial": "Hiervan is maar een deel opgeslagen. Open het item om te zien welk deel.",
+      "unknown": "openJII kon niet bevestigen of dit is opgeslagen. Bekijk het item voordat je er opnieuw om vraagt.",
+      "rejected": "Je hebt nee gezegd, dus er is niets gewijzigd.",
+      "expired": "Niemand heeft binnen 24 uur ja gezegd, dus er is niets gewijzigd. Vraag het opnieuw als je dit nog wilt.",
+      "failed": "Dit is niet opgeslagen en er is niets gewijzigd. Vraag het opnieuw als je dit nog wilt.",
+      "undone": "De eerdere waarden staan er weer."
+    },
+    "problems": {
+      "changed_since": "Het item is gewijzigd nadat dit werd voorbereid, dus dit is niet opgeslagen. Vraag het opnieuw om uit te gaan van wat er nu staat.",
+      "no_access": "Het item is weg of je hebt er geen toegang meer toe, dus er is niets gewijzigd.",
+      "refused": "openJII accepteerde deze wijziging niet, dus er is niets gewijzigd.",
+      "asked_again": "Je hebt hier opnieuw om gevraagd. Op de nieuwere kaart zie je wat ervan is geworden."
+    },
+    "stops": {
+      "not_asked": "Je hebt hier in de chat niet om gevraagd. Zeg alleen ja als je dit wilt.",
+      "other_item": "Dit gaat over een ander item dan waar je naar vroeg.",
+      "other_value": "Dit slaat iets anders op dan je vroeg.",
+      "more_than_asked": "Dit doet meer dan je vroeg.",
+      "unclear": "Het is niet duidelijk dat je hierom vroeg.",
+      "unchecked": "openJII kon deze wijziging niet met je vraag vergelijken. Daarom wacht die op je ja."
+    },
+    "acts": {
+      "public": "Openbaar maken",
+      "private": "Privé maken",
+      "share": "{{grantee}} toegang geven"
+    },
+    "fields": {
+      "granteeId": "Persoon of groep",
+      "granteeType": "Soort",
+      "embargoUntil": "Privé tot",
+      "organizationId": "Organisatie",
+      "code": "Code",
+      "cells": "Inhoud",
+      "name": "Naam",
+      "description": "Beschrijving",
+      "visibility": "Zichtbaarheid",
+      "role": "Rol"
+    },
+    "proposed": "Voorgesteld",
+    "noUndo": "Dit kan niet ongedaan worden gemaakt.",
+    "reject": "Afwijzen",
+    "openUntil": "Open tot {{time}}",
+    "notSent": "Er kwam geen antwoord terug. Je kunt opnieuw kiezen, het wordt hoogstens één keer gemaakt.",
+    "notAllowed": "openJII neemt dit antwoord nu niet van je aan. Laad de pagina opnieuw en probeer het nog eens.",
+    "opens": "Wordt openbaar",
+    "opensAt": "vanzelf op {{time}}",
+    "empty": "leeg",
+    "yes": "Ja",
+    "no": "Nee",
+    "from": "Van",
+    "to": "naar",
+    "was": "Was",
+    "now": "nu",
+    "show": "Inhoud tonen",
+    "compare": "Oud en nieuw vergelijken",
+    "undo": "Ongedaan maken",
+    "undoAll": "Alles ongedaan maken",
+    "allUndone": "Alle wijzigingen van dit antwoord zijn ongedaan gemaakt.",
+    "someStay": "Niet alles kon ongedaan worden gemaakt:",
+    "notUndone": "Er kwam geen antwoord terug. Je kunt het nog eens ongedaan maken, het gebeurt hoogstens één keer.",
+    "stays": {
+      "changed_since": "Het item is hierna nog eens gewijzigd, dus openJII laat het zoals het is. Open het item om het zelf te wijzigen.",
+      "no_access": "Dit kan niet ongedaan worden gemaakt, omdat het item weg is of je er geen toegang meer toe hebt.",
+      "new_item": "Hier is iets nieuws gemaakt, dus er is geen eerdere versie. Wil je het niet, verwijder het dan op de eigen pagina.",
+      "name_taken": "Een ander item heeft nu de eerdere naam, dus dit is niet ongedaan gemaakt. Geef eerst dat item een andere naam.",
+      "cannot_undo": "openJII kan deze wijziging niet ongedaan maken. Open het item om het zelf te wijzigen."
     }
   }
 }

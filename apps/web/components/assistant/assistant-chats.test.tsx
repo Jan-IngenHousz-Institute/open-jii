@@ -145,6 +145,19 @@ describe("the list", () => {
     expect(assistantPanelState()?.threadId).toBe(NPQ);
   });
 
+  it("marks a chat that waits for a yes and one whose last answer failed", async () => {
+    threads[0].isWaitingForYes = true;
+    threads[1].didLastAnswerFail = true;
+    mountChats();
+    await openList();
+    expect(await screen.findByRole("button", { name: /^PSII efficiency/ })).toHaveTextContent(
+      /· chats\.waiting$/,
+    );
+    expect(screen.getByRole("button", { name: /^NPQ macro/ })).toHaveTextContent(
+      /· chats\.lastFailed$/,
+    );
+  });
+
   it("shows further chats on request and moves the focus to the first of them", async () => {
     threads = Array.from({ length: 5 }, (_, index) =>
       createThread(crypto.randomUUID(), `Chat ${index + 1}`),

@@ -16,6 +16,7 @@ import type { useLinkedAccounts } from "~/hooks/auth/useLinkedAccounts/useLinked
 import type { usePasskeys } from "~/hooks/auth/usePasskeys/usePasskeys";
 
 import type {
+  AssistantChange,
   AssistantChartPart,
   AssistantStatus,
   AssistantThread,
@@ -1759,6 +1760,36 @@ export function createAssistantStatus(overrides: Partial<AssistantStatus> = {}):
     questionsLeft: 34,
     resetsAt: "2026-12-25T00:00:00.000Z",
     canMakeChanges: true,
+    ...overrides,
+  };
+}
+
+/** A change of an experiment's name that waits for a yes. */
+export function createAssistantChange(overrides: Partial<AssistantChange> = {}): AssistantChange {
+  const { state = "waiting" } = overrides;
+  return {
+    id: crypto.randomUUID(),
+    turnId: crypto.randomUUID(),
+    operation: "experiments.updateExperiment",
+    kind: "other",
+    description: "Update experiment",
+    state,
+    problem: null,
+    stopped: null,
+    item: {
+      type: "experiment",
+      title: "Tomato heat trial",
+      experiment: null,
+      path: `/platform/experiments/${crypto.randomUUID()}`,
+    },
+    fields: [{ name: "name", before: "Tomato heat trial", after: "Heat trial 2026" }],
+    names: {},
+    inputDigest: "a".repeat(64),
+    expiresAt: state === "waiting" ? new Date(Date.now() + 3_600_000).toISOString() : null,
+    publicAt: null,
+    undo: "never",
+    createdAt: "2026-12-24T10:00:00.000Z",
+    finishedAt: null,
     ...overrides,
   };
 }
