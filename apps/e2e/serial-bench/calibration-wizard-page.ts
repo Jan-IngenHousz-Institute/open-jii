@@ -21,7 +21,7 @@ export class CalibrationWizardPage {
 
   /** Opens the device's Calibration tab, where its bench sessions are listed, and returns the device's id. */
   async openCalibrationTab(deviceName: string): Promise<string> {
-    await this.page.goto(`/${locale}/platform/devices`);
+    await this.page.goto(`/${locale}/platform/devices?${new URLSearchParams({ q: deviceName })}`);
     await dismissCookieBanner(this.page);
 
     // The device overview page logs a hydration error, so the tab is opened by its address.
