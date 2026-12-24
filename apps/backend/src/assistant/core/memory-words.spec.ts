@@ -21,6 +21,17 @@ describe("sentencesAround", () => {
     expect(sentencesAround(question, "round my values")).toBe(question);
   });
 
+  it.each([
+    ["Use CSV. My plot failed. Use CSV.", "Use CSV", "Use CSV. Use CSV."],
+    [
+      "Use CSV. Never PDF. Why? Use CSV. Never SVG.",
+      "CSV. Never",
+      "Use CSV. Never PDF. Use CSV. Never SVG.",
+    ],
+  ])("leaves out what stands between the sentences in %j", (question, quote, text) => {
+    expect(sentencesAround(question, quote)).toBe(text);
+  });
+
   it.each(["", " ", "I prefer German", "the mean is", "what is the mean"])(
     "finds nothing for %j, which the question does not say",
     (quote) => {
@@ -42,16 +53,26 @@ describe("refusalFor", () => {
   });
 
   it("allows 300 characters and no more", () => {
-    expect(refusalFor("🌱".repeat(300))).toBeNull();
+    expect(refusalFor(`Use ${"🌱".repeat(291)} here`)).toBeNull();
     expect(refusalFor("a".repeat(301))).toContain("300 characters");
   });
 
-  it.each(["I use metric units", "2 decimals, e.g. 0.72, and/or 0.7", "Give µmol m⁻² s⁻¹"])(
-    "allows %j",
+  it.each(["German.", "0.05", "Yes!", "🌱 🌱", "中文"])(
+    "refuses %j, which is under two words",
     (text) => {
-      expect(refusalFor(text)).toBeNull();
+      expect(refusalFor(text)).toContain("fewer than 2 words");
     },
   );
+
+  it.each([
+    "Use German",
+    "请用中文回答。",
+    "I use metric units",
+    "2 decimals, e.g. 0.72, and/or 0.7",
+    "Give µmol m⁻² s⁻¹",
+  ])("allows %j", (text) => {
+    expect(refusalFor(text)).toBeNull();
+  });
 });
 
 it("knows the same words written another way", () => {

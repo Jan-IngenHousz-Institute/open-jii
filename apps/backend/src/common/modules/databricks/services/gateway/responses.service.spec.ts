@@ -73,6 +73,7 @@ describe("DatabricksResponsesService", () => {
       { role: "user", content: QUESTION },
     ],
     tools: [],
+    maxCalls: 12,
     signal: new AbortController().signal,
     confirmSend: () => Promise.resolve(true),
     onUsage: () => undefined,
@@ -186,21 +187,26 @@ describe("DatabricksResponsesService", () => {
       expect(JSON.stringify(again.input)).toContain(JSON.stringify(`{"leaf":"synthetic"}`));
     });
 
-    it("makes the twelfth call without tools, so there is an answer", async () => {
-      respond = (response) => {
-        const stream = openStream(response);
-        if (received.length < DatabricksResponsesService.MAX_MODEL_CALLS) stream.callTools(["{}"]);
-        else stream.text("That is all I found.");
-        stream.finish("response.completed", { status: "completed" });
-      };
-      const run = vi.fn(() => Promise.resolve("{}"));
-      expect(await collect(answer({ tools: [tool(run)] }))).toEqual(["That is all I found."]);
-      expect(run).toHaveBeenCalledTimes(11);
-      expect(received.map(({ body }) => body.tool_choice)).toEqual([
-        ...Array<undefined>(11).fill(undefined),
-        "none",
-      ]);
-    });
+    it.each([12, 11])(
+      "makes the last of %i calls without tools, so there is an answer",
+      async (maxCalls) => {
+        respond = (response) => {
+          const stream = openStream(response);
+          if (received.length < maxCalls) stream.callTools(["{}"]);
+          else stream.text("That is all I found.");
+          stream.finish("response.completed", { status: "completed" });
+        };
+        const run = vi.fn(() => Promise.resolve("{}"));
+        expect(await collect(answer({ tools: [tool(run)], maxCalls }))).toEqual([
+          "That is all I found.",
+        ]);
+        expect(run).toHaveBeenCalledTimes(maxCalls - 1);
+        expect(received.map(({ body }) => body.tool_choice)).toEqual([
+          ...Array<undefined>(maxCalls - 1).fill(undefined),
+          "none",
+        ]);
+      },
+    );
   });
 
   it.each([

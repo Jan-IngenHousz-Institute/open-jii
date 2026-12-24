@@ -800,7 +800,7 @@
         },
         "assistant_turns_failure_reason": {
           "name": "assistant_turns_failure_reason",
-          "value": "\"assistant_turns\".\"failure_reason\" IN ('provider_error', 'time_limit', 'session_ended', 'interrupted', 'answer_too_long')"
+          "value": "\"assistant_turns\".\"failure_reason\" IN ('provider_error', 'time_limit', 'interrupted', 'answer_too_long')"
         },
         "assistant_turns_failed_with_reason": {
           "name": "assistant_turns_failed_with_reason",

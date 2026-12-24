@@ -13,9 +13,10 @@ import { AssistantOperations } from "../../../common/modules/mcp/services/dispat
 import type { AssistantToolName } from "../../../common/modules/mcp/services/dispatch/assistant-operations";
 import { OperationGuidance } from "../../../common/modules/mcp/services/dispatch/operation-guidance";
 import { LibrarySearchService } from "../../../library/application/services/library-search.service";
-import type { FoundPassage } from "../../../library/core/models/library.model";
+import type { LibrarySearchResult } from "../../../library/application/services/library-search.service";
+import type { FoundPassage, LibraryKind } from "../../../library/core/models/library.model";
 import type { AnswerSources } from "../../core/answer-sources";
-import type { AnswerTool } from "../../core/ports/answer-model.port";
+import type { AnswerRequest, AnswerTool } from "../../core/ports/answer-model.port";
 import { shorten } from "../../core/shorten";
 import { ResultSources } from "./result-sources";
 
@@ -23,6 +24,11 @@ import { ResultSources } from "./result-sources";
 export const RESULT_MAX_BYTES = 24_000;
 // The note, the number of the source and the names of the fields they are in need the rest.
 const CONTENT_MAX_BYTES = RESULT_MAX_BYTES - 1_500;
+
+/** Whom one answer is for. */
+export interface AskedBy extends Pick<AnswerRequest, "turnId" | "userId" | "organizationId"> {
+  caller: AssistantCaller;
+}
 
 export interface ResearchTool extends AnswerTool {
   step: (input: unknown) => AssistantStepCode;
@@ -53,7 +59,13 @@ const STEPS = {
   call_operation: "platform",
 } as const satisfies Record<AssistantToolName, AssistantStepCode>;
 
-const LIBRARY_STEPS = { docs: "docs", paper: "papers" } as const;
+const LIBRARY_STEPS = {
+  docs: "docs",
+  paper: "papers",
+} as const satisfies Record<LibraryKind, AssistantStepCode>;
+
+const WORDS_ONLY =
+  "Only the words of the query were searched this time, not its meaning, so a passage that fits can be missing. Other words may find it.";
 
 /** Runs what the model asks for as the researcher, and gives it what it may read next. */
 @Injectable()
@@ -68,7 +80,7 @@ export class AnswerToolsService {
    * turn is still ours, and aborts the signal once it is not.
    */
   forAnswer(
-    caller: AssistantCaller,
+    { caller, turnId, userId, organizationId }: AskedBy,
     sources: AnswerSources,
     signal: AbortSignal,
     renew: () => Promise<unknown>,
@@ -123,12 +135,13 @@ export class AnswerToolsService {
             // Last, because the question leaves openJII to be searched by its meaning.
             await renew();
             signal.throwIfAborted();
-            const found = await this.library.search(query, { ...options, signal });
+            const tags = { turnId, userId, organizationId };
+            const found = await this.library.search(query, { ...options, signal, tags });
             signal.throwIfAborted();
             if (found.isFailure()) {
               throw new InternalServerErrorException("The library cannot be searched right now.");
             }
-            return citedPassages(found.value.passages, sources);
+            return citedPassages(found.value, sources);
           }),
       },
     ];
@@ -142,7 +155,10 @@ function libraryInput(input: unknown) {
 }
 
 /** Whole passages, best first, as many as fit. */
-function citedPassages(found: FoundPassage[], sources: AnswerSources) {
+function citedPassages(
+  { passages: found, wordsOnly }: LibrarySearchResult,
+  sources: AnswerSources,
+) {
   const passages = found.map(passageSource);
   let shown = passages.length;
   while (sizeOf(passages.slice(0, shown)) > CONTENT_MAX_BYTES) shown -= 1;
@@ -153,6 +169,7 @@ function citedPassages(found: FoundPassage[], sources: AnswerSources) {
     ...(shown < found.length && {
       shortened: `These are the first ${shown} of ${found.length} passages. To read the others, ask a narrower question.`,
     }),
+    ...(wordsOnly && { incomplete: WORDS_ONLY }),
     result: { passages: cited },
   };
 }

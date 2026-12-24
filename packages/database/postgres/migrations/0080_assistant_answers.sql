@@ -37,4 +37,4 @@ ALTER TABLE "assistant_usage_days" ADD CONSTRAINT "assistant_usage_days_user_id_
 CREATE UNIQUE INDEX "assistant_turns_one_running" ON "assistant_turns" USING btree ("thread_id") WHERE state = 'running';--> statement-breakpoint
 CREATE INDEX "assistant_turns_by_finish" ON "assistant_turns" USING btree ("finished_at");--> statement-breakpoint
 ALTER TABLE "assistant_turns" ADD CONSTRAINT "assistant_turns_lease" CHECK (num_nonnulls("assistant_turns"."lease_id", "assistant_turns"."lease_expires_at") = CASE WHEN "assistant_turns"."state" = 'running' THEN 2 ELSE 0 END);--> statement-breakpoint
-ALTER TABLE "assistant_turns" ADD CONSTRAINT "assistant_turns_failure_reason" CHECK ("assistant_turns"."failure_reason" IN ('provider_error', 'provider_refused', 'time_limit', 'session_ended', 'interrupted', 'answer_too_long'));
+ALTER TABLE "assistant_turns" ADD CONSTRAINT "assistant_turns_failure_reason" CHECK ("assistant_turns"."failure_reason" IN ('provider_error', 'provider_refused', 'time_limit', 'interrupted', 'answer_too_long'));

@@ -91,8 +91,9 @@ describe("LibrarySearchService", () => {
   });
 
   it("returns the best passage first, with what is needed to cite it", async () => {
-    const { passages } = await search("Do moonferns glow at night?", { limit: 1 });
+    const { passages, wordsOnly } = await search("Do moonferns glow at night?", { limit: 1 });
 
+    expect(wordsOnly).toBe(false);
     expect(passages).toEqual([
       expect.objectContaining({
         kind: "paper",
@@ -141,14 +142,15 @@ describe("LibrarySearchService", () => {
     expect(passages.map(({ title }) => title)).not.toContain("Old");
   });
 
-  it("falls back to words when the question cannot be embedded", async () => {
+  it("falls back to words and says so when the question cannot be embedded", async () => {
     nock.cleanAll();
     nock(`${process.env.DATABRICKS_HOST}`)
       .post(`${DatabricksGatewayService.GATEWAY_ENDPOINT}/embeddings`)
       .reply(400);
 
-    const { passages } = await search("How do I invite somebody?", { limit: 5 });
+    const { passages, wordsOnly } = await search("How do I invite somebody?", { limit: 5 });
 
+    expect(wordsOnly).toBe(true);
     expect(passages.map(({ title }) => title)).toEqual(["Sharing"]);
   });
 
@@ -158,6 +160,7 @@ describe("LibrarySearchService", () => {
     );
 
     expect(await search("invite", { limit: 5 })).toMatchObject({
+      wordsOnly: true,
       passages: [{ title: "Sharing" }],
     });
   });
