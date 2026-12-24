@@ -128,6 +128,11 @@ class SeededMultispeqSpadCalibrationTest(unittest.TestCase):
         self.assertNotIn("coefficients", block)
         self.assertRegex(block["reason"], r"r² 0\.\d{3} is below 0\.97")
         self.assertFalse(block["quality"]["passed"])
+        [code] = block["quality"]["reason_codes"]
+        self.assertEqual(code["code"], "FIT_R2_BELOW_MIN")
+        self.assertEqual(code["reason"], block["reason"])
+        self.assertEqual(code["values"]["min"], 0.97)
+        self.assertLess(code["values"]["value"], 0.97)
 
     def test_rejects_panels_that_all_read_alike_as_a_failed_regression(self):
         alike = {panel: PANEL_SPAD[9] for panel in PANELS}
@@ -136,6 +141,26 @@ class SeededMultispeqSpadCalibrationTest(unittest.TestCase):
 
         self.assertEqual(block["status"], "rejected")
         self.assertEqual(block["reason"], "the linear regression failed at every offset")
+        self.assertEqual(
+            block["quality"]["reason_codes"],
+            [{"code": "FIT_NO_SPAN", "values": {}, "reason": block["reason"]}],
+        )
+
+    def test_rejects_a_panel_that_reflected_no_light_as_one_without_an_absorbance(self):
+        series = panels()
+        reply = json.loads(series["panel_2"][0]["spad"])
+        reply["sample"][0]["set"][0]["absorbance"][1][0] = 0.0
+        series["panel_2"][0]["spad"] = json.dumps(reply)
+
+        block = run(series)["blocks"]["spad"]
+
+        self.assertEqual(block["status"], "rejected")
+        self.assertEqual(
+            [code["code"] for code in block["quality"]["reason_codes"]], ["FIT_NOT_FINITE"]
+        )
+
+    def test_carries_no_reason_code_on_a_fit_that_passes(self):
+        self.assertEqual(run(panels())["blocks"]["spad"]["quality"]["reason_codes"], [])
 
 
 if __name__ == "__main__":

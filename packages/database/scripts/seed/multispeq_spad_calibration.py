@@ -79,28 +79,53 @@ references = [reading["spad_ref"] for reading in readings]
 # The offset whose line fits best. Only a strictly higher r² replaces it, so the lowest
 # offset keeps a tie.
 best = None
+has_absorbances = False
 for offset in range(OFFSET_FROM, OFFSET_TO, OFFSET_STEP):
     da = [delta_absorbance(reading, offset) for reading in readings]
     if any(value is None for value in da):
         continue
+    has_absorbances = True
     fit = linear_regression(da, references)
     if fit is not None and (best is None or fit["r2"] > best["r2"]):
         best = {"offset": offset, "da": da, **fit}
 
 reasons = []
+reason_codes = []
+
+
+def reject(text, code, **values):
+    """Records a failed check as the qc helpers do: its sentence, and the code the page translates."""
+    reasons.append(text)
+    reason_codes.append({"code": code, "values": values, "reason": text})
+
+
 if best is None:
-    reasons.append("the linear regression failed at every offset")
+    reject(
+        "the linear regression failed at every offset",
+        "FIT_NO_SPAN" if has_absorbances else "FIT_NOT_FINITE",
+    )
 else:
     if best["r2"] < MIN_R2:
-        reasons.append(f"r² {best['r2']:.3f} is below {MIN_R2}")
+        reject(
+            f"r² {best['r2']:.3f} is below {MIN_R2}",
+            "FIT_R2_BELOW_MIN",
+            value=best["r2"],
+            min=MIN_R2,
+        )
     if not OFFSET_RANGE[0] < best["offset"] < OFFSET_RANGE[1]:
-        reasons.append(
-            f"the offset {best['offset']} is outside {OFFSET_RANGE[0]} to {OFFSET_RANGE[1]}"
+        reject(
+            f"the offset {best['offset']} is outside {OFFSET_RANGE[0]} to {OFFSET_RANGE[1]}",
+            "FIT_COEFFICIENT_OUT_OF_RANGE",
+            coefficient="offset",
+            value=best["offset"],
+            min=OFFSET_RANGE[0],
+            max=OFFSET_RANGE[1],
         )
 
 quality = {
     "passed": not reasons,
     "reasons": reasons,
+    "reason_codes": reason_codes,
     "r2": None if best is None else round(best["r2"], 5),
     "offset": None if best is None else best["offset"],
     "thresholds": {"r2_min": MIN_R2, "offset_range": list(OFFSET_RANGE)},
