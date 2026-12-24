@@ -1,6 +1,7 @@
 import type {
   AssistantChartPart,
   AssistantLogEvent,
+  AssistantMemoryPart,
   AssistantStepCode,
   AssistantStepGuide,
 } from "@repo/api/domains/assistant/assistant.schema";
@@ -115,6 +116,16 @@ export class AnswerDraft {
   /** Its source goes first, under the number that a mark of the same source has. */
   addChart({ source, ...chart }: Omit<AssistantChartPart, "type">): void {
     this.push({ type: "chart", ...chart, source: this.cite(source) });
+  }
+
+  /** Every event not yet written and then `part`, for a write that has to store them together. */
+  eventsWith(part: AssistantMemoryPart): PositionedEvent[] {
+    return [...this.events(), { position: this.position + 1, event: part }];
+  }
+
+  /** Call it once `eventsWith` is stored, so the part keeps the position it was stored under. */
+  addMemory(part: AssistantMemoryPart): void {
+    this.push(part);
   }
 
   addUsage(usage: TokenUsage): void {
