@@ -115,7 +115,9 @@ channels:
         <li><strong>device_id:</strong> The device id stored on the device.</li>
         <li><strong>id:</strong> The id of the command it answers.</li>
         <li><strong>state:</strong> accepted when the device starts on the command, then applied or failed.
-          busy means another maintenance task was running and the device dropped the command, so send it again later.</li>
+          busy means another maintenance task was running and the device dropped the command, so send it again later.
+          When a command is repeated and its schedule is already installed, the device answers applied at once, without accepted.
+          The detail is then `already applied; checksum verified`.</li>
         <li><strong>detail:</strong> The reason for a failure, or a note on what was applied. Absent on accepted.</li>
         <li><strong>app_version:</strong> The firmware version the device runs.</li>
         <li><strong>script_sha256:</strong> SHA-256 of the schedule file now installed.</li>
@@ -125,7 +127,8 @@ channels:
         <li><strong>script_metadata_verified:</strong> true when those three fields belong to the installed file.</li>
         <li><strong>schedule_source:</strong> none, installed, embedded_default or embedded_fallback.</li>
       </ul>
-      A message that is not valid JSON, or that has no `script`, `payload` or `url`, gets no reply.
+      A message that is not valid JSON, or that has no `script`, `payload` or `url`, gets no reply. Neither does
+      a command that arrives while the device's work queue is full.
     parameters:
       sensorType:
         description: The device family as the device was provisioned with it (Ambyte for an Ambyte).
