@@ -5,6 +5,7 @@ import { Pressable, Text, View } from "react-native";
 import { CalibrationRunStatusTag } from "~/features/calibration/components/calibration-run-status-tag";
 import { useTranslation } from "~/shared/i18n";
 import { luxonLocale } from "~/shared/i18n/luxon-locale";
+import { Tag } from "~/shared/ui/Tag";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
 import type { CalibrationRun } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -23,6 +24,9 @@ export function CalibrationRunRow({ run, name, onPress }: CalibrationRunRowProps
     .setLocale(luxonLocale(i18n.language))
     .toLocaleString(DateTime.DATETIME_MED);
 
+  // A run of a draft holds no version, and nobody can approve it.
+  const isTestRun = run.definitionVersionId === null;
+
   return (
     <Pressable
       onPress={onPress}
@@ -35,7 +39,10 @@ export function CalibrationRunRow({ run, name, onPress }: CalibrationRunRowProps
         </Text>
         <Text className="text-muted-body text-[12px]">{startedAt}</Text>
       </View>
-      <CalibrationRunStatusTag status={run.status} />
+      <View className="items-end gap-1">
+        <CalibrationRunStatusTag status={run.status} />
+        {isTestRun ? <Tag variant="default">{t("history.testRun")}</Tag> : null}
+      </View>
       <ChevronRight size={18} color={themeColors.inactive} />
     </Pressable>
   );

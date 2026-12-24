@@ -149,6 +149,19 @@ describe("SensorCalibrationHistoryScreen", () => {
     });
   });
 
+  it("marks a draft's run as a test run, and no other", async () => {
+    const testRun = {
+      ...COMPUTED,
+      id: "99999999-9999-4999-8999-999999999999",
+      definitionVersion: null,
+      definitionVersionId: null,
+    };
+    renderHistory([testRun, COMPUTED]);
+
+    expect(await screen.findAllByText("history.status.computed")).toHaveLength(2);
+    expect(screen.getAllByText("history.testRun")).toHaveLength(1);
+  });
+
   it("shows the coefficients an approved run put on the sensor, and since when", async () => {
     renderHistory([{ ...COMPUTED, status: "approved" }], inForce("2026-12-02T12:00:00.000Z"));
 

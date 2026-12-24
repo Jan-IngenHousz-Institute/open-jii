@@ -154,6 +154,7 @@
     "loadFailed": "The history could not be loaded.",
     "onSensor": "On the sensor since {{date}}",
     "notOnSensor": "Not written to the sensor",
+    "testRun": "Test run",
     "status": {
       "running": "Running",
       "computed": "Computed",
