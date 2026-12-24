@@ -15,14 +15,17 @@ import {
   zDeviceNotManagedDetails,
   zDeviceRetiredDetails,
   zDeviceServesHiddenExperimentsDetails,
+  zDraftOutOfRangeDetails,
   zExperimentArchivedDetails,
   zFamilyNeverConnectsDetails,
   zFamilyTakesNoSettingsImageDetails,
+  zFirmwareNotReportedDetails,
   zFirmwareOutOfRangeDetails,
   zFitCoefficientOutOfRangeDetails,
   zFlashAlreadyFinishedDetails,
   zNoDetails,
   zNoFirmwareForFamilyDetails,
+  zNoOpenDraftDetails,
   zNoReleasePickedDetails,
   zOutputSchemaFailedDetails,
   zReasonCode,
@@ -142,6 +145,12 @@ describe("REASON_CODES", () => {
 
   it("names the device in a bench reference refusal", () => {
     expect(REASON_CODES.BENCH_REFERENCE).toBe(zBenchReferenceDetails);
+  });
+
+  it("lists the version gate refusals with their values schemas", () => {
+    expect(REASON_CODES.FIRMWARE_NOT_REPORTED).toBe(zFirmwareNotReportedDetails);
+    expect(REASON_CODES.NO_OPEN_DRAFT).toBe(zNoOpenDraftDetails);
+    expect(REASON_CODES.DRAFT_OUT_OF_RANGE).toBe(zDraftOutOfRangeDetails);
   });
 });
 
@@ -312,6 +321,9 @@ describe("isReasonCode", () => {
     expect(isReasonCode("TEST_RUN_NOT_APPROVABLE")).toBe(true);
     expect(isReasonCode("FIRMWARE_OUT_OF_RANGE")).toBe(true);
     expect(isReasonCode("CALIBRATION_NOT_RELEASED")).toBe(true);
+    expect(isReasonCode("FIRMWARE_NOT_REPORTED")).toBe(true);
+    expect(isReasonCode("NO_OPEN_DRAFT")).toBe(true);
+    expect(isReasonCode("DRAFT_OUT_OF_RANGE")).toBe(true);
     expect(isReasonCode("TRANSFER_PHONE_DEVICE")).toBe(true);
   });
 
@@ -388,5 +400,43 @@ describe("zUnitNameMismatchDetails", () => {
 
   it("refuses values without the name the unit read back", () => {
     expect(zUnitNameMismatchDetails.safeParse({ registeredName: "Ambit 07" }).success).toBe(false);
+  });
+});
+
+describe("zFirmwareNotReportedDetails", () => {
+  it("keeps each released range and drops any other field", () => {
+    const ranges = [{ version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: null }];
+
+    const result = zFirmwareNotReportedDetails.safeParse({ ranges, definitionId: "d-1" });
+
+    expect(result.success && result.data).toEqual({ ranges });
+  });
+});
+
+describe("zNoOpenDraftDetails", () => {
+  it("keeps the calibration's name and drops any other field", () => {
+    const result = zNoOpenDraftDetails.safeParse({
+      definitionName: "MiniPAR PAR calibration",
+      definitionId: "d-1",
+    });
+
+    expect(result.success && result.data).toEqual({ definitionName: "MiniPAR PAR calibration" });
+  });
+});
+
+describe("zDraftOutOfRangeDetails", () => {
+  it("keeps the calibration's name and the draft's range, and drops any other field", () => {
+    const range = { minFirmwareVersion: "1.06", maxFirmwareVersion: null };
+
+    const result = zDraftOutOfRangeDetails.safeParse({
+      definitionName: "MiniPAR PAR calibration",
+      range: { ...range, script: "submit({})" },
+      definitionId: "d-1",
+    });
+
+    expect(result.success && result.data).toEqual({
+      definitionName: "MiniPAR PAR calibration",
+      range,
+    });
   });
 });

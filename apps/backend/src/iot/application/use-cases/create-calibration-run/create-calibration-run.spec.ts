@@ -3,7 +3,7 @@ import { StatusCodes } from "http-status-codes";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type { CalibrationOutputSchema } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { calibrationDefinitions, eq, iotDevices } from "@repo/database";
+import { calibrationDefinitions, calibrationRuns, eq, iotDevices } from "@repo/database";
 
 import {
   AppError,
@@ -197,7 +197,7 @@ describe("CreateCalibrationRunUseCase", () => {
   it("records the released version a run relied on", async () => {
     const versionId = await testApp.releaseCalibrationDefinition(definitionId, userId);
 
-    const result = await run();
+    const result = await run({ definitionVersion: 1 });
 
     assertSuccess(result);
     expect(result.value.definitionVersionId).toBe(versionId);
@@ -240,6 +240,48 @@ describe("CreateCalibrationRunUseCase", () => {
       expect(result.value.definitionVersionId).toBe(versionOneId);
       expect(result.value.definitionVersion).toBe(1);
       expect(sentEvent).toMatchObject({ script: "submit({})", outputSchema: OUTPUT_SCHEMA });
+    });
+
+    it("refuses a run that names no version once the draft it tried is released", async () => {
+      const readings = { payload: { par_counts: [{ counts: 1480 }] } };
+      assertSuccess(await run(readings));
+      await testApp.releaseCalibrationDefinition(definitionId, userId);
+
+      const result = await run(readings);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("NO_OPEN_DRAFT");
+      expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
+      const definition = await definitionRepository.findById(definitionId);
+      assertSuccess(definition);
+      expect(result.error.details).toEqual({ definitionName: definition.value?.name });
+      const runs = await testApp.database
+        .select({ versionId: calibrationRuns.definitionVersionId })
+        .from(calibrationRuns)
+        .where(eq(calibrationRuns.definitionId, definitionId));
+      expect(runs).toEqual([{ versionId: null }]);
+    });
+
+    it("refuses a test run once the draft's range leaves the unit out, with the range it has now", async () => {
+      const readings = { payload: { par_counts: [{ counts: 1480 }] } };
+      assertSuccess(await run({ ...readings, firmwareVersion: "1.05" }));
+      const edited = await definitionRepository.update(definitionId, {
+        minFirmwareVersion: "1.06",
+      });
+      assertSuccess(edited);
+
+      const outside = await run({ ...readings, firmwareVersion: "1.05" });
+      const unreported = await run(readings);
+
+      for (const result of [outside, unreported]) {
+        assertFailure(result);
+        expect(result.error.code).toBe("DRAFT_OUT_OF_RANGE");
+        expect(result.error.statusCode).toBe(StatusCodes.BAD_REQUEST);
+        expect(result.error.details).toEqual({
+          definitionName: edited.value?.name,
+          range: { minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+        });
+      }
     });
 
     it("runs the draft as a test run when the body names no version", async () => {
@@ -294,59 +336,16 @@ describe("CreateCalibrationRunUseCase", () => {
         ranges: [{ version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" }],
       });
     });
-  });
 
-  describe("a released calibration run without a number", () => {
-    let versionOneId: string;
-
-    beforeEach(async () => {
-      assertSuccess(
-        await definitionRepository.update(definitionId, { minFirmwareVersion: "1.03" }),
-      );
-      versionOneId = await testApp.releaseCalibrationDefinition(definitionId, userId);
-      assertSuccess(await definitionRepository.openDraft(definitionId));
-      assertSuccess(
-        await definitionRepository.update(definitionId, {
-          minFirmwareVersion: "1.06",
-          script: "submit({ v: 2 })",
-        }),
-      );
-      await testApp.releaseCalibrationDefinition(definitionId, userId);
-    });
-
-    it("runs the latest version whose range holds the unit's firmware", async () => {
-      const result = await run({ firmwareVersion: "1.05" });
-
-      assertSuccess(result);
-      expect(result.value.definitionVersionId).toBe(versionOneId);
-      expect(result.value.definitionVersion).toBe(1);
-      expect(sentEvent).toMatchObject({ script: "submit({})" });
-    });
-
-    it("runs the latest version when the unit reports firmware both hold", async () => {
-      const result = await run({ firmwareVersion: "1.07" });
-
-      assertSuccess(result);
-      expect(result.value.definitionVersion).toBe(2);
-    });
-
-    it("holds a unit that reports no firmware to the latest version's range", async () => {
-      const result = await run();
+    it("refuses a unit that reports no firmware with the version route's code", async () => {
+      const result = await run({ definitionVersion: 1 });
 
       assertFailure(result);
-      expect(result.error.message).toBe(
-        "This calibration requires firmware 1.06; the device did not report a version",
-      );
-    });
-
-    it("refuses a unit no version fits in plain words", async () => {
-      const result = await run({ firmwareVersion: "1.02" });
-
-      assertFailure(result);
-      expect(result.error.code).toBe("BAD_REQUEST");
-      expect(result.error.message).toBe(
-        "This calibration requires firmware 1.06; the device reports 1.02",
-      );
+      expect(result.error.code).toBe("FIRMWARE_NOT_REPORTED");
+      expect(result.error.details).toEqual({
+        ranges: [{ version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" }],
+      });
+      expect(sentEvent).toBeNull();
     });
   });
 
@@ -865,7 +864,13 @@ describe("CreateCalibrationRunUseCase", () => {
 
     const runAsRequester = (sittingId?: string) =>
       useCase.execute(
-        { deviceId: audience.deviceId, definitionId: parSweepId, payload: PAYLOAD, sittingId },
+        {
+          deviceId: audience.deviceId,
+          definitionId: parSweepId,
+          definitionVersion: 1,
+          payload: PAYLOAD,
+          sittingId,
+        },
         audience.requester,
       );
 

@@ -188,8 +188,7 @@ export class CreateCalibrationRunUseCase {
 
   /**
    * A numbered run is the version the version route picked for the unit's firmware. Without a
-   * number, a draft runs as a test run, which records no version and can never be approved, and
-   * a released calibration runs its latest version whose range holds the unit's firmware.
+   * number it is a test run of the open draft, which records no version and can never be approved.
    */
   private async resolveRunnable(
     definition: CalibrationDefinitionDto,
@@ -207,35 +206,33 @@ export class CreateCalibrationRunUseCase {
       return success(this.runnableRelease(release.value));
     }
 
-    const runnable = await this.unnumberedRunnable(definition, body.firmwareVersion);
-    if (runnable.isFailure()) {
-      return failure(runnable.error);
-    }
-
-    const firmwareIssue = firmwareRangeIssue(runnable.value, body.firmwareVersion);
-    if (firmwareIssue) {
-      return failure(AppError.badRequest(firmwareIssue));
-    }
-    return success(runnable.value);
-  }
-
-  private async unnumberedRunnable(
-    definition: CalibrationDefinitionDto,
-    firmware: string | undefined,
-  ): Promise<Result<RunnableCalibration>> {
     const current = await this.definitionRepository.findCurrentRelease(definition.id);
     if (current.isFailure()) {
       return failure(current.error);
     }
-    if (!current.value) {
-      return success({ ...definition, versionId: null });
+    // Readings taken with a draft's steps are never recorded against a release, whose steps may
+    // have changed since.
+    if (current.value) {
+      return failure(
+        AppError.reason(
+          "This calibration has no open draft to test, so a run has to name a released version",
+          "NO_OPEN_DRAFT",
+          { definitionName: definition.name },
+        ),
+      );
     }
 
-    const release = await this.versionResolver.forRun(definition.id, firmware);
-    if (release.isFailure()) {
-      return failure(release.error);
+    const firmwareIssue = firmwareRangeIssue(definition, body.firmwareVersion);
+    if (firmwareIssue) {
+      const { name, minFirmwareVersion, maxFirmwareVersion } = definition;
+      return failure(
+        AppError.reason(firmwareIssue, "DRAFT_OUT_OF_RANGE", {
+          definitionName: name,
+          range: { minFirmwareVersion, maxFirmwareVersion },
+        }),
+      );
     }
-    return success(this.runnableRelease(release.value));
+    return success({ ...definition, versionId: null });
   }
 
   private runnableRelease(release: CalibrationDefinitionVersionDto): RunnableCalibration {

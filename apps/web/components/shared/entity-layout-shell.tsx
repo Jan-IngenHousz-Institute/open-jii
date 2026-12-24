@@ -15,6 +15,11 @@ interface EntityLayoutShellProps {
   children: React.ReactNode;
 }
 
+function isNotFound(error: unknown): boolean {
+  const hasStatus = typeof error === "object" && error !== null && "status" in error;
+  return hasStatus && (error.status === 404 || error.status === 400);
+}
+
 export function EntityLayoutShell({
   isLoading,
   error,
@@ -29,11 +34,17 @@ export function EntityLayoutShell({
     return <PageLoading message={loadingMessage} />;
   }
 
+  if (isNotFound(error)) {
+    notFound();
+  }
+
+  // A read that fails later says nothing about the data on hand, and the page over it may be
+  // measuring, writing to a device or holding unsaved edits.
+  if (hasData) {
+    return <>{children}</>;
+  }
+
   if (error) {
-    const errorObj = error as { status?: number };
-    if (errorObj.status === 404 || errorObj.status === 400) {
-      notFound();
-    }
     return (
       <div className="space-y-6">
         <div>
@@ -47,9 +58,5 @@ export function EntityLayoutShell({
     );
   }
 
-  if (!hasData) {
-    return null;
-  }
-
-  return <>{children}</>;
+  return null;
 }

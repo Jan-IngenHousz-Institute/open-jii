@@ -108,11 +108,19 @@ describe("IotCalibrationRunController", () => {
       .expect(StatusCodes.CREATED);
   }
 
-  async function createRun(definitionId: string): Promise<SuperTestResponse<CalibrationRun>> {
+  async function createRun(
+    definitionId: string,
+    definitionVersion?: number,
+  ): Promise<SuperTestResponse<CalibrationRun>> {
     return testApp
       .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
       .withAuth(userId)
-      .send({ definitionId, payload: PAYLOAD, preInfo: { helloReply: "MiniPAR 1.03" } })
+      .send({
+        definitionId,
+        definitionVersion,
+        payload: PAYLOAD,
+        preInfo: { helloReply: "MiniPAR 1.03" },
+      })
       .expect(StatusCodes.CREATED);
   }
 
@@ -140,7 +148,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("records a computed run for the device (201)", async () => {
-      const response = await createRun(definitionId);
+      const response = await createRun(definitionId, 1);
 
       expect(response.body.status).toBe("computed");
       expect(response.body.deviceId).toBe(deviceId);
@@ -153,7 +161,7 @@ describe("IotCalibrationRunController", () => {
       await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
         .withAuth(userId)
-        .send({ definitionId, payload: {} })
+        .send({ definitionId, definitionVersion: 1, payload: {} })
         .expect(StatusCodes.BAD_REQUEST);
     });
 
@@ -175,7 +183,7 @@ describe("IotCalibrationRunController", () => {
       await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
         .withAuth(outsider)
-        .send({ definitionId: publicDefinitionId, payload: PAYLOAD })
+        .send({ definitionId: publicDefinitionId, definitionVersion: 1, payload: PAYLOAD })
         .expect(StatusCodes.FORBIDDEN);
     });
 
@@ -198,7 +206,12 @@ describe("IotCalibrationRunController", () => {
         const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
           .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId: device.id }))
           .withAuth(userId)
-          .send({ definitionId, payload: PAYLOAD, reportedSerial: "a4cf12aa93b1" })
+          .send({
+            definitionId,
+            definitionVersion: 1,
+            payload: PAYLOAD,
+            reportedSerial: "a4cf12aa93b1",
+          })
           .expect(StatusCodes.BAD_REQUEST);
 
         expect(response.body.message).toContain("reports serial");
@@ -223,7 +236,7 @@ describe("IotCalibrationRunController", () => {
             },
           }),
         );
-        const run = await createRun(bounded.body.id);
+        const run = await createRun(bounded.body.id, 1);
 
         const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
           .post(testApp.resolveOrpcPath(contract.iot.approveCalibrationRun, { runId: run.body.id }))
@@ -246,8 +259,8 @@ describe("IotCalibrationRunController", () => {
       });
 
       it("returns 409 CALIBRATION_SUPERSEDED with its time for a replaced calibration", async () => {
-        const replaced = await approveRun((await createRun(definitionId)).body.id);
-        await approveRun((await createRun(definitionId)).body.id);
+        const replaced = await approveRun((await createRun(definitionId, 1)).body.id);
+        await approveRun((await createRun(definitionId, 1)).body.id);
 
         const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
           .post(
@@ -341,7 +354,7 @@ describe("IotCalibrationRunController", () => {
           const path = testApp.resolveOrpcPath(contract.iot.createCalibrationRun, {
             deviceId: referenceId,
           });
-          const body = { definitionId, payload: PAYLOAD };
+          const body = { definitionId, definitionVersion: 1, payload: PAYLOAD };
 
           const refused: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
             .post(path)
@@ -381,6 +394,19 @@ describe("IotCalibrationRunController", () => {
           expect(refused.body.message).toContain("bench reference");
           expect(refused.body.data).toEqual(refusal);
           expect(recorded.body.inputSource).toBe("external_bench");
+        });
+      });
+
+      it("returns 400 NO_OPEN_DRAFT for a test run sent after its draft was released", async () => {
+        const response: SuperTestResponse<{ message: string; data?: unknown }> = await testApp
+          .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+          .withAuth(userId)
+          .send({ definitionId, payload: PAYLOAD })
+          .expect(StatusCodes.BAD_REQUEST);
+
+        expect(response.body.data).toEqual({
+          code: "NO_OPEN_DRAFT",
+          details: { definitionName: "PAR bench calibration" },
         });
       });
     });
@@ -463,7 +489,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("lists and fetches the device's runs (200)", async () => {
-      const created = await createRun(definitionId);
+      const created = await createRun(definitionId, 1);
 
       const list: SuperTestResponse<CalibrationRun[]> = await testApp
         .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrationRuns, { deviceId }))
@@ -491,7 +517,7 @@ describe("IotCalibrationRunController", () => {
         testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitionRuns, { definitionId: id });
 
       it("lists the calibration's runs on the caller's devices, newest first, without the readings (200)", async () => {
-        const first = await createRun(definitionId);
+        const first = await createRun(definitionId, 1);
         const otherDevice = await testApp.createIotDevice({
           createdBy: userId,
           deviceType: "minipar",
@@ -505,7 +531,7 @@ describe("IotCalibrationRunController", () => {
             }),
           )
           .withAuth(userId)
-          .send({ definitionId, payload: PAYLOAD })
+          .send({ definitionId, definitionVersion: 1, payload: PAYLOAD })
           .expect(StatusCodes.CREATED);
 
         const response: SuperTestResponse<CalibrationDefinitionRun[]> = await testApp
@@ -532,7 +558,7 @@ describe("IotCalibrationRunController", () => {
 
       // As the calibration's other reads: a private one is refused to whoever cannot read it.
       it("returns 403 to a caller who cannot read the calibration, and 404 for none", async () => {
-        await createRun(definitionId);
+        await createRun(definitionId, 1);
         const outsider = await testApp.createTestUser({ name: "Otto Outsider" });
         await testApp.database
           .update(calibrationDefinitions)
@@ -553,7 +579,7 @@ describe("IotCalibrationRunController", () => {
       const created: SuperTestResponse<CalibrationRun> = await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
         .withAuth(userId)
-        .send({ definitionId, payload: PAYLOAD, params: PARAMS })
+        .send({ definitionId, definitionVersion: 1, payload: PAYLOAD, params: PARAMS })
         .expect(StatusCodes.CREATED);
 
       const single: SuperTestResponse<CalibrationRunDetail> = await testApp
@@ -585,7 +611,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("returns no run settings for a run started without them (200)", async () => {
-      const created = await createRun(definitionId);
+      const created = await createRun(definitionId, 1);
 
       const single: SuperTestResponse<CalibrationRunDetail> = await testApp
         .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: created.body.id }))
@@ -609,7 +635,7 @@ describe("IotCalibrationRunController", () => {
       const created: SuperTestResponse<CalibrationRun> = await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
         .withAuth(userId)
-        .send({ definitionId, payload: PAYLOAD, instruments })
+        .send({ definitionId, definitionVersion: 1, payload: PAYLOAD, instruments })
         .expect(StatusCodes.CREATED);
 
       const single: SuperTestResponse<CalibrationRunDetail> = await testApp
@@ -631,7 +657,7 @@ describe("IotCalibrationRunController", () => {
       const created: SuperTestResponse<CalibrationRun> = await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
         .withAuth(userId)
-        .send({ definitionId, payload: PAYLOAD, sittingId })
+        .send({ definitionId, definitionVersion: 1, payload: PAYLOAD, sittingId })
         .expect(StatusCodes.CREATED);
       expect(created.body.sittingId).toBe(sittingId);
 
@@ -652,7 +678,7 @@ describe("IotCalibrationRunController", () => {
       await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
         .withAuth(userId)
-        .send({ definitionId, payload: PAYLOAD, sittingId: "tray-1" })
+        .send({ definitionId, definitionVersion: 1, payload: PAYLOAD, sittingId: "tray-1" })
         .expect(StatusCodes.BAD_REQUEST);
     });
 
@@ -672,7 +698,7 @@ describe("IotCalibrationRunController", () => {
       const created: SuperTestResponse<CalibrationRun> = await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
         .withAuth(userId)
-        .send({ definitionId, payload: PAYLOAD, instruments })
+        .send({ definitionId, definitionVersion: 1, payload: PAYLOAD, instruments })
         .expect(StatusCodes.CREATED);
 
       const single: SuperTestResponse<CalibrationRunDetail> = await testApp
@@ -688,7 +714,7 @@ describe("IotCalibrationRunController", () => {
       const created: SuperTestResponse<CalibrationRun> = await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
         .withAuth(userId)
-        .send({ definitionId, payload: PAYLOAD, unitName })
+        .send({ definitionId, definitionVersion: 1, payload: PAYLOAD, unitName })
         .expect(StatusCodes.CREATED);
 
       const single: SuperTestResponse<CalibrationRunDetail> = await testApp
@@ -710,6 +736,7 @@ describe("IotCalibrationRunController", () => {
         .withAuth(userId)
         .send({
           definitionId,
+          definitionVersion: 1,
           payload: PAYLOAD,
           instruments: [
             { role: "lamp", connected: true, model: "kiprim-dc", acceptedByOperator: false },
@@ -762,7 +789,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("approves a run into the device's active calibration (201)", async () => {
-      const run = await createRun(definitionId);
+      const run = await createRun(definitionId, 1);
 
       const applied = await approveRun(run.body.id);
       expect(applied.body.runId).toBe(run.body.id);
@@ -794,7 +821,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("rejects a run (200)", async () => {
-      const run = await createRun(definitionId);
+      const run = await createRun(definitionId, 1);
 
       const response: SuperTestResponse<CalibrationRun> = await testApp
         .post(testApp.resolveOrpcPath(contract.iot.rejectCalibrationRun, { runId: run.body.id }))
@@ -807,7 +834,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("records the device write and the post-write state (200)", async () => {
-      const run = await createRun(definitionId);
+      const run = await createRun(definitionId, 1);
       const applied = await approveRun(run.body.id);
 
       const response: SuperTestResponse<DeviceCalibration> = await testApp
@@ -856,7 +883,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("returns 400 for a verification naming a series the verify phase does not produce", async () => {
-      const run = await createRun(definitionId);
+      const run = await createRun(definitionId, 1);
       const applied = await approveRun(run.body.id);
 
       await testApp
@@ -876,7 +903,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("returns 400 for a block whose replies go over the cap", async () => {
-      const run = await createRun(definitionId);
+      const run = await createRun(definitionId, 1);
       const applied = await approveRun(run.body.id);
 
       await testApp
@@ -897,7 +924,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("returns 400 for a write naming a block the calibration did not apply", async () => {
-      const run = await createRun(definitionId);
+      const run = await createRun(definitionId, 1);
       const applied = await approveRun(run.body.id);
 
       await testApp
@@ -942,7 +969,7 @@ describe("IotCalibrationRunController", () => {
           granteeId: grantee,
           role: "admin",
         });
-        const run = await createRun(definitionId);
+        const run = await createRun(definitionId, 1);
         calibrationId = (await approveRun(run.body.id)).body.id;
       });
 
@@ -1034,7 +1061,7 @@ describe("IotCalibrationRunController", () => {
 
     it("refuses a Can view grantee a run (403) and records a Can edit grantee's (201)", async () => {
       const path = testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId });
-      const run = { definitionId, payload: PAYLOAD };
+      const run = { definitionId, definitionVersion: 1, payload: PAYLOAD };
 
       await testApp.post(path).withAuth(viewer).send(run).expect(StatusCodes.FORBIDDEN);
       await testApp.post(path).withAuth(editor).send(run).expect(StatusCodes.CREATED);
@@ -1065,7 +1092,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("shows the calibration history to a Can view grantee and a Can edit grantee (200)", async () => {
-      const run = await createRun(definitionId);
+      const run = await createRun(definitionId, 1);
       const paths = [
         testApp.resolveOrpcPath(contract.iot.listDeviceCalibrationRuns, { deviceId }),
         testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: run.body.id }),
@@ -1081,7 +1108,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("refuses a Can view grantee approval (403) and approves for a Can edit grantee (201)", async () => {
-      const run = await createRun(definitionId);
+      const run = await createRun(definitionId, 1);
       const path = testApp.resolveOrpcPath(contract.iot.approveCalibrationRun, {
         runId: run.body.id,
       });
@@ -1091,7 +1118,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("refuses a Can view grantee rejection (403) and rejects for a Can edit grantee (200)", async () => {
-      const run = await createRun(definitionId);
+      const run = await createRun(definitionId, 1);
       const path = testApp.resolveOrpcPath(contract.iot.rejectCalibrationRun, {
         runId: run.body.id,
       });
@@ -1101,7 +1128,7 @@ describe("IotCalibrationRunController", () => {
     });
 
     it("refuses a Can view grantee a write (403) and records a Can edit grantee's (200)", async () => {
-      const applied = await approveRun((await createRun(definitionId)).body.id);
+      const applied = await approveRun((await createRun(definitionId, 1)).body.id);
       const path = testApp.resolveOrpcPath(contract.iot.reportDeviceCalibrationWrite, {
         calibrationId: applied.body.id,
       });
@@ -1128,7 +1155,7 @@ describe("IotCalibrationRunController", () => {
         .insert(experimentDevices)
         .values({ experimentId: experiment.id, deviceId, addedBy: userId });
       await grant("experiment", experiment.id, collaborator, "viewer");
-      const run = await createRun(definitionId);
+      const run = await createRun(definitionId, 1);
 
       await testApp
         .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrationRuns, { deviceId }))
@@ -1209,6 +1236,7 @@ describe("IotCalibrationRunController", () => {
         .withAuth(asUser)
         .send({
           definitionId: spadDefinitionId,
+          definitionVersion: 1,
           payload: SPAD_PAYLOAD,
           reportedSerial: "0a1b2c3d",
         });
@@ -1249,9 +1277,9 @@ describe("IotCalibrationRunController", () => {
     it("refuses every run and device calibration endpoint (403)", async () => {
       const definitionId = (await createDefinition()).body.id;
       await releaseDefinition(definitionId);
-      const approved = await createRun(definitionId);
+      const approved = await createRun(definitionId, 1);
       const applied = await approveRun(approved.body.id);
-      const pending = await createRun(definitionId);
+      const pending = await createRun(definitionId, 1);
       analyticsAdapter.setFlag(FEATURE_FLAGS.CALIBRATION, false);
 
       const endpoints = [
@@ -1261,7 +1289,7 @@ describe("IotCalibrationRunController", () => {
             testApp
               .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
               .withAuth(userId)
-              .send({ definitionId, payload: PAYLOAD }),
+              .send({ definitionId, definitionVersion: 1, payload: PAYLOAD }),
         },
         {
           name: "createExternalCalibrationRun",

@@ -4,6 +4,15 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { isReasonCode } from "@repo/api/shared/errors";
 
+/** What a unit answered about its firmware: null when it named none, undefined before it answers. */
+export type UnitFirmware = string | null | undefined;
+
+/** The query string carries text, so the flag is the text the contract reads. */
+function firmwareQuery(firmware: UnitFirmware) {
+  if (firmware === undefined) return {};
+  return firmware === null ? { firmwareUnreported: "true" } : { firmware };
+}
+
 /** React Query's own count, kept for failures that are not an answer. */
 const RETRIES = 3;
 
@@ -15,18 +24,18 @@ function shouldAskAgain(failureCount: number, error: unknown) {
 }
 
 /**
- * The latest released version whose range holds the firmware, or the latest released one
- * without a firmware. A unit's answer keeps the version shown so far until the fitting one
+ * The latest released version whose range holds what the unit reported, or the latest released
+ * one before it answers. A unit's answer keeps the version shown so far until the fitting one
  * arrives, so the rig does not drop to nothing in between.
  */
 export const useCalibrationVersionForFirmware = (
   definitionId: string | null,
-  firmware: string | undefined,
+  firmware: UnitFirmware,
   options?: { enabled?: boolean },
 ) =>
   useQuery(
     orpc.iot.getCalibrationVersionForFirmware.queryOptions({
-      input: { definitionId: definitionId ?? "", ...(firmware === undefined ? {} : { firmware }) },
+      input: { definitionId: definitionId ?? "", ...firmwareQuery(firmware) },
       enabled: (options?.enabled ?? true) && definitionId !== null,
       placeholderData: keepPreviousData,
       retry: shouldAskAgain,

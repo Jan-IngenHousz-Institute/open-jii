@@ -9,6 +9,7 @@ import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
 import { useAmbitStoredConfiguration } from "@/hooks/iot/useAmbitStoredConfiguration/useAmbitStoredConfiguration";
 import { useApproveCalibrationRun } from "@/hooks/iot/useApproveCalibrationRun/useApproveCalibrationRun";
+import { useAskCalibrationDefinition } from "@/hooks/iot/useAskCalibrationDefinition/useAskCalibrationDefinition";
 import { BenchIdentification } from "@/hooks/iot/useBenchIdentification/bench-identification";
 import type { PhaseResult } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import {
@@ -19,6 +20,8 @@ import {
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
 import { useCalibrationDefinitionVersion } from "@/hooks/iot/useCalibrationDefinitionVersion/useCalibrationDefinitionVersion";
 import { useCalibrationDefinitions } from "@/hooks/iot/useCalibrationDefinitions/useCalibrationDefinitions";
+import { rigSignature } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
+import type { UnitFirmware } from "@/hooks/iot/useCalibrationVersionForFirmware/useCalibrationVersionForFirmware";
 import { useCalibrationVersionForFirmware } from "@/hooks/iot/useCalibrationVersionForFirmware/useCalibrationVersionForFirmware";
 import { useCreateCalibrationRun } from "@/hooks/iot/useCreateCalibrationRun/useCreateCalibrationRun";
 import type {
@@ -41,14 +44,18 @@ import {
   describeOutputSchemaChecks,
   describeRowError,
   firmwareRangeInWords,
+  isRefusal,
 } from "@/util/apiError";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, CircleDashed, Loader2, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import type {
+  CalibrationDefinitionDetail,
+  CalibrationDefinitionVersion,
   CalibrationFamily,
   CalibrationRun,
   CalibrationRunPayload,
@@ -62,7 +69,12 @@ import {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
-import type { CalibrationWriteResults, CommandResult, IDeviceDriver } from "@repo/iot";
+import type {
+  CalibrationWriteResults,
+  CaptureProcedure,
+  CommandResult,
+  IDeviceDriver,
+} from "@repo/iot";
 import {
   AMBIT_COMMANDS,
   AmbitDriver,
@@ -162,6 +174,21 @@ export interface CalibrationWriteSession {
   definitionVersion: CalibrationRun["definitionVersion"];
 }
 
+/** Why the readings are not on record yet, and whether sending the same ones again can help. */
+interface SubmitFailure {
+  error: ApiErrorText;
+  canSendAgain: boolean;
+}
+
+/** What the bench runs, whether that is a released version or the open draft. */
+type RunnableCalibration = Pick<
+  CalibrationDefinitionVersion,
+  "version" | "captureProcedure" | "outputSchema"
+>;
+
+/** Why a run that could have started did not, short of a draft it may not run. */
+type StartHold = { kind: "rigChanged" } | { kind: "unanswered"; error: ApiErrorText };
+
 interface CalibrationWizardProps {
   /** Absent at a bench, which works out the device from what the unit announces. */
   deviceId?: string;
@@ -250,7 +277,7 @@ export function CalibrationWizard({
   const [payload, setPayload] = useState<CalibrationRunPayload | null>(null);
   const [skipped, setSkipped] = useState<SkippedSeriesList>([]);
   const [writtenName, setWrittenName] = useState<UnitNameWrite | undefined>(undefined);
-  const [submitError, setSubmitError] = useState<ApiErrorText | null>(null);
+  const [submitFailure, setSubmitFailure] = useState<SubmitFailure | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [run, setRun] = useState<CalibrationRun | null>(null);
   const [applied, setApplied] = useState<DeviceCalibration | null>(
@@ -284,14 +311,19 @@ export function CalibrationWizard({
   const [chosenDeviceId, setChosenDeviceId] = useState<string | null>(null);
   // What the version was last asked for. A unit taken off the port leaves it, so a sitting
   // keeps its rig from one unit to the next on the same firmware.
-  const [askedFirmware, setAskedFirmware] = useState<string | undefined>(undefined);
-  // The readings belong to the version whose procedure took them, whatever shows by the time
-  // they are recorded. A draft's run names none and is a test run.
-  const runVersionRef = useRef<number | undefined>(undefined);
+  const [askedFirmware, setAskedFirmware] = useState<UnitFirmware>(undefined);
+  // What the bench started on, kept until the next start or the next unit. A release or an edit
+  // the page learns of meanwhile changes neither the steps, the rig nor the version on record.
+  const [started, setStarted] = useState<RunnableCalibration | null>(null);
+  const [startHold, setStartHold] = useState<StartHold | null>(null);
+  const [isAskingDraft, setIsAskingDraft] = useState(false);
+  // Counts the procedures started. The effect below runs each one on what the page holds by then.
+  const [starts, setStarts] = useState(0);
 
   // A draft is never offered on a device; it runs as a test run from its own page.
   const definitions = useCalibrationDefinitions(family, { releasedOnly: true });
-  const draft = useCalibrationDefinition(runsDraft ? definitionId : null);
+  const latestDraft = useCalibrationDefinition(runsDraft ? definitionId : null).data;
+  const askDefinition = useAskCalibrationDefinition();
   // A write is checked by the version its run recorded, whatever fits the unit by now.
   const recorded = useCalibrationDefinitionVersion(
     definitionId,
@@ -306,8 +338,9 @@ export function CalibrationWizard({
   });
   // A refused unit falls back to the latest release's rig, which is what showed before it answered.
   const version = isWriteOnly ? recorded.data : (fitting.data ?? latest.data);
-  const procedure = runsDraft ? draft.data?.captureProcedure : version?.captureProcedure;
-  const outputSchema = runsDraft ? draft.data?.outputSchema : version?.outputSchema;
+  const runnable: RunnableCalibration | undefined = started ?? (runsDraft ? latestDraft : version);
+  const procedure = runnable?.captureProcedure;
+  const outputSchema = runnable?.outputSchema;
   const capture = useCalibrationCapture(procedure, family, serialNumber ?? null, definitionId);
   // A write-only session creates no run, so there is no state before it to record.
   const storedConfiguration = useAmbitStoredConfiguration(capture.connection?.driver, !isWriteOnly);
@@ -451,20 +484,33 @@ export function CalibrationWizard({
   // The record before the session is the unit's whole configuration, so it waits for it.
   const isConfigurationUnread =
     configurationRead.kind === "reading" || configurationRead.kind === "failed";
+  const isFlashSettled =
+    !isFlashDue && !isFlashFailed && !sittingFlash.isFlashing && !isReleasesLoading;
+  // Asked again when a draft's answer comes back, since the bench can change while it is waited for.
+  const isBenchReady =
+    capture.canStart && runDeviceId !== null && !isConfigurationUnread && isFlashSettled;
   // A version the contract would refuse is left out rather than failing the submission.
   const parsedFirmware =
     connection?.identity.firmwareVersion === undefined
       ? undefined
       : zReportedFirmwareVersion.safeParse(connection.identity.firmwareVersion);
   const reportedFirmware = parsedFirmware?.success === true ? parsedFirmware.data : undefined;
-  const isFirmwareAsked = askedFirmware !== undefined;
+  const unitFirmware: UnitFirmware =
+    connection === undefined ? undefined : (reportedFirmware ?? null);
   // The version shown was picked for the unit on the port, not for the one before it.
+  const isUnitAsked = unitFirmware !== undefined && askedFirmware === unitFirmware;
+  // A released version never changes, so the last answer for this firmware stands while the
+  // server cannot be reached. Only a refusal, or an answer still on its way, holds the unit.
   const isRouteAnswered =
-    connection !== undefined &&
-    askedFirmware === reportedFirmware &&
-    (isFirmwareAsked ? fitting.isSuccess && !fitting.isPlaceholderData : latest.isSuccess);
-  // A write holds the unit to its run's version. One that reports no firmware goes ahead, as the
-  // version route lets it.
+    isUnitAsked &&
+    fitting.data !== undefined &&
+    !fitting.isPlaceholderData &&
+    !fitting.isFetching &&
+    !isRefusal(fitting.error);
+  const draftRefusal = latestDraft === undefined ? null : refusalOf(latestDraft);
+  const canTryDraft = latestDraft !== undefined && draftRefusal === null;
+  // A write holds the unit to its run's version. One that reports no firmware goes ahead, since
+  // nothing it says contradicts the run it already has.
   const outsideRunVersion =
     isWriteOnly &&
     version !== undefined &&
@@ -474,12 +520,13 @@ export function CalibrationWizard({
       : null;
   const isRunVersionHeld =
     connection !== undefined && recorded.isSuccess && outsideRunVersion === null;
-  const isVersionPicked = isWriteOnly ? isRunVersionHeld : runsDraft || isRouteAnswered;
+  const isCaptureVersionPicked = runsDraft ? canTryDraft : isRouteAnswered;
+  const isVersionPicked = isWriteOnly ? isRunVersionHeld : isCaptureVersionPicked;
 
   useEffect(() => {
-    if (connection === undefined) return;
-    setAskedFirmware(reportedFirmware);
-  }, [connection, reportedFirmware]);
+    if (unitFirmware === undefined) return;
+    setAskedFirmware(unitFirmware);
+  }, [unitFirmware]);
 
   // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
   const writableFamily = isSensorFamily(family) ? family : null;
@@ -489,12 +536,7 @@ export function CalibrationWizard({
   const unitCoefficients = useUnitCoefficients(isReviewed ? connection : undefined);
   const nameMaxLength =
     writableFamily === null ? undefined : DEVICE_NAME_MAX_LENGTH[writableFamily];
-  const isNameWritten = procedure !== undefined && writesDeviceName(procedure, isWriteOnly);
-  // Settled before Next, so a name the unit cannot take sends nothing to the bench at all.
-  const nameRule =
-    isNameWritten && nameMaxLength !== undefined && runDeviceId !== null
-      ? deviceNameIssue(recordName, nameMaxLength)
-      : null;
+  const nameRule = nameRuleOf(procedure);
   const isNameRefused = nameRule !== null;
   // A write-only session never measures anything, so its rail is the two phases it has.
   const phases = isWriteOnly ? PHASE_ORDER.filter((name) => name !== "measure") : PHASE_ORDER;
@@ -504,6 +546,9 @@ export function CalibrationWizard({
   const runningStep = capture.events.findLast((event) => event.kind === "step");
   const activeStep = capture.isRunning && runningStep?.kind === "step" ? runningStep.index : null;
   const isRunComputed = run?.status === "computed";
+  // Nothing was sent, so the whole procedure is what another pass repeats.
+  const canRetryCapture =
+    capture.failure !== null && !capture.isRunning && !isSubmitting && submitFailure === null;
   // A test run tried a draft; its fit is shown, but only a released calibration's run is approved.
   const isTestRun = run?.definitionVersionId === null;
   const isDeciding = approveRun.isPending || rejectRun.isPending;
@@ -704,15 +749,16 @@ export function CalibrationWizard({
   ) {
     // A run records which device it was taken on, so a unit the fleet does not hold has
     // nowhere to be recorded and the bench says so rather than posting it somewhere.
-    if (definitionId === null || !connection || runDeviceId === null) return;
+    if (definitionId === null || started === null || !connection || runDeviceId === null) return;
 
     setIsSubmitting(true);
-    setSubmitError(null);
+    setSubmitFailure(null);
     try {
       const created = await createRun.mutateAsync({
         deviceId: runDeviceId,
         definitionId,
-        definitionVersion: runVersionRef.current,
+        // Naming no version is what makes it a test run of the draft.
+        definitionVersion: runsDraft ? undefined : started.version,
         payload: readings,
         skippedSeries: notRun.length > 0 ? notRun : undefined,
         firmwareVersion: reportedFirmware,
@@ -732,17 +778,104 @@ export function CalibrationWizard({
       setStep(isSitting ? "recorded" : "review");
     } catch (error) {
       const refusal = describeApiError(error, t, locale);
-      setSubmitError(refusal);
+      setSubmitFailure({ error: refusal, canSendAgain: !isRefusal(error) });
       noteFailure("recorded", { source: "platform", error: refusal });
     } finally {
       setIsSubmitting(false);
     }
   }
 
+  /** Why the unit on the port may not run a test run of the draft as given; the server refuses the same. */
+  function refusalOf(definition: CalibrationDefinitionDetail): string | null {
+    if (!definition.isDraft) return t("iot.calibration.connect.draftReleased");
+
+    const isOutside =
+      connection !== undefined && firmwareRangeIssue(definition, reportedFirmware) !== null;
+    if (!isOutside) return null;
+
+    const range = firmwareRangeInWords(definition, t);
+    return reportedFirmware === undefined
+      ? t("iot.calibration.connect.outsideDraftUnreported", { range })
+      : t("iot.calibration.connect.outsideDraft", { range, firmware: reportedFirmware });
+  }
+
+  /** Settled before Next, so a name the unit cannot take sends nothing to the bench at all. */
+  function nameRuleOf(calibrationProcedure: CaptureProcedure | undefined) {
+    const isNameWritten =
+      calibrationProcedure !== undefined && writesDeviceName(calibrationProcedure, isWriteOnly);
+    return isNameWritten && nameMaxLength !== undefined && runDeviceId !== null
+      ? deviceNameIssue(recordName, nameMaxLength)
+      : null;
+  }
+
+  /** Starts the bench on the calibration given, or asks for the instruments it needs instead. */
+  function beginOn(next: RunnableCalibration, connectedRig: string) {
+    if (rigSignature(next.captureProcedure) !== connectedRig) {
+      setStarted(null);
+      setStartHold({ kind: "rigChanged" });
+      setStep("connect");
+      return;
+    }
+
+    // The Connect step says which rule the unit's name breaks.
+    if (nameRuleOf(next.captureProcedure) !== null) {
+      setStarted(null);
+      setStep("connect");
+      return;
+    }
+
+    if (step === "connect") {
+      // The unit or an instrument can come off its port while the server answers.
+      if (!isBenchReady) return;
+      continueToCapture();
+    }
+
+    setStarted(next);
+    setPayload(null);
+    setStep("capture");
+    setStarts((count) => count + 1);
+  }
+
+  function beginOnDraft(answer: CalibrationDefinitionDetail, connectedRig: string) {
+    if (refusalOf(answer) === null) beginOn(answer, connectedRig);
+  }
+
+  const beginOnDraftRef = useRef(beginOnDraft);
+  beginOnDraftRef.current = beginOnDraft;
+
+  const isLeavingRef = useRef(false);
+
+  /**
+   * The one way into a whole procedure. It costs the operator minutes, so a test run first asks
+   * whether its draft still stands: a release or an edit reaches this page no other way.
+   */
+  async function beginProcedure() {
+    setStartHold(null);
+    const connectedRig = rigSignature(procedure);
+    if (!runsDraft) {
+      if (version !== undefined) beginOn(version, connectedRig);
+      return;
+    }
+    if (definitionId === null) return;
+
+    setIsAskingDraft(true);
+    try {
+      const answer = await askDefinition(definitionId);
+      if (!isLeavingRef.current) beginOnDraftRef.current(answer, connectedRig);
+    } catch (error) {
+      setStartHold({ kind: "unanswered", error: describeApiError(error, t, locale) });
+    } finally {
+      setIsAskingDraft(false);
+    }
+  }
+
+  // The turn whose capture started last.
+  const captureStartedRef = useRef<number | null>(null);
+
   // The readings are kept whichever way the submission went: a session that reached the
   // end of the bench must never be asked to run the whole sweep again over a failed POST.
   async function startCapture() {
-    runVersionRef.current = runsDraft ? undefined : version?.version;
+    captureStartedRef.current = turn;
     const result = await capture.capture({ name: recordName });
     if (result.kind !== "captured") return;
 
@@ -768,28 +901,14 @@ export function CalibrationWizard({
     });
   }, [step]);
 
-  // A retry stays on the step, so it starts the procedure itself; the effect would not re-fire for an unchanged step.
-  const captureStartedRef = useRef(false);
   useEffect(() => {
-    if (step !== "capture" || captureStartedRef.current) return;
-    captureStartedRef.current = true;
+    if (starts === 0) return;
     void startCaptureRef.current();
-  }, [step]);
-
-  function retryCapture() {
-    void startCapture();
-  }
+  }, [starts]);
 
   function retrySubmit() {
     if (!payload) return;
     void submitRun(payload, skipped, writtenName);
-  }
-
-  // A run that computed nothing leaves the bench as it stands, so another pass starts at once.
-  function runAgain() {
-    setPayload(null);
-    setStep("capture");
-    void startCapture();
   }
 
   async function approve() {
@@ -942,6 +1061,7 @@ export function CalibrationWizard({
   // Awaited: the teardown behind it rests the bench through the device's own driver, and a
   // close that did not wait would pull the port out from under that.
   async function closeWizard() {
+    isLeavingRef.current = true;
     const notAtRest = await capture.leave();
     if (notAtRest !== null) {
       toast({
@@ -1007,10 +1127,8 @@ export function CalibrationWizard({
   }
 
   function versionRefusal() {
-    if (runsDraft || isWriteOnly) return null;
-    return (
-      latest.error ?? (isFirmwareAsked && askedFirmware === reportedFirmware ? fitting.error : null)
-    );
+    if (runsDraft || isWriteOnly || isRouteAnswered) return null;
+    return latest.error ?? (isUnitAsked ? fitting.error : null);
   }
 
   function renderVersionRefusal() {
@@ -1041,6 +1159,64 @@ export function CalibrationWizard({
     );
   }
 
+  /** Beside every control that starts a run: why it may not start, or why it did not. */
+  function renderStartNotice() {
+    if (draftRefusal !== null) {
+      return (
+        <Alert variant="destructive">
+          <AlertDescription>{draftRefusal}</AlertDescription>
+        </Alert>
+      );
+    }
+    if (startHold === null) return null;
+    if (startHold.kind === "rigChanged") {
+      return (
+        <Alert>
+          <AlertDescription>{t("iot.calibration.connect.rigChanged")}</AlertDescription>
+        </Alert>
+      );
+    }
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>
+          {t("iot.calibration.connect.draftUnchecked")}
+          <ApiErrorDetail error={startHold.error} />
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  /** Nothing more can be done for this unit: the session ends, or a sitting takes the next one. */
+  function renderUnitOver() {
+    return (
+      <CalibrationWizardActions
+        secondary={isSitting && renderMoveOn()}
+        primary={renderClose()}
+      />
+    );
+  }
+
+  /** Another pass over the bench, which a draft that may no longer run does not get. */
+  function renderRetryActions(leave: ReactNode) {
+    if (draftRefusal !== null) return renderUnitOver();
+    return (
+      <CalibrationWizardActions
+        secondary={leave}
+        primary={
+          <Button type="button" onClick={() => void beginProcedure()} disabled={isAskingDraft}>
+            {isAskingDraft && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
+            {t("iot.calibration.capture.retry")}
+          </Button>
+        }
+      />
+    );
+  }
+
+  function chooseDefinition(id: string) {
+    setDefinitionId(id);
+    setStartHold(null);
+  }
+
   function renderChoose() {
     return (
       <div className="space-y-4">
@@ -1049,7 +1225,7 @@ export function CalibrationWizard({
           isLoading={definitions.isLoading}
           isError={definitions.isError}
           selectedId={definitionId}
-          onSelect={setDefinitionId}
+          onSelect={chooseDefinition}
         />
         {renderVersionRefusal()}
       </div>
@@ -1298,12 +1474,11 @@ export function CalibrationWizard({
     void readInBootloader();
   }
 
+  /** What a sitting settles about the unit as it leaves Connect to be measured. */
   function continueToCapture() {
-    if (unitDevice !== undefined) {
-      void joinGroup(unitDevice, turn);
-      noteFlashSkipped(unitDevice);
-    }
-    setStep("capture");
+    if (unitDevice === undefined) return;
+    void joinGroup(unitDevice, turn);
+    noteFlashSkipped(unitDevice);
   }
 
   /** A unit measured with no flash where one was due says why on its row. */
@@ -1474,6 +1649,7 @@ export function CalibrationWizard({
         )}
         {renderFlash()}
         {renderVersionRefusal()}
+        {renderStartNotice()}
         {renderOutsideRunVersion()}
         {renderNameRefusal()}
         {!runsDraft && isVersionPicked && version !== undefined && (
@@ -1515,12 +1691,7 @@ export function CalibrationWizard({
     );
     // The unit stays unregistered, so the sitting can only go on without it.
     const isRegistrationRefused = spotRegistration?.status === "refused";
-    const isUnitReady =
-      capture.canStart &&
-      runDeviceId !== null &&
-      !isConfigurationUnread &&
-      isVersionPicked &&
-      !isNameRefused;
+    const isUnitReady = isBenchReady && isVersionPicked && !isNameRefused;
     // A flash needs only the unit, so the bench's other roles can be bound while it runs.
     const isUnitOnPortFlashable =
       connection?.family === family && capture.unit?.kind !== "mismatch" && !isConfigurationUnread;
@@ -1575,9 +1746,10 @@ export function CalibrationWizard({
     return (
       <Button
         type="button"
-        onClick={continueToCapture}
-        disabled={!isUnitReady || isFlashFailed || sittingFlash.isFlashing || isReleasesLoading}
+        onClick={() => void beginProcedure()}
+        disabled={!isUnitReady || isAskingDraft}
       >
+        {isAskingDraft && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
         {t("iot.calibration.cta.next")}
       </Button>
     );
@@ -1629,11 +1801,12 @@ export function CalibrationWizard({
         )}
         {renderCaptureFailure()}
         {renderRestFailure()}
-        {submitError !== null && (
+        {canRetryCapture && renderStartNotice()}
+        {submitFailure !== null && (
           <Alert variant="destructive">
             <AlertDescription>
               {t("iot.calibration.capture.submitFailed")}
-              <ApiErrorDetail error={submitError} />
+              <ApiErrorDetail error={submitFailure.error} />
             </AlertDescription>
           </Alert>
         )}
@@ -1667,8 +1840,9 @@ export function CalibrationWizard({
     }
     if (isSubmitting) return null;
 
+    if (submitFailure?.canSendAgain === false) return renderUnitOver();
     // The readings survived; only recording them failed, so that is all a retry repeats.
-    if (submitError !== null) {
+    if (submitFailure !== null) {
       return (
         <CalibrationWizardActions
           secondary={renderFailureExits()}
@@ -1680,18 +1854,7 @@ export function CalibrationWizard({
         />
       );
     }
-    if (capture.failure === null) return null;
-
-    return (
-      <CalibrationWizardActions
-        secondary={renderFailureExits()}
-        primary={
-          <Button type="button" onClick={retryCapture}>
-            {t("iot.calibration.capture.retry")}
-          </Button>
-        }
-      />
-    );
+    return canRetryCapture ? renderRetryActions(renderFailureExits()) : null;
   }
 
   function renderReview() {
@@ -1712,6 +1875,7 @@ export function CalibrationWizard({
           outputSchema={outputSchema}
           unitCoefficients={unitCoefficients}
         />
+        {!isRunComputed && renderStartNotice()}
       </div>
     );
   }
@@ -1719,19 +1883,10 @@ export function CalibrationWizard({
   function renderReviewActions() {
     if (!run) return null;
     if (!isRunComputed) {
-      return (
-        <CalibrationWizardActions
-          secondary={
-            <Button type="button" variant="outline" onClick={() => void closeWizard()}>
-              {t("iot.calibration.done.close")}
-            </Button>
-          }
-          primary={
-            <Button type="button" onClick={runAgain}>
-              {t("iot.calibration.capture.retry")}
-            </Button>
-          }
-        />
+      return renderRetryActions(
+        <Button type="button" variant="outline" onClick={() => void closeWizard()}>
+          {t("iot.calibration.done.close")}
+        </Button>,
       );
     }
     return (
@@ -2042,7 +2197,7 @@ export function CalibrationWizard({
     setPayload(null);
     setSkipped([]);
     setWrittenName(undefined);
-    setSubmitError(null);
+    setSubmitFailure(null);
     setApplied(null);
     setWriteResults(null);
     setWriteId(null);
@@ -2055,7 +2210,8 @@ export function CalibrationWizard({
     setVerifyOutcome(null);
     setHasChecked(false);
     setChosenDeviceId(null);
-    captureStartedRef.current = false;
+    setStarted(null);
+    setStartHold(null);
     setRegistration(null);
     setBootRead(null);
     sittingFlash.forget();
@@ -2066,6 +2222,8 @@ export function CalibrationWizard({
   async function nextUnit() {
     forgetUnit();
     setTurn((current) => current + 1);
+    // The next unit on the same firmware is the same question, which nothing else would ask again.
+    if (isPickedByRoute) void fitting.refetch();
     await capture.releaseUnit();
     setStep("connect");
   }
@@ -2073,7 +2231,7 @@ export function CalibrationWizard({
   /** A unit that failed its turn keeps its row and reason; the sitting goes on to the next one. */
   function moveOn() {
     // A capture failure outlives its unit, so a turn that never reached capture failed nothing there.
-    const failure = captureStartedRef.current ? describeFailure() : null;
+    const failure = captureStartedRef.current === turn ? describeFailure() : null;
     if (failure !== null) {
       noteFailure("recorded", { source: "bench", ...failure });
     }

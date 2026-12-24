@@ -114,7 +114,10 @@ approved or written to a device, so nobody is asked to approve it. A test run ca
 a **Test run** badge where a run of a released procedure shows its version, on its own
 page and in the device's **Bench sessions** list. Its review offers only **Reject**,
 to close it, with a note that the procedure has to be released first. You can keep
-editing a draft between test runs, as often as you like.
+editing a draft between test runs, as often as you like. A test run is held to the
+draft's own firmware range, so a unit outside it is refused when it connects. If the
+draft is released while a test run is under way, or its range is changed to leave the
+unit out, that run cannot be recorded, and you start a new one.
 
 When the procedure works, select **Release** on its page. The confirmation says how
 many test runs the draft has; releasing does not need any. Once released, the
@@ -146,13 +149,15 @@ Each version applies to a range of firmware, from **Minimum firmware** to **Newe
 firmware**, where **Any** leaves that end open. The newest cannot be below the
 minimum. **Calibrate** on a device runs the latest released version whose range holds
 the firmware the unit reports, and the details say which version that is for each
-range. A unit that reports no firmware runs the latest released version. Nothing ties
-a device or an experiment to one version: once a new version is released, the next
-calibration of each unit uses it if its firmware fits. When firmware changes how a
-device stores its coefficients, release a new version whose **Minimum firmware** is the
-first firmware that needs it. Where two ranges overlap, the higher version wins, so
-units on that firmware or later run the new version and units on older firmware keep
-running the earlier one.
+range. A unit that reports no firmware cannot be held to a range, so it runs the latest
+released version with **Any** at both ends, and is refused when there is none. Nothing
+ties a device or an experiment to one version: once a new version is released, the next
+calibration of each unit uses it if its firmware fits. A session that is already
+measuring keeps the version it started on and is recorded under it. When firmware
+changes how a device stores its coefficients, release a new version whose **Minimum
+firmware** is the first firmware that needs it. Where two ranges overlap, the higher
+version wins, so units on that firmware or later run the new version and units on older
+firmware keep running the earlier one.
 
 While a draft is open, **Run at the bench** on the procedure's page asks what to run:
 the draft, as a test run, or the released version that fits the unit, whose runs can
@@ -217,7 +222,9 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    which version the unit runs; if that version needs other instruments, the
    connected ones are released and you connect them again. A unit on firmware no
    released version covers is refused here, before anything is measured, with the
-   firmware each released version applies to.
+   firmware each released version applies to. So is a unit that reports no firmware
+   when every released version has a range, and a unit outside the draft's range on a
+   test run.
    An Ambit restarts once it is connected, so the wizard can record the
    configuration it holds. Coming back can take up to 20 seconds, and the run
    waits for it. A unit that does not come back ends the wait with the reason
@@ -238,7 +245,10 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
    set everything up before you select **Continue** or **Record**. **Stop** ends
-   the run without recording anything.
+   the run without recording anything. If the platform cannot be reached when the
+   run ends, the readings stay on the page and **Record these readings again** sends
+   them once more. If the platform refuses them, the page says why, and you start a
+   new run.
    A step that names the unit asks first, showing the name the unit holds now
    beside the one from the device's record. **Write the name** writes it and reads
    it back; **Cancel the run** ends the run with nothing written. If the unit reads
@@ -557,11 +567,12 @@ device**, so you can write it later from the bench. That session runs the same
 serial check: **Continue** stays disabled while the unit on the port reports
 another serial, and the write asks you to confirm. The write is checked with the
 version the session ran, and a unit whose firmware that version does not apply
-to is not written. A session counts as written once every block it approved is
-verified, at the time of the write that verified the last of them. A session
-whose calibration a later approval on the device replaced can no longer be
-written: it offers no **Write to device**, and **Written to the device** says a
-later approval replaced it. Under
+to is not written. A unit that reports no firmware is let through, because nothing
+it says contradicts the session it already has. A session counts as written once
+every block it approved is verified, at the time of the write that verified the
+last of them. A session whose calibration a later approval on the device replaced
+can no longer be written: it offers no **Write to device**, and **Written to the
+device** says a later approval replaced it. Under
 **Written to the device**, a written session says when it was written with every
 block verified, and shows the serial the written unit reported, or that it
 reported none. A session with a write in which a block failed, and no later write

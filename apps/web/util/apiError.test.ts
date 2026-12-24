@@ -14,6 +14,7 @@ import {
   describeOutputSchemaChecks,
   describeReason,
   describeRowError,
+  isRefusal,
   parseApiError,
 } from "./apiError";
 
@@ -209,6 +210,27 @@ describe("describeApiError", () => {
       );
     });
 
+    it("says a unit reported no firmware, and which firmware would fit", () => {
+      const error = refusal("FIRMWARE_NOT_REPORTED", {
+        ranges: [{ version: 1, minFirmwareVersion: "1.06", maxFirmwareVersion: null }],
+      });
+
+      expect(describeApiError(error, i18n.t, "en-US").text).toBe(
+        "This unit reports no firmware version, and no released version of this calibration applies to such a unit. The released versions apply to 1.06 and later.",
+      );
+    });
+
+    it("says a draft's range was changed under the run, and what it is now", () => {
+      const error = refusal("DRAFT_OUT_OF_RANGE", {
+        definitionName: "MiniPAR bench",
+        range: { minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+      });
+
+      expect(describeApiError(error, i18n.t, "en-US").text).toBe(
+        "The firmware range of MiniPAR bench was changed while you measured. The draft now applies to firmware 1.06 and later, which leaves this unit out, so these readings cannot be recorded.",
+      );
+    });
+
     it("names a range once however many versions share it", () => {
       const error = refusal("FIRMWARE_OUT_OF_RANGE", {
         firmwareVersion: "1.06",
@@ -280,6 +302,25 @@ describe("describeReason", () => {
     expect(
       describeReason("UNIT_NAME_MISMATCH", { registeredName: "Ambit 07" }, translate(), "en-US"),
     ).toBeNull();
+  });
+});
+
+describe("isRefusal", () => {
+  /** As the API client hands an error on: the oRPC error with the response's status. */
+  function answered(status: number) {
+    return Object.assign(new ORPCError("BAD_REQUEST"), { status });
+  }
+
+  it.each([400, 403, 404, 409, 422])("holds a %s for the server's answer", (status) => {
+    expect(isRefusal(answered(status))).toBe(true);
+  });
+
+  it.each([401, 408, 429, 500, 502, 503])("holds a %s for one that may pass next time", (status) => {
+    expect(isRefusal(answered(status))).toBe(false);
+  });
+
+  it("does not take a lost connection for an answer", () => {
+    expect(isRefusal(new TypeError("Failed to fetch"))).toBe(false);
   });
 });
 

@@ -299,11 +299,16 @@ export const zCalibrationDefinitionVersionPathParam = zCalibrationDefinitionPath
 });
 
 /**
- * The firmware the unit reported, as it reported it. Without one the latest released version
- * answers, which is the rig to show before the unit has said anything.
+ * The firmware the unit reported, as it reported it. Without either field the latest released
+ * version answers, which is the rig to show before the unit has said anything.
  */
 export const zCalibrationVersionForFirmwareQuery = zCalibrationDefinitionPathParam.extend({
   firmware: zReportedFirmwareVersion.optional(),
+  /**
+   * The unit answered without naming its firmware, so only a version open at both ends runs on
+   * it. Read when no firmware is sent; a query string carries text, so "true" or "false".
+   */
+  firmwareUnreported: z.stringbool().optional(),
 });
 
 /**
@@ -545,8 +550,7 @@ export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   definitionId: z.string().guid(),
   /**
    * The released version to run, as the version route picked it for the unit's firmware.
-   * Without one, a draft runs as a test run and a released calibration runs its latest version
-   * whose range holds the unit's firmware.
+   * Without one, this is a test run of the open draft, refused when no draft is open.
    */
   definitionVersion: z.number().int().positive().optional(),
   payload: zCalibrationRunPayload,
@@ -1057,6 +1061,9 @@ export type CalibrationDefinitionSummary = z.infer<typeof zCalibrationDefinition
 export type CalibrationDefinitionVersion = z.infer<typeof zCalibrationDefinitionVersion>;
 export type CalibrationDefinitionVersionSummary = z.infer<
   typeof zCalibrationDefinitionVersionSummary
+>;
+export type CalibrationVersionForFirmwareQuery = z.infer<
+  typeof zCalibrationVersionForFirmwareQuery
 >;
 export type CreateCalibrationDefinitionBody = z.infer<typeof zCreateCalibrationDefinitionBody>;
 export type UpdateCalibrationDefinitionBody = z.infer<typeof zUpdateCalibrationDefinitionBody>;

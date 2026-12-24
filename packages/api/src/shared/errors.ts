@@ -115,11 +115,15 @@ export const zTestRunNotApprovableDetails = z.object({
   definitionName: z.string(),
 });
 
-/** The firmware one released version of a calibration applies to; a null end is open. */
-export const zReleasedFirmwareRange = z.object({
-  version: z.number().int().positive(),
+/** The firmware a calibration applies to; a null end is open. */
+const zFirmwareBounds = z.object({
   minFirmwareVersion: z.string().nullable(),
   maxFirmwareVersion: z.string().nullable(),
+});
+
+/** The firmware one released version of a calibration applies to. */
+export const zReleasedFirmwareRange = zFirmwareBounds.extend({
+  version: z.number().int().positive(),
 });
 
 /**
@@ -128,6 +132,14 @@ export const zReleasedFirmwareRange = z.object({
  */
 export const zFirmwareOutOfRangeDetails = z.object({
   firmwareVersion: z.string(),
+  ranges: z.array(zReleasedFirmwareRange),
+});
+
+/**
+ * The values of a `FIRMWARE_NOT_REPORTED` refusal: the unit reported no firmware, and the range
+ * each released version of the calibration applies to.
+ */
+export const zFirmwareNotReportedDetails = z.object({
   ranges: z.array(zReleasedFirmwareRange),
 });
 
@@ -268,6 +280,20 @@ export const zUnitNameMismatchDetails = z.object({
   unitName: z.string(),
 });
 
+/** The values of a `NO_OPEN_DRAFT` refusal: a test run was sent for a calibration whose draft is released. */
+export const zNoOpenDraftDetails = z.object({
+  definitionName: z.string(),
+});
+
+/**
+ * The values of a `DRAFT_OUT_OF_RANGE` refusal: a test run was sent for a unit outside the
+ * draft's own range. A unit that reports no firmware is outside any range that has an end.
+ */
+export const zDraftOutOfRangeDetails = z.object({
+  definitionName: z.string(),
+  range: zFirmwareBounds,
+});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -283,6 +309,7 @@ export const REASON_CODES = {
   CALIBRATION_SUPERSEDED: zCalibrationSupersededDetails,
   TEST_RUN_NOT_APPROVABLE: zTestRunNotApprovableDetails,
   FIRMWARE_OUT_OF_RANGE: zFirmwareOutOfRangeDetails,
+  FIRMWARE_NOT_REPORTED: zFirmwareNotReportedDetails,
   CALIBRATION_NOT_RELEASED: zCalibrationNotReleasedDetails,
   FAMILY_NEVER_CONNECTS: zFamilyNeverConnectsDetails,
   DEVICE_HAS_CALIBRATION_RUNS: zDeviceHasCalibrationRunsDetails,
@@ -333,6 +360,8 @@ export const REASON_CODES = {
   UNIT_NAMES_NO_FIRMWARE: zNoDetails,
   BENCH_REFERENCE: zBenchReferenceDetails,
   UNIT_NAME_MISMATCH: zUnitNameMismatchDetails,
+  NO_OPEN_DRAFT: zNoOpenDraftDetails,
+  DRAFT_OUT_OF_RANGE: zDraftOutOfRangeDetails,
 } satisfies Record<string, z.ZodObject>;
 
 /**

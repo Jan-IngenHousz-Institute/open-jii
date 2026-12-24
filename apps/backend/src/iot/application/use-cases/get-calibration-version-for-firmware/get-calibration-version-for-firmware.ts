@@ -1,5 +1,7 @@
 import { Injectable } from "@nestjs/common";
 
+import type { CalibrationVersionForFirmwareQuery } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+
 import { Result, failure, AppError } from "../../../../common/utils/fp-utils";
 import type { CalibrationDefinitionVersionDto } from "../../../core/models/iot-calibration.model";
 import { IotCalibrationDefinitionRepository } from "../../../core/repositories/iot-calibration-definition.repository";
@@ -13,10 +15,11 @@ export class GetCalibrationVersionForFirmwareUseCase {
     private readonly versionResolver: CalibrationVersionResolver,
   ) {}
 
-  async execute(
-    definitionId: string,
-    firmware: string | undefined,
-  ): Promise<Result<CalibrationDefinitionVersionDto>> {
+  async execute({
+    definitionId,
+    firmware,
+    firmwareUnreported = false,
+  }: CalibrationVersionForFirmwareQuery): Promise<Result<CalibrationDefinitionVersionDto>> {
     const definition = await this.definitionRepository.findById(definitionId);
     if (definition.isFailure()) {
       return failure(definition.error);
@@ -25,6 +28,9 @@ export class GetCalibrationVersionForFirmwareUseCase {
       return failure(AppError.notFound("Calibration definition not found"));
     }
 
-    return this.versionResolver.forFirmware(definition.value, firmware);
+    const hasUnitAnswered = firmware !== undefined || firmwareUnreported;
+    return hasUnitAnswered
+      ? this.versionResolver.forFirmware(definition.value, firmware)
+      : this.versionResolver.latest(definition.value);
   }
 }

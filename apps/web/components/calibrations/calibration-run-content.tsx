@@ -22,23 +22,28 @@ export function CalibrationRunContent() {
   const definitionId = params.definitionId;
   const [chosen, setChosen] = useState<CalibrationRunTarget | null>(null);
 
-  const { data: definition, isLoading, isError } = useCalibrationDefinition(definitionId);
+  const {
+    data: definition,
+    isError,
+    isFetchedAfterMount,
+  } = useCalibrationDefinition(definitionId, { freshOnMount: true });
 
-  if (isLoading) {
-    return <Skeleton className="h-96 w-full" />;
-  }
-  if (isError || definition === undefined) {
+  // The copy the page before left behind may predate a release or a new draft, so what to run is
+  // settled on an answer of this page's own. Once settled, nothing learned later takes the bench away.
+  const isSettled = chosen !== null;
+  if (isError && !isSettled) {
     return <EmptyState variant="error" description={t("iot.calibration.loadError")} />;
+  }
+  if (definition === undefined || (!isFetchedAfterMount && !isSettled)) {
+    return <Skeleton className="h-96 w-full" />;
   }
 
   function leave() {
     router.push(`/${locale}/platform/calibrations/${definitionId}`);
   }
 
-  // With only a draft or only releases there is one thing to run, and it runs without asking.
   const releasedVersion = definition.latestReleasedVersion;
   const hasBoth = definition.isDraft && releasedVersion !== null;
-  const target = chosen ?? (definition.isDraft ? "draft" : "released");
 
   if (hasBoth && chosen === null) {
     return (
@@ -51,11 +56,18 @@ export function CalibrationRunContent() {
     );
   }
 
+  if (chosen === null) {
+    // With only a draft or only releases there is one thing to run, and it runs without asking.
+    // Kept from here on, so a release while the bench measures cannot swap the procedure under it.
+    setChosen(definition.isDraft ? "draft" : "released");
+    return null;
+  }
+
   return (
     <CalibrationWizard
       family={definition.family}
       presetDefinitionId={definitionId}
-      runsDraft={target === "draft"}
+      runsDraft={chosen === "draft"}
       organizationId={definition.organizationId}
       onClose={leave}
     />

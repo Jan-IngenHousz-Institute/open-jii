@@ -9,6 +9,7 @@ import {
   zOutputSchemaFailedDetails,
 } from "@repo/api/shared/errors";
 import type { ReasonCode, ReasonCodeDetails, ReasonRefusal } from "@repo/api/shared/errors";
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
@@ -70,6 +71,19 @@ export function parseApiError(
   return undefined;
 }
 
+const SERVER_FAILURE_STATUS = 500;
+/** Signed out, timed out or asked too often: the same request may pass later. */
+const LATER_STATUSES = [401, 408, 429];
+
+/**
+ * The server answered and said no, so the same request sent again gets the same answer. A
+ * request that got no answer, or that the server could not carry out, may pass the next time.
+ */
+export function isRefusal(error: unknown): boolean {
+  const status = getOpenAPIError(error)?.status;
+  return status !== undefined && status < SERVER_FAILURE_STATUS && !LATER_STATUSES.includes(status);
+}
+
 // A code in REASON_CODES without an English sentence fails the type check here.
 type ReasonSentenceKey = `errors.reason.${keyof (typeof enCommon)["errors"]["reason"]}`;
 // Likewise a fit check that carries a value, for the sentence it reads as without one.
@@ -124,6 +138,7 @@ export function describeReason(
     const text = formatReasonValue(name, value, locale);
     if (text !== null) formatted[name] = text;
   }
+  if ("range" in parsed.data) formatted.range = firmwareRangeInWords(parsed.data.range, t);
   if ("ranges" in parsed.data) formatted.ranges = firmwareRangesInWords(parsed.data.ranges, t);
 
   const isNotComputed = "value" in parsed.data && parsed.data.value === null;
@@ -172,7 +187,7 @@ export function describeOutputSchemaChecks(error: unknown, t: Translate, locale:
   );
 }
 
-/** `FIRMWARE_OUT_OF_RANGE` is the one code with structured values; its ranges reach the sentence as words. */
+/** Only the firmware codes carry a range; it reaches the sentence as words. */
 function firmwareRangesInWords(
   ranges: ReasonCodeDetails<"FIRMWARE_OUT_OF_RANGE">["ranges"],
   t: Translate,
