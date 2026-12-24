@@ -56,9 +56,8 @@ import type {
   CalibrationFamily,
   CalibrationRun,
   CalibrationRunPayload,
+  CreateCalibrationRunBody,
   DeviceCalibration,
-  SkippedSeriesList,
-  UnitNameWrite,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
   blocksInForce,
@@ -129,7 +128,7 @@ import { admitUnit, refuseWrite } from "./unit-admission";
 import type { AnsweredUnit, DeviceRead, UnitRefusal } from "./unit-admission";
 import { mayBeUncomparableDevice } from "./unit-on-port";
 import { INITIAL_UNIT_RUN, NOTHING_WRITTEN } from "./unit-run";
-import type { RunnableCalibration, UnitRunState } from "./unit-run";
+import type { CapturedRun, RunnableCalibration, UnitRunState } from "./unit-run";
 
 type WizardStep = "choose" | "connect" | "capture" | "recorded" | "review" | "write" | "done";
 
@@ -235,13 +234,10 @@ export function CalibrationWizard({
     started,
     startHold,
     captureTurn,
-    payload,
-    skipped,
-    writtenName,
+    captured,
     submitFailure,
     isSubmitting,
     run,
-    recordedDevice,
     applied,
     isConfirmOpen,
     isWriting,
@@ -256,6 +252,8 @@ export function CalibrationWizard({
     verifyOutcome,
     hasChecked,
   } = unitRun;
+  const payload = captured?.request.payload ?? null;
+  const recordedDevice = captured?.device ?? null;
   const [units, setUnits] = useState<SessionUnit[]>([]);
   // The unit in hand's place in the tray, which its row is kept under.
   const [turn, setTurn] = useState(1);
@@ -678,12 +676,10 @@ export function CalibrationWizard({
     };
   }
 
-  /** A device's own page keeps no tray, so only a sitting notes how a unit's step went. */
-  function noteFailure(step: "registered" | "recorded", reason: StepReason) {
+  /** A device's own page keeps no tray, so only a sitting notes a run that did not go on record. */
+  function noteFailure(facts: UnitFacts, reason: StepReason) {
     if (!isSitting) return;
-    setUnits((done) =>
-      withSteps(done, turn, unitFacts(), { [step]: { status: "failed", reason } }),
-    );
+    setUnits((done) => withSteps(done, turn, facts, { recorded: { status: "failed", reason } }));
   }
 
   function noteWritten(written: StepOutcome) {
@@ -692,44 +688,42 @@ export function CalibrationWizard({
     setUnits((done) => withWritten(done, runId, written));
   }
 
-  async function submitRun(
-    readings: CalibrationRunPayload,
-    notRun: SkippedSeriesList,
-    written: UnitNameWrite | undefined,
-  ) {
+  /** What a run started now is a record of: the unit, the version and the bench around it. */
+  function runSubject(): Omit<CreateCalibrationRunBody, "payload"> | null {
     // A run records which device it was taken on, so a unit the fleet does not hold has
-    // nowhere to be recorded and the bench says so rather than posting it somewhere.
-    if (definitionId === null || started === null || !connection || runDeviceId === null) return;
+    // nowhere to be recorded.
+    if (definitionId === null || started === null || !connection || runDeviceId === null) {
+      return null;
+    }
+    return {
+      deviceId: runDeviceId,
+      definitionId,
+      // Naming no version is what makes it a test run of the draft.
+      definitionVersion: runsDraft ? undefined : started.version,
+      firmwareVersion: reportedFirmware,
+      reportedSerial,
+      preInfo:
+        configurationRead.kind === "read"
+          ? { ...configurationRead.state }
+          : { ...connection.identity.raw },
+      instruments: rig.instruments.length > 0 ? rig.instruments : undefined,
+      sittingId,
+    };
+  }
 
+  async function submitRun({ request, facts }: CapturedRun) {
     updateUnitRun({ isSubmitting: true, submitFailure: null });
     try {
-      const created = await createRun.mutateAsync({
-        deviceId: runDeviceId,
-        definitionId,
-        // Naming no version is what makes it a test run of the draft.
-        definitionVersion: runsDraft ? undefined : started.version,
-        payload: readings,
-        skippedSeries: notRun.length > 0 ? notRun : undefined,
-        firmwareVersion: reportedFirmware,
-        reportedSerial,
-        preInfo:
-          configurationRead.kind === "read"
-            ? { ...configurationRead.state }
-            : { ...connection.identity.raw },
-        instruments: rig.instruments.length > 0 ? rig.instruments : undefined,
-        sittingId,
-        unitName: written,
-      });
+      const created = await createRun.mutateAsync(request);
       updateUnitRun({ run: created });
       if (isSitting) {
-        updateUnitRun({ recordedDevice: unitDevice ?? null });
-        setUnits((done) => withRecorded(done, turn, { ...unitFacts(), runId: created.id }));
+        setUnits((done) => withRecorded(done, turn, { ...facts, runId: created.id }));
       }
       setStep(isSitting ? "recorded" : "review");
     } catch (error) {
       const refusal = describeApiError(error, t, locale);
       updateUnitRun({ submitFailure: { error: refusal, canSendAgain: !isRefusal(error) } });
-      noteFailure("recorded", { source: "platform", error: refusal });
+      noteFailure(facts, { source: "platform", error: refusal });
     } finally {
       updateUnitRun({ isSubmitting: false });
     }
@@ -779,7 +773,7 @@ export function CalibrationWizard({
       continueToCapture();
     }
 
-    updateUnitRun({ started: next, payload: null });
+    updateUnitRun({ started: next, captured: null });
     setStep("capture");
     setStarts((count) => count + 1);
   }
@@ -823,15 +817,20 @@ export function CalibrationWizard({
   // end of the bench must never be asked to run the whole sweep again over a failed POST.
   async function startCapture() {
     updateUnitRun({ captureTurn: turn });
+    const subject = runSubject();
+    const facts = unitFacts();
     const result = await capture.capture({ name: recordName });
-    if (result.kind !== "captured") return;
+    if (result.kind !== "captured" || subject === null) return;
 
-    updateUnitRun({
+    const request: CreateCalibrationRunBody = {
+      ...subject,
       payload: result.payload,
-      skipped: result.skipped,
-      writtenName: result.unitName,
-    });
-    await submitRun(result.payload, result.skipped, result.unitName);
+      skippedSeries: result.skipped.length > 0 ? result.skipped : undefined,
+      unitName: result.unitName,
+    };
+    const readings: CapturedRun = { request, facts, device: unitDevice ?? null };
+    updateUnitRun({ captured: readings });
+    await submitRun(readings);
   }
 
   const startCaptureRef = useRef(startCapture);
@@ -854,8 +853,8 @@ export function CalibrationWizard({
   }, [starts]);
 
   function retrySubmit() {
-    if (!payload) return;
-    void submitRun(payload, skipped, writtenName);
+    if (captured === null) return;
+    void submitRun(captured);
   }
 
   async function approve() {
@@ -2202,7 +2201,7 @@ export function CalibrationWizard({
     // A capture failure outlives its unit, so a turn that never reached capture failed nothing there.
     const failure = captureTurn === turn ? describeFailure() : null;
     if (failure !== null) {
-      noteFailure("recorded", { source: "bench", ...failure });
+      noteFailure(unitFacts(), { source: "bench", ...failure });
     }
     if (turnRefusal !== null) {
       noteRefusal(turnRefusal);

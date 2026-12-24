@@ -5,15 +5,15 @@ import type {
   CalibrationDefinitionVersion,
   CalibrationRun,
   CalibrationRunPayload,
+  CreateCalibrationRunBody,
   DeviceCalibration,
-  SkippedSeriesList,
-  UnitNameWrite,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type { CalibrationWriteResults } from "@repo/iot";
 
 import type { BootRead } from "./calibration-sitting-boot-read";
 import type { SpotRegistration } from "./calibration-spot-registration";
+import type { UnitFacts } from "./session-unit";
 
 /** What the bench runs, whether that is a released version or the open draft. */
 export type RunnableCalibration = Pick<
@@ -23,6 +23,18 @@ export type RunnableCalibration = Pick<
 
 /** Why a run that could have started did not, short of a draft it may not run. */
 export type StartHold = { kind: "rigChanged" } | { kind: "unanswered"; error: ApiErrorText };
+
+/**
+ * Readings with everything their record needs, as it was while the bench measured. Sending them
+ * again asks nothing of what is still connected.
+ */
+export interface CapturedRun {
+  request: CreateCalibrationRunBody;
+  /** What the readings' row in the tray says of their unit. */
+  facts: UnitFacts;
+  /** The device the sitting measured, which its calibration belongs to. */
+  device: IotDevice | null;
+}
 
 /** Why the readings are not on record yet, and whether sending the same ones again can help. */
 export interface SubmitFailure {
@@ -65,14 +77,10 @@ export interface UnitRunState extends UnitWriteState {
   startHold: StartHold | null;
   /** The turn whose capture started last. */
   captureTurn: number | null;
-  payload: CalibrationRunPayload | null;
-  skipped: SkippedSeriesList;
-  writtenName: UnitNameWrite | undefined;
+  captured: CapturedRun | null;
   submitFailure: SubmitFailure | null;
   isSubmitting: boolean;
   run: CalibrationRun | null;
-  /** The device the sitting's run was taken on, which its calibration belongs to. */
-  recordedDevice: IotDevice | null;
   applied: DeviceCalibration | null;
   isConfirmOpen: boolean;
   isWriting: boolean;
@@ -100,13 +108,10 @@ export const INITIAL_UNIT_RUN: UnitRunState = {
   started: null,
   startHold: null,
   captureTurn: null,
-  payload: null,
-  skipped: [],
-  writtenName: undefined,
+  captured: null,
   submitFailure: null,
   isSubmitting: false,
   run: null,
-  recordedDevice: null,
   applied: null,
   isConfirmOpen: false,
   isWriting: false,

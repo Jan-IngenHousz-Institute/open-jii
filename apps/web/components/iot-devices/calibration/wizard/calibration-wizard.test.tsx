@@ -1525,6 +1525,48 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
     });
 
+    it("records the readings again as they were taken, with nothing left on the bench", async () => {
+      attachMiniPar([420, 150, 8.33], SERIAL, "1.03");
+      const supply = supplyPort();
+      const reference = referencePort([402.12, 142.92, 6.92]);
+      mockOpenSerialPort
+        .mockResolvedValueOnce(supply.transport)
+        .mockResolvedValueOnce(reference.transport);
+      const failed = server.mount(contract.iot.createCalibrationRun, { status: 500 });
+      renderWizard();
+      await chooseProcedure();
+      await connectBenchRole(0);
+      await connectBenchRole(1);
+      await pressNext();
+      await screen.findByText("iot.calibration.capture.submitFailed");
+
+      mountConnections();
+      act(() => {
+        supply.emitStatus(false);
+        reference.emitStatus(false);
+      });
+      await screen.findByText("iot.calibration.rail.deviceWaiting");
+      const createSpy = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      await userEvent.click(
+        screen.getByRole("button", { name: "iot.calibration.capture.retrySubmit" }),
+      );
+
+      await screen.findByRole("button", { name: "iot.calibration.review.approve" });
+      expect(createSpy.params.deviceId).toBe(DEVICE_ID);
+      expect(createSpy.body).toEqual(failed.body);
+      expect(createSpy.body).toMatchObject({
+        firmwareVersion: "1.03",
+        reportedSerial: SERIAL,
+        instruments: [
+          { role: "lamp", connected: true, identityLine: "KIPRIM,dc-source,1.0" },
+          { role: "par_ref", connected: true },
+        ],
+      });
+    });
+
     // The mark is what makes the device a reference, so it only refuses the unit under test.
     it("takes a device marked as a bench reference in the reference role", async () => {
       mountProcedure(
@@ -4738,6 +4780,30 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(screen.getByText("The sandbox is unavailable")).toBeInTheDocument();
         // A unit that recorded nothing is not a run to review.
         expect(screen.getByText("iot.calibration.sitting.recordedOf")).toBeInTheDocument();
+      });
+
+      it("records an unplugged unit's readings again on its device and its row", async () => {
+        attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+        server.mount(contract.iot.createCalibrationRun, { status: 500 });
+        renderSitting();
+        await captureThreePoints();
+        await screen.findByText("iot.calibration.capture.submitFailed");
+
+        mountConnections();
+        const createRun = server.mount(contract.iot.createCalibrationRun, {
+          status: 201,
+          body: createCalibrationRun({ deviceId: REGISTERED.id, definitionId: DEFINITION_ID }),
+        });
+        await userEvent.click(
+          screen.getByRole("button", { name: "iot.calibration.capture.retrySubmit" }),
+        );
+
+        expect(
+          await screen.findByText("iot.calibration.sitting.step.recorded.done"),
+        ).toBeInTheDocument();
+        expect(screen.getByText("Bench MiniPAR")).toBeInTheDocument();
+        expect(createRun.params.deviceId).toBe(REGISTERED.id);
+        expect(createRun.body).toMatchObject({ reportedSerial: "a4cf12aa93b0" });
       });
 
       it("keeps a unit whose capture broke off, with why, and takes the next", async () => {
