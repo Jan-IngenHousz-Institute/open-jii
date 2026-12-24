@@ -13,7 +13,7 @@ export const createIotDeviceSchema = createInsertSchema(iotDevices).omit({
 export const selectIotDeviceSchema = createSelectSchema(iotDevices).omit({ searchVector: true });
 
 export type CreateIotDeviceDto = z.infer<typeof createIotDeviceSchema>;
-/** The single-device read names the owning organization; the list rows do not join for it. */
+/** The lists and the single-device read name the owning organization; the other reads do not. */
 export type IotDeviceDto = z.infer<typeof selectIotDeviceSchema> & {
   organizationName?: string | null;
 };

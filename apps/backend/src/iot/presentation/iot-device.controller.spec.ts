@@ -626,8 +626,38 @@ describe("IotDeviceController", () => {
           updatedAt: device.updatedAt.toISOString(),
           connectivity: null,
           boundExperimentCount: 0,
+          organizationName: null,
         },
       ]);
+    });
+
+    it("names each device's organization, whole or in pages, and leaves a personal one unnamed", async () => {
+      const organizationId = await testApp.createOrganization("Plant Sensing Lab");
+      await testApp.addOrganizationMember(organizationId, userId);
+      const lab = await testApp.createIotDevice({ createdBy: userId, organizationId });
+      const personal = await testApp.createIotDevice({ createdBy: userId });
+      const names = (devices: IotDeviceList) =>
+        Object.fromEntries(devices.map(({ id, organizationName }) => [id, organizationName]));
+
+      const whole: SuperTestResponse<IotDeviceList> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      const filtered: SuperTestResponse<IotDeviceList> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .query({ benchReference: "unmarked" })
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      const paged: SuperTestResponse<IotDevicePaginatedList> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listIotDevices))
+        .query({ page: 1 })
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      const expected = { [lab.id]: "Plant Sensing Lab", [personal.id]: null };
+      expect(names(whole.body)).toEqual(expected);
+      expect(names(filtered.body)).toEqual(expected);
+      expect(names(paged.body.items)).toEqual(expected);
     });
 
     it("returns the paged envelope and parses repeated filters and structured sort", async () => {
