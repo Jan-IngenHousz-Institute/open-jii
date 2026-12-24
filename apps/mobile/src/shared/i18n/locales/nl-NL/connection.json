@@ -52,5 +52,38 @@
   "chip": {
     "connect": "Verbinden",
     "reconnect": "Opnieuw verbinden"
+  },
+  "registerSensor": {
+    "notRegistered": "Niet geregistreerd",
+    "register": "Registreren",
+    "lookupFailed": "De telefoon kon niet controleren of deze sensor geregistreerd is.",
+    "mayBeRegistered": "Deze sensor is misschien geregistreerd onder een serienummer dat geen adres is, dat openJII niet kan vergelijken met het serienummer dat hij meldt. Kies in dat geval dat apparaat. Zo niet, registreer hem dan.",
+    "choose": "Apparaat kiezen",
+    "chooseTitle": "Welk apparaat is {{name}}?",
+    "chooseHint": "De sensor meldt serienummer {{serial}}. Deze apparaten zijn geregistreerd onder een serienummer dat openJII er niet mee kan vergelijken, dus alleen jij kunt zeggen of de sensor er een van is. Zijn kalibraties gaan naar het apparaat dat je kiest.",
+    "candidateSerial": "Geregistreerd als {{serial}}",
+    "chosen": "Zijn kalibraties gaan naar {{name}}, geregistreerd als {{serial}}, omdat je dat apparaat koos.",
+    "undoChoice": "Ongedaan maken",
+    "title": "{{name}} registreren",
+    "hint": "Registreer deze sensor bij een van je organisaties, zodat zijn metingen en kalibraties bij een apparaat horen.",
+    "nameLabel": "Naam",
+    "namePlaceholder": "Bijvoorbeeld MultispeQ perceel 4",
+    "organizationLabel": "Organisatie",
+    "organizationPlaceholder": "Kies een organisatie",
+    "personalWorkspace": "Persoonlijke werkruimte",
+    "addressLabel": "Bluetooth-adres",
+    "addressHint": "Via de kabel meldt deze MultispeQ alleen {{reported}}. Typ zijn volledige Bluetooth-adres, zes paren met of zonder dubbele punten, zoals de Bluetooth-instellingen van een gekoppelde telefoon of computer het tonen.",
+    "addressPlaceholder": "A0:B1:C2:D3:E4:F5",
+    "addressOtherUnit": "Dit adres begint of eindigt niet met {{reported}}, de bytes die deze MultispeQ meldde. Controleer het op een typfout.",
+    "submit": "Registreren",
+    "submitting": "Bezig met registreren…",
+    "offlineHint": "Je bent offline. Maak verbinding om deze sensor te registreren.",
+    "unreachable": "openJII was niet bereikbaar, dus er is niets geregistreerd. Controleer je verbinding en probeer het opnieuw.",
+    "failed": "Deze sensor kon niet worden geregistreerd. Controleer de gegevens en probeer het opnieuw.",
+    "registered": "{{name}} is geregistreerd.",
+    "refusal": {
+      "SERIAL_IN_OTHER_ORGANIZATION": "De sensor met serienummer {{serialNumber}} staat geregistreerd bij een andere organisatie. Vraag de eigenaar hem te verplaatsen.",
+      "SERIAL_ALREADY_REGISTERED": "De sensor met serienummer {{serialNumber}} staat al geregistreerd in de organisatie die je koos."
+    }
   }
 }

@@ -16,7 +16,7 @@ import type {
   Logger as IotLogger,
   SensorFamily,
 } from "@repo/iot";
-import { identifyDevice } from "@repo/iot";
+import { identifyDevice, readSerialOverInfo } from "@repo/iot";
 
 /** Namespace used until the handshake resolves which family answered. */
 const log = createLogger("device");
@@ -307,6 +307,16 @@ export class IdentifiedCommandExecutor implements DeviceCommandExecutor {
       family: this.family,
       raw: { ...this.probeIdentity?.raw, ...live?.raw },
     };
+  }
+
+  async readSerialOverInfo(): Promise<string | undefined> {
+    await this.initPromise;
+    return readSerialOverInfo(this.boundDriver, this.family);
+  }
+
+  async calibrationDriver(): Promise<IDeviceDriver> {
+    await this.initPromise;
+    return this.boundDriver;
   }
 
   destroy(): Promise<void> {

@@ -53,11 +53,17 @@ function createControllableExecutor(): ControllableExecutor {
     getIdentity() {
       return Promise.resolve({ family: "multispeq" as const, name: "MultispeQ", raw: {} });
     },
+    readSerialOverInfo() {
+      return Promise.resolve(undefined);
+    },
     onProgress(listener) {
       progressListener = listener;
       return () => {
         if (progressListener === listener) progressListener = undefined;
       };
+    },
+    calibrationDriver() {
+      return Promise.reject(new Error("Not a calibration driver"));
     },
     destroy() {
       destroyed++;

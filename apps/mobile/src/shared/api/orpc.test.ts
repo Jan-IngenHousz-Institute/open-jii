@@ -42,6 +42,28 @@ it("propagates cancellation through the link and the mobile timeout controller",
   ).rejects.toMatchObject({ name: "AbortError" });
 });
 
+it("gives a call the time limit its caller names", async () => {
+  vi.useFakeTimers();
+  try {
+    let signal: AbortSignal | null | undefined;
+    vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
+      signal = init?.signal;
+      return new Promise(() => undefined);
+    });
+    void orpcClient.experiments
+      .getExperimentTables({ id: "sample" }, { context: { timeoutMs: 60_000 } })
+      .catch(() => undefined);
+
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(signal?.aborted).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(signal?.aborted).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("rejects a redirect if the native transport exposes it", async () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
     new Response(null, { status: 307, headers: { location: "/login" } }),

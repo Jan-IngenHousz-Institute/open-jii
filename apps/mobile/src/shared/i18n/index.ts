@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { initReactI18next } from "react-i18next";
 
 import authEn from "./locales/en-US/auth.json";
+import calibrationEn from "./locales/en-US/calibration.json";
 import commonEn from "./locales/en-US/common.json";
 import connectionEn from "./locales/en-US/connection.json";
 import discoverEn from "./locales/en-US/discover.json";
@@ -16,6 +17,7 @@ import profileEn from "./locales/en-US/profile.json";
 import recentMeasurementsEn from "./locales/en-US/recent-measurements.json";
 import whatsNewEn from "./locales/en-US/whats-new.json";
 import authNl from "./locales/nl-NL/auth.json";
+import calibrationNl from "./locales/nl-NL/calibration.json";
 import commonNl from "./locales/nl-NL/common.json";
 import connectionNl from "./locales/nl-NL/connection.json";
 import discoverNl from "./locales/nl-NL/discover.json";
@@ -42,6 +44,7 @@ const bundledResources = {
     measurementFlow: measurementFlowEn,
     experiments: experimentsEn,
     connection: connectionEn,
+    calibration: calibrationEn,
     recentMeasurements: recentMeasurementsEn,
     home: homeEn,
     forceUpdate: forceUpdateEn,
@@ -56,6 +59,7 @@ const bundledResources = {
     measurementFlow: measurementFlowNl,
     experiments: experimentsNl,
     connection: connectionNl,
+    calibration: calibrationNl,
     recentMeasurements: recentMeasurementsNl,
     home: homeNl,
     forceUpdate: forceUpdateNl,
@@ -98,6 +102,7 @@ export function initI18n(): Promise<typeof i18next> {
         "measurementFlow",
         "experiments",
         "connection",
+        "calibration",
         "recentMeasurements",
         "home",
         "forceUpdate",

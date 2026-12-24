@@ -44,8 +44,14 @@ export function createMockCommandExecutor(deviceId: string): DeviceCommandExecut
         raw: {},
       });
     },
+    readSerialOverInfo() {
+      return Promise.resolve(undefined);
+    },
     onProgress() {
       return () => undefined;
+    },
+    calibrationDriver() {
+      return Promise.reject(new Error("A mock device cannot be calibrated"));
     },
     destroy() {
       return Promise.resolve();

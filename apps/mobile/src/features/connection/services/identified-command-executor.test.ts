@@ -189,8 +189,8 @@ describe("createIdentifiedCommandExecutor", () => {
 });
 
 describe("bluetoothClassicTransport", () => {
-  /** Mock react-native-bluetooth-classic device that echoes a reply WITHOUT a trailing newline. */
-  function mockBtDevice(reply: string) {
+  /** Mock react-native-bluetooth-classic device that answers a write with these pieces. */
+  function mockBtDevice(...pieces: string[]) {
     let dataCb: ((event: { data: string }) => void) | undefined;
     return {
       address: "aa:bb:cc:dd:ee:ff",
@@ -199,26 +199,40 @@ describe("bluetoothClassicTransport", () => {
         return { remove: vi.fn() };
       },
       write: vi.fn().mockImplementation(() => {
-        // The lib delivers complete messages with the "\n" delimiter stripped.
-        setTimeout(() => dataCb?.({ data: reply }), 0);
+        setTimeout(() => pieces.forEach((data) => dataCb?.({ data })), 0);
         return Promise.resolve(true);
       }),
       disconnect: vi.fn().mockResolvedValue(undefined),
     };
   }
 
-  it("re-appends the newline so the driver frames a delimiter-stripped message", async () => {
-    const device = mockBtDevice('{"ok":1}ABCD1234'); // no trailing "\n"
-    const executor = createIdentifiedCommandExecutor(
+  function btExecutor(device: ReturnType<typeof mockBtDevice>) {
+    return createIdentifiedCommandExecutor(
       bluetoothClassicTransport(
         device as unknown as Parameters<typeof bluetoothClassicTransport>[0],
       ),
       MULTISPEQ,
     );
+  }
 
-    await expect(executor.execute("cmd")).resolves.toEqual({ ok: 1 });
+  it("lets the driver frame a reply that arrives in pieces", async () => {
+    const device = mockBtDevice('{"o', 'k":1}ABCD', "1234", "\n");
+
+    await expect(btExecutor(device).execute("cmd")).resolves.toEqual({ ok: 1 });
     expect(device.write).toHaveBeenCalledWith(`cmd${MULTISPEQ_FRAMING.LINE_ENDING}`);
   });
+
+  it.each(["print_memory", "device_info"])(
+    "reads the reply to %s, which ends without a line break",
+    async (command) => {
+      const device = mockBtDevice('{"device_name":"Multi', 'speQ","settings":{"a":1}', "}");
+
+      await expect(btExecutor(device).execute(command)).resolves.toEqual({
+        device_name: "MultispeQ",
+        settings: { a: 1 },
+      });
+    },
+  );
 
   /** Mock device with manual control over data events and the write result. */
   function controllableBtDevice(writeOk = true) {
@@ -241,16 +255,17 @@ describe("bluetoothClassicTransport", () => {
     );
   }
 
-  it("appends a newline only when the device message lacks one", () => {
+  it("passes each piece on unchanged", () => {
     const device = controllableBtDevice();
     const transport = makeBtTransport(device);
     const received: string[] = [];
     transport.onDataReceived((d) => received.push(d));
 
-    device.emit("already\n");
-    device.emit("missing");
+    device.emit("whole\n");
+    device.emit("no line br");
+    device.emit("eak");
 
-    expect(received).toEqual(["already\n", "missing\n"]);
+    expect(received).toEqual(["whole\n", "no line br", "eak"]);
   });
 
   it("ignores non-string device events", () => {
@@ -421,5 +436,38 @@ describe("identification handshake", () => {
     const identity = await executor.getIdentity();
 
     expect(identity.family).toBe("ambit");
+  });
+});
+
+describe("readSerialOverInfo", () => {
+  const AMBIT_INFO_REPLY =
+    '{"status":"success","data":{"device_name":"AmbitV003","device_type":"ambit","device_id":"34:85:18:AB:CD:EF","firmware_version":"1.3.0"}}\n';
+
+  function ambitTransport() {
+    const transport = mockTransport();
+    transport.send.mockImplementation((payload: string) => {
+      const answer = payload.startsWith('{"command":"INFO"}')
+        ? AMBIT_INFO_REPLY
+        : "NEW AmbitV003 Ready FW:1.3.0\n";
+      setTimeout(() => transport.simulate(answer), 0);
+      return Promise.resolve();
+    });
+    return transport;
+  }
+
+  it("asks an Ambit for its serial over INFO through the shared read", async () => {
+    const transport = ambitTransport();
+    const executor = createIdentifiedCommandExecutor(transport, { probeTimeoutMs: 50 });
+
+    await expect(executor.readSerialOverInfo()).resolves.toBe("34:85:18:AB:CD:EF");
+    expect(transport.send).toHaveBeenCalledWith('{"command":"INFO"}\n');
+  });
+
+  it("asks a MultispeQ nothing, since it cannot answer INFO", async () => {
+    const transport = mockTransport();
+    const executor = createIdentifiedCommandExecutor(transport, MULTISPEQ);
+
+    await expect(executor.readSerialOverInfo()).resolves.toBeUndefined();
+    expect(transport.send).not.toHaveBeenCalled();
   });
 });
