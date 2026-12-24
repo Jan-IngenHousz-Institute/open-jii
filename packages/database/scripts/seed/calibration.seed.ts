@@ -1,11 +1,15 @@
 import { and } from "drizzle-orm";
+import { readFileSync } from "fs";
+import { resolve } from "path";
 
 import { zCreateCalibrationDefinitionBody } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
 import { db } from "../../src/postgres/database.ts";
 import {
+  calibrationDefinitionVersions,
   calibrationDefinitions,
   calibrationRuns,
+  deviceCalibrationWrites,
   deviceCalibrations,
 } from "../../src/postgres/schema.ts";
 import type { SeedDevice, SeedUser } from "./types.ts";
@@ -67,7 +71,7 @@ submit({"par": block})
 
 from qc import assess_multilinear_fit
 
-# The console prints the raw spectrum as "<model>,ch0,...,chN". The first ten channels
+# The console prints the spectrum as "<model>,ch0,...,chN,PAR,<par>". The first ten channels
 # feed a least-squares fit, y = sum(coefficient[i] * channel[i]) + intercept, which is
 # what the bench procedure does before uploading the channel coefficients.
 CHANNELS = 10
@@ -151,108 +155,20 @@ else:
     },
   };
 
-  const ambitFactoryScript = `import json
-import math
+  // Kept as files so the tests run the script and bounds stored here.
+  const ambitFactoryScript = readFileSync(
+    resolve(import.meta.dirname, "ambit_factory_calibration.py"),
+    "utf-8",
+  );
 
-from qc import assess_origin_fit
-
-# The PAR console answers its reading and its spectral channels together.
-def par_reading(reply):
-    return float(json.loads(str(reply))["par"])
-
-
-par_points = inputs["par_sweep"]
-par_readings = [par_reading(reply) for reply in par_points["par"]]
-par_fit = assess_origin_fit(
-    par_readings,
-    par_points["par_ref"],
-    par_points["stimulus"],
-    coefficient_min=0.05,
-    coefficient_max=100.0,
-)
-
-# The pairs each gain was drawn through. The sensor's own PAR arrives inside a structured
-# reply, so nothing downstream could recover them from the captured rows alone.
-par_fit["chart"] = {
-    "x": "par",
-    "y": "par_ref",
-    "points": [[x, y] for x, y in zip(par_readings, par_points["par_ref"])],
-}
-
-# The actinic curve is fitted the other way round: the reference reads the light the
-# LED made, and the coefficient turns that light back into the setting behind it.
-led_points = inputs["led_sweep"]
-led_fit = assess_origin_fit(
-    led_points["emit_ref"],
-    led_points["stimulus"],
-    led_points["stimulus"],
-    coefficient_min=0.01,
-    coefficient_max=1.0,
-)
-led_fit["chart"] = {
-    "x": "emit_ref",
-    "y": "stimulus",
-    "points": [[x, y] for x, y in zip(led_points["emit_ref"], led_points["stimulus"])],
-}
-
-# The device takes an actinic gain strictly above 0.01 where the fit's gate is inclusive,
-# so a coefficient on that edge is flagged: approved, it would be refused at the write.
-ACTINIC_MIN_EXCLUSIVE = 0.01
-if math.isfinite(led_fit["coefficient"]) and led_fit["coefficient"] <= ACTINIC_MIN_EXCLUSIVE:
-    led_fit["passed"] = False
-    led_fit["reasons"] = led_fit["reasons"] + [
-        f"the device refuses an actinic coefficient at or below {ACTINIC_MIN_EXCLUSIVE}"
-    ]
-
-CHANNEL_0_DARK_MAX = 400
-channels = [int(value) for value in inputs["adpd_baseline"]["channels"][0]]
-is_dark = channels[0] <= CHANNEL_0_DARK_MAX
-
-
-def gain_block(fit, name):
-    if math.isfinite(fit["coefficient"]) and fit["passed"]:
-        return {
-            "status": "computed",
-            "coefficients": {name: fit["coefficient"]},
-            "quality": fit,
-        }
-    return {"status": "rejected", "reason": "; ".join(fit["reasons"]), "quality": fit}
-
-
-# A baseline that never went dark is rejected with its record kept, as the bench tool
-# keeps the existing one; the firmware refuses such a vector at the write in any case.
-baseline_quality = {
-    "passed": is_dark,
-    "reasons": [] if is_dark else ["the first channel is too bright for a dark baseline"],
-    "channel_0": channels[0],
-    "thresholds": {"channel_0_max": CHANNEL_0_DARK_MAX},
-}
-baseline_block = (
-    {"status": "computed", "coefficients": {"channels": channels}, "quality": baseline_quality}
-    if is_dark
-    else {
-        "status": "rejected",
-        "reason": "; ".join(baseline_quality["reasons"]),
-        "quality": baseline_quality,
-    }
-)
-
-submit(
-    {
-        "par": gain_block(par_fit, "spec"),
-        "led": gain_block(led_fit, "act"),
-        "baseline": baseline_block,
-    }
-)
-`;
-
-  const ambitOutputSchema = {
-    blocks: {
-      par: { spec: { type: "number", min: 0.05, max: 100 } },
-      led: { act: { type: "number", min: 0.01, max: 1 } },
-      baseline: { channels: { type: "integer_array", length: 6, min: 0, max: 16777215 } },
-    },
-  };
+  // A minimum is inclusive and the unit refuses a slope of 0, so the slope's minimum is the
+  // smallest value six decimals on the wire carry.
+  const ambitOutputSchema: unknown = JSON.parse(
+    readFileSync(
+      resolve(import.meta.dirname, "ambit_factory_calibration_output_schema.json"),
+      "utf-8",
+    ),
+  );
 
   // Which spectrometer channel sees each LED best, and where its usable range starts.
   const multispeqLedChannels = [
@@ -312,6 +228,21 @@ submit(blocks)
         { slope: { type: "number" }, intercept: { type: "number" } },
       ]),
     ),
+  };
+
+  // The card panels after panel 9, which the gain is set on, in the order the phone takes them.
+  const spadCardPanels = [2, 3, 4, 6, 7, 8, 10, 11, 12];
+
+  // Kept as a file so the calibration sandbox's tests run the script stored here.
+  const multispeqSpadScript = readFileSync(
+    resolve(import.meta.dirname, "multispeq_spad_calibration.py"),
+    "utf-8",
+  );
+
+  const multispeqSpadOutputSchema = {
+    blocks: {
+      spad: { offset: { type: "number" }, scale: { type: "number" }, yint: { type: "number" } },
+    },
   };
 
   const calibrationDefinitionSeeds = [
@@ -485,11 +416,11 @@ submit(blocks)
     {
       family: "ambit",
       name: "[Seed] Ambit factory calibration",
-      // The release the factory bench flashes: the first console with set_baseline and the
-      // gain validators. Older units write gains unchecked and answer set_baseline BAD COMMAND.
-      minFirmwareVersion: "1.1.3",
+      // The first release that computes PAR from a slope and intercept and takes them over
+      // set_par_slope and set_par_icept. An older unit keeps the PAR gain, which this does not fit.
+      minFirmwareVersion: "1.2.0",
       description:
-        "The factory bench in one procedure: a lamp sweep against a PAR reference fits the sensor's PAR gain, an actinic sweep against a second reference fits its LED gain, and a covered sensor measures the dark baseline of its six detector channels.",
+        "The factory bench in one procedure: a lamp sweep against a PAR reference fits the sensor's PAR slope and intercept against its tier-2 PAR, an actinic sweep against a second reference fits its LED gain, and a covered sensor measures the dark baseline of its six detector channels.",
       captureProcedure: {
         instruments: [
           { role: "dut" },
@@ -498,10 +429,23 @@ submit(blocks)
           { role: "emit_ref", handshake: "Emit_LED", model: "minipar-reference" },
         ],
         steps: [
+          // The bench names the unit first, from the device's record rather than from what
+          // the operator types.
+          {
+            kind: "read",
+            series: "unit_name",
+            read: [{ instrument: "dut", command: "set_name,{device.name}", as: "name" }],
+          },
           {
             kind: "operator",
             prompt:
               "Aim the lamp at the sensor and the PAR reference, and place the emission reference over the sensor's own LED.",
+          },
+          // The vectors the unit sums its tier-2 PAR with, so the fit can redo that sum.
+          {
+            kind: "read",
+            series: "spec_cal",
+            read: [{ instrument: "dut", command: "get_spec_cal", as: "spec_cal" }],
           },
           { kind: "set", instrument: "lamp", set: "current_a", value: 0 },
           { kind: "set", instrument: "lamp", set: "voltage_v", value: 25 },
@@ -511,12 +455,16 @@ submit(blocks)
             stimulus: {
               instrument: "lamp",
               set: "current_a",
-              values: [0.8, 2.4, 3.0, 4.0, 6.6, 0],
+              values: [0.4, 0.8, 2.4, 3.0, 4.0, 6.6, 0],
             },
             settleMs: 1000,
+            // Reference first and the spectral read straight after, so both see the same lamp.
+            // The ADPD trace comes last: zeroing the pulse LEDs changes what the sensor sees.
             read: [
-              { instrument: "dut", command: "get_par", as: "par" },
               { instrument: "par_ref", command: "par", as: "par_ref" },
+              { instrument: "dut", command: "get_spec_raw", as: "spec_raw" },
+              { instrument: "dut", command: "set_currents,0,0,0,", as: "pulse_leds" },
+              { instrument: "dut", command: "arrun2,1,0,2,0,0,5,0,10,0,1,\n,", as: "adpd" },
             ],
           },
           {
@@ -542,16 +490,17 @@ submit(blocks)
             read: [{ instrument: "dut", command: "baseline,0", as: "channels", timeoutMs: 25000 }],
           },
         ],
-        // The calibrated reading beside the reference at one lamp current, then the lamp off.
+        // The PAR the unit now reports beside the reference at three lamp currents, then the
+        // lamp off. Only cmd 35 reports PAR through the slope and intercept; `PAR` keeps the gain.
         verify: [
-          { kind: "set", instrument: "lamp", set: "current_a", value: 0.8 },
-          { kind: "settle", ms: 1000 },
           {
-            kind: "read",
+            kind: "sweep",
             series: "par_check",
+            stimulus: { instrument: "lamp", set: "current_a", values: [0.8, 3.0, 6.6] },
+            settleMs: 1000,
             read: [
-              { instrument: "dut", command: "PAR", as: "par" },
               { instrument: "par_ref", command: "par", as: "par_ref" },
+              { instrument: "dut", command: "get_spec_raw", as: "spec_raw" },
             ],
           },
           { kind: "set", instrument: "lamp", set: "current_a", value: 0 },
@@ -602,6 +551,76 @@ submit(blocks)
       script: multispeqLedScript,
       outputSchema: multispeqLedOutputSchema,
     },
+    {
+      family: "multispeq",
+      name: "[Seed] MultispeQ SPAD calibration, chlorophyll cards",
+      description:
+        "A set of printed chlorophyll cards with known SPAD values stands in for leaves. The gain is set on panel 9, then each other panel is measured beside the value printed on it, and the fit finds the offset, scale and y-intercept the MultispeQ turns its absorbance into SPAD with.",
+      captureProcedure: {
+        instruments: [{ role: "dut" }],
+        // The phone's SPAD protocols, as the firmware takes them: a list of protocol sets.
+        protocols: {
+          auto_blank: [
+            {
+              _protocol_set_: [
+                {
+                  label: "gain",
+                  auto_blank: [
+                    [2, 2, 3, 100, 10000],
+                    [6, 6, 1, 100, 10000],
+                    [3, 3, 3, 100, 10000],
+                  ],
+                },
+              ],
+            },
+          ],
+          spad: [
+            {
+              _protocol_set_: [{ label: "spad", spad: [[2, 3, 6], [-1]], protocol_repeats: 1 }],
+            },
+          ],
+        },
+        steps: [
+          {
+            kind: "read",
+            series: "card_envelope",
+            optional: true,
+            prompt:
+              "Have the cards' envelope at hand to record its serial. If there is no envelope, say you can't do this step.",
+            read: [
+              {
+                operator: "Enter the serial printed on the cards' envelope",
+                as: "serial",
+                type: "text",
+              },
+            ],
+          },
+          {
+            kind: "read",
+            series: "gain",
+            prompt:
+              "Clamp panel 9 of the cards in the MultispeQ, then continue to set its gain on it.",
+            read: [{ instrument: "dut", protocol: "auto_blank", as: "gain" }],
+          },
+          ...spadCardPanels.map((panel) => ({
+            kind: "read",
+            series: `panel_${panel}`,
+            prompt: `Clamp panel ${panel} of the cards in the MultispeQ.`,
+            // The value is typed first, so the panel is measured when the operator records it.
+            read: [
+              {
+                operator: `Enter the SPAD value printed on panel ${panel}`,
+                as: "spad_ref",
+                type: "number",
+              },
+              { instrument: "dut", protocol: "spad", as: "spad" },
+            ],
+          })),
+        ],
+      },
+      script: multispeqSpadScript,
+      outputSchema: multispeqSpadOutputSchema,
+    },
   ];
 
   // Parsed through the contract so a seeded definition is exactly what the API would accept.
@@ -617,15 +636,39 @@ submit(blocks)
     .returning();
   console.log(`  Created ${createdDefinitions.length} calibration definitions`);
 
+  // Released as version 1, so a local run of any of them is approvable as it was before drafts.
+  const releasedVersions = await db
+    .insert(calibrationDefinitionVersions)
+    .values(
+      createdDefinitions.map((definition) => ({
+        definitionId: definition.id,
+        version: definition.version,
+        captureProcedure: definition.captureProcedure,
+        script: definition.script,
+        outputSchema: definition.outputSchema,
+        minFirmwareVersion: definition.minFirmwareVersion,
+        createdBy: user.id,
+      })),
+    )
+    .returning();
+  console.log(`  Released ${releasedVersions.length} calibration definitions as version 1`);
+
   // The manual bench's real outcome on a MiniPAR: firmware 1.03 answered
   // "MiniPAR,1.1,1.03", the fit came out at slope 0.96 and intercept -1.08,
   // and the device echoed both values back when they were written.
+  const benchVersion = releasedVersions.find(
+    (version) => version.definitionId === createdDefinitions[0].id,
+  );
+  if (benchVersion === undefined) {
+    throw new Error("The manual bench calibration was not released");
+  }
   const benchCoefficients = { slope: 0.96, intercept: -1.08 };
   const benchTime = new Date();
   const [benchRun] = await db
     .insert(calibrationRuns)
     .values({
       definitionId: createdDefinitions[0].id,
+      definitionVersionId: benchVersion.id,
       deviceId: d[4].id,
       requestedBy: user.id,
       inputSource: "external_bench",
@@ -639,13 +682,24 @@ submit(blocks)
     })
     .returning();
 
-  await db.insert(deviceCalibrations).values({
-    deviceId: d[4].id,
-    runId: benchRun.id,
-    blocks: { par: { coefficients: benchCoefficients } },
-    approvedBy: user.id,
-    writtenToDeviceAt: benchTime,
-    writeResults: { par: { verified: true } },
+  const [benchCalibration] = await db
+    .insert(deviceCalibrations)
+    .values({
+      deviceId: d[4].id,
+      runId: benchRun.id,
+      blocks: { par: { coefficients: benchCoefficients } },
+      approvedBy: user.id,
+      writtenToDeviceAt: benchTime,
+      writeResults: { par: { verified: true } },
+    })
+    .returning();
+
+  await db.insert(deviceCalibrationWrites).values({
+    calibrationId: benchCalibration.id,
+    writeId: crypto.randomUUID(),
+    reportedBy: user.id,
+    reportedAt: benchTime,
+    results: { par: { verified: true } },
   });
   console.log("  Created 1 approved calibration run and the MiniPAR's active calibration");
 }

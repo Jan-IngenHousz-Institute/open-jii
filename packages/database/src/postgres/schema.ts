@@ -1514,7 +1514,8 @@ export const iotDevices = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     thingName: text("thing_name").notNull().unique(),
-    thingArn: text("thing_arn").notNull(),
+    // Null until credentials are first issued, which creates the thing.
+    thingArn: text("thing_arn"),
     serialNumber: text("serial_number").notNull().unique(),
     name: varchar("name", { length: 255 }),
     deviceType: sensorFamilyEnum("device_type").notNull(),
@@ -1533,6 +1534,8 @@ export const iotDevices = pgTable(
     createdBy: uuid("created_by")
       .references(() => users.id)
       .notNull(),
+    benchReferenceAt: timestamp("bench_reference_at"),
+    benchReferenceBy: uuid("bench_reference_by").references(() => users.id),
     ...timestamps,
     searchVector: tsvector("search_vector").generatedAlwaysAs(
       (): SQL =>
@@ -1629,7 +1632,8 @@ export const calibrationRunStatusEnum = pgEnum("calibration_run_status", [
   "rejected", // reviewed and declined; terminal, diagnostics kept
 ]);
 
-// A name is a label like a protocol's, not a key. `version` is inert at 1 until versioning is designed.
+// A name is a label like a protocol's, not a key. It is a draft until
+// calibration_definition_versions holds a row with its `version`.
 export const calibrationDefinitions = pgTable(
   "calibration_definitions",
   {
@@ -1643,6 +1647,8 @@ export const calibrationDefinitions = pgTable(
     outputSchema: jsonb("output_schema").notNull(),
     // Runs on older firmware are refused.
     minFirmwareVersion: varchar("min_firmware_version", { length: 32 }),
+    // Runs on newer firmware are refused; null is open-ended.
+    maxFirmwareVersion: varchar("max_firmware_version", { length: 32 }),
     organizationId: uuid("organization_id").references(() => organizations.id, {
       onDelete: "restrict",
     }),
@@ -1663,6 +1669,35 @@ export const calibrationDefinitions = pgTable(
   ],
 );
 
+// Immutable copies made at release; a run of a released calibration points at one.
+export const calibrationDefinitionVersions = pgTable(
+  "calibration_definition_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    definitionId: uuid("definition_id").notNull(),
+    version: integer("version").notNull(),
+    captureProcedure: jsonb("capture_procedure").notNull(),
+    script: text("script").notNull(),
+    outputSchema: jsonb("output_schema").notNull(),
+    minFirmwareVersion: varchar("min_firmware_version", { length: 32 }),
+    maxFirmwareVersion: varchar("max_firmware_version", { length: 32 }),
+    ...timestamps,
+    createdBy: uuid("created_by")
+      .references(() => users.id)
+      .notNull(),
+  },
+  (t) => [
+    unique("calibration_definition_versions_definition_version_uniq").on(t.definitionId, t.version),
+    index("calibration_definition_versions_definition_id_idx").on(t.definitionId),
+    // Named: the generated name passes Postgres's 63-character limit.
+    foreignKey({
+      name: "calibration_definition_versions_definition_fk",
+      columns: [t.definitionId],
+      foreignColumns: [calibrationDefinitions.id],
+    }).onDelete("cascade"),
+  ],
+);
+
 // RESTRICT on the definition: runs are the audit trail of what produced a coefficient.
 export const calibrationRuns = pgTable(
   "calibration_runs",
@@ -1671,6 +1706,8 @@ export const calibrationRuns = pgTable(
     definitionId: uuid("definition_id")
       .references(() => calibrationDefinitions.id, { onDelete: "restrict" })
       .notNull(),
+    // Null for a test run, which ran a draft and can never be approved.
+    definitionVersionId: uuid("definition_version_id"),
     deviceId: uuid("device_id")
       .references(() => iotDevices.id, { onDelete: "cascade" })
       .notNull(),
@@ -1680,11 +1717,12 @@ export const calibrationRuns = pgTable(
     inputSource: calibrationInputSourceEnum("input_source").notNull(),
     status: calibrationRunStatusEnum("status").default("running").notNull(),
     payload: jsonb("payload"),
-    payloadS3Key: varchar("payload_s3_key", { length: 512 }),
     params: jsonb("params"),
     blocks: jsonb("blocks"),
     // Optional steps the bench could not run, and why; a missing series is otherwise mute.
     skippedSeries: jsonb("skipped_series"),
+    instruments: jsonb("instruments"),
+    unitName: jsonb("unit_name"),
     preInfo: jsonb("pre_info"),
     postInfo: jsonb("post_info"),
     firmwareVersion: varchar("firmware_version", { length: 64 }),
@@ -1692,16 +1730,26 @@ export const calibrationRuns = pgTable(
     reviewedBy: uuid("reviewed_by").references(() => users.id),
     reviewedAt: timestamp("reviewed_at"),
     finishedAt: timestamp("finished_at"),
+    // Named by the client, so every run of one visit to the bench carries the same id.
+    sittingId: uuid("sitting_id"),
     ...timestamps,
   },
   (t) => [
     index("calibration_runs_device_id_idx").on(t.deviceId),
     index("calibration_runs_definition_id_idx").on(t.definitionId),
+    index("calibration_runs_definition_version_id_idx").on(t.definitionVersionId),
     index("calibration_runs_status_idx").on(t.status),
+    // Named: the generated name passes Postgres's 63-character limit.
+    foreignKey({
+      name: "calibration_runs_definition_version_fk",
+      columns: [t.definitionVersionId],
+      foreignColumns: [calibrationDefinitionVersions.id],
+    }).onDelete("restrict"),
   ],
 );
 
-// Approving supersedes the previous active row rather than mutating it; readings join to the row active at measurement time.
+// Append-only: a later approval replaces the blocks it holds and leaves every row as it was, so
+// what is in force at a time is read per block from the newest row before it that holds one.
 export const deviceCalibrations = pgTable(
   "device_calibrations",
   {
@@ -1720,8 +1768,9 @@ export const deviceCalibrations = pgTable(
     validFrom: timestamp("valid_from")
       .default(sql`(now() AT TIME ZONE 'UTC')`)
       .notNull(),
-    supersededAt: timestamp("superseded_at"),
     writtenToDeviceAt: timestamp("written_to_device_at"),
+    // Fixed by the same report as written_to_device_at.
+    writtenSerial: text("written_serial"),
     // One verdict per block: a session can confirm one gain and fail another,
     // and a block that failed part way through stays partly written.
     writeResults: jsonb("write_results"),
@@ -1730,11 +1779,34 @@ export const deviceCalibrations = pgTable(
     ...timestamps,
   },
   (t) => [
-    // One active calibration per device, enforced where it cannot race.
-    uniqueIndex("device_calibrations_active_uniq")
-      .on(t.deviceId)
-      .where(sql`${t.supersededAt} IS NULL`),
+    index("device_calibrations_device_id_valid_from_idx").on(t.deviceId, t.validFrom),
     index("device_calibrations_run_id_idx").on(t.runId),
+  ],
+);
+
+// Append-only: one row per write to the unit, never updated or deleted by the app.
+export const deviceCalibrationWrites = pgTable(
+  "device_calibration_writes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    calibrationId: uuid("calibration_id")
+      .references(() => deviceCalibrations.id, { onDelete: "cascade" })
+      .notNull(),
+    // Named by the client, so a retried report of the same write finds its entry.
+    writeId: uuid("write_id").notNull(),
+    // Null only on entries backfilled from writes recorded before reports named a person.
+    reportedBy: uuid("reported_by").references(() => users.id),
+    reportedAt: timestamp("reported_at")
+      .default(sql`(now() AT TIME ZONE 'UTC')`)
+      .notNull(),
+    reportedSerial: text("reported_serial"),
+    results: jsonb("results").notNull(),
+    // Per block, the commands sent and the unit's replies. Null on entries logged before
+    // reports carried them, which is missing rather than none sent.
+    exchanges: jsonb("exchanges"),
+  },
+  (t) => [
+    uniqueIndex("device_calibration_writes_calibration_write_uniq").on(t.calibrationId, t.writeId),
   ],
 );
 
@@ -1784,5 +1856,123 @@ export const agentCreateRequests = pgTable(
       columns: [t.userId, t.clientId, t.operation, t.idempotencyKey],
     }),
     unique("agent_create_requests_write").on(t.writeId),
+  ],
+);
+
+export const deviceActionKindEnum = pgEnum("device_action_kind", [
+  "flash",
+  "credentials",
+  "configuration",
+  "check",
+]);
+
+export const deviceActionChannelEnum = pgEnum("device_action_channel", ["bench", "air"]);
+
+export const deviceActionOutcomeEnum = pgEnum("device_action_outcome", [
+  "started",
+  "succeeded",
+  "failed",
+]);
+
+// History: a row is updated only to finish the action it started.
+export const deviceActions = pgTable(
+  "device_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    deviceId: uuid("device_id")
+      .references(() => iotDevices.id, { onDelete: "cascade" })
+      .notNull(),
+    kind: deviceActionKindEnum("kind").notNull(),
+    channel: deviceActionChannelEnum("channel").notNull(),
+    performedBy: uuid("performed_by")
+      .references(() => users.id)
+      .notNull(),
+    // Shaped per kind by the contract.
+    written: jsonb("written").notNull(),
+    outcome: deviceActionOutcomeEnum("outcome").default("started").notNull(),
+    failure: jsonb("failure"),
+    startedAt: timestamp("started_at")
+      .default(sql`(now() AT TIME ZONE 'UTC')`)
+      .notNull(),
+    finishedAt: timestamp("finished_at"),
+  },
+  (t) => [
+    index("device_actions_device_id_kind_started_at_idx").on(t.deviceId, t.kind, t.startedAt),
+    index("device_actions_device_id_started_at_id_idx").on(t.deviceId, t.startedAt, t.id),
+    check(
+      "device_actions_failure_check",
+      sql`(${t.outcome} = 'failed') = (${t.failure} IS NOT NULL)`,
+    ),
+    check(
+      "device_actions_finished_at_check",
+      sql`(${t.outcome} = 'started') = (${t.finishedAt} IS NULL)`,
+    ),
+  ],
+);
+
+export const benchInstrumentLineEndingEnum = pgEnum("bench_instrument_line_ending", [
+  "lf",
+  "crlf",
+  "cr",
+]);
+
+// An instrument a lab declares as data instead of a class, private to one organization. It
+// outlives that organization, since rigs and runs elsewhere name it; then nobody can edit it.
+export const benchInstrumentDeclarations = pgTable(
+  "bench_instrument_declarations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id"),
+    createdBy: uuid("created_by")
+      .references(() => users.id)
+      .notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    // Named here: the generated name passes Postgres's 63-character limit and gets truncated.
+    foreignKey({
+      name: "bench_instrument_declarations_organization_fk",
+      columns: [t.organizationId],
+      foreignColumns: [organizations.id],
+    }).onDelete("set null"),
+    index("bench_instrument_declarations_organization_id_idx").on(t.organizationId),
+  ],
+);
+
+// Never updated, and deleted only with their declaration: a run points at the exact commands
+// it sent.
+export const benchInstrumentDeclarationRevisions = pgTable(
+  "bench_instrument_declaration_revisions",
+  {
+    declarationId: uuid("declaration_id").notNull(),
+    revision: integer("revision").notNull(),
+    name: varchar("name", { length: 100 }).notNull(),
+    identityCommand: varchar("identity_command", { length: 200 }).notNull(),
+    identityText: varchar("identity_text", { length: 64 }).notNull(),
+    baudRate: integer("baud_rate").notNull(),
+    lineEnding: benchInstrumentLineEndingEnum("line_ending").notNull(),
+    setpoints: jsonb("setpoints").notNull(),
+    readings: jsonb("readings").notNull(),
+    isReference: boolean("is_reference").notNull(),
+    safeCommand: varchar("safe_command", { length: 200 }).notNull(),
+    createdBy: uuid("created_by")
+      .references(() => users.id)
+      .notNull(),
+    createdAt: timestamp("created_at")
+      .default(sql`(now() AT TIME ZONE 'UTC')`)
+      .notNull(),
+  },
+  (t) => [
+    // Named for the same reason as the declaration's foreign key.
+    primaryKey({
+      name: "bench_instrument_declaration_revisions_pk",
+      columns: [t.declarationId, t.revision],
+    }),
+    foreignKey({
+      name: "bench_instrument_declaration_revisions_declaration_fk",
+      columns: [t.declarationId],
+      foreignColumns: [benchInstrumentDeclarations.id],
+    }).onDelete("cascade"),
+    check("bench_instrument_declaration_revisions_revision_check", sql`${t.revision} > 0`),
   ],
 );

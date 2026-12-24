@@ -1,0 +1,1 @@
+ALTER TABLE "iot_devices" ALTER COLUMN "thing_arn" DROP NOT NULL;
