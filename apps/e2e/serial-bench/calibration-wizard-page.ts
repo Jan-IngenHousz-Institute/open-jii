@@ -24,7 +24,6 @@ export class CalibrationWizardPage {
     await this.page.goto(`/${locale}/platform/devices?${new URLSearchParams({ q: deviceName })}`);
     await dismissCookieBanner(this.page);
 
-    // The device overview page logs a hydration error, so the tab is opened by its address.
     const devicePath = await this.page.getByRole("link", { name: deviceName }).getAttribute("href");
     if (devicePath === null) {
       throw new Error(`${deviceName} has no link on the device list`);
