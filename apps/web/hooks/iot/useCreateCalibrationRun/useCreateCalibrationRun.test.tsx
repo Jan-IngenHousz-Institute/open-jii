@@ -1,6 +1,8 @@
+import { useCalibrationDefinitionRuns } from "@/hooks/iot/useCalibrationDefinitionRuns/useCalibrationDefinitionRuns";
+import { useDeviceCalibrationRuns } from "@/hooks/iot/useDeviceCalibrationRuns/useDeviceCalibrationRuns";
 import { createCalibrationRun } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { renderHook, waitFor } from "@/test/test-utils";
+import { act, renderHook, waitFor } from "@/test/test-utils";
 import { renderHook as renderHookWithoutProviders } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { QueryProvider } from "~/providers/QueryProvider";
@@ -33,6 +35,37 @@ describe("useCreateCalibrationRun", () => {
     });
     expect(run.status).toBe("computed");
     expect(spy.params.deviceId).toBe(DEVICE_ID);
+  });
+
+  it("refreshes the run lists of the device and of the calibration", async () => {
+    server.mount(contract.iot.createCalibrationRun, {
+      status: 201,
+      body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+    });
+    const ofDevice = server.mount(contract.iot.listDeviceCalibrationRuns, { body: [] });
+    const ofDefinition = server.mount(contract.iot.listCalibrationDefinitionRuns, { body: [] });
+    const { result } = renderHook(() => ({
+      ofDevice: useDeviceCalibrationRuns(DEVICE_ID),
+      ofDefinition: useCalibrationDefinitionRuns(DEFINITION_ID),
+      create: useCreateCalibrationRun(),
+    }));
+    await waitFor(() => {
+      expect(result.current.ofDevice.isSuccess).toBe(true);
+      expect(result.current.ofDefinition.isSuccess).toBe(true);
+    });
+
+    await act(() =>
+      result.current.create.mutateAsync({
+        deviceId: DEVICE_ID,
+        definitionId: DEFINITION_ID,
+        payload: { par_sweep: [{ stimulus: "bright", par_raw: 420, par_ref: 402.12 }] },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(ofDevice.callCount).toBe(2);
+      expect(ofDefinition.callCount).toBe(2);
+    });
   });
 
   it("surfaces a rejected submission", async () => {

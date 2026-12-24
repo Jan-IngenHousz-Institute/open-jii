@@ -11,12 +11,11 @@ export const useCreateCalibrationRun = () => {
   return useMutation(
     orpc.iot.createCalibrationRun.mutationOptions({
       meta: { errorToast: false },
-      onSettled: async (data, error, variables) => {
-        await queryClient.invalidateQueries({
-          queryKey: orpc.iot.listDeviceCalibrationRuns.queryKey({
-            input: { deviceId: variables.deviceId },
-          }),
-        });
+      onSettled: async () => {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceCalibrationRuns.key() }),
+          queryClient.invalidateQueries({ queryKey: orpc.iot.listCalibrationDefinitionRuns.key() }),
+        ]);
       },
     }),
   );
