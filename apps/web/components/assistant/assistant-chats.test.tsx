@@ -85,7 +85,7 @@ async function openList(threadId: string | null = PSII) {
   const user = userEvent.setup();
   renderPanel(threadId);
   await user.click(await screen.findByRole("button", { name: /^lists\.open:/ }));
-  return { user, tab: await screen.findByRole("region", { name: "lists.chats" }) };
+  return { user, tab: await screen.findByRole("tabpanel", { name: "lists.chats" }) };
 }
 
 const chatButtons = () =>

@@ -18,6 +18,7 @@ import type { usePasskeys } from "~/hooks/auth/usePasskeys/usePasskeys";
 import type {
   AssistantChange,
   AssistantChartPart,
+  AssistantMemory,
   AssistantStatus,
   AssistantThread,
   AssistantTurn,
@@ -1849,5 +1850,16 @@ export function createAssistantChartPart(
       ...chart,
     },
     ...partOverrides,
+  };
+}
+
+export function createAssistantMemory(overrides: Partial<AssistantMemory> = {}): AssistantMemory {
+  return {
+    id: crypto.randomUUID(),
+    kind: "preference",
+    text: "I use metric units",
+    createdAt: "2026-12-24T10:00:00.000Z",
+    thread: null,
+    ...overrides,
   };
 }

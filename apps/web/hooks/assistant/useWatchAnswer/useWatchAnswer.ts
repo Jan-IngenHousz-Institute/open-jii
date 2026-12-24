@@ -3,6 +3,7 @@ import {
   readNewChange,
   refreshAfterAnswer,
 } from "@/hooks/assistant/useAssistantChange/useAssistantChange";
+import { assistantMemoriesKey } from "@/hooks/assistant/useAssistantMemories/useAssistantMemories";
 import { assistantStatusKey } from "@/hooks/assistant/useAssistantStatus/useAssistantStatus";
 import {
   assistantThreadKey,
@@ -51,6 +52,11 @@ export function useWatchAnswer(
             // The new change can have taken the place of a card further up.
             void queryClient.invalidateQueries({ queryKey: assistantChangesKey(threadId) });
             void readNewChange(queryClient, threadId, event.changeId, userId);
+          }
+          if (event.type === "memory") {
+            const list = { queryKey: assistantMemoriesKey(userId) };
+            // A first read on its way is not started again otherwise, and may lack the new item.
+            void queryClient.cancelQueries(list).then(() => queryClient.invalidateQueries(list));
           }
         }
       },

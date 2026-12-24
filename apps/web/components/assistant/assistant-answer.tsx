@@ -8,6 +8,7 @@ import { Spinner } from "@repo/ui/components/spinner";
 
 import { AssistantNotice } from "./assistant-notice";
 import { AnswerPart } from "./parts/answer-part";
+import { UsedMemories } from "./parts/memory-part";
 import { AnswerSources } from "./parts/source-part";
 import { Steps } from "./parts/step-part";
 import { UndoAll } from "./parts/undo-all";
@@ -48,6 +49,7 @@ export function AssistantAnswer({ turn, onRetry }: AssistantAnswerProps) {
           />
         ))}
         {!isRunning && <UndoAll turn={turn} />}
+        {!isRunning && <UsedMemories answer={answer} />}
       </AnswerSources>
       {isRunning && last?.type !== "text" && !isStepAtEnd && (
         <p className="text-muted-foreground flex items-center gap-2 text-sm">

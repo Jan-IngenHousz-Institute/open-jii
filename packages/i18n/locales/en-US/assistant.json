@@ -6,7 +6,8 @@
   "lists": {
     "back": "Back to the chat",
     "open": "Chats: {{title}}",
-    "chats": "Chats"
+    "chats": "Chats",
+    "memory": "Memory"
   },
   "chats": {
     "loading": "Loading your chats",
@@ -38,6 +39,38 @@
     "missing": "What was missing?",
     "send": "Send",
     "notSaved": "Your answer was not saved"
+  },
+  "memory": {
+    "loading": "Loading what is remembered",
+    "failed": "The memory did not load",
+    "empty": {
+      "title": "Nothing remembered yet",
+      "body": "Tell Ask openJII in a chat how you like to work, for example “I use metric units”."
+    },
+    "about": "What you told Ask openJII about how you work, in your own words. It uses this in every chat. Only you can see it. Deleting an item does not change the chat it came from, and later questions in that chat can still send it along.",
+    "kinds": {
+      "preference": "Preference",
+      "correction": "Correction",
+      "habit": "Habit"
+    },
+    "from": "from “{{title}}”",
+    "fromChat": "from a chat",
+    "fromDeleted": "from a deleted chat",
+    "delete": "Delete",
+    "deleteItem": "Delete: {{text}}",
+    "notDeleted": "This was not deleted from the memory. Try again.",
+    "notCertain": "It is not certain that this was deleted. Check the list.",
+    "deleteAll": "Delete all",
+    "deleteAllTitle": "Delete everything that is remembered?",
+    "deleteAllBody": "Ask openJII forgets them for good. The chats they came from do not change.",
+    "notAllDeleted": "The items were not deleted. Try again.",
+    "saved": "Remembered: “{{text}}”",
+    "previous": "In place of: “{{text}}”",
+    "removed": "Removed from the memory: “{{text}}”",
+    "gone": "No longer in the memory",
+    "used": "From memory",
+    "show": "Show everything that is remembered",
+    "quoted": "“{{text}}”"
   },
   "asked": "You asked:",
   "toEnd": "Go to the end",

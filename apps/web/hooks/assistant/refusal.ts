@@ -23,6 +23,12 @@ const REFUSALS: Partial<Record<ReasonCode, Refusal>> = {
   ASSISTANT_PAGE_UNAVAILABLE: "page",
 };
 
+/** Whether nobody knows if the server did what was asked: its answer got lost or never came. */
+export function isOutcomeUnknown(error: unknown): boolean {
+  const status = getOpenAPIError(error)?.status;
+  return status === undefined || status === 502 || status === 504;
+}
+
 /** Why the assistant did not do what was asked, or null when nothing went wrong. */
 export function refusalOf(error: unknown): Refusal | null {
   if (!error) return null;
