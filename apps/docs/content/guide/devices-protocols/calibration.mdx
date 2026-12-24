@@ -343,7 +343,9 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    cut off stays on record with the command it stopped at. The session counts as written
    only once every block still in force is verified, and until then its record
    offers **Write to device**. A MiniPAR whose PAR write fails part way gets the
-   pair it held before written back, if its firmware can report that pair. A
+   pair it held before written back, if its firmware can report that pair. The
+   block then says whether the earlier values were put back and checked. If they
+   could not be, calibrate the unit again before you use it. A
    later approval on the device replaces the blocks it holds too. The step names
    those and leaves them out. The wizard asks for this again when you select
    **Write**, so a page you left open does not write a block that was replaced
@@ -352,6 +354,10 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    wizard names the block: write the calibration that replaced it, and do not
    measure with the device until then.
    **Finish without writing** leaves the coefficients approved on record only.
+   The last step then says that the unit holds nothing of this calibration and
+   still holds what it held before, so a warning about an earlier write to it
+   still stands. It says the same after a write that sent nothing, or that put
+   the earlier values back.
 6. **Done.** A summary of what was measured, approved and verified on the
    device. The step says everything that is left to do with the device: a block that
    may have reached it in part, a block the session wrote that was replaced since,
@@ -368,8 +374,8 @@ An Ambit on firmware 1.2.0 or later calibrates PAR by a slope and an intercept,
 fitted against the tier-2 PAR the unit computes from its ten spectral channels.
 The write reads the pair the unit holds first, writes the new pair and reads it
 back. When the unit does not confirm a value, or holds anything else afterwards,
-the write puts the earlier pair back and the block shows as not confirmed,
-saying whether that worked. A
+the write puts the earlier pair back, and the block shows **not verified** with
+the reason and whether the earlier values were put back. A
 slope of 0 or less or over 100, or an intercept beyond ±500, is refused before
 anything is sent. An output schema's minimum includes the value itself, so give
 the slope a minimum of 0.000001, the smallest value six decimals carry, and
@@ -445,8 +451,13 @@ same port. If the bootloader does not answer either, the wizard says so and
 **Next unit** takes the next one.
 
 **This sitting**, beside the steps, lists each unit with its steps:
-**Registered**, **Flashed** and **Recorded**, and **Written** once the tray is
+**Registered**, **Flashed** and **Recorded**, and **Written** once a unit's run is
 reviewed and written. A step that failed shows its reason under the unit.
+
+Once a unit's run is recorded, take the **Next unit**, or select **Review the last
+unit's run** to approve and write that one. The wizard opens the last unit's run
+only. Every other unit's run waits for approval on its device's **Calibration**
+tab, under **Bench sessions**.
 
 A run openJII recorded without a fit does not count as recorded. The step says that
 the fit failed and why, and the unit's row shows **Fit failed**, also at the review.
@@ -548,6 +559,9 @@ is in force on record only. The phone says the same when a write ended before an
 value was sent, or when the device was given its earlier values back and they were
 read back. A warning you got about an earlier write to the device still stands then.
 **Write again** is there too when the phone had reached the device.
+
+A block whose write failed says whether the earlier values were put back, when the
+phone tried to. If they could not be, calibrate the device again before you use it.
 
 A device that disconnects while the phone is still reading it ends the run, and
 nothing is recorded for a capture that did not finish.

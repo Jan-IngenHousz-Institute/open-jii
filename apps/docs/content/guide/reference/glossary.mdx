@@ -23,9 +23,8 @@ HMAC headers used by trusted service webhooks.
 
 The MQTT gateway and ingestion family for autonomous sensors. Its enum/API value
 is `ambyte`. Ambyte ingestion and IoT registration exist; mobile local connection
-and device monitoring are not the current workflow. Web protocol testing can run
-the `ambyte` family through the generic device driver over BLE or USB/serial as a
-compatibility path; a dedicated Ambyte BLE integration is planned, not built.
+and device monitoring are not the current workflow. The web app talks to an Ambyte
+over its USB cable, to test it and to flash it at the bench.
 Legacy `ambyte` rows are not provenance-clean: migration `0037` remapped existing
 `ambit` rows to `ambyte` before migration `0038` re-added `ambit`, so some stored
 `ambyte` data was captured by an Ambit. openJII records this and does not rewrite
@@ -196,6 +195,11 @@ remove other sign-in methods.
 The workspace every account gets, which owns anything you create outside an
 organization. Nobody else can be added to it, and it cannot be shared or deleted.
 
+### Procedure
+
+The steps a calibration walks at the bench. Screens also use the word for the
+calibration as a whole.
+
 ### Protocol
 
 A machine-readable measurement recipe for one sensor family. It contains device
@@ -222,12 +226,18 @@ longer be edited, its runs can be approved and written to a device, and releasin
 cannot be undone. Releasing is not publishing: publishing changes who can see a
 calibration, releasing freezes it for runs.
 
+### Run
+
+One time a calibration was carried out on one unit. A device lists its runs under
+**Bench sessions**, and a run opens as its **Session record**.
+
 ### Sensor
 
 In researcher-facing copy, autonomous hardware that records observations over
 time with little interaction after setup. In technical UI, **sensor family** is
 also the legacy shared enum for MultispeQ, Ambyte, Ambit, MiniPAR, and generic
 hardware; that technical field name does not make the Ambyte gateway a sensor.
+The phone app calls any connected measuring unit a sensor.
 
 ### Sitting
 

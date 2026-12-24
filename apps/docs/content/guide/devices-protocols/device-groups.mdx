@@ -73,9 +73,10 @@ as it reported it. Its row says what stands in the way:
 - A unit that reports no serial is not matched to any member.
 - A unit that showed no Ambyte prompt while the tab waited says so. Unplug it, plug it
   in again and connect it again.
-- An Ambyte whose firmware does not answer for its identity, or that refused to give
-  it, is not matched, and its row shows what the Ambyte printed. One whose answer could
-  not be read asks you to connect it again.
+- An Ambyte whose firmware does not answer for its identity is not matched. Flash it
+  from its own device page first, on the **Firmware** tab. One that refused to give its
+  identity is not matched either. Both rows show what the Ambyte printed. One whose
+  answer could not be read asks you to connect it again.
 - A unit that reports a serial another unit on this computer already reports is
   refused on its own row. The first unit keeps the member.
 - A unit registered as a device you can see, outside the group, offers **Add to group**.
@@ -125,13 +126,13 @@ device's **Flashes** list.
 ### Which members Flash reaches
 
 **Devices on this computer** lists each member matched to a unit on this computer, and
-says whether Flash reaches it. A unit under **Units not matched** is never flashed.
+says whether it will be flashed. A unit under **Units not matched** is never flashed.
 
-| Member                             | What Flash does                                                        |
-| ---------------------------------- | ---------------------------------------------------------------------- |
-| **MiniPAR**, **Ambit**, **Ambyte** | Reaches it, when you have **Can edit** on the device.                  |
-| **MultispeQ**                      | Leaves it out: a MultispeQ waits for its firmware's two-stage updater. |
-| **Generic device**                 | Leaves it out: JII publishes no firmware for it.                       |
+| Member                             | What Flash does                                                |
+| ---------------------------------- | -------------------------------------------------------------- |
+| **MiniPAR**, **Ambit**, **Ambyte** | Flashes it, when you have **Can edit** on the device.          |
+| **MultispeQ**                      | Leaves it out: a MultispeQ cannot be flashed at the bench yet. |
+| **Generic device**                 | Leaves it out: JII publishes no firmware for it.               |
 
 If this platform publishes no firmware for a member's family, Flash leaves that member out
 in the same way, and its row says so.
@@ -204,10 +205,10 @@ swapped for another since it connected is refused and nothing is written to it.
 While Flash runs, **Stop after this device** lets the member being flashed finish. The
 members after it stay **Waiting** and are not flashed.
 
-### Needs a person
+### Needs your action
 
 After a restart the run waits for the unit's port to come back on its own. When it does
-not, the row reads **Needs a person** with the instruction to choose the port again, and
+not, the row reads **Needs your action** with the instruction to choose the port again, and
 the run waits. Select **Choose the port** on that row and pick the unit's port in the
 browser's list. The run never opens that list at any other time. If another unit answers
 on the port you pick, the row keeps asking, and it fails with both serials if the member's
