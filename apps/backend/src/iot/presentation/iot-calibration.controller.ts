@@ -101,10 +101,7 @@ export class IotCalibrationController {
   getCalibrationRigDeclaration(@Session() session: UserSession) {
     return implement(iotCalibrationContract.getCalibrationRigDeclaration).handler(
       async ({ input }) => {
-        await this.calibrationFlag.requireEnabled(
-          session.user,
-          "getCalibrationRigDeclaration",
-        );
+        await this.calibrationFlag.requireEnabled(session.user, "getCalibrationRigDeclaration");
 
         const result = await this.getCalibrationRigDeclarationUseCase.execute(
           input.definitionId,
@@ -212,7 +209,10 @@ export class IotCalibrationController {
   listCalibrationDefinitionVersions(@Session() session: UserSession) {
     return implement(iotCalibrationContract.listCalibrationDefinitionVersions).handler(
       async ({ input }) => {
-        await this.calibrationFlag.requireEnabled(session.user, "listCalibrationDefinitionVersions");
+        await this.calibrationFlag.requireEnabled(
+          session.user,
+          "listCalibrationDefinitionVersions",
+        );
 
         const result = await this.listCalibrationDefinitionVersionsUseCase.execute(
           input.definitionId,

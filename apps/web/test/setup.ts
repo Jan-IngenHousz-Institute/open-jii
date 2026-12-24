@@ -259,7 +259,8 @@ vi.mock("@repo/i18n", () => ({
                                     ? [key, ...Object.values(options).map(String)].join(":")
                                     : key === "iot.devices.benchReference.setBy" && options
                                       ? [key, String(options.name), String(options.date)].join(":")
-                                      : key.startsWith("iot.calibration.connect.roleNamed") && options
+                                      : key.startsWith("iot.calibration.connect.roleNamed") &&
+                                          options
                                         ? [key, options.name, options.revision]
                                             .filter((part) => part !== undefined)
                                             .map(String)

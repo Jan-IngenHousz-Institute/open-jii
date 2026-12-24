@@ -160,11 +160,7 @@ export function describeApiError(error: unknown, t: Translate, locale: string): 
 }
 
 /** Each failed check's sentence when the output schema refused the blocks, empty otherwise. */
-export function describeOutputSchemaChecks(
-  error: unknown,
-  t: Translate,
-  locale: string,
-): string[] {
+export function describeOutputSchemaChecks(error: unknown, t: Translate, locale: string): string[] {
   const parsed = parseApiError(error);
   if (parsed?.code !== "OUTPUT_SCHEMA_FAILED") return [];
 

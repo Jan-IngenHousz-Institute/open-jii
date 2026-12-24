@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+
 import { IotDeviceLayoutContent } from "./iot-device-layout-content";
 
 beforeEach(() => {

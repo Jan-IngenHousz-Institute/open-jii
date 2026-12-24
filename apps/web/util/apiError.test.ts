@@ -261,9 +261,9 @@ describe("describeReason", () => {
   }
 
   it("reads a code's values as its sentence", () => {
-    expect(describeReason("NO_FIRMWARE_FOR_FAMILY", { family: "multispeq" }, translate(), "en-US")).toBe(
-      "errors.reason.NO_FIRMWARE_FOR_FAMILY:multispeq",
-    );
+    expect(
+      describeReason("NO_FIRMWARE_FOR_FAMILY", { family: "multispeq" }, translate(), "en-US"),
+    ).toBe("errors.reason.NO_FIRMWARE_FOR_FAMILY:multispeq");
   });
 
   // The bench raises a reason code of its own when a unit reads back another name.

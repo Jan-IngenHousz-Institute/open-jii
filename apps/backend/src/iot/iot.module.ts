@@ -79,8 +79,8 @@ import { ListIotDeviceGroupMembersUseCase } from "./application/use-cases/list-i
 import { ListIotDeviceGroupsUseCase } from "./application/use-cases/list-iot-device-groups/list-iot-device-groups";
 import { ListIotDevicesUseCase } from "./application/use-cases/list-iot-devices/list-iot-devices";
 import { ListIotFirmwareReleasesUseCase } from "./application/use-cases/list-iot-firmware-releases/list-iot-firmware-releases";
-import { LookupIotDeviceUseCase } from "./application/use-cases/lookup-iot-device/lookup-iot-device";
 import { ListMyBenchInstrumentDeclarationsUseCase } from "./application/use-cases/list-my-bench-instrument-declarations/list-my-bench-instrument-declarations";
+import { LookupIotDeviceUseCase } from "./application/use-cases/lookup-iot-device/lookup-iot-device";
 import { OnboardDeviceUseCase } from "./application/use-cases/onboard-device/onboard-device";
 import { OnboardIotDeviceGroupUseCase } from "./application/use-cases/onboard-iot-device-group/onboard-iot-device-group";
 import { RegisterIotDeviceUseCase } from "./application/use-cases/register-iot-device/register-iot-device";

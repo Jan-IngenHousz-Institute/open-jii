@@ -91,7 +91,10 @@ export class IotBenchInstrumentDeclarationController {
   getBenchInstrumentDeclarationRevision(@Session() session: UserSession) {
     return implement(iotCalibrationContract.getBenchInstrumentDeclarationRevision).handler(
       async ({ input }) => {
-        await this.calibrationFlag.requireEnabled(session.user, "getBenchInstrumentDeclarationRevision");
+        await this.calibrationFlag.requireEnabled(
+          session.user,
+          "getBenchInstrumentDeclarationRevision",
+        );
 
         const result = await this.getBenchInstrumentDeclarationRevisionUseCase.execute(
           input.declarationId,

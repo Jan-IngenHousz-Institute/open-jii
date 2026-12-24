@@ -147,7 +147,9 @@ describe("GetCalibrationRigDeclarationUseCase", () => {
     const definitions = testApp.module.get(IotCalibrationDefinitionRepository);
     assertSuccess(await definitions.openDraft(definitionId));
     assertSuccess(
-      await definitions.update(definitionId, { captureProcedure: procedureNaming(declarationId, 2) }),
+      await definitions.update(definitionId, {
+        captureProcedure: procedureNaming(declarationId, 2),
+      }),
     );
 
     const released = await useCase.execute(definitionId, declarationId, 1);
