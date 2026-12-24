@@ -219,6 +219,30 @@ vendor and product numbers and the port's number, in the form
 `vendor:product #number`. Once it is identified, the connected row shows the
 name the MiniPAR reports, with **Measurement device** underneath.
 
+### Register an Ambit or MiniPAR from the phone
+
+Once the app has identified a connected Ambit or MiniPAR, it asks openJII
+whether the sensor is registered, by the serial the sensor reports: a MiniPAR's
+MAC, or the serial an Ambit names when the app asks it (Ambit firmware 1.3.0 and
+later answers). When nobody whose devices you can see holds that serial, the
+sensor's row shows **Not registered** and **Register**.
+
+1. Select **Register** on the sensor's row.
+2. Give the sensor a name and choose one of your organizations.
+3. Select **Register**.
+
+Each sensor on a USB hub has its own row and its own **Register**. The row shows
+neither the tag nor **Register** while the phone is offline, before openJII has
+answered, or for a sensor that reports no serial. If the phone goes offline
+after the row offered **Register**, the app says so and registers nothing. A
+sensor registered to an organization you are not in is refused, and the app
+tells you to ask its owner to move it.
+
+A MiniPAR registered before its firmware reported a MAC carries a serial the
+app cannot compare with the one it reads. If you can see such a MiniPAR, the
+connected one may be it, so its row shows no **Register** and says the sensor
+may already be registered.
+
 ## Ambyte support by surface
 
 The web reaches an Ambyte over **USB/serial** only, through Web Serial in Chrome or

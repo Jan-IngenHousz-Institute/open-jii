@@ -57,6 +57,36 @@ connects it the same way.
 {/* MEDIA-PARTIAL: the Devices/Scan/discoverability state is captured; connection type, battery, and firmware require hardware. */}
 {/* MEDIA: SHOT — the current supported MultispeQ hardware model. */}
 
+## Register a MultispeQ from the phone
+
+Once the app has identified a connected MultispeQ, it asks openJII whether the
+MultispeQ is registered. When nobody whose devices you can see holds it, its row
+in **Devices** shows **Not registered** and **Register**.
+
+1. Select **Register** on the MultispeQ's row.
+2. Give it a name and choose one of your organizations.
+3. Over a USB cable, also type its full Bluetooth address, as described below.
+4. Select **Register**.
+
+Over Bluetooth, the app registers the MultispeQ under the Bluetooth address it
+connected to. Over a USB cable a MultispeQ reports only four bytes of its
+address, which are not enough to name it. The app asks which registered
+MultispeQs you can see have an address that starts or ends with those four
+bytes, and offers **Register** only when none does. You then type the full
+Bluetooth address, six pairs of hexadecimal digits with or without colons, as
+the Bluetooth settings of a phone or computer it is paired with list it.
+**Register** stays off until the address is complete, and an address that
+neither starts nor ends with the four bytes is refused as a likely typo.
+
+The row shows neither the tag nor **Register** while the phone is offline or
+before openJII has answered. If the phone goes offline after the row offered
+**Register**, the app says so and registers nothing. A MultispeQ registered to
+an organization you are not in is refused, and the app tells you to ask its
+owner to move it. To register on the web instead, see
+[Devices](/guide/devices-protocols/devices#a-multispeqs-address).
+
+{/* MEDIA: SHOT (mock-device build) the Devices sheet with a mock MultispeQ connected, its row showing the Not registered tag and Register. */}
+
 ## Before the first field session
 
 - Attach a [workbook](/guide/experiments/workbooks) containing a MultispeQ

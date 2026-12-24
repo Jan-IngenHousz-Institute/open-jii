@@ -3,13 +3,24 @@ import { render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { View } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Device } from "~/shared/types/device";
+
+import type { LookupIotDeviceQuery } from "@repo/api/domains/iot/iot.schema";
+import type { DeviceIdentity } from "@repo/iot";
 
 import { DeviceSheet } from "./device-sheet";
 
-const mocks = vi.hoisted(() => ({
-  refreshDevices: vi.fn<() => Promise<void>>(),
-  hasBluetoothPermission: vi.fn<() => Promise<boolean>>(),
-}));
+const mocks = vi.hoisted(() => {
+  const connected: Device[] = [];
+  const executors = new Map<string, { identity: DeviceIdentity }>();
+  return {
+    refreshDevices: vi.fn<() => Promise<void>>(),
+    hasBluetoothPermission: vi.fn<() => Promise<boolean>>(),
+    lookup: vi.fn<(input: LookupIotDeviceQuery) => Promise<unknown>>(),
+    connected,
+    executors,
+  };
+});
 
 vi.mock("@gorhom/bottom-sheet", () => ({
   BottomSheetModal: ({ children }: { children: React.ReactNode }) => <View>{children}</View>,
@@ -35,11 +46,31 @@ vi.mock("~/features/connection/stores/use-device-sheet-store", () => {
   return { useDeviceSheetStore: (select: (s: typeof state) => unknown) => select(state) };
 });
 vi.mock("~/features/connection/stores/use-scanner-command-executor-store", () => {
-  const state = { executors: new Map() };
+  const state = { executors: mocks.executors };
   return {
     useScannerCommandExecutorStore: (select: (s: typeof state) => unknown) => select(state),
   };
 });
+vi.mock("~/features/connection/services/device-connection-manager/device-connection", () => ({
+  connectedAddress: () => undefined,
+}));
+vi.mock("~/shared/api/orpc", () => ({
+  orpc: {
+    iot: {
+      lookupIotDevice: {
+        queryOptions: ({ input, ...options }: { input: LookupIotDeviceQuery }) => ({
+          ...options,
+          queryKey: ["lookupIotDevice", input],
+          queryFn: () => mocks.lookup(input),
+        }),
+      },
+    },
+  },
+}));
+vi.mock("~/shared/ui/hooks/use-is-online", () => ({
+  useIsOnline: () => ({ data: true }),
+}));
+vi.mock("./register-sensor-sheet", () => ({ RegisterSensorSheet: () => null }));
 vi.mock("~/features/connection/hooks/use-device-connection-store", () => {
   const state = { lastConnectedDevice: undefined };
   return { useDeviceConnectionStore: (select: (s: typeof state) => unknown) => select(state) };
@@ -55,7 +86,7 @@ vi.mock("~/features/connection/hooks/use-device-sheet-actions", () => ({
   }),
 }));
 vi.mock("~/features/connection/hooks/use-device-connection", () => ({
-  useConnectedDevices: () => ({ data: [] }),
+  useConnectedDevices: () => ({ data: mocks.connected }),
   useAllDevices: () => ({ data: [], refetch: mocks.refreshDevices, isFetching: false }),
 }));
 vi.mock("~/features/connection/services/request-bluetooth-permissions", () => ({
@@ -103,5 +134,37 @@ describe("DeviceSheet Bluetooth permission", () => {
 
     await waitFor(() => expect(mocks.refreshDevices).toHaveBeenCalledTimes(1));
     expect(screen.queryByText("deviceSheet.allowBluetooth")).toBeNull();
+  });
+});
+
+describe("DeviceSheet sensors on a USB hub", () => {
+  const units = [
+    { mac: "A4:CF:12:6B:3E:01", isRegistered: false },
+    { mac: "A4:CF:12:6B:3E:02", isRegistered: false },
+    { mac: "A4:CF:12:6B:3E:03", isRegistered: true },
+  ];
+
+  beforeEach(() => {
+    mocks.hasBluetoothPermission.mockResolvedValue(true);
+    mocks.refreshDevices.mockReset().mockResolvedValue(undefined);
+    mocks.connected.splice(0);
+    mocks.executors.clear();
+    units.forEach(({ mac }, index) => {
+      const device: Device = { type: "usb", id: `usb-${index}`, name: "303a:1001" };
+      mocks.connected.push(device);
+      mocks.executors.set(device.id, { identity: { family: "minipar", deviceId: mac, raw: {} } });
+    });
+    mocks.lookup.mockImplementation((input) => {
+      const unit = units.find(({ mac }) => mac === input.serialNumber);
+      return Promise.resolve({ device: unit?.isRegistered ? { id: input.serialNumber } : null });
+    });
+  });
+
+  it("gives each unregistered sensor its own Register and a registered one none", async () => {
+    renderSheet();
+
+    await waitFor(() => expect(screen.getAllByText("registerSensor.register")).toHaveLength(2));
+    expect(screen.getAllByText("registerSensor.notRegistered")).toHaveLength(2);
+    expect(mocks.lookup).toHaveBeenCalledTimes(3);
   });
 });

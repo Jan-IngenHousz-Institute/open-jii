@@ -23,6 +23,8 @@ interface DeviceTypeOps {
   disconnect(device: Device): Promise<void>;
   unpair?(device: Device): Promise<void>;
   createExecutor(device: Device): Promise<DeviceCommandExecutor | undefined>;
+  /** The sensor's full hardware address, when the transport connected to one. */
+  address(device: Device): string | undefined;
 }
 
 const bluetoothClassicOps: DeviceTypeOps = {
@@ -56,6 +58,9 @@ const bluetoothClassicOps: DeviceTypeOps = {
     const bluetoothDevice = await RNBluetoothClassic.getConnectedDevice(device.id);
     return createIdentifiedCommandExecutor(bluetoothClassicTransport(bluetoothDevice));
   },
+  address(device) {
+    return device.id;
+  },
 };
 
 // Serial state (Device registry with prune-based unplug detection and
@@ -73,6 +78,10 @@ const usbOps: DeviceTypeOps = {
     const connection = getSerialPortConnection(device.id);
     if (!connection) return undefined;
     return createIdentifiedCommandExecutor(serialPortTransport(connection));
+  },
+  // A USB id names the port, not the sensor.
+  address() {
+    return undefined;
   },
 };
 
@@ -93,6 +102,10 @@ const mockDeviceOps: DeviceTypeOps = {
     if (!mockDevicesEnabled) return Promise.reject(new Error("Unsupported device type"));
     return Promise.resolve(createMockCommandExecutor(device.id));
   },
+  // A locally administered address from the mock's id, as a Bluetooth sensor would have.
+  address(device) {
+    return `02:00:00:00:00:${device.id.padStart(2, "0")}`;
+  },
 };
 
 const deviceOps: Record<DeviceType, DeviceTypeOps> = {
@@ -103,6 +116,10 @@ const deviceOps: Record<DeviceType, DeviceTypeOps> = {
 
 export async function connectToDevice(device: Device): Promise<void> {
   await deviceOps[device.type].connect(device);
+}
+
+export function connectedAddress(device: Device): string | undefined {
+  return deviceOps[device.type].address(device);
 }
 
 export async function disconnectFromDevice(device: Device): Promise<void> {

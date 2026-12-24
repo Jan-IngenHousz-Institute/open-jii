@@ -1,6 +1,7 @@
 import { Injectable, Inject } from "@nestjs/common";
 
 import type { IotDeviceFilterQuery, IotDeviceRung } from "@repo/api/domains/iot/iot.schema";
+import { isComparableSerial, multispeqAddressHolds } from "@repo/api/domains/iot/iot.schema";
 import {
   and,
   asc,
@@ -241,6 +242,40 @@ export class IotDeviceRepository {
         .orderBy(desc(eq(iotDevices.serialNumber, serialNumber)), asc(iotDevices.createdAt))
         .limit(1);
       return results.length === 0 ? null : results[0];
+    });
+  }
+
+  /**
+   * The MultispeQs the caller can see whose registered address holds the four bytes a unit
+   * reports over USB at one end, oldest first. Held through `multispeqAddressHolds`, so the rule
+   * lives in one place.
+   */
+  async findVisibleMultispeqsHoldingAddressPart(
+    userId: string,
+    addressPart: string,
+  ): Promise<Result<IotDeviceDto[]>> {
+    return tryCatch(async () => {
+      const multispeqs = await this.database
+        .select(deviceColumns)
+        .from(iotDevices)
+        .where(and(eq(iotDevices.deviceType, "multispeq"), this.visibleCondition(userId)))
+        .orderBy(asc(iotDevices.createdAt));
+      return multispeqs.filter((device) => multispeqAddressHolds(device.serialNumber, addressPart));
+    });
+  }
+
+  /** The family's devices the user can see under a serial its units cannot be held against. */
+  async findVisibleUncomparableOfFamily(
+    userId: string,
+    deviceType: IotDeviceDto["deviceType"],
+  ): Promise<Result<IotDeviceDto[]>> {
+    return tryCatch(async () => {
+      const family = await this.database
+        .select(deviceColumns)
+        .from(iotDevices)
+        .where(and(eq(iotDevices.deviceType, deviceType), this.visibleCondition(userId)))
+        .orderBy(asc(iotDevices.createdAt));
+      return family.filter((device) => !isComparableSerial(device.serialNumber, deviceType));
     });
   }
 
