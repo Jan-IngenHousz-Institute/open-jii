@@ -246,7 +246,7 @@ describe("App consent", () => {
       );
       expect(extra).toHaveAccessibleDescription(common.auth.consent.apiWrite);
       expect(extra).toHaveAccessibleDescription(
-        /permissions and enabled features.*revoking device credentials and deleting your own account.*cannot issue or rotate device credentials/,
+        /permissions and enabled features.*revoking device credentials.*cannot delete your account and cannot issue or rotate device credentials/,
       );
       expect(common.auth.consent.apiWrite).toContain("new workbooks are public");
       expect(common.auth.consent.apiWrite).toContain("deleting work");
@@ -956,14 +956,14 @@ it.each([
     commonDE,
     "Suchanfragen zu Orten und Forschungseinrichtungen an externe Dienste",
     "keine temporären Cloud-Zugangsdaten oder signierten Links",
-    "keine Zugangsdaten für Geräte ausstellen oder erneuern",
+    "kann Ihr Konto nicht löschen und keine Zugangsdaten für Geräte ausstellen oder erneuern",
     "keinen Beitrittscode für ein Experiment abrufen oder erstellen",
   ],
   [
     commonNL,
     "zoekopdrachten naar plaatsen en onderzoeksorganisaties doorsturen naar externe diensten",
     "geen tijdelijke cloudtoegangsgegevens of ondertekende links",
-    "geen toegangsgegevens voor apparaten uitgeven of vervangen",
+    "kan je account niet verwijderen en geen toegangsgegevens voor apparaten uitgeven of vervangen",
     "geen deelnamecode voor een experiment ophalen of maken",
   ],
 ] as const)(

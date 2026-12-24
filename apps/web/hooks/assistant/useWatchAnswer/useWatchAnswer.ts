@@ -1,3 +1,8 @@
+import {
+  assistantChangesKey,
+  readNewChange,
+  refreshAfterAnswer,
+} from "@/hooks/assistant/useAssistantChange/useAssistantChange";
 import { assistantMemoriesKey } from "@/hooks/assistant/useAssistantMemories/useAssistantMemories";
 import { assistantStatusKey } from "@/hooks/assistant/useAssistantStatus/useAssistantStatus";
 import {
@@ -43,6 +48,11 @@ export function useWatchAnswer(
           if (next === answer) return;
           answer = next;
           updateRunningTurn(queryClient, key, turnId, { answer, after });
+          if (event.type === "change") {
+            // The new change can have taken the place of a card further up.
+            void queryClient.invalidateQueries({ queryKey: assistantChangesKey(threadId) });
+            void readNewChange(queryClient, threadId, event.changeId, userId);
+          }
           if (event.type === "memory") {
             const list = { queryKey: assistantMemoriesKey(userId) };
             // A first read on its way is not started again otherwise, and may lack the new item.
@@ -58,6 +68,8 @@ export function useWatchAnswer(
       watching.abort();
       // Whichever message ended the turn, a question that failed may have been given back.
       void queryClient.invalidateQueries({ queryKey: assistantStatusKey(userId) });
+      const { answer: whole } = watchedSoFar(queryClient, key, turnId);
+      refreshAfterAnswer(queryClient, threadId, whole, userId);
     };
   }, [threadId, turnId, userId, queryClient]);
 }

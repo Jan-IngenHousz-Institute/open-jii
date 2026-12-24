@@ -1073,7 +1073,7 @@
       "allowApiRead": "Allow API reads (optional)",
       "allowApiWrite": "Allow API changes (optional)",
       "apiRead": "The app can use approved API queries to read private records, contact details and device information you can view. The app cannot fetch or create an experiment join code. It cannot obtain temporary cloud credentials or signed links for uploads or export downloads. openJII may send place and research organization lookups to third-party services. New queries require review.",
-      "apiWrite": "Depending on your permissions and enabled features, approved API actions can include creating, sharing and deleting work, running analyses, changing device settings, revoking device credentials and deleting your own account. With permission, the app can redeem a code it already has or revoke a join code. The app cannot issue or rotate device credentials. New actions require review. API defaults apply. For example, new workbooks are public unless the app requests private visibility. openJII does not ask before each action.",
+      "apiWrite": "Depending on your permissions and enabled features, approved API actions can include creating, sharing and deleting work, running analyses, changing device settings and revoking device credentials. With permission, the app can redeem a code it already has or revoke a join code. The app cannot delete your account and cannot issue or rotate device credentials. New actions require review. API defaults apply. For example, new workbooks are public unless the app requests private visibility. openJII does not ask before each action.",
       "renewApi": "Approving replaces your previous permissions. Select each API permission you want to keep. Declining keeps the current connection unchanged.",
       "share": "If you approve, {{app}} can read what you can open in openJII, including private experiments, measurements and visible contributor details. It can also read your name, email and organisation memberships and roles. openJII sends the requested data to {{app}} and its provider. You decide whether to share this data and are responsible for that choice. Check the provider's terms before approving. Disconnecting will not take back data already shared.",
       "write": "Can create and edit protocols, macros and workbooks, publish workbook versions and change the version an experiment uses.",
@@ -1162,7 +1162,8 @@
       "ASSISTANT_DAILY_LIMIT": "You have asked all {{limit}} questions for today. You can ask again after midnight UTC.",
       "ASSISTANT_ANSWER_RUNNING": "Another answer is still running in this thread. Wait for it or stop it first.",
       "ASSISTANT_QUESTION_TOO_LONG": "This question is too long. The limit is {{maxLength}} characters.",
-      "ASSISTANT_PAGE_UNAVAILABLE": "This page is not available to you."
+      "ASSISTANT_PAGE_UNAVAILABLE": "This page is not available to you.",
+      "ASSISTANT_CHANGE_CLOSED": "This proposal is closed. Its card says what happened."
     },
     "pageNotFound": "Page not found",
     "pageNotFoundDescription": "This page doesn't seem to exist. <0>Click here</0> to go back to the homepage.",
