@@ -33,6 +33,7 @@ function stubRig(roles: RigRole[], overrides: Partial<CalibrationRig> = {}): Cal
     roles,
     bindings: {},
     instruments: [],
+    restFailures: [],
     hasEveryRequiredRole: roles.every(
       (entry) => !entry.required || entry.status.kind === "connected",
     ),

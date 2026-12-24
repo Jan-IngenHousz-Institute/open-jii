@@ -131,7 +131,6 @@ export function useCalibrationCapture(
 ) {
   const [events, setEvents] = useState<ProcedureProgress[]>([]);
   const [failure, setFailure] = useState<PhaseFailure | null>(null);
-  const [restFailures, setRestFailures] = useState<RestFailure[]>([]);
   const [isRunning, setIsRunning] = useState(false);
 
   // The drivers outlive this hook's own teardown, which rests the bench through them first.
@@ -207,7 +206,6 @@ export function useCalibrationCapture(
       controllerRef.current = controller;
       setIsRunning(true);
       setFailure(null);
-      setRestFailures([]);
       setEvents([]);
 
       const attempt = (async (): Promise<PhaseResult> => {
@@ -237,7 +235,7 @@ export function useCalibrationCapture(
           return outcome;
         } finally {
           // A lamp left driven after an aborted sweep is what a bench must never see.
-          setRestFailures(await rigRef.current.rest());
+          await rigRef.current.rest();
           controllerRef.current = null;
           inFlightRef.current = null;
           setIsRunning(false);
@@ -318,7 +316,6 @@ export function useCalibrationCapture(
     isRunning,
     failure,
     setFailure,
-    restFailures,
     capture,
     verify,
     stop,

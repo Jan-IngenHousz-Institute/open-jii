@@ -271,6 +271,8 @@ export function useCalibrationRig(
   /** Bind a unit held under another name to its role; the bench never renames it. */
   acceptRole(role: string): void;
   disconnectRole(role: string): Promise<void>;
+  /** What did not go back to its safe state, for the page to name until that role is back. */
+  restFailures: readonly RestFailure[];
   /**
    * Return every connected instrument to a safe state, keeping the ports open for a retry, and
    * say what did not go: a light lost while it was driven is named until its role is connected
@@ -301,6 +303,7 @@ export function useCalibrationRig(
   // Instruments a run drove that have not taken their safe command since.
   const drivenRef = useRef(new Set<BenchInstrument>());
   const lostLightsRef = useRef(new Map<string, RestFailure>());
+  const [failuresByRole, setFailuresByRole] = useState<ReadonlyMap<string, RestFailure>>(new Map());
   // Bumped by shutdownAll so a connect already in flight cannot bind its port afterwards.
   const generationRef = useRef(0);
 
@@ -403,6 +406,43 @@ export function useCalibrationRig(
     });
   }, []);
 
+  /** Names what a role left on, or stops naming the role. */
+  const nameFailure = useCallback((role: string, failure: RestFailure | null) => {
+    setFailuresByRole((previous) => {
+      if (failure === null && !previous.has(role)) {
+        return previous;
+      }
+
+      const next = new Map(previous);
+      next.delete(role);
+      return failure === null ? next : next.set(role, failure);
+    });
+  }, []);
+
+  const restDevice = useCallback(async (): Promise<RestFailure | null> => {
+    const { current: device } = drivenDeviceRef;
+    if (!device) {
+      return null;
+    }
+
+    const { name, setpoint, isLost } = device;
+    if (isLost) {
+      return { name, mayStillBeOn: true };
+    }
+
+    try {
+      await setpoint.rest();
+      return null;
+    } catch (error) {
+      return { name, mayStillBeOn: setpoint.isSelfPowered, message: messageOf(error) };
+    }
+  }, []);
+
+  // A device lost with its light on is named at once, and no longer once a device is back.
+  useEffect(() => {
+    void restDevice().then((failure) => nameFailure(DUT_ROLE, failure));
+  }, [dut, nameFailure, restDevice]);
+
   /** Sends an instrument its safe command. */
   const restInstrument = useCallback(
     async (instrument: BenchInstrument): Promise<RestFailure | null> => {
@@ -438,16 +478,18 @@ export function useCalibrationRig(
 
       const release = (async () => {
         const failure = await restInstrument(entry.instrument);
-        if (failure?.mayStillBeOn) {
-          lostLightsRef.current.set(role, failure);
+        const lostLight = failure?.mayStillBeOn ? failure : null;
+        if (lostLight) {
+          lostLightsRef.current.set(role, lostLight);
         }
+        nameFailure(role, lostLight);
         await releasePort(entry.transport);
         releasingRef.current.delete(role);
       })();
       releasingRef.current.set(role, release);
       return release;
     },
-    [dropRole, restInstrument],
+    [dropRole, nameFailure, restInstrument],
   );
 
   const reporterFor = useCallback((role: string, generation: number) => {
@@ -500,6 +542,7 @@ export function useCalibrationRig(
       });
 
       lostLightsRef.current.delete(role);
+      nameFailure(role, null);
 
       if (canBeAcceptedByHand) {
         heldRef.current.set(role, { instrument, transport, reply, serial, declaration });
@@ -517,7 +560,7 @@ export function useCalibrationRig(
         declaration,
       });
     },
-    [disconnectRole, reporterFor],
+    [disconnectRole, nameFailure, reporterFor],
   );
 
   const holdUnrecognised = useCallback(
@@ -748,35 +791,35 @@ export function useCalibrationRig(
   // zero is exactly what the operator has to hear about.
   const restAll = useCallback(
     async (entries: readonly (readonly [string, ConnectedInstrument])[]) => {
-      const failures: RestFailure[] = [];
+      const failures = new Map<string, RestFailure>();
 
       // The device first: its port belongs to the connection hook, which releases it only
       // once this hook is done, so its rest must not queue behind the bench's serial writes.
-      const { current: device } = drivenDeviceRef;
-      if (device?.isLost) {
-        failures.push({ name: device.name, mayStillBeOn: true });
-      } else {
-        await device?.setpoint.rest().catch((error: unknown) => {
-          const { name, setpoint } = device;
-          failures.push({ name, mayStillBeOn: setpoint.isSelfPowered, message: messageOf(error) });
-        });
+      const deviceFailure = await restDevice();
+      if (deviceFailure) {
+        failures.set(DUT_ROLE, deviceFailure);
       }
 
-      const failuresByRole = new Map<string, RestFailure>();
       for (const [role, { instrument }] of entries) {
         const failure = await restInstrument(instrument);
         if (failure) {
-          failuresByRole.set(role, failure);
+          failures.set(role, failure);
         }
       }
 
       // A port dropped just now names its light only once its safe command has failed.
       await Promise.all(releasingRef.current.values());
-      lostLightsRef.current.forEach((lost, role) => failuresByRole.set(role, lost));
+      lostLightsRef.current.forEach((lost, role) => failures.set(role, lost));
 
-      return [...failures, ...failuresByRole.values()];
+      // A device gone by now went dark with its cable.
+      if (!drivenDeviceRef.current) {
+        failures.delete(DUT_ROLE);
+      }
+
+      setFailuresByRole((previous) => (previous.size + failures.size === 0 ? previous : failures));
+      return [...failures.values()];
     },
-    [restInstrument],
+    [restDevice, restInstrument],
   );
 
   const rest = useCallback(() => restAll([...connectedRef.current]), [restAll]);
@@ -853,10 +896,13 @@ export function useCalibrationRig(
     };
   }, []);
 
+  const restFailures = useMemo(() => [...failuresByRole.values()], [failuresByRole]);
+
   return {
     roles,
     bindings,
     instruments,
+    restFailures,
     hasEveryRequiredRole,
     isConnecting,
     connectRole,

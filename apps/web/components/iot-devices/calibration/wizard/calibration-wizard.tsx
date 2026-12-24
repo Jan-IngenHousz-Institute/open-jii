@@ -897,9 +897,7 @@ export function CalibrationWizard({
   // without waiting for the operator to close the page.
   useEffect(() => {
     if (step !== "done") return;
-    void rigRef.current.shutdownAll().catch((error: unknown) => {
-      console.error("The bench could not be returned to rest:", error);
-    });
+    void rigRef.current.shutdownAll();
   }, [step]);
 
   useEffect(() => {
@@ -1766,13 +1764,15 @@ export function CalibrationWizard({
     );
   }
 
-  function renderRestFailure() {
-    if (capture.restFailures.length === 0) return null;
+  /** On whichever step the run leaves the operator, as a light can outlast the run that drove it. */
+  function renderRestFailures() {
+    const isNamed = rig.restFailures.length > 0 && !capture.isRunning;
+    if (!isNamed) return null;
     return (
       <Alert variant="destructive">
         <AlertDescription>
           {t("iot.calibration.capture.restFailed")}
-          <CalibrationRestFailures failures={capture.restFailures} />
+          <CalibrationRestFailures failures={rig.restFailures} />
         </AlertDescription>
       </Alert>
     );
@@ -1798,7 +1798,6 @@ export function CalibrationWizard({
           </p>
         )}
         {renderCaptureFailure()}
-        {renderRestFailure()}
         {canRetryCapture && renderStartNotice()}
         {submitFailure !== null && (
           <Alert variant="destructive">
@@ -1939,7 +1938,6 @@ export function CalibrationWizard({
           verification={verification}
           verificationError={isCheckFailure ? (describeFailure()?.headline ?? null) : null}
         />
-        {renderRestFailure()}
         {targetName !== undefined && targetSerial !== undefined && (
           <CalibrationWriteConfirmDialog
             open={isConfirmOpen}
@@ -2317,6 +2315,7 @@ export function CalibrationWizard({
             <AlertDescription>{t("iot.calibration.write.procedureUnreadable")}</AlertDescription>
           </Alert>
         )}
+        {renderRestFailures()}
         <PanelCard title={t(`iot.calibration.steps.${step}`)} description={stepDescription()}>
           {renderStep()}
         </PanelCard>
