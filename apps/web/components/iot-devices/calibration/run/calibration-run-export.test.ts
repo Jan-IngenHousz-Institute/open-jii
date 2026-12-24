@@ -132,6 +132,7 @@ describe("CalibrationRunExport", () => {
       expect(file.write).toEqual({
         status: "verified",
         verifiedAt: "2026-09-01T10:06:00.000Z",
+        replacedBlocks: {},
         verification: null,
       });
       expect(file.writes).toEqual([
@@ -282,6 +283,7 @@ describe("CalibrationRunExport", () => {
       expect(file.write).toEqual({
         status: "verified",
         verifiedAt: "2026-09-01T10:09:00.000Z",
+        replacedBlocks: {},
         verification: check,
       });
     });
@@ -365,7 +367,12 @@ describe("CalibrationRunExport", () => {
 
     expect(file.writes[0]?.blocks.par?.exchanges).toEqual([]);
     expect(file.notRecorded).not.toContain("writes[0].blocks.par.exchanges");
-    expect(file.write).toEqual({ status: "not completed", verifiedAt: null, verification: null });
+    expect(file.write).toEqual({
+      status: "not completed",
+      verifiedAt: null,
+      replacedBlocks: {},
+      verification: null,
+    });
   });
 
   it("says an approved calibration was never written when no write was reported", () => {
@@ -377,8 +384,29 @@ describe("CalibrationRunExport", () => {
       t,
     );
 
-    expect(file.write).toEqual({ status: "never written", verifiedAt: null, verification: null });
+    expect(file.write).toEqual({
+      status: "never written",
+      verifiedAt: null,
+      replacedBlocks: {},
+      verification: null,
+    });
     expect(file.writes).toEqual([]);
+  });
+
+  it("dates the blocks a later approval replaced", () => {
+    const run = miniparBenchRun();
+    const applied = createDeviceCalibration({
+      runId: run.id,
+      blocks: { par: { coefficients: { slope: 0.96 } }, led: { coefficients: { gain: 0.8 } } },
+      blockSupersededAt: { par: null, led: "2026-09-02T08:00:00.000Z" },
+    });
+
+    const { file } = new CalibrationRunExport(
+      { run, device: MINIPAR, calibrationName: "PAR calibration", applied },
+      t,
+    );
+
+    expect(file.write?.replacedBlocks).toEqual({ led: "2026-09-02T08:00:00.000Z" });
   });
 
   it("calls a rejected run rejected, with who rejected it", () => {

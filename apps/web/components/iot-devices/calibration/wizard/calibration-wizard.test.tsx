@@ -1297,6 +1297,64 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     expect(screen.getByRole("button", { name: "iot.calibration.done.close" })).toBeInTheDocument();
   });
 
+  it("writes and reports only the blocks no later approval replaced", async () => {
+    const console = attachMiniPar([420, 150, 8.33]);
+    server.mount(contract.iot.createCalibrationRun, {
+      status: 201,
+      body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+    });
+    const applied = createDeviceCalibration({
+      deviceId: DEVICE_ID,
+      blocks: {
+        par: { coefficients: { slope: 0.96, intercept: -1.08 } },
+        led: { coefficients: { gain: 0.8 } },
+      },
+      blockSupersededAt: { par: null, led: "2026-09-02T08:00:00.000Z" },
+    });
+    server.mount(contract.iot.approveCalibrationRun, { status: 201, body: applied });
+    const reportSpy = server.mount(contract.iot.reportDeviceCalibrationWrite, { body: applied });
+    renderWizard();
+
+    await captureThreePoints();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+    );
+    expect(await screen.findByText("iot.calibration.write.replaced")).toBeInTheDocument();
+    await writeToDevice();
+
+    await waitFor(() => {
+      expect(reportSpy.body).toMatchObject({ writeResults: { par: { verified: true } } });
+    });
+    expect(reportSpy.body).not.toHaveProperty("writeResults.led");
+    expect(console.sent.some((command) => command.startsWith("cal_par"))).toBe(true);
+  });
+
+  // The same person's second approval of a run is answered with the calibration as it stands.
+  it("offers no write when the approval answers with a calibration already replaced", async () => {
+    attachMiniPar([420, 150, 8.33]);
+    server.mount(contract.iot.createCalibrationRun, {
+      status: 201,
+      body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+    });
+    server.mount(contract.iot.approveCalibrationRun, {
+      status: 201,
+      body: createDeviceCalibration({
+        deviceId: DEVICE_ID,
+        supersededAt: "2026-09-02T08:00:00.000Z",
+        blockSupersededAt: { par: "2026-09-02T08:00:00.000Z" },
+      }),
+    });
+    renderWizard();
+
+    await captureThreePoints();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+    );
+
+    expect(await screen.findByText("iot.calibration.done.supersededHint")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "iot.calibration.write.action" })).toBeNull();
+  });
+
   // The coefficients are already on the device when the operator walks away
   // from the check; the write is recorded as it stands, without a verification.
   it("records the write without a check when the operator declines it", async () => {
@@ -2106,9 +2164,9 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
       const [shown] = vi.mocked(toast).mock.calls[0];
       render(<>{shown.description}</>);
-      expect(
-        screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE"),
-      ).not.toHaveClass("font-mono");
+      expect(screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE")).not.toHaveClass(
+        "font-mono",
+      );
     });
 
     it("names both serials when recording a run is refused for another unit", async () => {

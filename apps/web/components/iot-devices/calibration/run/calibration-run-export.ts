@@ -62,6 +62,8 @@ interface ExportedBlocks {
 interface ExportedWriteSummary {
   status: "verified" | "not completed" | "never written";
   verifiedAt: string | null;
+  /** When a later approval replaced each block it took; a block it does not name is in force. */
+  replacedBlocks: Record<string, string>;
   verification: CalibrationRunPayload | null;
 }
 
@@ -277,15 +279,27 @@ export class CalibrationRunExport {
       return null;
     }
 
-    // The write log stamps the calibration written only once every block has verified.
+    // Stamped once every block still in force has verified, so a replaced one may never have.
     const isVerified = applied.writtenToDeviceAt !== null;
     const hasReports = applied.writes.length > 0;
 
     return {
       status: isVerified ? "verified" : hasReports ? "not completed" : "never written",
       verifiedAt: this.known("write.verifiedAt", applied.writtenToDeviceAt),
+      replacedBlocks: this.replacedBlocks(applied),
       verification: this.known("write.verification", applied.verification),
     };
+  }
+
+  private replacedBlocks(applied: DeviceCalibration): Record<string, string> {
+    const replaced: Record<string, string> = {};
+    for (const [name, replacedAt] of Object.entries(applied.blockSupersededAt)) {
+      if (replacedAt !== null) {
+        replaced[name] = replacedAt;
+      }
+    }
+
+    return replaced;
   }
 
   private writeReport(write: CalibrationWrite, index: number): ExportedWrite {

@@ -149,6 +149,7 @@ const CALIBRATION: DeviceCalibration = {
   approvedBy: SENSOR.createdBy,
   validFrom: "2026-12-01T00:00:00.000Z",
   supersededAt: null,
+  blockSupersededAt: { par: null },
   writtenToDeviceAt: null,
   writtenSerial: null,
   writeResults: null,
@@ -504,6 +505,27 @@ describe("useCalibrationRun", () => {
       }),
     );
     expect(sessionNow().end).toEqual({ kind: "written" });
+  });
+
+  it("writes only the blocks no later approval replaced", async () => {
+    mocks.writeBlocks.mockResolvedValue({ par: VERIFIED });
+    const view = renderRun();
+    await approvedSession(view);
+
+    await act(() =>
+      view.result.current.write({
+        ...CALIBRATION,
+        blocks: { ...CALIBRATION.blocks, led: { coefficients: { gain: 0.8 } } },
+        blockSupersededAt: { par: null, led: "2026-12-02T00:00:00.000Z" },
+      }),
+    );
+
+    expect(mocks.writeBlocks).toHaveBeenCalledWith(
+      expect.anything(),
+      "minipar",
+      CALIBRATION.blocks,
+      expect.anything(),
+    );
   });
 
   it("reports what a stopped check read, and the write stands", async () => {

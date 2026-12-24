@@ -67,6 +67,7 @@ const CALIBRATION: DeviceCalibration = {
   approvedBy: RUN.requestedBy,
   validFrom: "2026-12-01T00:00:00.000Z",
   supersededAt: null,
+  blockSupersededAt: { par: null },
   writtenToDeviceAt: null,
   writtenSerial: null,
   writeResults: null,

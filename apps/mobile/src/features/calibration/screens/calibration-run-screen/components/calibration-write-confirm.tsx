@@ -11,6 +11,7 @@ import { Card } from "~/shared/ui/Card";
 import { cn } from "~/shared/ui/cn";
 
 import type { DeviceCalibration } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { blocksInForce } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import { canWriteCalibration } from "@repo/iot";
 
@@ -45,7 +46,10 @@ export function CalibrationWriteConfirm({
   const isUnitMatched = unit.kind === "match";
   const canWrite = isConnected && mayWriteTo(unit);
   // Blocks no writer covers stay on record, as on the web, rather than logging a write of nothing.
-  const isWritable = canWriteCalibration(family, calibration.blocks);
+  const isWritable = canWriteCalibration(family, blocksInForce(calibration));
+  const replaced = Object.keys(calibration.blocks).filter(
+    (name) => calibration.blockSupersededAt[name] !== null,
+  );
 
   function write() {
     onWrite(calibration);
@@ -102,6 +106,11 @@ export function CalibrationWriteConfirm({
         </Text>
       ) : (
         <Text className="text-error text-[13px]">{t("run.sensorGone")}</Text>
+      )}
+      {replaced.length === 0 ? null : (
+        <Text className="text-on-surface text-[13px]">
+          {t("confirm.replaced", { count: replaced.length, blocks: replaced.join(", ") })}
+        </Text>
       )}
       <Text className="text-muted-body text-[12px]">{t("confirm.body")}</Text>
       <View className="gap-2">

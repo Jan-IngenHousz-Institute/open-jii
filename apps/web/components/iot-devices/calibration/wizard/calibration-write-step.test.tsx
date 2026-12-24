@@ -63,6 +63,25 @@ describe("CalibrationWriteStep", () => {
     expect(screen.queryByText("iot.calibration.write.partial")).toBeNull();
   });
 
+  it("leaves a replaced block out and says so", () => {
+    renderStep({
+      applied: createDeviceCalibration({
+        blocks: { par: { coefficients: { slope: 0.96 } }, led: { coefficients: { act: 1 } } },
+        blockSupersededAt: { par: null, led: "2026-09-02T08:00:00.000Z" },
+      }),
+    });
+
+    expect(screen.getByText("par")).toBeInTheDocument();
+    expect(screen.queryByText("led")).toBeNull();
+    expect(screen.getByText("iot.calibration.write.replaced")).toBeInTheDocument();
+  });
+
+  it("says nothing about a replacement while every block is in force", () => {
+    renderStep();
+
+    expect(screen.queryByText("iot.calibration.write.replaced")).toBeNull();
+  });
+
   // A block the write never reached stays listed without a verdict, rather than vanishing.
   it("lists every block, marking only the ones the write accounted for", () => {
     renderStep({

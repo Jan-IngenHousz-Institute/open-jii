@@ -92,6 +92,7 @@ const WRITTEN: DeviceCalibration = {
   approvedBy: OPERATOR_ID,
   validFrom: "2026-12-01T12:00:00.000Z",
   supersededAt: null,
+  blockSupersededAt: { par: null },
   writtenToDeviceAt: "2026-12-02T12:00:00.000Z",
   writtenSerial: "A4:CF:12:6B:3E:01",
   writeResults: { par: { verified: true } },

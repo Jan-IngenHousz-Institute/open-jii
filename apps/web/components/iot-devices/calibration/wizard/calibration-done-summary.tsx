@@ -32,6 +32,7 @@ export function CalibrationDoneSummary({
   const series = Object.values(payload ?? {});
   const points = series.reduce((total, rows) => total + rows.length, 0);
   const blocks = applied === null ? 0 : Object.keys(applied.blocks).length;
+  const sent = Object.keys(results ?? {}).length;
   const confirmed = Object.values(results ?? {}).filter((result) => result.verified).length;
 
   const facts: [string, string][] = [];
@@ -56,7 +57,7 @@ export function CalibrationDoneSummary({
     facts.push([
       t("iot.calibration.done.onDevice"),
       isReported
-        ? t("iot.calibration.done.onDeviceValue", { confirmed, count: blocks })
+        ? t("iot.calibration.done.onDeviceValue", { confirmed, count: sent })
         : t("iot.calibration.done.onDeviceUnrecorded", { confirmed }),
     ]);
   }

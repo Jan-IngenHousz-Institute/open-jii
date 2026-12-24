@@ -26,8 +26,25 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
   const blocks = Object.entries(applied.blockWrittenAt);
   const verification = Object.entries(applied.verification ?? {});
   const hasReports = applied.writes.length > 0;
+  const isEveryBlockVerified = blocks.every(([, writtenAt]) => writtenAt !== null);
+  const isPartlyReplaced =
+    applied.supersededAt === null &&
+    Object.values(applied.blockSupersededAt).some((replacedAt) => replacedAt !== null);
+
+  function describeBlock(writtenAt: string | null, replacedAt: string | null) {
+    if (writtenAt !== null) {
+      return t("iot.calibration.run.blockWritten", {
+        date: new Date(writtenAt).toLocaleString(locale),
+      });
+    }
+    return replacedAt === null
+      ? t("iot.calibration.run.blockUnwritten")
+      : t("iot.calibration.run.blockNeverWritten");
+  }
 
   function renderBlock([block, writtenAt]: (typeof blocks)[number]) {
+    const replacedAt = applied.blockSupersededAt[block];
+
     return (
       <li key={block} className="flex flex-wrap items-center gap-2 text-sm">
         {writtenAt === null ? (
@@ -36,13 +53,15 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
           <CheckCircle2 className="text-primary size-4 shrink-0" aria-hidden />
         )}
         <span className="font-medium">{block}</span>
-        <span className="text-muted-foreground">
-          {writtenAt === null
-            ? t("iot.calibration.run.blockUnwritten")
-            : t("iot.calibration.run.blockWritten", {
-                date: new Date(writtenAt).toLocaleString(locale),
-              })}
-        </span>
+        <span className="text-muted-foreground">{describeBlock(writtenAt, replacedAt)}</span>
+        {replacedAt !== null && (
+          <span className="text-muted-foreground inline-flex items-center gap-1">
+            <History className="size-3.5 shrink-0" aria-hidden />
+            {t("iot.calibration.run.blockReplaced", {
+              date: new Date(replacedAt).toLocaleString(locale),
+            })}
+          </span>
+        )}
       </li>
     );
   }
@@ -77,9 +96,12 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
       return (
         <div className="text-muted-foreground space-y-1 text-sm">
           <p>
-            {t("iot.calibration.run.writtenAt", {
-              date: new Date(writtenAt).toLocaleString(locale),
-            })}
+            {t(
+              isEveryBlockVerified
+                ? "iot.calibration.run.writtenAt"
+                : "iot.calibration.run.writtenAtRest",
+              { date: new Date(writtenAt).toLocaleString(locale) },
+            )}
           </p>
           {renderWrittenSerial()}
         </div>
@@ -112,7 +134,9 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
       <div className="space-y-4">
         {renderStatus()}
         {applied.supersededAt !== null && renderSuperseded(applied.supersededAt)}
-        {hasReports && <ul className="space-y-1">{blocks.map(renderBlock)}</ul>}
+        {(hasReports || isPartlyReplaced) && (
+          <ul className="space-y-1">{blocks.map(renderBlock)}</ul>
+        )}
         {hasReports && (
           <div className="space-y-3">
             <p className="text-sm font-medium">{t("iot.calibration.run.reportsTitle")}</p>

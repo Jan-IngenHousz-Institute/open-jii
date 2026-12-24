@@ -30,6 +30,7 @@ const CALIBRATION: DeviceCalibration = {
   approvedBy: "22222222-2222-4222-8222-222222222222",
   validFrom: "2026-12-01T00:00:00.000Z",
   supersededAt: null,
+  blockSupersededAt: { par: null, spec: null },
   writtenToDeviceAt: null,
   writtenSerial: null,
   writeResults: null,

@@ -366,6 +366,42 @@ describe("CalibrationWriteRecord", () => {
     expect(screen.getByText("iot.calibration.run.writeNever")).toBeInTheDocument();
   });
 
+  it("dates each block a later approval replaced, and lists the ones left", () => {
+    render(
+      <CalibrationWriteRecord
+        applied={createDeviceCalibration({
+          blocks: TWO_BLOCKS,
+          blockSupersededAt: { par: "2026-09-02T08:00:00.000Z", led: null },
+          blockWrittenAt: { par: null, led: null },
+        })}
+      />,
+    );
+
+    const [par, led] = screen.getAllByRole("listitem");
+    expect(within(par).getByText("iot.calibration.run.blockNeverWritten")).toBeInTheDocument();
+    expect(within(par).getByText("iot.calibration.run.blockReplaced")).toBeInTheDocument();
+    expect(within(led).getByText("iot.calibration.run.blockUnwritten")).toBeInTheDocument();
+    expect(within(led).queryByText("iot.calibration.run.blockReplaced")).toBeNull();
+  });
+
+  // Written once the blocks in force verified, which is less than every block it applied.
+  it("does not claim every block verified when a replaced one never did", () => {
+    render(
+      <CalibrationWriteRecord
+        applied={createDeviceCalibration({
+          ...WRITTEN,
+          blocks: TWO_BLOCKS,
+          blockSupersededAt: { par: null, led: "2026-09-02T08:00:00.000Z" },
+          writes: [write("66666666-6666-4666-8666-666666666661", FIRST_REPORT)],
+          blockWrittenAt: { par: FIRST_REPORT, led: null },
+        })}
+      />,
+    );
+
+    expect(screen.getByText("iot.calibration.run.writtenAtRest")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.run.writtenAt")).toBeNull();
+  });
+
   it("says nothing about a replacement while the calibration is in force", () => {
     render(<CalibrationWriteRecord applied={createDeviceCalibration()} />);
 

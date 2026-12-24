@@ -64,6 +64,7 @@ import type {
   UnitNameWrite,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
+  blocksInForce,
   firmwareRangeIssue,
   zReportedFirmwareVersion,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -553,11 +554,11 @@ export function CalibrationWizard({
   // A later approval replaced the calibration, so the same report is refused however often it is sent.
   const isReportRefusedForGood =
     reportError?.kind === "reason" && reportError.code === "CALIBRATION_SUPERSEDED";
+  const writableBlocks = applied === null ? {} : blocksInForce(applied);
   const canWrite =
-    applied !== null &&
     isProcedureReadable &&
     writableFamily !== null &&
-    canWriteCalibration(writableFamily, applied.blocks);
+    canWriteCalibration(writableFamily, writableBlocks);
   // Whatever the unit said it is goes with the run, however its device was found, so the server
   // holds it to that device and the run records which unit was on the port. A family that
   // reports none leaves the field out rather than claiming the platform's serial as the device's.
@@ -914,7 +915,8 @@ export function CalibrationWizard({
     if (calibration === null) return;
 
     setApplied(calibration);
-    setStep("write");
+    // An approval asked for again answers with the calibration as it stands, replaced since or not.
+    setStep(calibration.supersededAt === null ? "write" : "done");
   }
 
   async function reject() {
@@ -985,7 +987,7 @@ export function CalibrationWizard({
       const results = await writeCalibrationBlocks(
         connection.driver,
         writableFamily,
-        applied.blocks,
+        writableBlocks,
         { onSharedReadback: keepReadbackRestart },
       );
       setWriteResults(results);
@@ -2110,6 +2112,7 @@ export function CalibrationWizard({
   /** What the session actually left behind, which is not always what it set out to do. */
   function outcomeOfSession() {
     if (applied === null) return "rejected";
+    if (applied.supersededAt !== null) return "superseded";
     if (!isWritten) return canWrite ? "notWritten" : "recordOnly";
     if (!isReported) return "unrecorded";
     const isConfirmed = Object.values(writeResults).every((result) => result.verified);
@@ -2140,6 +2143,7 @@ export function CalibrationWizard({
     const outcome = outcomeOfSession();
     const hint = {
       rejected: t("iot.calibration.done.rejectedHint"),
+      superseded: t("iot.calibration.done.supersededHint"),
       recordOnly: t("iot.calibration.done.recordOnlyHint"),
       notWritten: t("iot.calibration.done.notWrittenHint"),
       unrecorded: t("iot.calibration.done.notRecordedHint"),
@@ -2148,6 +2152,7 @@ export function CalibrationWizard({
     }[outcome];
     const Glyph = {
       rejected: CircleDashed,
+      superseded: CircleDashed,
       recordOnly: CircleDashed,
       notWritten: CircleDashed,
       unrecorded: TriangleAlert,

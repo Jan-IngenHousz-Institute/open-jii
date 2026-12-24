@@ -1756,6 +1756,9 @@ export function createDeviceCalibration(
     approvedBy: crypto.randomUUID(),
     validFrom: "2026-09-01T10:05:00.000Z",
     supersededAt: null,
+    blockSupersededAt: Object.fromEntries(
+      Object.keys(overrides.blocks ?? { par: null }).map((name) => [name, null]),
+    ),
     writtenToDeviceAt: null,
     writtenSerial: null,
     writeResults: null,

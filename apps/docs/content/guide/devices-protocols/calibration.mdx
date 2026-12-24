@@ -89,8 +89,8 @@ those shared with you. A device you can open only because it is bound to one of 
 experiments is not among them, and a device that moves to another organization
 takes its runs along. Each row shows the device, the date, the version or a **Test
 run** badge, the outcome, who ran it, the reference, the coefficients, R² and
-whether the run was written, which reads **Verified** once every block was verified
-on the device. **Reference** names the reference instruments the bench recorded, by
+whether the run was written, which reads **Verified** once every block still in
+force was verified on the device. **Reference** names the reference instruments the bench recorded, by
 model and the line each one answered, and leaves out a lamp supply; a run without
 one reads "Reference meter, entered by hand". A block without an R² shows a dash.
 
@@ -298,9 +298,11 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    approved block and verifies it by reading it back. A block that is not
    verified may have reached the device in part, so do not trust the device
    until it is written again: the session counts as written only once every
-   block is verified, and until then its record offers **Write to device**.
-   Once a later approval on the device replaces the calibration, it can no
-   longer be written, and the step says so if you try.
+   block still in force is verified, and until then its record offers **Write
+   to device**. A later approval on the device replaces the blocks it holds
+   too. The step names those and leaves them out. Once every block is
+   replaced, nothing of the session can be written, and the step says so if
+   you try.
    **Finish without writing** leaves the coefficients approved on record only.
 6. **Done.** A summary of what was measured, approved and verified on the
    device. Started from a procedure's page, it also links to the device's
@@ -469,13 +471,14 @@ capture. If the phone wrote to the device but could not record the write,
 **Record the write again** records it, with the check and the device's state after
 the write, without writing again. When that write could not be verified, **Write
 again** is there too, and the phone tries once more to record the earlier write
-before it starts the new one. If openJII then answers that a later approval replaced
-the calibration, the phone writes nothing more. If no answer to your approval or rejection came back,
+before it starts the new one. If openJII then answers that later approvals replaced
+every block of the calibration, the phone writes nothing more. If no answer to your approval or rejection came back,
 the review stays open. Select the same button again: if openJII already has your
 decision, it answers with it and records nothing twice.
 
-If somebody approved another calibration for the device after yours, openJII answers
-that yours was replaced. From then on the phone does not offer to write it.
+If somebody approved another calibration for the device after yours, the phone names
+the blocks that one replaced and writes only the others. When it replaced every
+block of yours, the phone does not offer to write it.
 
 When openJII refuses a run or a write, sending it again would be refused again, so
 the phone gives the reason and offers no resend. It explains the common refusals,
@@ -610,18 +613,26 @@ serial check: **Continue** stays disabled while the unit on the port reports
 another serial, and the write asks you to confirm. The write is checked with the
 version the session ran, and a unit whose firmware that version does not apply
 to is not written. A unit that reports no firmware is let through, because nothing
-it says contradicts the session it already has. A session counts as written once
-every block it approved is verified, at the time of the write that verified the
-last of them. A session whose calibration a later approval on the device replaced
-can no longer be written: it offers no **Write to device**, and **Written to the
-device** says a later approval replaced it. Under
-**Written to the device**, a written session says when it was written with every
-block verified, and shows the serial the written unit reported, or that it
-reported none. A session with a write in which a block failed, and no later write
+it says contradicts the session it already has.
+
+A later approval on the device replaces a session's coefficients block by block:
+only the blocks both sessions approved. The blocks it does not hold stay in
+force, and **Write to device** writes those alone. A session counts as written
+once every block of it still in force is verified, at the time of the write that
+verified the last of them. A session with every block replaced can no longer be
+written: it offers no **Write to device**, and **Written to the device** says a
+later approval replaced it. A block written again after it was replaced, from a
+page left open for instance, is kept in the list of writes and changes nothing
+else about the block.
+
+Under **Written to the device**, a written session says when it was written, and
+whether every block was verified or a later approval replaced the ones that were
+not. It shows the serial the written unit reported, or that it reported none. A session with a write in which a block failed, and no later write
 that verified it, reads as not completed. The same section lists every write of
 the session, oldest first, with its time, who made it, the serial the unit
-reported and each block's result, and gives each block the time it was first
-verified or says it is not verified yet.
+reported and each block's result. It gives each block the time it was first
+verified, or says it is not verified yet, and the time a later approval replaced
+it.
 
 Under each block of a write, the record lists the commands sent to the unit and
 what the unit answered, in the order they crossed the wire. A command the unit
@@ -651,7 +662,8 @@ who can open the session can export it. The file holds:
 - `deviceState`: what the unit reported before the session and after the
   write, which for an Ambit is the configuration it holds.
 - `write`: whether the write is `verified`, `not completed` or `never written`,
-  when it was verified, and what the check read with the new coefficients.
+  when it was verified, when a later approval replaced each of its
+  `replacedBlocks`, and what the check read with the new coefficients.
 - `writes`: every write, oldest first, with its time, who made it, the serial
   the unit reported, and each block's result, error, commands and replies.
 
