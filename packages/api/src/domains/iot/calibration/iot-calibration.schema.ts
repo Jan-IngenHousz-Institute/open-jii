@@ -236,9 +236,9 @@ export const zCreateCalibrationDefinitionBody = z
 
 /**
  * Everything is editable while the definition is a draft, which is the guard the use case
- * applies. Family is included: it decides which instruments, setpoints
- * and writable coefficients the rest is checked against, and it only binds at run time,
- * where the device's own type has to match it.
+ * applies. Family is included until the first release: it decides which instruments, setpoints
+ * and writable coefficients the rest is checked against, and a released version and its runs
+ * read it from the definition.
  */
 export const zUpdateCalibrationDefinitionBody = z
   .object({

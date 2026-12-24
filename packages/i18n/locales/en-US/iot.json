@@ -1736,6 +1736,7 @@
         "title": "Details",
         "family": "Device family",
         "familyHint": "Which device this runs against, and with it the instruments and coefficients everything else is checked against.",
+        "familyFixedHint": "Fixed since the first release. Duplicate this calibration to make one for another device family.",
         "firmware": "Minimum firmware",
         "firmwarePlaceholder": "Any",
         "firmwareHint": "A run is refused below this. Older firmware answers unknown commands with numbers that look like data.",

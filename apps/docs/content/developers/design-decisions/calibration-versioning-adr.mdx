@@ -91,6 +91,11 @@ Separate the editable draft from the version runs rely on, as workbooks do.
 12. **Release is not Publish.** Publish changes who can see a calibration; Release
     freezes it for runs. A draft can be private or public, and so can a released
     calibration.
+13. **The first release fixes the device family.** The family stays on
+    `calibration_definitions`: a version row does not copy it, and a run and the write
+    of its coefficients read it from there. Changing it on a later draft would rewrite
+    what every released version was for, so the server refuses the change from the first
+    release on. A calibration for another family starts as a duplicate.
 
 Calibrations that existed before this change were released as version 1 when they
 had a run that produced coefficients: one that reached computed or approved, or a

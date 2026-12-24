@@ -1736,6 +1736,7 @@
         "title": "Details",
         "family": "Apparaatfamilie",
         "familyHint": "Tegen welk apparaat dit draait, en daarmee de instrumenten en coëfficiënten waartegen de rest gecontroleerd wordt.",
+        "familyFixedHint": "Staat vast sinds de eerste vrijgave. Dupliceer deze kalibratie om er een voor een andere apparaatfamilie te maken.",
         "firmware": "Minimale firmware",
         "firmwarePlaceholder": "Elke",
         "firmwareHint": "Daaronder wordt een meting geweigerd. Oudere firmware beantwoordt onbekende commando's met getallen die op meetwaarden lijken.",

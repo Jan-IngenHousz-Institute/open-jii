@@ -93,6 +93,23 @@ describe("CalibrationDetailsSidebar", () => {
     expect(updateSpy.body).toMatchObject({ family: "ambit" });
   });
 
+  // Released versions and their runs read the family from the calibration.
+  it("shows the family as text in the draft after a release", () => {
+    renderSidebar(
+      createCalibrationDefinitionDetail({
+        family: "minipar",
+        isDraft: true,
+        version: 2,
+        latestReleasedVersion: 1,
+      }),
+    );
+
+    expect(screen.queryByRole("combobox", { name: "iot.calibration.sidebar.family" })).toBeNull();
+    expect(screen.getByText("MiniPAR")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.sidebar.familyFixedHint")).toBeInTheDocument();
+    expect(screen.getByLabelText("iot.calibration.sidebar.firmware")).toBeEnabled();
+  });
+
   it("saves a firmware floor once the author leaves the field", async () => {
     const definition = createCalibrationDefinitionDetail({ minFirmwareVersion: null });
     const updateSpy = server.mount(contract.iot.updateCalibrationDefinition, {
