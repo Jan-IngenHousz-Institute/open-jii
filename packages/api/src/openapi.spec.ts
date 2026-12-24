@@ -80,12 +80,51 @@ it("documents protocol validation issues for both creating and editing", async (
   expect(components?.schemas?.StaleSource).toHaveProperty("properties.code.const", "stale_source");
 });
 
+it("documents the revision of experiments, charts, dashboards and flows", async () => {
+  const { paths } = await generateOpenApiDocument();
+  const experiment = "/api/v1/experiments/{id}";
+  const json = ["content", "application/json", "schema"];
+  for (const [read, update] of [
+    [paths?.[experiment]?.get, paths?.[experiment]?.patch],
+    [
+      paths?.[`${experiment}/visualizations/{visualizationId}`]?.get,
+      paths?.[`${experiment}/visualizations/{visualizationId}`]?.patch,
+    ],
+    [
+      paths?.[`${experiment}/dashboards/{dashboardId}`]?.get,
+      paths?.[`${experiment}/dashboards/{dashboardId}`]?.patch,
+    ],
+    [paths?.[`${experiment}/flow`]?.get, paths?.[`${experiment}/flow`]?.put],
+  ]) {
+    for (const operation of [read, update])
+      expect(operation?.responses?.["200"]).toHaveProperty([...json, "properties", "revision"]);
+    const body = update?.requestBody;
+    expect(body).toHaveProperty(
+      [...json, "properties", "expectedRevision", "description"],
+      expect.stringContaining("Leave it out to save without this check"),
+    );
+    expect(body).not.toHaveProperty(
+      [...json, "required"],
+      expect.arrayContaining(["expectedRevision"]),
+    );
+    expect(JSON.stringify(update?.responses?.["409"])).toContain("StaleSource");
+  }
+});
+
 it("requires a real edit on versioned updates and permits a revision alone on publish", async () => {
   const { paths } = await generateOpenApiDocument();
   for (const [operation, fields] of [
     [paths?.["/api/v1/workbooks/{id}"]?.patch, ["name", "description", "cells", "metadata"]],
     [paths?.["/api/v1/macros/{id}"]?.put, ["name", "description", "language", "code"]],
     [paths?.["/api/v1/protocols/{id}"]?.patch, ["name", "description", "code", "family"]],
+    [
+      paths?.["/api/v1/experiments/{id}"]?.patch,
+      ["name", "description", "status", "embargoUntil", "anonymizeContributors"],
+    ],
+    [
+      paths?.["/api/v1/experiments/{id}/dashboards/{dashboardId}"]?.patch,
+      ["name", "description", "layout", "widgets"],
+    ],
   ] as const) {
     expect(operation?.requestBody).toMatchObject({
       required: true,

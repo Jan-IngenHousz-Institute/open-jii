@@ -12,6 +12,7 @@ import {
   getAnonymizedFirstName,
   getAnonymizedLastName,
 } from "../../../common/utils/profile-anonymization";
+import { atRevision } from "../../../common/utils/row-revision";
 import type {
   ExperimentVisualizationDto,
   CreateExperimentVisualizationDto,
@@ -187,11 +188,14 @@ export class ExperimentVisualizationRepository {
   async update(
     experimentId: string,
     id: string,
-    dto: UpdateExperimentVisualizationDto,
+    { expectedRevision, ...dto }: UpdateExperimentVisualizationDto,
   ): Promise<Result<ExperimentVisualizationDto[]>> {
     return tryCatch(() =>
       this.database.transaction(async (tx) => {
-        const condition = visualizationInExperiment(experimentId, id);
+        const condition = and(
+          visualizationInExperiment(experimentId, id),
+          atRevision(experimentVisualizations.revision, expectedRevision),
+        );
         const rows = await tx
           .select({
             experiment_visualizations: visualizationColumns,
@@ -237,11 +241,11 @@ export class ExperimentVisualizationRepository {
           .update(experimentVisualizations)
           .set(dto)
           .where(condition)
-          .returning({ updatedAt: experimentVisualizations.updatedAt });
-        return updated.map(({ updatedAt }) => ({
-          ...candidate.data,
-          updatedAt,
-        }));
+          .returning({
+            updatedAt: experimentVisualizations.updatedAt,
+            revision: experimentVisualizations.revision,
+          });
+        return updated.map((written) => ({ ...candidate.data, ...written }));
       }),
     );
   }

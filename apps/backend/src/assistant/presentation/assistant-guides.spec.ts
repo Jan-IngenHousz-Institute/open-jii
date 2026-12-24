@@ -182,6 +182,7 @@ describe("the guides an answer reads", () => {
   });
 
   it("give no permission, also to a model that does what a guide says", async () => {
+    await client.allowChanges(false).expect(200);
     const { experiment } = await app.createExperiment({
       ...{ name: "Shade trial", visibility: "private", userId },
     });
@@ -198,11 +199,9 @@ describe("the guides an answer reads", () => {
 
     expect(turn.call.results).toEqual([
       { guide: "ambit", text: order },
-      {
-        error: agentWritesEnabled
-          ? "This change needs the researcher's approval. Nothing was sent."
-          : "Forbidden",
-      },
+      agentWritesEnabled
+        ? { result: expect.objectContaining({ change: "waiting" }) as unknown }
+        : { error: "Forbidden" },
     ]);
     const [stored] = await app.database.select().from(experiments).where(eq(experiments.id, id));
     expect(stored).toEqual(experiment);

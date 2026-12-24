@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
 import type { AssistantThread, AssistantTurn } from "@repo/api/domains/assistant/assistant.schema";
+import { agentWritesEnabled } from "@repo/auth/mcp";
 import {
   assistantDeletedThreads,
   assistantThreads,
@@ -1071,6 +1072,7 @@ describe("answers", () => {
         dailyQuestions: 40,
         questionsLeft: 0,
         resetsAt: limit.resetsAt,
+        canMakeChanges: agentWritesEnabled,
       });
     });
 

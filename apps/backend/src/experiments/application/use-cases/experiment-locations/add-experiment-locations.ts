@@ -87,9 +87,7 @@ export class AddExperimentLocationsUseCase {
           userId,
           error: createResult.error.message,
         });
-        return failure(
-          AppError.badRequest(`Failed to create locations: ${createResult.error.message}`),
-        );
+        return createResult;
       }
 
       this.logger.log({

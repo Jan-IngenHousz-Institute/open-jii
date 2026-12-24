@@ -36,6 +36,7 @@ import {
   resourceRoleExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import { atRevision } from "../../../common/utils/row-revision";
 import {
   listingOrder,
   listingScope,
@@ -343,7 +344,7 @@ export class ProtocolRepository {
         .where(
           and(
             eq(protocols.id, id),
-            revision === undefined ? undefined : sql`${protocols.revision}::text = ${revision}`,
+            atRevision(protocols.revision, revision),
             expected ? eq(protocols.family, expected.family) : undefined,
             expected ? sql`${protocols.code} = ${expected.codeText}::jsonb` : undefined,
           ),

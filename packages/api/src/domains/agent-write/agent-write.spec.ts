@@ -16,6 +16,19 @@ const routes = contract.agentWrites;
 const userId = randomUUID();
 const { protocol, macro, draft, workbookId } = agentWriteFixture(userId);
 
+const chart = {
+  name: "Light",
+  chartFamily: "basic",
+  chartType: "line",
+  config: {},
+  dataConfig: {
+    tableName: "readings",
+    dataSources: [{ tableName: "readings", columnName: "value", role: "y" }],
+  },
+};
+const node = { id: "q", name: "Leaf", isStart: true, type: "instruction" };
+const graph = { nodes: [{ ...node, content: { text: "Pick a leaf" } }], edges: [] };
+
 describe("direct agent writes", () => {
   it("supports conditional edits without requiring a revision from older web clients", () => {
     for (const route of [
@@ -44,17 +57,40 @@ describe("direct agent writes", () => {
   });
 
   it.each([
+    ["experiment", contract.experiments.updateExperiment, { name: "Light" }],
+    ["chart", contract.experiments.updateExperimentVisualization, chart],
+    ["dashboard", contract.experiments.updateExperimentDashboard, { name: "Light" }],
+    ["flow", contract.experiments.updateFlow, graph],
+  ] as const)("lets a client name the revision of the %s it edits", (_kind, route, changes) => {
+    const schema = schemaOf(route["~orpc"].inputSchemas?.[0]);
+    const ids = { id: randomUUID(), dashboardId: randomUUID(), visualizationId: randomUUID() };
+    const input = { ...ids, ...changes };
+    expect(schema.parse(input)).not.toHaveProperty("expectedRevision");
+    expect(schema.parse({ ...input, expectedRevision: "7" })).toMatchObject({
+      ...changes,
+      expectedRevision: "7",
+    });
+    for (const expectedRevision of ["0", "01", 1, macro.updatedAt]) {
+      expect(schema.safeParse({ ...input, expectedRevision }).success).toBe(false);
+    }
+    expect(route["~orpc"].errorMap.stale_source).toBeDefined();
+  });
+
+  it.each([
     [contract.macros.updateMacro, { code: "" }],
     [contract.protocols.updateProtocol, { code: null }],
     [contract.workbooks.updateWorkbook, { cells: [] }],
+    [contract.experiments.updateExperiment, { description: "" }],
+    [contract.experiments.updateExperimentVisualization, chart],
+    [contract.experiments.updateExperimentDashboard, { widgets: [] }],
+    [contract.experiments.updateFlow, graph],
   ] as const)("requires a declared edit beside the revision", (route, change) => {
     const schema = schemaOf(route["~orpc"].inputSchemas?.[0]);
-    const id = macro.id;
+    const ids = { id: macro.id, dashboardId: randomUUID(), visualizationId: randomUUID() };
     for (const extra of [{}, { expectedRevision: "1" }, { extra: true }, { name: undefined }]) {
-      expect(schema.safeParse({ id, ...extra }).success).toBe(false);
+      expect(schema.safeParse({ ...ids, ...extra }).success).toBe(false);
     }
-    const input = { id, ...change };
-    expect(schema.parse(input)).toEqual(input);
+    expect(schema.parse({ ...ids, ...change })).toMatchObject({ id: ids.id, ...change });
   });
 
   it("rejects unsupported REST preconditions before a write reaches the handler", () => {
@@ -73,6 +109,20 @@ describe("direct agent writes", () => {
       [contract.workbooks.updateWorkbook, { id: workbookId, description: "" }],
       [contract.workbooks.publishWorkbookVersion, { id: workbookId }],
       [contract.experiments.setWorkbookVersion, { id: randomUUID(), versionId: randomUUID() }],
+      [contract.experiments.createExperiment, { name: "Light" }],
+      [contract.experiments.updateExperiment, { id: randomUUID(), name: "Light" }],
+      [contract.experiments.createExperimentVisualization, { id: randomUUID(), ...chart }],
+      [
+        contract.experiments.updateExperimentVisualization,
+        { id: randomUUID(), visualizationId: randomUUID(), ...chart },
+      ],
+      [contract.experiments.createExperimentDashboard, { id: randomUUID(), name: "Light" }],
+      [
+        contract.experiments.updateExperimentDashboard,
+        { id: randomUUID(), dashboardId: randomUUID(), name: "Light" },
+      ],
+      [contract.experiments.createFlow, { id: randomUUID(), ...graph }],
+      [contract.experiments.updateFlow, { id: randomUUID(), ...graph }],
     ] as const) {
       const schema = schemaOf(route["~orpc"].inputSchemas?.[0]);
       expect(schema.safeParse(body).success).toBe(true);

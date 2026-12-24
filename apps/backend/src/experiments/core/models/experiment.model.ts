@@ -2,6 +2,7 @@ import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
 
 import { zExperimentLocationInput } from "@repo/api/domains/experiment/locations/experiment-locations.schema";
+import { zRowRevision } from "@repo/api/shared/revision";
 import type { experimentStatusEnum, experimentVisibilityEnum } from "@repo/database";
 import { experiments } from "@repo/database";
 
@@ -11,6 +12,7 @@ import type { SchemaData } from "../../../common/modules/databricks/services/sql
 export const createExperimentSchema = createInsertSchema(experiments)
   .omit({
     id: true,
+    revision: true,
     createdAt: true,
     updatedAt: true,
     createdBy: true,
@@ -25,15 +27,20 @@ export const createExperimentSchema = createInsertSchema(experiments)
       .optional(),
     locations: z.array(zExperimentLocationInput).optional(),
   });
-export const updateExperimentSchema = createInsertSchema(experiments).partial().omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-  createdBy: true,
-});
+export const updateExperimentSchema = createInsertSchema(experiments)
+  .partial()
+  .omit({
+    id: true,
+    revision: true,
+    createdAt: true,
+    updatedAt: true,
+    createdBy: true,
+  })
+  .extend({ expectedRevision: zRowRevision.optional() });
 export const selectExperimentSchema = createSelectSchema(experiments)
   .omit({ searchVector: true })
   .extend({
+    revision: zRowRevision,
     ownerFirstName: z.string().nullable().optional(),
     /** Display name of the owning organization; `null` for a personal workspace. */
     organizationName: z.string().nullish(),

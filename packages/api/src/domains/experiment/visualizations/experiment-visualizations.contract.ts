@@ -3,6 +3,7 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../../shared/basic-read.ts";
+import { staleSourceError, withoutUnsupportedWriteOptions } from "../../../shared/revision.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zCreateExperimentVisualizationBody,
@@ -36,7 +37,11 @@ export const experimentVisualizationsContract = {
         successStatus: 201,
       }),
     )
-    .input(zExperimentIdPathParam.and(zCreateExperimentVisualizationBody))
+    .input(
+      withoutUnsupportedWriteOptions(
+        zCreateExperimentVisualizationBody.safeExtend(zExperimentIdPathParam.shape),
+      ),
+    )
     .output(zCreateExperimentVisualizationResponse),
   getExperimentVisualization: basicRead(
     "Read a chart’s configuration and data selection using the experiment ID and visualizationId.",
@@ -51,6 +56,7 @@ export const experimentVisualizationsContract = {
     .input(zExperimentVisualizationPathParam)
     .output(zExperimentVisualization),
   updateExperimentVisualization: oc
+    .errors(staleSourceError)
     .meta(
       openapi({
         method: "PATCH",
@@ -58,7 +64,11 @@ export const experimentVisualizationsContract = {
         successStatus: 200,
       }),
     )
-    .input(zExperimentVisualizationPathParam.and(zUpdateExperimentVisualizationBody))
+    .input(
+      withoutUnsupportedWriteOptions(
+        zUpdateExperimentVisualizationBody.safeExtend(zExperimentVisualizationPathParam.shape),
+      ),
+    )
     .output(zUpdateExperimentVisualizationResponse),
   deleteExperimentVisualization: oc
     .meta(

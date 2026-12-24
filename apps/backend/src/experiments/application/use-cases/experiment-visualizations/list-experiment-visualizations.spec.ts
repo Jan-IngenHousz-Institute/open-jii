@@ -43,6 +43,7 @@ describe("ListExperimentVisualizationsUseCase", () => {
         {
           id: faker.string.uuid(),
           experimentId: experiment.id,
+          revision: "1",
           name: "Visualization 1",
           chartFamily: "basic",
           chartType: "bar",
@@ -62,6 +63,7 @@ describe("ListExperimentVisualizationsUseCase", () => {
         {
           id: faker.string.uuid(),
           experimentId: experiment.id,
+          revision: "1",
           name: "Visualization 2",
           chartFamily: "basic",
           chartType: "line",

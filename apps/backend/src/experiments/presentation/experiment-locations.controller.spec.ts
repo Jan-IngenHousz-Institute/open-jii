@@ -401,7 +401,7 @@ describe("ExperimentLocationsController", () => {
       .put(path)
       .withAuth(testUserId)
       .send({ locations: [{ name: "New", latitude: 11, longitude: 12 }] })
-      .expect(StatusCodes.BAD_REQUEST);
+      .expect(StatusCodes.INTERNAL_SERVER_ERROR);
     expect(insertedCount).toBe(1);
     const stored = await repository.findByExperimentId(id);
     assertSuccess(stored);

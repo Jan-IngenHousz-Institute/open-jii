@@ -7,7 +7,7 @@ import {
   zPaginationQuery,
   zResourceScope,
 } from "../../shared/listing.ts";
-import { changeRequired, hasChanges, zRowRevision } from "../../shared/revision.ts";
+import { requireChange, zExpectedRevision, zRowRevision } from "../../shared/revision.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zResourceSeries } from "../metrics/metrics.schema.ts";
 import { zVisibility } from "../visibility/visibility.schema.ts";
@@ -146,9 +146,9 @@ export const zCreateProtocolRequestBody = z.object({
   visibility: zVisibility.optional(),
 });
 
-export const zUpdateProtocolRequestBody = z
-  .object({
-    expectedRevision: zRowRevision.optional(),
+export const zUpdateProtocolRequestBody = requireChange(
+  z.object({
+    expectedRevision: zExpectedRevision,
     name: z
       .string()
       .trim()
@@ -158,8 +158,8 @@ export const zUpdateProtocolRequestBody = z
     description: z.string().optional(),
     code: zJsonValue.optional(),
     family: zProtocolFamily.optional(),
-  })
-  .refine(hasChanges, changeRequired);
+  }),
+);
 
 // Error response
 export const zProtocolErrorResponse = z.object({

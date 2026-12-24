@@ -1,4 +1,9 @@
-import { HttpException, Injectable, InternalServerErrorException } from "@nestjs/common";
+import {
+  ForbiddenException,
+  HttpException,
+  Injectable,
+  InternalServerErrorException,
+} from "@nestjs/common";
 import { McpRegistry } from "@nestjs/mcp";
 import type { McpContext, McpToolEntry } from "@nestjs/mcp";
 import { z } from "zod";
@@ -16,8 +21,8 @@ import type { AssistantCaller } from "../auth/session-authority";
 import { McpCalls } from "../calls/mcp-calls";
 import { publishSchema } from "../catalogue/contract-operations";
 import { OperationCatalogue } from "../catalogue/operation-catalogue";
-import { invalidInput } from "./operation-guidance";
-import { callInput, findInput, OperationTools } from "./operation-tools";
+import { invalidInput, OperationGuidance } from "./operation-guidance";
+import { callInput, findInput, hashInput, OperationTools } from "./operation-tools";
 
 type Tool = (typeof TOOL_REGISTRY)[ToolName];
 
@@ -27,6 +32,14 @@ export type AssistantToolName = AssistantTool["name"];
 
 const isAssistantTool = (tool: Tool): tool is AssistantTool =>
   tool.scopes.includes(MCP_SCOPES.read) && tool.area !== "account";
+
+/** A connected app has to ask before a change and has scopes. Here openJII asks for a yes itself. */
+const OWN_DESCRIPTIONS: Partial<Record<AssistantToolName, string>> = {
+  find_operation:
+    "Search the operations available now. Returns up to ten names, descriptions and input schemas. Use an exact name for one match. Pass the name and input to call_operation.",
+  call_operation:
+    "Call one operation as the researcher using the exact name and input schema from find_operation. The result of a change says what became of it. For a large or slow read, narrow the request and retry.",
+};
 
 const zStructured = z.object({ structuredContent: z.record(z.string(), z.unknown()) });
 
@@ -68,13 +81,13 @@ export class AssistantOperations {
     private readonly registry: McpRegistry,
   ) {}
 
-  /** The tools as connected apps get them. */
+  /** The tools as connected apps get them, except for what is said about changes. */
   tools() {
     return Object.values(TOOL_REGISTRY)
       .filter(isAssistantTool)
       .map(({ name, description }) => ({
         name,
-        description,
+        description: OWN_DESCRIPTIONS[name] ?? description,
         inputSchema: publishSchema(this.entry(name).inputSchema, "input"),
       }));
   }
@@ -119,8 +132,42 @@ export class AssistantOperations {
     return this.record(TOOL_REGISTRY.find_operation.name, authority, async () => {
       const { query: words } = checked(findInput, { query });
       await authority.resolve();
-      return this.catalogue.find(words, { write: agentWritesEnabled });
+      return this.catalogue.find(words, { write: agentWritesEnabled }).map((found) => ({
+        ...found,
+        ...{ inputSchema: asPlainText(found.inputSchema) },
+        ...{ outputSchema: asPlainText(found.outputSchema) },
+      }));
     });
+  }
+
+  /** The change a use of `call_operation` asks for. Null for anything else, also when it is wrong. */
+  changeIn(input: unknown): Pick<AssistantCall, "name" | "input"> | null {
+    const call = callInput.safeParse(input).data;
+    if (!call || !this.catalogue.published(call.name)?.mutation) return null;
+    return { name: call.name, input: call.input };
+  }
+
+  /**
+   * Checks a change as far as that is possible without sending it, and gives what would be sent and
+   * the digest a yes to it needs. Whether the researcher may change that item is for its route to say.
+   */
+  async checkChange(
+    caller: AssistantCaller,
+    { name, input }: Pick<AssistantCall, "name" | "input">,
+  ): Promise<{ input: AssistantCall["input"]; inputDigest: string }> {
+    await this.requireAccess(caller);
+    const operation = this.catalogue.published(name);
+    if (!agentWritesEnabled || !operation) throw new ForbiddenException();
+    await operation.encode(input);
+    const sent = operation.check(input);
+    // Left out in silence, the model would tell the researcher that it was saved.
+    if (Object.keys(input).some((name) => !(name in sent))) {
+      throw new OperationGuidance(
+        400,
+        "The input has a field that this operation does not have. Check it against the published schema.",
+      );
+    }
+    return { input: sent, inputDigest: hashInput(sent) };
   }
 
   /** Throws an HttpException whose message is safe to show the model. */
@@ -172,6 +219,16 @@ export class AssistantOperations {
     return { ...entry, inputSchema: entry.inputSchema };
   }
 }
+
+/** The assistant reads and writes encoded text as it is, and openJII encodes and decodes it. */
+const asPlainText = (schema: Record<string, unknown>) =>
+  z
+    .record(z.string(), z.unknown())
+    .parse(
+      JSON.parse(JSON.stringify(schema), (key, value: unknown) =>
+        key === "contentEncoding" ? undefined : value,
+      ),
+    );
 
 /** The limits a connected app's arguments have to meet, which the MCP server checks for it. */
 function checked<T extends z.ZodType>(schema: T, args: unknown): z.output<T> {

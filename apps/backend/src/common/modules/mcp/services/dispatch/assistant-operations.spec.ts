@@ -152,7 +152,10 @@ describe("reads", () => {
       expect(own).toHaveLength(7);
       for (const { name, description, inputSchema } of own) {
         const listed = tools.find((tool) => tool.name === name);
-        expect(description).toBe(listed?.description);
+        // openJII asks for a yes itself, so the assistant must not be told to ask before a change.
+        if (/^(find|call)_operation$/.test(name))
+          expect(description).not.toMatch(/ask|permission/i);
+        else expect(description).toBe(listed?.description);
         expect(withoutDialect(inputSchema)).toEqual(withoutDialect(listed?.inputSchema ?? {}));
       }
 
@@ -268,6 +271,26 @@ describe("reads", () => {
       "The read was cancelled.",
     );
   });
+});
+
+it("cannot find or call the deletion of the researcher's own account", async () => {
+  const person = await researcher();
+  const dispatch = vi.spyOn(app.module.get(InternalOperationDispatch), "execute");
+  const name = "users.deleteUser";
+  expect((await person.find(name)).map((operation) => operation.name)).not.toContain(name);
+
+  const input = { id: person.userId };
+  const approval = { operation: name, inputDigest: digest(input) };
+  for (const request of [
+    { name, input },
+    { name, input, approval },
+  ]) {
+    const denied = await refusal(person.call(request));
+    expect(denied).not.toBeInstanceOf(ApprovalRequired);
+    expect(denied.getStatus()).toBe(404);
+  }
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(await person.writes()).toEqual([]);
 });
 
 describe("the limits on what a connected app may pass", () => {
@@ -606,7 +629,11 @@ it.runIf(agentWritesEnabled)(
     const catalogue = app.module.get(OperationCatalogue);
     for (const { name } of contractOperations(contract)) {
       const found = await person.find(name);
-      expect(found, name).toEqual(catalogue.find(name, { write: true }));
+      // The assistant reads and writes the code of a macro as plain text.
+      const published = JSON.stringify(catalogue.find(name, { write: true }));
+      expect(JSON.stringify(found), name).toEqual(
+        published.replaceAll(',"contentEncoding":"base64"', ""),
+      );
       if (!catalogue.published(name)) {
         expect(found.map((item) => item.name)).not.toContain(name);
         expect((await refusal(person.call({ name, input: {} }))).getStatus(), name).toBe(404);

@@ -1,5 +1,5 @@
 // Review additions here independently of both contract metadata and generated OpenAPI.
-export const credentialOperations = [
+export const nonDelegableOperations = [
   "experiments.createJoinCode",
   "experiments.getExportDownloadLinks",
   "experiments.getJoinCode",
@@ -9,6 +9,7 @@ export const credentialOperations = [
   "iot.issueIotDeviceGroupCredentials",
   "iot.rotateIotCredentials",
   "iot.rotateIotDeviceGroupCredentials",
+  "users.deleteUser",
 ];
 
 export const reviewedDelegatedOperations = [
@@ -185,7 +186,6 @@ export const reviewedDelegatedOperations = [
   "sharing.updateGrant",
   "users.createInvitation",
   "users.createUserProfile",
-  "users.deleteUser",
   "users.getDeletionBlockers",
   "users.getOrcidImport",
   "users.getUser",

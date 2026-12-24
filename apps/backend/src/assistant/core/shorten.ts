@@ -20,7 +20,8 @@ interface Place {
 const MAX_NAMED_PLACES = 5;
 const MAX_PATH_BYTES = 120;
 
-const KEPT_FIRST = new Set(Object.keys(zItem.shape));
+// What tells an item apart, leads to its page, and names its version when it is edited.
+const KEPT_FIRST = new Set([...Object.keys(zItem.shape), "revision"]);
 // Room for `"source":12345,` in everything that can get one.
 const SOURCE_BYTES = 16;
 

@@ -92,7 +92,7 @@ describe("CreateUserProfileUseCase", () => {
     expect(result.error.code).toBe("INTERNAL_ERROR");
   });
 
-  it("should handle error when updating user fails", async () => {
+  it("does not call it a refusal when the account cannot be updated after the profile is saved", async () => {
     vi.spyOn(userRepository, "update").mockResolvedValue(
       failure(AppError.internal("DB Update Error")),
     );
@@ -101,10 +101,10 @@ describe("CreateUserProfileUseCase", () => {
     const result = await useCase.execute(dto, testUserId);
 
     assertFailure(result);
-    // The use case masks the error as Not Found for some reason, or returns the failure?
-    // Code says: return failure(AppError.notFound(`Cannot update user with ID ${userId}`));
-    expect(result.error.code).toBe("NOT_FOUND");
-    expect(result.error.message).toContain(`Cannot update user with ID ${testUserId}`);
+    expect(result.error.statusCode).toBe(500);
+    const saved = await userRepository.findUserProfile(testUserId);
+    assertSuccess(saved);
+    expect(saved.value).toMatchObject(dto);
   });
 
   describe("the contributor's lakehouse copy", () => {

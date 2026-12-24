@@ -3,6 +3,12 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../../shared/basic-read.ts";
+import {
+  editError,
+  requireEdit,
+  staleSourceError,
+  withoutUnsupportedWriteOptions,
+} from "../../../shared/revision.ts";
 import { zExperimentIdPathParam } from "../experiment.schema.ts";
 import {
   zCreateExperimentDashboardBody,
@@ -28,7 +34,11 @@ export const experimentDashboardsContract = {
     .meta(
       openapi({ method: "POST", path: "/api/v1/experiments/{id}/dashboards", successStatus: 201 }),
     )
-    .input(zExperimentIdPathParam.merge(zCreateExperimentDashboardBody))
+    .input(
+      withoutUnsupportedWriteOptions(
+        zCreateExperimentDashboardBody.safeExtend(zExperimentIdPathParam.shape),
+      ),
+    )
     .output(zCreateExperimentDashboardResponse),
   getExperimentDashboard: basicRead(
     "Inspect one dashboard’s layout and widgets using the experiment ID and dashboardId.",
@@ -43,14 +53,20 @@ export const experimentDashboardsContract = {
     .input(zExperimentDashboardPathParam)
     .output(zExperimentDashboard),
   updateExperimentDashboard: oc
+    .errors({ ...editError, ...staleSourceError })
     .meta(
       openapi({
         method: "PATCH",
         path: "/api/v1/experiments/{id}/dashboards/{dashboardId}",
         successStatus: 200,
+        spec: requireEdit,
       }),
     )
-    .input(zExperimentDashboardPathParam.merge(zUpdateExperimentDashboardBody))
+    .input(
+      withoutUnsupportedWriteOptions(
+        zUpdateExperimentDashboardBody.safeExtend(zExperimentDashboardPathParam.shape),
+      ),
+    )
     .output(zUpdateExperimentDashboardResponse),
   deleteExperimentDashboard: oc
     .meta(
