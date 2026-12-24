@@ -115,6 +115,24 @@ export class SerialUnitRestart implements UnitRestart {
     return this.search(deadline);
   }
 
+  /** The port the unit is back on, without asking it anything; undefined when none is by the deadline. */
+  async awaitPort(deadline: number): Promise<SerialPort | undefined> {
+    await this.access.pause(BOOT_WAIT_MS);
+
+    while (this.access.now() < deadline) {
+      const granted = await this.access.grantedPorts();
+      const samePort = granted.includes(this.port) ? this.port : undefined;
+      const returned = (await this.grantedTwin()) ?? samePort;
+      if (returned !== undefined) {
+        return returned;
+      }
+
+      await this.access.pause(RETRY_MS);
+    }
+
+    return undefined;
+  }
+
   private async search(deadline: number, expected?: ExpectedUnit): Promise<UnitAnswer | undefined> {
     let last: UnitAnswer | undefined;
     await this.access.pause(BOOT_WAIT_MS);

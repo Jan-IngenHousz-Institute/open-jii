@@ -60,6 +60,16 @@ function fakeAccess({
   };
 }
 
+/** The port found for a unit reset on `left`, while `granted` says what is on the bus at a time. */
+function portAfter(left: SerialPort, granted: (clock: number) => SerialPort[], before = [left]) {
+  const access = fakeAccess({ opens: new Set(), granted: [], replies: [] });
+  const restart = new SerialUnitRestart(left, before, () => undefined, {
+    ...access,
+    grantedPorts: () => Promise.resolve(granted(access.now())),
+  });
+  return restart.awaitPort(10_000);
+}
+
 function check(
   flashed: SerialPort,
   serial: FakeSerial,
@@ -386,5 +396,25 @@ describe("SerialUnitRestart", () => {
 
     expect((await restart.awaitReport(60_000)).version).toBe("1.4.0");
     expect(routes).toEqual(["same-port"]);
+  });
+
+  it("finds the port a reset unit came back as once it is on the bus, passing over a neighbour", async () => {
+    const left = port();
+    const returned = port();
+    const neighbour = port();
+
+    const found = portAfter(left, (clock) => (clock < 4000 ? [neighbour] : [neighbour, returned]), [
+      left,
+      neighbour,
+    ]);
+
+    await expect(found).resolves.toBe(returned);
+  });
+
+  it("keeps the port a reset unit is still on, and finds none for one that stays away", async () => {
+    const left = port();
+
+    await expect(portAfter(left, () => [left])).resolves.toBe(left);
+    await expect(portAfter(left, () => [])).resolves.toBeUndefined();
   });
 });
