@@ -63,6 +63,15 @@ export interface SerialOptions {
   flowControl?: "none" | "hardware";
 }
 
+/** How many reads may end in an error, with no byte between them, before the port counts as lost. */
+const MAX_READ_ERRORS_IN_A_ROW = 10;
+
+/** How one of a port's streams ended: closed by this side, or with the error the browser gave. */
+interface EndedRead {
+  hasRead: boolean;
+  error?: Error;
+}
+
 /** Another program, such as a serial monitor, holds the port. */
 export class SerialPortInUseError extends Error {
   readonly code = "PORT_IN_USE";
@@ -121,8 +130,47 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
     if (!this.port?.readable || this.reading) return;
 
     this.reading = true;
-    const reader = this.port.readable.getReader();
+    let stream: ReadableStream<Uint8Array> | null = this.port.readable;
+    let errorsInARow = 0;
+
+    while (stream !== null) {
+      const { hasRead, error } = await this.readStream(stream);
+      errorsInARow = hasRead ? 1 : errorsInARow + 1;
+      stream = error === undefined ? null : this.streamAfter(stream, error, errorsInARow);
+    }
+
+    this.reading = false;
+  }
+
+  /**
+   * The stream to read on with after an error, or null once the port is closed or lost. A break,
+   * a framing or parity error or an overrun ends a stream and the browser offers a new one in
+   * its place, so the port is still there; a lost device leaves none.
+   */
+  private streamAfter(
+    failed: ReadableStream<Uint8Array>,
+    error: Error,
+    errorsInARow: number,
+  ): ReadableStream<Uint8Array> | null {
+    if (!this.reading) return null;
+
+    const next = this.port?.readable ?? null;
+    const isRecovered = next !== null && next !== failed && errorsInARow < MAX_READ_ERRORS_IN_A_ROW;
+    if (isRecovered) {
+      this.log.warn("Serial port reported a read error and reads on:", error);
+      return next;
+    }
+
+    this.log.error("Error reading from serial port:", error);
+    this.connected = false;
+    this.statusCallback?.(false, error);
+    return null;
+  }
+
+  private async readStream(stream: ReadableStream<Uint8Array>): Promise<EndedRead> {
+    const reader = stream.getReader();
     this.reader = reader;
+    let hasRead = false;
 
     try {
       const decoder = new TextDecoder();
@@ -134,13 +182,14 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
           break;
         }
 
+        hasRead = true;
         this.bytesCallback?.(value);
         const text = decoder.decode(value, { stream: true });
         this.dataCallback?.(text);
       }
+      return { hasRead };
     } catch (error) {
-      this.log.error("Error reading from serial port:", error);
-      this.statusCallback?.(false, error as Error);
+      return { hasRead, error: error instanceof Error ? error : new Error(String(error)) };
     } finally {
       try {
         reader.releaseLock();
@@ -148,7 +197,6 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
         // reader may already be released by disconnect()
       }
       this.reader = null;
-      this.reading = false;
     }
   }
 
