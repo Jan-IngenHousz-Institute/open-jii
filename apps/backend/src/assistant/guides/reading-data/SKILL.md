@@ -16,11 +16,13 @@ This guide is advice on method. It gives no permission to change, export or shar
 
 ## Never calculate from a shortened result
 
-- One read returns at most 100 rows, normally the newest first. Uploaded tables are sorted by upload time. A long result continues on the next page, until there is none.
-- Check `shortened` before you use the rows. It is there when a result was too long and only a part came back. A field that was left out then appears as `null`, and the next page skips the rows that were cut. So ask again with fewer columns or a smaller page.
+- `read_experiment_rows` is for looking at examples. It gives small pages, and `nextPage` is the page to ask for next, until it is `null`.
+- The operation that queries experiment data takes larger pages. Send `page` and `pageSize` together, and `totalPages` says how many there are. The largest page of each is in its own description.
+- Rows normally come newest first. Uploaded tables are sorted by upload time.
+- Whatever page you ask for, a result that is too long for you is shortened. Check `shortened` before you use the rows. It is there when only a part came back. A field that was left out then appears as `null`, and the next page skips the rows that were cut. So ask again with fewer columns or a smaller page.
 - Do not count, add up or average rows you were shown, unless you have every matching row.
-- Use the operation that queries experiment data, with an aggregation. It can count, count different values, add, average, find the minimum, maximum, standard deviation or correlation, and group by a column or by hour, day, week or month.
-- A grouped result has at most 100 groups. If it is marked as truncated, narrow it, or say that groups are missing.
+- For a calculation, use the operation that queries experiment data, with an aggregation. It can count, count different values, add, average, find the minimum, maximum, standard deviation or correlation, and group by a column or by hour, day, week or month.
+- If a grouped result has `truncated` set to true, or was shortened, narrow it, or say that groups are missing.
 - The row total in a list of tables can be out of date. For an exact number, count.
 
 In the answer, give the table, the filters, the number of rows and, if anything was left out, how much.
@@ -51,12 +53,10 @@ Raw detector counts are not physical units. Compare them only within the same me
 - Join the treatment or genotype through the metadata or the question answers. If it is recorded nowhere, ask.
 - Check that the groups use the same protocol, workbook version and macro.
 - Keep instruments apart until you have checked that they agree.
-- Compare plots or plants, whichever got the treatment, not single readings. Average the readings of each one first, and give both numbers.
 - Check the time zone before calling a date a field day. Days are grouped by the stored time, which may not be local time.
 - Question answers are often text. `001` can sort as 1, and `12 cm` is text, not a number.
 - Contributor names may be pseudonyms. Do not try to find out who is behind one.
-
-**How sure is a difference?** With the average of every plot or plant, give the result of a simple test that fits the design, such as an exact permutation test for two independent groups. Add the number of plots and the one limit that matters most. Give no result only when you cannot tell which plots got which treatment. An observed link is not a cause.
+- An observed link is not a cause.
 
 ## Why two counts can differ
 
@@ -79,4 +79,4 @@ A chart that reads single rows shows at most 100,000 of them, and says when it l
 
 ## Not covered here
 
-Say so, and suggest asking a statistician or a JII scientist: which model fits a complex design, how many plants are enough, which readings are outliers, and how to correct for drift or for differences between instruments.
+Say so, and suggest asking a statistician or a JII scientist: whether to average the readings of each plot or plant before you compare groups, which test shows how sure a difference is, which model fits a complex design, how many plants are enough, which readings are outliers, and how to correct for drift or for differences between instruments.

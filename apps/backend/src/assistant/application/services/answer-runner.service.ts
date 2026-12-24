@@ -26,6 +26,7 @@ import type {
 } from "../../core/ports/answer-model.port";
 import { AssistantTurnRepository } from "../../core/repositories/assistant-turn.repository";
 import type { OwnTurn, TurnLease } from "../../core/repositories/assistant-turn.repository";
+import { AnswerGuidesService } from "./answer-guides.service";
 import { AnswerMemoryService } from "./answer-memory.service";
 import { AnswerToolsService } from "./answer-tools.service";
 import type { ResearchTool } from "./answer-tools.service";
@@ -94,6 +95,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
     private readonly operations: AssistantOperations,
     private readonly tools: AnswerToolsService,
     private readonly memory: AnswerMemoryService,
+    private readonly guides: AnswerGuidesService,
     @Inject(ANSWER_MODEL) private readonly model: AnswerModel,
   ) {}
 
@@ -148,7 +150,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
       return failed("interrupted");
     }
     const messages: AnswerMessage[] = [
-      { role: "system", content: INSTRUCTIONS },
+      { role: "system", content: `${INSTRUCTIONS}\n\n${this.guides.instructions}` },
       { role: "system", content: `Today is ${new Date().toISOString().slice(0, 10)} in UTC.` },
       ...remembered.value,
       ...history.value,
@@ -159,6 +161,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
     const tools = [
       ...this.tools.forAnswer(run, sources, signal, renew),
       this.memory.tool(run, sources, draft),
+      this.guides.tool(),
     ].map((tool) => this.withStep(tool, run, draft, interrupt));
 
     let calls = 0;
@@ -220,7 +223,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
 
   /** The tool as the model gets it, with its step in the answer. */
   private withStep(
-    { step: stepOf, run: use, ...tool }: ResearchTool,
+    { step: stepOf, guide: guideOf, run: use, ...tool }: ResearchTool,
     run: AnswerRun,
     draft: AnswerDraft,
     interrupt: Interrupt,
@@ -231,10 +234,11 @@ export class AnswerRunnerService implements OnModuleDestroy {
         // Also stores what the call before used, in case the turn is stopped while the tool runs.
         if (!(await this.holds(run, draft, interrupt))) return "";
         const code = stepOf(input);
-        const step = draft.startStep(code);
+        const guide = guideOf?.(input);
+        const step = draft.startStep(code, guide);
         try {
           const result = await use(input);
-          if (!interrupt.ending()) draft.finishStep(step, code);
+          if (!interrupt.ending()) draft.finishStep(step, code, guide);
           return result;
         } catch {
           interrupt.raise("interrupted");

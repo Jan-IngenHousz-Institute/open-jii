@@ -27,7 +27,7 @@ describe("the guides an answer reads", () => {
   beforeEach(async () => {
     await app.beforeEach();
     userId = await app.createTestUser();
-    client = await AnswerClient.signIn(app, userId);
+    client = new AnswerClient(app, userId);
     calls = useScriptedModel([app]);
     guides = app.module.get(AssistantGuidesService);
     const analytics = app.module.get(AnalyticsAdapter);
