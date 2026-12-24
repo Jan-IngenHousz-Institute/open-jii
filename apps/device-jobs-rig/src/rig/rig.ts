@@ -29,7 +29,7 @@ export class Rig {
     private readonly authority: CertificateAuthority,
     private readonly broker: JobsBroker,
     private readonly http: HttpEndpoint,
-    private readonly downloads: DownloadEndpoint,
+    readonly downloads: DownloadEndpoint,
     readonly httpUrl: string,
     readonly mqttUrl: string,
     readonly downloadUrl: string,

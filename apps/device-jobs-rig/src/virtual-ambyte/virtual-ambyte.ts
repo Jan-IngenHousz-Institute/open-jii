@@ -23,10 +23,11 @@ import { StorageManifest } from "./storage-manifest.ts";
 
 /** No RSA key has this digest, so a unit that trusts it refuses every signature. */
 const NO_KEY_DIGEST = "0".repeat(64);
-/** A unit looks this often whether it is online, while it decides to keep a new image. */
+/** `OTA_CONFIRM_TIMEOUT_S` and `OTA_CONNECT_POLL_MS` */
+const HEALTH_GATE_MS = 300_000;
 const HEALTH_POLL_MS = 1000;
-/** A failed install waits this long for its connection and its grants before it reports. */
-const GRANT_WAIT_MS = 330_000;
+/** A failed install waits for its connection, then `JOBS_AUTH_WAIT_MS` for its grants. */
+const GRANT_WAIT_MS = HEALTH_GATE_MS + 30_000;
 const GRANT_POLL_MS = 500;
 const GITHUB_PAGE = /\/(blob|tree)\//;
 
@@ -34,7 +35,7 @@ export interface AmbyteWaits {
   /** Until a unit that could not start a job asks again. */
   readonly retryMs: number;
   readonly rebootMs: number;
-  /** How long a new image has to get online before the unit goes back to the old one. */
+  /** How long a unit waits for a broken image to get online before it goes back. */
   readonly healthGateMs: number;
 }
 
@@ -263,11 +264,7 @@ export class VirtualAmbyte extends EventEmitter<VirtualAmbyteEvents> {
     await this.reboot(image);
     this.isPendingVerify = true;
 
-    const isImageSound = this.behaviour !== "rolls-back";
-    if (isImageSound) {
-      this.connect();
-    }
-    if (await this.getsOnline()) {
+    if (await this.provesHealthy()) {
       this.isPendingVerify = false;
       this.emit("activity", `confirmed ${image.version}`);
       await this.connection?.askForNextJob();
@@ -288,15 +285,34 @@ export class VirtualAmbyte extends EventEmitter<VirtualAmbyteEvents> {
     this.running = image;
   }
 
-  private async getsOnline(): Promise<boolean> {
-    let budget = this.settings.waits.healthGateMs;
-
-    while (budget > 0 && this.connection?.isOnline !== true) {
-      const step = Math.min(budget, HEALTH_POLL_MS);
-      await this.pause(step);
-      budget -= step;
+  /**
+   * An image is healthy once it is online. A sound one gets the firmware's own time for that, so a
+   * slow laptop makes no unit roll back, and only a broken one is given up after the short wait.
+   */
+  private async provesHealthy(): Promise<boolean> {
+    const { healthGateMs } = this.settings.waits;
+    if (this.behaviour === "rolls-back") {
+      await this.pause(healthGateMs);
+      return false;
     }
-    return this.connection?.isOnline === true;
+
+    this.connect();
+    return this.waitUntil(
+      () => this.connection?.isOnline === true,
+      HEALTH_GATE_MS,
+      Math.min(healthGateMs, HEALTH_POLL_MS),
+    );
+  }
+
+  private async waitUntil(
+    isReached: () => boolean,
+    budgetMs: number,
+    stepMs: number,
+  ): Promise<boolean> {
+    for (let waitedMs = 0; waitedMs < budgetMs && !isReached(); waitedMs += stepMs) {
+      await this.pause(stepMs);
+    }
+    return isReached();
   }
 
   /**
@@ -304,12 +320,8 @@ export class VirtualAmbyte extends EventEmitter<VirtualAmbyteEvents> {
    * job stays active meanwhile, or the answer to its own question would install it once more.
    */
   private async fail(jobId: string, reason: string): Promise<void> {
-    let budget = GRANT_WAIT_MS;
-
-    while (budget > 0 && this.connection?.isAuthorized !== true) {
-      await this.pause(GRANT_POLL_MS);
-      budget -= GRANT_POLL_MS;
-    }
+    const isAuthorized = () => this.connection?.isAuthorized === true;
+    await this.waitUntil(isAuthorized, GRANT_WAIT_MS, GRANT_POLL_MS);
 
     await this.report(jobId, "FAILED", reason);
     this.activeJobId = undefined;

@@ -10,7 +10,7 @@ export class JobExecution {
   readonly thingName: string;
 
   status: JobExecutionStatus = "QUEUED";
-  statusDetails: Record<string, string> = {};
+  statusDetails: Partial<Record<string, string>> = {};
   versionNumber = 1;
   forceCanceled = false;
   startedAt: number | undefined;

@@ -6,7 +6,7 @@ const DESCRIPTOR_MAGIC = 0xabcd5432;
 const CHECKSUM_SEED = 0xef;
 
 /** A small ESP32-S3 application image that holds a version and no program. Unsigned. */
-export function buildExampleImage(version: string, manifest = Buffer.alloc(0)): Buffer {
+export function buildExampleImage(version: string, manifest: Buffer = Buffer.alloc(0)): Buffer {
   const segment = Buffer.alloc(4096);
   segment.writeUInt32LE(DESCRIPTOR_MAGIC, 0);
   segment.write(version, 16, 32, "latin1");
