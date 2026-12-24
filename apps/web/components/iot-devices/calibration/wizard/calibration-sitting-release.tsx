@@ -1,8 +1,11 @@
 "use client";
 
 import { FirmwareAmbitAdapterNote } from "@/components/iot-devices/firmware/firmware-ambit-adapter-note";
-import type { FamilyFlashEligibility } from "@/components/iot-devices/groups/group-bench-flash-eligibility";
 import { GroupBenchFlashReleaseSelect } from "@/components/iot-devices/groups/group-bench-flash-release-select";
+import type {
+  SittingFlashEligibility,
+  SittingFlashIneligibility,
+} from "@/hooks/iot/useSittingFlash/useSittingFlash";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 
@@ -12,7 +15,7 @@ import { useTranslation } from "@repo/i18n";
 
 interface CalibrationSittingReleaseProps {
   family: CalibrationFamily;
-  eligibility: FamilyFlashEligibility;
+  eligibility: SittingFlashEligibility;
   /** The family's releases a bench can flash, newest first; undefined while they load. */
   releases: FirmwareRelease[] | undefined;
   isError: boolean;
@@ -39,6 +42,14 @@ export function CalibrationSittingRelease({
 }: CalibrationSittingReleaseProps) {
   const { t } = useTranslation("iot");
 
+  function ineligibleText(reason: SittingFlashIneligibility) {
+    return reason === "preparedInGroup"
+      ? t("iot.calibration.sitting.prepare.noAmbytes")
+      : t(`iot.groups.bench.flash.ineligible.${reason}`, {
+          productName: getSensorFamilyLabel(family),
+        });
+  }
+
   return (
     <div className="space-y-1.5">
       <p className="text-sm font-medium">{t("iot.calibration.sitting.prepare.flashTitle")}</p>
@@ -61,11 +72,7 @@ export function CalibrationSittingRelease({
           <FirmwareAmbitAdapterNote family={eligibility.family} />
         </>
       ) : (
-        <p className="text-muted-foreground text-sm">
-          {t(`iot.groups.bench.flash.ineligible.${eligibility.reason}`, {
-            productName: getSensorFamilyLabel(family),
-          })}
-        </p>
+        <p className="text-muted-foreground text-sm">{ineligibleText(eligibility.reason)}</p>
       )}
     </div>
   );

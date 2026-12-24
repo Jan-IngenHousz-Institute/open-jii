@@ -1,3 +1,4 @@
+import { SerialUnitRestart } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import type { BenchIdentity } from "@/hooks/iot/useBenchIdentification/bench-identification";
 import {
   REFERENCE_MAC,
@@ -6310,72 +6311,37 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           expect(screen.queryByRole("button", { name: /sitting\.flash\.start/ })).toBeNull();
         });
 
-        it("takes an Ambyte back only to a release the operator picked, and says so before the flash", async () => {
-          switchedOn.families = ["ambyte"];
-          const AMBYTE = createIotDevice({ deviceType: "ambyte", serialNumber: "94A9901C2B3D" });
+        it("offers no release to a tray of Ambytes, and says where they are prepared", async () => {
+          switchedOn.families = ["ambit", "ambyte", "minipar"];
           server.mount(contract.iot.listCalibrationDefinitions, {
             body: [createCalibrationDefinitionSummary({ id: DEFINITION_ID, family: "ambyte" })],
           });
           mountProcedure(createCalibrationDefinition({ id: DEFINITION_ID, family: "ambyte" }));
-          server.mount(contract.iot.listIotDevices, { body: [AMBYTE] });
-          server.mount(contract.iot.lookupIotDevice, { body: { device: AMBYTE } });
-          server.mount(contract.iot.listIotFirmwareReleases, {
-            body: {
-              releases: [
-                createFirmwareRelease({
-                  version: "v1.4.0",
-                  assets: [
-                    {
-                      name: "ambyte-iot-v1.4.0.zip",
-                      sizeBytes: 1024,
-                      downloadUrl: "https://example.org/ambyte-iot-v1.4.0.zip",
-                    },
-                  ],
-                }),
-              ],
-            },
+          const releases = server.mount(contract.iot.listIotFirmwareReleases, {
+            body: { releases: [RELEASE] },
           });
           mountConnections({
             connections: [
               {
                 id: "conn-1",
-                label: "Ambyte",
-                family: "ambyte",
-                identity: {
-                  family: "ambyte",
-                  deviceId: AMBYTE.serialNumber,
-                  firmwareVersion: "1.5.0",
-                  storage: null,
-                  raw: {},
-                },
+                label: "Device",
+                family: "generic",
+                identity: { family: "generic", raw: {} },
                 driver: new GenericDeviceDriver(),
                 port: fakePort(),
               },
             ],
           });
-          flashes.script = () =>
-            Promise.resolve({
-              end: { kind: "succeeded", version: "1.4.0" },
-              unitReturn: Promise.resolve<UnitReturn>({ kind: "source" }),
-            });
           render(<CalibrationWizard family="ambyte" onClose={vi.fn()} />);
           await openConnect();
 
-          const flash = await screen.findByRole("button", {
-            name: "iot.calibration.sitting.flash.start:v1.4.0",
-          });
-          expect(screen.queryByText(/goesBack/)).toBeNull();
-
-          await userEvent.click(screen.getByRole("combobox", { name: /releaseLabel/ }));
-          await userEvent.click(screen.getByRole("option", { name: "v1.4.0" }));
+          expect(screen.getByText("iot.calibration.sitting.prepare.noAmbytes")).toBeInTheDocument();
+          expect(screen.queryByRole("combobox", { name: /releaseLabel/ })).toBeNull();
+          expect(screen.queryByRole("button", { name: /sitting\.flash\.start/ })).toBeNull();
           expect(
-            screen.getByText("iot.groups.bench.flash.goesBack:1.5.0:v1.4.0"),
-          ).toBeInTheDocument();
-          await userEvent.click(flash);
-
-          await waitFor(() => {
-            expect(flashes.calls.map((call) => call.release)).toEqual(["v1.4.0"]);
-          });
+            screen.queryByRole("button", { name: "iot.calibration.sitting.boot.read" }),
+          ).toBeNull();
+          expect(releases.called).toBe(false);
         });
       });
 
@@ -6858,6 +6824,8 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       describe("a unit that answers nothing", () => {
         beforeEach(() => {
           switchedOn.families = ["ambit", "minipar"];
+          // The unit keeps its port through the read.
+          vi.spyOn(SerialUnitRestart.prototype, "awaitPort").mockResolvedValue(undefined);
         });
 
         afterEach(() => {

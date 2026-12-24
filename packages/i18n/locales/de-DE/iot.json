@@ -1902,6 +1902,7 @@
           "retryOrganizations": "Erneut laden",
           "flashTitle": "Vor dem Kalibrieren flashen",
           "flashHint": "Jede Einheit wird in ihrem Durchgang mit diesem Release geflasht, bevor sie kalibriert wird. Eine Einheit, die es bereits verwendet, wird nicht erneut geflasht.",
+          "noAmbytes": "Eine Sitzung bereitet keine Ambytes vor; das geschieht im Tab Werkbank einer Gruppe.",
           "groupLabel": "Gruppe für dieses Tray",
           "groupNone": "Keine Gruppe",
           "groupHint": "Jede Einheit tritt in ihrem Durchgang dieser Gruppe bei. Neue Einheiten werden in der Organisation der Gruppe registriert.",

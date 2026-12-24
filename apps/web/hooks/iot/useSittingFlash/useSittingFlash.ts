@@ -1,7 +1,10 @@
 "use client";
 
 import { familyFlashEligibility } from "@/components/iot-devices/groups/group-bench-flash-eligibility";
-import type { FamilyFlashEligibility } from "@/components/iot-devices/groups/group-bench-flash-eligibility";
+import type {
+  FamilyFlashEligibility,
+  FamilyFlashIneligibility,
+} from "@/components/iot-devices/groups/group-bench-flash-eligibility";
 import { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
 import { BenchMemberFlasher } from "@/hooks/iot/useGroupBenchFlash/bench-member-flasher";
 import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
@@ -26,23 +29,36 @@ import { useCallback, useState } from "react";
 import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 
+/** An Ambyte is not calibrated, so a group's Bench tab prepares it rather than a sitting. */
+export type SittingFlashIneligibility = FamilyFlashIneligibility | "preparedInGroup";
+
+export type SittingFlashEligibility =
+  | Extract<FamilyFlashEligibility, { kind: "eligible" }>
+  | { kind: "ineligible"; reason: SittingFlashIneligibility };
+
+function sittingFlashEligibility(family: CalibrationFamily): SittingFlashEligibility {
+  return family === "ambyte"
+    ? { kind: "ineligible", reason: "preparedInGroup" }
+    : familyFlashEligibility(family);
+}
+
 /**
  * A sitting's flash: the release its family's units are flashed with, picked as the group flash
  * picks one, and each unit's flash through the group flash's run of one member.
  */
 export function useSittingFlash(family: CalibrationFamily, options: { enabled: boolean }) {
   const refreshDeviceActions = useRefreshDeviceActions();
-  const benchEligibility = familyFlashEligibility(family);
-  const isFamilyFlashed = options.enabled && benchEligibility.kind === "eligible";
-  const families = isFamilyFlashed ? [benchEligibility.family] : [];
+  const familyEligibility = sittingFlashEligibility(family);
+  const isFamilyFlashed = options.enabled && familyEligibility.kind === "eligible";
+  const families = isFamilyFlashed ? [familyEligibility.family] : [];
   const releaseReads = useQueries({
     queries: families.map((flashFamily) => iotFirmwareReleasesQuery(orpc, flashFamily)),
   });
   const releaseRead = releaseReads.at(0);
   const isWithoutReleases = hasNoReleaseRepository(releaseRead?.error);
-  const eligibility: FamilyFlashEligibility = isWithoutReleases
+  const eligibility: SittingFlashEligibility = isWithoutReleases
     ? { kind: "ineligible", reason: "noFirmware" }
-    : benchEligibility;
+    : familyEligibility;
   const flashFamily = isWithoutReleases ? undefined : families.at(0);
   const releases =
     flashFamily === undefined

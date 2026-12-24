@@ -234,6 +234,21 @@ describe("useSittingFlash", () => {
     });
   });
 
+  it("prepares no Ambytes, and reads no release for them", async () => {
+    const releases = server.mount(contract.iot.listIotFirmwareReleases, { body: { releases: [] } });
+    const { result } = renderHook(() => useSittingFlash("ambyte", { enabled: true }));
+
+    await waitFor(() => {
+      expect(result.current).toMatchObject({
+        eligibility: { kind: "ineligible", reason: "preparedInGroup" },
+        flashFamily: undefined,
+        isReleasesLoading: false,
+        release: null,
+      });
+    });
+    expect(releases.called).toBe(false);
+  });
+
   // A group's flash writes its row through the same run and flasher.
   it("leaves a flash that marks a calibration made for the firmware before it", async () => {
     await serveRelease();

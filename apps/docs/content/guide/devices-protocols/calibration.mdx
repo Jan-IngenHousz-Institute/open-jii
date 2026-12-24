@@ -392,9 +392,7 @@ tab, and opens the port again for the run, on the port the unit came back on. A
 unit that already reports the release is not flashed again, and its row says it
 was already on that release. A unit that reports a newer release than the one
 picked is not flashed either: its row says why, and it is measured on its own
-firmware, where the calibration's own firmware range still decides. An Ambyte
-takes an older release you picked yourself, if the release keeps its
-measurements readable, and the step says so before you flash. Select
+firmware, where the calibration's own firmware range still decides. Select
 **Continue** to measure the unit. A flash that fails shows the step it stopped
 at and why, says so when nothing had been written yet, and shows anything the
 unit printed, labelled as coming from the device. That unit is not measured:
@@ -420,12 +418,8 @@ A unit that answers nothing on its port, such as one with no firmware yet, is
 offered **Read in the bootloader** while a release is picked. The wizard reads
 the chip's MAC in the unit's bootloader, registers the unit with the MAC as its
 serial, or finds the device already registered under it, and flashes it on the
-same port. An Ambyte is then also asked what it runs and how it stores its
-measurements, which takes up to about half a minute. One that holds no firmware
-can be flashed, and one that only stays silent is refused, as on the
-[Firmware tab](/guide/devices-protocols/firmware#what-is-checked-before-a-write).
-If the bootloader does not answer either, the wizard says so and **Next unit**
-takes the next one.
+same port. If the bootloader does not answer either, the wizard says so and
+**Next unit** takes the next one.
 
 **This sitting**, beside the steps, lists each unit with its steps:
 **Registered**, **Flashed** and **Recorded**, and **Written** once the tray is

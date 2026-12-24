@@ -1902,6 +1902,7 @@
           "retryOrganizations": "Opnieuw laden",
           "flashTitle": "Flashen voor het kalibreren",
           "flashHint": "Elke unit wordt op zijn beurt met deze release geflasht, voordat hij wordt gekalibreerd. Een unit die er al op draait, wordt niet opnieuw geflasht.",
+          "noAmbytes": "Een sessie bereidt geen Ambytes voor; dat gebeurt op het tabblad Werkbank van een groep.",
           "groupLabel": "Groep voor deze tray",
           "groupNone": "Geen groep",
           "groupHint": "Elke unit komt op zijn beurt in deze groep. Nieuwe units worden geregistreerd in de organisatie van de groep.",

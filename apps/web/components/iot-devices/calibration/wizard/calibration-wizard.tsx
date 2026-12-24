@@ -22,7 +22,6 @@ import { useCreateCalibrationRun } from "@/hooks/iot/useCreateCalibrationRun/use
 import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type {
   BenchHandOver,
-  GoesBack,
   GroupFlashMember,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { useIotDevice } from "@/hooks/iot/useIotDevice/useIotDevice";
@@ -1413,15 +1412,6 @@ export function CalibrationWizard({
     };
   }
 
-  /** Set when the picked release takes the unit back to an older one. */
-  function goesBackOf(): GoesBack | undefined {
-    const source = flashSourceOf();
-    const member =
-      source === null || unitDevice === undefined ? null : flashMemberOf(source, unitDevice);
-    const flashTurn = member === null ? undefined : GroupBenchFlashRun.flashTurnOf(member);
-    return flashTurn?.kind === "write" ? flashTurn.goesBack : undefined;
-  }
-
   /** The unit's port as a flash takes it: its connection's, or the one read in its bootloader. */
   function flashSourceOf(): FlashSource | null {
     if (connection?.port !== undefined) {
@@ -1432,8 +1422,8 @@ export function CalibrationWizard({
       };
     }
     if (bootRead?.status === "read") {
-      const { port, reported, storage } = bootRead;
-      return { unitId: BOOT_READ_UNIT, port, reported, storage };
+      const { port } = bootRead;
+      return { unitId: BOOT_READ_UNIT, port, reported: undefined, storage: { kind: "unknown" } };
     }
     return null;
   }
@@ -1530,17 +1520,6 @@ export function CalibrationWizard({
         onPick={sittingFlash.pickRelease}
         onRetry={sittingFlash.retryReleases}
       />
-    );
-  }
-
-  function renderGoesBack() {
-    const goesBack = isFlashDue ? goesBackOf() : undefined;
-    if (goesBack === undefined) return null;
-
-    return (
-      <p className="text-muted-foreground text-sm">
-        {t("iot.groups.bench.flash.goesBack", { ...goesBack })}
-      </p>
     );
   }
 
@@ -1655,7 +1634,6 @@ export function CalibrationWizard({
             onRegistered={carryOnWith}
           />
         )}
-        {renderGoesBack()}
         {sittingFlash.release !== null && unitDevice !== undefined && (
           <CalibrationSittingUnchecked family={family} device={unitDevice} />
         )}
