@@ -1,6 +1,6 @@
 import { ShortcutsRoot } from "@/components/shortcuts/shortcuts-root";
 import { BenchFlashSession } from "@/hooks/iot/useBenchFlash/bench-flash-session";
-import type { NamedFamily } from "@/hooks/iot/useBenchFlash/web-serial-access";
+import type { FamilyAnswer } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import { ambyteBundle, ambyteImages } from "@/test/bench-release";
 import { stubBlobReading } from "@/test/blob-reading";
 import {
@@ -68,9 +68,8 @@ const bench = vi.hoisted(() => {
     granted: unknown[];
     /** Other Ambits on the bench, by port, with the version each runs. */
     others: Map<unknown, string>;
-    /** The family the unit's app names before its bootloader is entered; absent for a silent one. */
-    named?: NamedFamily;
-    isPortBusy: boolean;
+    /** What the unit's app says before its bootloader is entered, or why its port did not open. */
+    hello: FamilyAnswer;
     /** Every port a read asked. */
     asked: unknown[];
     clock: number;
@@ -93,7 +92,7 @@ const bench = vi.hoisted(() => {
     onBus: new Map(),
     granted: [],
     others: new Map(),
-    isPortBusy: false,
+    hello: { kind: "asked" },
     asked: [],
     clock: 0,
     isClockRunning: true,
@@ -150,7 +149,7 @@ vi.mock("@/hooks/iot/useBenchFlash/web-serial-access", () => ({
       return Promise.resolve({ version, serial, printed: "", identity, storage });
     }
     static askFamily() {
-      return Promise.resolve(bench.isPortBusy ? undefined : { family: bench.named });
+      return Promise.resolve(bench.hello);
     }
     static grantedPorts() {
       return Promise.resolve([...bench.granted]);
@@ -338,8 +337,7 @@ beforeEach(() => {
   bench.onBus = new Map([[port, 0]]);
   bench.granted = [port];
   bench.others.clear();
-  bench.named = undefined;
-  bench.isPortBusy = false;
+  bench.hello = { kind: "asked" };
   bench.asked.length = 0;
   bench.clock = 0;
   bench.isClockRunning = true;
@@ -414,7 +412,7 @@ describe("FlashUnitContent", () => {
   });
 
   it("refuses a MiniPAR while Ambit is chosen, before its bootloader and Register, and goes on with it as a MiniPAR", async () => {
-    bench.named = "minipar";
+    bench.hello = { kind: "asked", family: "minipar" };
     const lookup = server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
     const requestPort = stubSerial();
     render(<FlashUnitContent />);
@@ -445,7 +443,7 @@ describe("FlashUnitContent", () => {
   });
 
   it("offers nothing to go on with for a MultispeQ, which is not flashed here", async () => {
-    bench.named = "multispeq";
+    bench.hello = { kind: "asked", family: "multispeq" };
     stubSerial();
     render(<FlashUnitContent />);
 
@@ -458,18 +456,21 @@ describe("FlashUnitContent", () => {
     expect(bench.sessions).toEqual([]);
   });
 
-  it("says a port that does not open is held elsewhere, and enters no bootloader", async () => {
-    bench.isPortBusy = true;
-    stubSerial();
-    render(<FlashUnitContent />);
+  it.each(["portInUse", "openFailed"] as const)(
+    "says why the chosen port did not open: %s, and enters no bootloader",
+    async (reason) => {
+      bench.hello = { kind: "notOpened", reason };
+      stubSerial();
+      render(<FlashUnitContent />);
 
-    await chooseThePort();
+      await chooseThePort();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "iot.groups.bench.unit.failed.portInUse",
-    );
-    expect(bench.sessions).toEqual([]);
-  });
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        `iot.groups.bench.unit.failed.${reason}`,
+      );
+      expect(bench.sessions).toEqual([]);
+    },
+  );
 
   it("says the bootloader did not answer, records no flash row and writes nothing", async () => {
     bench.isSilent = true;

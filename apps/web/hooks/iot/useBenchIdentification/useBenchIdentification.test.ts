@@ -1,5 +1,5 @@
 import { BenchFlashSession } from "@/hooks/iot/useBenchFlash/bench-flash-session";
-import type { NamedFamily } from "@/hooks/iot/useBenchFlash/web-serial-access";
+import type { FamilyAnswer } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { FakeAmbitBootloader } from "@/test/fake-ambit-bootloader";
 import { act, renderHook, waitFor } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,14 +15,14 @@ const bench = vi.hoisted(() => {
     unit: BootloaderUnit;
     /** An answer the bootloader holds back, for as long as the test likes. */
     pending?: Promise<BootloaderUnit>;
-    /** What the unit's app says of itself; undefined for a port that does not open. */
-    hello: { family?: NamedFamily } | undefined;
+    /** What the unit's app says of itself, or why its port did not open. */
+    hello: FamilyAnswer;
     /** Every port asked for a hello. */
     asked: SerialPort[];
   } = {
     sessions: [],
     unit: { chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" },
-    hello: {},
+    hello: { kind: "asked" },
     asked: [],
   };
   return state;
@@ -82,7 +82,7 @@ beforeEach(() => {
   bench.sessions.length = 0;
   bench.unit = { chip: "ESP32-C3", mac: "94:a9:90:1c:2b:3d" };
   bench.pending = undefined;
-  bench.hello = {};
+  bench.hello = { kind: "asked" };
   bench.asked.length = 0;
 });
 
@@ -178,7 +178,7 @@ describe("useBenchIdentification", () => {
   });
 
   it("goes on to the bootloader for a unit that names the chosen family", async () => {
-    bench.hello = { family: "ambit" };
+    bench.hello = { kind: "asked", family: "ambit" };
     stubSerial(() => Promise.resolve(port), [port]);
     const { result } = renderHook(() => useBenchIdentification("ambit"));
 
@@ -189,7 +189,7 @@ describe("useBenchIdentification", () => {
   });
 
   it("leaves a unit that names another family out of its bootloader", async () => {
-    bench.hello = { family: "minipar" };
+    bench.hello = { kind: "asked", family: "minipar" };
     stubSerial(() => Promise.resolve(port));
     const { result } = renderHook(() => useBenchIdentification("ambit"));
 
@@ -199,16 +199,19 @@ describe("useBenchIdentification", () => {
     expect(bench.sessions).toEqual([]);
   });
 
-  it("tells a port that does not open from a silent unit", async () => {
-    bench.hello = undefined;
-    stubSerial(() => Promise.resolve(port));
-    const { result } = renderHook(() => useBenchIdentification("ambit"));
+  it.each(["portInUse", "openFailed"] as const)(
+    "says why a port did not open: %s",
+    async (reason) => {
+      bench.hello = { kind: "notOpened", reason };
+      stubSerial(() => Promise.resolve(port));
+      const { result } = renderHook(() => useBenchIdentification("ambit"));
 
-    await act(() => result.current.identify());
+      await act(() => result.current.identify());
 
-    expect(result.current.state).toEqual({ kind: "portNotOpened" });
-    expect(bench.sessions).toEqual([]);
-  });
+      expect(result.current.state).toEqual({ kind: "portNotOpened", reason });
+      expect(bench.sessions).toEqual([]);
+    },
+  );
 
   it("reads a handed port once, without the chooser or another hello", async () => {
     const requestPort = vi.fn(() => Promise.resolve(port));

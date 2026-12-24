@@ -227,14 +227,14 @@ describe("WebSerialAccess", () => {
 
       const { hello } = await askFamily(port);
 
-      expect(hello).toEqual({ family: "minipar" });
+      expect(hello).toEqual({ kind: "asked", family: "minipar" });
       expect(count).toEqual({ opens: 1, closes: 1 });
     });
 
     it("gives a blank unit up within six seconds", async () => {
       const { hello, seconds } = await askFamily(unitOnPort({}).port);
 
-      expect(hello?.family).toBeUndefined();
+      expect(hello).toEqual({ kind: "asked" });
       expect(seconds).toBeLessThan(6);
     });
 
@@ -244,15 +244,17 @@ describe("WebSerialAccess", () => {
 
       const { hello } = await askFamily(port);
 
-      expect(hello).toBeDefined();
-      expect(hello?.family).toBeUndefined();
+      expect(hello).toEqual({ kind: "asked" });
     });
 
-    it("tells a port that does not open from a silent unit", async () => {
+    it.each([
+      ["Failed to open serial port.", "portInUse"],
+      ["The device has been lost.", "openFailed"],
+    ])("says why the port did not open: %s", async (message, reason) => {
       const { port } = unitOnPort({});
-      port.open = () => Promise.reject(new Error("Failed to open serial port."));
+      port.open = () => Promise.reject(new Error(message));
 
-      expect((await askFamily(port)).hello).toBeUndefined();
+      expect((await askFamily(port)).hello).toEqual({ kind: "notOpened", reason });
     });
   });
 

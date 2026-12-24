@@ -97,7 +97,7 @@ export function FlashUnitIdentify({
       case "portFlashing":
         return t("iot.devices.firmware.flash.portFlashing");
       case "portNotOpened":
-        return t("iot.groups.bench.unit.failed.portInUse");
+        return t(`iot.groups.bench.unit.failed.${noUnit.reason}`);
       case "otherFamily":
         return otherFamilyText(noUnit);
       case "refused": {

@@ -31,6 +31,11 @@ export type NamedFamily = Exclude<SensorFamily, "generic">;
 /** Why a port gave no unit to ask. */
 export type PortFailure = "portInUse" | "openFailed";
 
+/** What a unit said of its family, absent when it named none, or why its port did not open. */
+export type FamilyAnswer =
+  | { kind: "asked"; family?: NamedFamily }
+  | { kind: "notOpened"; reason: PortFailure };
+
 export interface UnitReply {
   /** The whole firmware version the unit printed, absent when it named none. */
   version?: string;
@@ -94,22 +99,22 @@ export class WebSerialAccess implements SerialAccess {
 
   /**
    * Asks the unit on a port only which family it is, which takes about five seconds for one that
-   * says nothing; undefined when the port does not open.
+   * says nothing.
    */
-  static async askFamily(port: SerialPort): Promise<{ family?: NamedFamily } | undefined> {
+  static async askFamily(port: SerialPort): Promise<FamilyAnswer> {
     const adapter = await WebSerialAdapter.connect(port, GENERIC_SERIAL_DEFAULTS).catch(
-      () => undefined,
+      (error: unknown) => WebSerialAccess.portFailure(error),
     );
-    if (adapter === undefined) {
-      return undefined;
+    if (typeof adapter === "string") {
+      return { kind: "notOpened", reason: adapter };
     }
 
     const unit = new OverheardTransport(adapter);
     try {
       await WebSerialAccess.wait(LISTEN_MS);
-      return { family: await WebSerialAccess.familyOf(unit) };
+      return { kind: "asked", family: await WebSerialAccess.familyOf(unit) };
     } catch {
-      return {};
+      return { kind: "asked" };
     } finally {
       await adapter.disconnect().catch(() => undefined);
     }
@@ -125,7 +130,7 @@ export class WebSerialAccess implements SerialAccess {
 
     const adapter = await WebSerialAdapter.connect(port, SERIAL_DEFAULTS[this.family]).catch(
       (error: unknown) => {
-        onNotOpened?.(error instanceof SerialPortInUseError ? "portInUse" : "openFailed");
+        onNotOpened?.(WebSerialAccess.portFailure(error));
         return undefined;
       },
     );
@@ -153,6 +158,10 @@ export class WebSerialAccess implements SerialAccess {
       signal?.removeEventListener("abort", letGo);
       await adapter.disconnect().catch(() => undefined);
     }
+  }
+
+  private static portFailure(error: unknown): PortFailure {
+    return error instanceof SerialPortInUseError ? "portInUse" : "openFailed";
   }
 
   private static wait(ms: number): Promise<void> {

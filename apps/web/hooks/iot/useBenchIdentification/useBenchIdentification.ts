@@ -3,7 +3,7 @@
 import { BenchFlashSession } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { ResetPort } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import { WebSerialAccess } from "@/hooks/iot/useBenchFlash/web-serial-access";
-import type { NamedFamily } from "@/hooks/iot/useBenchFlash/web-serial-access";
+import type { NamedFamily, PortFailure } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { serialsMatch } from "@repo/api/domains/iot/iot.schema";
@@ -23,7 +23,7 @@ export interface IdentifiedUnit {
 export type NoUnit =
   | { kind: "refused"; refusal: IdentificationRefusal }
   | { kind: "portFlashing" }
-  | { kind: "portNotOpened" }
+  | { kind: "portNotOpened"; reason: PortFailure }
   /** The unit named another family, so it was not read any further. */
   | { kind: "otherFamily"; named: NamedFamily; port: SerialPort };
 
@@ -82,8 +82,8 @@ export function useBenchIdentification(family: FlashFamily, handedPort?: SerialP
       }
 
       const hello = await WebSerialAccess.askFamily(port);
-      if (hello === undefined) {
-        return { kind: "portNotOpened" };
+      if (hello.kind === "notOpened") {
+        return { kind: "portNotOpened", reason: hello.reason };
       }
 
       const { family: named } = hello;
