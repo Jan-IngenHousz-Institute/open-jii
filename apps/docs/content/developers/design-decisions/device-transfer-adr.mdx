@@ -1,0 +1,115 @@
+---
+title: "ADR: Devices move between organizations"
+description: "Why a device joins the transfer route every other resource uses, what it leaves behind in the old organization, and what it keeps."
+---
+
+# ADR: Devices move between organizations
+
+**Date:** 2026-12-20  
+**Status:** Accepted
+
+---
+
+## Context
+
+A device used to keep the organization it was registered into for life. The
+transfer route, `POST /api/v1/{resourceType}/{id}/transfer`, left devices out,
+on the grounds that a device's AWS Thing and certificate were provisioned against
+its organization. A lab that lent or handed a device to a partner had to delete
+it and register it again, and that lost its calibration history.
+
+That ground does not hold. The Thing carries only the device type and serial
+(`register-iot-device.ts`), and nothing under `infrastructure/modules/iot-core`
+names an organization. The organization lives only on the `iot_devices` row.
+
+A device differs from the other movable resources in three ways that a move has
+to answer for:
+
+- It is bound to experiments (`experiment_devices`) and gathered into groups
+  (`device_group_members`), and both carry an organization of their own.
+- Members of the organization that registered it usually hold a direct grant on
+  it: a member who registers a device gets an `admin` grant, and anyone can be
+  given Can edit on its Collaborators tab.
+- A deployed Ambyte stores one topic root, written when it was flashed, and
+  publishes every record to it. Only a flash or the unit's USB console changes
+  that root.
+
+## Decision
+
+Devices join the transfer route. There is no second transfer path, and the
+route's gate is unchanged: `can(manage)` on the device, authority over the
+organization losing it (owner or admin there, unless nobody in it can still act),
+and membership of the destination, personal workspace included. That matches the
+`move` row of the device action table in
+`packages/api/src/domains/iot/device-actions.ts`.
+
+In the same transaction as the move, a device:
+
+- leaves every experiment and group of the old organization, and every one in the
+  personal workspace of one of its members, since a binding or a group there would
+  go on showing them the device. It keeps its bindings and memberships in any other
+  organization's, and in those of the workspace it moves into. A person who may
+  still onboard the device binds it to their experiment again;
+- loses every user grant held by a member of the old organization, as well as
+  the team grants the route drops for every resource. Grants to people and
+  organizations outside the old organization stay, and a person who belongs to
+  both organizations keeps what their role in the destination gives.
+
+A device keeps its calibration runs and the calibration in force, with their
+operators and approvers, because those key on the device alone. It keeps its
+certificate and its broker connection, and the AWS side is left as it is. Copies of
+the old private key work until the certificate is rotated, so rotate it at the next
+visit.
+
+A phone's own device does not move. It stands for one person's app install, and
+the app finds it again by its creator, not its organization. The route refuses
+it, and its capabilities never offer the transfer.
+
+The `device-transfer` feature flag limits the route for devices until the
+production go-ahead. The route's refusals carry reason codes from `REASON_CODES`
+in `packages/api/src/shared/errors.ts`, so a client moving several devices can say
+why each one stayed.
+
+The moved-resource notification goes to the old organization's living owners and
+the holders of a user grant, read before the move removes any grant. The log line
+records the move with the experiments and groups the device left, personal ones
+included, and the people whose grants went. There is no history row on the device page.
+
+## Consequences
+
+**Benefits:**
+
+- A device changes hands without losing its calibration history.
+- The lab that held a device keeps no control of it once it belongs to someone
+  else.
+- An organization that owns devices can be emptied for deletion by moving them.
+
+**Trade-offs / Risks:**
+
+- A deployed Ambyte keeps sending to the experiments it left until someone visits
+  the unit and changes the experiment it sends to. Those experiments keep
+  receiving its data and list it as sending without onboarding.
+- Calibration runs keep pointing at the old organization's calibrations. A
+  calibration that stays private to the old organization has no name for the new
+  owners, and they read a run's coefficients and fit but not its calibration.
+
+---
+
+## Alternatives Considered
+
+- **Delete and register again:** what the platform asked for before. Rejected
+  because it loses the calibration history and the device's identity on the
+  broker.
+- **A device update route that changes the organization:** rejected so that there
+  is one transfer path, with one gate, for every resource.
+- **Move a device with its bindings and grants intact:** rejected because the old
+  organization's members would keep control of a device that belongs to a
+  partner, and its experiments would keep a device they no longer own.
+
+---
+
+## Conclusion
+
+The rule that devices never move is replaced. A device moves like any other
+resource, leaves what belonged to the old organization behind, and keeps its own
+history and identity. A visit repoints a deployed unit.

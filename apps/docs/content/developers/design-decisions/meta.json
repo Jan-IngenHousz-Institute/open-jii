@@ -5,6 +5,7 @@
     "centrum-data-architecture-adr",
     "orpc-migration-adr",
     "workbook-versioning-adr",
+    "calibration-versioning-adr",
     "macro-sandbox-adr",
     "mobile-offline-outbox-adr",
     "fumadocs-migration-adr",
@@ -14,6 +15,7 @@
     "data-ingestion-adr",
     "first-party-session-contract-adr",
     "serving-store-parity-adr",
+    "device-transfer-adr",
     "proposal-template",
     "adr-template"
   ]
