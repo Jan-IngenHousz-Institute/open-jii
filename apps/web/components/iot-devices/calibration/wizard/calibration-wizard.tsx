@@ -267,6 +267,9 @@ export function CalibrationWizard({
   const [registration, setRegistration] = useState<SpotRegistration | null>(null);
   // The device a unit whose port does not name it was said to be, picked or registered by hand.
   const [chosenDevice, setChosenDevice] = useState<IotDevice | null>(null);
+  // The unit was flashed as the device chosen for it, which stays its device whatever serial its
+  // new firmware reports.
+  const [isFlashedAsChosen, setIsFlashedAsChosen] = useState(false);
   // The device the sitting's run was taken on, which its calibration belongs to.
   const [recordedDevice, setRecordedDevice] = useState<IotDevice | null>(null);
   // What the version was last asked for. A unit taken off the port leaves it, so a sitting
@@ -333,7 +336,9 @@ export function CalibrationWizard({
   // Next; the bytes alone never decide.
   const soleFit = onPort.kind === "partial" && onPort.fits.length === 1 ? onPort.fits[0] : null;
   const pickedDevice = chosenDevice ?? soleFit;
-  const namedDevice = onPort.kind === "registered" ? onPort.device : pickedDevice;
+  const flashedDevice = isFlashedAsChosen ? chosenDevice : null;
+  const namedDevice =
+    flashedDevice ?? (onPort.kind === "registered" ? onPort.device : pickedDevice);
   // The device this unit is recorded against, however it was named: by its port or by hand.
   const unitDevice = isSitting ? (namedDevice ?? undefined) : undefined;
   const runDeviceId = deviceId ?? unitDevice?.id ?? null;
@@ -361,8 +366,9 @@ export function CalibrationWizard({
   const isNamedFromFleet = isUnitUnnamed && onPort.kind === "unnamed";
   const fleet = useIotDevices({ enabled: isNamedFromFleet });
   // A unit the lookup missed may be a device registered under a serial it cannot be held
-  // against, which the operator names by hand.
-  const isUncomparableOffered = isSitting && mayBeUncomparableDevice(onPort);
+  // against, which the operator names by hand, unless they did so before it was flashed.
+  const isNamedBeforeFlash = flashedDevice !== null && onPort.kind === "unregistered";
+  const isUncomparableOffered = isSitting && !isNamedBeforeFlash && mayBeUncomparableDevice(onPort);
   // Only a bench that measures registers a unit; a write's device is already on record.
   const isRegisterInView =
     isSitting && !isWriteOnly && (capture.connection?.family === family || bootMac !== undefined);
@@ -370,11 +376,10 @@ export function CalibrationWizard({
   // A unit that reported a serial nobody registered is registered as the sitting meets it; one
   // that reported none, or only part of a MultispeQ's address, still needs its serial typed. One
   // that may be a device already registered under a typed serial is the operator's to settle.
+  const isOperatorsToName = isUncomparableOffered || isNamedBeforeFlash;
   const spotSerial =
-    isRegisterInView && onPort.kind === "unregistered" && !isUncomparableOffered
-      ? onPort.serial
-      : null;
-  const isRegisterOffered = isRegisterInView && spotSerial === null;
+    isRegisterInView && onPort.kind === "unregistered" && !isOperatorsToName ? onPort.serial : null;
+  const isRegisterOffered = isRegisterInView && spotSerial === null && !isNamedBeforeFlash;
   // What the sitting did about the unit still on the port, so Register never reaches one unplugged.
   // Once registered the unit reads as its device, and the name it took stays in view.
   const isUnitLookedUp = onPort.kind === "unregistered" || onPort.kind === "registered";
@@ -1375,6 +1380,7 @@ export function CalibrationWizard({
     if (member === null) return;
 
     const unitTurn = turn;
+    setIsFlashedAsChosen(device.id === chosenDevice?.id);
     void joinGroup(device, unitTurn);
     const handOver: BenchHandOver = {
       isConnected: (unitId) => unitId === source.unitId,
@@ -1508,6 +1514,7 @@ export function CalibrationWizard({
   function connectNewUnit() {
     setBootRead(null);
     setChosenDevice(null);
+    setIsFlashedAsChosen(false);
     capture.connect();
   }
 
@@ -2223,6 +2230,7 @@ export function CalibrationWizard({
     setRecordedDevice(null);
     forgetWrite();
     setChosenDevice(null);
+    setIsFlashedAsChosen(false);
     setStarted(null);
     setStartHold(null);
     setRegistration(null);
