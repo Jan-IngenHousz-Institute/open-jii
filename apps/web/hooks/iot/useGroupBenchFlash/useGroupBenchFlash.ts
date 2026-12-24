@@ -83,7 +83,7 @@ export function useGroupBenchFlash() {
     setIsStopping(true);
   }, []);
 
-  /** The one place a run opens the port chooser: a person answering Needs a person. */
+  /** The one place a run opens the port chooser: a person answering Needs your action. */
   const chooseAgain = useCallback(async () => {
     const port = await navigator.serial?.requestPort().catch(() => undefined);
     if (port !== undefined) {

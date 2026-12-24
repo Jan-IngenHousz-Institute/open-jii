@@ -351,7 +351,9 @@ describe("sentences for a write that must be done again", () => {
     (code) => {
       const sentence = deCommon.errors.reason[code];
 
-      expect(sentence).toContain("Schreiben Sie erneut auf das Gerät, bevor Sie es verwenden.");
+      expect(sentence).toMatch(
+        /Schreiben Sie erneut (darauf|auf das Exemplar), bevor Sie es verwenden\./,
+      );
       expect(sentence).not.toContain("Beschreiben Sie");
     },
   );

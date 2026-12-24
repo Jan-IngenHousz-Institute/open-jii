@@ -117,7 +117,7 @@ export function useSittingFlash(family: CalibrationFamily, options: { enabled: b
     [files, flasher, refreshDeviceActions],
   );
 
-  /** The one place a flash opens the port chooser: a person answering Needs a person. */
+  /** The one place a flash opens the port chooser: a person answering Needs your action. */
   const chooseAgain = useCallback(async () => {
     const port = await navigator.serial?.requestPort().catch(() => undefined);
     if (port !== undefined) {
