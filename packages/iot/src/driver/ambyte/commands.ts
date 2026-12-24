@@ -5,19 +5,26 @@
  * of the same two shapes; refusals are recognised once, in the driver, for every one. `reboot`
  * does not fit: the unit resets without a prompt, so it needs its own completion rule.
  */
-import type { AmbyteClockReading, AmbyteIdentity, AmbyteServiceVersion } from "./interface.ts";
+import type {
+  AmbyteClockReading,
+  AmbyteIdentity,
+  AmbyteServiceVersion,
+  AmbyteWifiReading,
+} from "./interface.ts";
 import {
   readIdentityReply,
   readRtcSetReply,
   readServiceBound,
   readServiceExit,
   readServiceVersion,
+  readStatusWifi,
 } from "./response-parsers.ts";
 
 // prettier-ignore
 export const AMBYTE_COMMANDS = {
   IDENTITY: "identity", // one JSON line, contract v1
   RTC:      "rtc",      // rtc | rtc set <epoch> | rtc set <YYYY-MM-DD> <HH:MM:SS> (UTC); outside the v1 capability list
+  STATUS:   "status",   // human-readable lines, Wi-Fi among them; outside the v1 capability list
   SERVICE:  "svc",      // enter the framed service; the reply is a correlation-zero ready frame
 } as const;
 
@@ -70,6 +77,17 @@ export function ambyteRtcSet(epochSeconds: number): AmbyteConsoleCommand<AmbyteC
     read: readRtcSetReply,
   };
 }
+
+/** `status` also reads the event store and the charger, so it can hold the console for a while. */
+const STATUS_TIMEOUT_MS = 10_000;
+
+/** The Wi-Fi line of `status`, null when the reply has none that reads whole. */
+export const AMBYTE_STATUS_WIFI: AmbyteConsoleCommand<AmbyteWifiReading | null> = {
+  name: AMBYTE_COMMANDS.STATUS,
+  line: AMBYTE_COMMANDS.STATUS,
+  timeoutMs: STATUS_TIMEOUT_MS,
+  read: readStatusWifi,
+};
 
 export const AMBYTE_SERVICE_VERSION: AmbyteServiceAction<AmbyteServiceVersion> = {
   body: AMBYTE_SERVICE_ACTIONS.VERSION,

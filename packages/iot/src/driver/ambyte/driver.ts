@@ -15,12 +15,17 @@ import type { ITransportAdapter } from "../../transport/interface.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
 import { DeviceDriver } from "../driver-base.ts";
 import type { CommandResult, ExecuteOptions } from "../driver-base.ts";
-import { AMBYTE_IDENTITY, ambyteRtcSet } from "./commands.ts";
+import { AMBYTE_IDENTITY, AMBYTE_STATUS_WIFI, ambyteRtcSet } from "./commands.ts";
 import type { AmbyteConsoleCommand, AmbyteConsoleReply } from "./commands.ts";
 import { AMBYTE_ESCAPE_SEQUENCE, AMBYTE_FRAMING } from "./config.ts";
 import type { AmbyteDriverConfig } from "./config.ts";
 import { AmbyteRefusal, AmbyteTransportError } from "./errors.ts";
-import type { AmbyteClockReading, AmbyteIdentity, AmbyteStreamEvents } from "./interface.ts";
+import type {
+  AmbyteClockReading,
+  AmbyteIdentity,
+  AmbyteStreamEvents,
+  AmbyteWifiReading,
+} from "./interface.ts";
 import { decodeServiceFrame } from "./service-frame.ts";
 import { AmbyteServiceSession } from "./service-session.ts";
 import type { AmbyteServiceLink } from "./service-session.ts";
@@ -250,6 +255,11 @@ export class AmbyteDriver extends DeviceDriver<AmbyteStreamEvents> {
   /** `rtc set <epoch>`. A unit that refuses it throws AmbyteRefusal, never a transport error. */
   setClock(epochSeconds: number): Promise<AmbyteClockReading> {
     return this.run(ambyteRtcSet(epochSeconds));
+  }
+
+  /** Whether the unit holds an address on its Wi-Fi network, from `status`; null when it did not say. */
+  wifi(): Promise<AmbyteWifiReading | null> {
+    return this.run(AMBYTE_STATUS_WIFI);
   }
 
   /** Enter the framed service and bind it; the console is unusable until the session exits. */

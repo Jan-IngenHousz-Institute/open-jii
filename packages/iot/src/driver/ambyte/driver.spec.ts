@@ -38,6 +38,26 @@ function consoleReply(line: string, output: string): string[] {
   return [`${line}\r\n${output}${PROMPT}`, `\r\n${PROMPT}`];
 }
 
+/** `status` as firmware 1a7d35d prints it (components/CLI/CLI.c), around the line under test. */
+function statusOutput(wifiLine: string): string {
+  return [
+    "CLI status:",
+    " - BME280 ready: yes",
+    " - RTC ready: yes",
+    " - RTC (UTC): 2026-12-23 04:26:40 (1798000000)",
+    " - RTC local: 2026-12-23 05:26:40 (UTC+01:00)",
+    wifiLine,
+    " - MAC: 02:00:00:00:00:01",
+    " - DB: online",
+    "   events: 12 total, 0 pending sync, next id 13",
+    " - SD card: mounted (archive/logs/AMBIT OTA only)",
+    " - Power: Vbat 4.11 V, Vin 5.02 V, Vsys 4.90 V, Iin 180 mA, Icharge 0 mA",
+    "   source: external, charge: charged, publish gate: OPEN",
+  ]
+    .map((line) => `${line}\r\r\n`)
+    .join("");
+}
+
 type Script = (payload: string) => string | string[] | undefined;
 
 /** Answers each payload with its chunks, one task apart, as a USB console delivers them. */
@@ -262,6 +282,59 @@ describe("AmbyteDriver", () => {
 
     expect(failure).toBeInstanceOf(AmbyteTransportError);
     expect(failure).not.toBeInstanceOf(AmbyteRefusal);
+  });
+
+  it.each([
+    ["connected", "yes", { connected: true, provisioned: true }],
+    ["disconnected", "yes", { connected: false, provisioned: true }],
+    ["disconnected", "no", { connected: false, provisioned: false }],
+  ])("reads a status that says Wi-Fi %s, provisioned %s", async (link, provisioned, reading) => {
+    const driver = await connected(
+      consoleUnit({
+        status: consoleReply(
+          "status",
+          statusOutput(` - Wi-Fi: ${link} (provisioned: ${provisioned})`),
+        ),
+      }),
+    );
+
+    await expect(driver.wifi()).resolves.toEqual(reading);
+  });
+
+  it("reads nothing from a status whose Wi-Fi line is missing or cut by a log line", async () => {
+    const cut =
+      " - Wi-Fi: connI (31877) wifi_manager: Got IP from AP\r\r\nected (provisioned: yes)";
+    const withoutLine = await connected(
+      consoleUnit({ status: consoleReply("status", "CLI status:\r\r\n - DB: offline\r\r\n") }),
+    );
+    const withCutLine = await connected(
+      consoleUnit({ status: consoleReply("status", statusOutput(cut)) }),
+    );
+
+    await expect(withoutLine.wifi()).resolves.toBeNull();
+    await expect(withCutLine.wifi()).resolves.toBeNull();
+  });
+
+  it("reports an image without status as a refusal, and silence as a transport failure", async () => {
+    vi.useFakeTimers();
+    try {
+      const unsupported = connected(
+        consoleUnit({ status: consoleReply("status", "Unrecognized command\r\n") }),
+      ).then((driver) => driver.wifi().catch((error: unknown) => error));
+      const silent = connected(consoleUnit({})).then((driver) =>
+        driver.wifi().catch((error: unknown) => error),
+      );
+      await vi.advanceTimersByTimeAsync(11_000);
+
+      expect(await unsupported).toMatchObject({
+        name: "AmbyteRefusal",
+        command: "status",
+        reason: "unsupported",
+      });
+      expect(await silent).toBeInstanceOf(AmbyteTransportError);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("checks the epoch before anything is sent", async () => {

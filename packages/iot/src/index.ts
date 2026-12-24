@@ -256,6 +256,7 @@ export {
   AMBYTE_COMMANDS,
   AMBYTE_SERVICE_ACTIONS,
   AMBYTE_IDENTITY,
+  AMBYTE_STATUS_WIFI,
   AMBYTE_SERVICE_VERSION,
   AMBYTE_SERVICE_EXIT,
   ambyteRtcSet,
@@ -283,6 +284,7 @@ export type {
   AmbyteScheduleState,
   AmbyteServiceVersion,
   AmbyteStreamEvents,
+  AmbyteWifiReading,
 } from "./driver/ambyte/interface.ts";
 
 // ── Device identity ─────────────────────────────────
