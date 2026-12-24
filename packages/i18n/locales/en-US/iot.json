@@ -1276,6 +1276,7 @@
         },
         "roleDeclare": "Declare instrument",
         "roleDeclaredIn": "Declared in",
+        "roleDeclaredInDeleted": "The organization that declared it was deleted.",
         "roleDeclarationUnanswered": "{{name}} is saved, but the instrument on this port did not answer as declared.",
         "roleDeclarationSilent": "It sent nothing back.",
         "roleNamedLoading": "Reading revision {{revision}} of the declared instrument this calibration names…",

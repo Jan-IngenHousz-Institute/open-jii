@@ -5,7 +5,7 @@ import { useOwningOrganizationLabel } from "@/components/organizations/use-ownin
 import { useTranslation } from "@repo/i18n";
 
 interface CalibrationDeclaredOwnerProps {
-  organizationId: string;
+  organizationId: string | null;
   /** The owner's name as the calibration gave it, for a lab the operator need not belong to. */
   organizationName?: string | null;
 }
@@ -19,6 +19,9 @@ export function CalibrationDeclaredOwner({
   const label = useOwningOrganizationLabel(organizationId);
   const organization = organizationName ?? label;
 
+  if (organizationId === null) {
+    return t("iot.calibration.connect.roleDeclaredInDeleted");
+  }
   if (organization === null) {
     return null;
   }

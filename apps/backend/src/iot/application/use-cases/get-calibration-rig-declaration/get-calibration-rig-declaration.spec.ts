@@ -1,5 +1,6 @@
 import type { BenchInstrumentDeclarationContent } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import { calibrationDefinitions, eq, organizations } from "@repo/database";
 
 import { assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
@@ -115,6 +116,28 @@ describe("GetCalibrationRigDeclarationUseCase", () => {
 
     assertSuccess(result);
     expect(result.value.safeCommand).toBe("OUTP OFF");
+  });
+
+  // A calibration keeps its rig when it moves, and its new organization runs it at the bench.
+  it("reads the named revision after the organization that declared it was deleted", async () => {
+    const declarationId = await declare();
+    const definitionId = await calibrationNaming(declarationId, 1);
+    await testApp.database
+      .update(calibrationDefinitions)
+      .set({ organizationId: await testApp.createOrganization("Field Lab") })
+      .where(eq(calibrationDefinitions.id, definitionId));
+    await testApp.database.delete(organizations).where(eq(organizations.id, organizationId));
+
+    const result = await useCase.execute(definitionId, declarationId, 1);
+
+    assertSuccess(result);
+    expect(result.value).toMatchObject({
+      ...LAMP_SUPPLY,
+      declarationId,
+      revision: 1,
+      organizationId: null,
+      organizationName: null,
+    });
   });
 
   it("refuses a revision of the named declaration the rig does not name", async () => {

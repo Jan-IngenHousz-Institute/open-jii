@@ -43,7 +43,8 @@ export interface RigDeclaration {
   id: string;
   revision: number;
   name: string;
-  organizationId: string;
+  /** Null once the lab that declared it was deleted. */
+  organizationId: string | null;
   /** Known when the revision was read through the calibration; absent for a personal workspace. */
   organizationName?: string | null;
 }

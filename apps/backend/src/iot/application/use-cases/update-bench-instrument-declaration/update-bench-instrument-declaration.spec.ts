@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 
 import type { BenchInstrumentDeclarationContent } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
+import { eq, organizations } from "@repo/database";
 
 import { assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
@@ -102,6 +103,30 @@ describe("UpdateBenchInstrumentDeclarationUseCase", () => {
       .listRevisions(declarationId);
     assertSuccess(stored);
     expect(stored.value.map(({ revision }) => revision)).toEqual([1]);
+  });
+
+  // Kept for the rigs and runs that name it, with nobody left to answer for a change.
+  it("refuses everyone once its organization was deleted, and keeps its revisions", async () => {
+    const owner = await testApp.createTestUser({ name: "Lab Owner" });
+    await testApp.addOrganizationMember(organizationId, owner, "owner");
+    await testApp.database.delete(organizations).where(eq(organizations.id, organizationId));
+
+    const updated = await useCase.execute(
+      declarationId,
+      { ...LAMP_SUPPLY, baudRate: 115200 },
+      owner,
+    );
+
+    assertFailure(updated);
+    expect(updated.error.statusCode).toBe(404);
+    const repository = testApp.module.get(IotBenchInstrumentDeclarationRepository);
+    const stored = await repository.listRevisions(declarationId);
+    assertSuccess(stored);
+    expect(stored.value.map(({ revision }) => revision)).toEqual([1]);
+    // An update that read the declaration before the delete meets the same refusal at its lock.
+    const late = await repository.addRevision(declarationId, LAMP_SUPPLY, owner);
+    assertFailure(late);
+    expect(late.error.statusCode).toBe(404);
   });
 
   // A stranger learns nothing, not even that the declaration exists.

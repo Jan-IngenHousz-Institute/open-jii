@@ -1915,13 +1915,13 @@ export const benchInstrumentLineEndingEnum = pgEnum("bench_instrument_line_endin
   "cr",
 ]);
 
-// An instrument a lab declares as data instead of a class. Always private to one organization,
-// and dropped with it, since deleting a declaration by SQL leaves nothing behind.
+// An instrument a lab declares as data instead of a class, private to one organization. It
+// outlives that organization, since rigs and runs elsewhere name it; then nobody can edit it.
 export const benchInstrumentDeclarations = pgTable(
   "bench_instrument_declarations",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id").notNull(),
+    organizationId: uuid("organization_id"),
     createdBy: uuid("created_by")
       .references(() => users.id)
       .notNull(),
@@ -1933,7 +1933,7 @@ export const benchInstrumentDeclarations = pgTable(
       name: "bench_instrument_declarations_organization_fk",
       columns: [t.organizationId],
       foreignColumns: [organizations.id],
-    }).onDelete("cascade"),
+    }).onDelete("set null"),
     index("bench_instrument_declarations_organization_id_idx").on(t.organizationId),
   ],
 );

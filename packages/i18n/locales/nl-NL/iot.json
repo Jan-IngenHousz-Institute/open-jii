@@ -1276,6 +1276,7 @@
         },
         "roleDeclare": "Instrument declareren",
         "roleDeclaredIn": "Gedeclareerd in",
+        "roleDeclaredInDeleted": "De organisatie die het heeft gedeclareerd, is verwijderd.",
         "roleDeclarationUnanswered": "{{name}} is opgeslagen, maar het instrument op deze poort antwoordde niet zoals gedeclareerd.",
         "roleDeclarationSilent": "Het stuurde niets terug.",
         "roleNamedLoading": "Revisie {{revision}} van het gedeclareerde instrument dat deze kalibratie noemt wordt gelezen…",

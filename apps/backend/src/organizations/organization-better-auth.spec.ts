@@ -776,9 +776,8 @@ describe("organization plugin configuration and protection hooks", () => {
       ).toEqual([{ granteeType: "user", granteeId: collaborator.userId }]);
     });
 
-    // A declared bench instrument goes with its organization rather than blocking it:
-    // dropping it and its revisions by SQL leaves nothing behind.
-    it("deletes the organization's declared instruments with their revisions", async () => {
+    // Rigs and runs elsewhere name a declared bench instrument, so it outlives its organization.
+    it("keeps the organization's declared instruments and their revisions, with no owner", async () => {
       const owner = await signIn("owner");
       const org = await createOrganization(owner);
       const [declaration] = await testApp.database
@@ -809,16 +808,17 @@ describe("organization plugin configuration and protection hooks", () => {
 
       expect(
         await testApp.database
-          .select({ id: benchInstrumentDeclarations.id })
+          .select({ organizationId: benchInstrumentDeclarations.organizationId })
           .from(benchInstrumentDeclarations)
-          .where(eq(benchInstrumentDeclarations.organizationId, org.id)),
-      ).toEqual([]);
+          .where(eq(benchInstrumentDeclarations.id, declaration.id)),
+      ).toEqual([{ organizationId: null }]);
       expect(
         await testApp.database
           .select({ revision: benchInstrumentDeclarationRevisions.revision })
           .from(benchInstrumentDeclarationRevisions)
-          .where(eq(benchInstrumentDeclarationRevisions.declarationId, declaration.id)),
-      ).toEqual([]);
+          .where(eq(benchInstrumentDeclarationRevisions.declarationId, declaration.id))
+          .orderBy(benchInstrumentDeclarationRevisions.revision),
+      ).toEqual([{ revision: 1 }, { revision: 2 }]);
     });
 
     it("keeps the grants when the delete is refused", async () => {
