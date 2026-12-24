@@ -86,6 +86,7 @@ describe("CalibrationRunExport", () => {
       expect(file.format).toBe(CALIBRATION_RUN_EXPORT_FORMAT);
       expect(file.run).toEqual({
         id: run.id,
+        testRun: false,
         status: "approved",
         source: "bench_wizard",
         startedAt: run.createdAt,
@@ -379,6 +380,51 @@ describe("CalibrationRunExport", () => {
 
     expect(file.write).toEqual({ status: "never written", verifiedAt: null, verification: null });
     expect(file.writes).toEqual([]);
+  });
+
+  it("says a test run was one, rather than listing its version as not recorded", () => {
+    const run = createCalibrationRunDetail({
+      definitionVersion: null,
+      definitionVersionId: null,
+      status: "computed",
+    });
+
+    const { file } = new CalibrationRunExport(
+      { run, device: MINIPAR, calibrationName: "PAR calibration", applied: undefined },
+      t,
+    );
+
+    expect(file.run.testRun).toBe(true);
+    expect(file.calibration.version).toBeNull();
+    expect(file.notRecorded).not.toContain("calibration.version");
+  });
+
+  it("names the declared instrument a run measured with", () => {
+    const declaration = {
+      id: "6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
+      revision: 2,
+      name: "Growth chamber light meter",
+      isReference: true,
+    };
+    const run = createCalibrationRunDetail({
+      instruments: [
+        {
+          role: "par_ref",
+          connected: true,
+          model: `declared:${declaration.id}`,
+          identityLine: "ACME,LS-100,SN0007,1.04",
+          acceptedByOperator: false,
+          declaration,
+        },
+      ],
+    });
+
+    const { file } = new CalibrationRunExport(
+      { run, device: MINIPAR, calibrationName: "PAR calibration", applied: undefined },
+      t,
+    );
+
+    expect(file.instruments).toMatchObject([{ role: "par_ref", declaration }]);
   });
 
   it("calls a rejected run rejected, with who rejected it", () => {

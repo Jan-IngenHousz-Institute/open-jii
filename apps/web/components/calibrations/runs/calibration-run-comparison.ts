@@ -8,14 +8,14 @@ import Papa from "papaparse";
 import type {
   CalibrationDefinitionRun,
   CalibrationRunBlockSummary,
-  RecordedBenchInstrument,
+  RunBenchInstrument,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { benchInstrumentSummaries } from "@repo/iot";
 
 /** What a cell shows where a run has no value. */
 export const NO_VALUE = "–";
 
-type ConnectedInstrument = Extract<RecordedBenchInstrument, { connected: true }>;
+type ConnectedInstrument = Extract<RunBenchInstrument, { connected: true }>;
 
 export interface RunSeries {
   deviceId: string;
@@ -93,8 +93,15 @@ export class CalibrationRunComparison {
   static references(run: CalibrationDefinitionRun): ConnectedInstrument[] {
     return (run.instruments ?? []).filter(
       (instrument): instrument is ConnectedInstrument =>
-        instrument.connected && CalibrationRunComparison.REFERENCE_MODELS.has(instrument.model),
+        instrument.connected && CalibrationRunComparison.isReference(instrument),
     );
+  }
+
+  /** A declared instrument whose revision is gone still counts: it may have been the reference. */
+  private static isReference({ model, declaration }: ConnectedInstrument): boolean {
+    return declaration === undefined
+      ? CalibrationRunComparison.REFERENCE_MODELS.has(model)
+      : declaration.isReference !== false;
   }
 
   headers(): string[] {
@@ -159,7 +166,7 @@ export class CalibrationRunComparison {
       this.locale,
       references.map((instrument) =>
         this.t("iot.calibration.runsTab.referenceInstrument", {
-          model: instrument.model,
+          model: this.instrumentName(instrument),
           identity: instrument.identityLine,
         }),
       ),
@@ -226,6 +233,17 @@ export class CalibrationRunComparison {
         .replace(/^-+|-+$/g, "") || "untitled";
 
     return `${slug}-${format(exportedAt, "yyyy-MM-dd")}.csv`;
+  }
+
+  /** A declared instrument's model is an internal id, so it goes by the name its lab gave it. */
+  private instrumentName({ model, declaration }: ConnectedInstrument): string {
+    if (declaration === undefined) {
+      return model;
+    }
+    return (
+      declaration.name ??
+      this.t("iot.calibration.run.instrumentRevision", { revision: declaration.revision })
+    );
   }
 
   /** Only an approved run is written; the calibration counts once every block verified. */

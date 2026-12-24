@@ -1720,6 +1720,7 @@ export function createCalibrationRunDetail(
       ],
     },
     params: null,
+    instruments: null,
     requestedByName: "Bench Operator",
     reviewedByName: null,
     ...overrides,

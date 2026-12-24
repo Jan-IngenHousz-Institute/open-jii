@@ -13,7 +13,7 @@ import type {
   CalibrationWriteResults,
   DeviceCalibration,
   DeviceExchange,
-  RecordedBenchInstrumentList,
+  RunBenchInstrumentList,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
@@ -83,6 +83,8 @@ export interface CalibrationRunExportFile {
   format: typeof CALIBRATION_RUN_EXPORT_FORMAT;
   run: {
     id: string;
+    /** Whether the run tried a draft, which has no version to name. */
+    testRun: boolean;
     status: CalibrationRunStatus;
     source: CalibrationInputSource;
     startedAt: string;
@@ -95,14 +97,17 @@ export interface CalibrationRunExportFile {
   ranBy: ExportedPerson;
   review: ExportedReview | null;
   settings: CalibrationRunParams | null;
-  instruments: RecordedBenchInstrumentList | null;
+  instruments: RunBenchInstrumentList | null;
   readings: CalibrationRunPayload | null;
   skippedSeries: SkippedSeriesList | null;
   blocks: ExportedBlocks | null;
   deviceState: { before: InfoRecord | null; after: InfoRecord | null };
   write: ExportedWriteSummary | null;
   writes: ExportedWrite[];
-  /** The path of every field above that is null, so a missing fact is never read as an empty one. */
+  /**
+   * The path of every field above that is null, so a missing fact is never read as an empty one.
+   * A test run's version is not among them: the run is known to have none.
+   */
   notRecorded: string[];
   /** Fields the platform holds that the reader may not see; null in the file, never in `notRecorded`. */
   withheld: string[];
@@ -150,11 +155,13 @@ export class CalibrationRunExport {
 
   private build(): CalibrationRunExportFile {
     const { run, device, calibrationName, applied } = this.source;
+    const isTestRun = run.definitionVersionId === null;
 
     return {
       format: CALIBRATION_RUN_EXPORT_FORMAT,
       run: {
         id: run.id,
+        testRun: isTestRun,
         status: run.status,
         source: run.inputSource,
         startedAt: run.createdAt,
@@ -170,7 +177,7 @@ export class CalibrationRunExport {
       calibration: {
         id: run.definitionId,
         name: this.unlessWithheld("calibration.name", calibrationName),
-        version: this.known("calibration.version", run.definitionVersion),
+        version: isTestRun ? null : this.known("calibration.version", run.definitionVersion),
       },
       ranBy: this.person(run.requestedBy, run.requestedByName),
       review: this.review(),
