@@ -53,6 +53,21 @@ export function latestReportedVersion(versions: DeviceFirmwareVersion[]): string
   return current === null ? null : current.version;
 }
 
+/** A firmware version the platform saw on a device, and when: written onto it, or named by it. */
+export interface FirmwareSighting {
+  version: string;
+  at: string;
+}
+
+/**
+ * The firmware a device runs, by its newest sighting. Time decides and not the number, because
+ * a flash can put an older release on.
+ */
+export function latestSeenFirmware(sightings: FirmwareSighting[]): string | null {
+  const newestFirst = sightings.toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return newestFirst.at(0)?.version ?? null;
+}
+
 const RELEASE_TAG = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const AMBIT_RELEASE_ASSETS = ["manifest.json", "bootloader.bin", "partitions.bin", "boot_app0.bin"];
 const AMBIT_APP_ASSET = /^ambit-fw-v.+\.bin$/;

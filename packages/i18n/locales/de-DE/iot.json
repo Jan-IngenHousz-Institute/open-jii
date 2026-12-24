@@ -1077,6 +1077,16 @@
         "validFrom": "Seit {{date}}",
         "unconfirmed": "Geschrieben, aber nicht verifiziert"
       },
+      "recalibration": {
+        "needed": "Neukalibrierung nötig",
+        "reason": "Auf diesem Gerät läuft Firmware {{firmware}}, und diese Kalibrierung wurde für Firmware {{range}} erstellt.",
+        "reasonEarlier": "Auf diesem Gerät läuft Firmware {{firmware}}, und die frühere Kalibrierung, die noch darauf ist, wurde für Firmware {{range}} erstellt.",
+        "recalibrate": "Neu kalibrieren",
+        "openRun": "Freigegebene Sitzung öffnen",
+        "openCalibration": "Kalibrierung öffnen",
+        "afterFlash": "Die {{block}}-Kalibrierung dieses Geräts wurde für Firmware {{range}} erstellt. Nach dem Flashen von {{version}} ist eine Neukalibrierung nötig.",
+        "afterFlashUnknown": "Die Kalibrierung dieses Geräts konnte nicht gelesen werden. Prüfen Sie nach dem Flashen, ob eine Neukalibrierung nötig ist."
+      },
       "runs": {
         "title": "Messbank-Sitzungen",
         "empty": "Auf diesem Gerät wurde noch keine Kalibrierung ausgeführt.",

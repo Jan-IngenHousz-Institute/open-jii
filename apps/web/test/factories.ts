@@ -48,6 +48,7 @@ import type { ExperimentTransferRequest } from "@repo/api/domains/experiment/tra
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { BenchInstrumentDeclaration } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import type {
+  ActiveCalibrationBlock,
   ActiveDeviceCalibration,
   CalibrationDefinition,
   CalibrationDefinitionDetail,
@@ -1726,21 +1727,29 @@ export function createCalibrationRunDetail(
   };
 }
 
+export function createActiveCalibrationBlock(
+  overrides: Partial<ActiveCalibrationBlock> = {},
+): ActiveCalibrationBlock {
+  return {
+    coefficients: { slope: 0.96, intercept: -1.08 },
+    calibrationId: crypto.randomUUID(),
+    runId: crypto.randomUUID(),
+    validFrom: "2026-09-01T10:05:00.000Z",
+    writtenToDeviceAt: null,
+    writeResult: null,
+    firmwareRange: null,
+    onDevice: null,
+    ...overrides,
+  };
+}
+
 export function createActiveDeviceCalibration(
   overrides: Partial<ActiveDeviceCalibration> = {},
 ): ActiveDeviceCalibration {
   return {
     deviceId: crypto.randomUUID(),
-    blocks: {
-      par: {
-        coefficients: { slope: 0.96, intercept: -1.08 },
-        calibrationId: crypto.randomUUID(),
-        runId: crypto.randomUUID(),
-        validFrom: "2026-09-01T10:05:00.000Z",
-        writtenToDeviceAt: null,
-        writeResult: null,
-      },
-    },
+    blocks: { par: createActiveCalibrationBlock() },
+    benchFirmware: null,
     ...overrides,
   };
 }

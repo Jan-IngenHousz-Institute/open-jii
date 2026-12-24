@@ -4,6 +4,7 @@ import { TabBodyHeader } from "@/components/iot-devices/tab-body-header";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
 import { useCalibrationDefinitions } from "@/hooks/iot/useCalibrationDefinitions/useCalibrationDefinitions";
 import { useDeviceCalibrationRuns } from "@/hooks/iot/useDeviceCalibrationRuns/useDeviceCalibrationRuns";
+import { useDeviceRecalibration } from "@/hooks/iot/useDeviceRecalibration/useDeviceRecalibration";
 import { useIotDevice } from "@/hooks/iot/useIotDevice/useIotDevice";
 import { useLocale } from "@/hooks/useLocale";
 import { SlidersHorizontal } from "lucide-react";
@@ -41,6 +42,7 @@ export default function DeviceCalibrationContent() {
   const isCalibrationFamily = calibrationFamily !== undefined;
 
   const active = useActiveDeviceCalibration(deviceId, { enabled: isCalibrationFamily });
+  const recalibration = useDeviceRecalibration(deviceId, { enabled: isCalibrationFamily });
   const runs = useDeviceCalibrationRuns(deviceId, { enabled: isCalibrationFamily });
   // A session names its procedure by id; the family's published list is where the names are.
   const definitions = useCalibrationDefinitions(calibrationFamily);
@@ -76,6 +78,10 @@ export default function DeviceCalibrationContent() {
 
   function closeRun() {
     router.push(calibrationPath);
+  }
+
+  function openWizard() {
+    setIsWizardOpen(true);
   }
 
   function closeWizard() {
@@ -118,7 +124,7 @@ export default function DeviceCalibrationContent() {
 
   function renderCalibrateAction() {
     return (
-      <Button type="button" size="sm" onClick={() => setIsWizardOpen(true)}>
+      <Button type="button" size="sm" onClick={openWizard}>
         <SlidersHorizontal className="mr-2 size-4" aria-hidden />
         {t("iot.calibration.cta.calibrate")}
       </Button>
@@ -151,6 +157,9 @@ export default function DeviceCalibrationContent() {
             calibration={active.data}
             isLoading={active.isLoading}
             isError={active.isError}
+            recalibration={recalibration}
+            onCalibrate={mayCalibrate ? openWizard : undefined}
+            onOpenRun={mayWrite ? openRun : undefined}
           />
         </div>
       </div>

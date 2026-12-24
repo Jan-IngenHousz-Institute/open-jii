@@ -1,9 +1,10 @@
 import {
+  createActiveCalibrationBlock,
+  createActiveDeviceCalibration,
   createCalibrationDefinitionSummary,
   createCalibrationRun,
   createCalibrationRunDetail,
   createCapabilities,
-  createDeviceCalibration,
   createIotDeviceDetail,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
@@ -35,7 +36,7 @@ describe("DeviceCalibrationContent", () => {
   it("shows the calibration in force and the sessions on record", async () => {
     mountDevice();
     server.mount(contract.iot.getActiveDeviceCalibration, {
-      body: createDeviceCalibration({ deviceId: DEVICE_ID }),
+      body: createActiveDeviceCalibration({ deviceId: DEVICE_ID }),
     });
     server.mount(contract.iot.listDeviceCalibrationRuns, {
       body: [createCalibrationRun({ deviceId: DEVICE_ID, status: "approved" })],
@@ -45,6 +46,45 @@ describe("DeviceCalibrationContent", () => {
 
     expect(await screen.findByText("0.96")).toBeInTheDocument();
     expect(await screen.findByText("iot.calibration.status.approved")).toBeInTheDocument();
+  });
+
+  it("marks a calibration the device's firmware left behind, with the way to a new one", async () => {
+    mountDevice({ capabilities: createCapabilities({ canManage: true }) });
+    server.mount(contract.iot.getActiveDeviceCalibration, {
+      body: createActiveDeviceCalibration({
+        deviceId: DEVICE_ID,
+        blocks: {
+          par: createActiveCalibrationBlock({
+            firmwareRange: { minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" },
+          }),
+        },
+        benchFirmware: { version: "1.05", reportedAt: "2026-12-01T10:00:00.000Z" },
+      }),
+    });
+    server.mount(contract.iot.listDeviceCalibrationRuns, { body: [] });
+    server.mount(contract.iot.listDeviceActions, {
+      body: { items: [], page: 1, pageSize: 20, totalPages: 1, totalCount: 0 },
+    });
+    server.mount(contract.iot.getDeviceFirmwareHistory, {
+      body: {
+        versions: [
+          {
+            version: "1.06",
+            firstSeen: "2026-12-02T10:00:00.000Z",
+            lastSeen: "2026-12-02T10:00:00.000Z",
+            count: 1,
+          },
+        ],
+      },
+    });
+
+    render(<DeviceCalibrationContent />);
+
+    expect(await screen.findByText("iot.calibration.recalibration.needed")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "iot.calibration.recalibration.recalibrate" }),
+    );
+    expect(await screen.findByText("iot.calibration.choose.hint")).toBeInTheDocument();
   });
 
   it("shows a failed session's error and a load failure of the list", async () => {

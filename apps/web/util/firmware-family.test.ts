@@ -9,6 +9,7 @@ import {
   isFlashableAmbitRelease,
   isFlashableAmbyteRelease,
   isSameFirmwareVersion,
+  latestSeenFirmware,
   newerFirmwareVersion,
 } from "./firmware-family";
 
@@ -50,6 +51,20 @@ describe("isSameFirmwareVersion", () => {
   it("keeps a dirty or in-between build distinct from the release", () => {
     expect(isSameFirmwareVersion("1.3.0-2-gabc123", "v1.3.0")).toBe(false);
     expect(isSameFirmwareVersion("1.2.0", "v1.3.0")).toBe(false);
+  });
+});
+
+describe("latestSeenFirmware", () => {
+  it("goes by when a version was seen, not by its number", () => {
+    const newer = { version: "1.4.0", at: "2026-12-01T10:00:00.000Z" };
+    const older = { version: "1.5.0", at: "2026-11-30T10:00:00.000Z" };
+
+    expect(latestSeenFirmware([newer, older])).toBe("1.4.0");
+    expect(latestSeenFirmware([older, newer])).toBe("1.4.0");
+  });
+
+  it("knows nothing without a sighting", () => {
+    expect(latestSeenFirmware([])).toBeNull();
   });
 });
 

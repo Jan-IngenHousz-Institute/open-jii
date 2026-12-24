@@ -1,5 +1,6 @@
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import {
+  createActiveCalibrationBlock,
   createActiveDeviceCalibration,
   createExperiment,
   createIotDeviceDetail,
@@ -376,22 +377,22 @@ describe("DeviceOverviewCards", () => {
     server.mount(contract.iot.getActiveDeviceCalibration, {
       body: createActiveDeviceCalibration({
         blocks: {
-          par: {
+          par: createActiveCalibrationBlock({
             coefficients: { slope: 0.96 },
             calibrationId: "55555555-5555-4555-8555-555555555555",
             runId: "66666666-6666-4666-8666-666666666666",
             validFrom: "2026-09-01T10:05:00.000Z",
             writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
             writeResult: { verified: true },
-          },
-          led: {
+          }),
+          led: createActiveCalibrationBlock({
             coefficients: { act: 0.24 },
             calibrationId: "77777777-7777-4777-8777-777777777777",
             runId: "88888888-8888-4888-8888-888888888888",
             validFrom: "2026-09-02T10:05:00.000Z",
             writtenToDeviceAt: null,
             writeResult: { verified: false, error: "readback disagreed" },
-          },
+          }),
         },
       }),
     });

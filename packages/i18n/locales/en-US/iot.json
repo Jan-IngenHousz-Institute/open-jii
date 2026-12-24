@@ -1077,6 +1077,16 @@
         "validFrom": "Since {{date}}",
         "unconfirmed": "Written but not verified"
       },
+      "recalibration": {
+        "needed": "Needs recalibration",
+        "reason": "This device runs firmware {{firmware}}, and this calibration was made for firmware {{range}}.",
+        "reasonEarlier": "This device runs firmware {{firmware}}, and the earlier calibration still on it was made for firmware {{range}}.",
+        "recalibrate": "Recalibrate",
+        "openRun": "Open the approved session",
+        "openCalibration": "Open Calibration",
+        "afterFlash": "This device's {{block}} calibration was made for firmware {{range}}. After flashing {{version}}, it needs recalibration.",
+        "afterFlashUnknown": "This device's calibration could not be read. Check after the flash whether it needs recalibration."
+      },
       "runs": {
         "title": "Bench sessions",
         "empty": "No calibration has been run on this device yet.",
