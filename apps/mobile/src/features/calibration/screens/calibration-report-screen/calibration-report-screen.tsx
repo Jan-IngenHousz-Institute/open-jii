@@ -3,6 +3,7 @@ import React, { useLayoutEffect } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { CalibrationBlockCard } from "~/features/calibration/components/calibration-block-card";
 import { CalibrationRunStatusTag } from "~/features/calibration/components/calibration-run-status-tag";
+import { CalibrationScreenUnread } from "~/features/calibration/components/calibration-screen-unread";
 import { useCalibrationReport } from "~/features/calibration/hooks/use-calibration-report";
 import { useTranslation } from "~/shared/i18n";
 import { Card } from "~/shared/ui/Card";
@@ -22,21 +23,18 @@ export function CalibrationReportScreen() {
   const navigation = useNavigation();
   const themeColors = useThemeColors();
   const { t } = useTranslation("calibration");
-  const { run, calibration, definitionName, isLoading, isError, isOffline } =
+  const { run, calibration, definitionName, isLoading, isError, isOffline, retry } =
     useCalibrationReport(runId);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: t("report.title") });
   }, [navigation, t]);
 
-  if (isError || isOffline) {
-    return (
-      <View className="flex-1 items-center px-6 py-16">
-        <Text className="text-error text-center">
-          {t(isOffline ? "report.offline" : "report.loadFailed")}
-        </Text>
-      </View>
-    );
+  if (isOffline) {
+    return <CalibrationScreenUnread message={t("report.offline")} />;
+  }
+  if (isError) {
+    return <CalibrationScreenUnread message={t("report.loadFailed")} onRetry={retry} />;
   }
 
   if (isLoading || run === undefined) {

@@ -8,7 +8,9 @@ import { createMockTransport } from "../driver/testing/mock-transport.ts";
 import {
   canWriteCalibration,
   formatCoefficient,
+  isWorthWritingAgain,
   mayHoldPartOfWrite,
+  standingWrites,
   writableCalibrationBlocks,
   writeCalibrationBlocks,
   writeReach,
@@ -458,6 +460,7 @@ describe("writeCalibrationBlocks", () => {
       { command: "get_cal_par", reply: "slope=1.000000,intercept=0.000000" },
     ]);
     expect(transport.state).toMatchObject({ slope: 1, intercept: 0 });
+    expect(writeReach(results)).toBe("notWritten");
   });
 
   it("writes nothing when the pair the device holds cannot be read", async () => {
@@ -469,6 +472,7 @@ describe("writeCalibrationBlocks", () => {
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/so nothing was written: "\?\?\?"/);
     expect(transport.sent).toEqual(["get_cal_par"]);
+    expect(writeReach(results)).toBe("notWritten");
   });
 
   // The echo can agree while the stored value does not; the readback is the last word.
@@ -525,6 +529,38 @@ describe("writeCalibrationBlocks", () => {
       reply: null,
       error: "MiniPAR replied error:unknown_command",
     });
+  });
+
+  // The unit answered the same command before the writes, so its firmware has it.
+  it("reports a block unverified when the unit calls a readback it answered before unknown", async () => {
+    const transport = miniparConsole({
+      get_cal_par: (previousSends) => (previousSends === 1 ? "error:unknown_command\n" : HELD_PAIR),
+    });
+    driver.initialize(transport);
+
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+
+    expect(results.par.verified).toBe(false);
+    expect(results.par.error).toBe(
+      'MiniPAR replied error:unknown_command; what the device held before ("par.slope" 1, "par.intercept" 0) was written back and read back',
+    );
+    expect(writeReach(results)).toBe("notWritten");
+  });
+
+  it("does not count a pair as given back when the unit calls its readback unknown", async () => {
+    const transport = miniparConsole({
+      cal_par_intercept: (previousSends) =>
+        previousSends === 0 ? "error:out_of_range\n" : "\n0.00\n",
+      get_cal_par: (previousSends) => (previousSends === 0 ? HELD_PAIR : "error:unknown_command\n"),
+    });
+    driver.initialize(transport);
+
+    const { results } = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+
+    expect(results.par.error).toBe(
+      "MiniPAR replied error:out_of_range; writing back what the device held before failed: MiniPAR replied error:unknown_command",
+    );
+    expect(writeReach(results)).toBe("unverified");
   });
 
   it("reports a block unverified when the device stops answering at the readback", async () => {
@@ -690,6 +726,7 @@ describe("writeCalibrationBlocks", () => {
     expect(results.tph).toEqual({
       verified: false,
       error: 'No writers for block "tph"',
+      isUnchanged: true,
       exchanges: [],
     });
     expect(transport.sent).toEqual([]);
@@ -874,6 +911,21 @@ describe("writeCalibrationBlocks to an Ambit device", () => {
 
   // A dump that reaches its version line but not its coefficients parses to zeros, and
   // "the device holds 0" is a different and much worse claim than "nobody could read it".
+  // Every Ambit restarts, so a refused restart is never firmware without it.
+  it("reports every block unverified when the restart they are read back from is refused as unknown", async () => {
+    await driver.initialize(ambitConsole());
+    const send = driver.execute.bind(driver);
+    vi.spyOn(driver, "execute").mockImplementation((command, options) =>
+      command === "reboot"
+        ? Promise.resolve({ success: false, error: new Error("error:unknown_command") })
+        : send(command, options),
+    );
+
+    const { results } = await writeCalibrationBlocks(driver, "ambit", AMBIT_BLOCKS, noSleep);
+
+    expect(Object.values(results).map(({ verified }) => verified)).toEqual([false, false, false]);
+  });
+
   it("does not read a dump that stops after the version line as a device holding zero", async () => {
     const transport = ambitConsole({ reboot: "rst:0x1 boot:0x13\nFW: 1.1.3\n" });
     await driver.initialize(transport);
@@ -1315,6 +1367,25 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
     expect(results.par.error).toBe(
       'Device holds 3.5 for "par.intercept" after writing -0.480000; writing back what the device held before failed: Device holds 3.5 for "par.intercept" after writing 0.000000',
     );
+    expect(writeReach(results)).toBe("unverified");
+  });
+
+  it("counts a gain sent before the pair failed, which writing the pair back leaves on the unit", async () => {
+    const transport = ambitConsole({
+      set_par_slope: (_line, previousSends) =>
+        previousSends === 0 ? "PAR slope rejected\n" : "PAR slope saved and verified\n",
+    });
+    await driver.initialize(transport);
+
+    const { results } = await writeCalibrationBlocks(
+      driver,
+      "ambit",
+      { par: { coefficients: { spec: 1.1893, slope: 1.0523, intercept: -0.48 } } },
+      noSleep,
+    );
+
+    expect(results.par.error).toMatch(/was written back and read back$/);
+    expect(writeReach(results)).toBe("unverified");
   });
 
   it("writes nothing when it cannot read what the unit holds first", async () => {
@@ -1522,6 +1593,21 @@ describe("how far a write got", () => {
     exchanges: [{ command: "cal_par_slope,0.96", reply: null, error: "Driver not initialized" }],
   };
   const NEVER_SENT: CoefficientWriteResult = { verified: false, exchanges: [] };
+  const ONLY_ASKED: CoefficientWriteResult = {
+    verified: false,
+    isUnchanged: true,
+    exchanges: [{ command: "get_cal_par", reply: "???" }],
+  };
+  const GIVEN_BACK: CoefficientWriteResult = {
+    verified: false,
+    isUnchanged: true,
+    exchanges: [
+      { command: "get_cal_par", reply: "slope=1.000000,intercept=0.000000" },
+      { command: "cal_par_slope,0.96", reply: null, error: "Command timeout" },
+      { command: "cal_par_slope,1", reply: "1.00" },
+      { command: "get_cal_par", reply: "slope=1.000000,intercept=0.000000" },
+    ],
+  };
 
   it.each([
     { reach: "written", results: { par: VERIFIED, spec: VERIFIED }, mayHoldPart: false },
@@ -1529,8 +1615,28 @@ describe("how far a write got", () => {
     { reach: "unverified", results: { par: CUT, spec: NEVER_SENT }, mayHoldPart: true },
     { reach: "partlySent", results: { par: VERIFIED, spec: NEVER_SENT }, mayHoldPart: false },
     { reach: "notWritten", results: { par: NEVER_SENT, spec: NEVER_SENT }, mayHoldPart: false },
+    { reach: "notWritten", results: { par: ONLY_ASKED, spec: NEVER_SENT }, mayHoldPart: false },
+    { reach: "notWritten", results: { par: GIVEN_BACK, spec: NEVER_SENT }, mayHoldPart: false },
+    { reach: "partlySent", results: { par: ONLY_ASKED, spec: VERIFIED }, mayHoldPart: false },
   ])("is $reach", ({ reach, results, mayHoldPart }) => {
     expect(writeReach(results)).toBe(reach);
     expect(mayHoldPartOfWrite(writeReach(results))).toBe(mayHoldPart);
+  });
+
+  it("leaves a block the next write did not touch as the one before it left it", () => {
+    const cutThenRefused = standingWrites({ par: CUT }, { par: ONLY_ASKED });
+    expect(writeReach(cutThenRefused)).toBe("unverified");
+    expect(writeReach(standingWrites(cutThenRefused, { par: GIVEN_BACK }))).toBe("unverified");
+
+    expect(writeReach(standingWrites({ par: CUT }, { par: VERIFIED }))).toBe("written");
+    expect(writeReach(standingWrites({ par: VERIFIED }, { par: CUT }))).toBe("unverified");
+    expect(writeReach(standingWrites(null, { par: ONLY_ASKED }))).toBe("notWritten");
+  });
+
+  it("is worth another try wherever the unit was reached and the block not verified", () => {
+    expect(isWorthWritingAgain({ par: VERIFIED, spec: CUT })).toBe(true);
+    expect(isWorthWritingAgain({ par: ONLY_ASKED })).toBe(true);
+    expect(isWorthWritingAgain({ par: GIVEN_BACK })).toBe(true);
+    expect(isWorthWritingAgain({ par: VERIFIED, spec: NEVER_SENT })).toBe(false);
   });
 });

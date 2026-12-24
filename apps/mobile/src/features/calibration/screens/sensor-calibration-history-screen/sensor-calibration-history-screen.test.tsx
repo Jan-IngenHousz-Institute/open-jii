@@ -216,4 +216,25 @@ describe("SensorCalibrationHistoryScreen", () => {
     expect(screen.queryByText("history.noRuns")).toBeNull();
     expect(screen.queryByText("history.neverCalibrated")).toBeNull();
   });
+
+  it("asks again for the reads that failed", async () => {
+    mocks.active.mockResolvedValue(NEVER_CALIBRATED);
+    mocks.runs.mockRejectedValueOnce(new Error("down")).mockResolvedValue([]);
+    renderScreen();
+
+    fireEvent.press(await screen.findByText("retry"));
+
+    expect(await screen.findByText("history.noRuns")).toBeTruthy();
+    expect(mocks.active).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no retry offline, where the reads go out once the phone is back", async () => {
+    onlineManager.setOnline(false);
+    mocks.active.mockRejectedValue(new Error("down"));
+    mocks.runs.mockRejectedValue(new Error("down"));
+    renderScreen({ ...queryDefaultOptions.queries, retryDelay: 0 });
+
+    expect(await screen.findByText("history.offline")).toBeTruthy();
+    expect(screen.queryByText("retry")).toBeNull();
+  });
 });

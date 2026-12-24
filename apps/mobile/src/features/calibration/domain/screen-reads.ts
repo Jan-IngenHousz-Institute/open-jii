@@ -3,6 +3,7 @@ export interface ScreenRead {
   data: unknown;
   isError: boolean;
   isPaused: boolean;
+  refetch: () => Promise<unknown>;
 }
 
 /**
@@ -11,10 +12,17 @@ export interface ScreenRead {
  */
 export function screenReads(reads: readonly ScreenRead[]) {
   const missing = reads.filter((read) => read.data === undefined);
-  const isError = missing.some((read) => read.isError);
+  const failed = missing.filter((read) => read.isError);
+  const isError = failed.length > 0;
+
+  function retry() {
+    failed.forEach((read) => void read.refetch());
+  }
+
   return {
     isLoading: missing.length > 0,
     isError,
     isOffline: !isError && missing.some((read) => read.isPaused),
+    retry,
   };
 }

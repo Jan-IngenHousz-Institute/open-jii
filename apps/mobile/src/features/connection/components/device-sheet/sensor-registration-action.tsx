@@ -11,6 +11,7 @@ import type { DeviceIdentity } from "@repo/iot";
 
 import { RegisterSensorSheet } from "./register-sensor-sheet";
 import { SensorChoice } from "./sensor-choice";
+import { SensorLookupFailed } from "./sensor-lookup-failed";
 
 interface SensorRegistrationActionProps {
   device: Device;
@@ -28,7 +29,7 @@ export function SensorRegistrationAction({
   reportedName,
 }: SensorRegistrationActionProps) {
   const { t } = useTranslation("connection");
-  const registration = useSensorRegistration(device, identity);
+  const { registration, isRetrying, retryLookup } = useSensorRegistration(device, identity);
   // The sheet holds the sensor it opened for, so it stays up and says so when the phone goes offline.
   const [registering, setRegistering] = useState<SensorKey | null>(null);
   const isUnregistered = registration.kind === "unregistered";
@@ -46,6 +47,9 @@ export function SensorRegistrationAction({
   function renderStatus() {
     if (registration.kind === "mayBeRegistered") {
       return <SensorChoice registration={registration} title={title} onRegister={openRegister} />;
+    }
+    if (registration.kind === "lookupFailed") {
+      return <SensorLookupFailed isRetrying={isRetrying} onRetry={retryLookup} />;
     }
     if (!isUnregistered) {
       return null;

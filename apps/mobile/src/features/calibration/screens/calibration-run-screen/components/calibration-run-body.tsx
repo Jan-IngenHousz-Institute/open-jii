@@ -48,6 +48,8 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
   const isInForceKnown = active.isSuccess && active.isFetchedAfterMount;
 
   const isOnline = online === true;
+  const isWriteOpen = session.phase === "writing" || session.phase === "checking";
+  const isClosingWrite = session.isClosing && isWriteOpen;
   const isRunningOnSensor = session.phase === "capturing" || session.phase === "checking";
   const sensorName = target.sensor.name ?? target.sensor.serialNumber;
 
@@ -56,16 +58,16 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
     void run.start();
   }
 
-  // Closing waits for the sensor, and a second press meanwhile must not go back twice.
+  // Closing waits for the sensor or a write, and a second press meanwhile must not go back twice.
   function close() {
     if (isClosingRef.current) return;
     isClosingRef.current = true;
     void run.leave().then(leaveScreen);
   }
 
-  /** A run cut short with its light left on stays at its end, which names the light. */
-  function leaveScreen(isLightLeftOn: boolean) {
-    if (isLightLeftOn) {
+  /** A run whose end has something to tell stays there until it is closed again. */
+  function leaveScreen(hasToTell: boolean) {
+    if (hasToTell) {
       isClosingRef.current = false;
     } else {
       router.back();
@@ -182,6 +184,9 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
           <Text className="text-error text-[14px]">
             {t("run.mayStillBeOn", { name: sensorName })}
           </Text>
+        ) : null}
+        {isClosingWrite ? (
+          <Text className="text-on-surface text-[14px]">{t("run.closingWrite")}</Text>
         ) : null}
         {renderPhase()}
       </ScrollView>

@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   approveRun: vi.fn<() => Promise<unknown>>(),
   reportWrite: vi.fn<(body: Record<string, unknown>) => Promise<unknown>>(),
   writeBlocks: vi.fn<() => Promise<unknown>>(),
+  showAlert: vi.fn<(title: string, message: string) => void>(),
 }));
 
 vi.mock("~/shared/api/orpc", () => {
@@ -42,6 +43,13 @@ vi.mock("~/shared/api/orpc", () => {
             ...options,
             queryKey: ["iot", "active", input],
             queryFn: () => mocks.active(),
+          }),
+        },
+        getRunDeviceCalibration: {
+          queryOptions: ({ input, ...options }: { input: unknown } & Record<string, unknown>) => ({
+            ...options,
+            queryKey: ["iot", "calibration", input],
+            queryFn: () => Promise.resolve(null),
           }),
         },
       },
@@ -76,6 +84,9 @@ vi.mock("~/shared/i18n", () => ({
 }));
 vi.mock("~/features/calibration/hooks/use-refusal-sentence", () => ({
   useRefusalSentence: () => (refusal: { kind: string }) => `refusal ${refusal.kind}`,
+}));
+vi.mock("~/shared/ui/AlertDialog", () => ({
+  showAlert: (title: string, message: string) => mocks.showAlert(title, message),
 }));
 vi.mock("~/shared/ui/hooks/use-is-online", () => ({ useIsOnline: () => ({ data: true }) }));
 vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
@@ -145,6 +156,20 @@ const TARGET: CalibrationRunTarget = {
     createdAt: "2026-12-01T00:00:00.000Z",
   },
   reportedSerial: "A4:CF:12:6B:3E:01",
+};
+
+/** Lights the sensor, then takes a reading the person is asked to keep. */
+const PROMPTED_READING: CalibrationRunTarget["version"]["captureProcedure"] = {
+  instruments: [{ role: "dut" }],
+  steps: [
+    { kind: "set", instrument: "dut", set: "led_setting", value: 200 },
+    {
+      kind: "read",
+      series: "panel",
+      prompt: "Hold the sensor to the target",
+      read: [{ instrument: "dut", command: "get_par", as: "par_raw" }],
+    },
+  ],
 };
 
 const RUN: CalibrationRun = {
@@ -268,6 +293,51 @@ describe("CalibrationRunBody", () => {
     await waitFor(() => expect(mocks.back).toHaveBeenCalledTimes(1));
   });
 
+  it("names a light left on where the person is when the screen goes away by itself", async () => {
+    const view = await startLit();
+
+    execute.mockResolvedValue({ success: false, error: new Error("No reply") });
+    view.unmount();
+
+    await waitFor(() =>
+      expect(mocks.showAlert).toHaveBeenCalledExactlyOnceWith("run.title", LIGHT),
+    );
+  });
+
+  it("switches the light off, and says so if it cannot, when the screen goes away during a reading to keep", async () => {
+    const reading = deferred<CommandResult>();
+    const sent: string[] = [];
+    const executor: DeviceCommandExecutor = {
+      ...EXECUTOR,
+      calibrationDriver: () =>
+        Promise.resolve({
+          family: "ambit",
+          initialize: vi.fn(),
+          execute: <T,>(command: string | object) => {
+            sent.push(typeof command === "string" ? command : JSON.stringify(command));
+            const answer = command === "get_par" ? reading.promise : execute();
+            return answer.then((result): CommandResult<T> => ({ ...result, data: undefined }));
+          },
+          destroy: vi.fn(),
+        }),
+    };
+    const version = { ...TARGET.version, captureProcedure: PROMPTED_READING };
+    const view = openRun({ ...TARGET, executor, version });
+    fireEvent.press(screen.getByText("run.start"));
+    fireEvent.press(await screen.findByText("prompt.continue"));
+    await waitFor(() => expect(sent).toContain("get_par"));
+    const [lit = ""] = sent;
+
+    execute.mockResolvedValue({ success: false, error: new Error("No reply") });
+    view.unmount();
+    reading.resolve({ success: true });
+
+    await waitFor(() =>
+      expect(mocks.showAlert).toHaveBeenCalledExactlyOnceWith("run.title", LIGHT),
+    );
+    expect(sent).toEqual([lit, "get_par", lit.replace(",200,", ",0,")]);
+  });
+
   it("goes back from a run closed with its light switched off", async () => {
     await startLit();
 
@@ -319,7 +389,7 @@ describe("CalibrationRunBody", () => {
     });
   });
 
-  describe("closed with another sensor's run started before it is done", () => {
+  describe("with another sensor's run started before it is done", () => {
     const WITH_CHECK: CalibrationRunTarget = {
       ...TARGET,
       version: {
@@ -348,6 +418,18 @@ describe("CalibrationRunBody", () => {
       return first;
     }
 
+    /** The first run, approved, with its write on its way to the sensor. */
+    async function writeFirst() {
+      const written = deferred<CalibrationWriteOutcome>();
+      mocks.writeBlocks.mockReturnValue(written.promise);
+      const first = await reviewFirst();
+      fireEvent.press(screen.getByText("review.approve"));
+      fireEvent.press(await screen.findByText("confirm.write"));
+      await screen.findByText("run.writing");
+      await waitFor(() => expect(mocks.writeBlocks).toHaveBeenCalled());
+      return { first, written };
+    }
+
     async function closeAndStartOther(first: ReturnType<typeof openRun>) {
       fireEvent.press(screen.getByLabelText("run.close"));
       await waitFor(() => expect(mocks.back).toHaveBeenCalledTimes(1));
@@ -356,14 +438,28 @@ describe("CalibrationRunBody", () => {
       execute.mockClear();
     }
 
-    it("records what it wrote, opens no check, and leaves the other run where it is", async () => {
-      const written = deferred<CalibrationWriteOutcome>();
-      mocks.writeBlocks.mockReturnValue(written.promise);
-      const first = await reviewFirst();
-      fireEvent.press(screen.getByText("review.approve"));
-      fireEvent.press(await screen.findByText("confirm.write"));
-      await screen.findByText("run.writing");
-      await closeAndStartOther(first);
+    it("closes only once its write is on record, and says so while it waits", async () => {
+      const { written } = await writeFirst();
+      expect(screen.queryByText("run.closingWrite")).toBeNull();
+
+      fireEvent.press(screen.getByLabelText("run.close"));
+
+      expect(await screen.findByText("run.closingWrite")).toBeTruthy();
+      await settle();
+      expect(mocks.back).not.toHaveBeenCalled();
+
+      written.resolve({ results: { par: { verified: true, exchanges: [] } } });
+
+      await waitFor(() => expect(mocks.back).toHaveBeenCalledTimes(1));
+      expect(mocks.reportWrite).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("run.checking")).toBeNull();
+    });
+
+    it("records what it wrote after its screen went away, and leaves the other run where it is", async () => {
+      const { first, written } = await writeFirst();
+      first.unmount();
+      await startLit(OTHER);
+      execute.mockClear();
 
       written.resolve({ results: { par: { verified: true, exchanges: [] } } });
       await settle();

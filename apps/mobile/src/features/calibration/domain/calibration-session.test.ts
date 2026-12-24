@@ -4,13 +4,14 @@ import type {
   CalibrationRun,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { CalibrationWriteResults, WriteReach } from "@repo/iot";
+import type { CalibrationWriteResults } from "@repo/iot";
 
 import { supersededRefusal } from "./calibration-refusal";
 import type { CalibrationRefusal } from "./calibration-refusal";
 import {
   INITIAL_SESSION,
   approved,
+  calibrationRead,
   cancelled,
   canWriteAgain,
   captureEnded,
@@ -21,8 +22,11 @@ import {
   isSessionComplete,
   lastWriteReported,
   leftUnwritten,
+  nothingInForce,
   recorded,
   rejected,
+  replacedBeforeWriting,
+  replacedOnSensor,
   submitFailed,
   writeAgain,
   writeRecorded,
@@ -31,7 +35,7 @@ import {
   writeUnrecorded,
   writeUnsent,
 } from "./calibration-session";
-import type { CalibrationSessionState, SessionEnd } from "./calibration-session";
+import type { CalibrationSessionState } from "./calibration-session";
 
 const RUN: CalibrationRun = {
   id: "44444444-4444-4444-8444-444444444444",
@@ -83,6 +87,12 @@ const NOT_VERIFIED = {
   error: "read back 0.9",
   exchanges: [{ command: "cal_par_slope,0.96", reply: "0.96" }],
 };
+const ONLY_ASKED = {
+  verified: false,
+  error: "Could not read what the device holds",
+  isUnchanged: true,
+  exchanges: [{ command: "get_cal_par", reply: "???" }],
+};
 const NEVER_SENT = { verified: false, error: 'No writers for block "gain"', exchanges: [] };
 
 const READINGS = {
@@ -103,14 +113,30 @@ function after(...steps: Partial<CalibrationSessionState>[]): CalibrationSession
   });
 }
 
-function writtenWith(results: CalibrationWriteResults) {
-  return after(
-    captured(READINGS),
-    recorded(RUN),
-    approved(CALIBRATION),
-    writeStarted("w", SERIAL),
-    writeRecorded(writeOf(results)),
-  );
+const REPLACED_AT = "2026-12-02T00:00:00.000Z";
+
+/** The approved calibration with PAR and spectral blocks, the named ones replaced since. */
+function twoBlocks(...replaced: string[]): DeviceCalibration {
+  const replacedAt = (block: string) => (replaced.includes(block) ? REPLACED_AT : null);
+  return {
+    ...CALIBRATION,
+    blocks: { ...CALIBRATION.blocks, spec: { coefficients: { gain: 1.2 } } },
+    supersededAt: replaced.length === 2 ? REPLACED_AT : null,
+    blockSupersededAt: { par: replacedAt("par"), spec: replacedAt("spec") },
+    blockWrittenAt: { par: null, spec: null },
+  };
+}
+
+function writing(calibration = CALIBRATION): CalibrationSessionState {
+  return after(captured(READINGS), recorded(RUN), approved(calibration), writeStarted("w", SERIAL));
+}
+
+function writtenWith(results: CalibrationWriteResults, from = writing()) {
+  return after(from, writeRecorded(from, writeOf(results)));
+}
+
+function unrecordedWith(results: CalibrationWriteResults, refusal: CalibrationRefusal) {
+  return after(writing(), writeUnrecorded(writing(), writeOf(results), refusal));
 }
 
 describe("a calibration session", () => {
@@ -201,11 +227,7 @@ describe("a calibration session", () => {
 
   it("keeps an unrecorded write's report until the next write starts", () => {
     const outcome = writeOf({ par: NOT_VERIFIED });
-    const unrecorded = after(
-      approved(CALIBRATION),
-      writeStarted("w", SERIAL),
-      writeUnrecorded(outcome, { kind: "unreachable" }),
-    );
+    const unrecorded = unrecordedWith(outcome.results, { kind: "unreachable" });
     const asked = after(unrecorded, writeAgain(unrecorded), writeRequested());
     expect(asked).toMatchObject({ writeId: "w", writeResults: outcome.results });
 
@@ -221,11 +243,7 @@ describe("a calibration session", () => {
 
   it("ends, still warning of the last write, when its report finds the calibration replaced", () => {
     const refusal = supersededRefusal("2026-12-02T00:00:00.000Z");
-    const unrecorded = after(
-      approved(CALIBRATION),
-      writeStarted("w", SERIAL),
-      writeUnrecorded(writeOf({ par: NOT_VERIFIED }), { kind: "unreachable" }),
-    );
+    const unrecorded = unrecordedWith({ par: NOT_VERIFIED }, { kind: "unreachable" });
     const asked = after(unrecorded, writeAgain(unrecorded), writeRequested());
 
     expect(after(asked, lastWriteReported(asked, refusal))).toMatchObject({
@@ -263,11 +281,8 @@ describe("a calibration session", () => {
     const results = { par: VERIFIED };
     const postInfo = { fw: "1.4.0" };
     const verification = { par_check: [{ par: 150 }] };
-    const state = after(
-      approved(CALIBRATION),
-      writeStarted("w", SERIAL),
-      writeUnrecorded({ results, postInfo, verification }, { kind: "unreachable" }),
-    );
+    const outcome = { results, postInfo, verification };
+    const state = after(writing(), writeUnrecorded(writing(), outcome, { kind: "unreachable" }));
 
     expect(state.writeResults).toBe(results);
     expect(state.postInfo).toBe(postInfo);
@@ -290,7 +305,7 @@ describe("a calibration session", () => {
 
   it("says how far an unrecorded write got on the sensor", () => {
     const reachOf = (results: CalibrationWriteResults) =>
-      after(writeUnrecorded(writeOf(results), { kind: "unreachable" })).end;
+      unrecordedWith(results, { kind: "unreachable" }).end;
 
     expect(reachOf({ par: VERIFIED })).toMatchObject({ kind: "unrecorded", reach: "written" });
     expect(reachOf({ par: NOT_VERIFIED })).toMatchObject({
@@ -335,36 +350,113 @@ describe("a calibration session", () => {
   });
 });
 
+describe("a write the unit took nothing of", () => {
+  it("ends as not written when the unit was only asked, and can be written again", () => {
+    const state = writtenWith({ par: ONLY_ASKED });
+
+    expect(state.end).toEqual({ kind: "notWritten" });
+    expect(canWriteAgain(state)).toBe(true);
+  });
+
+  it("still warns of the write before it", () => {
+    const cut = writtenWith({ par: NOT_VERIFIED });
+    const again = after(cut, writeAgain(cut), writeStarted("w2", SERIAL));
+
+    expect(writtenWith({ par: ONLY_ASKED }, again).end).toEqual({ kind: "unverified" });
+  });
+});
+
+describe("a calibration that later approvals replaced blocks of", () => {
+  /** The write went out for both blocks, and its report's answer names what was replaced since. */
+  function answeredWith(results: CalibrationWriteResults, ...replaced: string[]) {
+    return writtenWith(
+      results,
+      after(writing(twoBlocks()), calibrationRead(twoBlocks(...replaced))),
+    );
+  }
+
+  it("never ends as written with a replaced block on the sensor, and names it", () => {
+    const state = answeredWith({ par: VERIFIED, spec: VERIFIED }, "par");
+
+    expect(state.end).toEqual({ kind: "replaced", reach: "written" });
+    expect(replacedOnSensor(state)).toEqual(["par"]);
+    expect(replacedBeforeWriting(state)).toEqual([]);
+    expect(isSessionComplete(state)).toBe(false);
+    expect(canWriteAgain(state)).toBe(false);
+  });
+
+  it("says how far the blocks still in force got, which can be written again", () => {
+    const state = answeredWith({ par: VERIFIED, spec: NOT_VERIFIED }, "par");
+
+    expect(state.end).toEqual({ kind: "replaced", reach: "unverified" });
+    expect(canWriteAgain(state)).toBe(true);
+  });
+
+  it("offers nothing to write again once every block is replaced", () => {
+    const state = answeredWith({ par: NOT_VERIFIED, spec: VERIFIED }, "par", "spec");
+
+    expect(state.end).toEqual({ kind: "replaced", reach: null });
+    expect(replacedOnSensor(state)).toEqual(["par", "spec"]);
+    expect(canWriteAgain(state)).toBe(false);
+  });
+
+  it("names every block it put there when the report itself is refused as replaced", () => {
+    const state = unrecordedWith({ par: NOT_VERIFIED }, supersededRefusal(REPLACED_AT));
+
+    expect(replacedOnSensor(state)).toEqual(["par"]);
+  });
+
+  it("ends as written without a block that was replaced before the first byte, and names it", () => {
+    const state = writtenWith({ spec: VERIFIED }, writing(twoBlocks("par")));
+
+    expect(state.end).toEqual({ kind: "written" });
+    expect(replacedOnSensor(state)).toEqual([]);
+    expect(replacedBeforeWriting(state)).toEqual(["par"]);
+  });
+
+  it("ends as refused when nothing was in force before the first byte", () => {
+    const asked = after(writing(twoBlocks()), calibrationRead(twoBlocks("par", "spec")));
+
+    expect(after(asked, nothingInForce(asked))).toMatchObject({
+      phase: "ended",
+      end: { kind: "refused", refusal: supersededRefusal(REPLACED_AT) },
+    });
+  });
+
+  it("names what an earlier write left there when nothing is in force any more", () => {
+    const cut = writtenWith({ par: NOT_VERIFIED }, writing(twoBlocks()));
+    const asked = after(cut, writeAgain(cut), calibrationRead(twoBlocks("par", "spec")));
+    const state = after(asked, nothingInForce(asked));
+
+    expect(state.end).toEqual({ kind: "replaced", reach: null });
+    expect(replacedOnSensor(state)).toEqual(["par"]);
+  });
+});
+
 describe("canWriteAgain", () => {
-  it("offers a write again only where the sensor may hold part of the last one", () => {
-    expect(canWriteAgain({ kind: "unverified" })).toBe(true);
-    expect(canWriteAgain({ kind: "partlyWritten" })).toBe(true);
-    expect(canWriteAgain({ kind: "partlySent" })).toBe(false);
-    expect(canWriteAgain({ kind: "notWritten" })).toBe(false);
-    expect(canWriteAgain({ kind: "written" })).toBe(false);
-    expect(canWriteAgain(null)).toBe(false);
+  it("offers a write again only where a block that was tried is not verified", () => {
+    expect(canWriteAgain(writtenWith({ par: NOT_VERIFIED }))).toBe(true);
+    expect(canWriteAgain(writtenWith({ par: VERIFIED, spec: NOT_VERIFIED }))).toBe(true);
+    expect(canWriteAgain(writtenWith({ par: VERIFIED, gain: NEVER_SENT }))).toBe(false);
+    expect(canWriteAgain(writtenWith({ gain: NEVER_SENT }))).toBe(false);
+    expect(canWriteAgain(writtenWith({ par: VERIFIED }))).toBe(false);
+    expect(canWriteAgain(INITIAL_SESSION)).toBe(false);
   });
 
   it("offers it whether or not the server recorded the last one", () => {
-    const unrecorded = (reach: WriteReach, refusal: CalibrationRefusal): SessionEnd => ({
-      kind: "unrecorded",
-      reach,
-      refusal,
-    });
+    const partly = { par: VERIFIED, spec: NOT_VERIFIED };
 
-    expect(canWriteAgain(unrecorded("unverified", { kind: "unreachable" }))).toBe(true);
-    expect(canWriteAgain(unrecorded("partlyWritten", { kind: "forbidden" }))).toBe(true);
-    expect(canWriteAgain(unrecorded("written", { kind: "unreachable" }))).toBe(false);
+    expect(canWriteAgain(unrecordedWith({ par: NOT_VERIFIED }, { kind: "unreachable" }))).toBe(
+      true,
+    );
+    expect(canWriteAgain(unrecordedWith(partly, { kind: "forbidden" }))).toBe(true);
+    expect(canWriteAgain(unrecordedWith({ par: VERIFIED }, { kind: "unreachable" }))).toBe(false);
   });
 
   it("never offers to write a calibration that a later approval replaced", () => {
-    expect(
-      canWriteAgain({
-        kind: "unrecorded",
-        reach: "unverified",
-        refusal: supersededRefusal("2026-12-02T00:00:00.000Z"),
-      }),
-    ).toBe(false);
+    const refusal = supersededRefusal(REPLACED_AT);
+
+    expect(canWriteAgain(unrecordedWith({ par: NOT_VERIFIED }, refusal))).toBe(false);
   });
 });
 

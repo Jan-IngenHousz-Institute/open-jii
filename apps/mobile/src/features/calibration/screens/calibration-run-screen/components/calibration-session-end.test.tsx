@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { INITIAL_SESSION } from "~/features/calibration/domain/calibration-session";
+import { INITIAL_SESSION, writeRecorded } from "~/features/calibration/domain/calibration-session";
 import type {
   CalibrationSessionState,
   SessionEnd,
@@ -41,10 +41,23 @@ const CALIBRATION: DeviceCalibration = {
   updatedAt: "2026-12-01T00:00:00.000Z",
 };
 
-const PARTLY: CalibrationWriteResults = {
-  par: { verified: true, exchanges: [] },
-  spec: { verified: false, error: "read back 0.9", exchanges: [] },
+const REPLACED_AT = "2026-12-02T00:00:00.000Z";
+const PAR_REPLACED: DeviceCalibration = {
+  ...CALIBRATION,
+  blockSupersededAt: { par: REPLACED_AT, spec: null },
 };
+
+const VERIFIED = { verified: true, exchanges: [] };
+const CUT = {
+  verified: false,
+  error: "read back 0.9",
+  exchanges: [{ command: "cal_par_slope,0.96", reply: "0.9" }],
+};
+const PARTLY: CalibrationWriteResults = { par: VERIFIED, spec: CUT };
+
+function writtenOn(calibration: DeviceCalibration, results: CalibrationWriteResults) {
+  return { calibration, writeResults: results, standing: results };
+}
 
 function endedWith(
   end: SessionEnd,
@@ -79,7 +92,7 @@ describe("CalibrationSessionEnd", () => {
 
   it("warns that the sensor may hold part of a write nothing verified, and offers it again", () => {
     const { onWriteAgain } = renderEnd(
-      endedWith({ kind: "unverified" }, { calibration: CALIBRATION }),
+      endedWith({ kind: "unverified" }, writtenOn(CALIBRATION, { par: CUT })),
     );
 
     expect(screen.getByText("end.unverified")).toBeTruthy();
@@ -100,7 +113,7 @@ describe("CalibrationSessionEnd", () => {
     renderEnd(
       endedWith(
         { kind: "unrecorded", refusal: { kind: "unreachable" }, reach: "unverified" },
-        { calibration: CALIBRATION, writeId: "write-1" },
+        { ...writtenOn(CALIBRATION, { par: CUT }), writeId: "write-1" },
       ),
     );
 
@@ -115,7 +128,7 @@ describe("CalibrationSessionEnd", () => {
     renderEnd(
       endedWith(
         { kind: "unrecorded", refusal: { kind: "forbidden" }, reach: "partlyWritten" },
-        { calibration: CALIBRATION, writeId: "write-1" },
+        { ...writtenOn(CALIBRATION, PARTLY), writeId: "write-1" },
       ),
     );
 
@@ -125,15 +138,69 @@ describe("CalibrationSessionEnd", () => {
   });
 
   it("offers to write a calibration verified only in part again, and says so block by block", () => {
-    renderEnd(
-      endedWith({ kind: "partlyWritten" }, { calibration: CALIBRATION, writeResults: PARTLY }),
-    );
+    renderEnd(endedWith({ kind: "partlyWritten" }, writtenOn(CALIBRATION, PARTLY)));
 
     expect(screen.getByText("end.partlyWritten")).toBeTruthy();
     expect(screen.getByText("end.writeAgain")).toBeTruthy();
     expect(screen.getByText('end.blockVerified {"block":"par"}')).toBeTruthy();
     expect(screen.getByText('end.blockNotVerified {"block":"spec"}: read back 0.9')).toBeTruthy();
     expect(screen.queryByText("end.written")).toBeNull();
+  });
+
+  it("lists what all writes together left, as the end does, when the last one could not read a block", () => {
+    const unread = {
+      verified: false,
+      isUnchanged: true,
+      error: "no answer",
+      exchanges: [{ command: "get_cal_par", reply: null, error: "no answer" }],
+    };
+    const outcomeOf = (results: CalibrationWriteResults) => ({
+      results,
+      postInfo: undefined,
+      verification: undefined,
+    });
+    const first = { ...INITIAL_SESSION, calibration: CALIBRATION };
+    const second = { ...first, ...writeRecorded(first, outcomeOf(PARTLY)) };
+
+    renderEnd({
+      ...second,
+      ...writeRecorded(second, outcomeOf({ par: unread, spec: VERIFIED })),
+    });
+
+    expect(screen.getByText("end.written")).toBeTruthy();
+    expect(screen.getByText('end.blockVerified {"block":"par"}')).toBeTruthy();
+    expect(screen.getByText('end.blockVerified {"block":"spec"}')).toBeTruthy();
+    expect(screen.queryByText(/end.blockNotVerified/)).toBeNull();
+  });
+
+  it("names a block on the sensor that was replaced since, and never says the run is written", () => {
+    renderEnd(
+      endedWith(
+        { kind: "replaced", reach: "written" },
+        writtenOn(PAR_REPLACED, { par: VERIFIED, spec: VERIFIED }),
+      ),
+    );
+
+    expect(screen.getByText('end.replaced {"count":1,"blocks":"par"}')).toBeTruthy();
+    expect(screen.queryByText("end.written")).toBeNull();
+    expect(screen.queryByText("end.writeAgain")).toBeNull();
+  });
+
+  it("still warns of a block in force that may be on the sensor in part beside a replaced one", () => {
+    renderEnd(
+      endedWith({ kind: "replaced", reach: "unverified" }, writtenOn(PAR_REPLACED, PARTLY)),
+    );
+
+    expect(screen.getByText('end.replaced {"count":1,"blocks":"par"}')).toBeTruthy();
+    expect(screen.getByText("end.unverified")).toBeTruthy();
+    expect(screen.getByText("end.writeAgain")).toBeTruthy();
+  });
+
+  it("names a block it left out because it had been replaced by then", () => {
+    renderEnd(endedWith({ kind: "written" }, writtenOn(PAR_REPLACED, { spec: VERIFIED })));
+
+    expect(screen.getByText("end.written")).toBeTruthy();
+    expect(screen.getByText('confirm.replaced {"count":1,"blocks":"par"}')).toBeTruthy();
   });
 
   it("says a stopped run is not a calibration", () => {
@@ -179,11 +246,12 @@ describe("CalibrationSessionEnd", () => {
             },
           },
         },
-        { calibration: CALIBRATION, writeId: "write-1", writeResults: PARTLY },
+        { ...writtenOn(CALIBRATION, { par: VERIFIED }), writeId: "write-1" },
       ),
     );
 
     expect(screen.getByText("end.unrecorded")).toBeTruthy();
+    expect(screen.getByText('end.replaced {"count":1,"blocks":"par"}')).toBeTruthy();
     expect(screen.queryByText("end.retryReport")).toBeNull();
   });
 

@@ -68,22 +68,28 @@ export function reportedSerialOf(key: SensorKey): string {
  */
 export type SensorRegistration =
   | { kind: "unknown" }
+  /** The lookup was asked and gave no answer, so it can be asked again. */
+  | { kind: "lookupFailed"; key: SensorKey }
   | { kind: "registered"; key: SensorKey; device: IotDevice | null }
   | { kind: "mayBeRegistered"; key: SerialKey; candidates: IotDevice[]; chosen: IotDevice | null }
   | { kind: "unregistered"; key: SensorKey };
 
 /**
- * Nothing is said about a sensor until the phone is online and the lookup has answered. A choice
- * stands only while the lookup still answers its device as a candidate.
+ * Nothing is said about a sensor until the phone is online and the lookup has answered or failed. A
+ * choice stands only while the lookup still answers its device as a candidate.
  */
 export function sensorRegistration(
   key: SensorKey | undefined,
   answer: LookupIotDeviceResponse | undefined,
   isOnline: boolean,
   chosenDeviceId?: string,
+  hasLookupFailed = false,
 ): SensorRegistration {
-  if (key === undefined || answer === undefined || !isOnline) {
+  if (key === undefined || !isOnline) {
     return { kind: "unknown" };
+  }
+  if (answer === undefined) {
+    return hasLookupFailed ? { kind: "lookupFailed", key } : { kind: "unknown" };
   }
 
   if (key.kind === "addressPart") {

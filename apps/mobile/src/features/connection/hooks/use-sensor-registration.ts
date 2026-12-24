@@ -1,4 +1,5 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import {
   isRegisterableSensor,
   sensorKey,
@@ -25,6 +26,13 @@ function lookupInput(key: SensorKey) {
   };
 }
 
+interface SensorRegistrationState {
+  registration: SensorRegistration;
+  /** Whether a failed lookup is being asked again, while the row still says it failed. */
+  isRetrying: boolean;
+  retryLookup: () => void;
+}
+
 /**
  * Whether a connected sensor is registered, asked of the lookup by family and serial; the phone
  * never reads the device list. Where the lookup cannot tell which device a sensor is, the
@@ -34,7 +42,7 @@ function lookupInput(key: SensorKey) {
 export function useSensorRegistration(
   device: Device,
   identity: DeviceIdentity | undefined,
-): SensorRegistration {
+): SensorRegistrationState {
   const family =
     identity !== undefined && isRegisterableSensor(identity.family) ? identity.family : undefined;
   const reportedSerial = identity?.deviceId?.trim();
@@ -75,5 +83,18 @@ export function useSensorRegistration(
     }),
   );
 
-  return sensorRegistration(key, lookup.data, isOnline, chosenDeviceId);
+  const [isRetrying, setIsRetrying] = useState(false);
+
+  function retryLookup() {
+    setIsRetrying(true);
+    void lookup.refetch().finally(() => setIsRetrying(false));
+  }
+
+  // A request sent again forgets how the last one ended.
+  const hasFailed = isRetrying || lookup.isError;
+  return {
+    registration: sensorRegistration(key, lookup.data, isOnline, chosenDeviceId, hasFailed),
+    isRetrying,
+    retryLookup,
+  };
 }

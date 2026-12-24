@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+import type { IotDevice, LookupIotDeviceResponse } from "@repo/api/domains/iot/iot.schema";
 
 import type { SensorKey } from "./sensor-registration";
 import {
@@ -117,6 +117,15 @@ describe("sensorRegistration", () => {
 
   it("says nothing before the lookup answers", () => {
     expect(sensorRegistration(serial, undefined, true)).toEqual({ kind: "unknown" });
+  });
+
+  it("says a lookup failed only while the phone is online and holds no answer", () => {
+    const failed = (answer: LookupIotDeviceResponse | undefined, isOnline: boolean) =>
+      sensorRegistration(serial, answer, isOnline, undefined, true);
+
+    expect(failed(undefined, true)).toEqual({ kind: "lookupFailed", key: serial });
+    expect(failed(undefined, false)).toEqual({ kind: "unknown" });
+    expect(failed({ device: null }, true)).toEqual({ kind: "unregistered", key: serial });
   });
 
   it("says nothing for a sensor without a key", () => {

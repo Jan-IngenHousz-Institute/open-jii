@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, onlineManager, skipToken } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryDefaultOptions } from "~/shared/ui/query-defaults";
@@ -227,6 +227,17 @@ describe("CalibrationReportScreen", () => {
     renderScreen();
 
     expect(await screen.findByText("report.loadFailed")).toBeTruthy();
+  });
+
+  it("asks again for the read that failed, and only for that one", async () => {
+    mocks.run.mockResolvedValue({ ...COMPUTED, status: "approved" });
+    mocks.calibration.mockRejectedValueOnce(new Error("down")).mockResolvedValue(null);
+    renderScreen();
+
+    fireEvent.press(await screen.findByText("retry"));
+
+    expect(await screen.findByText("report.noWrites")).toBeTruthy();
+    expect(mocks.run).toHaveBeenCalledTimes(1);
   });
 
   it("never calls a run unwritten when its writes could not be read", async () => {
