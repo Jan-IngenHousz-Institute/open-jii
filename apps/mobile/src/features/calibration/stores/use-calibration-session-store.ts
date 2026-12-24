@@ -6,16 +6,19 @@ import {
   captureEnded,
   captured,
   checking,
+  decisionFailed,
   disconnected,
   leftUnwritten,
   recorded,
-  refused,
   rejected,
   startSession,
   submitFailed,
+  writeAgain,
+  writeBrokenOff,
   writeRecorded,
   writeStarted,
   writeUnrecorded,
+  writeUnsent,
 } from "~/features/calibration/domain/calibration-session";
 import type {
   CalibrationSessionState,
@@ -35,14 +38,17 @@ interface CalibrationSessionActions {
   captured: (readings: CapturedReadings) => void;
   captureEnded: (failure: CaptureFailure) => void;
   recorded: (run: CalibrationRun) => void;
-  refused: (refusal: CalibrationRefusal) => void;
   submitFailed: (refusal: CalibrationRefusal) => void;
+  decisionFailed: (refusal: CalibrationRefusal) => void;
   approved: (calibration: DeviceCalibration) => void;
   rejected: () => void;
   cancelled: () => void;
   disconnected: () => void;
   leftUnwritten: () => void;
-  writeStarted: (writeId: string) => void;
+  writeStarted: (writeId: string, writtenSerial: string | undefined) => void;
+  writeUnsent: (failure: CaptureFailure) => void;
+  writeBrokenOff: () => void;
+  writeAgain: () => void;
   checking: (results: CalibrationWriteResults) => void;
   writeRecorded: (outcome: WriteOutcome) => void;
   writeUnrecorded: (outcome: WriteOutcome, refusal: CalibrationRefusal) => void;
@@ -57,14 +63,17 @@ export const useCalibrationSessionStore = create<
   captured: (readings) => set(captured(readings)),
   captureEnded: (failure) => set(captureEnded(failure)),
   recorded: (run) => set(recorded(run)),
-  refused: (refusal) => set(refused(refusal)),
   submitFailed: (refusal) => set(submitFailed(refusal)),
+  decisionFailed: (refusal) => set(decisionFailed(refusal)),
   approved: (calibration) => set(approved(calibration)),
   rejected: () => set(rejected()),
   cancelled: () => set(cancelled()),
   disconnected: () => set(disconnected()),
-  leftUnwritten: () => set(leftUnwritten()),
-  writeStarted: (writeId) => set(writeStarted(writeId)),
+  leftUnwritten: () => set(leftUnwritten),
+  writeStarted: (writeId, writtenSerial) => set(writeStarted(writeId, writtenSerial)),
+  writeUnsent: (failure) => set((state) => writeUnsent(state, failure)),
+  writeBrokenOff: () => set(writeBrokenOff()),
+  writeAgain: () => set(writeAgain),
   checking: (results) => set(checking(results)),
   writeRecorded: (outcome) => set(writeRecorded(outcome)),
   writeUnrecorded: (outcome, refusal) => set(writeUnrecorded(outcome, refusal)),

@@ -12,6 +12,7 @@ import type { RegisterableSensor } from "~/features/connection/domain/sensor-reg
 import type { DeviceCommandExecutor } from "~/features/connection/services/device-command-executor";
 import { getConnectedDevices } from "~/features/connection/services/device-connection-manager/device-queries";
 import { orpc } from "~/shared/api/orpc";
+import { createLogger } from "~/shared/observability/logger";
 import type { Device } from "~/shared/types/device";
 
 import type {
@@ -32,6 +33,8 @@ import { AMBIT_COMMANDS, AmbitDriver, writeCalibrationBlocks } from "@repo/iot";
 import { useCalibrationCapture } from "./use-calibration-capture";
 import type { CaptureOutcome } from "./use-calibration-capture";
 
+const log = createLogger("calibration");
+
 export interface CalibrationRunTarget {
   /** The phone's connection to the sensor. */
   device: Device;
@@ -42,7 +45,7 @@ export interface CalibrationRunTarget {
   family: RegisterableSensor;
   definitionId: string;
   version: CalibrationDefinitionVersion;
-  /** What the sensor reported itself as, which the server holds against the device's serial. */
+  /** What the connected sensor reports itself as, which the server holds against the device's serial. */
   reportedSerial: string | undefined;
 }
 
@@ -139,10 +142,10 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
       return;
     }
 
-    await submit({ payload: outcome.payload, skipped: outcome.skipped, preInfo });
+    await submit({ payload: outcome.payload, skipped: outcome.skipped, preInfo, reportedSerial });
   }
 
-  /** The readings are kept whichever way this goes, so a failed upload never costs a rerun. */
+  /** The readings are kept when this does not arrive, so a failed upload never costs a rerun. */
   async function submit(readings: CapturedReadings) {
     session.captured(readings);
     try {
@@ -153,7 +156,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
         payload: readings.payload,
         skippedSeries: readings.skipped.length > 0 ? readings.skipped : undefined,
         firmwareVersion,
-        reportedSerial,
+        reportedSerial: readings.reportedSerial,
         preInfo: readings.preInfo,
       });
       session.recorded(run);
@@ -174,7 +177,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     try {
       session.approved(await approveRun.mutateAsync({ runId }));
     } catch (error) {
-      session.refused(calibrationRefusal(error));
+      session.decisionFailed(calibrationRefusal(error));
     } finally {
       void invalidateHistory();
     }
@@ -185,7 +188,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
       await rejectRun.mutateAsync({ runId });
       session.rejected();
     } catch (error) {
-      session.refused(calibrationRefusal(error));
+      session.decisionFailed(calibrationRefusal(error));
     } finally {
       void invalidateHistory();
     }
@@ -198,6 +201,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
   async function report(
     calibration: DeviceCalibration,
     writeId: string,
+    writtenSerial: string | undefined,
     { results, postInfo, verification }: WriteOutcome,
   ): Promise<CalibrationRefusal | null> {
     try {
@@ -207,7 +211,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
         ...writeReportOf(results),
         postInfo,
         verification,
-        reportedSerial,
+        reportedSerial: writtenSerial,
       });
       return null;
     } catch (error) {
@@ -232,35 +236,43 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
 
   async function write(calibration: DeviceCalibration) {
     if (executor === undefined) {
-      session.disconnected();
+      session.writeUnsent({ kind: "disconnected" });
       return;
     }
 
     const writeId = uuidv4();
-    session.writeStarted(writeId);
+    session.writeStarted(writeId, reportedSerial);
 
     let driver: IDeviceDriver;
+    try {
+      driver = await executor.calibrationDriver();
+    } catch (error) {
+      session.writeUnsent(
+        (await isStillConnected(device))
+          ? { kind: "failed", message: messageOf(error) }
+          : { kind: "disconnected" },
+      );
+      return;
+    }
+
     let results: CalibrationWriteResults;
     let readbackRestart: CommandResult<unknown> | undefined;
     try {
-      driver = await executor.calibrationDriver();
       results = await writeCalibrationBlocks(driver, family, calibration.blocks, {
         onSharedReadback: (command, result) => {
           if (command === AMBIT_COMMANDS.REBOOT) readbackRestart = result;
         },
       });
     } catch (error) {
-      if (await isStillConnected(device)) {
-        session.captureEnded({ kind: "failed", message: messageOf(error) });
-      } else {
-        session.disconnected();
-      }
+      // A connection lost mid-write takes the driver with it, so nothing says how far it got.
+      log.warn("write broke off", { err: messageOf(error) });
+      session.writeBrokenOff();
       return;
     }
 
     // Read before the check starts: a check is operator-paced and the phone may not outlive it.
     const postInfo = await readPostWriteInfo(driver, readbackRestart);
-    const refusal = await report(calibration, writeId, {
+    const refusal = await report(calibration, writeId, reportedSerial, {
       results,
       postInfo,
       verification: undefined,
@@ -274,7 +286,10 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     const outcome: WriteOutcome = { results, postInfo, verification };
     // A check the server did not take stays open to record again, as a failed first report does.
     const standingRefusal =
-      refusal ?? (verification === undefined ? null : await report(calibration, writeId, outcome));
+      refusal ??
+      (verification === undefined
+        ? null
+        : await report(calibration, writeId, reportedSerial, outcome));
     if (standingRefusal !== null) {
       session.writeUnrecorded(outcome, standingRefusal);
       return;
@@ -285,7 +300,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
 
   /** Records the same write again, with what the unit reported after it and what its check read. */
   async function retryReport() {
-    const { calibration, writeId, writeResults, postInfo, verification } =
+    const { calibration, writeId, writtenSerial, writeResults, postInfo, verification } =
       useCalibrationSessionStore.getState();
     if (calibration === null || writeId === null || writeResults === null) return;
 
@@ -294,7 +309,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
       postInfo: postInfo ?? undefined,
       verification: verification ?? undefined,
     };
-    const refusal = await report(calibration, writeId, outcome);
+    const refusal = await report(calibration, writeId, writtenSerial, outcome);
     if (refusal === null) {
       session.writeRecorded(outcome);
     } else {

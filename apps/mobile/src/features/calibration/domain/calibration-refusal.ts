@@ -24,17 +24,24 @@ const zCalibrationReason = z.discriminatedUnion("code", [
 
 export type CalibrationReason = z.infer<typeof zCalibrationReason>;
 
+const zAppRefusal = z.object({ code: z.string() });
+
 /**
- * A refusal as the phone words it: a reason code with its values, a missing Can edit, no
- * answer at all, or a refusal without a code, which the server could only say in English.
+ * A refusal as the phone words it: a reason code with its values, a missing Can edit, any other
+ * refusal, or a request the server did not answer or could not carry out.
  */
 export type CalibrationRefusal =
   | { kind: "reason"; reason: CalibrationReason }
   | { kind: "forbidden" }
+  /** The server's own sentence, in English, when openJII itself refused and not a gateway. */
+  | { kind: "refused"; message: string | null }
   | { kind: "unreachable" }
   | { kind: "failed" };
 
 const FORBIDDEN_STATUS = 403;
+const SERVER_FAILURE_STATUS = 500;
+/** Request timeout and too many requests: the server asks for the same request later. */
+const LATER_STATUSES = [408, 429];
 
 export function calibrationRefusal(error: unknown): CalibrationRefusal {
   const apiError = getOpenAPIError(error);
@@ -42,17 +49,28 @@ export function calibrationRefusal(error: unknown): CalibrationRefusal {
     return { kind: "unreachable" };
   }
 
-  const reason = zCalibrationReason.safeParse(
-    apiError instanceof ORPCError ? apiError.data : undefined,
-  );
+  const isServerFailure =
+    apiError.status >= SERVER_FAILURE_STATUS || LATER_STATUSES.includes(apiError.status);
+  if (isServerFailure) {
+    return { kind: "failed" };
+  }
+
+  const data: unknown = apiError instanceof ORPCError ? apiError.data : undefined;
+  const reason = zCalibrationReason.safeParse(data);
   if (reason.success) {
     return { kind: "reason", reason: reason.data };
   }
+  if (apiError.status === FORBIDDEN_STATUS) {
+    return { kind: "forbidden" };
+  }
 
-  return apiError.status === FORBIDDEN_STATUS ? { kind: "forbidden" } : { kind: "failed" };
+  return {
+    kind: "refused",
+    message: zAppRefusal.safeParse(data).success ? apiError.message : null,
+  };
 }
 
-/** A later approval replaced the calibration, so the same report is refused however often it is sent. */
-export function isRefusedForGood(refusal: CalibrationRefusal): boolean {
-  return refusal.kind === "reason" && refusal.reason.code === "CALIBRATION_SUPERSEDED";
+/** A refusal stands however often the same request is sent; only a request that got none may pass. */
+export function canSendAgain(refusal: CalibrationRefusal): boolean {
+  return refusal.kind === "unreachable" || refusal.kind === "failed";
 }

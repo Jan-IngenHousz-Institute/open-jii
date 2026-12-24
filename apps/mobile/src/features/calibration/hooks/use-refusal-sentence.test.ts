@@ -1,6 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import i18next from "i18next";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { canSendAgain } from "~/features/calibration/domain/calibration-refusal";
 import type { CalibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
 import enUS from "~/shared/i18n/locales/en-US/calibration.json";
 import nlNL from "~/shared/i18n/locales/nl-NL/calibration.json";
@@ -82,6 +83,12 @@ const REFUSALS: [string, CalibrationRefusal, string[]][] = [
     ["SPAD cards"],
   ],
   ["forbidden", { kind: "forbidden" }, []],
+  [
+    "a refusal under a code the phone does not know",
+    { kind: "refused", message: 'Device "MP-07" is marked as a bench reference' },
+    ['Device "MP-07" is marked as a bench reference'],
+  ],
+  ["a refusal without a sentence", { kind: "refused", message: null }, []],
   ["unreachable", { kind: "unreachable" }, []],
   ["failed", { kind: "failed" }, []],
 ];
@@ -112,6 +119,22 @@ describe("useRefusalSentence on firmware outside every range", () => {
       "No released version of this calibration applies to firmware 1.2.0. The released versions apply to 1.3.0 to 2.0.0, 2.3.0 and later.",
     );
   });
+});
+
+describe("useRefusalSentence on a refusal that stands", () => {
+  const tryAgain = { "en-US": /try again/i, "nl-NL": /probeer/i };
+
+  it.each(REFUSALS.filter(([, refusal]) => !canSendAgain(refusal)))(
+    "never asks to try %s again",
+    (_, refusal) => {
+      for (const [language, retry] of Object.entries(tryAgain)) {
+        state.language = language;
+        const { result } = renderHook(() => useRefusalSentence());
+
+        expect(result.current(refusal)).not.toMatch(retry);
+      }
+    },
+  );
 });
 
 describe("the two locales", () => {

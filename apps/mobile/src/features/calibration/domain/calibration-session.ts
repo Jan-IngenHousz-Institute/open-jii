@@ -6,6 +6,7 @@ import type {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { CalibrationWriteResults } from "@repo/iot";
 
+import { canSendAgain } from "./calibration-refusal";
 import type { CalibrationRefusal } from "./calibration-refusal";
 
 /**
@@ -34,6 +35,8 @@ export interface CapturedReadings {
   skipped: SkippedSeriesList;
   /** What the unit reported about itself before the run. */
   preInfo: Record<string, unknown>;
+  /** What the unit that was read reported itself as, whichever one is connected by now. */
+  reportedSerial: string | undefined;
 }
 
 /** A write to the unit and what followed it, all of which its report carries. */
@@ -45,30 +48,48 @@ export interface WriteOutcome {
   verification: CalibrationRunPayload | undefined;
 }
 
+/**
+ * How far a write got on the sensor. Nothing is rolled back, so a block that was sent and not
+ * verified may be on it in part; a block no command was sent for is on record only.
+ */
+export type WriteReach =
+  | "written"
+  /** Some blocks are verified, and another was sent and is not. */
+  | "partlyWritten"
+  /** Something was sent and no block is verified. */
+  | "unverified"
+  /** Every block that was sent is verified, and another was never sent. */
+  | "partlySent"
+  | "notWritten";
+
 export type SessionEnd =
   | { kind: "cancelled" }
   | { kind: "disconnected" }
   | { kind: "failed"; message: string }
   | { kind: "refused"; refusal: CalibrationRefusal }
-  /** The readings are kept and only recording them failed, so they can be sent again. */
+  /** The server never answered or could not, so the kept readings can be sent again. */
   | { kind: "unsubmitted"; refusal: CalibrationRefusal }
   | { kind: "rejected" }
-  | { kind: "written" }
-  | { kind: "partlyWritten" }
-  | { kind: "notWritten" }
-  /** The unit took the write and the platform did not record it, so it can be reported again. */
-  | { kind: "unrecorded"; refusal: CalibrationRefusal };
+  | { kind: WriteReach }
+  /** Something was sent to the unit and the platform did not record it. */
+  | { kind: "unrecorded"; refusal: CalibrationRefusal; reach: WriteReach };
 
 export interface CalibrationSessionState {
   phase: SessionPhase;
   readings: CapturedReadings | null;
   run: CalibrationRun | null;
+  /** Why the last decision on the run did not arrive, while it can be made again. */
+  decisionFailure: CalibrationRefusal | null;
   calibration: DeviceCalibration | null;
   writeResults: CalibrationWriteResults | null;
   postInfo: Record<string, unknown> | null;
   verification: CalibrationRunPayload | null;
   /** Names the write to the unit, so every report of it, a retry included, is logged once. */
   writeId: string | null;
+  /** What the unit that took the write reported itself as. */
+  writtenSerial: string | undefined;
+  /** How the last write ended while the next one waits on the operator. */
+  lastWriteEnd: SessionEnd | null;
   end: SessionEnd | null;
 }
 
@@ -76,11 +97,14 @@ export const INITIAL_SESSION: CalibrationSessionState = {
   phase: "capturing",
   readings: null,
   run: null,
+  decisionFailure: null,
   calibration: null,
   writeResults: null,
   postInfo: null,
   verification: null,
   writeId: null,
+  writtenSerial: undefined,
+  lastWriteEnd: null,
   end: null,
 };
 
@@ -108,15 +132,19 @@ function captureEnd(failure: CaptureFailure): SessionEnd {
 }
 
 export function recorded(run: CalibrationRun): Partial<CalibrationSessionState> {
-  return { phase: "reviewing", run };
-}
-
-export function refused(refusal: CalibrationRefusal): Partial<CalibrationSessionState> {
-  return { phase: "ended", end: { kind: "refused", refusal } };
+  return { phase: "reviewing", run, decisionFailure: null };
 }
 
 export function submitFailed(refusal: CalibrationRefusal): Partial<CalibrationSessionState> {
-  return { phase: "ended", end: { kind: "unsubmitted", refusal } };
+  const kind = canSendAgain(refusal) ? "unsubmitted" : "refused";
+  return { phase: "ended", end: { kind, refusal } };
+}
+
+/** A decision that never arrived leaves the run open to approve or reject again. */
+export function decisionFailed(refusal: CalibrationRefusal): Partial<CalibrationSessionState> {
+  return canSendAgain(refusal)
+    ? { decisionFailure: refusal }
+    : { phase: "ended", end: { kind: "refused", refusal } };
 }
 
 export function approved(calibration: DeviceCalibration): Partial<CalibrationSessionState> {
@@ -135,13 +163,41 @@ export function disconnected(): Partial<CalibrationSessionState> {
   return { phase: "ended", end: { kind: "disconnected" } };
 }
 
-/** Approved and left on record, with nothing sent to the unit. */
-export function leftUnwritten(): Partial<CalibrationSessionState> {
-  return { phase: "ended", end: { kind: "notWritten" } };
+/** Left unwritten. What an earlier write may have left on the unit stands. */
+export function leftUnwritten(state: CalibrationSessionState): Partial<CalibrationSessionState> {
+  return { phase: "ended", end: state.lastWriteEnd ?? { kind: "notWritten" } };
 }
 
-export function writeStarted(writeId: string): Partial<CalibrationSessionState> {
-  return { phase: "writing", writeId };
+export function writeStarted(
+  writeId: string,
+  writtenSerial: string | undefined,
+): Partial<CalibrationSessionState> {
+  return {
+    phase: "writing",
+    writeId,
+    writtenSerial,
+    writeResults: null,
+    postInfo: null,
+    verification: null,
+  };
+}
+
+/** The write failed before its first command, so it changed nothing on the unit. */
+export function writeUnsent(
+  state: CalibrationSessionState,
+  failure: CaptureFailure,
+): Partial<CalibrationSessionState> {
+  return { phase: "ended", end: state.lastWriteEnd ?? captureEnd(failure) };
+}
+
+/** The write broke off with commands on their way and no word on what became of them. */
+export function writeBrokenOff(): Partial<CalibrationSessionState> {
+  return { phase: "ended", end: { kind: "unverified" } };
+}
+
+/** Back to confirming the sensor, since another one may be connected by now. */
+export function writeAgain(state: CalibrationSessionState): Partial<CalibrationSessionState> {
+  return { phase: "confirming", lastWriteEnd: state.end, end: null };
 }
 
 export function checking(results: CalibrationWriteResults): Partial<CalibrationSessionState> {
@@ -154,24 +210,38 @@ function written({ results, postInfo, verification }: WriteOutcome) {
 
 /** The write is on record; how far it reached the unit is the session's end. */
 export function writeRecorded(outcome: WriteOutcome): Partial<CalibrationSessionState> {
-  return { phase: "ended", ...written(outcome), end: writeEnd(outcome.results) };
+  return { phase: "ended", ...written(outcome), end: { kind: writeReach(outcome.results) } };
 }
 
 export function writeUnrecorded(
   outcome: WriteOutcome,
   refusal: CalibrationRefusal,
 ): Partial<CalibrationSessionState> {
-  return { phase: "ended", ...written(outcome), end: { kind: "unrecorded", refusal } };
+  return {
+    phase: "ended",
+    ...written(outcome),
+    end: { kind: "unrecorded", refusal, reach: writeReach(outcome.results) },
+  };
 }
 
-function writeEnd(results: CalibrationWriteResults): SessionEnd {
+function writeReach(results: CalibrationWriteResults): WriteReach {
   const outcomes = Object.values(results);
-  const verified = outcomes.filter((outcome) => outcome.verified).length;
+  const unverified = outcomes.filter((outcome) => !outcome.verified);
+  const hasVerified = unverified.length < outcomes.length;
+  const mayHoldPart = unverified.some((outcome) => outcome.exchanges.length > 0);
 
-  if (outcomes.length > 0 && verified === outcomes.length) {
-    return { kind: "written" };
+  if (mayHoldPart) {
+    return hasVerified ? "partlyWritten" : "unverified";
   }
-  return verified > 0 ? { kind: "partlyWritten" } : { kind: "notWritten" };
+  if (!hasVerified) {
+    return "notWritten";
+  }
+  return unverified.length > 0 ? "partlySent" : "written";
+}
+
+/** Only a write that may be on the sensor in part is worth sending again. */
+export function canWriteAgain(end: SessionEnd | null): boolean {
+  return end?.kind === "unverified" || end?.kind === "partlyWritten";
 }
 
 /** Only a run written in full and on record is complete; nothing short of that reads as done. */

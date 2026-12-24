@@ -178,7 +178,11 @@ function isReadbackListener(
 }
 
 const VERIFIED = { verified: true, exchanges: [] };
-const NOT_VERIFIED = { verified: false, error: "read back 0.9", exchanges: [] };
+const NOT_VERIFIED = {
+  verified: false,
+  error: "read back 0.9",
+  exchanges: [{ command: "cal_par_slope,0.96", reply: null, error: "Command timeout" }],
+};
 
 let queryClient: QueryClient;
 
@@ -289,7 +293,7 @@ describe("useCalibrationRun", () => {
     await act(() => view.result.current.start());
 
     expect(sessionNow().end).toEqual({
-      kind: "unsubmitted",
+      kind: "refused",
       refusal: {
         kind: "reason",
         reason: {
@@ -299,6 +303,32 @@ describe("useCalibrationRun", () => {
       },
     });
     expect(isSessionComplete(sessionNow())).toBe(false);
+  });
+
+  it("ends for good on a refusal under a code the phone does not know, in the server's words", async () => {
+    mocks.createRun.mockRejectedValue(refusedWith("A_LATER_CODE", { deviceSerial: "MP-07" }));
+    const view = renderRun();
+
+    await act(() => view.result.current.start());
+
+    expect(sessionNow().end).toEqual({
+      kind: "refused",
+      refusal: { kind: "refused", message: "Refused" },
+    });
+  });
+
+  it("keeps the run open to approve again when the approval never arrived", async () => {
+    mocks.approveRun.mockRejectedValueOnce(new TypeError("Network request failed"));
+    const view = renderRun();
+    await approvedSession(view);
+    expect(sessionNow()).toMatchObject({
+      phase: "reviewing",
+      decisionFailure: { kind: "unreachable" },
+    });
+
+    await act(() => view.result.current.approve(RUN.id));
+
+    expect(sessionNow()).toMatchObject({ phase: "confirming", calibration: CALIBRATION });
   });
 
   it("keeps the readings when recording the run fails, and sends the same ones again", async () => {
@@ -383,7 +413,11 @@ describe("useCalibrationRun", () => {
 
     await act(() => view.result.current.write(CALIBRATION));
 
-    expect(sessionNow().end).toEqual({ kind: "unrecorded", refusal: { kind: "unreachable" } });
+    expect(sessionNow().end).toEqual({
+      kind: "unrecorded",
+      refusal: { kind: "unreachable" },
+      reach: "written",
+    });
     expect(isSessionComplete(sessionNow())).toBe(false);
 
     const writeId = sessionNow().writeId;
@@ -406,7 +440,11 @@ describe("useCalibrationRun", () => {
     await act(() => view.result.current.write(CALIBRATION));
 
     expect(mocks.verify).toHaveBeenCalledTimes(1);
-    expect(sessionNow().end).toEqual({ kind: "unrecorded", refusal: { kind: "unreachable" } });
+    expect(sessionNow().end).toEqual({
+      kind: "unrecorded",
+      refusal: { kind: "unreachable" },
+      reach: "written",
+    });
 
     await act(() => view.result.current.retryReport());
 
@@ -486,8 +524,8 @@ describe("useCalibrationRun", () => {
     );
   });
 
-  it("ends as disconnected when the sensor goes away during the write", async () => {
-    mocks.writeBlocks.mockRejectedValue(new Error("Port closed"));
+  it("holds a write the sensor went away from for unverified, never for a run that just stopped", async () => {
+    mocks.writeBlocks.mockRejectedValue(new Error("Driver not initialized"));
     mocks.connected.mockResolvedValue([]);
     const view = renderRun();
     await approvedSession(view);
@@ -495,6 +533,34 @@ describe("useCalibrationRun", () => {
     await act(() => view.result.current.write(CALIBRATION));
 
     expect(mocks.reportWrite).not.toHaveBeenCalled();
+    expect(sessionNow().end).toEqual({ kind: "unverified" });
+  });
+
+  it("writes the same calibration again after an unverified write, under a write id of its own", async () => {
+    mocks.writeBlocks.mockResolvedValueOnce({ par: NOT_VERIFIED });
+    const view = renderRun();
+    await approvedSession(view);
+    await act(() => view.result.current.write(CALIBRATION));
+    expect(sessionNow().end).toEqual({ kind: "unverified" });
+    const firstWriteId = sessionNow().writeId;
+
+    act(() => view.result.current.session.writeAgain());
+    expect(sessionNow()).toMatchObject({ phase: "confirming", calibration: CALIBRATION });
+    mocks.writeBlocks.mockResolvedValueOnce({ par: VERIFIED });
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.reportWrite).toHaveBeenCalledTimes(2);
+    expect(sessionNow().writeId).not.toBe(firstWriteId);
+    expect(sessionNow().end).toEqual({ kind: "written" });
+  });
+
+  it("ends as disconnected when the sensor was gone before anything was sent", async () => {
+    const view = renderRun(targetWith({ executor: undefined }));
+    await approvedSession(view);
+
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.writeBlocks).not.toHaveBeenCalled();
     expect(sessionNow().end).toEqual({ kind: "disconnected" });
   });
 
@@ -524,7 +590,11 @@ describe("useCalibrationRun", () => {
 
     await act(() => view.result.current.write(CALIBRATION));
 
-    expect(sessionNow().end).toEqual({ kind: "unrecorded", refusal: { kind: "unreachable" } });
+    expect(sessionNow().end).toEqual({
+      kind: "unrecorded",
+      refusal: { kind: "unreachable" },
+      reach: "written",
+    });
 
     await act(() => view.result.current.retryReport());
 

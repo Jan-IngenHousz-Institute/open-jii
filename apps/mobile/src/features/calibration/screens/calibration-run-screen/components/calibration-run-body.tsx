@@ -112,6 +112,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
             run={session.run}
             active={active.data ?? null}
             isDeciding={run.isDeciding}
+            decisionFailure={session.decisionFailure}
             onApprove={approve}
             onReject={reject}
           />
@@ -134,6 +135,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
             state={session}
             onRetryReport={retryReport}
             onRetrySubmit={retrySubmit}
+            onWriteAgain={session.writeAgain}
           />
         );
     }
