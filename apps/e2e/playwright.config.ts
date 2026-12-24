@@ -35,6 +35,10 @@ export default defineConfig({
   webServer: process.env.CI
     ? [
         {
+          command: "pnpm assistant-stand-ins",
+          port: Number(process.env.E2E_STAND_INS_PORT),
+        },
+        {
           command:
             "NODE_ENV=production pnpm --filter backend start:prod > /tmp/openjii-backend.log 2>&1",
           url: "http://127.0.0.1:3020/health",

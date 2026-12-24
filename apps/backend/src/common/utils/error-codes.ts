@@ -237,6 +237,7 @@ export enum ErrorCodes {
   ASSISTANT_ANSWER_FAILED = "ASSISTANT_ANSWER_FAILED", // The model gave no complete answer
   ASSISTANT_ANSWER_NOT_SAVED = "ASSISTANT_ANSWER_NOT_SAVED", // The end of an answer was not stored
   ASSISTANT_CLEAN_UP_FAILED = "ASSISTANT_CLEAN_UP_FAILED", // Old answer logs were not removed
+  ASSISTANT_MEMORY_NOT_SAVED = "ASSISTANT_MEMORY_NOT_SAVED", // A change to the memory was not stored
   ASSISTANT_SETTING_INVALID = "ASSISTANT_SETTING_INVALID", // The assistant-answers payload is incomplete
 
   // ==================== Domain Operations - Project Transfer ====================

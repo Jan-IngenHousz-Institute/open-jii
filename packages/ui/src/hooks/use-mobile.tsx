@@ -4,7 +4,7 @@ const MOBILE_BREAKPOINT = 768;
 const TABLET_BREAKPOINT = 1024;
 const LG_TABLET_BREAKPOINT = 1280;
 
-function useMediaQuery(query: string) {
+export function useMediaQuery(query: string) {
   const [matches, setMatches] = React.useState<boolean | undefined>(undefined);
 
   React.useEffect(() => {

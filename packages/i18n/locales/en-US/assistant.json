@@ -1,0 +1,364 @@
+{
+  "title": "Ask openJII",
+  "close": "Close Ask openJII",
+  "newChat": "New chat",
+  "chat": "Chat",
+  "lists": {
+    "back": "Back to the chat",
+    "open": "Chats: {{title}}",
+    "chats": "Chats",
+    "memory": "Memory"
+  },
+  "chats": {
+    "loading": "Loading your chats",
+    "failed": "Your chats did not load",
+    "empty": {
+      "title": "No chats yet",
+      "body": "Go back and ask a question to start one."
+    },
+    "more": "Show more chats",
+    "moreFailed": "More chats did not load. Try again.",
+    "actions": "More actions for {{title}}",
+    "rename": "Rename",
+    "renameTitle": "Rename chat",
+    "renameFailed": "The new name was not saved. Try again.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "deleteTitle": "Delete this chat?",
+    "deleteBody": "“{{title}}” and its answers will be deleted for good.",
+    "deleteFailed": "The chat was not deleted. Try again."
+  },
+  "feedback": {
+    "question": "Was the last chat helpful?",
+    "yes": "Yes",
+    "no": "No",
+    "skip": "Skip",
+    "missing": "What was missing?",
+    "send": "Send",
+    "notSaved": "Your answer was not saved"
+  },
+  "memory": {
+    "loading": "Loading what is remembered",
+    "failed": "The memory did not load",
+    "empty": {
+      "title": "Nothing remembered yet",
+      "body": "Tell Ask openJII in a chat how you like to work, for example “I use metric units”."
+    },
+    "about": "What you told Ask openJII about how you work, in your own words. It uses this in every chat. Only you can see it. Deleting an item does not change the chat it came from, and later questions in that chat can still send it along.",
+    "kinds": {
+      "preference": "Preference",
+      "correction": "Correction",
+      "habit": "Habit"
+    },
+    "from": "from “{{title}}”",
+    "fromChat": "from a chat",
+    "fromDeleted": "from a deleted chat",
+    "delete": "Delete",
+    "deleteItem": "Delete: {{text}}",
+    "notDeleted": "This was not deleted from the memory. Try again.",
+    "notCertain": "It is not certain that this was deleted. Check the list.",
+    "deleteAll": "Delete all",
+    "deleteAllTitle": "Delete everything that is remembered?",
+    "deleteAllBody": "Ask openJII forgets them for good. The chats they came from do not change.",
+    "notAllDeleted": "The items were not deleted. Try again.",
+    "saved": "Remembered: “{{text}}”",
+    "previous": "In place of: “{{text}}”",
+    "removed": "Removed from the memory: “{{text}}”",
+    "gone": "No longer in the memory",
+    "used": "From memory",
+    "show": "Show everything that is remembered",
+    "quoted": "“{{text}}”"
+  },
+  "asked": "You asked:",
+  "toEnd": "Go to the end",
+  "loading": "Loading the chat",
+  "loadFailed": {
+    "title": "Ask openJII did not load",
+    "body": "Reload the page to try again."
+  },
+  "chatFailed": "This chat did not load",
+  "unavailable": "Ask openJII is no longer available for your account",
+  "firstOpen": {
+    "title": "What do you want to know?",
+    "reads": "Ask openJII reads what you can open in openJII, the docs and papers JII approved.",
+    "caution": "Answers come from an AI model and can be wrong. Check what matters before you rely on it."
+  },
+  "prompts": {
+    "anywhere": {
+      "first": "Which of my experiments changed most recently?",
+      "second": "Which protocols measure Phi2?",
+      "third": "How do I prepare leaves for a light response curve?"
+    },
+    "experiment": {
+      "first": "What does this experiment measure, and what is missing?",
+      "second": "What stands out in the latest measurements?",
+      "third": "How many measurements does each table hold?"
+    },
+    "protocol": {
+      "first": "What does this protocol measure, step by step?",
+      "second": "Which experiments of mine use this protocol?",
+      "third": "What should I prepare before I run it?"
+    },
+    "macro": {
+      "first": "What does this macro calculate?",
+      "second": "Which columns does this macro add to the data?",
+      "third": "Which protocols does this macro fit?"
+    },
+    "workbook": {
+      "first": "What does this workbook do, step by step?",
+      "second": "Which protocols and macros does it use?",
+      "third": "What should I check before I use it in the field?"
+    },
+    "dashboard": {
+      "first": "What does this dashboard show?",
+      "second": "Which data does it draw on?",
+      "third": "What else could I read from this data?"
+    }
+  },
+  "page": {
+    "about": "About this page:",
+    "leaveOut": "Leave this page out"
+  },
+  "kinds": {
+    "experiment": "Experiment",
+    "protocol": "Protocol",
+    "macro": "Macro",
+    "workbook": "Workbook",
+    "calibration_definition": "Calibration definition",
+    "organization": "Organization",
+    "device": "Device",
+    "dashboard": "Dashboard",
+    "visualization": "Visualization",
+    "device_group": "Device group",
+    "flow": "Flow"
+  },
+  "composer": {
+    "label": "Question",
+    "placeholder": "Ask about your work or the docs",
+    "send": "Send question",
+    "stop": "Stop the answer",
+    "left_one": "{{count}} question left today",
+    "left_other": "{{count}} questions left today",
+    "tooLong": "Your question has {{count}} characters. The limit is {{max}}."
+  },
+  "answer": {
+    "heading": "Answer",
+    "started": "The answer is arriving",
+    "working": "Working on the answer",
+    "finished": "The answer is complete",
+    "stopped": "You stopped this answer",
+    "table": "Table",
+    "code": "Code",
+    "notStopped": {
+      "title": "The answer was not stopped",
+      "body": "It may still be running. Try again."
+    }
+  },
+  "steps": {
+    "title": "Steps for this answer",
+    "search": {
+      "started": "Searching openJII",
+      "finished": "Searched openJII"
+    },
+    "experiments": {
+      "started": "Looking through your experiments",
+      "finished": "Looked through your experiments"
+    },
+    "experiment": {
+      "started": "Reading the experiment",
+      "finished": "Read the experiment"
+    },
+    "protocol": {
+      "started": "Reading the protocol",
+      "finished": "Read the protocol"
+    },
+    "macro": {
+      "started": "Reading the macro",
+      "finished": "Read the macro"
+    },
+    "workbook": {
+      "started": "Reading the workbook",
+      "finished": "Read the workbook"
+    },
+    "item": {
+      "started": "Reading an item",
+      "finished": "Read an item"
+    },
+    "tables": {
+      "started": "Looking at the tables",
+      "finished": "Looked at the tables"
+    },
+    "measurements": {
+      "started": "Reading the measurements",
+      "finished": "Read the measurements"
+    },
+    "docs": {
+      "started": "Searching the docs",
+      "finished": "Searched the docs"
+    },
+    "papers": {
+      "started": "Searching the papers",
+      "finished": "Searched the papers"
+    },
+    "library": {
+      "started": "Looking in the library",
+      "finished": "Looked in the library"
+    },
+    "operations": {
+      "started": "Finding out what openJII can look up",
+      "finished": "Found out what openJII can look up"
+    },
+    "platform": {
+      "started": "Looking something up in openJII",
+      "finished": "Looked something up in openJII"
+    },
+    "memory": {
+      "started": "Updating the memory",
+      "finished": "Updated the memory"
+    },
+    "guide": {
+      "started": "Reading a method guide",
+      "finished": "Read a method guide"
+    },
+    "chart": {
+      "started": "Drawing a chart",
+      "finished": "Drew a chart"
+    }
+  },
+  "sources": {
+    "title": "Sources",
+    "name": "Source {{number}}, {{title}}",
+    "docs": "openJII docs",
+    "rows_one": "{{count}} matching row",
+    "rows_other": "{{count}} matching rows",
+    "groups_one": "{{count}} group",
+    "groups_other": "{{count}} groups",
+    "values_one": "{{count}} value",
+    "values_other": "{{count}} values",
+    "column": "values of {{column}}",
+    "calculatedBy": "{{calculated}} by {{columns}}",
+    "groupedBy": "grouped by {{columns}}",
+    "countedPer": "{{calculated}} per {{column}}",
+    "orderedBy": "{{calculated}} (ordered by {{column}})",
+    "calculated": {
+      "sum": "sum of {{column}}",
+      "avg": "mean of {{column}}",
+      "count": "number of values of {{column}}",
+      "count_rows": "number of rows",
+      "count_distinct": "number of different values of {{column}}",
+      "min": "minimum of {{column}}",
+      "max": "maximum of {{column}}",
+      "std": "standard deviation of {{column}}",
+      "var": "variance of {{column}}",
+      "cumsum": "running total of {{column}}",
+      "cumsum_rows": "running number of rows",
+      "previous": "previous value of {{column}}",
+      "change_from_previous": "change of {{column}} from the previous row",
+      "row_number": "row number",
+      "latest": "latest value of {{column}}",
+      "earliest": "earliest value of {{column}}",
+      "corr": "correlation of {{column}} with {{second}}"
+    },
+    "per": {
+      "minute": "{{column}} (per minute)",
+      "hour": "{{column}} (per hour)",
+      "day": "{{column}} (per day)",
+      "week": "{{column}} (per week)",
+      "month": "{{column}} (per month)",
+      "quarter": "{{column}} (per quarter)",
+      "year": "{{column}} (per year)",
+      "step": "{{column}} (in equal steps)"
+    },
+    "columns": {
+      "contributor": "contributor",
+      "device": "device",
+      "joined": "{{column}} from {{table}}"
+    },
+    "flagged": {
+      "only": "only flagged rows",
+      "exclude": "without flagged rows"
+    },
+    "join_zero": "Matched with {{table}} by {{column}}, at the same time",
+    "join_one": "Matched with {{table}} by {{column}}, up to {{count}} minute earlier",
+    "join_other": "Matched with {{table}} by {{column}}, up to {{count}} minutes earlier",
+    "evaluatedAt": "Time range counted back from {{time}}",
+    "openDocs": "Open the docs page",
+    "openPaper": "Open the article",
+    "newTab": "(opens in a new tab)"
+  },
+  "chart": {
+    "loading": "Loading the chart",
+    "enlarge": "Enlarge the chart",
+    "current": "Shows the data as it is now",
+    "failed": "This chart could not be drawn.",
+    "noAccess": "The data of this chart is not available to you.",
+    "save": "Save to experiment",
+    "saved": "Saved. Open the visualization"
+  },
+  "failed": {
+    "retry": "Try again",
+    "notCounted": "The question does not count.",
+    "provider_error": {
+      "title": "The AI model did not respond",
+      "body": "This is a fault on our side."
+    },
+    "provider_refused": {
+      "title": "The AI model refused this question",
+      "body": "Ask it in another way."
+    },
+    "time_limit": {
+      "title": "The answer took too long",
+      "body": "Ask for less at once, for example about one experiment."
+    },
+    "interrupted": {
+      "title": "The answer was interrupted",
+      "body": "openJII stopped working on it before it was complete."
+    },
+    "answer_too_long": {
+      "title": "The answer became too long",
+      "body": "Ask for less at once, for example about one experiment."
+    },
+    "unknown": {
+      "title": "The answer failed",
+      "body": "Ask the question again, or in another way."
+    }
+  },
+  "refused": {
+    "paused": {
+      "title": "Ask openJII is paused",
+      "body": "It takes no new questions right now. Your chats stay readable, and what you wrote stays here."
+    },
+    "limit": {
+      "title_one": "You have asked today’s question",
+      "title_other": "You have asked today’s {{count}} questions",
+      "body": "You can ask again from {{time}}. Your chats stay readable and search still works.",
+      "search": "Search openJII"
+    },
+    "gone": {
+      "title": "This chat no longer exists",
+      "body": "Send your question to start a new one."
+    },
+    "running": {
+      "title": "Another answer is still running in this chat",
+      "body": "Wait until it is complete or stop it, then send your question."
+    },
+    "tooLong": {
+      "title": "Your question is too long",
+      "body": "Shorten it and send it again."
+    },
+    "page": {
+      "title": "This page is not available to you",
+      "body": "Your question was not sent and does not count.",
+      "askWithout": "Ask without this page"
+    },
+    "noAccess": {
+      "title": "You no longer have access here",
+      "body": "Copy your question, then reload the page."
+    },
+    "other": {
+      "title": "Your question was not sent",
+      "body": "Check your connection and send it again."
+    }
+  }
+}

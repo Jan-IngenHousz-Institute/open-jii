@@ -1935,7 +1935,33 @@ export const assistantPreferences = pgTable("assistant_preferences", {
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   allowChanges: boolean("allow_changes").default(false).notNull(),
+  // An answer to a question from before this moment may save no memory any more. Otherwise it could
+  // bring back what the researcher has just deleted.
+  memoryDeletedAt: timestamp("memory_deleted_at", { withTimezone: true }),
 });
+
+const assistantMemoryKinds = ["preference", "correction", "habit"] as const;
+
+// What a researcher told the assistant about how they work, in their own words.
+export const assistantMemories = pgTable(
+  "assistant_memories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: assistantMemoryKinds }).notNull(),
+    text: varchar("text", { length: 300 }).notNull(),
+    // Where it was said, for as long as that thread exists.
+    threadId: uuid("thread_id").references(() => assistantThreads.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("assistant_memories_by_user").on(t.userId, t.createdAt),
+    index("assistant_memories_by_thread").on(t.threadId),
+    check("assistant_memories_kind", isOneOf(t.kind, assistantMemoryKinds)),
+  ],
+);
 
 export interface LibraryCitation {
   authors: string[];

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "assistant-stand-ins": "tsx scripts/assistant-stand-ins.ts",
     "build": "tsc --noEmit",
     "capture-docs-media": "tsx scripts/capture-docs-media.ts",
     "capture-ticket-screens": "tsx scripts/capture-ticket-screens.ts",
