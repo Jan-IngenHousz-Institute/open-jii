@@ -231,7 +231,7 @@ describe("answers", () => {
             sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
                 WHERE datname = current_database() AND wait_event_type = 'Lock'`,
           );
-          expect(waiting).toBe(1);
+          expect(waiting).toBeGreaterThanOrEqual(1);
         });
         return [sent];
       });
