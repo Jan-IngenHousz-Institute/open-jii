@@ -8,19 +8,23 @@ import {
   isNotFound,
   useAssistantThread,
 } from "@/hooks/assistant/useAssistantThread/useAssistantThread";
+import { useRecordFeedback } from "@/hooks/assistant/useRecordFeedback/useRecordFeedback";
 import { useStopAnswer } from "@/hooks/assistant/useStopAnswer/useStopAnswer";
 import { useWatchAnswer } from "@/hooks/assistant/useWatchAnswer/useWatchAnswer";
-import { SquarePen } from "lucide-react";
 import * as React from "react";
 
+import type { RecordAssistantFeedbackInput } from "@repo/api/domains/assistant/assistant.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { Spinner } from "@repo/ui/components/spinner";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { AssistantChat, SpokenState } from "./assistant-chat";
+import { AssistantChats } from "./assistant-chats";
 import { AssistantComposer } from "./assistant-composer";
 import type { Assistant } from "./assistant-context";
+import { AssistantFeedback } from "./assistant-feedback";
+import { AssistantHeader } from "./assistant-header";
 import { AssistantNotice } from "./assistant-notice";
 import { AssistantRefusal } from "./assistant-refusal";
 import { AssistantShell } from "./assistant-shell";
@@ -31,12 +35,28 @@ export function AssistantPanel({ assistant }: { assistant: Assistant }) {
 
   /** What is in the question box, with the turn it was sent as. */
   const [draft, setDraft] = React.useState<{ text: string; turnId?: string }>({ text: "" });
+  /** Whether the chats are shown in place of the chat. */
+  const [isListing, setIsListing] = React.useState(false);
+  /** The chat that was left, while the researcher is asked whether it was helpful. */
+  const [leftChat, setLeftChat] = React.useState<{
+    id: string;
+    title: string;
+    /** What was missing, as far as it is typed. Undefined until the researcher says No. */
+    improvement?: string;
+  }>();
+  /** The chats that were asked about. A chat read before the answer is saved does not tell. */
+  const askedAbout = React.useRef(new Set<string>());
+
   const ask = useAskQuestion(userId);
   // Known at once, while `ask` tells of a question only when the panel is drawn again.
   const isSending = React.useRef(false);
   const stop = useStopAnswer(userId);
+  const feedback = useRecordFeedback(userId);
   const status = useAssistantStatus(userId, isOpen);
-  const thread = useAssistantThread(threadId, userId, { isSending: ask.isPending });
+  const thread = useAssistantThread(threadId, userId, {
+    isSending: ask.isPending,
+    isShown: !isListing,
+  });
 
   const sent = ask.variables;
   /** A chat that the last question should have started. Without it there is nothing to read. */
@@ -44,7 +64,6 @@ export function AssistantPanel({ assistant }: { assistant: Assistant }) {
   const isGone = isNotFound(thread.error) && !isUnborn;
 
   const saved = isGone ? undefined : thread.data;
-  const title = saved?.title ?? t("newChat");
   const turns = saved?.turns ?? [];
   const running = turns.find(({ state }) => state === "running");
   useWatchAnswer(threadId, running?.id, userId);
@@ -63,9 +82,27 @@ export function AssistantPanel({ assistant }: { assistant: Assistant }) {
     withdraw();
   }, [isUnavailable, t, withdraw]);
 
+  const answerFeedback = (answer: Omit<RecordAssistantFeedbackInput, "id">) => {
+    if (!leftChat) return;
+    askedAbout.current.add(leftChat.id);
+    feedback.mutate(
+      { id: leftChat.id, ...answer },
+      {
+        onError: () => {
+          if (answer.answer !== "dismissed") toast({ title: t("feedback.notSaved") });
+        },
+      },
+    );
+    setLeftChat(undefined);
+  };
+  /** Moving on without an answer counts as one, so nobody is asked twice about a chat. */
+  const closeFeedback = () =>
+    answerFeedback({ answer: leftChat?.improvement === undefined ? "dismissed" : "no" });
+
   const send = (question: string) => {
     if (isSending.current) return;
     isSending.current = true;
+    closeFeedback();
     // It may have arrived though no answer came back. With the same ids it is asked once.
     const isRepeat =
       sent?.threadId === threadId &&
@@ -94,13 +131,43 @@ export function AssistantPanel({ assistant }: { assistant: Assistant }) {
     });
   };
 
-  const startNewChat = () => {
+  const showChat = () => {
+    setIsListing(false);
+    open();
+  };
+
+  /** To a saved chat, or a new one for null. What was not sent stays in the box. */
+  const switchTo = (id: string | null) => {
     ask.reset();
     isSending.current = false;
-    // What was not sent stays in the box.
     setDraft({ text });
-    setThreadId(null);
-    open();
+    setThreadId(id);
+  };
+
+  const startNewChat = () => {
+    if (saved) {
+      const { id, title } = saved;
+      const wasAnswered = turns.some(
+        ({ state, answer }) => state !== "running" && answer.some(({ type }) => type === "text"),
+      );
+      const isAsked = saved.feedback !== null || askedAbout.current.has(id);
+      setLeftChat(wasAnswered && !isAsked ? { id, title } : undefined);
+    }
+    switchTo(null);
+    showChat();
+  };
+
+  const openChat = (id: string) => {
+    if (id !== threadId) {
+      closeFeedback();
+      switchTo(id);
+    }
+    showChat();
+  };
+
+  const forgetChat = (id: string) => {
+    if (id === leftChat?.id) setLeftChat(undefined);
+    if (id === threadId) switchTo(null);
   };
 
   const isBlocked = status.data
@@ -123,89 +190,108 @@ export function AssistantPanel({ assistant }: { assistant: Assistant }) {
     <AssistantShell
       assistant={assistant}
       header={
-        <>
-          <h2 className="min-w-0 flex-1 truncate text-sm font-medium" title={title}>
-            {title}
-          </h2>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("newChat")}
-            title={t("newChat")}
-            disabled={ask.isPending}
-            onClick={startNewChat}
-          >
-            <SquarePen aria-hidden />
-          </Button>
-        </>
+        <AssistantHeader
+          title={saved?.title ?? t("newChat")}
+          isListing={isListing}
+          onListingChange={(next) => (next ? setIsListing(true) : showChat())}
+          canStartChat={!ask.isPending}
+          onNewChat={startNewChat}
+        />
       }
     >
-      {turns.length > 0 ? (
-        <AssistantChat
-          key={threadId}
-          turns={turns}
-          onRetry={ask.isPending || isBlocked ? undefined : (turn) => send(turn.question)}
-        />
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 text-sm">
-          {chatFailed ? (
-            <AssistantNotice
-              title={t("chatFailed")}
-              action={
-                <Button variant="outline" size="sm" onClick={() => void thread.refetch()}>
-                  {t("failed.retry")}
-                </Button>
-              }
-            />
-          ) : isChatLoading ? (
-            <div className="grid flex-1 place-items-center">
-              <Spinner className="text-muted-foreground size-5" aria-label={t("loading")} />
-            </div>
-          ) : (
-            <>
-              <h3 className="text-lg font-semibold">{t("firstOpen.title")}</h3>
-              <p className="text-muted-foreground">{t("firstOpen.reads")}</p>
-              <p className="text-muted-foreground">{t("firstOpen.caution")}</p>
-            </>
-          )}
-        </div>
-      )}
-      <SpokenState turn={turns.at(-1)} />
-      <div className="flex shrink-0 flex-col gap-2 p-3 pt-0">
-        <div role="status">
-          <AssistantRefusal
-            status={status.data}
-            error={accessError ?? askError}
-            isChatGone={isGone}
+      {isListing ? (
+        <section aria-label={t("lists.chats")} className="min-h-0 flex-1 overflow-y-auto">
+          <AssistantChats
+            userId={userId}
+            threadId={threadId}
+            canSwitch={!ask.isPending}
+            onOpen={openChat}
+            onDeleted={forgetChat}
           />
-        </div>
-        <AssistantComposer
-          text={text}
-          onTextChange={(next) => setDraft({ text: next })}
-          state={ask.isPending ? "sending" : running ? "answering" : "idle"}
-          isBlocked={isBlocked}
-          questionsLeft={status.data?.questionsLeft}
-          focusRequest={focusRequest}
-          onSend={() => send(text.trim())}
-          onStop={() => {
-            if (threadId && running && !stop.isPending) {
-              stop.mutate(
-                { id: threadId, turnId: running.id },
-                {
-                  onError: (error) => {
-                    if (refusalOf(error) === "unavailable") return;
-                    toast({
-                      title: t("answer.notStopped.title"),
-                      description: t("answer.notStopped.body"),
-                      variant: "destructive",
-                    });
-                  },
-                },
-              );
-            }
-          }}
-        />
-      </div>
+        </section>
+      ) : (
+        <>
+          {turns.length > 0 ? (
+            <AssistantChat
+              key={threadId}
+              turns={turns}
+              onRetry={ask.isPending || isBlocked ? undefined : (turn) => send(turn.question)}
+            />
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 text-sm">
+              {chatFailed ? (
+                <AssistantNotice
+                  title={t("chatFailed")}
+                  action={
+                    <Button variant="outline" size="sm" onClick={() => void thread.refetch()}>
+                      {t("failed.retry")}
+                    </Button>
+                  }
+                />
+              ) : isChatLoading ? (
+                <div className="grid flex-1 place-items-center">
+                  <Spinner className="text-muted-foreground size-5" aria-label={t("loading")} />
+                </div>
+              ) : (
+                <>
+                  {leftChat && (
+                    <AssistantFeedback
+                      chat={leftChat.title}
+                      improvement={leftChat.improvement}
+                      onImprovementChange={(improvement) =>
+                        setLeftChat({ ...leftChat, improvement })
+                      }
+                      onAnswer={(answer) => {
+                        answerFeedback(answer);
+                        open();
+                      }}
+                    />
+                  )}
+                  <h3 className="text-lg font-semibold">{t("firstOpen.title")}</h3>
+                  <p className="text-muted-foreground">{t("firstOpen.reads")}</p>
+                  <p className="text-muted-foreground">{t("firstOpen.caution")}</p>
+                </>
+              )}
+            </div>
+          )}
+          <SpokenState turn={turns.at(-1)} />
+          <div className="flex shrink-0 flex-col gap-2 p-3 pt-0">
+            <div role="status">
+              <AssistantRefusal
+                status={status.data}
+                error={accessError ?? askError}
+                isChatGone={isGone}
+              />
+            </div>
+            <AssistantComposer
+              text={text}
+              onTextChange={(next) => setDraft({ text: next })}
+              state={ask.isPending ? "sending" : running ? "answering" : "idle"}
+              isBlocked={isBlocked}
+              questionsLeft={status.data?.questionsLeft}
+              focusRequest={focusRequest}
+              onSend={() => send(text.trim())}
+              onStop={() => {
+                if (threadId && running && !stop.isPending) {
+                  stop.mutate(
+                    { id: threadId, turnId: running.id },
+                    {
+                      onError: (error) => {
+                        if (refusalOf(error) === "unavailable") return;
+                        toast({
+                          title: t("answer.notStopped.title"),
+                          description: t("answer.notStopped.body"),
+                          variant: "destructive",
+                        });
+                      },
+                    },
+                  );
+                }
+              }}
+            />
+          </div>
+        </>
+      )}
     </AssistantShell>
   );
 }

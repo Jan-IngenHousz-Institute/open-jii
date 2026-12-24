@@ -3,6 +3,40 @@
   "close": "Close Ask openJII",
   "newChat": "New chat",
   "chat": "Chat",
+  "lists": {
+    "back": "Back to the chat",
+    "open": "Chats: {{title}}",
+    "chats": "Chats"
+  },
+  "chats": {
+    "loading": "Loading your chats",
+    "failed": "Your chats did not load",
+    "empty": {
+      "title": "No chats yet",
+      "body": "Go back and ask a question to start one."
+    },
+    "more": "Show more chats",
+    "moreFailed": "More chats did not load. Try again.",
+    "actions": "More actions for {{title}}",
+    "rename": "Rename",
+    "renameTitle": "Rename chat",
+    "renameFailed": "The new name was not saved. Try again.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "deleteTitle": "Delete this chat?",
+    "deleteBody": "“{{title}}” and its answers will be deleted for good.",
+    "deleteFailed": "The chat was not deleted. Try again."
+  },
+  "feedback": {
+    "question": "Was the last chat helpful?",
+    "yes": "Yes",
+    "no": "No",
+    "skip": "Skip",
+    "missing": "What was missing?",
+    "send": "Send",
+    "notSaved": "Your answer was not saved"
+  },
   "asked": "You asked:",
   "toEnd": "Go to the end",
   "loading": "Loading the chat",

@@ -3,6 +3,40 @@
   "close": "Ask openJII sluiten",
   "newChat": "Nieuw gesprek",
   "chat": "Gesprek",
+  "lists": {
+    "back": "Terug naar het gesprek",
+    "open": "Gesprekken: {{title}}",
+    "chats": "Gesprekken"
+  },
+  "chats": {
+    "loading": "Je gesprekken worden geladen",
+    "failed": "Je gesprekken zijn niet geladen",
+    "empty": {
+      "title": "Nog geen gesprekken",
+      "body": "Ga terug en stel een vraag om er een te beginnen."
+    },
+    "more": "Meer gesprekken tonen",
+    "moreFailed": "Er zijn niet meer gesprekken geladen. Probeer het opnieuw.",
+    "actions": "Meer acties voor {{title}}",
+    "rename": "Naam wijzigen",
+    "renameTitle": "Naam van het gesprek wijzigen",
+    "renameFailed": "De nieuwe naam is niet opgeslagen. Probeer het opnieuw.",
+    "save": "Opslaan",
+    "cancel": "Annuleren",
+    "delete": "Verwijderen",
+    "deleteTitle": "Dit gesprek verwijderen?",
+    "deleteBody": "“{{title}}” en de antwoorden erin worden definitief verwijderd.",
+    "deleteFailed": "Het gesprek is niet verwijderd. Probeer het opnieuw."
+  },
+  "feedback": {
+    "question": "Was het laatste gesprek nuttig?",
+    "yes": "Ja",
+    "no": "Nee",
+    "skip": "Overslaan",
+    "missing": "Wat ontbrak er?",
+    "send": "Versturen",
+    "notSaved": "Je antwoord is niet opgeslagen"
+  },
   "asked": "Je vroeg:",
   "toEnd": "Naar het einde",
   "loading": "Gesprek laden",

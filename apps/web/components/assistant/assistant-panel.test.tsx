@@ -9,6 +9,7 @@ import {
 import { server } from "@/test/msw/server";
 import { act, fireEvent, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { formatDateTime } from "@/util/date";
+import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -598,6 +599,30 @@ describe("coming back", () => {
     }
   });
 
+  it("takes nothing of a running answer away when its chat is opened again", async () => {
+    const events = mountEvents();
+    server.mount(routes.getThread, { body: createThread(createTurn()) });
+    server.mount(routes.listThreads, {
+      body: {
+        items: [createThread()],
+        ...{ page: 1, pageSize: 20, totalPages: 1, totalCount: 1 },
+      },
+    });
+    updateAssistantPanel("user-1", { isOpen: true, threadId: THREAD_ID });
+    render(surfaces("user-1"), { queryClient: new QueryClient() });
+    await events.send(text(1, "Line B"), text(2, " keeps"));
+    await waitFor(async () => expect(await chat()).toHaveTextContent("Line B keeps"));
+
+    await userEvent.click(screen.getByRole("button", { name: "newChat" }));
+    await userEvent.click(screen.getByRole("button", { name: "lists.open:newChat" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^PSII efficiency/ }));
+
+    await waitFor(() => expect(events.spy.callCount).toBe(2));
+    expect(events.spy.calls[1].query.after).toBe("2");
+    await events.send(text(3, " the most."));
+    await waitFor(async () => expect(await chat()).toHaveTextContent("Line B keeps the most."));
+  });
+
   it("keeps the unsent text while the panel is closed", async () => {
     renderPlatform();
     const { user, box } = await openPanel();
@@ -642,6 +667,27 @@ describe("coming back", () => {
     expect(next.box).toHaveValue("");
     expect(screen.getByRole("heading", { name: "newChat" })).toBeVisible();
     expect(screen.queryByText("Line B does.")).toBeNull();
+  });
+});
+
+describe("the lists", () => {
+  it("shows the chats in place of the chat, and goes back with the draft kept", async () => {
+    reopenChat(answered("Line B does."));
+    await screen.findByText("Line B does.");
+    const user = userEvent.setup();
+    const box = screen.getByRole("textbox", { name: "composer.label" });
+    await user.type(box, "And line A?");
+
+    await user.click(screen.getByRole("button", { name: "lists.open:PSII efficiency" }));
+    expect(screen.getByRole("region", { name: "lists.chats" })).toBeVisible();
+    expect(screen.queryByText("Line B does.")).not.toBeInTheDocument();
+
+    const back = screen.getByRole("button", { name: "lists.back" });
+    expect(back).toHaveFocus();
+    await user.click(back);
+    expect(await screen.findByText("Line B does.")).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "composer.label" })).toHaveValue("And line A?");
+    expect(screen.getByRole("textbox", { name: "composer.label" })).toHaveFocus();
   });
 });
 
