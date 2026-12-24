@@ -161,6 +161,45 @@ describe("GetCalibrationRigDeclarationUseCase", () => {
     expect(drafted.value.safeCommand).toBe("CURR 0");
   });
 
+  it("refuses a revision no release and no draft names, once there are both", async () => {
+    const declarationId = await declare();
+    const definitionId = await calibrationNaming(declarationId, 1);
+    await testApp.releaseCalibrationDefinition(definitionId, userId);
+    for (const safeCommand of ["CURR 0", "CURR 0.0", "OUTP 0"]) {
+      assertSuccess(
+        await declarations.addRevision(declarationId, { ...LAMP_SUPPLY, safeCommand }, userId),
+      );
+    }
+    const definitions = testApp.module.get(IotCalibrationDefinitionRepository);
+    assertSuccess(await definitions.openDraft(definitionId));
+    assertSuccess(
+      await definitions.update(definitionId, {
+        captureProcedure: procedureNaming(declarationId, 3),
+      }),
+    );
+
+    for (const unnamed of [2, 4]) {
+      const result = await useCase.execute(definitionId, declarationId, unnamed);
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(404);
+    }
+  });
+
+  it("refuses a declaration that only another calibration's release names", async () => {
+    const definitionId = await calibrationNaming(await declare(), 1);
+    await testApp.releaseCalibrationDefinition(definitionId, userId);
+    const othersId = await declare({ ...LAMP_SUPPLY, name: "Keysight lamp supply" });
+    const otherDefinitionId = await calibrationNaming(othersId, 1);
+    await testApp.releaseCalibrationDefinition(otherDefinitionId, userId);
+
+    const result = await useCase.execute(definitionId, othersId, 1);
+
+    assertFailure(result);
+    expect(result.error.statusCode).toBe(404);
+    assertSuccess(await useCase.execute(otherDefinitionId, othersId, 1));
+  });
+
   it("refuses another declaration of the same organization", async () => {
     const definitionId = await calibrationNaming(await declare(), 1);
     const unnamedId = await declare({ ...LAMP_SUPPLY, name: "Keysight lamp supply" });
