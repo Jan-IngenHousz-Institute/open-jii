@@ -204,6 +204,23 @@ describe("LookupIotDeviceUseCase", () => {
       expect(result.value.uncomparable?.map((device) => device.id)).toEqual([typed.id]);
     });
 
+    it("leaves out a retired MiniPAR under a typed serial", async () => {
+      await testApp.createIotDevice({
+        createdBy: userId,
+        deviceType: "minipar",
+        serialNumber: "MP-0042",
+        status: "retired",
+      });
+
+      const result = await useCase.execute(
+        { deviceType: "minipar", serialNumber: "A4:CF:12:6B:3E:01" },
+        userId,
+      );
+
+      assertSuccess(result);
+      expect(result.value).toEqual({ device: null, uncomparable: [] });
+    });
+
     it("answers a whole MAC that matches with the device alone", async () => {
       const device = await testApp.createIotDevice({
         createdBy: userId,

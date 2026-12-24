@@ -229,7 +229,7 @@ export const zLookupIotDeviceResponse = z.object({
     .array(zIotDevice)
     .optional()
     .describe(
-      "Only when no device matches and the family may hold a serial its units cannot be held against, such as a MiniPAR registered before it reported its MAC: the devices of that family the caller can see under such a serial. Any of them may be the unit asked about.",
+      "Only when no device matches and the family may hold a serial its units cannot be held against, such as a MiniPAR registered before it reported its MAC: the devices of that family the caller can see under such a serial, without the retired ones. Any of them may be the unit asked about.",
     ),
 });
 
