@@ -23,7 +23,8 @@ export function useCalibrationReport(runId: string) {
     run: run.data,
     calibration: calibrations.data?.find((candidate) => candidate.runId === runId),
     definitionName: definition.data?.name,
-    isLoading: run.isLoading,
-    isError: run.isError,
+    isLoading: run.isLoading || calibrations.isLoading,
+    // Without the calibrations nothing says whether the run was ever written to the sensor.
+    isError: run.isError || calibrations.isError,
   };
 }
