@@ -295,8 +295,9 @@ reads **Failed** with the step and the reason, and the run goes on with the next
 The run never writes the same image again.
 
 - A refusal before anything was issued, such as for a release nobody signed, a unit
-  swapped or unplugged since it connected, a retired device or an archived experiment,
-  changes nothing on the unit or its certificate.
+  swapped or unplugged since it connected, a device registered under a typed serial its
+  unit cannot be compared with, a retired device or an archived experiment, changes
+  nothing on the unit or its certificate.
 - A failure after its credentials were issued leaves the member reading **Credentials not
   on the unit yet** once the run ends, on its **Results** row and under **Members**. Its
   next credentials write, from this tab or its **Firmware** tab, issues new credentials and

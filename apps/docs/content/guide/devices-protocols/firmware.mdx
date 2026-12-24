@@ -61,7 +61,10 @@ asks for its settings.
    [After a flash the calibration may no longer fit](#after-a-flash-the-calibration-may-no-longer-fit)
    describes.
 3. Select **Flash** (or **Reflash**). The flash runs on the port you already
-   chose, without asking for it again.
+   chose, without asking for it again. If the device is registered under a serial
+   that is not an address, the panel first asks you to check the unit, as
+   [A device registered under a typed serial](#a-device-registered-under-a-typed-serial)
+   describes.
 4. The page downloads the release and checks it. It then connects to the unit's
    bootloader and checks the unit. Nothing is written until every check in
    [What is checked before a write](#what-is-checked-before-a-write) has passed.
@@ -81,6 +84,22 @@ application at 0x0, 0x8000, 0xe000 and 0x10000. It never writes the settings
 partition at 0x9000, so the unit keeps its name, calibration and site metadata.
 A flash writes no rollout record either, so it never changes a version a
 rollout confirmed.
+
+#### A device registered under a typed serial
+
+A MiniPAR on firmware from before mid-June 2026 names no serial, so it was
+registered under whatever somebody typed, such as the label on its case. The
+unit's chip gives its MAC, and a MAC cannot be compared with such a serial.
+
+You can still flash the device. When you select **Flash**, the panel names the
+serial the device is registered under and asks you to check the unit itself.
+Nothing is written until you select **Flash this unit**. The flash then keeps to
+the chip it wrote to: if another unit answers after the restart, the flash does
+not count it as this one.
+
+An Ambyte registered under a typed serial takes a release this way, but no
+credentials and no Wi-Fi settings. Those go only to a unit the platform can
+check, so the panel says why and shows no settings to fill in.
 
 ### Flash an Ambyte
 
@@ -223,10 +242,11 @@ written.
      answer. Only the release whose write onto this unit failed part way may go
      on again: it passed this check before that write began.
 4. The unit on the port has the family's chip and is this device: the MAC the
-   chip reports is the device's serial. A MiniPAR registered under a serial
-   other than its MAC is refused here. A unit that names its MAC when you choose
+   chip reports is the device's serial. A unit that names its MAC when you choose
    its port was compared with the device then already. This check also covers one
-   that named none, and one swapped since.
+   that named none, and one swapped since. A device registered under
+   [a typed serial](#a-device-registered-under-a-typed-serial) has no MAC to
+   compare, so you confirm its unit instead.
 5. The unit's partition table is the release's, or still erased on a blank unit.
 
 MiniPAR and Ambit releases carry no signature, so the first check is what tells
@@ -279,6 +299,11 @@ the unit on the way if nobody has. You need the same browser and cable as above.
      offers **Register this unit**, **Register device** from the command
      palette or its shortcut opens the same dialog; otherwise it does nothing
      on this page.
+   - When none matches but you can see devices of the family that are registered
+     under [a typed serial](#a-device-registered-under-a-typed-serial), the page
+     names up to three of them and says how many more there are. If the unit is
+     one of them, open that device and flash it from its **Firmware** tab.
+     Otherwise register it here.
    - If the platform cannot be asked, the page says so and offers **Ask
      again**.
 4. Carry on from step 2 of [Flash a release](#flash-a-release), or of
@@ -290,7 +315,8 @@ the unit on the way if nobody has. You need the same browser and cable as above.
    names no version within 30 seconds is judged as in step 2, and an Ambyte that
    did not answer takes no release until it has started, unless
    [its last write failed part way](#when-a-flash-stops). The panel still checks
-   that the unit on the port is the device before it writes.
+   that the unit on the port is the device before it writes, or asks you to
+   check it if you registered it under a typed serial.
 
 Stay on the page until the flash ends. If you open another page of the platform,
 the flash carries on to its end and is recorded, but nobody sees it ask for the
