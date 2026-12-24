@@ -44,7 +44,13 @@ export type UnitIdentity =
   | { kind: "match"; serial: string }
   | { kind: "mismatch"; reported: string; expected: string };
 
-function identifyUnit(reported: string | undefined, expected: string | null): UnitIdentity {
+const MAC_ADDRESS = /^([0-9a-f]{2}[:-]?){5}[0-9a-f]{2}$/i;
+
+function identifyUnit(
+  reported: string | undefined,
+  expected: string | null,
+  family: CalibrationFamily,
+): UnitIdentity {
   if (reported === undefined || reported.trim() === "") {
     return { kind: "unnamed" };
   }
@@ -52,6 +58,11 @@ function identifyUnit(reported: string | undefined, expected: string | null): Un
   // there is nothing for the unit to contradict.
   if (expected === null) {
     return { kind: "reported", serial: reported };
+  }
+  // A MiniPAR reports its MAC, which a device registered under a case label cannot be held against.
+  const isCaseLabel = family === "minipar" && !MAC_ADDRESS.test(expected.trim());
+  if (isCaseLabel) {
+    return { kind: "unnamed" };
   }
   return serialsMatch(reported, expected)
     ? { kind: "match", serial: reported }
@@ -105,7 +116,9 @@ export function useCalibrationCapture(
   const rig = useCalibrationRig(procedure, connection?.driver, { shutdownOnUnmount: false });
 
   const unit =
-    connection === undefined ? undefined : identifyUnit(connection.identity.deviceId, serialNumber);
+    connection === undefined
+      ? undefined
+      : identifyUnit(connection.identity.deviceId, serialNumber, family);
 
   // The rig object is new on every render; the callbacks below hold the ref instead.
   const rigRef = useRef(rig);

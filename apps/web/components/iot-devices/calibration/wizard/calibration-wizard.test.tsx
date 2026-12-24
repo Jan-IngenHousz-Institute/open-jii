@@ -182,12 +182,12 @@ function attachMiniPar(readings: number[], deviceId?: string) {
   return console;
 }
 
-function renderWizard(onClose = vi.fn()) {
+function renderWizard(onClose = vi.fn(), serialNumber = SERIAL) {
   render(
     <CalibrationWizard
       deviceId={DEVICE_ID}
       family="minipar"
-      serialNumber={SERIAL}
+      serialNumber={serialNumber}
       onClose={onClose}
     />,
   );
@@ -980,6 +980,20 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       await screen.findByRole("button", { name: "iot.calibration.review.approve" });
 
       expect(createSpy.body).toMatchObject({ reportedSerial: "a4cf12aa93b0" });
+    });
+
+    it("runs a unit registered under a case label, and leaves its serial out", async () => {
+      attachMiniPar([420, 150, 8.33], "A4:CF:12:AA:93:B1");
+      const createSpy = server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      renderWizard(vi.fn(), "MP-07");
+
+      await captureThreePoints();
+      await screen.findByRole("button", { name: "iot.calibration.review.approve" });
+
+      expect(createSpy.body).not.toHaveProperty("reportedSerial");
     });
 
     it("leaves the serial out for a family whose firmware names no unit", async () => {
