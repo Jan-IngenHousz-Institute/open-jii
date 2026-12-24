@@ -582,14 +582,14 @@
             "timezoneFrom": {
               "noExperiment": "Aus diesem Browser übernommen, bis Sie ein Experiment auswählen. Das Gerät führt seine Uhr in dieser Zone.",
               "reading": "Die Standorte des Experiments werden ermittelt.",
-              "site": "Von {{site}} übernommen, einem Standort dieses Experiments. Das Gerät führt seine Uhr in dieser Zone.",
-              "sites": "Alle {{total}} Standorte dieses Experiments liegen in dieser Zeitzone. Das Gerät führt seine Uhr darin.",
+              "site": "Das Gerät führt seine Uhr in dieser Zone, abgeleitet aus den Koordinaten von {{site}}, einem Standort dieses Experiments. Nahe einer Grenze kann es die benachbarte Zone sein, prüfen Sie sie daher.",
+              "sites": "Alle {{total}} Standorte dieses Experiments liegen in dieser Zone, abgeleitet aus ihren Koordinaten. Nahe einer Grenze kann es die benachbarte Zone sein, prüfen Sie sie daher.",
               "siteNeeded": "Dieses Experiment hat Standorte in mehr als einer Zeitzone. Wählen Sie den Standort, an den dieses Gerät kommt.",
-              "notInFirmware": "{{site}} liegt in {{timezone}}, einer Zeitzone, die die Firmware des Geräts nicht kennt. Geben Sie eine ihr bekannte Zeitzone mit derselben Uhrzeit ein.",
+              "notInFirmware": "Die Koordinaten von {{site}} ergeben {{timezone}}, eine Zeitzone, die die Firmware des Geräts nicht kennt. Geben Sie eine ihr bekannte Zeitzone mit derselben Uhrzeit ein.",
               "noSite": "Dieses Experiment hat keinen Standort, daher ist dies die Zeitzone des Browsers. Bestätigen Sie, dass das Gerät darin misst.",
               "unread": "Die Standorte des Experiments konnten nicht gelesen werden, daher ist dies die Zeitzone des Browsers. Bestätigen Sie, dass das Gerät darin misst.",
               "operator": "Hier eingegeben. Das Gerät führt seine Uhr in dieser Zone.",
-              "operatorOverSite": "Hier eingegeben. {{site}}, ein Standort dieses Experiments, liegt in {{timezone}}."
+              "operatorOverSite": "Hier eingegeben. Die Koordinaten von {{site}}, einem Standort dieses Experiments, ergeben {{timezone}}."
             },
             "timezoneInvalid": "Geben Sie die Zeitzone des Geräts ein, etwa Europe/Amsterdam.",
             "timezoneUnknown": "Die Firmware des Geräts kennt diese Zeitzone nicht. Geben Sie eine Standardzone ein, etwa Europe/Amsterdam.",

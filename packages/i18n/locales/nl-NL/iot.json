@@ -582,14 +582,14 @@
             "timezoneFrom": {
               "noExperiment": "Overgenomen van deze browser totdat je een experiment kiest. Het exemplaar houdt zijn klok bij in deze zone.",
               "reading": "De locaties van het experiment worden opgezocht.",
-              "site": "Overgenomen van {{site}}, een locatie van dit experiment. Het exemplaar houdt zijn klok bij in deze zone.",
-              "sites": "Alle {{total}} locaties van dit experiment liggen in deze tijdzone. Het exemplaar houdt zijn klok daarin bij.",
+              "site": "Het exemplaar houdt zijn klok bij in deze zone, afgeleid uit de coördinaten van {{site}}, een locatie van dit experiment. Vlak bij een grens kan het de aangrenzende zone zijn, dus controleer deze.",
+              "sites": "Alle {{total}} locaties van dit experiment liggen in deze zone, afgeleid uit hun coördinaten. Vlak bij een grens kan het de aangrenzende zone zijn, dus controleer deze.",
               "siteNeeded": "Dit experiment heeft locaties in meer dan één tijdzone. Kies de locatie waar dit exemplaar naartoe gaat.",
-              "notInFirmware": "{{site}} ligt in {{timezone}}, een tijdzone die de firmware van het exemplaar niet kent. Typ een tijdzone die het wel kent en die dezelfde tijd aanhoudt.",
+              "notInFirmware": "De coördinaten van {{site}} geven {{timezone}}, een tijdzone die de firmware van het exemplaar niet kent. Typ een tijdzone die het wel kent en die dezelfde tijd aanhoudt.",
               "noSite": "Dit experiment heeft geen locatie, dus dit is de tijdzone van de browser. Bevestig dat het exemplaar daarin meet.",
               "unread": "De locaties van het experiment konden niet worden gelezen, dus dit is de tijdzone van de browser. Bevestig dat het exemplaar daarin meet.",
               "operator": "Hier getypt. Het exemplaar houdt zijn klok bij in deze zone.",
-              "operatorOverSite": "Hier getypt. {{site}}, een locatie van dit experiment, ligt in {{timezone}}."
+              "operatorOverSite": "Hier getypt. De coördinaten van {{site}}, een locatie van dit experiment, geven {{timezone}}."
             },
             "timezoneInvalid": "Typ de tijdzone van het exemplaar, zoals Europe/Amsterdam.",
             "timezoneUnknown": "De firmware van het exemplaar kent deze tijdzone niet. Typ een standaardzone, zoals Europe/Amsterdam.",

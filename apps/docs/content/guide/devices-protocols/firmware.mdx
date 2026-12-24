@@ -132,13 +132,14 @@ carried. A device holding downloaded credentials never shows it.
 #### Where the time zone comes from
 
 The unit keeps its clock in the time zone you give it. Once you choose an
-experiment, the panel fills the zone in from the experiment's
-[locations](/guide/experiments/creating#locations) and says which one it took it
-from.
+experiment, the panel works the zone out from the coordinates of the experiment's
+[locations](/guide/experiments/creating#locations) and says which one it used.
+Near a border the result can be the neighbouring zone, and the unit could then
+measure an hour off, so check the zone before you write it.
 
 | The experiment has                         | What the panel does                                                     |
 | ------------------------------------------ | ----------------------------------------------------------------------- |
-| One location, or several in one zone       | Fills in that zone. There is nothing to confirm.                        |
+| One location, or several in one zone       | Fills in that zone and asks you to check it.                            |
 | Locations in several zones                 | Asks which **Location** the unit goes to, and fills in its zone.        |
 | No location, or none the page can read     | Fills in your browser's zone, says so, and asks you to confirm it.      |
 | A location in a zone the unit doesn't know | Names the zone and leaves the field empty, for you to type another one. |

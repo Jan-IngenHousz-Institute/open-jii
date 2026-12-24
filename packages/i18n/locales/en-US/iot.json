@@ -582,14 +582,14 @@
             "timezoneFrom": {
               "noExperiment": "Taken from this browser until you choose an experiment. The unit keeps its clock in this zone.",
               "reading": "Reading the experiment's locations.",
-              "site": "Taken from {{site}}, a location of this experiment. The unit keeps its clock in this zone.",
-              "sites": "All {{total}} locations of this experiment are in this time zone. The unit keeps its clock in it.",
+              "site": "The unit keeps its clock in this zone, worked out from the coordinates of {{site}}, a location of this experiment. Near a border it can be the neighbouring zone, so check it.",
+              "sites": "All {{total}} locations of this experiment are in this zone, worked out from their coordinates. Near a border it can be the neighbouring zone, so check it.",
               "siteNeeded": "This experiment has locations in more than one time zone. Choose the one this unit goes to.",
-              "notInFirmware": "{{site}} is in {{timezone}}, a time zone the unit's firmware does not know. Type one it knows that keeps the same time.",
+              "notInFirmware": "The coordinates of {{site}} give {{timezone}}, a time zone the unit's firmware does not know. Type one it knows that keeps the same time.",
               "noSite": "This experiment has no location, so this is the browser's time zone. Confirm that the unit measures in it.",
               "unread": "The experiment's locations could not be read, so this is the browser's time zone. Confirm that the unit measures in it.",
               "operator": "Typed here. The unit keeps its clock in this zone.",
-              "operatorOverSite": "Typed here. {{site}}, a location of this experiment, is in {{timezone}}."
+              "operatorOverSite": "Typed here. The coordinates of {{site}}, a location of this experiment, give {{timezone}}."
             },
             "timezoneInvalid": "Type the unit's time zone, such as Europe/Amsterdam.",
             "timezoneUnknown": "The unit's firmware does not know this time zone. Type a standard one, such as Europe/Amsterdam.",
