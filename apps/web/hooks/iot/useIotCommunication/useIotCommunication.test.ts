@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSerialAdapter } from "@repo/iot/transport/web";
 import type { SerialPort } from "@repo/iot/transport/web";
 
-import { createAdapter, createDriver, openSerialPort, useIotCommunication } from "./useIotCommunication";
+import {
+  createAdapter,
+  createDriver,
+  openSerialPort,
+  useIotCommunication,
+} from "./useIotCommunication";
 
 // Mock the IoT package
 vi.mock("@repo/iot", () => ({

@@ -512,9 +512,7 @@ describe("FlashUnitContent", () => {
     await chooseThePort();
 
     expect(
-      await screen.findByText(
-        `iot.devices.unitLookup.mayBeRegistered:1:${MAC}:Ambit 7 (AMB-07)`,
-      ),
+      await screen.findByText(`iot.devices.unitLookup.mayBeRegistered:1:${MAC}:Ambit 7 (AMB-07)`),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "iot.devices.flashUnit.register" }),

@@ -147,11 +147,7 @@ describe("a tray that flashes with the bench's own flasher", { timeout: 40_000 }
     const finish = server.mount(contract.iot.finishDeviceFlash, { body: row });
     const register = server.mount(contract.iot.registerIotDevice, { status: 500 });
     render(
-      <CalibrationWizard
-        family="minipar"
-        presetDefinitionId={DEFINITION_ID}
-        onClose={vi.fn()}
-      />,
+      <CalibrationWizard family="minipar" presetDefinitionId={DEFINITION_ID} onClose={vi.fn()} />,
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "iot.calibration.connect.action" }),
@@ -175,8 +171,7 @@ describe("a tray that flashes with the bench's own flasher", { timeout: 40_000 }
     });
     expect(start.params).toMatchObject({ deviceId: LABELLED.id });
     await waitFor(
-      () =>
-        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled(),
+      () => expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled(),
       { timeout: 10_000 },
     );
     expect(screen.queryByText("iot.calibration.sitting.whichDevice")).toBeNull();

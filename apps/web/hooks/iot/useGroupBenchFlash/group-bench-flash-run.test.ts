@@ -59,7 +59,7 @@ const NOT_SIGNED: ReleaseCheck = {
 };
 
 /** An address of its own for each test unit, from the number its id ends in. */
-const macOf = (id: string) => `94A9901C2B${(id.match(/\d+$/)?.[0] ?? "0").padStart(2, "0")}`;
+const macOf = (id: string) => `94A9901C2B${(/\d+$/.exec(id)?.[0] ?? "0").padStart(2, "0")}`;
 
 function member(
   deviceId: string,
