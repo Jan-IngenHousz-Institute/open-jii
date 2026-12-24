@@ -165,10 +165,18 @@ export class AnswerRunnerService implements OnModuleDestroy {
     if (interrupt.ending()) return false;
 
     draft.startCall(inputCharacters);
-    const held = await this.turns.record(run, [], draft.usage());
-    if (held.isSuccess() && held.value && !interrupt.ending()) return true;
+    const isHeld = await this.holds(run, draft, interrupt);
+    if (!isHeld) draft.cancelCall();
+    return isHeld;
+  }
 
-    draft.cancelCall();
+  /**
+   * Whether the turn is still this runner's. Interrupts the run once it is not. Also stores what is
+   * pending, so a turn that is stopped next keeps all of it.
+   */
+  private async holds(run: AnswerRun, draft: AnswerDraft, interrupt: Interrupt): Promise<boolean> {
+    const held = await draft.store((events, usage) => this.turns.record(run, events, usage));
+    if (held.isSuccess() && held.value) return !interrupt.ending();
     if (held.isFailure()) {
       this.logFailure(run.turnId, "interrupted", held.error);
       interrupt.raise("interrupted");
@@ -220,16 +228,14 @@ export class AnswerRunnerService implements OnModuleDestroy {
       await delay(WRITE_MS, undefined, { signal: done }).catch(() => undefined);
       if (done.aborted) return;
 
-      const events = draft.events();
-      if (events.length === 0 && Date.now() - writtenAt < RENEW_MS) continue;
-      const written = await this.turns.record(run, events, draft.usage());
+      if (draft.events().length === 0 && Date.now() - writtenAt < RENEW_MS) continue;
+      const written = await draft.store((events, usage) => this.turns.record(run, events, usage));
       // A failed write is tried again with the next one.
       if (written.isFailure()) continue;
       if (!written.value) {
         interrupt.raise("lost");
         return;
       }
-      draft.markWritten(events);
       writtenAt = Date.now();
     }
   }

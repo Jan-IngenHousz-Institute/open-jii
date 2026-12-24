@@ -1,5 +1,6 @@
 import type { AssistantLogEvent } from "@repo/api/domains/assistant/assistant.schema";
 
+import type { Result } from "../../common/utils/fp-utils";
 import { costMicroUsd } from "./assistant-models";
 import type { AssistantModel, TokenUsage } from "./assistant-models";
 
@@ -25,6 +26,7 @@ export class AnswerDraft {
   private length = 0;
   private position = 0;
   private unwritten: PositionedEvent[] = [];
+  private stored: Promise<unknown> = Promise.resolve();
   private readonly counted: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
   private isEstimated = false;
   // The call in progress, for which the provider has not reported anything yet.
@@ -98,7 +100,19 @@ export class AnswerDraft {
     return [...this.unwritten];
   }
 
-  markWritten(events: PositionedEvent[]): void {
-    this.unwritten = this.unwritten.slice(events.length);
+  /** Stores what is pending. Each write waits for the one before, so usage never goes backwards. */
+  store(
+    write: (events: PositionedEvent[], usage: TurnUsage) => Promise<Result<boolean>>,
+  ): Promise<Result<boolean>> {
+    const stored = this.stored.then(async () => {
+      const events = this.events();
+      const written = await write(events, this.usage());
+      if (written.isSuccess() && written.value) {
+        this.unwritten = this.unwritten.slice(events.length);
+      }
+      return written;
+    });
+    this.stored = stored;
+    return stored;
   }
 }

@@ -12,7 +12,6 @@ const RETRY_HELPS: Record<AssistantFailureReason, boolean> = {
   provider_error: true,
   provider_refused: false,
   time_limit: true,
-  session_ended: true,
   interrupted: true,
   answer_too_long: false,
 };

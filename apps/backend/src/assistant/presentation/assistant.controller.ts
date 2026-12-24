@@ -21,12 +21,11 @@ import { StopTurnUseCase } from "../application/use-cases/stop-turn/stop-turn";
 import { UpdatePreferencesUseCase } from "../application/use-cases/update-preferences/update-preferences";
 import { WatchTurnUseCase } from "../application/use-cases/watch-turn/watch-turn";
 import { AssistantAccessGuard } from "./assistant-access.guard";
-import { AssistantOriginGuard } from "./assistant-origin.guard";
 
 type ActiveSession = UserSession & { session: { activeOrganizationId?: string | null } };
 
 @Controller()
-@UseGuards(AssistantOriginGuard, AssistantAccessGuard)
+@UseGuards(AssistantAccessGuard)
 export class AssistantController {
   private readonly logger = new Logger(AssistantController.name);
 

@@ -1,5 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 
 import type { AssistantThread, AssistantTurn } from "@repo/api/domains/assistant/assistant.schema";
 import {
@@ -103,7 +104,7 @@ describe("answers", () => {
       .delete(`/api/v1/assistant/threads/${threadId}`)
       .withAuth(userId)
       .unset("Authorization")
-      .set({ Cookie: "test=mock", Origin: "http://localhost:3000" });
+      .set("Cookie", "test=mock");
 
   const closeAccount = () =>
     first.database.transaction((tx) => first.module.get(UserRepository).delete(tx, userId));
@@ -625,6 +626,30 @@ describe("answers", () => {
       });
       expect(turn.costMicroUsd).toBeGreaterThan(0);
       expect(await usageDay()).toMatchObject({ costMicroUsd: turn.costMicroUsd });
+    });
+
+    it("counts a call that is sent while an older write is on its way", async () => {
+      const { threadId, turnId, call } = await askOne();
+      const repository = first.module.get(AssistantTurnRepository);
+      const older = Promise.withResolvers<void>();
+      const writes = vi.spyOn(repository, "record").mockImplementationOnce(async (...write) => {
+        await older.promise;
+        return second.module.get(AssistantTurnRepository).record(...write);
+      });
+      call.say("Half an answer");
+      await eventually(() => expect(writes).toHaveBeenCalledOnce());
+
+      const sent = call.request.confirmSend();
+      // Time for the newer write to overtake the older one, if it could.
+      await Promise.race([sent, delay(500)]);
+      older.resolve();
+      expect(await sent).toBe(true);
+      await writes.mock.results[0].value;
+      await two.stop(threadId, turnId).expect(200);
+
+      const { inputTokens, costMicroUsd } = await storedTurn(turnId);
+      expect(inputTokens).toBeGreaterThan(0);
+      expect(await usageDay()).toMatchObject({ inputTokens, costMicroUsd });
     });
 
     it("gives the question back when the runner had died", async () => {

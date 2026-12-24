@@ -5,8 +5,6 @@ import type { AssistantTurnEvent } from "@repo/api/domains/assistant/assistant.s
 
 import type { TestHarness } from "../test-harness";
 
-export const WEB_ORIGIN = "http://localhost:3000";
-
 const routes = contract.assistant;
 
 /** What the web app does with one app instance, as the signed-in researcher. */
@@ -52,11 +50,7 @@ export class AnswerClient {
   }
 
   private signedIn(request: ReturnType<TestHarness["get"]>) {
-    return request
-      .withAuth(this.userId)
-      .unset("Authorization")
-      .set("Cookie", "test=mock")
-      .set("Origin", WEB_ORIGIN);
+    return request.withAuth(this.userId).unset("Authorization").set("Cookie", "test=mock");
   }
 }
 

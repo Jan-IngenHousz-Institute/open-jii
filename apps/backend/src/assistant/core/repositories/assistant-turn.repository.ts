@@ -23,9 +23,7 @@ import {
   gt,
   gte,
   inArray,
-  isLivingUser,
   isNull,
-  lockUserAccount,
   lt,
   max,
   notInArray,
@@ -40,6 +38,7 @@ import type { PositionedEvent, TurnUsage } from "../answer-draft";
 import type { AssistantEffort, AssistantModel } from "../assistant-models";
 import { toAssistantTurn } from "../assistant-turn";
 import type { StoredTurn } from "../assistant-turn";
+import { holdOpenAccount } from "../hold-open-account";
 import { threadNotFound } from "../thread-not-found";
 import { nextUtcDay } from "../usage-day";
 
@@ -108,10 +107,7 @@ export class AssistantTurnRepository {
   ): Promise<Result<{ turn: AssistantTurn; isNew: boolean }>> {
     return tryCatch(() =>
       this.database.transaction(async (tx) => {
-        // Account closure takes the same lock, so it either sweeps this turn or refuses it.
-        if (!(await lockUserAccount(tx, userId)) || !(await isLivingUser(tx, userId))) {
-          throw AppError.forbidden("This account is closed");
-        }
+        await holdOpenAccount(tx, userId);
         await tx
           .insert(assistantThreads)
           .values({ id: threadId, userId, title })
