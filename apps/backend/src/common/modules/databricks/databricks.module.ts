@@ -6,6 +6,7 @@ import { DatabricksAuthService } from "./services/auth/auth.service";
 import { DatabricksConfigService } from "./services/config/config.service";
 import { DatabricksFilesService } from "./services/files/files.service";
 import { DatabricksGatewayService } from "./services/gateway/gateway.service";
+import { DatabricksResponsesService } from "./services/gateway/responses.service";
 import { DatabricksJobsService } from "./services/jobs/jobs.service";
 import { DatabricksPipelinesService } from "./services/pipelines/pipelines.service";
 import { QueryBuilderService } from "./services/query-builder/query-builder.service";
@@ -31,8 +32,14 @@ import { DatabricksVolumesService } from "./services/volumes/volumes.service";
     DatabricksFilesService,
     DatabricksVolumesService,
     DatabricksGatewayService,
+    DatabricksResponsesService,
     DatabricksAdapter,
   ],
-  exports: [DatabricksAdapter, DatabricksConfigService, DatabricksGatewayService],
+  exports: [
+    DatabricksAdapter,
+    DatabricksConfigService,
+    DatabricksGatewayService,
+    DatabricksResponsesService,
+  ],
 })
 export class DatabricksModule {}

@@ -72,7 +72,8 @@ export type ApiErrorText = { kind: "reason"; text: string } | { kind: "message";
 /**
  * A code `REASON_CODES` lists, with values its schema accepts, reads as the sentence at
  * `errors.reason.<CODE>` in the common namespace; every namespace falls back to common, so
- * any page's `t` finds it. Anything else reads as the server's message.
+ * any page's `t` finds it. Anything else reads as the server's message. A guard's own body holds a
+ * code without values, which is enough for a code that has none.
  */
 export function describeApiError(
   error: unknown,
@@ -81,7 +82,7 @@ export function describeApiError(
   const parsed = parseApiError(error);
 
   if (parsed?.code !== undefined && isReasonCode(parsed.code)) {
-    const values = REASON_CODES[parsed.code].safeParse(parsed.details);
+    const values = REASON_CODES[parsed.code].safeParse(parsed.details ?? {});
     if (values.success) {
       const key: ReasonSentenceKey = `errors.reason.${parsed.code}`;
       return { kind: "reason", text: t(key, values.data) };

@@ -1,3 +1,4 @@
+import { aggregationOutputName } from "@repo/api/domains/experiment/data/aggregation-output";
 import {
   ORDER_COLUMN_REQUIRED_MESSAGE,
   WellKnownColumnTypes,
@@ -10,7 +11,6 @@ import {
 } from "@repo/api/transforms/numeric-filter-token";
 
 import type { StoreMetadataSheet } from "../../../../../experiments/core/ports/serving-store.port";
-import { aggregationOutputName } from "../../../databricks/services/query-builder/aggregation-output";
 import type { NamedOutput } from "../../../databricks/services/query-builder/expressions/aggregation";
 import { deviceLabel } from "../../../databricks/services/query-builder/expressions/device-label";
 import {

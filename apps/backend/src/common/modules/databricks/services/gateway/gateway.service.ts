@@ -10,7 +10,15 @@ import { AppError, failure, success } from "../../../../utils/fp-utils";
 import type { Result } from "../../../../utils/fp-utils";
 import { DatabricksAuthService } from "../auth/auth.service";
 import { DatabricksConfigService } from "../config/config.service";
-import { embeddingsResponseSchema } from "./gateway.types";
+import { embeddingsResponseSchema, isRefusal, tagHeader } from "./gateway.types";
+import type { RequestTags } from "./gateway.types";
+
+interface RequestOptions {
+  timeoutMs?: number;
+  /** Ends the request once nobody needs the result any more. */
+  signal?: AbortSignal;
+  tags?: RequestTags;
+}
 
 @Injectable()
 export class DatabricksGatewayService {
@@ -37,7 +45,11 @@ export class DatabricksGatewayService {
   /** One embedding per text, in the order of the texts. */
   async embed(
     texts: string[],
-    timeoutMs = DatabricksConfigService.DEFAULT_REQUEST_TIMEOUT,
+    {
+      timeoutMs = DatabricksConfigService.DEFAULT_REQUEST_TIMEOUT,
+      signal,
+      tags,
+    }: RequestOptions = {},
   ): Promise<Result<number[][]>> {
     const embeddings: number[][] = [];
     for (
@@ -50,7 +62,7 @@ export class DatabricksGatewayService {
         "/embeddings",
         { model: DatabricksGatewayService.EMBEDDING_MODEL, input },
         embeddingsResponseSchema,
-        timeoutMs,
+        { timeoutMs, signal, tags },
       );
       if (answer.isFailure()) return answer;
 
@@ -70,24 +82,32 @@ export class DatabricksGatewayService {
     path: string,
     body: object,
     schema: z.ZodType<T>,
-    timeoutMs: number,
+    { timeoutMs, signal, tags }: RequestOptions & { timeoutMs: number },
   ): Promise<Result<T>> {
     for (let attempt = 1; ; attempt++) {
       const token = await this.authService.getAccessToken();
       if (token.isFailure()) return token;
 
+      const limits = answerLimits(timeoutMs);
       try {
         const response = await this.httpService.axiosRef.post<unknown>(
           `${this.configService.getHost()}${DatabricksGatewayService.GATEWAY_ENDPOINT}${path}`,
           body,
-          { headers: { Authorization: `Bearer ${token.value}` }, ...answerLimits(timeoutMs) },
+          {
+            ...limits,
+            headers: { Authorization: `Bearer ${token.value}`, ...(tags && tagHeader(tags)) },
+            signal: signal ? AbortSignal.any([limits.signal, signal]) : limits.signal,
+          },
         );
         return success(schema.parse(response.data));
       } catch (error) {
+        if (signal?.aborted) return failure(AppError.unavailable("The request was cancelled"));
         const status = isAxiosError(error) ? error.response?.status : undefined;
         const isTemporary = status === 429 || (status !== undefined && status >= 500);
         if (isTemporary && attempt === 1) {
-          await delay(DatabricksGatewayService.RETRY_DELAY_MS);
+          await delay(DatabricksGatewayService.RETRY_DELAY_MS, undefined, { signal }).catch(
+            () => undefined,
+          );
           continue;
         }
 
@@ -100,7 +120,7 @@ export class DatabricksGatewayService {
           reason: isAxiosError(error) ? error.code : "invalid answer",
         });
         return failure(
-          status === 400 || status === 413 || status === 422
+          isRefusal(status)
             ? AppError.badRequest("The gateway refused the input")
             : AppError.unavailable("The gateway did not answer"),
         );

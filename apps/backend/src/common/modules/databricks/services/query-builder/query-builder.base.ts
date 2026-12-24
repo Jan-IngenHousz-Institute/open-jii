@@ -1,3 +1,4 @@
+import { aggregationOutputName } from "@repo/api/domains/experiment/data/aggregation-output";
 import { requiresGroupBy } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import { isNumericType } from "@repo/api/transforms/column-type-utils";
 import {
@@ -5,7 +6,6 @@ import {
   isSinglePrecisionFilterType,
 } from "@repo/api/transforms/numeric-filter-token";
 
-import { aggregationOutputName } from "./aggregation-output";
 import { buildAggregateExpression } from "./expressions/aggregation";
 import type { NamedOutput } from "./expressions/aggregation";
 import { buildCumsumExpression } from "./expressions/cumsum";

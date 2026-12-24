@@ -1,3 +1,4 @@
+import { asyncIteratorObject } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
@@ -6,12 +7,18 @@ import { zPaginationQuery } from "../../shared/listing.ts";
 import {
   zAssistantFeedback,
   zAssistantPreferences,
+  zAssistantStatus,
   zAssistantThread,
   zAssistantThreadIdPathParam,
   zAssistantThreadList,
   zAssistantThreadSummary,
+  zAssistantTurn,
+  zAssistantTurnEvent,
+  zAssistantTurnPathParams,
   zRecordAssistantFeedbackInput,
   zRenameAssistantThreadInput,
+  zSendAssistantQuestionInput,
+  zWatchAssistantTurnInput,
 } from "./assistant.schema.ts";
 
 export const assistantContract = {
@@ -41,6 +48,36 @@ export const assistantContract = {
     )
     .input(zRecordAssistantFeedbackInput)
     .output(zAssistantFeedback),
+  sendQuestion: interactive
+    .meta(
+      openapi({ method: "POST", path: "/api/v1/assistant/threads/{id}/turns", successStatus: 200 }),
+    )
+    .input(zSendAssistantQuestionInput)
+    .output(zAssistantTurn),
+  watchTurn: interactive
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/assistant/threads/{id}/turns/{turnId}/events",
+        successStatus: 200,
+      }),
+    )
+    .input(zWatchAssistantTurnInput)
+    .output(asyncIteratorObject(zAssistantTurnEvent)),
+  stopTurn: interactive
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/assistant/threads/{id}/turns/{turnId}/stop",
+        successStatus: 200,
+      }),
+    )
+    .input(zAssistantTurnPathParams)
+    .output(zAssistantTurn),
+  getStatus: interactive
+    .meta(openapi({ method: "GET", path: "/api/v1/assistant/status", successStatus: 200 }))
+    .input(z.object({}))
+    .output(zAssistantStatus),
   getPreferences: interactive
     .meta(openapi({ method: "GET", path: "/api/v1/assistant/preferences", successStatus: 200 }))
     .input(z.object({}))

@@ -1,6 +1,6 @@
+import { aliasForCorrelationPair } from "@repo/api/domains/experiment/visualizations/correlation-pairs";
 import type { ExperimentDataSourceConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
-import { aliasForCorrelationPair } from "../../data/correlation-alias";
 import { dataSourcesByRole } from "../../data/data-sources";
 
 export interface CorrelationMatrixTransformResult {

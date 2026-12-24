@@ -5,6 +5,8 @@ import { useColumnMetadata } from "@/hooks/experiment/useColumnMetadata/useColum
 import { useTableRowCounts } from "@/hooks/experiment/useTableRowCounts/useTableRowCounts";
 import { useCallback, useMemo, useState } from "react";
 
+import { xScaleOf } from "@repo/api/domains/experiment/visualizations/chart-buckets";
+import { readColumnsOf } from "@repo/api/domains/experiment/visualizations/chart-data-request";
 import type { ExperimentSeriesTraceType } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { supportsSlopedReferenceLines } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { useTranslation } from "@repo/i18n";
@@ -15,7 +17,6 @@ import { useChartAxisPreviewPublisher } from "../../workspace/context/chart-axis
 import { narrowChartConfig } from "../chart-config";
 import { ChartConfigError, ChartFrame } from "../chart-frame";
 import type { ChartResolution } from "../chart-resolution-notice";
-import { readColumnsOf } from "../data/data-sources";
 import { useAxisRanges } from "../hooks/use-axis-ranges";
 import { useChartData } from "../hooks/use-chart-data";
 import { useZoomRead } from "../hooks/use-zoom-read";
@@ -24,7 +25,7 @@ import { transformCartesianData } from "./cartesian-transform";
 import type { AxisRanges } from "./relayout-ranges";
 import { axisPosition, reduceSeries } from "./series-reduction";
 import type { AxisRange } from "./series-reduction";
-import { drawsFromBuckets, xScaleOf, zoomReadPlanOf } from "./zoom-read-plan";
+import { drawsFromBuckets, zoomReadPlanOf } from "./zoom-read-plan";
 import type { ZoomReadPlan } from "./zoom-read-plan";
 
 interface CartesianRendererProps extends ChartRendererProps {
@@ -91,7 +92,6 @@ export function CartesianRenderer({
   const isBucketPath = isBucketCandidate && xScaleOf(xColumnType, [], xColumn) !== undefined;
 
   const chartData = useChartData(visualization, experimentId, providedData, {
-    orderBy: xColumn,
     enabled: !isAwaitingDecision && !isBucketPath,
   });
   const { rows, isRefreshing, truncation, filters } = chartData;

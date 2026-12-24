@@ -107,6 +107,11 @@ export function takesWindow(fn: ExperimentAggregationFunction): boolean {
   return aggregateKind(fn) === "rowWindow" || fn === "latest" || fn === "earliest";
 }
 
+/** Whether the aggregate can read `*`, every row instead of one column. */
+export function acceptsEveryRow(fn: ExperimentAggregationFunction): boolean {
+  return fn === "count" || fn === "cumsum" || fn === "row_number";
+}
+
 export function hasRowWindowGroupingConflict(
   functions: readonly ExperimentAggregationFunction[],
   hasGrouping: boolean,
@@ -314,7 +319,7 @@ export const zExperimentAggregationItem = z
     orderColumn: zExperimentWindowColumn,
   })
   .superRefine((item, ctx) => {
-    if (item.column === "*" && !["count", "cumsum", "row_number"].includes(item.function)) {
+    if (item.column === "*" && !acceptsEveryRow(item.function)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["column"],

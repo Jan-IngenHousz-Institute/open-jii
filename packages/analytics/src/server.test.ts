@@ -11,6 +11,7 @@ import {
 
 const client = {
   isFeatureEnabled: vi.fn(),
+  getFeatureFlagResult: vi.fn(),
   captureException: vi.fn(),
   captureExceptionImmediate: vi.fn(),
   withContext: vi.fn(),
