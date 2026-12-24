@@ -19,6 +19,7 @@ import { WorkbookModule } from "../workbooks/workbook.module";
 import { AmbyteSettingsImage } from "./application/services/ambyte-settings-image";
 import { CalibrationFlagService } from "./application/services/calibration-flag.service";
 import { CalibrationRunNotifier } from "./application/services/calibration-run-notifier";
+import { CalibrationSubjectResolver } from "./application/services/calibration-subject-resolver";
 import { CalibrationVersionResolver } from "./application/services/calibration-version-resolver";
 import { DeviceDataSourceService } from "./application/services/device-data-source.service";
 import { ReadableDeviceExperimentsService } from "./application/services/readable-device-experiments.service";
@@ -242,6 +243,7 @@ import { IotController } from "./presentation/iot.controller";
     GetCalibrationRigDeclarationUseCase,
     CalibrationRunNotifier,
     AmbyteSettingsImage,
+    CalibrationSubjectResolver,
     CalibrationVersionResolver,
     DeviceDataSourceService,
     ReadableDeviceExperimentsService,

@@ -1,5 +1,4 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { StatusCodes } from "http-status-codes";
 
 import {
   hasComputedBlock,
@@ -7,7 +6,6 @@ import {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { CreateExternalCalibrationRunBody } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
-import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
 import type {
   CalibrationDefinitionVersionDto,
@@ -15,8 +13,8 @@ import type {
 } from "../../../core/models/iot-calibration.model";
 import { IotCalibrationDefinitionRepository } from "../../../core/repositories/iot-calibration-definition.repository";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
-import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { CalibrationRunNotifier } from "../../services/calibration-run-notifier";
+import { CalibrationSubjectResolver } from "../../services/calibration-subject-resolver";
 
 /**
  * A bench tool submits blocks it computed itself; they are re-validated against the
@@ -35,9 +33,8 @@ export class CreateExternalCalibrationRunUseCase {
   constructor(
     private readonly definitionRepository: IotCalibrationDefinitionRepository,
     private readonly runRepository: IotCalibrationRunRepository,
-    private readonly deviceRepository: IotDeviceRepository,
-    private readonly authz: AuthorizationService,
     private readonly notifier: CalibrationRunNotifier,
+    private readonly subjectResolver: CalibrationSubjectResolver,
   ) {}
 
   async execute(
@@ -52,50 +49,14 @@ export class CreateExternalCalibrationRunUseCase {
       userId,
     });
 
-    const definition = await this.definitionRepository.findById(body.definitionId);
-    if (definition.isFailure()) {
-      return failure(definition.error);
-    }
-    if (!definition.value) {
-      return failure(AppError.notFound("Calibration definition not found"));
-    }
-
-    // The route guard authorizes the device; the definition is named in the
-    // body, so recording against one the caller cannot read is refused here.
-    const readable = await this.authz.can(userId, {
-      resourceType: "calibration_definition",
-      resourceId: body.definitionId,
-      action: "read",
+    const subject = await this.subjectResolver.forRun({
+      deviceId: body.deviceId,
+      definitionId: body.definitionId,
+      userId,
+      unreadableMessage: "Recording a calibration requires read access to it",
     });
-    if (!readable.allow) {
-      return failure(AppError.forbidden("Recording a calibration requires read access to it"));
-    }
-
-    const device = await this.deviceRepository.findById(body.deviceId);
-    if (device.isFailure()) {
-      return failure(device.error);
-    }
-    if (!device.value) {
-      return failure(AppError.notFound("Device not found"));
-    }
-    if (device.value.deviceType !== definition.value.family) {
-      return failure(
-        AppError.badRequest(
-          `Definition targets family "${definition.value.family}" but the device is a "${device.value.deviceType}"`,
-        ),
-      );
-    }
-
-    const isBenchReference = device.value.benchReferenceAt !== null;
-    if (isBenchReference) {
-      return failure(
-        AppError.reason(
-          `Device "${device.value.serialNumber}" is marked as a bench reference and cannot be calibrated`,
-          "BENCH_REFERENCE",
-          { deviceSerial: device.value.serialNumber },
-          StatusCodes.CONFLICT,
-        ),
-      );
+    if (subject.isFailure()) {
+      return failure(subject.error);
     }
 
     const release = await this.recordedVersion(body.definitionId, body.definitionVersion);
@@ -103,7 +64,7 @@ export class CreateExternalCalibrationRunUseCase {
       return failure(release.error);
     }
 
-    const outputSchema = release.value?.outputSchema ?? definition.value.outputSchema;
+    const outputSchema = release.value?.outputSchema ?? subject.value.definition.outputSchema;
     const violations = validateCalibrationBlocks(body.blocks, outputSchema);
     if (violations.length > 0) {
       return failure(

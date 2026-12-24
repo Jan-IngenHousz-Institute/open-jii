@@ -1,5 +1,4 @@
 import { Injectable, Logger, Inject } from "@nestjs/common";
-import { StatusCodes } from "http-status-codes";
 
 import {
   RETAKEN_SERIES_SUFFIX,
@@ -9,7 +8,6 @@ import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-cal
 import {
   firmwareRangeIssue,
   hasComputedBlock,
-  serialsMatch,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
   CalibrationOutputSchema,
@@ -17,9 +15,7 @@ import type {
   CreateCalibrationRunBody,
   FirmwareRange,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
 
-import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
 import type {
   CalibrationDefinitionDto,
@@ -28,13 +24,12 @@ import type {
   CalibrationSandboxResponse,
 } from "../../../core/models/iot-calibration.model";
 import { zCalibrationSandboxResponse } from "../../../core/models/iot-calibration.model";
-import type { IotDeviceDto } from "../../../core/models/iot-device.model";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort } from "../../../core/ports/aws.port";
 import { IotCalibrationDefinitionRepository } from "../../../core/repositories/iot-calibration-definition.repository";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
-import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { CalibrationRunNotifier } from "../../services/calibration-run-notifier";
+import { CalibrationSubjectResolver } from "../../services/calibration-subject-resolver";
 import { CalibrationVersionResolver } from "../../services/calibration-version-resolver";
 
 /** What a run executes: a released version, or the draft's own row for a test run. */
@@ -52,12 +47,11 @@ export class CreateCalibrationRunUseCase {
   constructor(
     private readonly definitionRepository: IotCalibrationDefinitionRepository,
     private readonly runRepository: IotCalibrationRunRepository,
-    private readonly deviceRepository: IotDeviceRepository,
-    private readonly authz: AuthorizationService,
     @Inject(AWS_PORT)
     private readonly awsPort: AwsPort,
     private readonly notifier: CalibrationRunNotifier,
     private readonly versionResolver: CalibrationVersionResolver,
+    private readonly subjectResolver: CalibrationSubjectResolver,
   ) {}
 
   async execute(
@@ -72,43 +66,27 @@ export class CreateCalibrationRunUseCase {
       userId,
     });
 
-    const context = await this.resolveContext(body.deviceId, body.definitionId, userId);
-    if (context.isFailure()) {
-      return failure(context.error);
+    const subject = await this.subjectResolver.forRun({
+      deviceId: body.deviceId,
+      definitionId: body.definitionId,
+      userId,
+      unreadableMessage: "Running a calibration requires read access to it",
+    });
+    if (subject.isFailure()) {
+      return failure(subject.error);
     }
-    const { definition, device } = context.value;
-
-    const isBenchReference = device.benchReferenceAt !== null;
-    if (isBenchReference) {
-      return failure(
-        AppError.reason(
-          `Device "${device.serialNumber}" is marked as a bench reference and cannot be calibrated`,
-          "BENCH_REFERENCE",
-          { deviceSerial: device.serialNumber },
-          StatusCodes.CONFLICT,
-        ),
-      );
-    }
+    const { definition, device } = subject.value;
 
     const runnable = await this.resolveRunnable(definition, body);
     if (runnable.isFailure()) {
       return failure(runnable.error);
     }
 
-    // The unit on the port said who it is. A session on another unit is refused here rather
-    // than recorded, and later written, against this device.
-    if (
-      body.reportedSerial !== undefined &&
-      isComparableSerial(device.serialNumber, device.deviceType) &&
-      !serialsMatch(body.reportedSerial, device.serialNumber, device.deviceType)
-    ) {
-      return failure(
-        AppError.reason(
-          `The connected device reports serial "${body.reportedSerial}", not this device's "${device.serialNumber}"`,
-          "UNIT_MISMATCH",
-          { deviceSerial: device.serialNumber, reportedSerial: body.reportedSerial },
-        ),
-      );
+    // A session on another unit is refused here rather than recorded, and later written,
+    // against this device.
+    const unit = this.subjectResolver.holdUnitToDevice(device, body.reportedSerial);
+    if (unit.isFailure()) {
+      return failure(unit.error);
     }
 
     const seriesIssue = payloadSeriesIssue(runnable.value.captureProcedure, body.payload);
@@ -137,53 +115,6 @@ export class CreateCalibrationRunUseCase {
     }
 
     return this.invokeAndSave(run.value.id, runnable.value, body);
-  }
-
-  private async resolveContext(
-    deviceId: string,
-    definitionId: string,
-    userId: string,
-  ): Promise<
-    Result<{
-      definition: CalibrationDefinitionDto;
-      device: IotDeviceDto;
-    }>
-  > {
-    const definition = await this.definitionRepository.findById(definitionId);
-    if (definition.isFailure()) {
-      return failure(definition.error);
-    }
-    if (!definition.value) {
-      return failure(AppError.notFound("Calibration definition not found"));
-    }
-
-    // The route guard authorizes the device; the definition is named in the
-    // body, so running one the caller cannot read is refused here.
-    const readable = await this.authz.can(userId, {
-      resourceType: "calibration_definition",
-      resourceId: definitionId,
-      action: "read",
-    });
-    if (!readable.allow) {
-      return failure(AppError.forbidden("Running a calibration requires read access to it"));
-    }
-
-    const device = await this.deviceRepository.findById(deviceId);
-    if (device.isFailure()) {
-      return failure(device.error);
-    }
-    if (!device.value) {
-      return failure(AppError.notFound("Device not found"));
-    }
-    if (device.value.deviceType !== definition.value.family) {
-      return failure(
-        AppError.badRequest(
-          `Definition targets family "${definition.value.family}" but the device is a "${device.value.deviceType}"`,
-        ),
-      );
-    }
-
-    return success({ definition: definition.value, device: device.value });
   }
 
   /**
