@@ -547,6 +547,13 @@
       "when": 1797460821139,
       "tag": "0077_agent_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798153240457,
+      "tag": "0078_scheduled_task_leases",
+      "breakpoints": true
     }
   ]
 }

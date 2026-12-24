@@ -53,6 +53,7 @@ import {
   experimentJoinRequests,
   resourceGrants,
   resourceVisits,
+  scheduledTaskLeases,
   apiKeys,
   ensurePersonalOrganization,
   eq,
@@ -353,6 +354,7 @@ export class TestHarness {
     // Verifications key off an email rather than a user id, so nothing cascades
     // them; a real sign-in writes them and they would otherwise accumulate.
     await this.database.delete(verifications).execute();
+    await this.database.delete(scheduledTaskLeases).execute();
     // Kept when their account goes, so nothing cascades them either.
     await this.database.delete(newsletterOperations).execute();
     // Test clients can register without an owner, so deleting users leaves them behind.

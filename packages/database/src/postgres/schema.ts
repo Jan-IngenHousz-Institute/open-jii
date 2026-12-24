@@ -1289,6 +1289,14 @@ export const experimentDataOutbox = pgTable(
   ],
 );
 
+// One row per scheduled task that calls services outside Postgres, where no lock can be held. The
+// backend copy named by `holder` runs the task until `claimed_at` is older than the task's lease.
+export const scheduledTaskLeases = pgTable("scheduled_task_leases", {
+  taskName: text("task_name").primaryKey(),
+  holder: uuid("holder").notNull(),
+  claimedAt: timestamp("claimed_at").notNull(),
+});
+
 // Chart family enum for visualizations
 export const chartFamilyEnum = pgEnum("chart_family", ["basic", "scientific", "3d", "statistical"]);
 
