@@ -72,6 +72,28 @@ const infoReply =
     if (payload === INFO) reply(JSON.stringify({ status: "success", data }) + "\n");
   };
 
+const PIECE_BYTES = 8;
+const PIECE_GAP_MS = 2;
+const WRITE_PAUSE_MS = 20;
+
+/**
+ * Delivers each firmware write in 8-byte pieces, the way a USB or UART read
+ * splits a reply, with a pause longer than a piece's gap between writes.
+ */
+function replyInPieces(reply: (data: string) => void, writes: string[]): void {
+  let atMs = 0;
+
+  writes.forEach((write, index) => {
+    if (index > 0) atMs += WRITE_PAUSE_MS;
+
+    for (let start = 0; start < write.length; start += PIECE_BYTES) {
+      const piece = write.slice(start, start + PIECE_BYTES);
+      atMs += PIECE_GAP_MS;
+      setTimeout(() => reply(piece), atMs);
+    }
+  });
+}
+
 describe("identifyDevice", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -113,6 +135,20 @@ describe("identifyDevice", () => {
 
     expect(identified.family).toBe("multispeq");
     expect(identified.connector).toBeInstanceOf(MultispeqDriver);
+  });
+
+  it("classifies a MultispeQ hello that arrives in pieces from its whole line", async () => {
+    const transport = createMockTransport((payload, reply) => {
+      if (payload === HELLO) replyInPieces(reply, ["MultispeQ", " Ready\n"]);
+      if (payload === "device_info\r\n") reply(MULTISPEQ_DEVICE_INFO);
+    });
+
+    const identified = await identifyDevice(transport, { probeTimeoutMs: 500 });
+
+    expect(identified.family).toBe("multispeq");
+    expect(identified.connector).toBeInstanceOf(MultispeqDriver);
+    expect(identified.info.firmwareVersion).toBe("2.311");
+    expect(identified.info.raw.helloReply).toBe("MultispeQ Ready");
   });
 
   it("classifies the miniPAR JSON hello (no trailing newline) as minipar", async () => {
@@ -168,6 +204,21 @@ describe("identifyDevice", () => {
     expect(transport.sent).not.toContain("reboot\n");
   });
 
+  it("classifies a miniPAR CSV hello that arrives in pieces", async () => {
+    const transport = createMockTransport((payload, reply) => {
+      if (payload === HELLO) replyInPieces(reply, ["MiniPAR,1.1,1.05", "\r\n"]);
+      if (payload === "hello\n") reply("MiniPAR,1.1,1.05\r\n");
+      if (payload === "get_name\n") reply("NoName\n");
+    });
+
+    const identified = await identifyDevice(transport, { probeTimeoutMs: 500 });
+
+    expect(identified.family).toBe("minipar");
+    expect(identified.connector).toBeInstanceOf(MiniParDriver);
+    expect(identified.info.name).toBe("MiniPAR");
+    expect(identified.info.firmwareVersion).toBe("1.05");
+  });
+
   it("classifies the Ambit '<name> Ready' hello as ambit and enriches through the AmbitDriver", async () => {
     const transport = createMockTransport((payload, reply) => {
       if (payload === HELLO || payload === "hello\n") reply("NEW Name Here Ready\n");
@@ -202,6 +253,32 @@ describe("identifyDevice", () => {
     // The numeric core of the build is the version; the dirty suffix stays in the raw line.
     expect(identified.info.firmwareVersion).toBe("1.1.4");
     expect(identified.info.raw.helloReply).toBe("NEW AmbitV003 Ready FW:1.1.4-3-g2a76435-dirty");
+  });
+
+  it("keeps the Ambit firmware version when the hello pauses before it", async () => {
+    const transport = createMockTransport((payload, reply) => {
+      if (payload === HELLO || payload === "hello\n")
+        replyInPieces(reply, ["NEW AmbitV003 Ready FW:", "1.4.0\r\n"]);
+    });
+
+    const identified = await identifyDevice(transport, { probeTimeoutMs: 500 });
+
+    expect(identified.family).toBe("ambit");
+    expect(identified.connector).toBeInstanceOf(AmbitDriver);
+    expect(identified.info.firmwareVersion).toBe("1.4.0");
+  });
+
+  it("keeps the numeric core of an Ambit build when the hello pauses before it", async () => {
+    const transport = createMockTransport((payload, reply) => {
+      if (payload === HELLO || payload === "hello\n")
+        replyInPieces(reply, ["NEW AmbitV003 Ready FW:", "1.1.4-3-g2a76435-dirty\r\n"]);
+    });
+
+    const identified = await identifyDevice(transport, { probeTimeoutMs: 500 });
+
+    expect(identified.family).toBe("ambit");
+    expect(identified.connector).toBeInstanceOf(AmbitDriver);
+    expect(identified.info.firmwareVersion).toBe("1.1.4");
   });
 
   it("classifies a JSON hello by its device key case-insensitively, capturing name and version", async () => {
