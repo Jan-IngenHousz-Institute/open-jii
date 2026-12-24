@@ -101,9 +101,9 @@ describe("RejectCalibrationRunUseCase", () => {
   it("leaves the device with no active calibration", async () => {
     await useCase.execute(await seedComputedRun(), userId);
 
-    const active = await runRepository.findActiveByDevice(deviceId);
-    assertSuccess(active);
-    expect(active.value).toBeNull();
+    const history = await runRepository.listCalibrationsByDevice(deviceId);
+    assertSuccess(history);
+    expect(history.value).toEqual([]);
   });
 
   // A run the sandbox could not finish has no other way to a terminal state; left open it
@@ -205,9 +205,9 @@ describe("RejectCalibrationRunUseCase", () => {
 
       assertFailure(result);
       expect(result.error.message).toContain("Only a computed or failed run can be rejected");
-      const active = await runRepository.findActiveByDevice(deviceId);
-      assertSuccess(active);
-      expect(active.value?.id).toBe(approved.value.id);
+      const history = await runRepository.listCalibrationsByDevice(deviceId);
+      assertSuccess(history);
+      expect(history.value.map((row) => row.id)).toEqual([approved.value.id]);
     });
   });
 

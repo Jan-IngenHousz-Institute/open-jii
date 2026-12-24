@@ -82,6 +82,8 @@ export const selectDeviceCalibrationSchema = createSelectSchema(deviceCalibratio
   writeResults: zCalibrationWriteResults.nullable(),
   verification: zCalibrationRunPayload.nullable(),
   writes: z.array(selectDeviceCalibrationWriteSchema),
+  supersededAt: z.date().nullable(),
+  blockSupersededAt: z.record(z.string(), z.date().nullable()),
   blockWrittenAt: z.record(z.string(), z.date().nullable()),
 });
 

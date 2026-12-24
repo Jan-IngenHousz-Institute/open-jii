@@ -2,6 +2,7 @@ import { faker } from "@faker-js/faker";
 import { StatusCodes } from "http-status-codes";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import { blocksInForce } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { CalibrationWriteResults } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { deviceCalibrationWrites, deviceCalibrations, eq, sql } from "@repo/database";
 
@@ -180,7 +181,7 @@ describe("IotCalibrationRunRepository", () => {
     });
   });
 
-  it("approves a run and supersedes the previous active calibration", async () => {
+  it("approves a run and supersedes the calibration whose only block it holds", async () => {
     const first = await createComputedRun();
     const firstApproved = await repository.approve(first.id, deviceId, APPLIED, userId);
     assertSuccess(firstApproved);
@@ -189,16 +190,12 @@ describe("IotCalibrationRunRepository", () => {
     const secondApproved = await repository.approve(second.id, deviceId, APPLIED, userId);
     assertSuccess(secondApproved);
 
-    const active = await repository.findActiveByDevice(deviceId);
-    assertSuccess(active);
-    expect(active.value?.id).toBe(secondApproved.value.id);
-    expect(active.value?.runId).toBe(second.id);
-
     const history = await repository.listCalibrationsByDevice(deviceId);
     assertSuccess(history);
-    expect(history.value).toHaveLength(2);
-    const superseded = history.value.find((row) => row.id === firstApproved.value.id);
-    expect(superseded?.supersededAt).not.toBeNull();
+    expect(history.value).toMatchObject([
+      { id: secondApproved.value.id, runId: second.id, supersededAt: null },
+      { id: firstApproved.value.id, supersededAt: secondApproved.value.validFrom },
+    ]);
 
     const approvedRun = await repository.findById(second.id);
     assertSuccess(approvedRun);
@@ -213,9 +210,9 @@ describe("IotCalibrationRunRepository", () => {
     assertSuccess(rejected);
     expect(rejected.value.status).toBe("rejected");
 
-    const active = await repository.findActiveByDevice(deviceId);
-    assertSuccess(active);
-    expect(active.value).toBeNull();
+    const history = await repository.listCalibrationsByDevice(deviceId);
+    assertSuccess(history);
+    expect(history.value).toEqual([]);
   });
 
   // A partial session: the PAR gain fitted, the LED fit failed its gates, the
@@ -383,6 +380,156 @@ describe("IotCalibrationRunRepository", () => {
         [unprofiled.value.id, detail.value?.requestedByName],
         [run.id, "Calibration Operator"],
       ]);
+    });
+  });
+
+  describe("what a later approval replaces", () => {
+    const approveBlocks = async (blocks: Record<string, { coefficients: { spec: number } }>) => {
+      const run = await createComputedRun();
+      const approved = await repository.approve(run.id, deviceId, blocks, userId);
+      assertSuccess(approved);
+      return approved.value;
+    };
+
+    const readBack = async (calibrationId: string) => {
+      const stored = await repository.findCalibrationById(calibrationId);
+      assertSuccess(stored);
+      if (stored.value === null) {
+        throw new Error("The calibration is gone");
+      }
+      return stored.value;
+    };
+
+    const verifiedFor = (names: string[]): CalibrationWriteResults =>
+      Object.fromEntries(names.map((name) => [name, { verified: true }]));
+
+    const EARLIER = {
+      par: { coefficients: { spec: 1.19 } },
+      led: { coefficients: { spec: 0.8 } },
+    };
+
+    describe.each([
+      { overlap: "disjoint", later: ["spec"], replaced: [], inForce: ["led", "par"] },
+      { overlap: "overlapping", later: ["par", "spec"], replaced: ["par"], inForce: ["led"] },
+      { overlap: "equal", later: ["par", "led"], replaced: ["led", "par"], inForce: [] },
+    ])("a later approval with $overlap blocks", ({ later, replaced, inForce }) => {
+      const approveLater = () =>
+        approveBlocks(
+          Object.fromEntries(later.map((name) => [name, { coefficients: { spec: 2 } }])),
+        );
+
+      it("replaces only the blocks it holds too", async () => {
+        const earlier = await approveBlocks(EARLIER);
+        const next = await approveLater();
+
+        const stored = await readBack(earlier.id);
+
+        const names = Object.keys(EARLIER);
+        expect(stored.blockSupersededAt).toEqual(
+          Object.fromEntries(
+            names.map((name) => [name, replaced.includes(name) ? next.validFrom : null]),
+          ),
+        );
+        expect(stored.supersededAt).toEqual(inForce.length === 0 ? next.validFrom : null);
+        expect(Object.keys(blocksInForce(stored)).sort()).toEqual(inForce);
+        expect(next.supersededAt).toBeNull();
+      });
+
+      it("keeps a write reported before it", async () => {
+        const earlier = await approveBlocks(EARLIER);
+        const written = await repository.markWritten(
+          earlier.id,
+          report(verifiedFor(["par", "led"])),
+        );
+        assertSuccess(written);
+        await approveLater();
+
+        const stored = await readBack(earlier.id);
+
+        expect(stored.writtenToDeviceAt).toEqual(written.value.writtenToDeviceAt);
+        expect(stored.blockWrittenAt).toEqual(written.value.blockWrittenAt);
+        expect(stored.writes).toEqual(written.value.writes);
+      });
+
+      it("takes a write reported after it only while a block is in force", async () => {
+        const earlier = await approveBlocks(EARLIER);
+        const next = await approveLater();
+
+        const written = await repository.markWritten(earlier.id, report(verifiedFor(inForce)));
+
+        const stored = await readBack(earlier.id);
+        if (inForce.length === 0) {
+          assertFailure(written);
+          expect(written.error.code).toBe("CALIBRATION_SUPERSEDED");
+          expect(written.error.details).toEqual({ supersededAt: next.validFrom.toISOString() });
+          expect(stored.writes).toEqual([]);
+          expect(stored.writtenToDeviceAt).toBeNull();
+          return;
+        }
+        assertSuccess(written);
+        expect(stored.writtenToDeviceAt).toEqual(stored.writes[0].reportedAt);
+        expect(Object.keys(stored.writeResults ?? {}).sort()).toEqual(inForce);
+      });
+    });
+
+    // The unit may hold the older value of a replaced block, so the log keeps that it was sent.
+    it("logs a report of a replaced block and changes nothing else about the block", async () => {
+      const earlier = await approveBlocks(EARLIER);
+      await approveBlocks({ par: { coefficients: { spec: 2 } } });
+
+      const written = await repository.markWritten(
+        earlier.id,
+        report({ par: { verified: true }, led: { verified: false } }),
+      );
+
+      assertSuccess(written);
+      expect(written.value.writes).toHaveLength(1);
+      expect(written.value.writes[0].results).toEqual({
+        par: { verified: true },
+        led: { verified: false },
+      });
+      expect(written.value.writeResults).toEqual({ led: { verified: false } });
+      expect(written.value.blockWrittenAt).toEqual({ par: null, led: null });
+      expect(written.value.writtenToDeviceAt).toBeNull();
+    });
+
+    it("counts a calibration as written once its only unverified block is replaced", async () => {
+      const earlier = await approveBlocks(EARLIER);
+      const partly = await repository.markWritten(
+        earlier.id,
+        report(
+          { par: { verified: true }, led: { verified: false } },
+          { reportedSerial: "a4cf12aa93b0" },
+        ),
+      );
+      assertSuccess(partly);
+      expect(partly.value.writtenToDeviceAt).toBeNull();
+
+      await approveBlocks({ led: { coefficients: { spec: 2 } } });
+
+      const stored = await readBack(earlier.id);
+      expect(stored.writtenToDeviceAt).toEqual(stored.writes[0].reportedAt);
+      expect(stored.writtenSerial).toBe("a4cf12aa93b0");
+    });
+
+    it("dates a calibration replaced block by block from the last replacement", async () => {
+      const earlier = await approveBlocks(EARLIER);
+      const parOnly = await approveBlocks({ par: { coefficients: { spec: 2 } } });
+      const ledOnly = await approveBlocks({ led: { coefficients: { spec: 2 } } });
+      await approveBlocks(EARLIER);
+
+      const stored = await readBack(earlier.id);
+
+      expect(stored.blockSupersededAt).toEqual({ par: parOnly.validFrom, led: ledOnly.validFrom });
+      expect(stored.supersededAt).toEqual(ledOnly.validFrom);
+    });
+
+    it("leaves another device's calibrations in force", async () => {
+      const earlier = await approveBlocks(EARLIER);
+      deviceId = (await testApp.createIotDevice({ createdBy: userId, deviceType: "minipar" })).id;
+      await approveBlocks(EARLIER);
+
+      expect((await readBack(earlier.id)).supersededAt).toBeNull();
     });
   });
 

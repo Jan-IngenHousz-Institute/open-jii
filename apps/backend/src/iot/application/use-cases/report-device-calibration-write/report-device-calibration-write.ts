@@ -81,8 +81,8 @@ export class ReportDeviceCalibrationWriteUseCase {
       );
     }
 
-    // The device runs on the approval that replaced this one; writing it now would put
-    // coefficients on the unit that its record no longer holds in force.
+    // The device runs on what later approvals put in place of every block of this one; writing it
+    // now would put coefficients on the unit that its record no longer holds in force.
     if (applied.supersededAt !== null) {
       return failure(
         AppError.reason(

@@ -16,7 +16,7 @@ import { CalibrationRunNotifier } from "../../services/calibration-run-notifier"
 
 /**
  * Nothing a script produced takes effect until someone with device manage rights
- * approves it; approval supersedes the active calibration in one transaction.
+ * approves it; approval supersedes the blocks it holds in one transaction.
  */
 @Injectable()
 export class ApproveCalibrationRunUseCase {

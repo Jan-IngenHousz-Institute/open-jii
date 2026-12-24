@@ -211,7 +211,7 @@ export const iotCalibrationContract = {
     .input(zCalibrationRunPathParam)
     .output(zCalibrationRunDetail),
 
-  // Approval supersedes the active calibration; rejection is terminal and keeps the diagnostics.
+  // Approval supersedes the blocks it holds; rejection is terminal and keeps the diagnostics.
   approveCalibrationRun: oc
     .meta(
       openapi({
@@ -219,7 +219,7 @@ export const iotCalibrationContract = {
         path: "/api/v1/calibration-runs/{runId}/approve",
         successStatus: 201,
         description:
-          "Applies a computed run's coefficients to its device and supersedes the calibration in force. Approving a run you already approved answers with the calibration that approval applied, even if a later one superseded it since. A run somebody else reviewed, or one that was rejected, is refused.",
+          "Applies a computed run's coefficients to its device. Each block replaces the one in force under the same name, and blocks this run did not compute stay in force. Approving a run you already approved answers with the calibration that approval applied, even if a later one superseded it since. A run somebody else reviewed, or one that was rejected, is refused.",
       }),
     )
     .input(zCalibrationRunPathParam)
@@ -263,6 +263,8 @@ export const iotCalibrationContract = {
         method: "POST",
         path: "/api/v1/device-calibrations/{calibrationId}/written",
         successStatus: 200,
+        description:
+          "Records one write of a calibration to its unit. The calibration counts as written once every block of it that is still in force has verified. A block a later approval replaced is logged and changes nothing else, and a calibration with no block left in force is refused.",
       }),
     )
     .input(zReportDeviceCalibrationWriteBody)

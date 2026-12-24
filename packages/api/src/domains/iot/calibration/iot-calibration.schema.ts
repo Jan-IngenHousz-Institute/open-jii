@@ -672,15 +672,18 @@ export const zDeviceCalibration = z.object({
   blocks: zAppliedCalibrationBlocks,
   approvedBy: z.string().guid(),
   validFrom: z.string().datetime(),
+  // When a later approval replaced the last of its blocks; null while any is still in force.
   supersededAt: z.string().datetime().nullable(),
-  // Set by the report in which the last applied block verified, and fixed from then on.
+  // When a later approval replaced each applied block; null while the block is in force.
+  blockSupersededAt: z.record(zCoefficientName, z.string().datetime().nullable()),
+  // The report in which the last block still in force verified, and fixed from then on.
   writtenToDeviceAt: z.string().datetime().nullable(),
   // What the unit reported in the report that set writtenToDeviceAt; null when it reported none.
   writtenSerial: zReportedSerial.nullable(),
-  // The latest report's results; `writes` keeps every write.
+  // The latest report's results. A replaced block keeps the result it had; `writes` keeps every write.
   writeResults: zCalibrationWriteResults.nullable(),
   writes: z.array(zCalibrationWrite),
-  // Each applied block's first verified report, or null while none has verified it.
+  // Each applied block's first verified report while it was in force, or null when there is none.
   blockWrittenAt: z.record(zCoefficientName, z.string().datetime().nullable()),
   // What the procedure's verify phase read after the write, in the run payload's shape.
   verification: zCalibrationRunPayload.nullable(),
@@ -945,6 +948,36 @@ export function appliedCalibrationBlocks(blocks: CalibrationBlocks): AppliedCali
     }
   }
   return applied;
+}
+
+/**
+ * When each block of a calibration was replaced, or null while it is in force. A device holds
+ * its blocks independently and a session need not produce all of them, so an approval replaces
+ * only the blocks it holds. `later` is what the device approved after this one, newest first.
+ */
+export function supersededBlocks<Time>(
+  blocks: Record<string, unknown>,
+  later: { blocks: Record<string, unknown>; validFrom: Time }[],
+): Record<string, Time | null> {
+  const oldestFirst = [...later].reverse();
+  return Object.fromEntries(
+    Object.keys(blocks).map((name) => [
+      name,
+      oldestFirst.find((approval) => name in approval.blocks)?.validFrom ?? null,
+    ]),
+  );
+}
+
+/** The blocks no later approval replaced, which are all a write to the device may send. */
+export function blocksInForce<Block>(calibration: {
+  blocks: Record<string, Block>;
+  blockSupersededAt: Record<string, unknown>;
+}): Record<string, Block> {
+  return Object.fromEntries(
+    Object.entries(calibration.blocks).filter(
+      ([name]) => calibration.blockSupersededAt[name] === null,
+    ),
+  );
 }
 
 /** Whether any block produced coefficients; a run with none is a failure. */
