@@ -245,13 +245,19 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
    set everything up before you select **Continue** or **Record**. **Stop** ends
-   the run without recording anything. When a run stops or ends, the bench
-   switches off every light it drove. A lamp, a supply or a MultispeQ keeps its
-   light when its cable comes loose, so the page names it as one that may still
-   be on: switch it off by hand. If the platform cannot be reached when the
-   run ends, the readings stay on the page and **Record these readings again** sends
-   them once more. If the platform refuses them, the page says why, and you start a
-   new run.
+   the run without recording anything. If the serial line loses data while the
+   device answers, that reading is not used and the run stops with the reason, so
+   run it again. If the platform cannot be reached when the run ends, the readings
+   stay on the page and **Record these readings again** sends them once more. If the
+   platform refuses them, the page says why, and you start a new run.
+   When a run stops or ends, the bench switches off every light it drove. The page
+   names a light that may still be on, whichever step you are at: switch it off by
+   hand. That can be any lamp, supply or device that did not take the command to
+   switch off, or a lamp, a supply or a MultispeQ whose cable came loose while it
+   was lit, since each of them keeps its light without the cable. An Ambit gets its
+   power from the cable, so it goes dark with it. The page stops naming a lamp or a
+   supply once you connect it again. A MultispeQ you connect again is switched off
+   at once, and stays named only if that fails.
    A step that names the unit asks first, showing the name the unit holds now
    beside the one from the device's record. **Write the name** writes it and reads
    it back; **Cancel the run** ends the run with nothing written. If the unit reads
