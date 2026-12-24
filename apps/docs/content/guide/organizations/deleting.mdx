@@ -18,19 +18,24 @@ This is deliberate: published work should not disappear behind one confirmation 
 
 ## Emptying it, in order
 
-1. **Move what you want to keep.** Transfer each experiment, macro, protocol or workbook
-   to another organization or to your personal workspace — see
+1. **Move what you want to keep.** Transfer each experiment, macro, protocol, workbook or
+   device to another organization or to your personal workspace. See
    [Moving a resource](/guide/sharing/moving-resources).
 2. **Delete what you do not.**
-3. **Delete the devices and device groups.** They are the exception below.
+3. **Delete the device groups, and any device you cannot move yet.** They are the
+   exceptions below.
 4. **Delete the organization.**
 
 <Callout type="warn">
-  **Devices and device groups cannot be moved.** Every other resource type can be transferred out,
-  but neither of these has a transfer route — so an organization holding them can only be emptied by
-  *deleting* them. Deleting a device also revokes its certificate; deleting a group leaves its
-  devices alone, and only undoes the grouping and whatever it was shared with. Plan for that before
-  you start.
+  **Device groups cannot be moved.** Every other resource type can be transferred out, but a group
+  has no transfer route, so an organization holding groups can only be emptied by *deleting* them.
+  Deleting a group leaves its devices alone, and only undoes the grouping and whatever it was shared
+  with. Moving devices is being rolled out, so **Transfer** may not appear on a device for you yet.
+  Until it does, devices have to be deleted too, and deleting a device also revokes its certificate.
+  A device with recorded calibration runs cannot be deleted, only retired, and a retired device
+  still belongs to the organization. So an organization that holds one, retired or not, cannot be
+  deleted until you can move that device. A device you can move leaves the organization's groups on
+  its own. Plan for that before you start.
 </Callout>
 
 ## What deletion takes with it
@@ -41,6 +46,9 @@ Deleting an organization removes more than the organization row:
 - **Shares the organization itself held are withdrawn**, including shares on resources
   owned by _other_ organizations. If this lab had Can edit on a partner lab's
   experiment, that access disappears too.
+- **The bench instruments it declared are kept, and nobody can edit them any more.**
+  Calibration procedures and recorded sessions elsewhere can name one, so they go on
+  reading the exact commands it was sent.
 - **Members are not deleted.** People keep their accounts and everything they own
   elsewhere; they simply stop being members of an organization that no longer exists.
 

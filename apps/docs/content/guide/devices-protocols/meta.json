@@ -3,8 +3,11 @@
   "pages": [
     "index",
     "borrowing-instruments",
+    "devices",
+    "device-groups",
     "multispeq",
     "calibration",
+    "firmware",
     "continuous-sensors",
     "protocols",
     "writing-protocols",

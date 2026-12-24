@@ -11,7 +11,7 @@ This page is the internal counterpart to [Device Integration](/developers/device
 
 ## How a device receives its configuration
 
-The onboarding configuration file is the canonical interface, and it assumes nothing about the device beyond storage: the operator downloads the JSON and loads it however the hardware allows (flashing during provisioning, SD card, a vendor tool). Every family supports this path, and for most it is the only one.
+The onboarding configuration file is the canonical interface, and it assumes nothing about the device beyond storage: the operator downloads the JSON and loads it however the hardware allows (flashing during setup, SD card, a vendor tool). Every family supports this path, and for most it is the only one.
 
 On top of that baseline there is one optional capability, declared per family in the registry:
 
@@ -20,7 +20,13 @@ On top of that baseline there is one optional capability, declared per family in
 | Download (always available) | none                         | The Onboarding tab offers the file; the operator delivers it out of band.                                                     |
 | Direct push (`SET_CONFIG`)  | `supportsStoredConfig: true` | The Onboarding tab additionally offers connect + push over serial or BLE; the file arrives as one `SET_CONFIG` command frame. |
 
-When push is off, the panel explains why with a per-family note: the inline-procedure families (MultispeQ, Ambit, MiniPAR) receive their procedure per measurement and have nothing to store, while Ambyte edge devices load their configuration at provisioning time and expose no onboarding commands over a direct connection. Only the generic family opts into the push today.
+When push is off, the panel explains why with a per-family note: the inline-procedure families (MultispeQ, Ambit, MiniPAR) receive their procedure per measurement and have nothing to store, while an Ambyte exposes no onboarding commands over a direct connection and gets its broker settings from the bench flash instead. Only the generic family opts into the push today.
+
+## Ambyte settings at the bench
+
+An Ambyte's broker settings and credentials reach it through the bench flash on its Firmware tab. The page calls `issueIotSettingsImage` once: the backend issues or rotates the certificate, onboards the device to the picked experiment, builds the NVS settings image and starts a `credentials` row in the device action record. The page holds the image in memory only and writes it with a release or alone (`FlashPlan.optionalOnly`), and a retry writes the same bytes after starting a row of its own (`startDeviceCredentialsWrite`). Each row is finished once (`finishDeviceCredentialsWrite`): succeeded when the restarted unit's `identity` names the thing name, failed with the session's reason otherwise. `IotDeviceActionRepository.findCredentialsNotOnUnit` marks a device whose newest credentials row has not succeeded and carried the certificate the device still holds. Each row keeps the certificate id, so credentials issued for download, which write no row and replace the certificate, clear the mark. The device detail carries it as `credentialsNotOnUnit`, and a list of devices can ask for many at once.
+
+The desktop flash tool in the Ambyte firmware repository retires once the bench flash has prepared an Ambyte end to end on production and the platform installs its schedule. Until then the firmware developers support it, and its users move to the Firmware tab.
 
 A device that wants push support must implement the `SET_CONFIG` frame documented in [Device Integration](/developers/device-integration#how-the-file-reaches-the-device), persist the delivered `config`, and treat each delivery as full desired state.
 
@@ -38,7 +44,7 @@ A device that wants push support must implement the `SET_CONFIG` frame documente
 | Web host       | `executeProtocolWithDriver` in `apps/web/hooks/iot/useIotProtocolExecution/useIotProtocolExecution.ts` | How protocol cells run per family: direct JSON or the `SET_CONFIG`/`RUN`/`GET_DATA` sequence.                    |
 | Web host       | `DOWNLOAD_ONLY_NOTE_KEYS` in `apps/web/components/iot-devices/device-config-delivery.tsx`              | The reason copy shown when push is unavailable, resolved through `@repo/i18n`.                                   |
 
-`@repo/iot` stays dependency-free, so `SENSOR_FAMILIES` is duplicated by hand from `zSensorFamily` rather than imported; the two lists differ deliberately when a family has no local identification handshake (Ambyte today).
+`@repo/iot` stays dependency-free, so `SENSOR_FAMILIES` is duplicated by hand from `zSensorFamily` rather than imported; the two lists differ deliberately when a family has no local identification handshake (`mobile` today). An Ambyte is recognised by its console prompt and its `identity` reply, and only by a host that passes `recogniseAmbyte` to `identifyDevice`; the device group's **Bench** tab does.
 
 Two things intentionally do **not** change per family:
 
@@ -47,14 +53,14 @@ Two things intentionally do **not** change per family:
 
 ## Current families
 
-| Family      | Product   | Local transports              | Config push | Protocol cells over a direct connection         | Driver                |
-| ----------- | --------- | ----------------------------- | ----------- | ----------------------------------------------- | --------------------- |
-| `multispeq` | MultispeQ | serial (BT Classic on native) | no          | yes, protocol JSON sent directly                | `MultispeqDriver`     |
-| `ambit`     | Ambit     | serial                        | no          | yes, protocol JSON sent directly                | `AmbitDriver`         |
-| `minipar`   | MiniPAR   | serial                        | no          | yes, protocol JSON sent directly                | `MiniParDriver`       |
-| `ambyte`    | Ambyte    | serial                        | no          | generic compatibility path for protocol testing | `GenericDeviceDriver` |
-| `generic`   | none      | serial, BLE                   | yes         | `SET_CONFIG` / `RUN` / `GET_DATA` sequence      | `GenericDeviceDriver` |
-| `mobile`    | none      | none                          | no          | n/a, the phone runs the app itself              | none                  |
+| Family      | Product   | Local transports              | Config push | Protocol cells over a direct connection         | Driver                                                                |
+| ----------- | --------- | ----------------------------- | ----------- | ----------------------------------------------- | --------------------------------------------------------------------- |
+| `multispeq` | MultispeQ | serial (BT Classic on native) | no          | yes, protocol JSON sent directly                | `MultispeqDriver`                                                     |
+| `ambit`     | Ambit     | serial                        | no          | yes, protocol JSON sent directly                | `AmbitDriver`                                                         |
+| `minipar`   | MiniPAR   | serial                        | no          | yes, protocol JSON sent directly                | `MiniParDriver`                                                       |
+| `ambyte`    | Ambyte    | serial                        | no          | generic compatibility path for protocol testing | `AmbyteDriver` at the bench, `GenericDeviceDriver` for protocol cells |
+| `generic`   | none      | serial, BLE                   | yes         | `SET_CONFIG` / `RUN` / `GET_DATA` sequence      | `GenericDeviceDriver`                                                 |
+| `mobile`    | none      | none                          | no          | n/a, the phone runs the app itself              | none                                                                  |
 
 The `mobile` family is special: phones register themselves silently when someone signs into the mobile app (one Thing per install, Cognito-authenticated, no certificate lifecycle), so it never appears in the manual registration dialog, has no credentials or onboarding surface, and cannot be selected as a protocol family.
 

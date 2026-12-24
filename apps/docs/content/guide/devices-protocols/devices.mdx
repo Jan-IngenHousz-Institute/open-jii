@@ -1,0 +1,180 @@
+---
+title: "Devices"
+description: "Find your devices, register new ones, follow a device's status and open its tabs."
+---
+
+{/* verified: code@d42d13ec5c 2026-12-21 */}
+
+**Devices** in the sidebar is the registry of your hardware: every MultispeQ, Ambyte,
+Ambit, MiniPAR, generic device and phone you can see, with its status and whether it is
+on the broker right now. A device enters the registry when someone registers it, either
+from this page or on the spot, while the unit is connected at a bench.
+
+## What you need
+
+- An openJII account. Anyone signed in can register a device, into their personal
+  workspace or into an organization they belong to.
+- The unit's serial number. For a MultispeQ that is its full Bluetooth address; see
+  [A MultispeQ's address](#a-multispeqs-address).
+- To change a registered device, **Can edit** on it. Owners and Admins of the
+  organization that holds the device have it, and anyone with **Can edit** can give it to
+  you on the device's **Collaborators** tab. **Can view** is enough to open the device
+  and see its overview, monitoring, lineage, firmware and calibration.
+
+## The device list
+
+The top of the page shows how your devices are doing right now: how many are online,
+how many need attention, the data that flowed in over the selected window and the
+latest broker events. **Needs attention** names each stuck device once, most actionable
+first: **Needs a certificate**, **Never connected**, or **Connected, no data**.
+
+Below that, search by name or serial number. You can enter part of a serial number or a
+close spelling of a name. The closest matches appear first, as in the command palette.
+Use **Family** to narrow the results. The list loads 20 devices per page. Use
+**Previous** and **Next** to move between pages.
+
+If you belong to more than one organization, counting your personal workspace, the
+line under each device's name also says which one owns it. A device of your own
+personal workspace reads **Personal workspace**, and one that a colleague shared with
+you from theirs reads **Another person's personal workspace**.
+
+In **Filter**, choose **Status** or **Family** and tick one or more values. Each status
+shows its device count for the current search and the other filters. Picking a status
+keeps the other status counts visible. Values within one filter match either choice,
+while different filters apply together. Remove a chip to drop one value, or choose
+**Clear filters** to remove all filters and keep your search and sort.
+
+If calibration is enabled for your account, **Filter** also offers **Bench reference**,
+which tells the units your lab calibrates others against from the rest; see
+[Bench references](/guide/devices-protocols/calibration#bench-references).
+
+![The device list with the Filter menu open on Status, showing a device count beside each status](/img/guide/web/devices-list.webp)
+
+Click **Name**, **Status**, **Family** or **Registered** once for ascending order, again
+for descending order and a third time to clear the sort. Hold Shift to sort by two
+columns. **Reset sorting** restores relevance when searching and newest registered
+first when browsing. The URL saves your search, filters, sort and page. Reload or share
+the link to reopen the same view. Changing the search, filters or sort returns the list
+to page 1.
+
+**Groups**, under the list, gathers devices you manage together. A group has its own
+[monitoring](/guide/devices-protocols/continuous-sensors#monitor-a-device-group), and a
+**Bench** tab that connects its members' units to your computer; see
+[Device groups](/guide/devices-protocols/device-groups).
+
+## Register a device
+
+Select **Register device** and fill in:
+
+- **Serial number**, the unit's physical identifier.
+- **Device type**, its family.
+- **Name**, optional, the label the list shows.
+- **Owning organization**, the personal workspace unless you pick one of your
+  organizations. Members of that organization can read the device.
+
+Registering creates the device's record and nothing else: no certificate is issued and
+nothing is set up for the unit to connect yet. A device that streams over MQTT gets its
+certificate later, on its **Credentials** tab; see
+[Continuous sensors](/guide/devices-protocols/continuous-sensors#register-the-device-and-issue-credentials).
+
+A serial number belongs to one organization, however it is written: letter case and
+separators such as colons do not count, so `a4cf12aa93b0` is the same serial as
+`A4:CF:12:AA:93:B0`. If the serial is already registered in the organization you
+chose, the dialog says the device is already registered. If it is registered in
+another organization, the dialog says so without naming that organization, and asks
+you to contact its owner. Either way nothing is registered and what you typed stays in
+the form.
+
+### A MultispeQ's address
+
+A MultispeQ registers under its full Bluetooth address, six bytes such as
+`A0:B1:C2:D3:E4:F5`. Over USB the unit reports only four bytes of it, which are not
+enough to tell two units apart, so the dialog refuses anything shorter than six bytes.
+The phone or computer the MultispeQ is paired with lists the full address in its
+Bluetooth settings.
+
+### Register many at once
+
+**Bulk register** takes a batch of devices of one type, up to 100, optionally straight
+into a group. Paste one device per line, the serial alone or `serial, name`, or select
+**Import file**. Each line shows whether it is **Ready**, **Invalid**, a **Duplicate** of
+another line or **Already registered**, and only ready lines are registered. A MultispeQ
+line without its full Bluetooth address is invalid.
+
+## Register a unit on the spot
+
+A unit you have just connected can be registered without leaving what you were doing.
+
+**Flash a unit** on this page identifies a MiniPAR, an Ambit or an Ambyte plugged into
+the computer, offers **Register this unit** when no device matches it, and flashes it, as
+[Flash a unit](/guide/devices-protocols/firmware#flash-a-unit) describes.
+
+An Ambit names its serial when openJII asks it, which firmware 1.3.0 and later
+answers, so a new one is registered like any other unit that reports its serial. One
+registered with the bytes of its address in the opposite order is matched to its device.
+On older firmware it reports no serial and is registered by hand.
+
+A MiniPAR on firmware from mid-June 2026 reports its MAC and is looked up like any unit.
+On older firmware it reports no serial, so you register it by hand and type the serial.
+
+A MiniPAR or an Ambit may be registered under a typed serial, such as the label on its
+case, and the MAC the unit reports cannot be compared with one. When a MAC matches
+nothing while you can see devices of its family that are not retired and hold such a
+serial, **Flash a unit** names those devices above **Register this unit**, and flashing
+one says that the unit could not be checked.
+
+A protocol's **Connect & Test** panel does the same: a connected unit that matches no
+device you can see offers **Register this device**, and you stay on the protocol to keep
+testing. If a flash still runs on the port you pick, the panel says so and leaves the unit
+alone. A MiniPAR or an Ambyte whose MAC matches nothing may still be a device of its family
+that is registered under a typed serial. When you can see such devices that are not
+retired, the panel names up to three of them above the button, so select it only if the
+unit is none of them. A unit that reports no serial is always offered **Not registered yet?
+Register this device**, since the panel cannot tell whether it is registered.
+
+If openJII cannot be asked which device a unit is, the page and the panel say so
+and offer **Ask again**, and neither offers to register the unit until it answers.
+
+## Status
+
+Each device carries a status that says how far its setup has come:
+
+| Status          | Meaning                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------- |
+| **Registered**  | In the registry, with no certificate.                                                          |
+| **Provisioned** | Holds a certificate, so it can connect to the broker.                                          |
+| **Onboarded**   | Bound to at least one experiment.                                                              |
+| **Revoked**     | Its certificate was withdrawn. Issuing a new one restores it.                                  |
+| **Retired**     | Taken out of service on purpose. Its record and history stay until you reinstate or delete it. |
+
+Retiring revokes the certificate and drops the device out of attention lists and
+pickers. Retire, reinstate and delete a device from **Actions** on its page, with **Can
+edit**. A device with recorded calibration runs cannot be deleted, because deleting it
+would delete the runs too, so retire it instead.
+
+Whether the device is on the broker right now is a separate live indicator beside the
+status: Online, Offline, Never connected, or Unknown when the fleet index is
+unavailable. A phone has no certificate and picks its experiment in the app, so it
+shows the connectivity indicator only, reading Idle when the app is closed. Retiring a
+phone cuts it off by detaching the identity the app signs in with, and a retired phone
+carries the Retired badge like any other device.
+
+## A device's tabs
+
+Open a device from the list to see its page. Which tabs it has depends on the device's
+family and your access:
+
+| Tab               | What it holds                                                                                                                                      | Shown                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| **Overview**      | What the device is: its serial, family, visibility and when it was registered, with cards for its experiments, activity, firmware and calibration. | Always                                                |
+| **Credentials**   | Issue, rotate or revoke the device's certificate.                                                                                                  | With **Can edit**, on an Ambyte or a generic device   |
+| **Onboarding**    | The experiments it streams into, and the configuration it is handed.                                                                               | With **Can edit**, on an Ambyte or a generic device   |
+| **Firmware**      | What it runs, what JII has published for its family, and how updates reach it.                                                                     | Ambyte, Ambit and MiniPAR                             |
+| **Calibration**   | Its bench sessions and the calibration in force; see [Calibration](/guide/devices-protocols/calibration).                                          | Accounts with calibration switched on, not for phones |
+| **Collaborators** | Who else has access to the device.                                                                                                                 | When you can share it, or leave it                    |
+| **Lineage**       | How the device's identity carries through the broker into the warehouse, and where its measurements landed.                                        | Always                                                |
+| **Monitoring**    | Live broker connectivity and what its data looks like over time.                                                                                   | Always                                                |
+
+For the measurement side of each family, see
+[MultispeQ](/guide/devices-protocols/multispeq) and
+[Continuous sensors](/guide/devices-protocols/continuous-sensors).

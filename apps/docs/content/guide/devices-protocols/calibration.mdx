@@ -31,6 +31,7 @@ it finishes leaves no run on record.
   | Calibrate the device at the bench                   | **Can edit**, and you can see the calibration procedure |
   | Approve or reject a session                         | **Can edit**                                            |
   | Write approved coefficients to the device           | **Can edit**, and you can see the calibration procedure |
+  | Mark the device as a bench reference, or unmark it  | **Can edit**                                            |
 
   Owners and Admins of the organization that holds the device have **Can edit**
   on it, and anyone with **Can edit** can give it to you on the device's
@@ -165,6 +166,37 @@ tab. Both also reach you by email while **Devices and calibration** is on under
 Account → Notifications. Nobody is told about their own action.
 
 {/* MEDIA: SHOT (needs a calibration rig and an account with calibration switched on) the device Calibration tab with the In force card, and the wizard's Review step. */}
+
+## Bench references
+
+A bench reference is a unit your lab keeps to calibrate other units against,
+such as the reference MiniPAR on an automated MiniPAR bench. On the bench it
+looks like the unit under test, so openJII lets you mark it.
+
+To mark a device, open it from **Devices** and choose **Actions** → **Mark as
+bench reference**. **Remove bench reference mark** in the same menu takes the
+mark off. Both need **Can edit** on the device, and a phone, which cannot be
+calibrated, cannot be marked. While a device is marked, its header shows a
+**Bench reference** badge and its **About** card names who set the mark and
+when. On the **Devices** list, the **Bench reference** filter shows only marked
+or only unmarked devices.
+
+openJII refuses to calibrate a marked device, because calibrating the reference
+by mistake would shift every unit calibrated against it afterwards. The refusal
+comes when the run is recorded, and nothing is recorded against the device.
+
+The mark does not stop the unit from being the reference in someone else's run:
+connect it under the bench's reference role as usual.
+
+### Recalibrate a bench reference
+
+1. Open the reference from **Devices** and choose **Actions** → **Remove bench
+   reference mark**.
+2. Calibrate it like any other device, starting from its **Calibration** tab.
+3. Choose **Actions** → **Mark as bench reference** again.
+
+Until you mark it again, the bench treats the unit like any other, so mark it
+before you calibrate other units against it.
 
 For the measurement side of each device, see
 [MultispeQ](/guide/devices-protocols/multispeq) and

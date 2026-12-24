@@ -7,8 +7,8 @@ This guide walks through everything a device implementer needs to stream measure
 
 ## Prerequisites
 
-1. **Register the device** on the platform under Devices, with its serial number and family. Registration creates the cloud identity (the _thing name_) the device authenticates as.
-2. **Issue a certificate** from the device's Credentials tab. The one-time download bundle contains the device certificate, its private key, and the Amazon Root CA. Store all three on the device; the private key never leaves it.
+1. **Register the device** on the platform under Devices, with its serial number and family. Registration stores the name of the cloud identity the device will authenticate as (the _thing name_) and returns it, but creates nothing in the cloud yet.
+2. **Issue a certificate** from the device's Credentials tab. Issuing creates the cloud identity under that thing name, then the certificate. The one-time download bundle contains the device certificate, its private key, and the Amazon Root CA. Store all three on the device; the private key never leaves it. Only a device that connects to the broker itself is issued credentials: a MiniPAR, an Ambit or a MultispeQ never is.
 3. **Onboard the device** to one or more experiments from its Onboarding tab. Onboarding issues the configuration file described below.
 
 ## Connecting
@@ -97,7 +97,7 @@ Publish with QoS 1. The payload schema per channel is documented in the [AsyncAP
 
 ## How the file reaches the device
 
-The platform assumes nothing about your hardware beyond storage: the downloaded file is the canonical transport, and how it lands on the device is up to your provisioning flow (flashed during setup, copied to an SD card, written by a vendor tool). Every family supports this path.
+The platform assumes nothing about your hardware beyond storage: the downloaded file is the canonical transport, and how it lands on the device is up to your setup flow, the same one that stores the credentials bundle (flashed, copied to an SD card, written by a vendor tool). Every family supports this path.
 
 Push-capable families can additionally receive the file over a direct serial or BLE connection as one command frame:
 
@@ -107,7 +107,13 @@ Push-capable families can additionally receive the file over a direct serial or 
 
 Persist the payload's `config` and treat it as the new full state. A custom build that wants the push must accept this frame; today only generic-family devices do.
 
-The other families are download-only, for two different reasons: MultispeQ, Ambit, and MiniPAR instruments do not store a configuration at all (their procedure travels inline per measurement), while Ambyte edge devices load the file at provisioning time and expose no onboarding commands over a direct connection.
+The other families are download-only, for two different reasons: MultispeQ, Ambit, and MiniPAR instruments do not store a configuration at all (their procedure travels inline per measurement), while Ambyte edge devices expose no onboarding commands over a direct connection.
+
+### Ambyte settings at the bench
+
+An Ambyte takes its broker settings, credentials, experiment, Wi-Fi network and time zone from a settings image written at the bench, not from the downloaded file. The [bench flash](/guide/devices-protocols/firmware#flash-an-ambyte) on the device's Firmware tab asks the platform to issue the credentials and build the image (`POST /api/v1/devices/{deviceId}/settings-image`), holds the bytes in the page, and writes them with a release, or alone, at the settings partition (0x9000). After the restart the unit's console `identity` must name the device's thing name, and the page sets the clock with `rtc set`. The time zone is worked out in the browser from the coordinates of the experiment's locations, which near a border can give the neighbouring zone, and has to be one the firmware's zone table holds. Once the write is recorded the page asks the console's `status` for up to 60 seconds whether the unit holds an address on its Wi-Fi network. That line is printed for people and is not part of the versioned console contract, so a unit that prints it differently reads as not checked, never as not joined. The platform does not install the unit's schedule yet.
+
+Until now an Ambyte was prepared with the desktop flash tool from its firmware repository. That tool retires once the bench flash has prepared an Ambyte end to end on production and the platform installs its schedule. Until then the firmware developers support it, and its users move to the Firmware tab.
 
 How these capabilities are declared inside the platform, and how to add support for a new device, is covered in [Device support](/developers/extending/device-support).
 
@@ -121,7 +127,7 @@ A minimal Arduino/ESP32 sketch using `PubSubClient` and `ArduinoJson`. It reads 
 #include <PubSubClient.h>
 #include <WiFiClientSecure.h>
 
-// Stored on flash during provisioning:
+// Stored on flash during setup:
 //   /config.json    the onboarding configuration file
 //   /device.crt     device certificate        (credentials bundle)
 //   /device.key     device private key        (credentials bundle)
@@ -187,7 +193,7 @@ void publishExperiment(JsonObjectConst experiment) {
 void setup() {
   LittleFS.begin();
   deserializeJson(config, readFile("/config.json"));
-  WiFi.begin();  // credentials from your provisioning flow
+  WiFi.begin();  // credentials from your setup flow
   while (WiFi.status() != WL_CONNECTED) delay(500);
   connectMqtt();
 }
@@ -205,7 +211,7 @@ void loop() {
 
 Firmware for JII-managed families (ambyte, ambit, miniPAR) is delivered with
 [AWS IoT Jobs](https://docs.aws.amazon.com/iot/latest/developerguide/key-concepts-jobs.html).
-JII starts a rollout from a reviewed workflow; a device is never updated from the platform UI, and the device does not poll for releases.
+JII starts a rollout from a reviewed workflow, and the device does not poll for releases. The platform UI updates a device only by a [bench flash](/guide/devices-protocols/firmware#flash-at-the-bench), which writes a release onto a MiniPAR, an Ambit or an Ambyte over its USB cable.
 
 ### What the device subscribes to
 

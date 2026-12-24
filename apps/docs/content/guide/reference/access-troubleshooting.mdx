@@ -119,8 +119,9 @@ Resource visibility decides whether the **resource** can be read by anyone.
 ## I can't move my resource out
 
 **Why** — one of the two sides failed. You need Owner or Admin of the organization losing
-it, and you need to be able to create in the destination. **Devices cannot be moved at
-all**, whoever you are.
+it, and you need to be able to create in the destination. A device follows the same two
+rules, but a phone's own device never moves, and moving devices is not yet open to
+everyone. Device groups cannot be moved at all.
 
 **What to change** — see [Moving a resource](/guide/sharing/moving-resources).
 
@@ -129,10 +130,13 @@ all**, whoever you are.
 **Why** — moving withdraws every team share on the resource, and swaps which
 organization's roles apply. It also withdraws the destination organization's own share,
 because its members now reach the resource through their roles. Shares held by a person
-or by any other organization survive.
+or by any other organization survive. A device goes further: it leaves the old
+organization's experiments and groups, and the shares held by that organization's members
+are withdrawn as well.
 
 **What to change** — re-share with a team in the destination organization if a group lost
-access.
+access. For a device, share it again with anyone who still needs it, and onboard it to the
+destination's experiments.
 
 ## I invited someone and nothing happened
 
@@ -178,6 +182,7 @@ resources under it as well.
 **Why** — it still owns work. Deletion never destroys the work behind a single dialog, so
 it is refused while any experiment, macro, protocol, workbook or device remains.
 
-**What to change** — transfer out what you want to keep and delete the rest. Devices must
-be deleted, since they cannot be moved. See
+**What to change** — transfer out what you want to keep and delete the rest. Device groups
+must be deleted, since they cannot be moved. Moving devices is being rolled out, so until
+**Transfer** appears on a device for you, devices must be deleted too. See
 [Delete an organization](/guide/organizations/deleting).

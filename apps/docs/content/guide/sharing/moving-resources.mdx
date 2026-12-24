@@ -1,6 +1,6 @@
 ---
 title: "Moving a resource to another workspace"
-description: "Transfer an experiment, macro, protocol or workbook between your personal workspace and an organization — and what changes about access when you do."
+description: "Transfer an experiment, macro, protocol, workbook or device between your personal workspace and an organization, and what changes about access when you do."
 ---
 
 {/* verified: code@f814dca2b 2026-10-29 */}
@@ -40,31 +40,72 @@ Both sides are checked:
   be stranded in an organization nobody can act on.
 </Callout>
 
-## Devices and device groups cannot be moved
+## Moving a device
 
-Experiments, macros, protocols and workbooks can all be transferred. **Devices cannot** —
-there is no transfer route for them at all. A device stays with the organization that
-registered it until the device is deleted.
+A device moves from **Owning organization** in the About card on its Overview tab.
+Moving devices is being rolled out, so **Transfer** may not appear there for you yet. A
+phone's own device never moves: it stands for one person's app install, and stays with
+the person whose app registered it.
 
-**Device groups cannot be moved either**, for the same reason one step removed: a group is
-its list of devices, and those devices are pinned to the organization that registered
-them. A group that moved on its own would arrive without them.
+A device leaves more behind than other resources do:
+
+- It leaves every experiment and every group of the organization it moves out of, and
+  those that organization's members made in their personal workspaces. Experiments and
+  groups of other organizations keep it, and so do those of the workspace it moves into.
+  Someone who can still onboard the device can add it to their experiment again.
+- Everyone who reached it only through that organization loses access, and so do that
+  organization's members it was shared with directly. Shares held by people outside it
+  survive.
+- Its calibration runs and its certificate move with it. The runs keep pointing at the old
+  organization's calibrations, which the new owners can open only if those calibrations
+  are public or shared with them. Export the runs you want to keep before you move the
+  device: on its **Calibration** tab, open each run under **Bench sessions** and choose
+  **Export** (see [What is in force](/guide/devices-protocols/calibration#what-is-in-force)).
+  Copies of the old private key work until the certificate is rotated, so
+  [rotate it](/guide/devices-protocols/devices) at the next visit.
+- A deployed Ambyte keeps sending to the experiments it left, and those experiments list it
+  as sending without onboarding, until someone visits the unit and changes the experiment
+  it sends to. Before you confirm, the Transfer dialog says how many experiments of the
+  organization there are. It does not count or name the ones in personal workspaces.
+
+### Moving a device to a partner
+
+One person makes the move, and that person has to belong to both organizations: Owner or
+Admin of the one that owns the device, and a member of the one receiving it. For a partner
+organization, that usually means you join theirs. One of its Owners or Admins
+[invites you](/guide/organizations/people-and-roles#invite-someone), or you
+[ask to join](/guide/organizations/finding-and-joining#ask-to-join) and they approve.
+The other way round works too: invite the partner into your organization and make them an
+Admin, though that gives them authority over everything else your organization owns.
+
+<Callout type="info">
+  If the partner only needs to use the device and ownership need not change, share it with them
+  instead. **Can edit** on the device's **Collaborators** tab lets them onboard it to their
+  experiments, calibrate it and manage its certificate, while the device stays in your organization
+  with its experiments and groups. That is the lighter choice, and you can withdraw the share at any
+  time.
+</Callout>
+
+**Device groups cannot be moved.** A group is its list of devices, and each device moves
+on its own, leaving behind the groups of the organization it left. To take a group along,
+move its devices and create the group again in the destination organization.
 
 This matters when you are trying to empty an organization before
 [deleting it](/guide/organizations/deleting).
 
 ## What changes, and what doesn't
 
-|                                                   | After the move                                                                                   |
-| :------------------------------------------------ | :----------------------------------------------------------------------------------------------- |
-| The destination's roles                           | Start applying immediately — its Owners and Admins can edit, its Members can read and contribute |
-| The old organization's roles                      | Stop applying. People who only had access through it lose it                                     |
-| Shares held by a **person**                       | Survive                                                                                          |
-| Shares held by the **organization it moves into** | **Removed.** Its members reach it through membership instead                                     |
-| Shares held by any **other organization**         | Survive                                                                                          |
-| Shares held by a **team**                         | **Removed.** Every team share on the resource is withdrawn by the move                           |
-| Visibility and embargo                            | Unchanged. Moving does not publish or unpublish anything                                         |
-| The data itself                                   | Unchanged — measurements, annotations and versions all move with it                              |
+|                                                                 | After the move                                                                                   |
+| :-------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| The destination's roles                                         | Start applying immediately — its Owners and Admins can edit, its Members can read and contribute |
+| The old organization's roles                                    | Stop applying. People who only had access through it lose it                                     |
+| Shares held by a **person**                                     | Survive                                                                                          |
+| On a device, shares held by **members of the old organization** | **Removed.** They reached it through that organization                                           |
+| Shares held by the **organization it moves into**               | **Removed.** Its members reach it through membership instead                                     |
+| Shares held by any **other organization**                       | Survive                                                                                          |
+| Shares held by a **team**                                       | **Removed.** Every team share on the resource is withdrawn by the move                           |
+| Visibility and embargo                                          | Unchanged. Moving does not publish or unpublish anything                                         |
+| The data itself                                                 | Unchanged — measurements, annotations and versions all move with it                              |
 
 <Callout type="warn">
   The team share removal is the one that surprises people. If a field crew reached the experiment

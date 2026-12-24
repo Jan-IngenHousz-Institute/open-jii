@@ -23,9 +23,8 @@ HMAC headers used by trusted service webhooks.
 
 The MQTT gateway and ingestion family for autonomous sensors. Its enum/API value
 is `ambyte`. Ambyte ingestion and IoT registration exist; mobile local connection
-and device monitoring are not the current workflow. Web protocol testing can run
-the `ambyte` family through the generic device driver over BLE or USB/serial as a
-compatibility path; a dedicated Ambyte BLE integration is planned, not built.
+and device monitoring are not the current workflow. The web app talks to an Ambyte
+over its USB cable, to test it and to flash it at the bench.
 Legacy `ambyte` rows are not provenance-clean: migration `0037` remapped existing
 `ambit` rows to `ambyte` before migration `0038` re-added `ambit`, so some stored
 `ambyte` data was captured by an Ambit. openJII records this and does not rewrite
@@ -37,6 +36,12 @@ A leaf measurement device in the `ambit` family, distinct from the Ambyte
 gateway. The web workbook host can identify it over USB serial and send direct
 command cells for calibration or spot readings. Full Ambit measurements run
 through its Ambyte gateway rather than a direct protocol cell.
+
+### Bench
+
+A computer with units and reference instruments on its USB ports, where a bench operator
+prepares units: registers them, flashes them and calibrates them. See
+[Calibrate a device](/guide/devices-protocols/calibration#calibrate-a-device).
 
 ### Bronze, Silver, Gold
 
@@ -68,16 +73,19 @@ Exports are created for one table at a time.
 
 ### Device
 
-In researcher-facing copy, handheld hardware requiring regular human operation,
-such as a MultispeQ. Some technical interfaces use “device” more broadly for
-registered IoT hardware.
+Any unit registered to an organization, whatever its family: a MultispeQ, an
+Ambyte, an Ambit, a MiniPAR, a phone or a generic device. Its page shows its
+family, its serial, its device identifier and how far its setup has come. See
+**Unit** and **Register**.
 
 ### Device status
 
 How far a device's setup has come: Registered (in the registry, no certificate),
 Provisioned (certificate issued), Onboarded (bound to an experiment). Revoked means
 the certificate was withdrawn; Retired means it was taken out of service on purpose
-and keeps its history. Broker connectivity is shown separately.
+and keeps its history. Broker connectivity is shown separately. A MiniPAR, an Ambit
+and a MultispeQ are never issued credentials, so they stay Registered. See
+[Devices](/guide/devices-protocols/devices#status).
 
 ### Directory
 
@@ -101,6 +109,21 @@ settings. The create form has no species field; species belongs in metadata.
 Principles for making digital research outputs Findable, Accessible,
 Interoperable, and Reusable. FAIR does not mean that every dataset must be fully
 open, and public visibility alone does not establish FAIR compliance.
+
+### Flash
+
+To write a firmware release onto a unit over its cable at a bench, as opposed to
+a rollout, which sends a release to devices over the air. Each flash is recorded
+on the device's **Firmware** tab. See
+[Flash at the bench](/guide/devices-protocols/firmware#flash-at-the-bench).
+
+### Issue credentials
+
+Creating a device's certificate, and its **thing** on the broker if it has none
+yet, from the device's **Credentials** tab. Only a device that connects to the
+broker itself, such as an Ambyte or a generic device, is issued credentials. A
+MiniPAR, an Ambit and a MultispeQ never connect to the broker, and a phone signs in
+through the app, so their device page has no Credentials tab.
 
 ### Join request
 
@@ -126,8 +149,9 @@ other non-measurement variables relevant to the study.
 
 ### Move
 
-Changing which workspace owns a resource — from your personal workspace into an
-organization, or between organizations. Devices cannot be moved.
+Changing which workspace owns a resource: from your personal workspace into an
+organization, or between organizations. A device that moves leaves the old
+organization's experiments and groups. Device groups cannot be moved.
 
 ### MultispeQ
 
@@ -170,17 +194,37 @@ The record of where data came from and what happened to it: experiment, device,
 contributor, protocol, workbook version, timestamp, source system, transformations,
 annotations, and export or migration context.
 
+### Register
+
+Adding a unit to an organization as a device, by its family and serial.
+Registering stores the device identifier the unit will connect under, but creates
+nothing on the broker until credentials are issued. A serial that another
+organization already holds is refused, without naming who holds it.
+
 ### Sensor
 
 In researcher-facing copy, autonomous hardware that records observations over
 time with little interaction after setup. In technical UI, **sensor family** is
 also the legacy shared enum for MultispeQ, Ambyte, Ambit, MiniPAR, and generic
 hardware; that technical field name does not make the Ambyte gateway a sensor.
+The phone app calls any connected measuring unit a sensor.
 
 ### Team
 
 A named subgroup of one organization's members, used to share with a group in one
 step. Teams are flat, and deleting one withdraws every share it held.
+
+### Thing
+
+The identity a device connects to the broker as. The device page calls its name
+the **device identifier**. Registering stores the name, and issuing credentials
+creates the thing under it.
+
+### Unit
+
+A physical piece of hardware, identified by its family and the serial it
+reports, such as one MultispeQ, one MiniPAR or one Ambyte. A unit becomes a
+device once it is registered to an organization.
 
 ### Visibility
 
