@@ -6,12 +6,14 @@ import {
   zExperimentChartDataConfig,
   zExperimentVisualization,
 } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
+import { zRowRevision } from "@repo/api/shared/revision";
 import { experimentVisualizations } from "@repo/database";
 
 // Create schemas for database operations
 export const createExperimentVisualizationSchema = createInsertSchema(experimentVisualizations)
   .omit({
     id: true,
+    revision: true,
     experimentId: true,
     createdAt: true,
     updatedAt: true,
@@ -26,17 +28,20 @@ export const updateExperimentVisualizationSchema = createInsertSchema(experiment
   .partial()
   .omit({
     id: true,
+    revision: true,
     experimentId: true,
     createdAt: true,
     updatedAt: true,
     createdBy: true,
   })
   .extend({
+    expectedRevision: zRowRevision.optional(),
     config: zExperimentChartConfig,
     dataConfig: zExperimentChartDataConfig,
   });
 
 export const selectExperimentVisualizationSchema = zExperimentVisualization.extend({
+  revision: zRowRevision,
   createdAt: z
     .date()
     .refine(

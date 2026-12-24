@@ -1,6 +1,12 @@
 import { z } from "zod";
 
 import {
+  changeRequired,
+  hasChanges,
+  zExpectedRevision,
+  zRowRevision,
+} from "../../../shared/revision.ts";
+import {
   zExperimentDataFilter,
   zExperimentDataFilterOperator,
   zExperimentDataFilterValue,
@@ -106,6 +112,7 @@ export const zExperimentDashboard = z.object({
   createdByName: z.string().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
+  revision: zRowRevision.optional(),
 });
 
 export const zExperimentDashboardList = z.array(zExperimentDashboard);
@@ -117,7 +124,12 @@ export const zCreateExperimentDashboardBody = z.object({
   widgets: z.array(zExperimentDashboardWidget).optional(),
 });
 
-export const zUpdateExperimentDashboardBody = zCreateExperimentDashboardBody.partial();
+export const zUpdateExperimentDashboardBody = zCreateExperimentDashboardBody
+  .partial()
+  .extend({
+    expectedRevision: zExpectedRevision,
+  })
+  .refine(hasChanges, changeRequired);
 
 export const zListExperimentDashboardsQuery = z.object({
   limit: z.coerce.number().int().positive().max(100).default(50),

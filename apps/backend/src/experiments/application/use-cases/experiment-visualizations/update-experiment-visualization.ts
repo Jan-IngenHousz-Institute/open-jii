@@ -96,6 +96,7 @@ export class UpdateExperimentVisualizationUseCase {
 
         return updateResult.chain((updatedVisualizations: ExperimentVisualizationDto[]) => {
           if (updatedVisualizations.length === 0) {
+            if (data.expectedRevision !== undefined) return failure(AppError.staleSource());
             this.logger.error({
               msg: "Failed to update visualization",
               errorCode: ErrorCodes.EXPERIMENT_VISUALIZATIONS_UPDATE_FAILED,

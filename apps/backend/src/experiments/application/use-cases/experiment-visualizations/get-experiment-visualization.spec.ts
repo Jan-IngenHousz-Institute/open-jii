@@ -46,6 +46,7 @@ describe("GetExperimentVisualizationUseCase", () => {
         success({
           id: visualizationId,
           experimentId: experiment.id,
+          revision: "1",
           name: "Test Visualization",
           description: null,
           chartFamily: "basic",

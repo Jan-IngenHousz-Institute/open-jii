@@ -575,6 +575,13 @@
       "when": 1798116538005,
       "tag": "0081_assistant_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798122086965,
+      "tag": "0082_row_revisions",
+      "breakpoints": true
     }
   ]
 }

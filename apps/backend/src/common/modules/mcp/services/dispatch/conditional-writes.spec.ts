@@ -3,7 +3,13 @@ import { z } from "zod";
 
 import { contract } from "@repo/api/contract";
 import { agentWritesEnabled } from "@repo/auth/mcp";
-import { agentWrites, eq, experiments, workbookVersions } from "@repo/database";
+import {
+  agentWrites,
+  eq,
+  experimentDashboards,
+  experiments,
+  workbookVersions,
+} from "@repo/database";
 
 import { AttachWorkbookUseCase } from "../../../../../experiments/application/use-cases/attach-workbook/attach-workbook";
 import { CreateExperimentUseCase } from "../../../../../experiments/application/use-cases/create-experiment/create-experiment";
@@ -278,6 +284,7 @@ describe.runIf(agentWritesEnabled)("conditional published API writes", () => {
 
   const operations = {
     "experiments.updateExperiment": contract.experiments.updateExperiment,
+    "experiments.updateExperimentDashboard": contract.experiments.updateExperimentDashboard,
     "macros.updateMacro": contract.macros.updateMacro,
     "protocols.updateProtocol": contract.protocols.updateProtocol,
     "workbooks.updateWorkbook": contract.workbooks.updateWorkbook,
@@ -288,9 +295,9 @@ describe.runIf(agentWritesEnabled)("conditional published API writes", () => {
   type Operation = keyof typeof operations;
   type Input = { id: string } & Record<string, string>;
 
-  function web(name: Operation, { id, ...body }: Input) {
+  function web(name: Operation, { id, dashboardId = "", ...body }: Input) {
     const route = operations[name];
-    const path = app.resolveOrpcPath(route, { id });
+    const path = app.resolveOrpcPath(route, { id, dashboardId });
     const method = getOpenAPIMeta(route)?.method;
     const request =
       method === "PUT" ? app.put(path) : method === "PATCH" ? app.patch(path) : app.post(path);
@@ -318,15 +325,22 @@ describe.runIf(agentWritesEnabled)("conditional published API writes", () => {
     } else expect(JSON.stringify(agent.content)).toContain("FORBIDDEN");
   }
 
-  it.each(["macros.updateMacro", "protocols.updateProtocol", "workbooks.updateWorkbook"] as const)(
+  it.each([
+    "experiments.updateExperiment",
+    "macros.updateMacro",
+    "protocols.updateProtocol",
+    "workbooks.updateWorkbook",
+  ] as const)(
     "returns the full web edit and refuses stale and unauthorized saves for %s",
     async (name) => {
-      const create = (createdBy: string) => {
+      const create = async (createdBy: string) => {
         const data = {
           name: "Private design",
           createdBy,
           visibility: "private" as const,
         };
+        if (name === "experiments.updateExperiment")
+          return (await app.createExperiment({ ...data, userId: createdBy })).experiment;
         if (name === "macros.updateMacro") return app.createMacro(data);
         if (name === "protocols.updateProtocol") return app.createProtocol(data);
         return app.createWorkbook(data);
@@ -483,33 +497,57 @@ describe.runIf(agentWritesEnabled)("conditional published API writes", () => {
     expect(await receipts()).toMatchObject([{ outcome: "failed" }, { outcome: "failed" }]);
   }
 
-  it.each(["macros.updateMacro", "protocols.updateProtocol", "workbooks.updateWorkbook"] as const)(
-    "rejects a revision without changes on %s",
-    async (operation) => {
-      const row = { name: "Original", createdBy: userId };
-      const target =
-        operation === "macros.updateMacro"
-          ? await app.createMacro(row)
-          : operation === "protocols.updateProtocol"
-            ? await app.createProtocol(row)
-            : await app.createWorkbook(row);
-      const input = { id: target.id, expectedRevision: "1" };
-      const response = await web(operation, input).expect(400);
-      expect(response.body).toMatchObject({
-        defined: true,
-        code: "BAD_REQUEST",
-        data: {
-          issues: [{ message: "Provide at least one editable field besides expectedRevision." }],
-        },
-      });
-      await checkRefusal(operation, input, "BAD_REQUEST", "editable field");
-      const current = await app
-        .get(app.resolveOrpcPath(operations[operation], { id: input.id }))
-        .withAuth(userId, connection.email)
-        .expect(200);
-      expect(current.body).toMatchObject({ name: row.name, revision: "1" });
-    },
-  );
+  it.each([
+    "experiments.updateExperiment",
+    "experiments.updateExperimentDashboard",
+    "macros.updateMacro",
+    "protocols.updateProtocol",
+    "workbooks.updateWorkbook",
+  ] as const)("rejects a revision without changes on %s", async (operation) => {
+    const row = { name: "Original", createdBy: userId };
+    const create = async (): Promise<{ id: string; dashboardId?: string }> => {
+      if (operation === "macros.updateMacro") return app.createMacro(row);
+      if (operation === "protocols.updateProtocol") return app.createProtocol(row);
+      if (operation === "workbooks.updateWorkbook") return app.createWorkbook(row);
+      const { id } = (await app.createExperiment({ ...row, userId })).experiment;
+      if (operation === "experiments.updateExperiment") return { id };
+      const [dashboard] = await app.database
+        .insert(experimentDashboards)
+        .values({ ...row, experimentId: id })
+        .returning();
+      return { id, dashboardId: dashboard.id };
+    };
+    const { id, dashboardId } = await create();
+    const input = { id, ...(dashboardId && { dashboardId }), expectedRevision: "1" };
+    const response = await web(operation, input).expect(400);
+    expect(response.body).toMatchObject({
+      defined: true,
+      code: "BAD_REQUEST",
+      data: {
+        issues: [{ message: "Provide at least one editable field besides expectedRevision." }],
+      },
+    });
+    await checkRefusal(operation, input, "BAD_REQUEST", "editable field");
+    const current = await app
+      .get(app.resolveOrpcPath(operations[operation], { id, dashboardId: dashboardId ?? "" }))
+      .withAuth(userId, connection.email)
+      .expect(200);
+    expect(current.body).toMatchObject({ name: row.name, revision: "1" });
+  });
+
+  it.each([
+    ["archived", { status: "archived" }, { name: "Renamed" }],
+    ["public", { visibility: "public" }, { embargoUntil: "2020-01-01T00:00:00.000Z" }],
+  ] as const)("records a stale edit of an %s experiment as a refusal", async (_, state, change) => {
+    const { experiment } = await app.createExperiment({ name: "Original", userId, ...state });
+    await app.database
+      .update(experiments)
+      .set({ description: "Newer" })
+      .where(eq(experiments.id, experiment.id));
+    const input = { id: experiment.id, ...change, expectedRevision: "1" };
+    await web("experiments.updateExperiment", input).expect(409);
+    await checkRefusal("experiments.updateExperiment", input, "stale_source");
+  });
 
   it.each([
     ["macros.createMacro", { language: "python", code: "MQ==" }],

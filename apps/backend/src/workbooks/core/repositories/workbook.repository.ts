@@ -40,6 +40,7 @@ import {
   resourceRoleExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import { atRevision } from "../../../common/utils/row-revision";
 import {
   listingOrder,
   listingScope,
@@ -426,12 +427,7 @@ export class WorkbookRepository {
       const results = await this.database
         .update(workbooks)
         .set(changes)
-        .where(
-          and(
-            eq(workbooks.id, id),
-            revision === undefined ? undefined : sql`${workbooks.revision}::text = ${revision}`,
-          ),
-        )
+        .where(and(eq(workbooks.id, id), atRevision(workbooks.revision, revision)))
         .returning(workbookColumns);
 
       return results as unknown as WorkbookDto[];

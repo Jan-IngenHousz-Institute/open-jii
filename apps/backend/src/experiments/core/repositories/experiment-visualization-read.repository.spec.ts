@@ -7,6 +7,7 @@ import { assertFailure, assertSuccess, AppError } from "../../../common/utils/fp
 import { ExperimentVisualizationRepository } from "./experiment-visualization.repository";
 
 const validVisualization = () => ({
+  revision: "1",
   id: crypto.randomUUID(),
   experimentId: crypto.randomUUID(),
   name: "Saved chart",

@@ -7,7 +7,12 @@ import {
   zPaginationQuery,
   zResourceScope,
 } from "../../shared/listing.ts";
-import { changeRequired, hasChanges, zRowRevision } from "../../shared/revision.ts";
+import {
+  changeRequired,
+  hasChanges,
+  zExpectedRevision,
+  zRowRevision,
+} from "../../shared/revision.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zResourceSeries } from "../metrics/metrics.schema.ts";
 import { zVisibility } from "../visibility/visibility.schema.ts";
@@ -139,7 +144,7 @@ export const zCreateMacroRequestBody = z.object({
 
 export const zUpdateMacroRequestBody = z
   .object({
-    expectedRevision: zRowRevision.optional(),
+    expectedRevision: zExpectedRevision,
     name: z
       .string()
       .trim()

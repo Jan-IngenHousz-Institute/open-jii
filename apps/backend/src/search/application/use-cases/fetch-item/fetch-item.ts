@@ -174,6 +174,7 @@ export class FetchItemUseCase {
             workbookVersionId: experiment.workbookVersionId,
             createdAt: experiment.createdAt,
             updatedAt: experiment.updatedAt,
+            revision: experiment.revision,
           },
         });
       }

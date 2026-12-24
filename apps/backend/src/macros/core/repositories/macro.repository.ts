@@ -35,6 +35,7 @@ import {
   resourceRoleExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import { atRevision } from "../../../common/utils/row-revision";
 import {
   listingOrder,
   listingScope,
@@ -349,12 +350,7 @@ export class MacroRepository {
         .set({
           ...changes,
         })
-        .where(
-          and(
-            eq(macros.id, id),
-            revision === undefined ? undefined : sql`${macros.revision}::text = ${revision}`,
-          ),
-        )
+        .where(and(eq(macros.id, id), atRevision(macros.revision, revision)))
         .returning(macroColumns);
 
       // Best-effort cache invalidation — must not mask a successful write

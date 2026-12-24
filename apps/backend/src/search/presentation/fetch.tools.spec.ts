@@ -194,6 +194,7 @@ describe.each(["modern", "legacy"] as const)("fetch over %s", (era) => {
             visibility: "private",
             owner: { id: experiment.organizationId, name: null },
             workbookId: null,
+            revision: "1",
           },
         },
         protocol: {

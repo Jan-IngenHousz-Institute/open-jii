@@ -1,6 +1,6 @@
 import { Injectable, Inject } from "@nestjs/common";
 
-import { eq, experimentDashboards, desc, profiles, getTableColumns } from "@repo/database";
+import { and, eq, experimentDashboards, desc, profiles, getTableColumns } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
@@ -8,6 +8,7 @@ import {
   getAnonymizedFirstName,
   getAnonymizedLastName,
 } from "../../../common/utils/profile-anonymization";
+import { atRevision } from "../../../common/utils/row-revision";
 import type {
   ExperimentDashboardDto,
   CreateExperimentDashboardDto,
@@ -103,25 +104,35 @@ export class ExperimentDashboardRepository {
 
   async update(
     id: string,
-    dto: UpdateExperimentDashboardDto,
+    { expectedRevision, ...changes }: UpdateExperimentDashboardDto,
   ): Promise<Result<ExperimentDashboardDto[]>> {
     return tryCatch(async () => {
-      await this.database
+      const updated = await this.database
         .update(experimentDashboards)
-        .set(dto)
-        .where(eq(experimentDashboards.id, id));
+        .set(changes)
+        .where(
+          and(
+            eq(experimentDashboards.id, id),
+            atRevision(experimentDashboards.revision, expectedRevision),
+          ),
+        )
+        .returning(dashboardColumns);
+      if (updated.length === 0) return [];
 
-      const results = await this.database
-        .select({
-          experiment_dashboards: dashboardColumns,
-          firstName: getAnonymizedFirstName(),
-          lastName: getAnonymizedLastName(),
-        })
-        .from(experimentDashboards)
-        .leftJoin(profiles, eq(experimentDashboards.createdBy, profiles.userId))
-        .where(eq(experimentDashboards.id, id));
+      // Answer with the row this update wrote: a second read could return a later edit's revision.
+      const authors = await this.database
+        .select({ firstName: getAnonymizedFirstName(), lastName: getAnonymizedLastName() })
+        .from(profiles)
+        .where(eq(profiles.userId, updated[0].createdBy));
 
-      return results.map((r) => this.toDashboardDto(r));
+      return updated.map((row) =>
+        this.toDashboardDto({
+          experiment_dashboards: row,
+          firstName: null,
+          lastName: null,
+          ...authors.at(0),
+        }),
+      );
     });
   }
 

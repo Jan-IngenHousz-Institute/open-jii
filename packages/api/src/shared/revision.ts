@@ -6,6 +6,12 @@ export const zRowRevision = z
   .regex(/^[1-9][0-9]*$/)
   .describe("Monotonic row revision in decimal");
 
+export const zExpectedRevision = zRowRevision
+  .optional()
+  .describe(
+    "Copy revision from your last read of this resource. The change is refused if the resource changed since. Leave it out to save without this check.",
+  );
+
 export const zIdempotencyKey = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/);
 
 export const staleSourceError = {
@@ -37,10 +43,10 @@ export function withoutUnsupportedWriteOptions<S extends z.ZodObject>(schema: S)
 
 export const changeRequired = "Provide at least one editable field besides expectedRevision.";
 
+const notEdits = new Set(["id", "dashboardId", "visualizationId", "expectedRevision"]);
+
 export function hasChanges(body: object) {
-  return Object.entries(body).some(
-    ([key, value]) => key !== "id" && key !== "expectedRevision" && value !== undefined,
-  );
+  return Object.entries(body).some(([key, value]) => !notEdits.has(key) && value !== undefined);
 }
 
 // Refinements are not part of generated JSON Schema. Use the actual HTTP body
@@ -52,8 +58,13 @@ export const requireEdit: OpenAPIMeta["spec"] = (operation) => {
   const schema = "schema" in media ? media.schema : undefined;
   if (!schema || typeof schema !== "object" || !("properties" in schema) || !schema.properties)
     throw new Error("Missing edit fields");
-  const fields = Object.keys(schema.properties).filter((key) => key !== "expectedRevision");
-  schema.anyOf = fields.map((field) => ({ required: [field] }));
+  schema.anyOf = Object.entries(schema.properties)
+    // `not` marks a field that is declared only to refuse it with guidance.
+    .filter(
+      ([key, field]) =>
+        key !== "expectedRevision" && !(typeof field === "object" && "not" in field),
+    )
+    .map(([field]) => ({ required: [field] }));
   request.required = true;
   request.description = changeRequired;
   return operation;

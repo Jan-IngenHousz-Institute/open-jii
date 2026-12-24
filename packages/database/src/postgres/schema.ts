@@ -591,9 +591,18 @@ export const experimentStatusEnum = pgEnum("experiment_status", [
 // Experiment Visibility Enum
 export const experimentVisibilityEnum = pgEnum("experiment_visibility", ["private", "public"]);
 
+// The database advances these on every UPDATE, including writes outside Drizzle.
+const rowRevision = customType<{ data: string; driverData: string }>({
+  dataType: () => "bigint",
+  fromDriver: String,
+});
+
 export const experiments = pgTable(
   "experiments",
   {
+    revision: rowRevision("revision")
+      .default(sql`1`)
+      .notNull(),
     id: uuid("id").primaryKey().defaultRandom(),
     name: varchar("name", { length: 255 }).notNull().unique(),
     description: text("description"),
@@ -1075,12 +1084,6 @@ export const notificationDeliveries = pgTable(
   ],
 );
 
-// The database advances these on every UPDATE, including writes outside Drizzle.
-const rowRevision = customType<{ data: string; driverData: string }>({
-  dataType: () => "bigint",
-  fromDriver: String,
-});
-
 // Protocols Table
 export const protocols = pgTable(
   "protocols",
@@ -1178,6 +1181,9 @@ export const protocolMacros = pgTable(
 
 // Flows Table - stores a single graph JSON per experiment (1:1)
 export const flows = pgTable("flows", {
+  revision: rowRevision("revision")
+    .default(sql`1`)
+    .notNull(),
   id: uuid("id").primaryKey().defaultRandom(),
   experimentId: uuid("experiment_id")
     .notNull()
@@ -1331,6 +1337,9 @@ export const chartTypeEnum = pgEnum("chart_type", [
 export const experimentVisualizations = pgTable(
   "experiment_visualizations",
   {
+    revision: rowRevision("revision")
+      .default(sql`1`)
+      .notNull(),
     id: uuid("id").primaryKey().defaultRandom(),
     name: varchar("name", { length: 255 }).notNull(),
     description: text("description"),
@@ -1479,6 +1488,9 @@ export const resourceVisits = pgTable(
 export const experimentDashboards = pgTable(
   "experiment_dashboards",
   {
+    revision: rowRevision("revision")
+      .default(sql`1`)
+      .notNull(),
     id: uuid("id").primaryKey().defaultRandom(),
     experimentId: uuid("experiment_id")
       .notNull()
