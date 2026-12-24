@@ -4853,6 +4853,45 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
     });
 
+    it("says that it writes from the click on, for a second write as for the first", async () => {
+      const console = attachMiniPar([420, 150, 8.33]);
+      const { applied } = mountWrite();
+      renderWizard();
+      await approveCapture();
+      const refused = refuseCommands(console);
+      refused.push("get_cal_par");
+
+      const firstRead = Promise.withResolvers<void>();
+      server.mount(contract.iot.listDeviceCalibrations, {
+        body: [applied],
+        unblock: firstRead.promise,
+      });
+      await writeToDevice();
+      expect(
+        await screen.findByRole("button", { name: "iot.calibration.write.writing" }),
+      ).toBeDisabled();
+      firstRead.resolve();
+      await screen.findByRole("button", { name: "iot.calibration.write.again" });
+
+      const secondRead = Promise.withResolvers<void>();
+      server.mount(contract.iot.listDeviceCalibrations, {
+        body: [applied],
+        unblock: secondRead.promise,
+      });
+      refused.length = 0;
+      await pressWriteAgain();
+      expect(
+        await screen.findByRole("button", { name: "iot.calibration.write.writing" }),
+      ).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "iot.calibration.done.close" })).toBeNull();
+      secondRead.resolve();
+
+      expect(await screen.findByText("iot.calibration.write.verified")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "iot.calibration.done.close" })).toBeEnabled();
+      });
+    });
+
     it("still warns of what the first write left when the second got no further than reading the unit", async () => {
       const console = attachMiniPar([420, 150, 8.33]);
       const { reportSpy } = mountWrite();

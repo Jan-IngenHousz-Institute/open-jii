@@ -285,6 +285,7 @@ export function CalibrationWizard({
     applied,
     isConfirmOpen,
     isWriting,
+    isReadingBeforeWrite,
     standing,
     writeResults,
     writeId,
@@ -1037,14 +1038,14 @@ export function CalibrationWizard({
     const serial = reportedSerialOf(writeUnit);
     const id = crypto.randomUUID();
     isWriteInFlightRef.current = true;
-    updateUnitRun({ isWriting: true, writeError: null });
+    updateUnitRun({ isWriting: true, isReadingBeforeWrite: true, writeError: null });
     try {
       // The page may have been open since long before this click, and approvals made elsewhere.
       const current = await calibrationNow(applied);
       const hasLeft = isLeavingRef.current || isUnmountedRef.current;
       if (hasLeft) return;
 
-      updateUnitRun({ applied: current });
+      updateUnitRun({ applied: current, isReadingBeforeWrite: false });
       if (current.supersededAt !== null) {
         setStep("done");
         return;
@@ -1068,7 +1069,7 @@ export function CalibrationWizard({
       }
     } finally {
       isWriteInFlightRef.current = false;
-      updateUnitRun({ isWriting: false });
+      updateUnitRun({ isWriting: false, isReadingBeforeWrite: false });
     }
   }
 
@@ -2184,7 +2185,8 @@ export function CalibrationWizard({
         />
       );
     }
-    if (!isWritten) {
+    const isWriteAhead = !isWritten || isReadingBeforeWrite;
+    if (isWriteAhead) {
       // A pulled cable between approving and writing is recoverable here rather than by
       // starting the session again.
       if (connection === undefined) {

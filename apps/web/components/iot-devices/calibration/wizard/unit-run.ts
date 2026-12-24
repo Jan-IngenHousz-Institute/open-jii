@@ -87,6 +87,8 @@ export interface UnitRunState extends UnitWriteState {
   applied: DeviceCalibration | null;
   isConfirmOpen: boolean;
   isWriting: boolean;
+  /** The calibration is being read again before a write, which the results on screen are not of. */
+  isReadingBeforeWrite: boolean;
   /** What every write of the session together left of each block on the unit. */
   standing: CalibrationWriteResults | null;
 }
@@ -121,5 +123,6 @@ export const INITIAL_UNIT_RUN: UnitRunState = {
   applied: null,
   isConfirmOpen: false,
   isWriting: false,
+  isReadingBeforeWrite: false,
   standing: null,
 };
