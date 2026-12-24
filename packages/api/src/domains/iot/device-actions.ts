@@ -26,6 +26,7 @@ export const DEVICE_ACTION_ACCESS = {
   retire: { access: "manage" },
   reinstate: { access: "manage" },
   delete: { access: "manage" },
+  markBenchReference: { access: "manage" },
   manageCredentials: { access: "manage" },
   calibrate: { access: "manage" },
   approveCalibration: { access: "manage" },

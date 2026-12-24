@@ -176,6 +176,26 @@ export const iotContract = {
     )
     .input(zIotDevicePathParam)
     .output(zIotDevice),
+  markIotDeviceBenchReference: oc
+    .meta(
+      openapi({
+        method: "POST",
+        path: "/api/v1/devices/{deviceId}/bench-reference",
+        successStatus: 200,
+      }),
+    )
+    .input(zIotDevicePathParam)
+    .output(zIotDevice),
+  unmarkIotDeviceBenchReference: oc
+    .meta(
+      openapi({
+        method: "DELETE",
+        path: "/api/v1/devices/{deviceId}/bench-reference",
+        successStatus: 200,
+      }),
+    )
+    .input(zIotDevicePathParam)
+    .output(zIotDevice),
 
   // Onboarding: bind the device to experiments and return the config to hand
   // to the hardware. An empty body re-issues the config without new bindings.

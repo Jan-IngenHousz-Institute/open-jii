@@ -1,6 +1,8 @@
 "use client";
 
+import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { OwningOrganizationField } from "@/components/organizations/owning-organization-field";
+import { personName } from "@/components/people/person-name";
 import { CollaboratorsAboutRow } from "@/components/sharing/collaborators-about-row";
 import { useLocalDateFormat } from "@/hooks/useLocalDateFormat";
 import { useLocale } from "@/hooks/useLocale";
@@ -28,6 +30,7 @@ export function DeviceAboutCard({ device }: { device: IotDeviceDetail }) {
   const locale = useLocale();
   const format = useLocalDateFormat("en-US");
   const formatLastSeen = useFormatLastSeen();
+  const isCalibrationEnabled = useIsCalibrationEnabled();
   const isTransferEnabled = useFeatureFlagEnabled(FEATURE_FLAGS.DEVICE_TRANSFER);
 
   // The server already withholds the capability from a phone's own device.
@@ -39,6 +42,13 @@ export function DeviceAboutCard({ device }: { device: IotDeviceDetail }) {
     id: device.serialNumber,
   });
   const roleLabels = resolveDeviceRoleLabels(present, t);
+  const benchReferenceSetBy =
+    !isCalibrationEnabled || device.benchReferenceAt === null
+      ? null
+      : t("iot.devices.benchReference.setBy", {
+          name: personName({ displayName: device.benchReferenceByName }, t),
+          date: format.date(device.benchReferenceAt),
+        });
 
   return (
     <Card padding="none" className="shadow-xs rounded-xl p-5">
@@ -66,6 +76,9 @@ export function DeviceAboutCard({ device }: { device: IotDeviceDetail }) {
         <Row label={t("iot.devices.detail.meta.lastSeen")}>
           {formatLastSeen(device.connectivity)}
         </Row>
+        {benchReferenceSetBy !== null && (
+          <Row label={t("iot.devices.benchReference.label")}>{benchReferenceSetBy}</Row>
+        )}
         <CollaboratorsAboutRow
           resourceType="device"
           resourceId={device.id}

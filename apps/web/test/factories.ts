@@ -1383,6 +1383,8 @@ export function createIotDevice(
     createdBy: crypto.randomUUID(),
     organizationId: null,
     visibility: "private",
+    benchReferenceAt: null,
+    benchReferenceBy: null,
     createdAt: "2025-01-01T00:00:00.000Z",
     updatedAt: "2025-01-10T00:00:00.000Z",
     // Unknown by default: the fleet index is an enrichment, not a given.

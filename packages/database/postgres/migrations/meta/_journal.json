@@ -610,6 +610,13 @@
       "when": 1797954140291,
       "tag": "0086_calibration_run_sitting",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797954141291,
+      "tag": "0087_iot_device_bench_reference",
+      "breakpoints": true
     }
   ]
 }

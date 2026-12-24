@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { StatusCodes } from "http-status-codes";
 
 import {
   hasComputedBlock,
@@ -81,6 +82,18 @@ export class CreateExternalCalibrationRunUseCase {
       return failure(
         AppError.badRequest(
           `Definition targets family "${definition.value.family}" but the device is a "${device.value.deviceType}"`,
+        ),
+      );
+    }
+
+    const isBenchReference = device.value.benchReferenceAt !== null;
+    if (isBenchReference) {
+      return failure(
+        AppError.reason(
+          `Device "${device.value.serialNumber}" is marked as a bench reference and cannot be calibrated`,
+          "BENCH_REFERENCE",
+          { deviceSerial: device.value.serialNumber },
+          StatusCodes.CONFLICT,
         ),
       );
     }

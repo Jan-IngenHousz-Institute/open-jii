@@ -17,6 +17,7 @@ import { NotificationModule } from "../notifications/notification.module";
 import { SharingModule } from "../sharing/sharing.module";
 import { WorkbookModule } from "../workbooks/workbook.module";
 import { AmbyteSettingsImage } from "./application/services/ambyte-settings-image";
+import { CalibrationFlagService } from "./application/services/calibration-flag.service";
 import { CalibrationRunNotifier } from "./application/services/calibration-run-notifier";
 import { CalibrationVersionResolver } from "./application/services/calibration-version-resolver";
 import { DeviceDataSourceService } from "./application/services/device-data-source.service";
@@ -88,6 +89,7 @@ import { RevokeIotCredentialsUseCase } from "./application/use-cases/revoke-iot-
 import { RevokeIotDeviceGroupCredentialsUseCase } from "./application/use-cases/revoke-iot-device-group-credentials/revoke-iot-device-group-credentials";
 import { RotateIotCredentialsUseCase } from "./application/use-cases/rotate-iot-credentials/rotate-iot-credentials";
 import { RotateIotDeviceGroupCredentialsUseCase } from "./application/use-cases/rotate-iot-device-group-credentials/rotate-iot-device-group-credentials";
+import { SetIotDeviceBenchReferenceUseCase } from "./application/use-cases/set-iot-device-bench-reference/set-iot-device-bench-reference";
 import { StartDeviceCredentialsWriteUseCase } from "./application/use-cases/start-device-credentials-write/start-device-credentials-write";
 import { StartDeviceFlashUseCase } from "./application/use-cases/start-device-flash/start-device-flash";
 import { UpdateCalibrationDefinitionUseCase } from "./application/use-cases/update-calibration-definition/update-calibration-definition";
@@ -169,6 +171,7 @@ import { IotController } from "./presentation/iot.controller";
     RevokeIotCredentialsUseCase,
     RetireIotDeviceUseCase,
     ReinstateIotDeviceUseCase,
+    SetIotDeviceBenchReferenceUseCase,
     RotateIotCredentialsUseCase,
     OnboardDeviceUseCase,
     IssueIotSettingsImageUseCase,
@@ -217,6 +220,7 @@ import { IotController } from "./presentation/iot.controller";
     StartDeviceCredentialsWriteUseCase,
     FinishDeviceCredentialsWriteUseCase,
     ListDeviceActionsUseCase,
+    CalibrationFlagService,
     CalibrationRunNotifier,
     AmbyteSettingsImage,
     CalibrationVersionResolver,

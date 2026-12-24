@@ -34,6 +34,7 @@ where they came from. Stopping a capture before it finishes leaves no run on rec
   | Approve or reject a session                         | **Can edit**                                            |
   | Write approved coefficients to the device           | **Can edit**, and you can see the calibration procedure |
   | Calibrate the device from the phone                 | **Can edit**, and you can see the calibration procedure |
+  | Mark the device as a bench reference, or unmark it  | **Can edit**                                            |
 
   Owners and Admins of the organization that holds the device have **Can edit**
   on it, and anyone with **Can edit** can give it to you on the device's
@@ -517,6 +518,37 @@ the first unit's tab. Someone who manages only a later unit's device hears about
 the sitting when that unit computes.
 
 {/* MEDIA: SHOT (needs a calibration rig and an account with calibration switched on) the device Calibration tab with the In force card, and the wizard's Review step. */}
+
+## Bench references
+
+A bench reference is a unit your lab keeps to calibrate other units against,
+such as the reference MiniPAR on an automated MiniPAR bench. On the bench it
+looks like the unit under test, so openJII lets you mark it.
+
+To mark a device, open it from **Devices** and choose **Actions** → **Mark as
+bench reference**. **Remove bench reference mark** in the same menu takes the
+mark off. Both need **Can edit** on the device, and a phone, which cannot be
+calibrated, cannot be marked. While a device is marked, its header shows a
+**Bench reference** badge and its **About** card names who set the mark and
+when. On the **Devices** list, the **Bench reference** filter shows only marked
+or only unmarked devices.
+
+openJII refuses to calibrate a marked device, because calibrating the reference
+by mistake would shift every unit calibrated against it afterwards. A run at the
+bench in openJII is refused when it is recorded, at the end of the capture, and
+the wizard says that someone with **Can edit** on the device can remove the
+mark. A run sent by an external bench tool is refused the same way. Nothing is
+recorded against the device in either case.
+
+### Recalibrate a bench reference
+
+1. Open the reference from **Devices** and choose **Actions** → **Remove bench
+   reference mark**.
+2. Calibrate it like any other device, starting from its **Calibration** tab.
+3. Choose **Actions** → **Mark as bench reference** again.
+
+Until you mark it again, the bench treats the unit like any other, so mark it
+before you calibrate other units against it.
 
 For the measurement side of each device, see
 [MultispeQ](/guide/devices-protocols/multispeq) and

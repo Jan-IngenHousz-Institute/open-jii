@@ -1,3 +1,4 @@
+import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import { createIotDeviceDetail } from "@/test/factories";
 import { render, screen } from "@/test/test-utils";
 import { usePathname } from "next/navigation";
@@ -59,4 +60,20 @@ describe("IotDeviceLayoutContent", () => {
       expect(onboardingTab !== null).toBe(hasBrokerTabs);
     },
   );
+
+  it("shows the Bench reference badge beside the status while the device is marked", () => {
+    const { container } = render(
+      <CalibrationFlagProvider isEnabled>
+        <IotDeviceLayoutContent
+          deviceId="device-1"
+          device={createIotDeviceDetail({ benchReferenceAt: "2026-12-01T09:30:00.000Z" })}
+        >
+          <p>tab body</p>
+        </IotDeviceLayoutContent>
+      </CalibrationFlagProvider>,
+    );
+
+    const summary = container.querySelector('[data-slot="device-status-summary"]');
+    expect(summary).toHaveTextContent("iot.devices.benchReference.label");
+  });
 });

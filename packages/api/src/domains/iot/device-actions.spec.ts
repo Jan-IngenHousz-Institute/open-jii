@@ -30,6 +30,7 @@ describe("DEVICE_ACTION_ACCESS", () => {
       "flashAtBench",
       "installFirmwareFromPhone",
       "manageCredentials",
+      "markBenchReference",
       "move",
       "onboard",
       "reinstate",

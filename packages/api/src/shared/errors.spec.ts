@@ -5,6 +5,7 @@ import {
   isFitValueCheck,
   isReasonCode,
   zAlreadyOnReleaseDetails,
+  zBenchReferenceDetails,
   zCalibrationNotReleasedDetails,
   zCalibrationSupersededDetails,
   zCannotContributeToExperimentDetails,
@@ -136,6 +137,10 @@ describe("REASON_CODES", () => {
   it("lists the group credentials codes with their values schemas", () => {
     expect(REASON_CODES.SETTINGS_IMAGE_NOT_ISSUED).toBe(zNoDetails);
     expect(REASON_CODES.UNIT_NAMES_NO_FIRMWARE).toBe(zNoDetails);
+  });
+
+  it("names the device in a bench reference refusal", () => {
+    expect(REASON_CODES.BENCH_REFERENCE).toBe(zBenchReferenceDetails);
   });
 });
 
@@ -353,5 +358,20 @@ describe("zThingNameMismatchDetails", () => {
     expect(
       zThingNameMismatchDetails.parse({ expected: "ambyte_A", reported: "ambyte_B", mac: "x" }),
     ).toEqual({ expected: "ambyte_A", reported: "ambyte_B" });
+  });
+});
+
+describe("zBenchReferenceDetails", () => {
+  it("keeps the device serial and drops any other field", () => {
+    const result = zBenchReferenceDetails.safeParse({
+      deviceSerial: "A4:CF:12:AA:93:B0",
+      benchReferenceBy: "u-1",
+    });
+
+    expect(result.success && result.data).toEqual({ deviceSerial: "A4:CF:12:AA:93:B0" });
+  });
+
+  it("refuses values without the device serial", () => {
+    expect(zBenchReferenceDetails.safeParse({}).success).toBe(false);
   });
 });

@@ -1,18 +1,17 @@
-import { Controller, Inject, Logger } from "@nestjs/common";
+import { Controller, Logger } from "@nestjs/common";
 import { Implement } from "@orpc/nest";
 import { implement } from "@orpc/server";
 import { Session } from "@thallesp/nestjs-better-auth";
 import type { UserSession } from "@thallesp/nestjs-better-auth";
 
-import { FEATURE_FLAGS } from "@repo/analytics";
 import { iotCalibrationContract } from "@repo/api/domains/iot/calibration/iot-calibration.contract";
 
 import { CanAccess } from "../../authorization/can-access.decorator";
 import { CanCreateInOrg } from "../../authorization/can-create-in-org.guard";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
-import { AppError } from "../../common/utils/fp-utils";
-import { throwOrpcError, throwOrpcFailure } from "../../common/utils/orpc-fp";
+import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { SetVisibilityUseCase } from "../../visibility/application/use-cases/set-visibility/set-visibility";
+import { CalibrationFlagService } from "../application/services/calibration-flag.service";
 import { CreateCalibrationDefinitionUseCase } from "../application/use-cases/create-calibration-definition/create-calibration-definition";
 import { CreateCalibrationDraftUseCase } from "../application/use-cases/create-calibration-draft/create-calibration-draft";
 import { DeleteCalibrationDefinitionUseCase } from "../application/use-cases/delete-calibration-definition/delete-calibration-definition";
@@ -23,16 +22,13 @@ import { ListCalibrationDefinitionVersionsUseCase } from "../application/use-cas
 import { ListCalibrationDefinitionsUseCase } from "../application/use-cases/list-calibration-definitions/list-calibration-definitions";
 import { ReleaseCalibrationDefinitionUseCase } from "../application/use-cases/release-calibration-definition/release-calibration-definition";
 import { UpdateCalibrationDefinitionUseCase } from "../application/use-cases/update-calibration-definition/update-calibration-definition";
-import { ANALYTICS_PORT } from "../core/ports/analytics.port";
-import type { AnalyticsPort } from "../core/ports/analytics.port";
 
 @Controller()
 export class IotCalibrationController {
   private readonly logger = new Logger(IotCalibrationController.name);
 
   constructor(
-    @Inject(ANALYTICS_PORT)
-    private readonly analyticsPort: AnalyticsPort,
+    private readonly calibrationFlag: CalibrationFlagService,
     private readonly createCalibrationDefinitionUseCase: CreateCalibrationDefinitionUseCase,
     private readonly listCalibrationDefinitionsUseCase: ListCalibrationDefinitionsUseCase,
     private readonly getCalibrationDefinitionUseCase: GetCalibrationDefinitionUseCase,
@@ -50,7 +46,7 @@ export class IotCalibrationController {
   listCalibrationDefinitions(@Session() session: UserSession) {
     return implement(iotCalibrationContract.listCalibrationDefinitions).handler(
       async ({ input }) => {
-        await this.requireCalibration(session, "listCalibrationDefinitions");
+        await this.calibrationFlag.requireEnabled(session.user, "listCalibrationDefinitions");
 
         const result = await this.listCalibrationDefinitionsUseCase.execute(
           session.user.id,
@@ -82,7 +78,7 @@ export class IotCalibrationController {
   @Implement(iotCalibrationContract.getCalibrationDefinition)
   getCalibrationDefinition(@Session() session: UserSession) {
     return implement(iotCalibrationContract.getCalibrationDefinition).handler(async ({ input }) => {
-      await this.requireCalibration(session, "getCalibrationDefinition");
+      await this.calibrationFlag.requireEnabled(session.user, "getCalibrationDefinition");
 
       const result = await this.getCalibrationDefinitionUseCase.execute(
         input.definitionId,
@@ -102,7 +98,7 @@ export class IotCalibrationController {
   createCalibrationDefinition(@Session() session: UserSession) {
     return implement(iotCalibrationContract.createCalibrationDefinition).handler(
       async ({ input }) => {
-        await this.requireCalibration(session, "createCalibrationDefinition");
+        await this.calibrationFlag.requireEnabled(session.user, "createCalibrationDefinition");
 
         const result = await this.createCalibrationDefinitionUseCase.execute(
           input,
@@ -123,7 +119,7 @@ export class IotCalibrationController {
   updateCalibrationDefinition(@Session() session: UserSession) {
     return implement(iotCalibrationContract.updateCalibrationDefinition).handler(
       async ({ input }) => {
-        await this.requireCalibration(session, "updateCalibrationDefinition");
+        await this.calibrationFlag.requireEnabled(session.user, "updateCalibrationDefinition");
 
         const { definitionId, ...changes } = input;
         const result = await this.updateCalibrationDefinitionUseCase.execute(
@@ -147,7 +143,7 @@ export class IotCalibrationController {
   releaseCalibrationDefinition(@Session() session: UserSession) {
     return implement(iotCalibrationContract.releaseCalibrationDefinition).handler(
       async ({ input }) => {
-        await this.requireCalibration(session, "releaseCalibrationDefinition");
+        await this.calibrationFlag.requireEnabled(session.user, "releaseCalibrationDefinition");
 
         const result = await this.releaseCalibrationDefinitionUseCase.execute(
           input.definitionId,
@@ -168,7 +164,7 @@ export class IotCalibrationController {
   @Implement(iotCalibrationContract.createCalibrationDraft)
   createCalibrationDraft(@Session() session: UserSession) {
     return implement(iotCalibrationContract.createCalibrationDraft).handler(async ({ input }) => {
-      await this.requireCalibration(session, "createCalibrationDraft");
+      await this.calibrationFlag.requireEnabled(session.user, "createCalibrationDraft");
 
       const result = await this.createCalibrationDraftUseCase.execute(
         input.definitionId,
@@ -188,7 +184,7 @@ export class IotCalibrationController {
   listCalibrationDefinitionVersions(@Session() session: UserSession) {
     return implement(iotCalibrationContract.listCalibrationDefinitionVersions).handler(
       async ({ input }) => {
-        await this.requireCalibration(session, "listCalibrationDefinitionVersions");
+        await this.calibrationFlag.requireEnabled(session.user, "listCalibrationDefinitionVersions");
 
         const result = await this.listCalibrationDefinitionVersionsUseCase.execute(
           input.definitionId,
@@ -212,7 +208,7 @@ export class IotCalibrationController {
   getCalibrationDefinitionVersion(@Session() session: UserSession) {
     return implement(iotCalibrationContract.getCalibrationDefinitionVersion).handler(
       async ({ input }) => {
-        await this.requireCalibration(session, "getCalibrationDefinitionVersion");
+        await this.calibrationFlag.requireEnabled(session.user, "getCalibrationDefinitionVersion");
 
         const result = await this.getCalibrationDefinitionVersionUseCase.execute(
           input.definitionId,
@@ -233,7 +229,7 @@ export class IotCalibrationController {
   getCalibrationVersionForFirmware(@Session() session: UserSession) {
     return implement(iotCalibrationContract.getCalibrationVersionForFirmware).handler(
       async ({ input }) => {
-        await this.requireCalibration(session, "getCalibrationVersionForFirmware");
+        await this.calibrationFlag.requireEnabled(session.user, "getCalibrationVersionForFirmware");
 
         const result = await this.getCalibrationVersionForFirmwareUseCase.execute(
           input.definitionId,
@@ -255,7 +251,10 @@ export class IotCalibrationController {
   setCalibrationDefinitionVisibility(@Session() session: UserSession) {
     return implement(iotCalibrationContract.setCalibrationDefinitionVisibility).handler(
       async ({ input }) => {
-        await this.requireCalibration(session, "setCalibrationDefinitionVisibility");
+        await this.calibrationFlag.requireEnabled(
+          session.user,
+          "setCalibrationDefinitionVisibility",
+        );
 
         const result = await this.setVisibilityUseCase.execute(
           "calibration_definition",
@@ -277,7 +276,7 @@ export class IotCalibrationController {
   deleteCalibrationDefinition(@Session() session: UserSession) {
     return implement(iotCalibrationContract.deleteCalibrationDefinition).handler(
       async ({ input }) => {
-        await this.requireCalibration(session, "deleteCalibrationDefinition");
+        await this.calibrationFlag.requireEnabled(session.user, "deleteCalibrationDefinition");
 
         const result = await this.deleteCalibrationDefinitionUseCase.execute(
           input.definitionId,
@@ -291,21 +290,5 @@ export class IotCalibrationController {
         return throwOrpcFailure(result, this.logger, "deleteCalibrationDefinition");
       },
     );
-  }
-
-  /** Calibration stays dark until PostHog targets someone, so every call is refused until then. */
-  private async requireCalibration(session: UserSession, operation: string): Promise<void> {
-    const isEnabled = await this.analyticsPort.isFeatureFlagEnabled(
-      FEATURE_FLAGS.CALIBRATION,
-      session.user,
-    );
-
-    if (!isEnabled) {
-      throwOrpcError(
-        AppError.forbidden("Calibration is currently disabled"),
-        this.logger,
-        operation,
-      );
-    }
   }
 }

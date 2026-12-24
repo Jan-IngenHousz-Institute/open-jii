@@ -1779,6 +1779,28 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(screen.queryByText("Wrong unit")).not.toBeInTheDocument();
     });
 
+    it("says the device is a bench reference when recording a run is refused for it", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 409,
+        body: {
+          defined: false,
+          code: "CONFLICT",
+          status: 409,
+          message: "Marked as a bench reference",
+          data: { code: "BENCH_REFERENCE", details: { deviceSerial: "A4:CF:12:AA:93:B0" } },
+        },
+      });
+      renderWizard();
+
+      await captureThreePoints();
+
+      expect(
+        await screen.findByText("errors.reason.BENCH_REFERENCE:A4:CF:12:AA:93:B0"),
+      ).not.toHaveClass("font-mono");
+      expect(screen.queryByText("Marked as a bench reference")).not.toBeInTheDocument();
+    });
+
     it("names both serials when reporting a write is refused for another unit", async () => {
       attachMiniPar([420, 150, 8.33]);
       server.mount(contract.iot.createCalibrationRun, {

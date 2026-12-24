@@ -1,6 +1,8 @@
+import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import { createIotDeviceDetail, readOnlyCapabilities } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
+import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -10,6 +12,10 @@ import { toast } from "@repo/ui/hooks/use-toast";
 import { DeviceHeaderActions } from "./device-header-actions";
 
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
+
+function renderWithCalibration(ui: ReactElement) {
+  return render(<CalibrationFlagProvider isEnabled>{ui}</CalibrationFlagProvider>);
+}
 
 describe("DeviceHeaderActions", () => {
   it("deletes through the overflow menu after a confirm, then leaves the page", async () => {
@@ -184,6 +190,92 @@ describe("DeviceHeaderActions", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     });
     expect(retireSpy.called).toBe(false);
+  });
+
+  it("marks the device as a bench reference straight from the menu", async () => {
+    const markSpy = server.mount(contract.iot.markIotDeviceBenchReference, {
+      body: createIotDeviceDetail({ id: DEVICE_ID, benchReferenceAt: "2026-12-01T09:30:00.000Z" }),
+    });
+    const user = userEvent.setup();
+    const device = createIotDeviceDetail({ id: DEVICE_ID });
+
+    renderWithCalibration(<DeviceHeaderActions device={device} />);
+
+    await user.click(screen.getByRole("button", { name: /iot\.devices\.actions\.title/ }));
+    expect(screen.queryByText("iot.devices.actions.unmarkBenchReference")).not.toBeInTheDocument();
+    await user.click(await screen.findByText("iot.devices.actions.markBenchReference"));
+
+    await waitFor(() => {
+      expect(markSpy.called).toBe(true);
+    });
+    expect(markSpy.params.deviceId).toBe(DEVICE_ID);
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith({ title: "iot.devices.benchReference.markSuccess" });
+    });
+  });
+
+  it("offers to remove the mark on a marked device", async () => {
+    const unmarkSpy = server.mount(contract.iot.unmarkIotDeviceBenchReference, {
+      body: createIotDeviceDetail({ id: DEVICE_ID }),
+    });
+    const user = userEvent.setup();
+    const device = createIotDeviceDetail({
+      id: DEVICE_ID,
+      benchReferenceAt: "2026-12-01T09:30:00.000Z",
+    });
+
+    renderWithCalibration(<DeviceHeaderActions device={device} />);
+
+    await user.click(screen.getByRole("button", { name: /iot\.devices\.actions\.title/ }));
+    expect(screen.queryByText("iot.devices.actions.markBenchReference")).not.toBeInTheDocument();
+    await user.click(await screen.findByText("iot.devices.actions.unmarkBenchReference"));
+
+    await waitFor(() => {
+      expect(unmarkSpy.called).toBe(true);
+    });
+    expect(unmarkSpy.params.deviceId).toBe(DEVICE_ID);
+  });
+
+  it("says so when marking fails", async () => {
+    server.mount(contract.iot.markIotDeviceBenchReference, { status: 500 });
+    const user = userEvent.setup();
+    const device = createIotDeviceDetail({ id: DEVICE_ID });
+
+    renderWithCalibration(<DeviceHeaderActions device={device} />);
+
+    await user.click(screen.getByRole("button", { name: /iot\.devices\.actions\.title/ }));
+    await user.click(await screen.findByText("iot.devices.actions.markBenchReference"));
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "iot.devices.benchReference.markError",
+          variant: "destructive",
+        }),
+      );
+    });
+  });
+
+  it("offers no bench reference mark without calibration", async () => {
+    const user = userEvent.setup();
+    const device = createIotDeviceDetail({ id: DEVICE_ID });
+
+    render(<DeviceHeaderActions device={device} />);
+
+    await user.click(screen.getByRole("button", { name: /iot\.devices\.actions\.title/ }));
+    expect(await screen.findByText("iot.devices.remove.title")).toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.actions.markBenchReference")).not.toBeInTheDocument();
+  });
+
+  it("offers no bench reference mark on a phone, which cannot be calibrated", async () => {
+    const user = userEvent.setup();
+    const device = createIotDeviceDetail({ id: DEVICE_ID, deviceType: "mobile" });
+
+    renderWithCalibration(<DeviceHeaderActions device={device} />);
+
+    await user.click(screen.getByRole("button", { name: /iot\.devices\.actions\.title/ }));
+    expect(await screen.findByText("iot.devices.remove.title")).toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.actions.markBenchReference")).not.toBeInTheDocument();
   });
 
   it("renders nothing below manage — deleting tears down real AWS hardware", () => {

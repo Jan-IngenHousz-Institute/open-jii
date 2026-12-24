@@ -1170,6 +1170,7 @@
     },
     "reason": {
       "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}.",
+      "BENCH_REFERENCE": "Apparaat {{deviceSerial}} is gemarkeerd als referentie-exemplaar, dus de meetopstelling kalibreert het niet. Iemand met „Kan bewerken” op het apparaat kan de markering verwijderen.",
       "NO_FIRMWARE_FOR_FAMILY": "JII publiceert geen firmware voor de familie {{family}}, dus dit apparaat kan niet worden geflasht.",
       "FLASH_ALREADY_FINISHED": "Deze flash heeft al een resultaat en kan niet nog eens worden afgerond.",
       "RELEASE_DOWNLOAD_FAILED": "{{file}} kon niet uit de release worden gedownload, dus er is niets geschreven.",

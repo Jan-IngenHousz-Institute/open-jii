@@ -1,6 +1,10 @@
 import { Injectable, Inject } from "@nestjs/common";
 
-import type { IotDeviceFilterQuery, IotDeviceRung } from "@repo/api/domains/iot/iot.schema";
+import type {
+  BenchReferenceMark,
+  IotDeviceFilterQuery,
+  IotDeviceRung,
+} from "@repo/api/domains/iot/iot.schema";
 import { isComparableSerial, multispeqAddressHolds } from "@repo/api/domains/iot/iot.schema";
 import {
   and,
@@ -11,8 +15,10 @@ import {
   inArray,
   iotDevices,
   getTableColumns,
+  isNotNull,
   isNull,
   or,
+  profiles,
   sql,
   ensurePersonalOrganization,
   experimentDevices,
@@ -22,12 +28,21 @@ import type { DatabaseInstance, DbOrTx, Transaction } from "@repo/database";
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
 import { owningOrganizationNameSql } from "../../../common/utils/owning-organization";
 import {
+  getAnonymizedFirstName,
+  getAnonymizedLastName,
+} from "../../../common/utils/profile-anonymization";
+import {
   accessibleResourceCondition,
   resourceTierExpression,
 } from "../../../common/utils/resource-access-scope";
 import { listingOrder, rankedSearch, resourceColumns } from "../../../common/utils/search-listing";
 import { lockStaffedResource, seedCreatorControl } from "../../../sharing/core/resource-staffing";
-import { CreateIotDeviceDto, IotDeviceDto, UpdateIotDeviceDto } from "../models/iot-device.model";
+import {
+  CreateIotDeviceDto,
+  IotDeviceDetailDto,
+  IotDeviceDto,
+  UpdateIotDeviceDto,
+} from "../models/iot-device.model";
 
 const { searchVector: _searchVector, ...deviceColumns } = getTableColumns(iotDevices);
 
@@ -51,7 +66,7 @@ export class IotDeviceRepository {
     private readonly database: DatabaseInstance,
   ) {}
 
-  listing({ userId, search, status, family, sort }: DeviceListingParams) {
+  listing({ userId, search, status, family, benchReference, sort }: DeviceListingParams) {
     const term = search?.trim();
     const name = sql<string>`coalesce(${iotDevices.name}, ${iotDevices.serialNumber})`;
     const tier = term
@@ -67,6 +82,7 @@ export class IotDeviceRepository {
       this.visibleCondition(userId, !!term),
       ranked.match,
       family?.length ? inArray(iotDevices.deviceType, family) : undefined,
+      this.benchReferenceCondition(benchReference),
     );
     const rung = deviceRungSql();
     const where = and(countsWhere, status?.length ? inArray(rung, status) : undefined);
@@ -181,6 +197,17 @@ export class IotDeviceRepository {
     });
   }
 
+  private benchReferenceCondition(marks: BenchReferenceMark[] | undefined) {
+    const isOneMarkPicked = marks?.length === 1;
+    if (!isOneMarkPicked) {
+      return undefined;
+    }
+
+    return marks[0] === "marked"
+      ? isNotNull(iotDevices.benchReferenceAt)
+      : isNull(iotDevices.benchReferenceAt);
+  }
+
   private visibleCondition(userId: string, forSearch = false) {
     const scope = accessibleResourceCondition(
       resourceColumns(this.database, "device", userId, forSearch),
@@ -202,6 +229,34 @@ export class IotDeviceRepository {
         .where(eq(iotDevices.id, deviceId))
         .limit(1);
       return results.length === 0 ? null : results[0];
+    });
+  }
+
+  /** The device with the name of whoever marked it as a bench reference, anonymized as on every read. */
+  async findDetailById(deviceId: string): Promise<Result<IotDeviceDetailDto | null>> {
+    return tryCatch(async () => {
+      const results = await this.database
+        .select({
+          device: deviceColumns,
+          firstName: getAnonymizedFirstName(),
+          lastName: getAnonymizedLastName(),
+        })
+        .from(iotDevices)
+        .leftJoin(profiles, eq(iotDevices.benchReferenceBy, profiles.userId))
+        .where(eq(iotDevices.id, deviceId))
+        .limit(1);
+      if (results.length === 0) {
+        return null;
+      }
+
+      // An unmarked device joins no profile, which the anonymized name reads as "Unknown User".
+      const { device, firstName, lastName } = results[0];
+      const isMarked = device.benchReferenceBy !== null;
+      return {
+        ...device,
+        benchReferenceByName:
+          isMarked && firstName && lastName ? `${firstName} ${lastName}` : undefined,
+      };
     });
   }
 

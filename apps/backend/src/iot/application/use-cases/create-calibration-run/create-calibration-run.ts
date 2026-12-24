@@ -1,4 +1,5 @@
 import { Injectable, Logger, Inject } from "@nestjs/common";
+import { StatusCodes } from "http-status-codes";
 
 import {
   RETAKEN_SERIES_SUFFIX,
@@ -76,6 +77,18 @@ export class CreateCalibrationRunUseCase {
       return failure(context.error);
     }
     const { definition, device } = context.value;
+
+    const isBenchReference = device.benchReferenceAt !== null;
+    if (isBenchReference) {
+      return failure(
+        AppError.reason(
+          `Device "${device.serialNumber}" is marked as a bench reference and cannot be calibrated`,
+          "BENCH_REFERENCE",
+          { deviceSerial: device.serialNumber },
+          StatusCodes.CONFLICT,
+        ),
+      );
+    }
 
     const runnable = await this.resolveRunnable(definition, body);
     if (runnable.isFailure()) {

@@ -257,7 +257,9 @@ vi.mock("@repo/i18n", () => ({
                                         key === "iot.calibration.connect.outsideVersion") &&
                                       options
                                     ? [key, ...Object.values(options).map(String)].join(":")
-                                    : key,
+                                    : key === "iot.devices.benchReference.setBy" && options
+                                      ? [key, String(options.name), String(options.date)].join(":")
+                                      : key,
     i18n: { language: "en-US", changeLanguage: vi.fn() },
   }),
   useCurrentLocale: () => "en-US",
