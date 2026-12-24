@@ -4,6 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  canWriteAgain,
   INITIAL_SESSION,
   isSessionComplete,
 } from "~/features/calibration/domain/calibration-session";
@@ -558,16 +559,30 @@ describe("useCalibrationRun", () => {
     );
   });
 
-  it("holds a write the sensor went away from for unverified, never for a run that just stopped", async () => {
-    mocks.writeBlocks.mockRejectedValue(new Error("Driver not initialized"));
+  it("puts a write the sensor went away from on record, unverified and open to write again", async () => {
+    const cut = {
+      verified: false,
+      error: "Driver not initialized",
+      exchanges: [
+        { command: "cal_par_slope,0.96", reply: "0.96" },
+        { command: "cal_par_intercept,-1.08", reply: null, error: "Driver not initialized" },
+      ],
+    };
+    mocks.writeBlocks.mockResolvedValue(outcomeOf({ par: cut }));
     mocks.connected.mockResolvedValue([]);
     const view = renderRun();
     await approvedSession(view);
 
     await act(() => view.result.current.write(CALIBRATION));
 
-    expect(mocks.reportWrite).not.toHaveBeenCalled();
+    expect(mocks.reportWrite).toHaveBeenCalledWith(
+      expect.objectContaining({
+        writeResults: { par: { verified: false, error: "Driver not initialized" } },
+        exchanges: { par: cut.exchanges },
+      }),
+    );
     expect(sessionNow().end).toEqual({ kind: "unverified" });
+    expect(canWriteAgain(sessionNow().end)).toBe(true);
   });
 
   it("writes the same calibration again after an unverified write, under a write id of its own", async () => {
@@ -739,20 +754,6 @@ describe("useCalibrationRun", () => {
       expect(sessionNow()).toEqual(later);
     });
 
-    it("ends nothing in the later run when the write broke off", async () => {
-      const cut = deferred<string>();
-      const { written } = await closeDuringWrite(
-        cut.promise.then((reason) => Promise.reject(new Error(reason))),
-      );
-      const later = sessionNow();
-
-      cut.resolve("Driver not initialized");
-      await act(() => written);
-
-      expect(isHeld()).toBe(false);
-
-      expect(sessionNow()).toEqual(later);
-    });
   });
 
   it("records a check that outlived its run and leaves the later run as it was", async () => {

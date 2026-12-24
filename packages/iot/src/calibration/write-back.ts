@@ -538,6 +538,22 @@ export function canWriteCalibration(
   return writableCalibrationBlocks(family, blocks).length > 0;
 }
 
+/**
+ * A driver whose port closed throws where it otherwise answers a failure. What was sent before may
+ * be in the device, so the throw fails its own command and the write still ends with results.
+ */
+async function executeOrFail(
+  driver: IDeviceDriver,
+  command: string,
+  options?: ExecuteOptions,
+): Promise<CommandResult<unknown>> {
+  try {
+    return await driver.execute(command, options);
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error : new Error(String(error)) };
+  }
+}
+
 /** One block's view of the device: every command it sends is kept with the reply. */
 class RecordingDriver {
   readonly exchanges: DeviceExchange[] = [];
@@ -545,14 +561,14 @@ class RecordingDriver {
   constructor(private readonly driver: IDeviceDriver) {}
 
   async execute(command: string, options?: ExecuteOptions): Promise<CommandResult<unknown>> {
-    const result = await this.driver.execute(command, options);
+    const result = await executeOrFail(this.driver, command, options);
     this.record(command, result, typeof result.data === "string" ? result.data : null);
     return result;
   }
 
   /** What the unit holds, before the writes or after them. */
   async readBack(command: string): Promise<CommandResult<unknown>> {
-    const result = await this.driver.execute(command);
+    const result = await executeOrFail(this.driver, command);
     this.recordReadback(command, result);
     return result;
   }
@@ -1000,7 +1016,7 @@ async function readBackShared(
     let reply = replies.get(readback.command);
     if (!reply) {
       await pacer.next();
-      reply = await driver.execute(readback.command);
+      reply = await executeOrFail(driver, readback.command);
       replies.set(readback.command, reply);
     }
     recorder.recordReadback(readback.command, reply);

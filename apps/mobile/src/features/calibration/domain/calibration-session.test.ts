@@ -25,7 +25,6 @@ import {
   rejected,
   submitFailed,
   writeAgain,
-  writeBrokenOff,
   writeRecorded,
   writeRequested,
   writeStarted,
@@ -162,13 +161,6 @@ describe("a calibration session", () => {
     const state = writtenWith({ par: VERIFIED, gain: NEVER_SENT });
 
     expect(state.end).toEqual({ kind: "partlySent" });
-    expect(isSessionComplete(state)).toBe(false);
-  });
-
-  it("holds a write that broke off for unverified, since commands were on their way", () => {
-    const state = after(approved(CALIBRATION), writeStarted("w", SERIAL), writeBrokenOff());
-
-    expect(state.end).toEqual({ kind: "unverified" });
     expect(isSessionComplete(state)).toBe(false);
   });
 

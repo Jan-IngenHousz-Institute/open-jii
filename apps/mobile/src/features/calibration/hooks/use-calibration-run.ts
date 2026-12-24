@@ -17,7 +17,6 @@ import type { RegisterableSensor } from "~/features/connection/domain/sensor-reg
 import type { DeviceCommandExecutor } from "~/features/connection/services/device-command-executor";
 import { getConnectedDevices } from "~/features/connection/services/device-connection-manager/device-queries";
 import { orpc } from "~/shared/api/orpc";
-import { createLogger } from "~/shared/observability/logger";
 import type { Device } from "~/shared/types/device";
 
 import { writeReportOf } from "@repo/api/domains/iot/calibration/iot-calibration-write-report";
@@ -29,7 +28,6 @@ import type {
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type {
-  CalibrationWriteOutcome,
   CalibrationWriteResults,
   DeviceIdentity,
   IDeviceDriver,
@@ -38,8 +36,6 @@ import { AmbitDriver, writeCalibrationBlocks } from "@repo/iot";
 
 import { useCalibrationCapture } from "./use-calibration-capture";
 import type { CaptureOutcome } from "./use-calibration-capture";
-
-const log = createLogger("calibration");
 
 // The server fits the run inside this request. It stops the function that computes the fit at 45 s
 // (`timeout` of `calibration_sandbox` in infrastructure/env); the other 15 s are for the rest of
@@ -304,17 +300,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     const writeId = uuidv4();
     session.writeStarted(sessionId, writeId, reportedSerial);
 
-    let written: CalibrationWriteOutcome;
-    try {
-      written = await writeCalibrationBlocks(driver, family, calibration.blocks);
-    } catch (error) {
-      // A connection lost mid-write takes the driver with it, so nothing says how far it got.
-      log.warn("write broke off", { err: messageOf(error) });
-      session.writeBrokenOff(sessionId);
-      return;
-    }
-
-    const { results, postInfo } = written;
+    const { results, postInfo } = await writeCalibrationBlocks(driver, family, calibration.blocks);
     // Before the check starts: a check is operator-paced and the phone may not outlive it.
     const refusal = await report(calibration, writeId, reportedSerial, {
       results,

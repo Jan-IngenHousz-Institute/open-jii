@@ -1346,6 +1346,59 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
   });
 });
 
+describe("a write the port is pulled out of", () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.setConfig({ testTimeout: 20_000 });
+  });
+
+  it("ends with what was sent and the command the closed port refused", async () => {
+    const transport = miniparConsole();
+    const minipar = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
+    minipar.initialize(transport);
+
+    const { results, postInfo } = await writeCalibrationBlocks(minipar, "minipar", MINIPAR_BLOCKS, {
+      sleep: () => minipar.destroy(),
+    });
+
+    expect(results.par).toEqual({
+      verified: false,
+      error: expect.stringContaining("not initialized"),
+      exchanges: [
+        { command: "cal_par_slope,0.96", reply: expect.any(String) },
+        {
+          command: "cal_par_intercept,-1.08",
+          reply: null,
+          error: expect.stringContaining("not initialized"),
+        },
+      ],
+    });
+    expect(Object.values(results).every(({ verified }) => !verified)).toBe(true);
+    expect(postInfo).toBeUndefined();
+  });
+
+  it("ends with the blocks unverified when it was pulled before their one read-back", async () => {
+    const transport = ambitConsole();
+    const ambit = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
+    await ambit.initialize(transport);
+
+    const { results } = await writeCalibrationBlocks(
+      ambit,
+      "ambit",
+      { par: AMBIT_BLOCKS.par },
+      { sleep: () => ambit.destroy() },
+    );
+
+    expect(results.par).toMatchObject({
+      verified: false,
+      exchanges: [
+        { command: "set_spec, 1.1893" },
+        { command: "reboot", reply: null, error: expect.stringContaining("not initialized") },
+      ],
+    });
+  });
+});
+
 describe("what the unit reports after a write", () => {
   const { par, led } = AMBIT_BLOCKS;
   let ambit: AmbitDriver;
@@ -1362,7 +1415,7 @@ describe("what the unit reports after a write", () => {
 
     const { postInfo } = await writeCalibrationBlocks(ambit, "ambit", { par }, noSleep);
 
-    expect(postInfo).toMatchObject({ coefficients: { spec_factor: 1.1893 } });
+    expect(postInfo).toMatchObject({ coefficients: { spec: 1.1893 } });
     expect(transport.sent.filter((command) => command === "reboot")).toHaveLength(1);
   });
 

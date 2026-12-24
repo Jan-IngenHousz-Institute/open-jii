@@ -15,19 +15,19 @@ describe("useCalibrationSessionStore", () => {
   it("moves on the run that is open", () => {
     sessionNow().open("run-1");
 
-    sessionNow().writeBrokenOff("run-1");
+    sessionNow().cancelled("run-1");
 
-    expect(sessionNow()).toMatchObject({ phase: "ended", end: { kind: "unverified" } });
+    expect(sessionNow()).toMatchObject({ phase: "ended", end: { kind: "cancelled" } });
   });
 
   it("ignores a step of a run that was closed, whether or not another is open", () => {
     sessionNow().open("run-1");
     sessionNow().close("run-1");
-    sessionNow().writeBrokenOff("run-1");
+    sessionNow().cancelled("run-1");
     expect(sessionNow()).toMatchObject(INITIAL_SESSION);
 
     sessionNow().open("run-2");
-    sessionNow().writeBrokenOff("run-1");
+    sessionNow().cancelled("run-1");
     expect(sessionNow()).toMatchObject({ sessionId: "run-2", end: null });
   });
 

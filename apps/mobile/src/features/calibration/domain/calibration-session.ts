@@ -240,11 +240,6 @@ export function writeUnsent(obstacle: WriteObstacle): Partial<CalibrationSession
   return { phase: "confirming", writeObstacle: obstacle };
 }
 
-/** The write broke off with commands on their way and no word on what became of them. */
-export function writeBrokenOff(): Partial<CalibrationSessionState> {
-  return { phase: "ended", end: { kind: "unverified" } };
-}
-
 /** Back to confirming the sensor, since another one may be connected by now. */
 export function writeAgain(state: CalibrationSessionState): Partial<CalibrationSessionState> {
   return { phase: "confirming", writeObstacle: null, lastWriteEnd: state.end, end: null };
