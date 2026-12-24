@@ -1839,6 +1839,8 @@
       "sitting": {
         "recorded": "{{unit}} is vastgelegd.",
         "recordedHint": "Er is nog niets besloten. Werk eerst de units af en beoordeel daarna samen wat je hebt gemeten.",
+        "fitFailed": "{{unit}} is vastgelegd, maar de fit is mislukt.",
+        "fitFailedHint": "Voer de run opnieuw uit zolang deze unit nog op de werkbank staat, of neem de volgende.",
         "rigStaysBound": "De lamp en de referenties blijven verbonden. Alleen de poort van de unit wordt vrijgegeven.",
         "nextUnit": "Volgende unit",
         "review_one": "1 meting beoordelen",
@@ -1868,7 +1870,8 @@
           "recorded": {
             "done": "Vastgelegd",
             "already": "Al vastgelegd",
-            "failed": "Niet vastgelegd"
+            "failed": "Niet vastgelegd",
+            "fitFailed": "Fit mislukt"
           },
           "written": {
             "done": "Geschreven",

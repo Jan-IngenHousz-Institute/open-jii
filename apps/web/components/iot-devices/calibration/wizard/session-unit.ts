@@ -4,6 +4,8 @@ import type {
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type { ApiErrorText } from "@/util/apiError";
 
+import type { CalibrationRun } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+
 import type { UnitRefusal } from "./unit-admission";
 
 /** What a sitting does for each unit, in the order it does it. */
@@ -12,14 +14,15 @@ export type SessionStep = (typeof SESSION_STEPS)[number];
 
 /**
  * Why a step failed: the platform's refusal, what the bench ran into, already in words, how a
- * flash ended, as a reason code the page translates and what the unit printed, or why the unit was
- * not measured at all.
+ * flash ended, as a reason code the page translates and what the unit printed, why the unit was
+ * not measured at all, or what the platform kept of a fit that produced no coefficients.
  */
 export type StepReason =
   | { source: "platform"; error: ApiErrorText }
   | { source: "bench"; headline: string; detail?: ApiErrorText }
   | ({ source: "flash" } & GroupFlashFailure)
-  | { source: "refused"; refusal: UnitRefusal };
+  | { source: "refused"; refusal: UnitRefusal }
+  | { source: "fit"; message: string | null };
 
 /** One step's outcome, in the per-row shape bulk registration reports: done, or failed and why. */
 export type StepOutcome =
@@ -93,16 +96,31 @@ export function wasRefused(units: SessionUnit[], deviceId: string, turn: number)
   });
 }
 
+/** The platform keeps a run it could not fit, which leaves the unit without coefficients. */
+export function recordedOutcome({
+  status,
+  errorMessage,
+}: Pick<CalibrationRun, "status" | "errorMessage">): StepOutcome {
+  return status === "computed"
+    ? { status: "done" }
+    : { status: "failed", reason: { source: "fit", message: errorMessage } };
+}
+
 /**
- * A run recorded counts its unit as registered: on the spot when the sitting registered it,
+ * A run on record counts its unit as registered: on the spot when the sitting registered it,
  * otherwise before the sitting.
  */
-export function withRecorded(units: SessionUnit[], turn: number, facts: UnitFacts): SessionUnit[] {
+export function withRecorded(
+  units: SessionUnit[],
+  turn: number,
+  facts: UnitFacts,
+  recorded: StepOutcome,
+): SessionUnit[] {
   const isRegisteredHere = units.some(
     (unit) => unit.turn === turn && unit.steps.registered?.status === "done",
   );
   const registered: StepOutcome = isRegisteredHere ? { status: "done" } : { status: "already" };
-  return withSteps(units, turn, facts, { registered, recorded: { status: "done" } });
+  return withSteps(units, turn, facts, { registered, recorded });
 }
 
 /** The write follows the review, so it lands on whichever turn recorded the reviewed run. */

@@ -1839,6 +1839,8 @@
       "sitting": {
         "recorded": "{{unit}} ist erfasst.",
         "recordedHint": "Noch ist nichts entschieden. Arbeiten Sie erst die Einheiten ab und prüfen Sie das Gemessene danach gemeinsam.",
+        "fitFailed": "{{unit}} ist erfasst, aber der Fit ist fehlgeschlagen.",
+        "fitFailedHint": "Führen Sie den Lauf erneut aus, solange diese Einheit noch an der Werkbank ist, oder nehmen Sie die nächste.",
         "rigStaysBound": "Lampe und Referenzen bleiben verbunden. Nur der Port der Einheit wird freigegeben.",
         "nextUnit": "Nächste Einheit",
         "review_one": "1 Lauf prüfen",
@@ -1868,7 +1870,8 @@
           "recorded": {
             "done": "Erfasst",
             "already": "Bereits erfasst",
-            "failed": "Nicht erfasst"
+            "failed": "Nicht erfasst",
+            "fitFailed": "Fit fehlgeschlagen"
           },
           "written": {
             "done": "Geschrieben",

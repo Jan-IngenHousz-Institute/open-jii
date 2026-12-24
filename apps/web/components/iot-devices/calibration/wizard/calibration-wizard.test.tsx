@@ -4782,6 +4782,78 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(screen.getByText("iot.calibration.sitting.recordedOf")).toBeInTheDocument();
       });
 
+      describe("whose run the server recorded without a fit", () => {
+        const UNFITTED = createCalibrationRun({
+          deviceId: REGISTERED.id,
+          definitionId: DEFINITION_ID,
+          status: "compute_failed",
+          blocks: null,
+          errorMessage: "slope: division by zero",
+        });
+
+        async function recordUnfitted() {
+          attachMiniPar([420, 150, 8.33, 420, 150, 8.33], "a4cf12aa93b0");
+          server.mount(contract.iot.createCalibrationRun, { status: 201, body: UNFITTED });
+          renderSitting();
+          await captureThreePoints();
+          await screen.findByText("iot.calibration.sitting.fitFailed");
+        }
+
+        it("says why on the step and the row, and measures the same unit again until it fits", async () => {
+          await recordUnfitted();
+
+          expect(screen.queryByText("iot.calibration.sitting.recorded")).toBeNull();
+          expect(screen.queryByText("iot.calibration.sitting.step.recorded.done")).toBeNull();
+          expect(
+            screen.getByText("iot.calibration.sitting.step.recorded.fitFailed"),
+          ).toBeInTheDocument();
+          expect(screen.getAllByText("slope: division by zero")).toHaveLength(2);
+          expect(screen.queryByRole("button", { name: /sitting\.review/ })).toBeNull();
+
+          const createRun = server.mount(contract.iot.createCalibrationRun, {
+            status: 201,
+            body: createCalibrationRun({ deviceId: REGISTERED.id, definitionId: DEFINITION_ID }),
+          });
+          await pressRetry();
+          await answerThreePoints();
+
+          expect(await screen.findByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
+          expect(createRun.params.deviceId).toBe(REGISTERED.id);
+          expect(
+            screen.getByText("iot.calibration.sitting.step.recorded.done"),
+          ).toBeInTheDocument();
+          expect(screen.queryByText("slope: division by zero")).toBeNull();
+          expect(
+            screen.getByRole("button", { name: "iot.calibration.sitting.review:1" }),
+          ).toBeInTheDocument();
+        });
+
+        it("goes on to the next unit, and still reads as failed in the review at the end", async () => {
+          await recordUnfitted();
+          server.mount(contract.iot.createCalibrationRun, {
+            status: 201,
+            body: createCalibrationRun({ deviceId: REGISTERED.id, definitionId: DEFINITION_ID }),
+          });
+          await userEvent.click(
+            screen.getByRole("button", { name: "iot.calibration.sitting.nextUnit" }),
+          );
+          await pressNext();
+          await answerThreePoints();
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.sitting.review:1" }),
+          );
+
+          await screen.findByRole("button", { name: "iot.calibration.review.approve" });
+          expect(
+            screen.getByText("iot.calibration.sitting.step.recorded.fitFailed"),
+          ).toBeInTheDocument();
+          expect(screen.getByText("slope: division by zero")).toBeInTheDocument();
+          expect(
+            screen.getByText("iot.calibration.sitting.step.recorded.done"),
+          ).toBeInTheDocument();
+        });
+      });
+
       it("records an unplugged unit's readings again on its device and its row", async () => {
         attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
         server.mount(contract.iot.createCalibrationRun, { status: 500 });

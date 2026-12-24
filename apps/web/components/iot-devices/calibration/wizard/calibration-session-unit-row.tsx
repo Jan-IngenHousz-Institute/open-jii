@@ -48,13 +48,21 @@ export function CalibrationSessionUnitRow({ unit }: { unit: SessionUnit }) {
     outcomes.find((outcome) => outcome.status === "already" && outcome.reason !== undefined);
   const reason = explained?.status === "done" ? undefined : explained?.reason;
 
-  function renderStep({ step, outcome }: ReachedStep) {
+  function labelOf({ step, outcome }: ReachedStep) {
+    const isFitFailed = outcome.status === "failed" && outcome.reason.source === "fit";
+    return isFitFailed
+      ? t("iot.calibration.sitting.step.recorded.fitFailed")
+      : t(`iot.calibration.sitting.step.${step}.${outcome.status}`);
+  }
+
+  function renderStep(reachedStep: ReachedStep) {
+    const { step, outcome } = reachedStep;
     const Glyph = GLYPHS[outcome.status];
 
     return (
       <li key={step} className={outcomeVariants({ status: outcome.status })}>
         <Glyph className="size-3.5 shrink-0" aria-hidden />
-        {t(`iot.calibration.sitting.step.${step}.${outcome.status}`)}
+        {labelOf(reachedStep)}
       </li>
     );
   }

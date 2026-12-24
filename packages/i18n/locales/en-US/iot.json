@@ -1839,6 +1839,8 @@
       "sitting": {
         "recorded": "{{unit}} is recorded.",
         "recordedHint": "Nothing is decided yet. Work through the units first and review what you measured together.",
+        "fitFailed": "{{unit}} is on record, but its fit failed.",
+        "fitFailedHint": "Run this unit again while it is still on the bench, or take the next one.",
         "rigStaysBound": "The lamp and the references stay connected. Only the unit's own port is released.",
         "nextUnit": "Next unit",
         "review_one": "Review 1 run",
@@ -1868,7 +1870,8 @@
           "recorded": {
             "done": "Recorded",
             "already": "Already recorded",
-            "failed": "Not recorded"
+            "failed": "Not recorded",
+            "fitFailed": "Fit failed"
           },
           "written": {
             "done": "Written",

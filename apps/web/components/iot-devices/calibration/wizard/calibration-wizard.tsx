@@ -117,6 +117,7 @@ import type { SessionUnit, StepOutcome, StepReason, UnitFacts } from "./session-
 import {
   flashOutcome,
   isRecorded,
+  recordedOutcome,
   unitAlreadyDone,
   unitsNotJoined,
   wasRefused,
@@ -390,6 +391,7 @@ export function CalibrationWizard({
   const turnName = turnNameOf(turn);
   const unitName = prepared.name.trim() === "" ? turnName : prepared.name.trim();
   const turnRow = units.find((unit) => unit.turn === turn);
+  const recordedCount = units.filter(isRecorded).length;
   const registeredName =
     turnRow?.steps.registered?.status === "done" ? (turnRow.deviceName ?? turnRow.serial) : null;
   const turnFlashed = turnRow?.steps.flashed;
@@ -717,7 +719,9 @@ export function CalibrationWizard({
       const created = await createRun.mutateAsync(request);
       updateUnitRun({ run: created });
       if (isSitting) {
-        setUnits((done) => withRecorded(done, turn, { ...facts, runId: created.id }));
+        setUnits((done) =>
+          withRecorded(done, turn, { ...facts, runId: created.id }, recordedOutcome(created)),
+        );
       }
       setStep(isSitting ? "recorded" : "review");
     } catch (error) {
@@ -1010,7 +1014,9 @@ export function CalibrationWizard({
       case "capture":
         return t("iot.calibration.capture.hint");
       case "recorded":
-        return t("iot.calibration.sitting.recordedHint");
+        return isRunComputed
+          ? t("iot.calibration.sitting.recordedHint")
+          : t("iot.calibration.sitting.fitFailedHint");
       case "review":
         return isRunComputed && !isTestRun ? t("iot.calibration.review.hint") : undefined;
       case "write":
@@ -1834,8 +1840,24 @@ export function CalibrationWizard({
     return canRetryCapture ? renderRetryActions(renderFailureExits()) : null;
   }
 
-  function renderReview() {
+  /** What the run on record holds: its fit, or why there is none. */
+  function renderRun() {
     if (!run || !payload) return null;
+    return (
+      <>
+        <CalibrationReview
+          run={run}
+          payload={payload}
+          active={active.data ?? null}
+          outputSchema={outputSchema}
+          unitCoefficients={unitCoefficients}
+        />
+        {!isRunComputed && renderStartNotice()}
+      </>
+    );
+  }
+
+  function renderReview() {
     const notJoined = unitsNotJoined(units);
     return (
       <div className="space-y-4">
@@ -1845,14 +1867,7 @@ export function CalibrationWizard({
             groupName={sittingGroup.picked?.name ?? null}
           />
         )}
-        <CalibrationReview
-          run={run}
-          payload={payload}
-          active={active.data ?? null}
-          outputSchema={outputSchema}
-          unitCoefficients={unitCoefficients}
-        />
-        {!isRunComputed && renderStartNotice()}
+        {renderRun()}
       </div>
     );
   }
@@ -2163,15 +2178,16 @@ export function CalibrationWizard({
 
   /** Nothing is decided here: a batch is measured first and reviewed together. */
   function renderRecorded() {
-    const just = units.find((unit) => unit.turn === turn);
+    const unit = turnRow?.deviceName ?? turnRow?.serial ?? "";
 
     return (
       <div className="space-y-3">
         <p className="text-sm">
-          {t("iot.calibration.sitting.recorded", {
-            unit: just?.deviceName ?? just?.serial ?? "",
-          })}
+          {isRunComputed
+            ? t("iot.calibration.sitting.recorded", { unit })
+            : t("iot.calibration.sitting.fitFailed", { unit })}
         </p>
+        {!isRunComputed && renderRun()}
         <p className="text-muted-foreground text-sm">
           {t("iot.calibration.sitting.rigStaysBound")}
         </p>
@@ -2217,14 +2233,27 @@ export function CalibrationWizard({
     );
   }
 
+  function renderOpenReview() {
+    return (
+      <Button type="button" variant="outline" onClick={() => setStep("review")}>
+        {t("iot.calibration.sitting.review", { count: recordedCount })}
+      </Button>
+    );
+  }
+
   function renderRecordedActions() {
+    // A run without a fit is not done, so the unit still on the bench is measured again first.
+    if (!isRunComputed) {
+      return renderRetryActions(
+        <>
+          {recordedCount > 0 ? renderOpenReview() : renderCancel()}
+          {renderMoveOn()}
+        </>,
+      );
+    }
     return (
       <CalibrationWizardActions
-        secondary={
-          <Button type="button" variant="outline" onClick={() => setStep("review")}>
-            {t("iot.calibration.sitting.review", { count: units.filter(isRecorded).length })}
-          </Button>
-        }
+        secondary={renderOpenReview()}
         primary={
           <Button type="button" onClick={() => void nextUnit()}>
             {t("iot.calibration.sitting.nextUnit")}
