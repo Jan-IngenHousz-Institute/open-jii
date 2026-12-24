@@ -1,6 +1,7 @@
 "use client";
 
 import type { OverviewTableSorting } from "@/components/overview-table/overview-table";
+import { useMyOrganizations } from "@/hooks/organization/useMyOrganizations/useMyOrganizations";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 
 import type { IotDeviceSort, IotDeviceWithConnectivity } from "@repo/api/domains/iot/iot.schema";
@@ -16,7 +17,7 @@ import {
 } from "@repo/ui/components/table";
 import { cn } from "@repo/ui/lib/utils";
 
-import { IOT_DEVICE_TABLE_COLUMN_CLASS } from "./iot-device-table-columns";
+import { IOT_DEVICE_TABLE_COLUMN_CLASS, createdColumnClass } from "./iot-device-table-columns";
 import { IotDeviceTableRow } from "./iot-device-table-row";
 
 interface IotDevicesTableProps {
@@ -27,6 +28,16 @@ interface IotDevicesTableProps {
 
 export function IotDevicesTable({ devices, isLoading, sorting }: IotDevicesTableProps) {
   const { t } = useTranslation("iot");
+  const { data: organizations } = useMyOrganizations();
+
+  // The personal workspace is one of them: its devices sit in this list beside a lab's.
+  const showOrganization = organizations !== undefined && organizations.length > 1;
+
+  function renderDevice(device: IotDeviceWithConnectivity) {
+    return (
+      <IotDeviceTableRow key={device.id} device={device} showOrganization={showOrganization} />
+    );
+  }
 
   return (
     <div className="border-border overflow-hidden rounded-md border">
@@ -60,8 +71,13 @@ export function IotDevicesTable({ devices, isLoading, sorting }: IotDevicesTable
             <ColumnHead className={IOT_DEVICE_TABLE_COLUMN_CLASS.lastSeen}>
               {t("iot.devices.columns.lastSeen")}
             </ColumnHead>
+            {showOrganization && (
+              <ColumnHead className={IOT_DEVICE_TABLE_COLUMN_CLASS.organization}>
+                {t("iot.devices.columns.organization")}
+              </ColumnHead>
+            )}
             <ColumnHead
-              className={IOT_DEVICE_TABLE_COLUMN_CLASS.created}
+              className={createdColumnClass(showOrganization)}
               field="registered"
               sorting={sorting}
             >
@@ -72,8 +88,10 @@ export function IotDevicesTable({ devices, isLoading, sorting }: IotDevicesTable
         </TableHeader>
         <TableBody>
           {isLoading
-            ? Array.from({ length: 6 }).map((_, index) => <SkeletonRow key={index} />)
-            : devices.map((device) => <IotDeviceTableRow key={device.id} device={device} />)}
+            ? Array.from({ length: 6 }).map((_, index) => (
+                <SkeletonRow key={index} showOrganization={showOrganization} />
+              ))
+            : devices.map(renderDevice)}
         </TableBody>
       </Table>
     </div>
@@ -130,7 +148,7 @@ function ColumnHead({
   );
 }
 
-function SkeletonRow() {
+function SkeletonRow({ showOrganization }: { showOrganization: boolean }) {
   return (
     <TableRow className="border-border hover:bg-transparent">
       <TableCell
@@ -150,7 +168,12 @@ function SkeletonRow() {
       <TableCell className={cn("px-6 py-3", IOT_DEVICE_TABLE_COLUMN_CLASS.lastSeen)}>
         <Skeleton className="h-4 w-20" />
       </TableCell>
-      <TableCell className={cn("px-6 py-3", IOT_DEVICE_TABLE_COLUMN_CLASS.created)}>
+      {showOrganization && (
+        <TableCell className={cn("px-6 py-3", IOT_DEVICE_TABLE_COLUMN_CLASS.organization)}>
+          <Skeleton className="h-4 w-24" />
+        </TableCell>
+      )}
+      <TableCell className={cn("px-6 py-3", createdColumnClass(showOrganization))}>
         <Skeleton className="h-4 w-24" />
       </TableCell>
       <TableCell className={cn("px-6 py-3", IOT_DEVICE_TABLE_COLUMN_CLASS.actions)} />

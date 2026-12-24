@@ -27,10 +27,16 @@ import { TableCell, TableRow } from "@repo/ui/components/table";
 import { useFormatLastSeen } from "./device-connectivity";
 import { deviceNextAction } from "./device-next-action";
 import { IotDeviceStatusBadge } from "./iot-device-status-badge";
-import { IOT_DEVICE_TABLE_COLUMN_CLASS } from "./iot-device-table-columns";
+import { IOT_DEVICE_TABLE_COLUMN_CLASS, createdColumnClass } from "./iot-device-table-columns";
 
-export function IotDeviceTableRow({ device }: { device: IotDeviceWithConnectivity }) {
+interface IotDeviceTableRowProps {
+  device: IotDeviceWithConnectivity;
+  showOrganization?: boolean;
+}
+
+export function IotDeviceTableRow({ device, showOrganization = false }: IotDeviceTableRowProps) {
   const { t } = useTranslation("iot");
+  const { t: tCommon } = useTranslation("common");
   const locale = useLocale();
   const router = useRouter();
 
@@ -46,6 +52,7 @@ export function IotDeviceTableRow({ device }: { device: IotDeviceWithConnectivit
   });
   const displayName = resolveDevicePrimaryLabel(present, t);
   const roleLabels = resolveDeviceRoleLabels(present, t);
+  const organizationName = device.organizationName ?? tCommon("organizations.picker.personal");
 
   // The menu's first entry is the computed next step, from the helper the
   // overview chip reads: phones and retired devices are waiting on nothing.
@@ -136,8 +143,16 @@ export function IotDeviceTableRow({ device }: { device: IotDeviceWithConnectivit
       >
         {formatLastSeen(device.connectivity)}
       </TableCell>
+      {showOrganization && (
+        <TableCell
+          title={organizationName}
+          className={`${IOT_DEVICE_TABLE_COLUMN_CLASS.organization} text-muted-foreground min-w-0 truncate px-6 py-3 text-[13px]`}
+        >
+          {organizationName}
+        </TableCell>
+      )}
       <TableCell
-        className={`${IOT_DEVICE_TABLE_COLUMN_CLASS.created} text-muted-foreground min-w-0 truncate px-6 py-3 text-[13px] tabular-nums`}
+        className={`${createdColumnClass(showOrganization)} text-muted-foreground min-w-0 truncate px-6 py-3 text-[13px] tabular-nums`}
       >
         <LocalTime value={device.createdAt} locale="en-US" />
       </TableCell>
