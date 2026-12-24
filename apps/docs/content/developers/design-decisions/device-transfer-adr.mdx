@@ -45,8 +45,10 @@ and membership of the destination, personal workspace included. That matches the
 
 In the same transaction as the move, a device:
 
-- leaves every experiment and group of the old organization, and keeps its
-  bindings and memberships in any other organization's;
+- leaves every experiment and group of the old organization, and every group in
+  the personal workspace of one of its members. It keeps its bindings and
+  memberships in any other organization's, and in the groups of the workspace it
+  moves into;
 - loses every user grant held by a member of the old organization, as well as
   the team grants the route drops for every resource. Grants to people and
   organizations outside the old organization stay, and a person who belongs to
@@ -54,7 +56,9 @@ In the same transaction as the move, a device:
 
 A device keeps its calibration runs and the calibration in force, with their
 operators and approvers, because those key on the device alone. It keeps its
-certificate and its broker connection, and the AWS side is left as it is.
+certificate and its broker connection, and the AWS side is left as it is. Copies of
+the old private key work until the certificate is rotated, so rotate it at the next
+visit.
 
 A phone's own device does not move. It stands for one person's app install, and
 the app finds it again by its creator, not its organization. The route refuses
@@ -67,8 +71,8 @@ why each one stayed.
 
 The moved-resource notification goes to the old organization's living owners and
 the holders of a user grant, read before the move removes any grant. The log line
-records the move with the experiments and groups the device left and the people
-whose grants went. There is no history row on the device page.
+records the move with the experiments and groups the device left, personal ones
+included, and the people whose grants went. There is no history row on the device page.
 
 ## Consequences
 

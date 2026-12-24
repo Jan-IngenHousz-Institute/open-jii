@@ -49,14 +49,17 @@ the person whose app registered it.
 
 A device leaves more behind than other resources do:
 
-- It leaves every experiment and every group of the organization it moves out of.
-  Experiments and groups of other organizations keep it.
+- It leaves every experiment and every group of the organization it moves out of, and
+  the groups that organization's members made in their personal workspaces.
+  Experiments and groups of other organizations keep it, and so do the groups of the
+  workspace it moves into.
 - Everyone who reached it only through that organization loses access, and so do that
   organization's members it was shared with directly. Shares held by people outside it
   survive.
 - Its calibration runs and its certificate move with it. The runs keep pointing at the old
   organization's calibrations, which the new owners can open only if those calibrations
-  are public or shared with them.
+  are public or shared with them. Copies of the old private key work until the certificate
+  is rotated, so [rotate it](/guide/devices-protocols/devices) at the next visit.
 - A deployed Ambyte keeps sending to the experiments it left, and those experiments list it
   as sending without onboarding, until someone visits the unit and changes the experiment
   it sends to. The Transfer dialog says how many such experiments there are before you

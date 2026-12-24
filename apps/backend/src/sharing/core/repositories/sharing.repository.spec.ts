@@ -360,6 +360,63 @@ describe("SharingRepository", () => {
       });
     });
 
+    /** A group in the person's own workspace, holding the device. */
+    const personalGroupOf = async (userId: string, deviceId: string) => {
+      const [group] = await testApp.database
+        .insert(deviceGroups)
+        .values({
+          name: "My bench",
+          organizationId: await testApp.personalOrganizationId(userId),
+          createdBy: userId,
+        })
+        .returning();
+      await testApp.database
+        .insert(deviceGroupMembers)
+        .values({ groupId: group.id, deviceId, addedBy: userId });
+      return group.id;
+    };
+
+    // A personal workspace is its owner's alone, so its group goes as the owner's grant does.
+    it("leaves the personal groups of the old organization's members, and no one else's", async () => {
+      const { device, labGroup, otherGroup, labMember, outsider } = await deviceInLab();
+      const memberGroup = await personalGroupOf(labMember, device.id);
+      const outsiderGroup = await personalGroupOf(outsider, device.id);
+
+      const result = await moveDevice(device.id, partnerStation);
+
+      assertSuccess(result);
+      expect([...result.value.leftGroupIds].sort()).toEqual([labGroup.id, memberGroup].sort());
+      expect((await stateOf(device.id)).groupIds).toEqual([otherGroup.id, outsiderGroup].sort());
+    });
+
+    it("leaves the personal group of a member of both organizations, who keeps their role's access", async () => {
+      const { device, labGroup } = await deviceInLab();
+      const both = await testApp.createTestUser({ name: "Member of both" });
+      await testApp.addOrganizationMember(lab, both, "member");
+      await testApp.addOrganizationMember(partnerStation, both, "member");
+      const group = await personalGroupOf(both, device.id);
+
+      const result = await moveDevice(device.id, partnerStation);
+
+      assertSuccess(result);
+      expect([...result.value.leftGroupIds].sort()).toEqual([labGroup.id, group].sort());
+      const decision = await testApp.module
+        .get(AuthorizationService)
+        .can(both, { resourceType: "device", resourceId: device.id, action: "read" });
+      expect(decision.allow).toBe(true);
+    });
+
+    it("keeps the groups of the personal workspace a device moves into", async () => {
+      const { device, labGroup } = await deviceInLab();
+      const group = await personalGroupOf(owner, device.id);
+
+      const result = await moveDevice(device.id, await testApp.personalOrganizationId(owner));
+
+      assertSuccess(result);
+      expect(result.value.leftGroupIds).toEqual([labGroup.id]);
+      expect((await stateOf(device.id)).groupIds).toContain(group);
+    });
+
     it("rolls the removals back with the move when a later step in the transaction fails", async () => {
       const { device } = await deviceInLab();
       const before = await stateOf(device.id);

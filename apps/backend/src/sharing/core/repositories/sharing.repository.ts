@@ -25,8 +25,10 @@ import {
   deviceGroups,
   experimentDevices,
   isNotPersonalOrgSql,
+  isPersonalOrgSql,
   listResourceGrants,
   macros,
+  ne,
   organizationMembers,
   organizations,
   profiles,
@@ -977,7 +979,12 @@ export class SharingRepository {
         const isDeviceLeavingOrganization =
           params.resourceType === "device" && sourceOrganizationId !== null;
         const outcome = isDeviceLeavingOrganization
-          ? await this.detachDeviceFromOrganization(tx, params.resourceId, sourceOrganizationId)
+          ? await this.detachDeviceFromOrganization(
+              tx,
+              params.resourceId,
+              sourceOrganizationId,
+              params.targetOrganizationId,
+            )
           : NOTHING_LEFT;
 
         // Transferring in is treated as creating in, down to the grant it seeds:
@@ -998,15 +1005,22 @@ export class SharingRepository {
   }
 
   /**
-   * Take a device out of the old organization's experiments and groups, and drop the
-   * user grants its members hold on it. A member of both organizations keeps whatever
-   * their role in the destination gives.
+   * Take a device out of the old organization's experiments and groups, and drop what its
+   * members hold on it as people: their user grants, and its place in the groups of their
+   * personal workspaces. A member of both organizations keeps whatever their role in the
+   * destination gives. A group of the destination keeps the device it now owns.
    */
   private async detachDeviceFromOrganization(
     tx: DbOrTx,
     deviceId: string,
     organizationId: string,
+    targetOrganizationId: string,
   ): Promise<TransferOutcome> {
+    const oldMembers = tx
+      .select({ userId: organizationMembers.userId })
+      .from(organizationMembers)
+      .where(eq(organizationMembers.organizationId, organizationId));
+
     const bindings = await tx
       .delete(experimentDevices)
       .where(
@@ -1033,7 +1047,28 @@ export class SharingRepository {
             tx
               .select({ id: deviceGroups.id })
               .from(deviceGroups)
-              .where(eq(deviceGroups.organizationId, organizationId)),
+              .where(
+                or(
+                  eq(deviceGroups.organizationId, organizationId),
+                  inArray(
+                    deviceGroups.organizationId,
+                    tx
+                      .select({ id: organizations.id })
+                      .from(organizations)
+                      .innerJoin(
+                        organizationMembers,
+                        eq(organizationMembers.organizationId, organizations.id),
+                      )
+                      .where(
+                        and(
+                          isPersonalOrgSql(),
+                          ne(organizations.id, targetOrganizationId),
+                          inArray(organizationMembers.userId, oldMembers),
+                        ),
+                      ),
+                  ),
+                ),
+              ),
           ),
         ),
       )
@@ -1046,13 +1081,7 @@ export class SharingRepository {
           eq(resourceGrants.resourceType, "device"),
           eq(resourceGrants.resourceId, deviceId),
           eq(resourceGrants.granteeType, "user"),
-          inArray(
-            resourceGrants.granteeId,
-            tx
-              .select({ userId: organizationMembers.userId })
-              .from(organizationMembers)
-              .where(eq(organizationMembers.organizationId, organizationId)),
-          ),
+          inArray(resourceGrants.granteeId, oldMembers),
         ),
       )
       .returning({ granteeId: resourceGrants.granteeId });
