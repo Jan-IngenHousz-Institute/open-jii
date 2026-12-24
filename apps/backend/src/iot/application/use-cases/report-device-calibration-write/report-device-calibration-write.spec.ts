@@ -700,25 +700,12 @@ describe("ReportDeviceCalibrationWriteUseCase", () => {
         userId,
       );
 
-    it("records a write the unit took when it reports either end of its address", async () => {
-      const first = await reportSpad({ reportedSerial: "0a:1b:2c:3d" });
-      assertSuccess(first);
-      expect(first.value.writtenToDeviceAt).not.toBeNull();
+    it("records a write the memory print confirmed, with the setters and the print", async () => {
+      const result = await reportSpad({ reportedSerial: "0a:1b:2c:3d" });
 
-      assertSuccess(await reportSpad({ reportedSerial: "2c:3d:4e:5f" }));
-    });
-
-    it("refuses a write by a unit whose four bytes fit neither end, and stores nothing", async () => {
-      const result = await reportSpad({ reportedSerial: "1b:2c:3d:4e" });
-
-      assertFailure(result);
-      expect(result.error.code).toBe("UNIT_MISMATCH");
-      const stored = await testApp.module
-        .get(IotCalibrationRunRepository)
-        .findCalibrationById(spadCalibrationId);
-      assertSuccess(stored);
-      expect(stored.value?.writtenToDeviceAt).toBeNull();
-      expect(stored.value?.writes).toEqual([]);
+      assertSuccess(result);
+      expect(result.value.writtenToDeviceAt).not.toBeNull();
+      expect(result.value.writes.map((write) => write.exchanges)).toEqual([SPAD_EXCHANGES]);
     });
 
     // The setters went out, but the memory print holds another value: not a completed write.

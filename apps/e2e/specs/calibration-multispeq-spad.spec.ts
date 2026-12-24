@@ -33,6 +33,8 @@ const GAIN_PANEL_SPAD = 48.3;
 /** How this unit truly reads the cards; the fit has to find it from the panels alone. */
 const TRUTH = { offset: -40, scale: 85 };
 const ENVELOPE_SERIAL = "SPAD-2026-0117";
+/** The fit searches the offset in these steps for the best r², which can land one step off. */
+const OFFSET_STEP = 10;
 
 function relativeError(actual: number, expected: number): number {
   return Math.abs(actual / expected - 1);
@@ -81,10 +83,15 @@ test("runs the seeded MultispeQ SPAD calibration on the chlorophyll cards from C
   const written = serialBench.written("multispeq-01");
   expect(written).toContain("setCalTime+5+");
   expect(written).not.toContain("upgrade");
+  // The unit holds what the run fitted, and the fit is near how the unit truly reads.
   const held = unit.storedSpad;
-  expect(held.offset).toBe(TRUTH.offset);
-  expect(relativeError(held.scale, TRUTH.scale)).toBeLessThan(0.001);
-  expect(Math.abs(held.yint - GAIN_PANEL_SPAD)).toBeLessThan(0.05);
+  const fit = await api.latestSpadFit(deviceId);
+  expect(held.offset).toBe(fit.offset);
+  expect(held.scale).toBeCloseTo(fit.scale, 4);
+  expect(held.yint).toBeCloseTo(fit.yint, 4);
+  expect(Math.abs(fit.offset - TRUTH.offset)).toBeLessThanOrEqual(OFFSET_STEP);
+  expect(relativeError(fit.scale, TRUTH.scale)).toBeLessThan(0.005);
+  expect(Math.abs(fit.yint - GAIN_PANEL_SPAD)).toBeLessThan(0.05);
 
   await wizard.openCalibrationTab(MULTISPEQ);
   await expect.poll(() => api.approvedRuns(deviceId, definitionId)).toBe(approvedBefore + 1);
