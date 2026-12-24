@@ -28,8 +28,8 @@ export class ImageStoreAdapter {
     private readonly processingService: ImageProcessingService,
   ) {}
 
-  /** The same image gets the same address again: do not delete the old one when they are equal. */
-  async store({ kind, ownerId, bytes }: StoreImageRequest): Promise<Result<{ url: string }>> {
+  /** The same image gets the same key again: do not delete the old one when they are equal. */
+  async store({ kind, ownerId, bytes }: StoreImageRequest): Promise<Result<{ key: string }>> {
     const refusal = this.refusalFor(ownerId);
     if (refusal) {
       return failure(refusal);
@@ -53,21 +53,25 @@ export class ImageStoreAdapter {
       return written;
     }
 
-    return success({ url: `${this.awsAdapter.getImagesConfig().baseUrl}/${key}` });
+    return success({ key });
+  }
+
+  /** The public address of a stored image. Built when it is read, so that the domain can change. */
+  urlOf(key: string): string {
+    return `${this.awsAdapter.getImagesConfig().baseUrl}/${key}`;
   }
 
   /**
-   * Deletes only an address this store made for this owner; any other is left alone and answered
-   * with `deleted: false`. Safe to repeat after a failure.
+   * Deletes only a key this store made for this owner; any other is left alone and answered with
+   * `deleted: false`. Safe to repeat after a failure.
    */
-  async delete({ kind, ownerId, url }: DeleteImageRequest): Promise<Result<{ deleted: boolean }>> {
+  async delete({ kind, ownerId, key }: DeleteImageRequest): Promise<Result<{ deleted: boolean }>> {
     const refusal = this.refusalFor(ownerId);
     if (refusal) {
       return failure(refusal);
     }
 
-    const key = this.ownKeyOf(url, kind, ownerId);
-    if (key === null) {
+    if (!this.isOwnKey(key, kind, ownerId)) {
       return success({ deleted: false });
     }
 
@@ -140,15 +144,13 @@ export class ImageStoreAdapter {
     return `${IMAGE_KINDS[kind].folder}/${ownerId}/`;
   }
 
-  private ownKeyOf(url: string, kind: ImageKind, ownerId: string): string | null {
+  private isOwnKey(key: string, kind: ImageKind, ownerId: string): boolean {
     const folder = this.ownerFolder(kind, ownerId);
-    const prefix = `${this.awsAdapter.getImagesConfig().baseUrl}/${folder}`;
     const extension = `.${IMAGE_KINDS[kind].format}`;
-    if (!url.startsWith(prefix) || !url.endsWith(extension)) {
-      return null;
-    }
-
-    const hash = url.slice(prefix.length, -extension.length);
-    return CONTENT_HASH.test(hash) ? `${folder}${hash}${extension}` : null;
+    return (
+      key.startsWith(folder) &&
+      key.endsWith(extension) &&
+      CONTENT_HASH.test(key.slice(folder.length, -extension.length))
+    );
   }
 }
