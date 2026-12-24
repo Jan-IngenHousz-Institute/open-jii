@@ -137,7 +137,7 @@ export class IotCalibrationDefinitionRepository {
 
   async listAccessible(
     userId: string,
-    options?: DefinitionFilter,
+    options?: Omit<DefinitionFilter, "search">,
   ): Promise<Result<CalibrationDefinitionSummaryDto[]>> {
     return tryCatch(async () => {
       const { where, orderBy } = this.accessible(userId, options);
