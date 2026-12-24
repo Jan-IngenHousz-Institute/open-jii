@@ -1170,6 +1170,7 @@
       "RELEASE_VERSION_MISMATCH": "The image in release {{version}} calls itself {{reported}}, so nothing was written. Pick another release and tell the firmware team.",
       "RELEASE_STORAGE_UNDECLARED": "Release {{version}} does not say how it stores measurements, so it could make the ones on a unit unreadable and nothing was written. Pick a newer release.",
       "RELEASE_STORAGE_MISMATCH": "Release {{version}} stores measurements in format {{releaseFormat}} and expects its fallback firmware to use format {{releaseFallback}}, while this unit uses format {{unitFormat}}. The unit's measurements could become unreadable, so nothing was written. Pick another release, or ask the firmware team how to move this unit to it.",
+      "UNIT_STORAGE_UNKNOWN": "This unit did not answer, so nobody can tell how it stores its measurements, and release {{version}} was not written to it. An Ambyte that is recovering its SD card can take more than 90 seconds to start. Wait until it has started, then choose its port again.",
       "BOOTLOADER_NO_ANSWER": "The unit did not answer in its bootloader. Unplug it, plug it in again and retry.",
       "WRONG_CHIP": "The unit on the port has an {{reported}} chip, and this family uses an {{expected}}, so nothing was written.",
       "PARTITION_TABLE_MISMATCH": "The unit's partition table differs from the release's, and writing it could move the settings partition, so nothing was written.",

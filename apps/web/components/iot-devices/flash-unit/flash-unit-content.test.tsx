@@ -124,7 +124,8 @@ vi.mock("@/hooks/iot/useBenchFlash/web-serial-access", () => ({
       bench.asked.push(port);
       const version = bench.others.get(port) ?? bench.app.version;
       const identity = bench.identity && { ...bench.identity, firmware: version ?? null };
-      return Promise.resolve({ version, printed: "", identity });
+      const storage = identity && { kind: "declared", formats: identity.storage };
+      return Promise.resolve({ version, printed: "", identity, storage });
     }
     static grantedPorts() {
       return Promise.resolve([...bench.granted]);
@@ -901,6 +902,49 @@ describe("FlashUnitContent for an Ambyte", () => {
     expect(issue.called).toBe(false);
     expect(hasWrittenAnything()).toBe(false);
   });
+
+  it.each([
+    { known: "no version", versions: [] },
+    {
+      known: "a version",
+      versions: [
+        {
+          version: "1.3.0",
+          firstSeen: "2026-12-01T00:00:00.000Z",
+          lastSeen: "2026-12-20T00:00:00.000Z",
+          count: 5,
+        },
+      ],
+    },
+  ])(
+    "issues and writes nothing for a silent Ambyte the platform knows $known for",
+    async ({ versions }) => {
+      const { finish, issue } = serveAmbyte(benchAmbyte(), await signedApp());
+      server.mount(contract.iot.getDeviceFirmwareHistory, { body: { versions } });
+      server.mount(contract.iot.lookupIotDevice, { body: { device: benchAmbyte() } });
+      stubSerial();
+      bench.app.version = undefined;
+      bench.identity = undefined;
+      render(<FlashUnitContent />);
+
+      await chooseAmbyte();
+      await chooseThePort();
+      expect(
+        await screen.findByText("iot.devices.firmware.flash.ambyte.unitUnanswered"),
+      ).toBeInTheDocument();
+      await fillAmbyteSettings();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "errors.reason.UNIT_STORAGE_UNKNOWN:1.4.0",
+      );
+      await waitFor(() => expect(finish.called).toBe(true));
+      expect(finish.body).toMatchObject({
+        failure: { step: "check_storage", code: "UNIT_STORAGE_UNKNOWN" },
+      });
+      expect(issue.called).toBe(false);
+      expect(hasWrittenAnything()).toBe(false);
+    },
+  );
 
   it("writes the release and the settings image, retries the held bytes, and lets no secret reach a log, toast or report", async () => {
     const consoleCalls: unknown[][] = [];

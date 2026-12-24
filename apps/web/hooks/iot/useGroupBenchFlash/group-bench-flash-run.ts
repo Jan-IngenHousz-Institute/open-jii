@@ -6,6 +6,7 @@ import type {
 } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
 import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import type { UnitStorage } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { BenchSource } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import { flashChoice, isSameFirmwareVersion } from "@/util/firmware-family";
 import type { BenchFlashFamily } from "@/util/firmware-family";
@@ -13,7 +14,7 @@ import { getSensorFamilyLabel } from "@/util/sensor-family";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { ReasonCode } from "@repo/api/shared/errors";
-import type { AmbyteStorage, DeviceIdentity } from "@repo/iot";
+import type { DeviceIdentity } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 /** A reason code with its values, as the device action record keeps a failure's. */
@@ -53,8 +54,8 @@ export interface GroupFlashMember {
   release: MemberRelease;
   /** The whole version the unit printed when it connected. */
   reported: string | undefined;
-  /** What an Ambyte's firmware declares about the measurements it keeps, null when nothing. */
-  storage: AmbyteStorage | null;
+  /** What an Ambyte's firmware declared about the measurements it keeps. */
+  storage: UnitStorage;
 }
 
 export type MemberFlashEnd = Extract<GroupFlashRow, { kind: "succeeded" | "failed" }>;
@@ -182,9 +183,10 @@ export class GroupBenchFlashRun {
 
   /** What a connected unit said of its firmware, as its member carries it. */
   static firmwareOf(identity: DeviceIdentity): Pick<GroupFlashMember, "reported" | "storage"> {
+    const { storage: formats } = identity;
     return {
       reported: identity.firmwareBuild ?? identity.firmwareVersion,
-      storage: identity.storage ?? null,
+      storage: formats === undefined ? { kind: "unknown" } : { kind: "declared", formats },
     };
   }
 

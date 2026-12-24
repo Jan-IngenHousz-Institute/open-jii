@@ -175,7 +175,13 @@ function benchAmbyte(index: number, answersAs?: string) {
     state: {
       kind: "connected",
       family: "ambyte",
-      identity: { family: "ambyte", deviceId: mac, firmwareVersion: "1.3.0", raw: {} },
+      identity: {
+        family: "ambyte",
+        deviceId: mac,
+        firmwareVersion: "1.3.0",
+        storage: null,
+        raw: {},
+      },
       serial: mac,
       driver: new GenericDeviceDriver(),
     },

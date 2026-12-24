@@ -81,7 +81,11 @@ the experiment the unit measures for and the name and password of the Wi-Fi
 network it joins.
 
 1. Choose the port as in [Flash a release](#flash-a-release). The panel asks the
-   unit's console for its identity, which names the firmware it runs.
+   unit's console for its identity, which names the firmware it runs and how it
+   stores its measurements. If the unit does not answer, the panel says so and
+   takes no release for it. An Ambyte that is recovering its SD card can take
+   more than 90 seconds to start, so wait until it has started and choose the
+   port again.
 2. Pick a release. The panel offers releases whose tag is a version number and
    that carry the firmware's flash bundle, `ambyte-iot-v<version>.zip`. Schedule
    and tooling releases are left out. The newest stable release above the
@@ -147,9 +151,16 @@ written.
    does.
 3. An Ambyte's release keeps the measurements on the unit readable. The firmware
    on the unit and the firmware in the release each declare the storage format
-   they write and the formats they can read. A unit whose firmware declares none
-   is on format 1. A blank unit holds no measurements, so there is nothing to
-   compare.
+   they write and the formats they can read. What the unit answers decides how
+   they are compared:
+   - Firmware that answers and declares a format is compared with the release.
+     Firmware that answers and declares none is on format 1.
+   - A blank unit holds no measurements, so there is nothing to compare. The page
+     takes an Ambyte for blank when its chip prints that its flash is empty, and
+     writes to it only if its partition table is erased too.
+   - A unit that did not answer is refused, since nobody can tell what it holds.
+     A version the platform knows for the device does not stand in for the
+     answer.
 4. The unit on the port has the family's chip and is this device: the MAC the
    chip reports is the device's serial. A MiniPAR registered under a serial
    other than its MAC is refused here.
@@ -162,17 +173,18 @@ this page that checks it. The unit itself runs whatever another tool writes.
 
 When a release is refused, the panel names the reason:
 
-| The panel says that the release             | What it means                                                                       | What to do                                                                       |
-| ------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| does not match the SHA-256                  | An image is not the file the manifest lists.                                        | Flash again to download it once more.                                            |
-| is not the one that was signed              | The Ambyte's firmware image changed after it was signed, or was damaged on the way. | Flash again. If it keeps happening, tell the firmware team.                      |
-| was signed by nobody                        | The image carries no signature, so nobody can tell who built it.                    | Pick a signed release, or ask the firmware team to publish this one signed.      |
-| has a signature that does not hold          | A signature is there, but it does not belong to this image.                         | Flash again. If it keeps happening, tell the firmware team.                      |
-| is signed with a key openJII does not trust | The signature is sound, but it was made with a key openJII does not know.           | Pick another release, and ask the firmware team who signed this one.             |
-| is built for another chip                   | The image would not start on this family's hardware.                                | Pick another release and tell the firmware team.                                 |
-| calls itself another version                | The image and the release it was published under disagree.                          | Pick another release and tell the firmware team.                                 |
-| does not say how it stores measurements     | The release is from before images declared their storage format.                    | Pick a newer release.                                                            |
-| stores measurements in another format       | The release, or the firmware it falls back to, could not read what is on the unit.  | Pick another release, or ask the firmware team how to move the unit to this one. |
+| The panel says that the release             | What it means                                                                       | What to do                                                                                         |
+| ------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| does not match the SHA-256                  | An image is not the file the manifest lists.                                        | Flash again to download it once more.                                                              |
+| is not the one that was signed              | The Ambyte's firmware image changed after it was signed, or was damaged on the way. | Flash again. If it keeps happening, tell the firmware team.                                        |
+| was signed by nobody                        | The image carries no signature, so nobody can tell who built it.                    | Pick a signed release, or ask the firmware team to publish this one signed.                        |
+| has a signature that does not hold          | A signature is there, but it does not belong to this image.                         | Flash again. If it keeps happening, tell the firmware team.                                        |
+| is signed with a key openJII does not trust | The signature is sound, but it was made with a key openJII does not know.           | Pick another release, and ask the firmware team who signed this one.                               |
+| is built for another chip                   | The image would not start on this family's hardware.                                | Pick another release and tell the firmware team.                                                   |
+| calls itself another version                | The image and the release it was published under disagree.                          | Pick another release and tell the firmware team.                                                   |
+| does not say how it stores measurements     | The release is from before images declared their storage format.                    | Pick a newer release.                                                                              |
+| stores measurements in another format       | The release, or the firmware it falls back to, could not read what is on the unit.  | Pick another release, or ask the firmware team how to move the unit to this one.                   |
+| was not written, as the unit did not answer | Nobody can tell how the unit stores its measurements.                               | Wait until the Ambyte has started, which can take more than 90 seconds, and choose the port again. |
 
 ### Flash a unit
 
@@ -208,9 +220,10 @@ the unit on the way if nobody has. You need the same browser and cable as above.
    on the port you chose in step 2: it waits for the unit to start after its
    reset and asks it which firmware it runs, on that port or on the one the
    browser hands back for the unit. Only if the port does not come back on its
-   own does the panel ask you to choose it again. A unit that names no version
-   within 30 seconds is judged as in step 2. The panel still checks that the
-   unit on the port is the device before it writes.
+   own does the panel ask you to choose it again. A MiniPAR or an Ambit that
+   names no version within 30 seconds is judged as in step 2, and an Ambyte that
+   did not answer takes no release until it has started. The panel still checks
+   that the unit on the port is the device before it writes.
 
 Stay on the page until the flash ends: leaving it closes the port.
 
@@ -226,4 +239,6 @@ and the attempt is still recorded as a failed flash. Only a release whose list
 of images cannot be read at all leaves no record. An Ambyte whose identity names
 another thing name, or none, fails at the identity check: the image went on, but
 not as this device's. If writing stops part way or an image reads back
-differently, flash the release again before you use the unit.
+differently, flash the release again before you use the unit. An Ambyte that no
+longer starts after that cannot say how it stores its measurements, so the panel
+refuses every release for it. Ask the firmware team to recover it.

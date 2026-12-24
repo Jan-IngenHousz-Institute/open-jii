@@ -585,6 +585,7 @@ describe("AmbyteDriver", () => {
       family: "ambyte",
       deviceId: "02:00:00:00:00:01",
       firmwareVersion: "2.6.0-a3",
+      storage: null,
       raw: { thing_name: "ambyte_02:00:00:00:00:01" },
     });
   });

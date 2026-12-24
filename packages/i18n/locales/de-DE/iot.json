@@ -565,6 +565,9 @@
           "unrecorded": "Das Flashen wurde ausgeführt, aber sein Ergebnis konnte nicht erfasst werden. Prüfen Sie das Gerät, bevor Sie es verwenden.",
           "ambyteDescription": "Schreiben Sie über das Kabel ein Release mit den Zugangsdaten und WLAN-Einstellungen auf dieses Gerät, oder nur diese Einstellungen. Die Messungen auf dem Gerät bleiben erhalten.",
           "ambyte": {
+            "unitUnanswered": "Das Gerät hat nicht geantwortet, daher kann noch kein Release darauf geschrieben werden. Ein Ambyte, der seine SD-Karte wiederherstellt, kann mehr als 90 Sekunden zum Starten brauchen. Wählen Sie seinen Port erneut, sobald er gestartet ist.",
+            "unitErased": "Auf dem Gerät ist keine Firmware, daher kann jedes Release geflasht werden.",
+            "unitUnnamed": "Das Gerät hat geantwortet, aber nicht gemeldet, welche Firmware es ausführt, und die Plattform kennt keine, daher gilt kein Release als älter.",
             "experiment": "Experiment",
             "experimentPlaceholder": "Experiment auswählen",
             "experimentRequired": "Wählen Sie das Experiment, für das dieses Gerät misst.",

@@ -214,6 +214,7 @@ export const REASON_CODES = {
   RELEASE_VERSION_MISMATCH: zReleaseVersionMismatchDetails,
   RELEASE_STORAGE_UNDECLARED: zReleaseVersionDetails,
   RELEASE_STORAGE_MISMATCH: zReleaseStorageMismatchDetails,
+  UNIT_STORAGE_UNKNOWN: zReleaseVersionDetails,
   BOOTLOADER_NO_ANSWER: zNoDetails,
   WRONG_CHIP: zWrongChipDetails,
   PARTITION_TABLE_MISMATCH: zNoDetails,

@@ -121,13 +121,8 @@ export function FirmwareFlashPanel({
     void connect();
   }
 
-  /** The release found fit for the unit, or undefined once the panel says why it was refused. */
-  function checkFor(ready: ReadyUnit, release: FirmwareRelease) {
-    return check(ready, release, running === null ? null : { storage: ready.storage });
-  }
-
   async function checkAndFlash(ready: ReadyUnit, release: FirmwareRelease) {
-    const checked = await checkFor(ready, release);
+    const checked = await check(ready, release);
     if (checked !== undefined) {
       await flash(ready.port, checked);
     }
@@ -161,9 +156,10 @@ export function FirmwareFlashPanel({
     }
   }
 
+  /** The release found fit for the unit, or undefined once the panel says why it was refused. */
   function checkTarget(ready: ReadyUnit, target: SettingsTarget) {
     return target.mode === "release"
-      ? checkFor(ready, target.release)
+      ? check(ready, target.release)
       : Promise.resolve<KeptRelease>({ keeps: target.running });
   }
 
@@ -243,14 +239,22 @@ export function FirmwareFlashPanel({
     setHeldFor(null);
   }
 
-  function unitVersionText(reported: string | null) {
+  function unitVersionText({ reported, storage }: ReadyUnit) {
     if (reported !== null) {
       return t("iot.devices.firmware.flash.unitRuns", { version: reported });
+    }
+    if (isAmbyte && storage.kind === "unknown") {
+      return t("iot.devices.firmware.flash.ambyte.unitUnanswered");
+    }
+    if (isAmbyte && storage.kind === "blank") {
+      return t("iot.devices.firmware.flash.ambyte.unitErased");
     }
     if (knownVersion !== null) {
       return t("iot.devices.firmware.flash.unitSilent", { version: knownVersion });
     }
-    return t("iot.devices.firmware.flash.unitBlank");
+    return isAmbyte
+      ? t("iot.devices.firmware.flash.ambyte.unitUnnamed")
+      : t("iot.devices.firmware.flash.unitBlank");
   }
 
   function retryLabel(target: SettingsTarget) {
@@ -348,7 +352,7 @@ export function FirmwareFlashPanel({
   function renderChoice(ready: ReadyUnit) {
     return (
       <fieldset disabled={isChecking} className="space-y-4">
-        <p className="text-sm">{unitVersionText(ready.reported)}</p>
+        <p className="text-sm">{unitVersionText(ready)}</p>
         {isAmbyte ? renderAmbyteChoice(ready) : renderReleaseChoice()}
       </fieldset>
     );

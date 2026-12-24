@@ -28,8 +28,11 @@ export interface DeviceIdentity {
   firmwareVersion?: string;
   /** The whole version the unit printed, where `firmwareVersion` keeps only its numeric core. */
   firmwareBuild?: string;
-  /** What an Ambyte's firmware declares about the measurements it keeps. */
-  storage?: AmbyteStorage;
+  /**
+   * What an Ambyte's firmware declares about the measurements it keeps: null when it answered and
+   * declares nothing, absent when it did not answer.
+   */
+  storage?: AmbyteStorage | null;
   batteryPercent?: number;
   /** Raw probe / device_info payload for display and debugging. */
   raw: Record<string, unknown>;

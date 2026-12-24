@@ -196,7 +196,7 @@ function target(port: SerialPort): GroupFlashMember {
     source: { kind: "serial", port },
     release: { kind: "picked", release: V140 },
     reported: "1.3.0",
-    storage: null,
+    storage: { kind: "declared", formats: null },
   };
 }
 

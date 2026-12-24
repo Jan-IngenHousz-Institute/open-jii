@@ -1,5 +1,6 @@
 import { CheckedRelease } from "@/hooks/iot/useBenchFlash/checked-release";
-import type { BenchFlashRelease, RunningFirmware } from "@/hooks/iot/useBenchFlash/checked-release";
+import type { BenchFlashRelease } from "@/hooks/iot/useBenchFlash/checked-release";
+import type { UnitStorage } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 import { zipSync } from "fflate";
 
@@ -91,7 +92,7 @@ interface CheckedImages {
   images: ReleaseImages;
   version: string;
   served?: ReleaseImages;
-  running?: RunningFirmware | null;
+  unit?: UnitStorage;
 }
 
 export async function checkImages({
@@ -99,9 +100,9 @@ export async function checkImages({
   images,
   version,
   served,
-  running = null,
+  unit = { kind: "declared", formats: null },
 }: CheckedImages) {
-  return CheckedRelease.check(family, await releaseOf(family, images, version, served), running);
+  return CheckedRelease.check(family, await releaseOf(family, images, version, served), unit);
 }
 
 /** The one way to a release a session writes, for a test whose images pass. */

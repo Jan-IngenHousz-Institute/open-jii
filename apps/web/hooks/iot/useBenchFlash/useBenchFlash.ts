@@ -9,7 +9,7 @@ import { unzipSync } from "fflate";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
-import type { AmbyteStorage, FlashProgress } from "@repo/iot";
+import type { FlashProgress } from "@repo/iot";
 import {
   AMBYTE_FLASHER_ARGS,
   AmbyteFlashBundle,
@@ -32,12 +32,12 @@ import type {
   KeptRelease,
 } from "./bench-flash";
 import { CheckedRelease } from "./checked-release";
-import type { BenchFlashRelease, ReleaseCheck, RunningFirmware } from "./checked-release";
+import type { BenchFlashRelease, ReleaseCheck } from "./checked-release";
 import { SerialAmbyteClock } from "./serial-ambyte-clock";
 import { SerialUnitRestart } from "./serial-unit-restart";
 import type { PortReturnRoute, ResetPort } from "./serial-unit-restart";
 import { WebSerialAccess } from "./web-serial-access";
-import type { UnitReply } from "./web-serial-access";
+import type { UnitReply, UnitStorage } from "./web-serial-access";
 
 /**
  * The unit on the chosen port, asked which firmware it runs; `reported` is null when it named none.
@@ -47,7 +47,7 @@ export interface ReadyUnit {
   kind: "ready";
   port: SerialPort;
   reported: string | null;
-  storage: AmbyteStorage | null;
+  storage: UnitStorage;
   check?: { kind: "checking" } | { kind: "refused"; failure: BenchFlashFailure };
 }
 
@@ -87,7 +87,7 @@ const readyUnit = (port: SerialPort, reply: UnitReply | undefined): ReadyUnit =>
   kind: "ready",
   port,
   reported: reply?.version ?? null,
-  storage: reply?.identity?.storage ?? null,
+  storage: reply?.storage ?? { kind: "unknown" },
 });
 
 /** Long enough for a reset unit to boot and answer; a blank unit answers, but never names a version. */
@@ -199,7 +199,7 @@ export function flashRecord(
 export async function checkRelease(
   target: FlashTarget,
   release: FirmwareRelease,
-  running: RunningFirmware | null,
+  unit: UnitStorage,
   { recordsRefusal = true }: { recordsRefusal?: boolean } = {},
 ): Promise<ReleaseCheck> {
   const read = await readRelease(target.family, release).catch(() => undefined);
@@ -207,7 +207,7 @@ export async function checkRelease(
     return { outcome: "refused", failure: RELEASE_UNREADABLE };
   }
 
-  const checked = await CheckedRelease.check(target.family, read, running);
+  const checked = await CheckedRelease.check(target.family, read, unit);
 
   if (checked.outcome === "refused" && recordsRefusal) {
     const record = flashRecord(target, { tag: read.tag, version: read.manifest.version });
@@ -373,20 +373,16 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     [family, queryClient, serialAccess, setProgress, setRoute, setStage, target.serialNumber],
   );
 
-  /**
-   * Checks a release for the ready unit. `running` is null when neither the unit nor the platform
-   * names a firmware it runs. A refused release leaves the unit ready, with the reason.
-   */
+  /** Checks a release for the ready unit. A refused one leaves the unit ready, with the reason. */
   const check = useCallback(
     async (
       { port, reported, storage }: ReadyUnit,
       release: FirmwareRelease,
-      running: RunningFirmware | null,
     ): Promise<CheckedRelease | undefined> => {
       const ready: ReadyUnit = { kind: "ready", port, reported, storage };
       setState({ ...ready, check: { kind: "checking" } });
 
-      const checked = await checkRelease(target, release, running);
+      const checked = await checkRelease(target, release, storage);
       if (checked.outcome === "passed") {
         setState(ready);
         return checked.release;

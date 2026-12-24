@@ -78,7 +78,7 @@ export class BenchMemberFlasher implements MemberFlasher {
   /** A mock unit's release is checked like any other, and its refusal is not recorded. */
   check(member: GroupFlashMember, release: FirmwareRelease): Promise<ReleaseCheck> {
     const recordsRefusal = member.source.kind === "serial";
-    return checkRelease(member, release, { storage: member.storage }, { recordsRefusal });
+    return checkRelease(member, release, member.storage, { recordsRefusal });
   }
 
   flash(

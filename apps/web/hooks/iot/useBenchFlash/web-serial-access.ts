@@ -1,15 +1,27 @@
 import type { BenchFlashFamily } from "@/util/firmware-family";
 
-import type { AmbyteIdentity, ITransportAdapter } from "@repo/iot";
+import type { AmbyteIdentity, AmbyteStorage } from "@repo/iot";
 import {
   AMBIT_SERIAL_DEFAULTS,
   AMBYTE_SERIAL_DEFAULTS,
   AmbyteDriver,
+  AmbyteRefusal,
   MINIPAR_SERIAL_DEFAULTS,
   identifyDevice,
 } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { WebSerialAdapter } from "@repo/iot/transport/web";
+
+import { OverheardTransport } from "./overheard-transport";
+
+/**
+ * What is known of the measurements an Ambyte keeps. Only firmware that answered can declare its
+ * formats, or declare none (null). A unit that stayed silent is `unknown`, never one of the others.
+ */
+export type UnitStorage =
+  | { kind: "declared"; formats: AmbyteStorage | null }
+  | { kind: "blank" }
+  | { kind: "unknown" };
 
 export interface UnitReply {
   /** The whole firmware version the unit printed, absent when it named none. */
@@ -17,6 +29,8 @@ export interface UnitReply {
   printed: string;
   /** An Ambyte's `identity`, which is how it names its firmware. */
   identity?: AmbyteIdentity;
+  /** An Ambyte's only. The other families declare nothing about what they keep. */
+  storage?: UnitStorage;
 }
 
 export interface SerialAccess {
@@ -28,6 +42,12 @@ export interface SerialAccess {
 }
 
 const LISTEN_MS = 1500;
+
+/**
+ * What the ESP32-S3's boot ROM prints for the header at 0x0 of an erased flash. A flash it could
+ * not read gives the same line, so a flash still compares the partition table before it writes.
+ */
+const ERASED_FLASH = /invalid header: 0xffffffff/i;
 
 const SERIAL_DEFAULTS = {
   minipar: MINIPAR_SERIAL_DEFAULTS,
@@ -47,15 +67,25 @@ export class WebSerialAccess implements SerialAccess {
       return undefined;
     }
 
+    const unit = new OverheardTransport(adapter);
     try {
-      return this.family === "ambyte"
-        ? await this.identifyAmbyte(adapter)
-        : await this.identify(adapter);
-    } catch {
-      return { printed: "" };
+      return this.family === "ambyte" ? await this.identifyAmbyte(unit) : await this.identify(unit);
+    } catch (error) {
+      const { printed } = unit;
+      return { printed, storage: WebSerialAccess.storageWithoutIdentity(error, printed) };
     } finally {
       await adapter.disconnect().catch(() => undefined);
     }
+  }
+
+  /** Firmware from before `identity` says it does not know the command, and so declares nothing. */
+  private static storageWithoutIdentity(error: unknown, printed: string): UnitStorage {
+    const isOlderFirmware = error instanceof AmbyteRefusal && error.reason === "unsupported";
+    if (isOlderFirmware) {
+      return { kind: "declared", formats: null };
+    }
+
+    return ERASED_FLASH.test(printed) ? { kind: "blank" } : { kind: "unknown" };
   }
 
   /** The ports this page may open without the chooser, whatever unit is on them. */
@@ -75,16 +105,13 @@ export class WebSerialAccess implements SerialAccess {
     return Date.now();
   }
 
-  private async identify(adapter: ITransportAdapter): Promise<UnitReply> {
-    let printed = "";
-    adapter.onDataReceived((chunk) => {
-      printed += chunk;
-    });
+  private async identify(unit: OverheardTransport): Promise<UnitReply> {
     await this.pause(LISTEN_MS);
+    const { printed } = unit;
 
-    const { family, info } = await identifyDevice(adapter);
+    const { family, info } = await identifyDevice(unit);
     const hello = typeof info.raw.helloReply === "string" ? info.raw.helloReply : "";
-    const reply = [printed.trim(), hello].filter((part) => part !== "").join("\n");
+    const reply = [printed, hello].filter((part) => part !== "").join("\n");
 
     const isOfFamily = family === this.family;
     const version = isOfFamily ? (info.firmwareBuild ?? info.firmwareVersion) : undefined;
@@ -93,17 +120,19 @@ export class WebSerialAccess implements SerialAccess {
   }
 
   /** The driver waits out the console's start after a reset before it asks. */
-  private async identifyAmbyte(adapter: ITransportAdapter): Promise<UnitReply> {
-    let printed = "";
-    adapter.onDataReceived((chunk) => {
-      printed += chunk;
-    });
+  private async identifyAmbyte(unit: OverheardTransport): Promise<UnitReply> {
     await this.pause(LISTEN_MS);
+    const { printed } = unit;
 
     const driver = new AmbyteDriver();
-    await driver.initialize(adapter);
+    await driver.initialize(unit);
     const identity = await driver.identity();
 
-    return { version: identity.firmware ?? undefined, printed: printed.trim(), identity };
+    return {
+      version: identity.firmware ?? undefined,
+      printed,
+      identity,
+      storage: { kind: "declared", formats: identity.storage },
+    };
   }
 }

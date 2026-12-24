@@ -4,13 +4,14 @@ import type {
   BenchFlashResult,
   KeptRelease,
 } from "@/hooks/iot/useBenchFlash/bench-flash";
-import type { CheckedRelease, RunningFirmware } from "@/hooks/iot/useBenchFlash/checked-release";
+import type { CheckedRelease } from "@/hooks/iot/useBenchFlash/checked-release";
 import { useBenchFlash } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type {
   BenchFlashState,
   ReadyUnit,
   SettingsWrite,
 } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import type { UnitStorage } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
 import { checkedRelease, manifestImages } from "@/test/bench-release";
 import { createFirmwareRelease, createFlashAction, createIotDeviceDetail } from "@/test/factories";
@@ -33,13 +34,7 @@ const SERIAL = "94A9901C2B3D";
 
 const connect = vi.fn<() => Promise<void>>();
 const check =
-  vi.fn<
-    (
-      ready: ReadyUnit,
-      release: FirmwareRelease,
-      running: RunningFirmware | null,
-    ) => Promise<CheckedRelease | undefined>
-  >();
+  vi.fn<(ready: ReadyUnit, release: FirmwareRelease) => Promise<CheckedRelease | undefined>>();
 const flash =
   vi.fn<
     (
@@ -81,7 +76,8 @@ function withState(state: BenchFlashState) {
 }
 
 function withUnitReporting(reported: string | null, unit: Partial<ReadyUnit> = {}) {
-  withState({ kind: "ready", port: PORT, reported, storage: null, ...unit });
+  const storage: UnitStorage = { kind: "declared", formats: null };
+  withState({ kind: "ready", port: PORT, reported, storage, ...unit });
 }
 
 /** What the check hands back for any release: the panel passes it on without looking inside. */
@@ -241,7 +237,6 @@ describe("FirmwareFlashPanel", () => {
     expect(check).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "ready", port: PORT }),
       expect.objectContaining({ version: "v1.4.0" }),
-      { storage: null },
     );
     expect(flash).toHaveBeenCalledWith(PORT, checked);
   });
@@ -707,32 +702,31 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     expect(flash).not.toHaveBeenCalled();
   });
 
-  it("checks a release against the storage the unit declares, and against nothing when it is blank", async () => {
-    const storage = { readable: [1], written: 1, fallback: 1 };
-    withUnitReporting("2.2.0", { storage });
-    serveSettingsImage();
-    check.mockResolvedValue(undefined);
-    const { unmount } = renderAmbyte();
-    const flashIt = async () => {
+  it.each<[string, Partial<ReadyUnit>, string]>([
+    ["did not answer", { storage: { kind: "unknown" } }, "unitUnanswered"],
+    ["holds no firmware", { storage: { kind: "blank" } }, "unitErased"],
+    ["answered without naming its firmware", {}, "unitUnnamed"],
+  ])(
+    "says when the unit %s, and has the release checked for that unit",
+    async (_name, unit, text) => {
+      withUnitReporting(null, unit);
+      check.mockResolvedValue(undefined);
+      const { issue } = serveSettingsImage();
+      renderAmbyte();
+
+      expect(screen.getByText(`iot.devices.firmware.flash.ambyte.${text}`)).toBeInTheDocument();
       const user = await fillSettings();
       await user.click(
         screen.getByRole("button", {
           name: "iot.devices.firmware.flash.ambyte.flashWithSettings:v2.3.0",
         }),
       );
-    };
 
-    await flashIt();
-    await waitFor(() => expect(check.mock.calls[0]?.[2]).toEqual({ storage }));
-    unmount();
-
-    withUnitReporting(null);
-    renderAmbyte();
-    await flashIt();
-
-    await waitFor(() => expect(check).toHaveBeenCalledTimes(2));
-    expect(check.mock.calls[1]?.[2]).toBeNull();
-  });
+      await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
+      expect(check.mock.calls[0]?.[0]).toMatchObject(unit);
+      expect(issue.called).toBe(false);
+    },
+  );
 
   it("offers an older release as a fallback the check decides, and never picks one itself", async () => {
     withUnitReporting("2.4.0");

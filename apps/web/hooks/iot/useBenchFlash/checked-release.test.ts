@@ -7,7 +7,8 @@ import type * as IotModule from "@repo/iot";
 import { AppImageSigner, buildAppImage } from "@repo/iot/flash/testing/signed-app-image";
 import type { AppImageFacts } from "@repo/iot/flash/testing/signed-app-image";
 
-import type { ReleaseCheck, RunningFirmware } from "./checked-release";
+import type { ReleaseCheck } from "./checked-release";
+import type { UnitStorage } from "./web-serial-access";
 
 const trusted = vi.hoisted((): string[] => []);
 
@@ -17,7 +18,12 @@ vi.mock("@repo/iot", async (importOriginal) => ({
 }));
 
 const VERSION = "2.26.0";
-const FIRST_FORMAT = { readable: [1], written: 1, fallback: 1 };
+const BLANK: UnitStorage = { kind: "blank" };
+const DECLARES_NONE: UnitStorage = { kind: "declared", formats: null };
+const DECLARES_FIRST: UnitStorage = {
+  kind: "declared",
+  formats: { readable: [1], written: 1, fallback: 1 },
+};
 
 let signer: AppImageSigner;
 
@@ -34,15 +40,15 @@ function refusalOf(check: ReleaseCheck) {
 const signedApp = async (facts: Partial<AppImageFacts> = {}) =>
   signer.sign(await buildAppImage({ version: VERSION, ...facts }));
 
-const checkApp = (app: Uint8Array<ArrayBuffer>, running: RunningFirmware | null = null) =>
-  checkImages({ family: "ambyte", images: ambyteImages(app), version: VERSION, running });
+const checkApp = (app: Uint8Array<ArrayBuffer>, unit: UnitStorage = BLANK) =>
+  checkImages({ family: "ambyte", images: ambyteImages(app), version: VERSION, unit });
 
 describe("CheckedRelease.check for an Ambyte", () => {
   it("passes a release a trusted key signed, for a blank unit and for one that declares no storage", async () => {
     const app = await signedApp();
 
     const blank = await checkApp(app);
-    const undeclared = await checkApp(app, { storage: null });
+    const undeclared = await checkApp(app, DECLARES_NONE);
 
     expect(blank).toMatchObject({
       outcome: "passed",
@@ -107,8 +113,16 @@ describe("CheckedRelease.check for an Ambyte", () => {
       values: { version: VERSION, releaseFormat: 2, releaseFallback: 1, unitFormat: 1 },
     };
 
-    expect(refusalOf(await checkApp(app, { storage: FIRST_FORMAT }))).toEqual(refusal);
-    expect(refusalOf(await checkApp(app, { storage: null }))).toEqual(refusal);
+    expect(refusalOf(await checkApp(app, DECLARES_FIRST))).toEqual(refusal);
+    expect(refusalOf(await checkApp(app, DECLARES_NONE))).toEqual(refusal);
+  });
+
+  it("refuses even a release on the first format for a unit that did not answer", async () => {
+    expect(refusalOf(await checkApp(await signedApp(), { kind: "unknown" }))).toEqual({
+      step: "check_storage",
+      code: "UNIT_STORAGE_UNKNOWN",
+      values: { version: VERSION },
+    });
   });
 
   it("leaves the storage of a blank unit out, and still refuses a release that declares none", async () => {

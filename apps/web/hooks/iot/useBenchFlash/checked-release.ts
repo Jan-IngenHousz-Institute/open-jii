@@ -2,7 +2,7 @@ import { isSameFirmwareVersion } from "@/util/firmware-family";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 
 import type { ReasonCode } from "@repo/api/shared/errors";
-import type { AmbyteImageRefusal, AmbyteStorage, FlashImage } from "@repo/iot";
+import type { AmbyteImageRefusal, FlashImage } from "@repo/iot";
 import {
   AMBYTE_RELEASE_KEY_DIGESTS,
   AmbyteAppImage,
@@ -14,6 +14,7 @@ import {
 
 import type { BenchFlashFailure } from "./bench-flash";
 import { FlashStopped } from "./flash-stopped";
+import type { UnitStorage } from "./web-serial-access";
 
 /** A release's images; an image without a SHA-256 is one the release publishes no digest for. */
 export interface BenchFlashManifest {
@@ -25,11 +26,6 @@ export interface BenchFlashRelease {
   tag: string;
   manifest: BenchFlashManifest;
   download(file: string): Promise<Uint8Array<ArrayBuffer>>;
-}
-
-/** The firmware on the unit before the write. An Ambyte that declares no storage has null. */
-export interface RunningFirmware {
-  storage: AmbyteStorage | null;
 }
 
 export type ReleaseCheck =
@@ -66,24 +62,26 @@ export class CheckedRelease {
     private readonly images: readonly FlashImage[],
     readonly tag: string,
     readonly version: string,
+    /** The release's storage was compared with nothing, so only an empty unit may take it. */
+    readonly isForBlankUnit: boolean,
   ) {}
 
-  /** `running` is null for a unit known to hold no firmware, which has nothing to keep. */
   static async check(
     family: BenchFlashFamily,
     release: BenchFlashRelease,
-    running: RunningFirmware | null,
+    unit: UnitStorage,
   ): Promise<ReleaseCheck> {
     const { version } = release.manifest;
 
     try {
       const images = await CheckedRelease.download(release);
-      const checked = new CheckedRelease(family, images, release.tag, version);
+      const isForBlankUnit = family === "ambyte" && unit.kind === "blank";
+      const checked = new CheckedRelease(family, images, release.tag, version, isForBlankUnit);
       checked.checkLayout();
 
       if (family === "ambyte") {
         const app = await CheckedRelease.verifiedApp(version, images);
-        CheckedRelease.checkStorage(version, app, running);
+        CheckedRelease.checkStorage(version, app, unit);
       }
 
       return { outcome: "passed", release: checked };
@@ -182,11 +180,7 @@ export class CheckedRelease {
     return app;
   }
 
-  private static checkStorage(
-    version: string,
-    app: AmbyteAppImage,
-    running: RunningFirmware | null,
-  ): void {
+  private static checkStorage(version: string, app: AmbyteAppImage, unit: UnitStorage): void {
     if (app.storage === null) {
       throw new FlashStopped({
         step: "check_storage",
@@ -195,7 +189,15 @@ export class CheckedRelease {
       });
     }
 
-    const losesMeasurements = running !== null && !app.keepsStorageOf(running.storage);
+    if (unit.kind === "unknown") {
+      throw new FlashStopped({
+        step: "check_storage",
+        code: "UNIT_STORAGE_UNKNOWN",
+        values: { version },
+      });
+    }
+
+    const losesMeasurements = unit.kind === "declared" && !app.keepsStorageOf(unit.formats);
     if (losesMeasurements) {
       throw new FlashStopped({
         step: "check_storage",
@@ -204,7 +206,7 @@ export class CheckedRelease {
           version,
           releaseFormat: app.storage.written,
           releaseFallback: app.storage.fallback,
-          unitFormat: AmbyteAppImage.heldBy(running.storage).written,
+          unitFormat: AmbyteAppImage.heldBy(unit.formats).written,
         },
       });
     }

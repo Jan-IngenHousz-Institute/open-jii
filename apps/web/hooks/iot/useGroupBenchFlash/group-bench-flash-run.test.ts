@@ -5,6 +5,7 @@ import { createFirmwareRelease } from "@/test/factories";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import type { DeviceIdentity } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import { GroupBenchFlashRun } from "./group-bench-flash-run";
@@ -64,7 +65,7 @@ function member(
     source: { kind: "serial", port: fakePort() },
     release: { kind: "picked", release: V140 },
     reported: "1.3.0",
-    storage: null,
+    storage: { kind: "declared", formats: null },
     ...overrides,
   };
 }
@@ -702,6 +703,13 @@ describe("GroupBenchFlashRun over Credentials", () => {
 describe("GroupBenchFlashRun.firmwareOf", () => {
   it("carries the whole version a unit printed, and what an Ambyte declares it stores", () => {
     const storage = { readable: [1], written: 1, fallback: 1 };
+    const ambyteStoring = (declared?: DeviceIdentity["storage"]) =>
+      GroupBenchFlashRun.firmwareOf({
+        family: "ambyte",
+        firmwareVersion: "2.25.1",
+        storage: declared,
+        raw: {},
+      });
 
     expect(
       GroupBenchFlashRun.firmwareOf({
@@ -710,14 +718,12 @@ describe("GroupBenchFlashRun.firmwareOf", () => {
         firmwareBuild: "1.4.0-2-gabc123-dirty",
         raw: {},
       }),
-    ).toEqual({ reported: "1.4.0-2-gabc123-dirty", storage: null });
-    expect(
-      GroupBenchFlashRun.firmwareOf({
-        family: "ambyte",
-        firmwareVersion: "2.25.1",
-        storage,
-        raw: {},
-      }),
-    ).toEqual({ reported: "2.25.1", storage });
+    ).toEqual({ reported: "1.4.0-2-gabc123-dirty", storage: { kind: "unknown" } });
+    expect(ambyteStoring(storage)).toEqual({
+      reported: "2.25.1",
+      storage: { kind: "declared", formats: storage },
+    });
+    expect(ambyteStoring(null).storage).toEqual({ kind: "declared", formats: null });
+    expect(ambyteStoring().storage).toEqual({ kind: "unknown" });
   });
 });

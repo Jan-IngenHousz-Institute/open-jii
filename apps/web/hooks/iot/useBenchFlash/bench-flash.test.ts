@@ -28,6 +28,7 @@ import type {
 } from "./bench-flash";
 import type { CheckedRelease } from "./checked-release";
 import { SerialUnitRestart } from "./serial-unit-restart";
+import type { UnitStorage } from "./web-serial-access";
 
 const trusted = vi.hoisted((): string[] => []);
 
@@ -309,18 +310,20 @@ const AMBYTE_MAC = "94:a9:90:1c:2b:3d";
 
 const SETTINGS: FlashImage = { name: "settings", offset: 0x9000, data: image(0x4e, 0x56, 0x53) };
 
+const ERASED_TABLE = image(0xff, 0xff, 0xff, 0xff);
+
+let ambyteApp: Uint8Array<ArrayBuffer>;
 let ambyteRelease: CheckedRelease;
+
+const ambyteReleaseFor = (unit?: UnitStorage) =>
+  checkedRelease({ family: "ambyte", images: ambyteImages(ambyteApp), version: "2.3.0", unit });
 
 beforeAll(async () => {
   const signer = await AppImageSigner.create();
   trusted.push(signer.keyDigest);
 
-  const app = await signer.sign(await buildAppImage({ version: "2.3.0" }));
-  ambyteRelease = await checkedRelease({
-    family: "ambyte",
-    images: ambyteImages(app),
-    version: "2.3.0",
-  });
+  ambyteApp = await signer.sign(await buildAppImage({ version: "2.3.0" }));
+  ambyteRelease = await ambyteReleaseFor();
 });
 
 function rowOf(name: string, log: string[]): BenchFlashRecord {
@@ -340,14 +343,17 @@ interface AmbyteSession {
   release?: CheckedRelease | KeptRelease;
   report?: RestartReport;
   check?: UnitCheck;
+  /** The partition table on the unit. */
+  table?: Uint8Array;
 }
 
 async function flashAmbyte({
   release = ambyteRelease,
   report = { version: "2.3.0", printed: "" },
   check,
+  table = PARTITION_TABLE,
 }: AmbyteSession = {}) {
-  const unit = new FakeAmbitBootloader(PARTITION_TABLE);
+  const unit = new FakeAmbitBootloader(table);
   unit.unit = { chip: "ESP32-S3", mac: AMBYTE_MAC };
   const rows: string[] = [];
 
@@ -391,6 +397,21 @@ describe("BenchFlash for an Ambyte", () => {
 
     expect(result).toEqual({ outcome: "succeeded" });
     expect(unit.calls).toEqual(["connect", "write 9000", "md5 9000", "leave", "close"]);
+  });
+
+  it("writes a release checked for a blank unit only where the partition table is erased", async () => {
+    const release = await ambyteReleaseFor({ kind: "blank" });
+
+    const erased = await flashAmbyte({ release, table: ERASED_TABLE });
+    const flashedBefore = await flashAmbyte({ release });
+
+    expect(erased.result).toEqual({ outcome: "succeeded" });
+    expect(failureOf(flashedBefore.result)).toEqual({
+      step: "check_storage",
+      code: "UNIT_STORAGE_UNKNOWN",
+      values: { version: "2.3.0" },
+    });
+    expect(flashedBefore.unit.calls).toEqual(["connect", "md5 8000", "leave", "close"]);
   });
 
   it("fails a settings write when the unit comes back on another release", async () => {

@@ -190,16 +190,15 @@ export class BenchFlash {
   }
 
   private async writeChecked(plan: FlashPlan): Promise<void> {
-    const { bootloader, onStage } = this.parts;
+    const { bootloader, onStage, release } = this.parts;
 
     try {
       onStage("connecting");
       await this.checkBootloaderUnit();
 
       // A settings image alone keeps the unit's table; there is no release table to compare.
-      const writesRelease = !("keeps" in this.parts.release);
-      if (writesRelease) {
-        await this.checkPartitionTable(plan);
+      if (!("keeps" in release)) {
+        await this.checkPartitionTable(plan, release);
       }
 
       onStage("writing");
@@ -244,7 +243,7 @@ export class BenchFlash {
    * A different table can move the settings partition the flash must leave alone. A blank unit's
    * table region is erased, so it holds no settings to keep.
    */
-  private async checkPartitionTable(plan: FlashPlan): Promise<void> {
+  private async checkPartitionTable(plan: FlashPlan, release: CheckedRelease): Promise<void> {
     const table = plan.images.find((image) => image.offset === PARTITION_TABLE_OFFSET);
     if (table === undefined) {
       throw new FlashStopped({ step: "download", code: "RELEASE_LAYOUT_REFUSED", values: {} });
@@ -267,6 +266,15 @@ export class BenchFlash {
         step: "check_partition_table",
         code: "PARTITION_TABLE_MISMATCH",
         values: {},
+      });
+    }
+
+    // The boot ROM said the flash is empty, and this table says a release was here before.
+    if (release.isForBlankUnit && !isBlank) {
+      throw new FlashStopped({
+        step: "check_storage",
+        code: "UNIT_STORAGE_UNKNOWN",
+        values: { version: release.version },
       });
     }
   }
