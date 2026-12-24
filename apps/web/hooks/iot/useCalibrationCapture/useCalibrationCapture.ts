@@ -2,6 +2,7 @@
 
 import { useCalibrationOperator } from "@/hooks/iot/useCalibrationOperator/useCalibrationOperator";
 import { useCalibrationRig } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
+import type { RestFailure } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
 import { useCalibrationRigDeclarations } from "@/hooks/iot/useCalibrationRigDeclarations/useCalibrationRigDeclarations";
 import { useIotConnections } from "@/hooks/iot/useIotConnections/useIotConnections";
 import { useMyBenchInstrumentDeclarations } from "@/hooks/iot/useMyBenchInstrumentDeclarations/useMyBenchInstrumentDeclarations";
@@ -130,7 +131,7 @@ export function useCalibrationCapture(
 ) {
   const [events, setEvents] = useState<ProcedureProgress[]>([]);
   const [failure, setFailure] = useState<PhaseFailure | null>(null);
-  const [restFailure, setRestFailure] = useState<string | null>(null);
+  const [restFailures, setRestFailures] = useState<RestFailure[]>([]);
   const [isRunning, setIsRunning] = useState(false);
 
   // The drivers outlive this hook's own teardown, which rests the bench through them first.
@@ -171,6 +172,7 @@ export function useCalibrationCapture(
     declarations: declarations.data,
     rigDeclarations: rigDeclarations.declarations,
     isReadingRigDeclarations: rigDeclarations.isLoading,
+    deviceName: connection?.label,
   });
 
   const unit =
@@ -205,7 +207,7 @@ export function useCalibrationCapture(
       controllerRef.current = controller;
       setIsRunning(true);
       setFailure(null);
-      setRestFailure(null);
+      setRestFailures([]);
       setEvents([]);
 
       const attempt = (async (): Promise<PhaseResult> => {
@@ -235,11 +237,7 @@ export function useCalibrationCapture(
           return outcome;
         } finally {
           // A lamp left driven after an aborted sweep is what a bench must never see.
-          try {
-            await rigRef.current.rest();
-          } catch (error) {
-            setRestFailure(messageOf(error));
-          }
+          setRestFailures(await rigRef.current.rest());
           controllerRef.current = null;
           inFlightRef.current = null;
           setIsRunning(false);
@@ -265,34 +263,24 @@ export function useCalibrationCapture(
   const disconnectAll = connections.disconnectAll;
 
   /** A batch is one setup and many units, so the instruments stay bound between them. */
-  const releaseUnit = useCallback(async (): Promise<string | null> => {
+  const releaseUnit = useCallback(async (): Promise<RestFailure[]> => {
     stop();
     await inFlightRef.current;
 
     // Rested, not shut down: a lamp must not be left driving current while someone has
     // their hands on the bench swapping hardware.
-    let notAtRest: string | null = null;
-    try {
-      await rigRef.current.rest();
-    } catch (error) {
-      notAtRest = messageOf(error);
-    }
+    const notAtRest = await rigRef.current.rest();
     await disconnectAll();
 
     return notAtRest;
   }, [disconnectAll, stop]);
 
   /** Stop, wait for the interpreter to let go, rest and close the bench, then release the device. */
-  const leave = useCallback(async (): Promise<string | null> => {
+  const leave = useCallback(async (): Promise<RestFailure[]> => {
     stop();
     await inFlightRef.current;
 
-    let notAtRest: string | null = null;
-    try {
-      await rigRef.current.shutdownAll();
-    } catch (error) {
-      notAtRest = messageOf(error);
-    }
+    const notAtRest = await rigRef.current.shutdownAll();
     await disconnectAll();
 
     return notAtRest;
@@ -330,7 +318,7 @@ export function useCalibrationCapture(
     isRunning,
     failure,
     setFailure,
-    restFailure,
+    restFailures,
     capture,
     verify,
     stop,

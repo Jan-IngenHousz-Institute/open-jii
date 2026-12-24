@@ -68,7 +68,14 @@ export const DEVICE_SETPOINTS: Partial<Record<SensorFamily, readonly DeviceSetpo
   multispeq: MULTISPEQ_LED_SETPOINTS,
 };
 
+/** Families on their own battery: what they drove stays on when their cable is pulled. */
+const SELF_POWERED_FAMILIES: ReadonlySet<SensorFamily> = new Set(["multispeq"]);
+
 export interface DeviceSetpointTarget extends SetpointTarget {
+  /** Whether a setpoint this session drove has not been written back to its safe level since. */
+  readonly isDriven: boolean;
+  /** Whether what it drove may stay on without the cable it was driven over. */
+  readonly isSelfPowered: boolean;
   /**
    * Write every setpoint this session drove back to its safe level. A device left
    * latched at the last sweep point is the hazard a bench must never be left in.
@@ -104,6 +111,11 @@ export function bindDeviceSetpoints(driver: IDeviceDriver): DeviceSetpointTarget
   };
 
   return {
+    get isDriven() {
+      return driven.size > 0;
+    },
+    isSelfPowered: SELF_POWERED_FAMILIES.has(family),
+
     applySetpoint: async (name: string, value: number) => {
       const setpoint = setpoints.find((candidate) => candidate.name === name);
       if (!setpoint) {

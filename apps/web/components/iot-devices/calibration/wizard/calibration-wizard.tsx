@@ -105,6 +105,7 @@ import { CalibrationDoneSummary } from "./calibration-done-summary";
 import { CalibrationLiveSeries } from "./calibration-live-series";
 import { CalibrationOperatorPrompt } from "./calibration-operator-prompt";
 import { CalibrationRegisterUnit } from "./calibration-register-unit";
+import { CalibrationRestFailures } from "./calibration-rest-failures";
 import { CalibrationReview } from "./calibration-review";
 import { CalibrationSessionRail } from "./calibration-session-rail";
 import { CalibrationSittingBootRead } from "./calibration-sitting-boot-read";
@@ -1063,10 +1064,10 @@ export function CalibrationWizard({
   async function closeWizard() {
     isLeavingRef.current = true;
     const notAtRest = await capture.leave();
-    if (notAtRest !== null) {
+    if (notAtRest.length > 0) {
       toast({
         title: t("iot.calibration.capture.restFailed"),
-        description: notAtRest,
+        description: <CalibrationRestFailures failures={notAtRest} />,
         variant: "destructive",
       });
     }
@@ -1189,10 +1190,7 @@ export function CalibrationWizard({
   /** Nothing more can be done for this unit: the session ends, or a sitting takes the next one. */
   function renderUnitOver() {
     return (
-      <CalibrationWizardActions
-        secondary={isSitting && renderMoveOn()}
-        primary={renderClose()}
-      />
+      <CalibrationWizardActions secondary={isSitting && renderMoveOn()} primary={renderClose()} />
     );
   }
 
@@ -1769,12 +1767,12 @@ export function CalibrationWizard({
   }
 
   function renderRestFailure() {
-    if (capture.restFailure === null) return null;
+    if (capture.restFailures.length === 0) return null;
     return (
       <Alert variant="destructive">
         <AlertDescription>
           {t("iot.calibration.capture.restFailed")}
-          <span className="mt-1 block font-mono text-xs">{capture.restFailure}</span>
+          <CalibrationRestFailures failures={capture.restFailures} />
         </AlertDescription>
       </Alert>
     );

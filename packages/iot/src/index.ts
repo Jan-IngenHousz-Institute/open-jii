@@ -211,7 +211,6 @@ export {
   runCaptureProcedure,
   runVerificationProcedure,
   bindBenchInstrument,
-  shutdownRig,
   MAX_SERIES_CELL_TEXT,
 } from "./procedure/interpreter.ts";
 export type {
@@ -249,7 +248,7 @@ export {
 
 // Setpoints the device under test applies itself, the sibling of a bench instrument's.
 export { DEVICE_SETPOINTS, bindDeviceSetpoints } from "./procedure/device-setpoints.ts";
-export type { DeviceSetpoint } from "./procedure/device-setpoints.ts";
+export type { DeviceSetpoint, DeviceSetpointTarget } from "./procedure/device-setpoints.ts";
 
 // The name a procedure writes onto the device under test, with each family's limits.
 export {

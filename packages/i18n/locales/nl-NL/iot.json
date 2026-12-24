@@ -1365,6 +1365,7 @@
         "stopped": "De run is gestopt. Er is niets vastgelegd.",
         "disconnected": "Het apparaat zit niet meer op zijn poort. Verbind het opnieuw en start de run nogmaals.",
         "restFailed": "De meetopstelling kon niet in rust worden gezet.",
+        "mayStillBeOn": "{{name}} kan nog aan staan. Schakel het met de hand uit.",
         "submitFailed": "De metingen zijn gedaan maar konden niet worden vastgelegd.",
         "retrySubmit": "Deze metingen opnieuw vastleggen",
         "pointsOf": "{{taken}} van {{total}} punten",

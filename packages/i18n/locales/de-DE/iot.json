@@ -1365,6 +1365,7 @@
         "stopped": "Der Lauf wurde angehalten. Es wurde nichts aufgezeichnet.",
         "disconnected": "Das Gerät ist nicht mehr am Port. Verbinden Sie es erneut und starten Sie den Lauf noch einmal.",
         "restFailed": "Der Messplatz konnte nicht in den Ruhezustand zurückgesetzt werden.",
+        "mayStillBeOn": "{{name}} ist möglicherweise noch eingeschaltet. Schalten Sie das Gerät von Hand aus.",
         "submitFailed": "Die Messwerte wurden erfasst, konnten aber nicht gespeichert werden.",
         "retrySubmit": "Diese Messwerte erneut speichern",
         "pointsOf": "{{taken}} von {{total}} Punkten",

@@ -43,8 +43,8 @@ function stubRig(roles: RigRole[], overrides: Partial<CalibrationRig> = {}): Cal
     retryRole: vi.fn(() => Promise.resolve()),
     acceptRole: vi.fn(),
     disconnectRole: vi.fn(() => Promise.resolve()),
-    rest: vi.fn(() => Promise.resolve()),
-    shutdownAll: vi.fn(() => Promise.resolve()),
+    rest: vi.fn(() => Promise.resolve([])),
+    shutdownAll: vi.fn(() => Promise.resolve([])),
     ...overrides,
   };
 }

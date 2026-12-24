@@ -27,6 +27,8 @@ export interface FakePort {
   /** Payloads written after the port was handed back, which the real adapter refuses. */
   refused: string[];
   emitStatus(connected: boolean): void;
+  /** From here on every write fails, as on a port whose cable is out. The browser says so later. */
+  loseWrites(): void;
 }
 
 // Read off the instruments so a port cannot answer an identity the registry no longer probes for.
@@ -54,6 +56,7 @@ function scriptedPort(
   const refused: string[] = [];
   const openings: FakePort["openings"] = [];
   let disconnects = 0;
+  let isLost = false;
   let current: { transport: IReopenableTransportAdapter; emitStatus(connected: boolean): void };
 
   function open(settings: SerialPortSettings): IReopenableTransportAdapter {
@@ -72,6 +75,9 @@ function scriptedPort(
         if (closed) {
           refused.push(data);
           return Promise.reject(new Error("Writer not initialized"));
+        }
+        if (isLost) {
+          return Promise.reject(new Error("The device has been lost."));
         }
         sent.push(data);
         opening.sent.push(data);
@@ -126,6 +132,9 @@ function scriptedPort(
       return disconnects;
     },
     emitStatus: (isConnected) => current.emitStatus(isConnected),
+    loseWrites: () => {
+      isLost = true;
+    },
   };
 }
 

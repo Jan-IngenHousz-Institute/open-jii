@@ -858,6 +858,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       writeResults: { par: { verified: true } },
       exchanges: {
         par: [
+          { command: "get_cal_par" },
           { command: "cal_par_slope,0.96" },
           { command: "cal_par_intercept,-1.08" },
           { command: "get_cal_par" },
@@ -874,14 +875,15 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       postInfo: { helloReply: "MiniPAR,1.03", deviceName: "Bench-7" },
     });
 
-    // The console saw what the unit held, three raw reads, both coefficient writers and their
-    // readback, the identity read for the record with its serial, then the check's calibrated
+    // The console saw what the unit held, three raw reads, both coefficient writers between two
+    // reads of the pair, the identity read for the record with its serial, then the check's calibrated
     // read, in order.
     expect(console.sent).toEqual([
       ...ON_CONNECT,
       "par_raw",
       "par_raw",
       "par_raw",
+      "get_cal_par",
       "cal_par_slope,0.96",
       "cal_par_intercept,-1.08",
       "get_cal_par",
@@ -1570,6 +1572,47 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(supply.sent).toContain(KIPRIM_COMMANDS.setCurrent(2.4));
       await waitFor(() => {
         expect(supply.sent.at(-1)).toBe(KIPRIM_COMMANDS.setCurrent(0));
+      });
+    });
+
+    // A supply holds its last current whatever happens to its cable.
+    it("says at the end of the run, and on leaving, that a lamp whose cable was pulled may still be on", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      const supply = supplyPort();
+      const reference = referencePort([402.12, 142.92, 6.92]);
+      mockOpenSerialPort
+        .mockResolvedValueOnce(supply.transport)
+        .mockResolvedValueOnce(reference.transport);
+      const write = supply.transport.send;
+      supply.transport.send = async (data: string) => {
+        await write(data);
+        if (data === KIPRIM_COMMANDS.setCurrent(2.4)) {
+          supply.loseWrites();
+          supply.emitStatus(false);
+        }
+      };
+      renderWizard();
+
+      await chooseProcedure();
+      await connectBenchRole(0);
+      await connectBenchRole(1);
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeEnabled();
+      });
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+
+      const portError = `${new KiprimDcSource().model}: The device has been lost.`;
+      expect(await screen.findByText("iot.calibration.capture.aborted")).toBeVisible();
+      expect(screen.getByText("iot.calibration.capture.mayStillBeOn")).toBeVisible();
+      expect(screen.getByText(portError)).toBeVisible();
+
+      // Nothing on the page is left to say it once the wizard is closed.
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.cancel" }));
+
+      await waitFor(() => {
+        expect(vi.mocked(toast)).toHaveBeenCalledWith(
+          expect.objectContaining({ title: "iot.calibration.capture.restFailed" }),
+        );
       });
     });
 
@@ -2789,9 +2832,8 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(reportSpy.called).toBe(true);
       });
       expect(reportSpy.params.calibrationId).toBe(APPLIED.id);
-      expect(device.sent).toContain("get_cal_par");
-      // The only read of what the unit holds is the write's own readback.
-      expect(device.sent.at(0)).not.toBe("get_cal_par");
+      // Connecting reads nothing the unit holds: both reads are the write's, before and after.
+      expect(device.sent.filter((command) => command === "get_cal_par")).toHaveLength(2);
     });
 
     // The name step is a capture step, and this session never runs the capture.

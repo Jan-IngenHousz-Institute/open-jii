@@ -804,24 +804,3 @@ export function bindBenchInstrument(instrument: BenchInstrument): RigBinding {
 
   return binding;
 }
-
-/**
- * Return every bench instrument in a rig to a safe state. Every instrument is attempted
- * whatever the others did, and a failure is then raised rather than dropped: a supply
- * that could not be zeroed is the one thing a bench operator must be told.
- */
-export async function shutdownRig(instruments: Iterable<BenchInstrument>): Promise<void> {
-  const failures: string[] = [];
-  for (const instrument of instruments) {
-    try {
-      await instrument.shutdown();
-    } catch (error) {
-      failures.push(
-        `${instrument.label ?? instrument.model}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  }
-  if (failures.length > 0) {
-    throw new Error(`The rig is not at rest. ${failures.join("; ")}`);
-  }
-}

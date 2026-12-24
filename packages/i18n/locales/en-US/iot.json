@@ -1365,6 +1365,7 @@
         "stopped": "The run was stopped. Nothing was recorded.",
         "disconnected": "The device is no longer on its port. Reconnect it and run again.",
         "restFailed": "The bench could not be returned to rest.",
+        "mayStillBeOn": "{{name}} may still be on. Switch it off by hand.",
         "submitFailed": "The readings were captured but could not be recorded.",
         "retrySubmit": "Record these readings again",
         "pointsOf": "{{taken}} of {{total}} points",

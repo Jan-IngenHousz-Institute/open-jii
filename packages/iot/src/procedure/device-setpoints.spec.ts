@@ -169,6 +169,23 @@ describe("bindDeviceSetpoints", () => {
       ]);
     });
 
+    it("counts a device as driven from its first setpoint until it is back at rest", async () => {
+      const target = bindOrFail(fakeDevice("multispeq").driver);
+      const driven = [target.isDriven];
+
+      await target.applySetpoint("led_2", 500);
+      driven.push(target.isDriven);
+      await target.rest();
+      driven.push(target.isDriven);
+
+      expect(driven).toEqual([false, true, false]);
+    });
+
+    it("says only a MultispeQ, on its battery, keeps its light without the cable", () => {
+      expect(bindOrFail(fakeDevice("multispeq").driver).isSelfPowered).toBe(true);
+      expect(bindOrFail(fakeDevice("ambit").driver).isSelfPowered).toBe(false);
+    });
+
     it("writes nothing for a device it never drove", async () => {
       const { driver, execute } = fakeDevice("ambit");
 
