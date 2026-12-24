@@ -17,6 +17,7 @@ import type { Result } from "../../../common/utils/fp-utils";
 import { success } from "../../../common/utils/fp-utils";
 import { AnswerDraft } from "../../core/answer-draft";
 import { AnswerSources } from "../../core/answer-sources";
+import { withCallsLeft } from "../../core/calls-left";
 import { CHECK_MODEL } from "../../core/change-check";
 import { instructionsFor } from "../../core/instructions";
 import { ANSWER_MODEL, AnswerModelError } from "../../core/ports/answer-model.port";
@@ -178,14 +179,13 @@ export class AnswerRunnerService implements OnModuleDestroy {
       this.logFailure(turnId, "interrupted", error);
       return failed("interrupted");
     }
+    let calls = 0;
     const renew = () => this.holds(run, draft, interrupt);
     const tools = [
       ...this.tools.forAnswer(run, sources, draft, changes, signal, renew),
       this.memory.tool(run, sources, draft),
       this.guides.tool(),
-    ].map((tool) => this.withStep(tool, run, draft, interrupt));
-
-    let calls = 0;
+    ].map((tool) => this.withStep(tool, run, draft, interrupt, () => MAX_MODEL_CALLS - calls));
     const confirmSend = async (characters: number) => {
       const isConfirmed = await this.confirmSend(run, draft, interrupt, characters);
       if (isConfirmed) calls += 1;
@@ -250,6 +250,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
     run: AnswerRun,
     draft: AnswerDraft,
     interrupt: Interrupt,
+    callsLeft: () => number,
   ): AnswerTool {
     return {
       ...tool,
@@ -262,7 +263,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
         try {
           const result = await use(input);
           if (!interrupt.ending()) draft.finishStep(step, code, guide);
-          return result;
+          return withCallsLeft(result, callsLeft());
         } catch {
           interrupt.raise("interrupted");
           return "";

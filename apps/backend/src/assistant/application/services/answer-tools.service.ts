@@ -5,6 +5,7 @@ import type {
   AssistantStepCode,
   AssistantStepGuide,
 } from "@repo/api/domains/assistant/assistant.schema";
+import { zListExperimentTablesToolOutput } from "@repo/api/domains/experiment/data/experiment-data.tools.schema";
 import { zFetchItemType, zFetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
 
 import { AssistantAccessEnded } from "../../../common/modules/mcp/services/auth/session-authority";
@@ -29,6 +30,7 @@ import {
 } from "../../core/chart";
 import type { AnswerRequest, AnswerTool } from "../../core/ports/answer-model.port";
 import { shorten } from "../../core/shorten";
+import { tableList } from "../../core/table-list";
 import type { AnswerChanges } from "./answer-changes.service";
 import { ChangeRoutesService } from "./change-routes.service";
 import { ResultSources } from "./result-sources";
@@ -253,6 +255,10 @@ function fitting(
 ): { value: unknown; note?: { shortened: string } } {
   const item = tool === "fetch" ? zFetchToolOutput.safeParse(result).data : undefined;
   if (item) return { value: withShorterContent(item) };
+  if (tool === "list_experiment_tables") {
+    const list = tableList(zListExperimentTablesToolOutput.parse(result).tables, CONTENT_MAX_BYTES);
+    if (list) return list;
+  }
 
   const short = shorten(result, CONTENT_MAX_BYTES);
   if (!short) throw new OperationGuidance(413, TOO_LARGE);

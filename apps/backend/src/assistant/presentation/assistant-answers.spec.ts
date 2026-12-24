@@ -26,7 +26,7 @@ import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
 import { UserRepository } from "../../users/core/repositories/user.repository";
 import { AnswerLogRetentionService } from "../application/services/answer-log-retention.service";
-import { TIME_LIMIT_MS } from "../application/services/answer-runner.service";
+import { MAX_MODEL_CALLS, TIME_LIMIT_MS } from "../application/services/answer-runner.service";
 import {
   MAX_STREAMS_PER_USER,
   SIGN_IN_CHECK_MS,
@@ -934,6 +934,22 @@ describe("answers", () => {
         answer: [{ type: "text", text: "Unfinished" }],
       });
     });
+  });
+
+  it("tells the model to finish while it still has calls, and why it cannot go on", async () => {
+    const { call, turnId } = await askOne();
+    for (let use = 1; use < MAX_MODEL_CALLS; use++) call.use("search", { query: "light" });
+    call.say("Done.").end();
+    await ended(turnId);
+
+    const steps = call.results.map(({ steps: told }) => told);
+    expect(steps.slice(0, 7)).toEqual(Array(7).fill(undefined));
+    expect(steps.slice(7)).toEqual([
+      expect.stringContaining("3 times more"),
+      expect.stringContaining("2 times more"),
+      expect.stringContaining("once more"),
+      expect.stringContaining("run out of steps"),
+    ]);
   });
 
   describe("failing", () => {

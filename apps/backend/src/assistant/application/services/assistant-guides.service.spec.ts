@@ -286,6 +286,7 @@ describe("Guide examples", () => {
       { data: { set: [{ label: "temp", leaf: 18.5, ambient: 21, reflect: 20 }] } },
       { data: { set: [{ label: "temp", leaf: 20, ambient: 20 }] } },
       { data: { set: [{ label: "temp", leaf: -273.15, ambient: 20 }] } },
+      { data: { set: [{ label: "temp", leaf: -273.14, ambient: 20 }] } },
       { data: { set: [{ label: "temp", leaf: true, ambient: 20 }] } },
       { data: { set: [{ label: "temp", leaf: 20 }] } },
       { data: { set: [{ error: "timeout" }] } },
@@ -296,6 +297,7 @@ describe("Guide examples", () => {
     expect(outputs).toEqual([
       { leaf_minus_ambient_c: -2.5, qc: "ok" },
       { leaf_minus_ambient_c: 0, qc: "ok" },
+      { leaf_minus_ambient_c: null, qc: "invalid_temperature" },
       { leaf_minus_ambient_c: null, qc: "invalid_temperature" },
       { leaf_minus_ambient_c: null, qc: "invalid_temperature" },
       { leaf_minus_ambient_c: null, qc: "invalid_temperature" },
