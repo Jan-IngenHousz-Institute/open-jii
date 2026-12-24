@@ -14,6 +14,7 @@ import type {
   UnitReturn,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { useIotConnections } from "@/hooks/iot/useIotConnections/useIotConnections";
+import { releasesNotFound } from "@/test/bench-release";
 import {
   createBenchInstrumentDeclaration,
   createCalibrationDefinition,
@@ -6710,7 +6711,10 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         });
 
         it("measures each unit unflashed when the releases cannot be read, saying why", async () => {
-          server.mount(contract.iot.listIotFirmwareReleases, { status: 500, body: {} });
+          server.mount(
+            contract.iot.listIotFirmwareReleases,
+            releasesNotFound("GITHUB_RELEASES_FAILED"),
+          );
           plugMiniPar("a4cf12aa93b0", "1.3.0");
           renderSitting();
           await openConnect();
@@ -6730,7 +6734,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         });
 
         it("holds nothing and notes nothing for a family whose releases the server cannot serve", async () => {
-          server.mount(contract.iot.listIotFirmwareReleases, { status: 404, body: {} });
+          server.mount(contract.iot.listIotFirmwareReleases, releasesNotFound("NOT_FOUND"));
           plugMiniPar("a4cf12aa93b0", "1.3.0");
           renderSitting();
 

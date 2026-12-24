@@ -3,6 +3,7 @@ import type {
   BenchHandOver,
   GroupFlashMember,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
+import { releasesNotFound } from "@/test/bench-release";
 import { stubBlobReading } from "@/test/blob-reading";
 import {
   createActiveCalibrationBlock,
@@ -218,7 +219,10 @@ describe("useSittingFlash", () => {
   });
 
   it("flashes nothing of a family whose releases the server cannot serve, and asks once", async () => {
-    const releases = server.mount(contract.iot.listIotFirmwareReleases, { status: 404, body: {} });
+    const releases = server.mount(
+      contract.iot.listIotFirmwareReleases,
+      releasesNotFound("NOT_FOUND"),
+    );
     const { result } = renderHook(() => useSittingFlash("ambit", { enabled: true }));
 
     await waitFor(() => {
@@ -230,6 +234,25 @@ describe("useSittingFlash", () => {
       flashFamily: undefined,
       isReleasesLoading: false,
       isReleasesError: false,
+      release: null,
+    });
+  });
+
+  it("reads the releases again when the server could not read GitHub, and says they were not read", async () => {
+    const releases = server.mount(
+      contract.iot.listIotFirmwareReleases,
+      releasesNotFound("GITHUB_RELEASES_FAILED"),
+    );
+    const { result } = renderHook(() => useSittingFlash("ambit", { enabled: true }));
+
+    await waitFor(() => {
+      expect(result.current.isReleasesError).toBe(true);
+    });
+
+    expect(releases.callCount).toBeGreaterThan(1);
+    expect(result.current).toMatchObject({
+      flashFamily: "ambit",
+      eligibility: { kind: "eligible", family: "ambit" },
       release: null,
     });
   });

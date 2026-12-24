@@ -4,7 +4,7 @@ import type {
   UnitReturn,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type { BenchUnit } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
-import { manifestImages } from "@/test/bench-release";
+import { manifestImages, releasesNotFound } from "@/test/bench-release";
 import {
   createCapabilities,
   createDeviceGroupDetail,
@@ -715,7 +715,10 @@ describe("GroupBenchFlash", () => {
   it("offers Retry when a family's releases cannot be read, and skips its devices saying so", async () => {
     const leaf = ambit("Leaf 1", 1);
     mountBench({ members: [leaf], units: [unitFor(leaf)] });
-    const reads = server.mount(contract.iot.listIotFirmwareReleases, { status: 500 });
+    const reads = server.mount(
+      contract.iot.listIotFirmwareReleases,
+      releasesNotFound("GITHUB_RELEASES_FAILED"),
+    );
     const user = userEvent.setup();
 
     render(<GroupBenchContent />);
@@ -738,7 +741,7 @@ describe("GroupBenchFlash", () => {
   it("leaves out a family the server has no releases for, asking once and saying why", async () => {
     const leaf = ambit("Leaf 1", 1);
     mountBench({ members: [leaf], units: [unitFor(leaf)] });
-    const reads = server.mount(contract.iot.listIotFirmwareReleases, { status: 404, body: {} });
+    const reads = server.mount(contract.iot.listIotFirmwareReleases, releasesNotFound("NOT_FOUND"));
 
     render(<GroupBenchContent />);
 
