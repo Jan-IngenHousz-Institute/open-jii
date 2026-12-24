@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { v4 as uuidv4 } from "uuid";
+import { useStore } from "zustand";
 import { calibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
 import type { CalibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
 import type {
@@ -7,7 +9,7 @@ import type {
   WriteOutcome,
 } from "~/features/calibration/domain/calibration-session";
 import { writeReportOf } from "~/features/calibration/domain/write-report";
-import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
+import { createCalibrationSessionStore } from "~/features/calibration/stores/calibration-session-store";
 import type { RegisterableSensor } from "~/features/connection/domain/sensor-registration";
 import type { DeviceCommandExecutor } from "~/features/connection/services/device-command-executor";
 import { getConnectedDevices } from "~/features/connection/services/device-connection-manager/device-queries";
@@ -94,7 +96,8 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
   const { device, executor, identity, sensor, family, definitionId, version, reportedSerial } =
     target;
   const queryClient = useQueryClient();
-  const session = useCalibrationSessionStore();
+  const [store] = useState(createCalibrationSessionStore);
+  const session = useStore(store);
   const capture = useCalibrationCapture(version.captureProcedure, device, executor);
 
   const invalidateHistory = () =>
@@ -118,9 +121,8 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
   const firmwareVersion = parsedFirmware.success ? parsedFirmware.data : undefined;
 
   /** An Ambit's stored configuration, as the web bench records it; any other unit's hello. */
-  async function readPreRunInfo(): Promise<Record<string, unknown>> {
+  async function readPreRunInfo(driver: IDeviceDriver): Promise<Record<string, unknown>> {
     try {
-      const driver = await executor?.calibrationDriver();
       if (driver instanceof AmbitDriver) {
         return { ...(await driver.readDeviceState()) };
       }
@@ -132,8 +134,10 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
 
   async function start() {
     session.start();
-    const preInfo = await readPreRunInfo();
-    const outcome = await capture.capture();
+    let preInfo: Record<string, unknown> = {};
+    const outcome = await capture.capture(async (driver) => {
+      preInfo = await readPreRunInfo(driver);
+    });
     if (outcome.kind !== "captured") {
       session.captureEnded(outcome);
       return;
@@ -165,7 +169,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
   }
 
   async function retrySubmit() {
-    const { readings } = useCalibrationSessionStore.getState();
+    const { readings } = store.getState();
     if (readings === null) return;
     await submit(readings);
   }
@@ -267,7 +271,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     });
 
     // Closed while writing: the write is on record, and nobody is left to answer a check.
-    const hasLeft = useCalibrationSessionStore.getState().phase === "ended";
+    const hasLeft = store.getState().phase === "ended";
     if (hasLeft) return;
 
     const verification = await check(results);
@@ -285,8 +289,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
 
   /** Records the same write again, with what the unit reported after it and what its check read. */
   async function retryReport() {
-    const { calibration, writeId, writeResults, postInfo, verification } =
-      useCalibrationSessionStore.getState();
+    const { calibration, writeId, writeResults, postInfo, verification } = store.getState();
     if (calibration === null || writeId === null || writeResults === null) return;
 
     const outcome: WriteOutcome = {
@@ -308,7 +311,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
    */
   async function leave(): Promise<boolean> {
     const isLightLeftOn = await capture.leave();
-    if (useCalibrationSessionStore.getState().phase !== "ended") {
+    if (store.getState().phase !== "ended") {
       session.cancelled();
     }
     return isLightLeftOn;

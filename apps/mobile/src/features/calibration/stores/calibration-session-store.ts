@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { createStore } from "zustand";
 import type { CalibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
 import {
   approved,
@@ -48,24 +48,28 @@ interface CalibrationSessionActions {
   writeUnrecorded: (outcome: WriteOutcome, refusal: CalibrationRefusal) => void;
 }
 
-/** Not persisted: a run the phone was killed in stays on the server as it was left. */
-export const useCalibrationSessionStore = create<
-  CalibrationSessionState & CalibrationSessionActions
->((set) => ({
-  ...startSession(),
-  start: () => set(startSession()),
-  captured: (readings) => set(captured(readings)),
-  captureEnded: (failure) => set(captureEnded(failure)),
-  recorded: (run) => set(recorded(run)),
-  refused: (refusal) => set(refused(refusal)),
-  submitFailed: (refusal) => set(submitFailed(refusal)),
-  approved: (calibration) => set(approved(calibration)),
-  rejected: () => set(rejected()),
-  cancelled: () => set(cancelled()),
-  disconnected: () => set(disconnected()),
-  leftUnwritten: () => set(leftUnwritten()),
-  writeStarted: (writeId) => set(writeStarted(writeId)),
-  checking: (results) => set(checking(results)),
-  writeRecorded: (outcome) => set(writeRecorded(outcome)),
-  writeUnrecorded: (outcome, refusal) => set(writeUnrecorded(outcome, refusal)),
-}));
+/**
+ * One for each run: a run closed while it writes still reports the write, and by then another
+ * sensor's run may be open. Not persisted: a run the phone was killed in stays on the server as it
+ * was left.
+ */
+export function createCalibrationSessionStore() {
+  return createStore<CalibrationSessionState & CalibrationSessionActions>((set) => ({
+    ...startSession(),
+    start: () => set(startSession()),
+    captured: (readings) => set(captured(readings)),
+    captureEnded: (failure) => set(captureEnded(failure)),
+    recorded: (run) => set(recorded(run)),
+    refused: (refusal) => set(refused(refusal)),
+    submitFailed: (refusal) => set(submitFailed(refusal)),
+    approved: (calibration) => set(approved(calibration)),
+    rejected: () => set(rejected()),
+    cancelled: () => set(cancelled()),
+    disconnected: () => set(disconnected()),
+    leftUnwritten: () => set(leftUnwritten()),
+    writeStarted: (writeId) => set(writeStarted(writeId)),
+    checking: (results) => set(checking(results)),
+    writeRecorded: (outcome) => set(writeRecorded(outcome)),
+    writeUnrecorded: (outcome, refusal) => set(writeUnrecorded(outcome, refusal)),
+  }));
+}

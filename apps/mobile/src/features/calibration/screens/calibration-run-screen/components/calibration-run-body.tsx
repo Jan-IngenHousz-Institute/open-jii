@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCalibrationBackHandler } from "~/features/calibration/hooks/use-calibration-back-handler";
@@ -37,14 +37,10 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
   const run = useCalibrationRun(target);
   const { session, capture } = run;
   const [hasStarted, setHasStarted] = useState(false);
+  const isClosingRef = useRef(false);
   const active = useQuery(
     orpc.iot.getActiveDeviceCalibration.queryOptions({ input: { deviceId: target.sensor.id } }),
   );
-
-  const resetSession = session.start;
-  useEffect(() => {
-    resetSession();
-  }, [resetSession]);
 
   const isOnline = online === true;
   const isRunningOnSensor = session.phase === "capturing" || session.phase === "checking";
@@ -55,11 +51,20 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
     void run.start();
   }
 
-  /** A run cut short with its light left on stays at its end, which names the light. */
+  // Closing waits for the sensor, and a second press meanwhile must not go back twice.
   function close() {
-    void run.leave().then((isLightLeftOn) => {
-      if (!isLightLeftOn) router.back();
-    });
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
+    void run.leave().then(leaveScreen);
+  }
+
+  /** A run cut short with its light left on stays at its end, which names the light. */
+  function leaveScreen(isLightLeftOn: boolean) {
+    if (isLightLeftOn) {
+      isClosingRef.current = false;
+    } else {
+      router.back();
+    }
   }
 
   useCalibrationBackHandler(close);

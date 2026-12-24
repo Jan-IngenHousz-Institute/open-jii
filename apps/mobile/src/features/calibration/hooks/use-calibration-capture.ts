@@ -9,7 +9,7 @@ import type {
   CalibrationRunPayload,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import type { CaptureProcedure, ProcedureProgress } from "@repo/iot";
+import type { CaptureProcedure, IDeviceDriver, ProcedureProgress } from "@repo/iot";
 import {
   DUT_ROLE,
   ProcedureAborted,
@@ -71,7 +71,10 @@ export function useCalibrationCapture(
   }, [isExecutorGone, stop]);
 
   const runPhase = useCallback(
-    (run: typeof runCaptureProcedure): Promise<CaptureOutcome> => {
+    (
+      run: typeof runCaptureProcedure,
+      readFirst?: (driver: IDeviceDriver) => Promise<void>,
+    ): Promise<CaptureOutcome> => {
       if (inFlightRef.current) {
         return inFlightRef.current;
       }
@@ -90,6 +93,7 @@ export function useCalibrationCapture(
 
         try {
           const driver = await executor.calibrationDriver();
+          await readFirst?.(driver);
           setpoint = bindDeviceSetpoints(driver, leftDrivenRef.current);
           const result = await run(procedure, {
             rig: {
@@ -133,7 +137,12 @@ export function useCalibrationCapture(
     [device, executor, operator.port, procedure],
   );
 
-  const capture = useCallback(() => runPhase(runCaptureProcedure), [runPhase]);
+  /** `readFirst` reads the unit ahead of the first step, which a stop meanwhile never reaches. */
+  const capture = useCallback(
+    (readFirst: (driver: IDeviceDriver) => Promise<void>) =>
+      runPhase(runCaptureProcedure, readFirst),
+    [runPhase],
+  );
   const verify = useCallback(() => runPhase(runVerificationProcedure), [runPhase]);
 
   /**

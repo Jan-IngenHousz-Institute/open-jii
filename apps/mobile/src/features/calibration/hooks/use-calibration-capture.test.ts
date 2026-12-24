@@ -61,7 +61,7 @@ type Rendered = ReturnType<typeof renderCapture>;
 function startCapture(view: Rendered): Promise<CaptureOutcome> {
   let outcome: Promise<CaptureOutcome> = Promise.resolve({ kind: "disconnected", partial: {} });
   act(() => {
-    outcome = view.result.current.capture();
+    outcome = view.result.current.capture(() => Promise.resolve());
   });
   return outcome;
 }
