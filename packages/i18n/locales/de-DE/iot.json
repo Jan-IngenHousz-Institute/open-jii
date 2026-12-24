@@ -1738,7 +1738,7 @@
         "title": "Details",
         "family": "Gerätefamilie",
         "familyHint": "Gegen welches Gerät dies läuft, und damit auch die Instrumente und Koeffizienten, gegen die alles Übrige geprüft wird.",
-        "familyFixedHint": "Steht seit der ersten Veröffentlichung fest. Duplizieren Sie diese Kalibrierung, um eine für eine andere Gerätefamilie zu erstellen.",
+        "familyFixedHint": "Seit dem ersten Festschreiben nicht mehr änderbar. Duplizieren Sie diese Kalibrierung, um eine für eine andere Gerätefamilie zu erstellen.",
         "firmware": "Mindest-Firmware",
         "firmwarePlaceholder": "Beliebig",
         "firmwareHint": "Darunter wird ein Lauf abgelehnt. Ältere Firmware beantwortet unbekannte Befehle mit Zahlen, die wie Messwerte aussehen.",
