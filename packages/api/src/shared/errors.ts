@@ -258,6 +258,14 @@ export const zReleasesNotReadDetails = z.object({
   productName: z.string(),
 });
 
+/**
+ * The values of a `UNIT_NOT_COMPARABLE` refusal: the device is registered under a serial that is not
+ * an address, so nothing a unit reports can show that it is this device.
+ */
+export const zUnitNotComparableDetails = z.object({
+  deviceSerial: z.string(),
+});
+
 /** The values of a `FAMILY_TAKES_NO_SETTINGS_IMAGE` refusal: the product a family is sold as. */
 export const zFamilyTakesNoSettingsImageDetails = z.object({
   productName: z.string(),
@@ -395,6 +403,7 @@ export const REASON_CODES = {
   RELEASES_NOT_READ: zReleasesNotReadDetails,
   UNIT_NOT_CONNECTED: zNoDetails,
   UNIT_SILENT: zNoDetails,
+  UNIT_NOT_COMPARABLE: zUnitNotComparableDetails,
   FLASH_NOT_RECORDED: zNoDetails,
   FLASH_RESULT_NOT_RECORDED: zNoDetails,
   FAMILY_TAKES_NO_SETTINGS_IMAGE: zFamilyTakesNoSettingsImageDetails,
