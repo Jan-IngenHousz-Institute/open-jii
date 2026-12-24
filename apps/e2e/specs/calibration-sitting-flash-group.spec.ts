@@ -12,7 +12,8 @@ import { AMBIT_FACTORY_PROCEDURE } from "../serial-bench/seeded-procedures.ts";
 import type { SerialBench } from "../serial-bench/serial-bench.ts";
 
 // The simulated Ambit has no ROM bootloader, so no flash here gets past its download: every
-// release asset answers 404, and each flash ends at the download step with nothing recorded.
+// release asset answers 404, so no manifest is read, and each flash ends at the download step
+// with nothing recorded.
 
 test.skip(process.env.E2E_CALIBRATION !== "1", "Calibration specs run when E2E_CALIBRATION=1");
 test.use({
@@ -25,8 +26,10 @@ const STEP_MS = 20_000;
 
 const DARK_BASELINE = [120, 80, 15, 22, 9, 4];
 
-const DOWNLOAD_FAILED =
-  "manifest.json could not be downloaded from the release, so nothing was written.";
+const RELEASE_UNREADABLE = "The release could not be read, so nothing was written.";
+
+/** What the release picker shows until the operator picks one, which it then shows by its version. */
+const DEFAULT_RELEASE = "v1.5.0, newest stable";
 
 const RELEASE_LIST = "/api/v1/iot/firmware/ambit/releases";
 const RELEASE_ASSET = /\/api\/v1\/iot\/firmware\/ambit\/releases\/[^/]+\/assets\//;
@@ -167,7 +170,7 @@ test("flashes each Ambit of a two-unit sitting in its turn, puts both in a group
   const groupName = `Tray ${run}`;
 
   await wizard.openSitting(AMBIT_FACTORY_PROCEDURE);
-  await expect(page.getByRole("combobox", { name: "Ambit release" })).toHaveText("v1.5.0", {
+  await expect(page.getByRole("combobox", { name: "Ambit release" })).toHaveText(DEFAULT_RELEASE, {
     timeout: STEP_MS,
   });
 
@@ -187,7 +190,7 @@ test("flashes each Ambit of a two-unit sitting in its turn, puts both in a group
     await expect(flashResults(page).getByText("Stopped at download")).toBeVisible({
       timeout: STEP_MS,
     });
-    await expect(flashResults(page).getByText(DOWNLOAD_FAILED)).toBeVisible();
+    await expect(flashResults(page).getByText(RELEASE_UNREADABLE)).toBeVisible();
     await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeDisabled();
     await page.getByRole("button", { name: "Next unit" }).click();
   }
@@ -195,8 +198,11 @@ test("flashes each Ambit of a two-unit sitting in its turn, puts both in a group
   await expect(rail(page).getByText("Not flashed", { exact: true })).toHaveCount(2);
   expect(assets.count).toBe(2);
 
-  const members = await new DeviceGroupApi(page.request).members(groupId);
-  expect(members.map((member) => member.serialNumber).sort()).toEqual([tray.a, tray.b].sort());
+  // A unit joins beside its flash, and nothing on the page waits for it.
+  const groups = new DeviceGroupApi(page.request);
+  await expect
+    .poll(async () => (await groups.members(groupId)).map((member) => member.serialNumber).sort())
+    .toEqual([tray.a, tray.b].sort());
 });
 
 test("does not flash an Ambit already on the picked release, and its row says so", async ({
@@ -211,9 +217,10 @@ test("does not flash an Ambit already on the picked release, and its row says so
 
   await wizard.openSitting(AMBIT_FACTORY_PROCEDURE);
   const release = page.getByRole("combobox", { name: "Ambit release" });
-  await expect(release).toHaveText("v1.5.0", { timeout: STEP_MS });
+  await expect(release).toHaveText(DEFAULT_RELEASE, { timeout: STEP_MS });
   await release.click();
-  await page.getByRole("option").filter({ hasText: "v1.4.0" }).click();
+  await page.getByRole("option", { name: "v1.4.0", exact: true }).click();
+  await expect(release).toHaveText("v1.4.0");
 
   await wizard.connectDevice(serialBench, "ambit-a");
   await page.getByRole("button", { name: "Flash v1.4.0" }).click();
