@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { crc32 } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
 import { ImageSigner } from "../../test/image-signer.ts";
@@ -6,6 +7,7 @@ import { FIRST_MANIFEST, manifestBytes } from "../../test/storage-manifest-bytes
 import { AppImage } from "./app-image.ts";
 import { buildExampleImage } from "./example-image.ts";
 import { ImageCheck, PRODUCTION_KEY_DIGEST } from "./image-check.ts";
+import { SECTOR_BYTES } from "./signature-sector.ts";
 import { StorageManifest } from "./storage-manifest.ts";
 
 const signer = new ImageSigner();
@@ -29,6 +31,15 @@ const withByte = (bytes: Buffer, offset: number, value: number): Buffer => {
   return changed;
 };
 
+/** The sector's checksum is made right again, so only the signature itself is wrong. */
+const withSignatureOf = (bytes: Buffer, other: Buffer): Buffer => {
+  const changed = Buffer.from(bytes);
+  const sector = changed.subarray(-SECTOR_BYTES);
+  other.subarray(-SECTOR_BYTES).copy(sector, 812, 812, 1196);
+  sector.writeUInt32LE(crc32(sector.subarray(0, 1196)), 1196);
+  return changed;
+};
+
 describe("ImageCheck on a unit that checks signatures", () => {
   it("takes an image its own key signed", () => {
     expect(refusalOn("2.24.0", signedImage)).toBeUndefined();
@@ -39,7 +50,14 @@ describe("ImageCheck on a unit that checks signatures", () => {
     ["an unsigned image", buildExampleImage("2.25.0", FIRST_MANIFEST)],
     ["a truncated signature", signedImage.subarray(0, -1)],
     ["a byte changed in the padding after signing", withByte(signedImage, 4200, 0)],
-    ["a byte changed in the signature", withByte(signedImage, 8192 + 900, 1)],
+    [
+      "a byte changed in the signature",
+      withByte(signedImage, 8192 + 900, signedImage.readUInt8(8192 + 900) ^ 0xff),
+    ],
+    [
+      "the signature of another image by the same key",
+      withSignatureOf(signedImage, signer.sign(buildExampleImage("2.26.0", FIRST_MANIFEST))),
+    ],
     ["another block version", withByte(signedImage, 8192 + 1, 3)],
   ])("refuses %s", (_name, bytes) => {
     expect(refusalOn("2.24.0", bytes)).toBe("signature_invalid");
