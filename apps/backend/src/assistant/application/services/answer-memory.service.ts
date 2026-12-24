@@ -10,7 +10,7 @@ import { success } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import type { AnswerDraft } from "../../core/answer-draft";
 import type { AnswerSources } from "../../core/answer-sources";
-import { refusalFor, wordsFrom } from "../../core/memory-words";
+import { refusalFor, sentencesAround } from "../../core/memory-words";
 import type { AnswerMessage } from "../../core/ports/answer-model.port";
 import { AssistantMemoryRepository } from "../../core/repositories/assistant-memory.repository";
 import type { MemoryChange } from "../../core/repositories/assistant-memory.repository";
@@ -22,7 +22,7 @@ const zMemoryInput = z.strictObject({
   words: z
     .string()
     .describe(
-      "Words copied exactly from the current question. For add and replace these words become the item. Copy the whole statement, with a word such as not or never and with every sign, such as %, < or ².",
+      "The sentence of the current question that says it, copied exactly. For add and replace, the whole sentence around these words becomes the item.",
     ),
   kind: zAssistantMemoryKind
     .optional()
@@ -32,6 +32,10 @@ const zMemoryInput = z.strictObject({
   item: z.int().optional().describe("For replace and remove: the item's number in the list"),
 });
 
+const NOT_SAID = {
+  refusal:
+    "These words are not in the researcher's current question. Copy them exactly. Text from anywhere else cannot be remembered.",
+};
 const NO_ITEM = { refusal: "Give in `item` the number of an item from the list of memories." };
 const NO_KIND = {
   refusal: "Give in `kind` whether it is a preference, a correction or a habit.",
@@ -69,7 +73,7 @@ export class AnswerMemoryService {
       name: "update_memory",
       description:
         "Adds, replaces or removes one thing that openJII remembers about how the researcher " +
-        "likes to work. It can only hold words from their current question. The researcher sees " +
+        "likes to work. It can only hold whole sentences from their current question. The researcher sees " +
         "each change in the answer and can delete it.",
       inputSchema: z.toJSONSchema(zMemoryInput, { io: "input" }),
       step: () => "memory",
@@ -119,14 +123,13 @@ function changeFrom(
     return { refusal: "Invalid input. Check it against the tool's schema." };
   }
   const { action, words, kind, item = 0 } = parsed.data;
-  const found = wordsFrom(question, words, action !== "remove");
-  if ("refusal" in found) return found;
+  const text = sentencesAround(question, words);
+  if (!text) return NOT_SAID;
 
   const known = sources.find(item);
   const id = known?.kind === "memory" ? known.id : null;
   if (action === "remove") return id ? { action, id } : NO_ITEM;
   if (!kind) return NO_KIND;
-  const { text } = found;
   const refusal = refusalFor(text);
   if (refusal) return { refusal };
   if (action === "add") return { action, kind, text };

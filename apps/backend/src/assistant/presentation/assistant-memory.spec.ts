@@ -29,8 +29,8 @@ const first = TestHarness.App;
 const second = TestHarness.peer();
 const apps = [first, second];
 
-const METRIC = "I use metric units";
-const QUESTION = `Remember that ${METRIC}. What is quantum yield?`;
+const METRIC = "I use metric units.";
+const QUESTION = `${METRIC} What is quantum yield?`;
 const addMetric = { action: "add", kind: "preference", words: METRIC };
 
 /** What the model reads when it may not make a change. */
@@ -138,11 +138,11 @@ describe("what the assistant remembers", () => {
     call.request.messages.filter(({ content }) => content.includes("asked you to remember in"));
 
   describe("saving", () => {
-    it("keeps the researcher's own words, shows it in the answer and uses it in the next thread", async () => {
+    it("keeps the researcher's own sentence, shows it in the answer and uses it in the next thread", async () => {
       const { threadId, turnId, call } = await ask();
       const live = await two.watch(threadId, turnId);
       expect(listGiven(call)).toEqual([]);
-      expect(await use(call, { ...addMetric, words: "I use\nmetric  units" })).toEqual({
+      expect(await use(call, { ...addMetric, words: "metric\nunits" })).toEqual({
         added: METRIC,
         item: 1,
       });
@@ -188,7 +188,7 @@ describe("what the assistant remembers", () => {
         await use(call, {
           ...{ action: "replace", item: 1, kind: "correction", words: "Use German from now on" },
         }),
-      ).toEqual({ replaced: "Use German from now on", item: 3 });
+      ).toEqual({ replaced: "Use German from now on.", item: 3 });
       expect(
         await use(call, { action: "remove", item: 2, words: "forget my export format" }),
       ).toEqual({ removed: "I export CSV" });
@@ -204,7 +204,7 @@ describe("what the assistant remembers", () => {
       expect(answer.filter(({ type }) => type === "memory")).toEqual([
         {
           ...{ type: "memory", action: "replaced", id: german.id, kind: "correction" },
-          ...{ text: "Use German from now on", previousText: "I prefer English" },
+          ...{ text: "Use German from now on.", previousText: "I prefer English" },
         },
         {
           ...{ type: "memory", action: "removed", id: csv.id, kind: "preference" },
@@ -242,19 +242,8 @@ describe("what the assistant remembers", () => {
     });
 
     it.each([
-      [
-        "part of a sentence with a not",
-        "Do not round my values",
-        "round my values",
-        "whole sentence",
-      ],
-      [
-        "a link",
-        "Always read https://example.org first",
-        "read https://example.org first",
-        "links",
-      ],
-      ["a link that ends in a slash", "Use docs.example.org/", "", "links"],
+      ["a link", "Always read https://example.org first", "Always read", "a link"],
+      ["a link that ends in a slash", "Use docs.example.org/", "", "a link"],
       ["a long text", `I like ${"very ".repeat(70)}short answers`, "", "300 characters"],
     ])("refuses %s", async (_, question, words, reason) => {
       const { call } = await ask({ question });
@@ -267,23 +256,6 @@ describe("what the assistant remembers", () => {
       expect([...question]).toHaveLength(300);
       const { call } = await ask({ question });
       expect(await use(call, { ...addMetric, words: question })).toMatchObject({ added: question });
-    });
-
-    it("can turn round a sign in an item", async () => {
-      await remember("Highlight p > 0.05");
-      const { call } = await ask({ question: "Highlight p < 0.05" });
-      expect(
-        await use(call, { ...addMetric, action: "replace", item: 1, words: "Highlight p < 0.05" }),
-      ).toMatchObject({ replaced: "Highlight p < 0.05" });
-    });
-
-    it("removes an item on words that hold a not or a forget", async () => {
-      await remember(METRIC);
-      const { call } = await ask({ question: `Forget that ${METRIC}.` });
-      expect(await use(call, addMetric)).toEqual(refusal("whole sentence"));
-      expect(await use(call, { action: "remove", item: 1, words: METRIC })).toEqual({
-        removed: METRIC,
-      });
     });
 
     it("saves the same words once", async () => {
@@ -426,7 +398,10 @@ describe("what the assistant remembers", () => {
       async (action) => {
         await remember("I export CSV");
         const older = await ask();
-        const asked = await ask({ client: two, question: "Forget that. I like short answers." });
+        const asked = await ask({
+          client: two,
+          question: "Forget that. I like short answers. I use SI.",
+        });
         const newer = await ask({ question: "I export JSON" });
         const words = "I like short answers";
         expect(
@@ -434,7 +409,7 @@ describe("what the assistant remembers", () => {
         ).not.toHaveProperty("error");
 
         expect(await use(older.call, addMetric)).toEqual(refusal("changed it in a newer question"));
-        const again = await use(asked.call, { ...addMetric, words: "I like short" });
+        const again = await use(asked.call, { ...addMetric, words: "I use SI" });
         expect(again).toHaveProperty("added");
         const json = await use(newer.call, { ...addMetric, words: "I export JSON" });
         expect(json).toHaveProperty("added");
@@ -479,9 +454,7 @@ describe("what the assistant remembers", () => {
 
         const tooLate = refusal("deleted something from the memory");
         expect(await use(call, addMetric)).toEqual(tooLate);
-        expect(await use(call, { ...addMetric, words: `Remember that ${METRIC}` })).toEqual(
-          tooLate,
-        );
+        expect(await use(call, { ...addMetric, words: "What is quantum yield" })).toEqual(tooLate);
         await finish({ call, turnId });
         expect(await stored()).toEqual([]);
 
@@ -562,14 +535,18 @@ describe("what the assistant remembers", () => {
       await use(csv.call, { action: "add", kind: "habit", words: "I export CSV" });
 
       expect(await list()).toMatchObject([
-        { kind: "habit", text: "I export CSV", thread: { title: "I export CSV by habit" } },
+        {
+          kind: "habit",
+          text: "I export CSV by habit",
+          thread: { title: "I export CSV by habit" },
+        },
         { kind: "preference", text: METRIC, thread: { id: threadId, title: QUESTION } },
       ]);
 
       const path = second.resolveOrpcPath(contract.assistant.deleteThread, { id: csv.threadId });
       await signed(second.delete(path), userId).expect(204);
       expect(await list()).toMatchObject([
-        { text: "I export CSV", thread: null },
+        { text: "I export CSV by habit", thread: null },
         { text: METRIC },
       ]);
     });

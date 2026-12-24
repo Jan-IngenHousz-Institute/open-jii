@@ -4,7 +4,7 @@ import type { McpContext, McpToolEntry } from "@nestjs/mcp";
 import { z } from "zod";
 
 import { agentWritesEnabled } from "@repo/auth/mcp";
-import type { DatabaseInstance } from "@repo/database";
+import type { DatabaseInstance, Transaction } from "@repo/database";
 import { MCP_SCOPES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import type { ToolName } from "@repo/mcp/tool-registry";
 
@@ -112,6 +112,11 @@ export class AssistantOperations {
   /** The check before every tool, for a tool that is the assistant's own. */
   async requireAccess(caller: AssistantCaller): Promise<void> {
     await this.authorityFor(caller).resolve();
+  }
+
+  /** Keeps the session until `tx` ends, or says that it is gone. `tx` has to hold the user. */
+  holdSession(tx: Transaction, caller: AssistantCaller): Promise<boolean> {
+    return this.authorityFor(caller).hasLiveSession(tx, true);
   }
 
   /** The operations that match the query, best first. */
