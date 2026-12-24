@@ -18,18 +18,17 @@ import {
   desc,
   eq,
   exists,
-  isLivingUser,
   isNotNull,
   isNull,
-  lockUserAccount,
   sql,
 } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
 
 import { formatDates, formatDatesList } from "../../../common/utils/date-formatter";
-import { AppError, tryCatch } from "../../../common/utils/fp-utils";
+import { tryCatch } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import { toPage } from "../../../common/utils/pagination";
+import { holdOpenAccount } from "../hold-open-account";
 
 const summaryColumns = {
   id: assistantThreads.id,
@@ -60,10 +59,7 @@ export class AssistantThreadRepository {
   ): Promise<Result<{ threadId: string; turnId: string }>> {
     return tryCatch(() =>
       this.database.transaction(async (tx) => {
-        // Account closure takes the same lock, so it either sweeps this thread or refuses it.
-        if (!(await lockUserAccount(tx, userId)) || !(await isLivingUser(tx, userId))) {
-          throw AppError.forbidden("This account is closed");
-        }
+        await holdOpenAccount(tx, userId);
         const [thread] = await tx
           .insert(assistantThreads)
           .values({ userId, title: first.title })
