@@ -29,6 +29,10 @@ function wiredBench(failingDeliveries = 0) {
   });
   const standIn: SerialStandIn = createSerialStandIn({
     requestPort: () => Promise.resolve(bench.requestPort()),
+    open: (portId) => {
+      bench.open(portId);
+      return Promise.resolve();
+    },
     write: (portId, text) => {
       bench.write(portId, text);
       return Promise.resolve();
@@ -96,6 +100,40 @@ describe("the simulated serial ports", () => {
     await port.open({ baudRate: 115200 });
 
     await expect(port.open({ baudRate: 115200 })).rejects.toThrow(/open/);
+  });
+
+  it("gives a unit's own USB ids, or the ESP32's for a unit that names none", async () => {
+    const { bench, serial } = wiredBench();
+    const ids = { usbVendorId: 0x1a86, usbProductId: 0x55d4 };
+    bench.plug({ id: "bridged", portIds: ids, receive: () => [] });
+
+    bench.choose("shouter");
+    const native = await serial.requestPort();
+    bench.choose("bridged");
+    const bridged = await serial.requestPort();
+
+    expect(native.getInfo()).toEqual({ usbVendorId: 0x303a, usbProductId: 0x1001 });
+    expect(bridged.getInfo()).toEqual(ids);
+  });
+
+  it("delivers what a unit prints each time its port opens", async () => {
+    const { bench, serial } = wiredBench();
+    const starter: SimulatedUnit = {
+      id: "starter",
+      open: () => [{ afterMs: 0, text: "BOOT\n" }],
+      receive: () => [],
+    };
+    bench.plug(starter);
+    bench.choose("starter");
+    const port = await serial.requestPort();
+
+    await port.open({ baudRate: 115200 });
+    const first = await readUntil(port, "BOOT\n");
+    await port.close();
+    await port.open({ baudRate: 115200 });
+    const second = await readUntil(port, "BOOT\n");
+
+    expect([first.join(""), second.join("")]).toEqual(["BOOT\n", "BOOT\n"]);
   });
 
   it("replies in more than one chunk and never inside the write", async () => {

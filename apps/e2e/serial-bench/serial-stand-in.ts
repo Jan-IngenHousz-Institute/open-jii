@@ -1,10 +1,23 @@
+/** The USB ids a port gives, which are its adapter's where the unit has one. */
+export interface PortIds {
+  usbVendorId: number;
+  usbProductId: number;
+}
+
+export interface ChosenPort {
+  portId: string;
+  ids: PortIds;
+}
+
 /**
  * What the page side of the bench asks of the Node side. Bytes cross between the two as
  * strings of one character per byte, so a binary frame arrives as it was written.
  */
 export interface SerialHost {
   /** The unit the spec chose for this request, or null when it chose none. */
-  requestPort(): Promise<string | null>;
+  requestPort(): Promise<ChosenPort | null>;
+  /** Told each time the page opens a port, as opening one starts a unit whose adapter resets it. */
+  open(portId: string): Promise<void>;
   write(portId: string, bytes: string): Promise<void>;
 }
 
@@ -14,7 +27,7 @@ export interface SimulatedPort extends EventTarget {
   open(options: unknown): Promise<void>;
   close(): Promise<void>;
   forget(): Promise<void>;
-  getInfo(): { usbVendorId: number; usbProductId: number };
+  getInfo(): PortIds;
 }
 
 export interface SimulatedSerial extends EventTarget {
@@ -40,7 +53,10 @@ export function createSerialStandIn(host: SerialHost): SerialStandIn {
     private controller: ReadableStreamDefaultController<Uint8Array> | null = null;
     private writer: WritableStreamDefaultController | null = null;
 
-    constructor(private readonly portId: string) {
+    constructor(
+      private readonly portId: string,
+      private readonly ids: PortIds,
+    ) {
       super();
     }
 
@@ -64,7 +80,7 @@ export function createSerialStandIn(host: SerialHost): SerialStandIn {
         write: (chunk) =>
           host.write(this.portId, Array.from(chunk, (byte) => String.fromCharCode(byte)).join("")),
       });
-      return Promise.resolve();
+      return host.open(this.portId);
     }
 
     close(): Promise<void> {
@@ -80,7 +96,7 @@ export function createSerialStandIn(host: SerialHost): SerialStandIn {
     }
 
     getInfo() {
-      return { usbVendorId: 0x303a, usbProductId: 0x1001 };
+      return this.ids;
     }
 
     receive(chunk: string): void {
@@ -101,17 +117,18 @@ export function createSerialStandIn(host: SerialHost): SerialStandIn {
 
   class StandInSerial extends EventTarget implements SimulatedSerial {
     async requestPort(): Promise<SimulatedPort> {
-      const portId = await host.requestPort();
-      if (portId === null) {
+      const chosen = await host.requestPort();
+      if (chosen === null) {
         throw new DOMException("No port selected by the user.", "NotFoundError");
       }
 
+      const { portId, ids } = chosen;
       const known = ports.get(portId);
       if (known !== undefined && !known.isUnplugged) {
         return known;
       }
 
-      const port = new StandInPort(portId);
+      const port = new StandInPort(portId, ids);
       ports.set(portId, port);
       return port;
     }
@@ -149,6 +166,7 @@ export function serialStandInScript(): string {
   return `(() => {
   const standIn = (${createSerialStandIn.toString()})({
     requestPort: () => window.serialBenchRequestPort(),
+    open: (portId) => window.serialBenchOpen(portId),
     write: (portId, bytes) => window.serialBenchWrite(portId, bytes),
   });
   window.serialBench = standIn;

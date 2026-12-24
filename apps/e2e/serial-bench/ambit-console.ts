@@ -4,12 +4,15 @@
 // array runs in src/PAM.cpp, src/trace_v3.h and src/data_utils.cpp, and INFO in
 // src/frontend_json.cpp.
 //
-// It models a unit that does not reset when its port opens, so it says nothing until written to.
-// How the app identifies a unit that does reset on open is untested. The firmware's notes record a
-// bench unit that power-cycles when its port opens (plans/DETERMINISTIC_ADPD.md:348-349).
+// Its port is the CH9102 bridge the repo's src/uploader.py looks for. A unit says nothing until
+// written to, or with `startsOnOpen` starts each time its port opens, as the bench unit does that
+// the firmware's notes record (plans/DETERMINISTIC_ADPD.md:348-349).
 import type { BenchModel, SpectralSensor } from "./bench-model.ts";
 import { arduinoFloat } from "./minipar-console.ts";
 import type { ReplySegment, SimulatedUnit } from "./serial-bench.ts";
+import type { PortIds } from "./serial-stand-in.ts";
+
+const CH9102: PortIds = { usbVendorId: 0x1a86, usbProductId: 0x55d4 };
 
 /** tools/version.py injects the release tag, so a CI build of v1.4.0 reports this. */
 const FIRMWARE_VERSION = "1.4.0";
@@ -31,6 +34,12 @@ const READING_MS = 2 * EXPOSURE_MS;
 /** Four 64-point blocks at 100 Hz, as fluor_offset() in PAM.cpp measures them. */
 const BASELINE_MS = (4 * 64 * 1000) / 100;
 const BOOT_DELAY_MS = 250;
+/** From the BOOT line to the stored values: a bench unit on 1.4.0 answers about 0.9 s after a reset. */
+const SENSOR_SETUP_MS = 620;
+
+/** ARR_TRIG_LOST_TRIGGER in PAM.h, and fluor_offset()'s FLUOR_OFFSET_TIMEOUT. */
+const ARR_TRIG_LOST_TRIGGER = -4;
+const FLUOR_OFFSET_TIMEOUT = -4;
 
 /** The calibration_math.h bounds, compared in float as the firmware does. */
 const SPEC_COEFFICIENT_MIN = Math.fround(0.05);
@@ -161,26 +170,33 @@ const SKETCH_SIZE = 449_712;
 /** Placeholder: the MLX90632's EEPROM constants, which the bench does not model. */
 const MLX_COEFFICIENTS = Array.from({ length: 14 }, () => 0);
 
+type ResetReason = "restart" | "power-on";
+
+/** The ROM gives the program counter it was reset from for esp_restart() alone. */
+const RESET_LINES: Record<ResetReason, string[]> = {
+  restart: ["rst:0x3 (RTC_SW_SYS_RST),boot:0xc (SPI_FAST_FLASH_BOOT)", "Saved PC:0x40380000"],
+  "power-on": ["rst:0x1 (POWERON),boot:0xc (SPI_FAST_FLASH_BOOT)"],
+};
+
 /**
- * What the ESP32-C3's ROM prints over a UART bridge when esp_restart() resets it, before the
- * firmware runs. The reset reason is the one the firmware's bench notes record for
- * esp_restart(). The ROM is not in the firmware repo, so the addresses, load lengths and line
- * endings are placeholders.
+ * What the ESP32-C3's ROM prints over a UART bridge after a reset, before the firmware runs. The
+ * reset reasons are the ones the firmware's bench notes record. The ROM is not in the firmware
+ * repo, so the addresses, load lengths and line endings are placeholders.
  */
-const ROM_LOG = [
-  "ESP-ROM:esp32c3-api1-20210207",
-  "Build:Feb  7 2021",
-  "rst:0x3 (RTC_SW_SYS_RST),boot:0xc (SPI_FAST_FLASH_BOOT)",
-  "Saved PC:0x40380000",
-  "SPIWP:0xee",
-  "mode:DIO, clock div:1",
-  "load:0x3fcd5810,len:0x438",
-  "load:0x403cc710,len:0x91c",
-  "load:0x403ce710,len:0x25b0",
-  "entry 0x403cc710",
-]
-  .map((line) => `${line}\n`)
-  .join("");
+const romLog = (reason: ResetReason): string =>
+  [
+    "ESP-ROM:esp32c3-api1-20210207",
+    "Build:Feb  7 2021",
+    ...RESET_LINES[reason],
+    "SPIWP:0xee",
+    "mode:DIO, clock div:1",
+    "load:0x3fcd5810,len:0x438",
+    "load:0x403cc710,len:0x91c",
+    "load:0x403ce710,len:0x25b0",
+    "entry 0x403cc710",
+  ]
+    .map((line) => `${line}\n`)
+    .join("");
 const ROM_LOG_MS = 30;
 
 /** Verbs a v1.4.0 release build knows. Those not answered below fail loudly rather than guess. */
@@ -269,7 +285,14 @@ export interface AmbitTruth {
 /** A tier-3 value, named as the firmware's answers to its setter name it. */
 export type TierThreeSetting = "PAR slope" | "PAR intercept";
 
+/** A measurement that can fail, named as the console names its command. */
+export type AmbitMeasurement = "arrun1" | "arrun2" | "baseline";
+
 export interface AmbitConsoleOptions {
+  /** Whether opening its port resets the unit. What is written while it starts is lost. */
+  startsOnOpen?: boolean;
+  /** How many of the next runs of each measurement fail, each with the line the firmware prints. */
+  failingRuns?: Partial<Record<AmbitMeasurement, number>>;
   /**
    * How many of the next saves of each tier-3 value fail, as an NVS with no room fails them: the
    * unit keeps what it held and says why.
@@ -453,7 +476,9 @@ function printfG9(value: number): string {
 
 /** An Ambit's USB console, reading its light through a spectral chip on the bench. */
 export class AmbitConsole implements SimulatedUnit {
+  readonly portIds = CH9102;
   private rx = "";
+  private listensFrom = 0;
   private readonly sensor: SpectralSensor;
   /** The name the unit booted with, which everything that prints a name prints. */
   private name = DEFAULT_NAME;
@@ -471,7 +496,9 @@ export class AmbitConsole implements SimulatedUnit {
   private readonly spectral: AmbitSpectralCalibration;
   /** Key presence in NVS, not a comparison with the defaults: a fitted slope of 1 is legitimate. */
   private isTierThreeStored: boolean;
+  private readonly startsOnOpen: boolean;
   private readonly failingSaves: Partial<Record<TierThreeSetting, number>>;
+  private readonly failingRuns: Partial<Record<AmbitMeasurement, number>>;
 
   private readonly verbs = new Map<string, Verb>([
     ["hello", { run: () => now(`NEW ${this.name} Ready FW:${FIRMWARE_VERSION}\r\n`) }],
@@ -523,7 +550,9 @@ export class AmbitConsole implements SimulatedUnit {
       parIntercept: f32(held.parIntercept),
     };
     this.isTierThreeStored = truth.spectralCalibration !== undefined;
+    this.startsOnOpen = options.startsOnOpen ?? false;
     this.failingSaves = { ...options.failingSaves };
+    this.failingRuns = { ...options.failingRuns };
   }
 
   /** What the unit holds now, at the float precision it stores. */
@@ -537,12 +566,22 @@ export class AmbitConsole implements SimulatedUnit {
     };
   }
 
+  open(): ReplySegment[] {
+    if (!this.startsOnOpen) return [];
+
+    this.rx = "";
+    this.listensFrom = Date.now() + ROM_LOG_MS + BOOT_DELAY_MS + SENSOR_SETUP_MS;
+    return this.start("power-on");
+  }
+
   /**
    * The router reads one command at a time from whatever has arrived. A verb's arguments are
    * read past the line's end until a comma or a 10 ms pause, and a write arrives whole, so an
    * argument ends with the write; a command word still waiting for its terminator waits on.
    */
   receive(text: string): ReplySegment[] {
+    if (Date.now() < this.listensFrom) return [];
+
     this.rx += text;
     const output: ReplySegment[] = [];
 
@@ -748,8 +787,20 @@ export class AmbitConsole implements SimulatedUnit {
     return [{ afterMs: READING_MS, text: frame }];
   }
 
+  /** Whether this run is one of those told to fail, counting it off. */
+  private takesFailure(measurement: AmbitMeasurement): boolean {
+    const failuresLeft = this.failingRuns[measurement] ?? 0;
+    this.failingRuns[measurement] = Math.max(0, failuresLeft - 1);
+    return failuresLeft > 0;
+  }
+
   private measureBaseline(): ReplySegment[] {
     const shouldSave = (this.takeLong() & 0xff) === 1;
+    if (this.takesFailure("baseline")) {
+      const failure = `Baseline acquisition failed: ${FLUOR_OFFSET_TIMEOUT}\n`;
+      return [{ afterMs: BASELINE_MS, text: failure }];
+    }
+
     const counts = this.truth.darkBaseline;
     const vector = `${counts.join(",")}\n`;
 
@@ -889,6 +940,10 @@ export class AmbitConsole implements SimulatedUnit {
 
     const isLit = actinic > LED_OFF_MAX_LEVEL;
     this.ledLevel = persist !== 0 && isLit ? actinic : 0;
+    if (this.takesFailure("arrun1")) {
+      const failure = `ERROR arrun1 ${ARR_TRIG_LOST_TRIGGER}\nDone\r\n`;
+      return [{ afterMs: FIRST_EDGE_MS, text: failure }];
+    }
 
     // No leaf sits on the bench, so the reference is zero and the firmware plots S:0, R:1.
     const sample = `T:${LEAF_TEMPERATURE_C.toFixed(3)},F:0.0000,S:0,R:1,Sun:0,L:0\n`;
@@ -939,6 +994,9 @@ export class AmbitConsole implements SimulatedUnit {
 
     const isLit = line.actinic > LED_OFF_MAX_LEVEL;
     this.ledLevel = persist !== 0 && isLit ? line.actinic : 0;
+    if (this.takesFailure("arrun2")) {
+      return [{ afterMs: FIRST_EDGE_MS, text: `ERROR arrun2 ${ARR_TRIG_LOST_TRIGGER}\n` }];
+    }
 
     const samples = Array.from({ length: line.pulses }, () => this.adpdSample());
     const series = (channel: number) => samples.map((sample) => sample[channel]);
@@ -1001,8 +1059,12 @@ export class AmbitConsole implements SimulatedUnit {
     return isLegacyAmbient ? LEGACY_AMBIENT_OFFSET : this.baseline[channel];
   }
 
-  /** ESP.restart(): the ROM log, then the boot prints what load_info_from_nvs(true) reads back. */
   private reboot(): ReplySegment[] {
+    return this.start("restart");
+  }
+
+  /** The ROM log, setup()'s BOOT line, then what load_info_from_nvs(true) reads back. */
+  private start(reason: ResetReason): ReplySegment[] {
     this.ledLevel = 0;
     this.pulseCurrents = [...DEFAULT_PULSE_CURRENTS];
     this.bootedAt = Date.now();
@@ -1012,8 +1074,6 @@ export class AmbitConsole implements SimulatedUnit {
     const mlx = MLX_COEFFICIENTS.map((coefficient) => `${coefficient}\t`).join("");
 
     const dump = [
-      "BOOT\r\n",
-      `${BOOT_DELAY_MS * 1000}\r\n`,
       `Metadata: lon:${printfFloat(1)}\tlat:${printfFloat(1)}\talt:${printfFloat(1)}\ttime:0\tacc:${printfFloat(1)}\tvacc:${printfFloat(1)}\tinfo1:New_Ambit\tx:${printfFloat(0)}\ty:${printfFloat(0)}\tz:${printfFloat(0)}\n`,
       `Calibration: Name:${this.name}\tActinic:${printfFloat(this.actinicCoefficient)}\tSpec:${printfFloat(this.specCoefficient)}\tEmit:${printfFloat(1)}\tSun:${printfFloat(1)}\tTemp_offset:${printfFloat(0)}\tTemp_slope:${printfFloat(1)}\n`,
       "Calibration: Act_50:5\tAct_100:4\tAct_150:3\tAct_200:2\tAct_250:1\n",
@@ -1024,8 +1084,9 @@ export class AmbitConsole implements SimulatedUnit {
     ].join("");
 
     return [
-      { afterMs: ROM_LOG_MS, text: ROM_LOG },
-      { afterMs: BOOT_DELAY_MS, text: dump },
+      { afterMs: ROM_LOG_MS, text: romLog(reason) },
+      { afterMs: BOOT_DELAY_MS, text: `BOOT\r\n${BOOT_DELAY_MS * 1000}\r\n` },
+      { afterMs: SENSOR_SETUP_MS, text: dump },
     ];
   }
 

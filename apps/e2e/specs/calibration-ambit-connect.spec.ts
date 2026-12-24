@@ -52,7 +52,7 @@ test("connects the Ambit and both reference MiniPARs for the seeded Ambit factor
   serialBench,
 }) => {
   const model = new BenchModel(2883);
-  serialBench.plug(new AmbitConsole("ambit-01", model, AMBIT));
+  serialBench.plug(new AmbitConsole("ambit-01", model, AMBIT, { startsOnOpen: true }));
   serialBench.plug(
     new MiniParConsole("par-ref", model.miniParSensor(PAR_REFERENCE), PAR_REFERENCE, "Par_REF"),
   );

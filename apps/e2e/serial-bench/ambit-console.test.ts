@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AmbitConsole } from "./ambit-console.ts";
-import type { AmbitTruth } from "./ambit-console.ts";
+import type { AmbitConsoleOptions, AmbitTruth } from "./ambit-console.ts";
 import { BenchModel } from "./bench-model.ts";
 import { SerialBench } from "./serial-bench.ts";
 
@@ -14,9 +14,9 @@ const TRUTH: AmbitTruth = {
 /** What the LED sweep's setpoint writes, with the driver's line ending after it. */
 const ledSetting = (level: number) => `arrun1,1,1,2,0,0,1,0,1,${level},1,\n,\n`;
 
-function unitOnBench() {
+function unitOnBench(options?: AmbitConsoleOptions) {
   const bench = new BenchModel(17);
-  const unit = new AmbitConsole("ambit", bench, TRUTH);
+  const unit = new AmbitConsole("ambit", bench, TRUTH, options);
   return { bench, unit };
 }
 
@@ -127,6 +127,10 @@ function parReply(reply: string): { par: number; words: string[] } {
 }
 
 describe("AmbitConsole", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("answers hello with its name, the ready sentinel and the release, whatever the line ending", () => {
     const { unit } = unitOnBench();
 
@@ -315,7 +319,7 @@ describe("AmbitConsole", () => {
     const reply = unit.receive("reboot\n");
     const dump = reply.map((segment) => segment.text).join("");
 
-    expect(reply.map(({ afterMs }) => afterMs)).toEqual([30, 250]);
+    expect(reply.map(({ afterMs }) => afterMs)).toEqual([30, 250, 620]);
     expect(dump).toMatch(
       /^ESP-ROM:esp32c3-[^\n]*\n(?:.*\n)*?entry 0x[0-9a-f]+\nBOOT\r\n\d+\r\nMetadata: /,
     );
@@ -325,6 +329,45 @@ describe("AmbitConsole", () => {
     expect(dump).toContain("Calibration: ADPD: 120\t80\t15\t22\t9\t4\n");
     expect(dump).toContain("FW: MAC:f5e4d3c2b1a0\tSize:449712\tDate:Oct  6 2026\n");
     expect(dump.endsWith("FW: 1.4.0\n")).toBe(true);
+  });
+
+  it("says nothing when its port opens, unless it is a unit that starts then", () => {
+    expect(unitOnBench().unit.open()).toEqual([]);
+  });
+
+  it("starts when its port opens, deaf until its console is up, and keeps what it stored", () => {
+    vi.useFakeTimers();
+    const { unit } = unitOnBench({ startsOnOpen: true });
+    answer(unit, "set_spec, 1.1893\n");
+    answer(unit, ledSetting(120));
+
+    const started = unit.open();
+    const printed = started.map(({ text }) => text).join("");
+    const startMs = started.reduce((sum, { afterMs }) => sum + afterMs, 0);
+    const answeredWhileStarting = answer(unit, "hello\r\n");
+    vi.advanceTimersByTime(startMs);
+
+    expect(printed).toMatch(
+      /^ESP-ROM:esp32c3-[^\n]*\nBuild:[^\n]*\nrst:0x1 \(POWERON\),boot:0xc \(SPI_FAST_FLASH_BOOT\)\nSPIWP/,
+    );
+    expect(printed).toContain("BOOT\r\n250000\r\nMetadata: ");
+    expect(answeredWhileStarting).toBe("");
+    expect(answer(unit, "hello\r\n")).toBe("NEW AmbitV003 Ready FW:1.4.0\r\n");
+    expect(unit.stored).toMatchObject({ specCoefficient: Math.fround(1.1893), ledLevel: 0 });
+  });
+
+  it("prints the firmware's line for each measurement told to fail, then runs the next", () => {
+    const { unit } = unitOnBench({ failingRuns: { arrun1: 1, arrun2: 1, baseline: 1 } });
+    answer(unit, PULSE_LEDS_OFF);
+
+    expect(answer(unit, ledSetting(120))).toBe("ERROR arrun1 -4\nDone\r\n");
+    expect(answer(unit, SWEEP_TRACE)).toBe("ERROR arrun2 -4\n");
+    expect(answer(unit, "baseline,1\n")).toBe("Baseline acquisition failed: -4\n");
+    expect(unit.stored.baseline).toEqual([0, 0, 0, 0, 0, 0]);
+
+    expect(answer(unit, ledSetting(120))).toMatch(/^T:.*\nDone\r\n$/);
+    expect(answer(unit, SWEEP_TRACE)).toMatch(/Data sent\r\n$/);
+    expect(answer(unit, "baseline,1\n")).toContain("Baseline saved and verified");
   });
 
   it.each([
@@ -739,10 +782,6 @@ describe("AmbitConsole", () => {
   });
 
   describe("on a serial bench", () => {
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
     it("prints get_par only after its two exposures", async () => {
       vi.useFakeTimers();
       const { bench, unit } = unitOnBench();

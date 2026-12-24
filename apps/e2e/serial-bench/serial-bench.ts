@@ -1,3 +1,5 @@
+import type { ChosenPort, PortIds } from "./serial-stand-in.ts";
+
 /**
  * Part of a reply, which the unit prints once it has spent `afterMs` producing it. Text on the
  * bench is bytes, one character per byte.
@@ -10,6 +12,10 @@ export interface ReplySegment {
 /** A simulated instrument on the far end of a port. */
 export interface SimulatedUnit {
   readonly id: string;
+  /** What its port gives as its USB ids. Without them, the ESP32's own USB. */
+  readonly portIds?: PortIds;
+  /** What the unit prints because its port was opened. Without it, nothing. */
+  open?(): ReplySegment[];
   /** Takes the bytes the host wrote and returns everything the unit prints in reply, in order. */
   receive(text: string): ReplySegment[];
 }
@@ -24,6 +30,8 @@ export interface TrafficEntry {
   direction: "toUnit" | "fromUnit";
   text: string;
 }
+
+const ESP32_USB: PortIds = { usbVendorId: 0x303a, usbProductId: 0x1001 };
 
 /** The most bytes one read hands the page. */
 const CHUNK_SIZE = 8;
@@ -89,10 +97,16 @@ export class SerialBench {
     return [...this.errors];
   }
 
-  requestPort(): string | null {
+  requestPort(): ChosenPort | null {
     const chosen = this.chosen;
     this.chosen = null;
-    return chosen;
+    return chosen === null
+      ? null
+      : { portId: chosen, ids: this.unitFor(chosen).portIds ?? ESP32_USB };
+  }
+
+  open(portId: string): void {
+    this.queue(portId, this.unitFor(portId).open?.() ?? []);
   }
 
   write(portId: string, text: string): void {
@@ -110,14 +124,21 @@ export class SerialBench {
       this.errors.push(`${portId}: ${messageOf(error)}`);
       throw error;
     }
-    if (reply.some((segment) => segment.text.length > 0)) {
-      // One failed delivery is recorded, and the replies queued after it still go out.
-      this.delivery = this.delivery
-        .then(() => this.send(portId, reply))
-        .catch((error: unknown) => {
-          this.failures.push(`${portId}: ${messageOf(error)}`);
-        });
+    this.queue(portId, reply);
+  }
+
+  private queue(portId: string, reply: ReplySegment[]): void {
+    const isSilent = reply.every((segment) => segment.text.length === 0);
+    if (isSilent) {
+      return;
     }
+
+    // One failed delivery is recorded, and the replies queued after it still go out.
+    this.delivery = this.delivery
+      .then(() => this.send(portId, reply))
+      .catch((error: unknown) => {
+        this.failures.push(`${portId}: ${messageOf(error)}`);
+      });
   }
 
   private async send(portId: string, reply: ReplySegment[]): Promise<void> {

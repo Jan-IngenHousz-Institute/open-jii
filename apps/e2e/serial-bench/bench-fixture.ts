@@ -23,6 +23,9 @@ async function attachSerialBench(page: Page): Promise<SerialBench> {
   });
 
   await page.exposeBinding("serialBenchRequestPort", () => bench.requestPort());
+  await page.exposeBinding("serialBenchOpen", (_source, portId: string) => {
+    bench.open(portId);
+  });
   await page.exposeBinding("serialBenchWrite", (_source, portId: string, text: string) => {
     bench.write(portId, text);
   });
