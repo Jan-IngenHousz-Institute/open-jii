@@ -93,14 +93,17 @@ class AssessLinearFitTest(unittest.TestCase):
         # Two points always fit a line exactly, so R-squared proves nothing.
         record = assess_linear_fit(LINEAR_X[:2], LINEAR_Y[:2], **LINEAR_BOUNDS)
         self.assertFalse(record["passed"])
-        self.assertIn("at least three calibration points are required", record["reasons"])
+        self.assertIn("at least three calibration points are required, got 2", record["reasons"])
 
     def test_intercept_bounds_gate(self):
         record = assess_linear_fit(
             LINEAR_X, LINEAR_Y, **LINEAR_BOUNDS, intercept_min=0.0, intercept_max=100.0
         )
         self.assertFalse(record["passed"])
-        self.assertTrue(any("intercept must be" in reason for reason in record["reasons"]))
+        self.assertIn(
+            "intercept",
+            [entry["values"].get("coefficient") for entry in record["reason_codes"]],
+        )
 
     def test_noisy_points_fail_r2(self):
         record = assess_linear_fit([8.33, 150.0, 420.0], [300.0, 10.0, 200.0], **LINEAR_BOUNDS)
@@ -165,12 +168,16 @@ class AssessMultilinearFitTest(unittest.TestCase):
         # Four points fit three channels plus an intercept exactly, so R-squared proves nothing.
         record = assess_multilinear_fit(SPECTRAL_ROWS[:4], SPECTRAL_Y[:4])
         self.assertFalse(record["passed"])
-        self.assertIn("at least 5 calibration points are required for 3 channels", record["reasons"])
+        self.assertIn(
+            "at least 5 calibration points are required for 3 channels, got 4", record["reasons"]
+        )
 
     def test_underdetermined_fit_is_refused_without_calling_the_channels_collinear(self):
         record = assess_multilinear_fit(SPECTRAL_ROWS[:3], SPECTRAL_Y[:3])
         self.assertFalse(record["passed"])
-        self.assertIn("at least 5 calibration points are required for 3 channels", record["reasons"])
+        self.assertIn(
+            "at least 5 calibration points are required for 3 channels, got 3", record["reasons"]
+        )
         self.assertFalse(any("collinear" in reason for reason in record["reasons"]))
 
     def test_collinear_channels_fail(self):
@@ -184,12 +191,17 @@ class AssessMultilinearFitTest(unittest.TestCase):
             SPECTRAL_ROWS, SPECTRAL_Y, coefficient_min=0.005, coefficient_max=1.0
         )
         self.assertFalse(record["passed"])
-        self.assertTrue(any("channel coefficient" in reason for reason in record["reasons"]))
+        reason = next(reason for reason in record["reasons"] if "channel coefficient" in reason)
+        # A script joins its reasons with "; ", so one reason must not hold that separator itself.
+        self.assertNotIn("; ", reason)
 
     def test_intercept_bounds_gate(self):
         record = assess_multilinear_fit(SPECTRAL_ROWS, SPECTRAL_Y, intercept_min=0.0)
         self.assertFalse(record["passed"])
-        self.assertTrue(any("intercept must be" in reason for reason in record["reasons"]))
+        self.assertIn(
+            "intercept",
+            [entry["values"].get("coefficient") for entry in record["reason_codes"]],
+        )
 
     def test_noisy_points_fail_r2(self):
         scrambled = [SPECTRAL_Y[index] for index in (3, 0, 5, 1, 6, 2, 4)]
@@ -301,3 +313,120 @@ class ZeroSpanTest(unittest.TestCase):
             [1.0, 2.0, 3.0], [5.0, 5.0, 5.0], [0.0, 1.0, 2.0], slope_min=0.05, slope_max=100.0
         )
         self.assertFalse(record["passed"])
+
+
+class ReasonCodeTest(unittest.TestCase):
+    """Each failed check names the value it found, and carries a code with its values."""
+
+    def assert_in_step(self, record):
+        self.assertEqual(record["reasons"], [entry["reason"] for entry in record["reason_codes"]])
+
+    def test_passing_fits_give_neither_a_reason_nor_a_code(self):
+        for record in (
+            assess_origin_fit(CLEAN_X, CLEAN_Y, CLEAN_DRIVE, **BOUNDS),
+            assess_linear_fit(LINEAR_X, LINEAR_Y, **LINEAR_BOUNDS),
+            assess_multilinear_fit(SPECTRAL_ROWS, SPECTRAL_Y),
+        ):
+            self.assertEqual(record["reasons"], [])
+            self.assertEqual(record["reason_codes"], [])
+
+    def test_slope_outside_its_range_gives_the_slope_and_the_range(self):
+        record = assess_linear_fit(LINEAR_X, LINEAR_Y, slope_min=2.0, slope_max=10.0)
+
+        self.assert_in_step(record)
+        sentence = "slope 0.959993 must be finite and within [2.0, 10.0]"
+        self.assertIn(sentence, record["reasons"])
+        self.assertIn(
+            {
+                "code": "FIT_COEFFICIENT_OUT_OF_RANGE",
+                "values": {
+                    "coefficient": "slope",
+                    "value": record["slope"],
+                    "min": 2.0,
+                    "max": 10.0,
+                },
+                "reason": sentence,
+            },
+            record["reason_codes"],
+        )
+
+    def test_origin_coefficient_outside_its_range_gives_the_coefficient(self):
+        record = assess_origin_fit(
+            CLEAN_X, CLEAN_Y, CLEAN_DRIVE, coefficient_min=5.0, coefficient_max=100.0
+        )
+
+        self.assert_in_step(record)
+        self.assertEqual(record["reason_codes"][0]["code"], "FIT_COEFFICIENT_OUT_OF_RANGE")
+        self.assertEqual(record["reason_codes"][0]["values"]["value"], record["coefficient"])
+        self.assertIn(f"coefficient {record['coefficient']:.6g}", record["reasons"][0])
+
+    def test_failed_fit_checks_give_the_value_reached_beside_the_threshold(self):
+        record = assess_linear_fit([8.33, 150.0, 420.0], [300.0, 10.0, 200.0], **LINEAR_BOUNDS)
+        by_code = {entry["code"]: entry["values"] for entry in record["reason_codes"]}
+
+        self.assert_in_step(record)
+        self.assertEqual(by_code["FIT_R2_BELOW_MIN"], {"value": record["r2"], "min": 0.99})
+        self.assertEqual(by_code["FIT_NRMSE_ABOVE_MAX"], {"value": record["nrmse"], "max": 0.05})
+        self.assertEqual(
+            by_code["FIT_RESIDUAL_ABOVE_MAX"],
+            {"value": record["max_residual_fraction"], "max": 0.10},
+        )
+        self.assertIn(f"R-squared {record['r2']:.6g} must be at least 0.99", record["reasons"])
+
+    def test_free_fit_intercept_gives_its_fraction_of_full_scale(self):
+        shifted = [value + 100.0 for value in CLEAN_Y]
+        record = assess_origin_fit(CLEAN_X, shifted, CLEAN_DRIVE, **BOUNDS)
+        by_code = {entry["code"]: entry["values"] for entry in record["reason_codes"]}
+
+        self.assert_in_step(record)
+        self.assertEqual(
+            by_code["FIT_INTERCEPT_ABOVE_MAX"],
+            {"value": record["free_intercept_fraction"], "max": 0.05},
+        )
+
+    def test_too_few_points_gives_the_count_and_the_requirement(self):
+        record = assess_multilinear_fit(SPECTRAL_ROWS[:4], SPECTRAL_Y[:4])
+
+        self.assert_in_step(record)
+        self.assertIn(
+            {
+                "code": "FIT_TOO_FEW_POINTS",
+                "values": {"points": 4, "required": 5},
+                "reason": "at least 5 calibration points are required for 3 channels, got 4",
+            },
+            record["reason_codes"],
+        )
+
+    def test_checks_without_a_value_carry_their_code(self):
+        record = assess_origin_fit([-1.0, *CLEAN_X[1:]], CLEAN_Y, CLEAN_DRIVE, **BOUNDS)
+        codes = [entry["code"] for entry in record["reason_codes"]]
+
+        self.assert_in_step(record)
+        self.assertIn("FIT_NEGATIVE", codes)
+
+    def test_channel_coefficient_names_the_first_channel_out_of_bounds(self):
+        record = assess_multilinear_fit(
+            SPECTRAL_ROWS, SPECTRAL_Y, coefficient_min=0.005, coefficient_max=1.0
+        )
+        entry = next(
+            entry
+            for entry in record["reason_codes"]
+            if entry["code"] == "FIT_COEFFICIENT_OUT_OF_RANGE"
+        )
+
+        self.assert_in_step(record)
+        self.assertEqual(entry["values"]["coefficient"], "coefficients[1]")
+        self.assertEqual(entry["values"]["value"], record["coefficients"][1])
+
+    def test_conditioning_gives_the_condition_number(self):
+        rows = [
+            [row[0], row[1], 2.0 * row[0] + 0.01 * index] for index, row in enumerate(SPECTRAL_ROWS)
+        ]
+        record = assess_multilinear_fit(rows, SPECTRAL_Y)
+        by_code = {entry["code"]: entry["values"] for entry in record["reason_codes"]}
+
+        self.assert_in_step(record)
+        self.assertEqual(
+            by_code["FIT_ILL_CONDITIONED"],
+            {"value": record["condition_number"], "max": 1000.0},
+        )

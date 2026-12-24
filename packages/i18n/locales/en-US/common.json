@@ -1155,8 +1155,40 @@
     "reset": "Reset"
   },
   "errors": {
+    "reasonNotComputed": {
+      "FIT_ILL_CONDITIONED": "The condition number of the channel readings could not be computed.",
+      "FIT_COEFFICIENT_OUT_OF_RANGE": "Coefficient {{coefficient}} could not be computed.",
+      "FIT_R2_BELOW_MIN": "R² could not be computed.",
+      "FIT_NRMSE_ABOVE_MAX": "Normalised RMSE could not be computed.",
+      "FIT_RESIDUAL_ABOVE_MAX": "The largest residual could not be computed.",
+      "FIT_INTERCEPT_ABOVE_MAX": "The free-fit intercept could not be computed."
+    },
     "reason": {
-      "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}."
+      "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}.",
+      "OUTPUT_SCHEMA_FAILED": "The computed coefficients fail the calibration's output schema.",
+      "SCHEMA_BLOCK_MISSING": "Block {{block}} is required by the output schema but missing.",
+      "SCHEMA_BLOCK_UNDECLARED": "Block {{block}} is not declared in the output schema.",
+      "COEFFICIENT_MISSING": "Coefficient {{coefficient}} is required but missing.",
+      "COEFFICIENT_UNDECLARED": "Coefficient {{coefficient}} is not declared in the output schema.",
+      "COEFFICIENT_NOT_FINITE": "Coefficient {{coefficient}} must be a finite number.",
+      "COEFFICIENT_NOT_LIST": "Coefficient {{coefficient}} must be a list of values.",
+      "COEFFICIENT_WRONG_LENGTH": "Coefficient {{coefficient}} has {{length}} values where the output schema expects {{expected}}.",
+      "COEFFICIENT_NOT_INTEGER": "Coefficient {{coefficient}} is {{value}}, which is not a whole number.",
+      "COEFFICIENT_BELOW_MIN": "Coefficient {{coefficient}} is {{value}}, below the allowed minimum {{min}}.",
+      "COEFFICIENT_ABOVE_MAX": "Coefficient {{coefficient}} is {{value}}, above the allowed maximum {{max}}.",
+      "FIT_TOO_FEW_POINTS": "The fit has {{points}} points where it needs at least {{required}}.",
+      "FIT_NOT_FINITE": "Every calibration value must be a finite number.",
+      "FIT_NEGATIVE": "Calibration values must not be negative.",
+      "FIT_NO_SPAN": "The readings must span a range of both inputs and reference values.",
+      "FIT_DEVICE_NOT_MONOTONIC": "The device readings do not rise steadily with the applied stimulus.",
+      "FIT_REFERENCE_NOT_MONOTONIC": "The reference readings do not rise steadily with the applied stimulus.",
+      "FIT_COLLINEAR": "The channel readings move together, so the coefficients are not unique.",
+      "FIT_ILL_CONDITIONED": "The channel readings move too closely together: condition number {{value}}, at most {{max}} allowed.",
+      "FIT_COEFFICIENT_OUT_OF_RANGE": "Coefficient {{coefficient}} is {{value}}, outside {{min}} to {{max}}.",
+      "FIT_R2_BELOW_MIN": "R² {{value}} is below the required {{min}}.",
+      "FIT_NRMSE_ABOVE_MAX": "Normalised RMSE {{value}} is above the allowed {{max}}.",
+      "FIT_RESIDUAL_ABOVE_MAX": "The largest residual, {{value}} of full scale, is above the allowed {{max}}.",
+      "FIT_INTERCEPT_ABOVE_MAX": "The free-fit intercept, {{value}} of full scale, is above the allowed {{max}}."
     },
     "pageNotFound": "Page not found",
     "pageNotFoundDescription": "This page doesn't seem to exist. <0>Click here</0> to go back to the homepage.",

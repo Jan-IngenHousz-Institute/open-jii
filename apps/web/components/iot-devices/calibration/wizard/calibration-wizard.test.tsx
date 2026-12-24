@@ -20,6 +20,7 @@ import {
   KiprimDcSource,
   MiniParDriver,
   MicroPythonParReference,
+  STORED_READ_TIMEOUT_MS,
 } from "@repo/iot";
 import { toast } from "@repo/ui/hooks/use-toast";
 
@@ -50,14 +51,18 @@ const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 const DEFINITION_ID = "22222222-2222-4222-8222-222222222222";
 const SERIAL = "A4:CF:12:AA:93:B0";
 
+/** A MiniPAR reports the PAR coefficients it holds once, when it connects. */
+const ON_CONNECT = ["get_cal_par"];
+
 /**
  * A MiniPAR console: `par_raw` answers a reading, calibration writers echo
  * the value and the readback reports what they stored. Every line the wizard
  * sends is kept so the test can assert the exact console traffic a bench
  * session produces.
  */
-function miniparConsole(readings: number[], calibratedPar = 398.1) {
+function miniparConsole(readings: number[], calibratedPar = 398.1, silent: string[] = []) {
   const sent: string[] = [];
+  const firstSentAt = new Map<string, number>();
   const queue = [...readings];
   const stored = { slope: 1, intercept: 0 };
   let deliver: ((data: string) => void) | undefined;
@@ -91,6 +96,8 @@ function miniparConsole(readings: number[], calibratedPar = 398.1) {
     send: (payload) => {
       const line = payload.trim();
       sent.push(line);
+      if (!firstSentAt.has(line)) firstSentAt.set(line, Date.now());
+      if (silent.includes(line)) return Promise.resolve();
       const answer = reply(line);
       setTimeout(() => deliver?.(answer), 0);
       return Promise.resolve();
@@ -102,7 +109,7 @@ function miniparConsole(readings: number[], calibratedPar = 398.1) {
     disconnect: () => Promise.resolve(),
   };
 
-  return { transport, sent };
+  return { transport, sent, firstSentAt };
 }
 
 /** What Ambit firmware 1.3.0 and later prints for INFO: one bare line, no frame token. */
@@ -416,10 +423,11 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       postInfo: { helloReply: "MiniPAR,1.03", deviceName: "Bench-7" },
     });
 
-    // The console saw three raw reads, both coefficient writers and their
+    // The console saw what the unit held, three raw reads, both coefficient writers and their
     // readback, the identity read for the record, then the check's calibrated
     // read, in order.
     expect(console.sent).toEqual([
+      ...ON_CONNECT,
       "par_raw",
       "par_raw",
       "par_raw",
@@ -480,7 +488,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       screen.getByRole("button", { name: "iot.calibration.capture.retry" }),
     ).toBeInTheDocument();
     expect(createSpy.called).toBe(false);
-    expect(console.sent).toEqual([]);
+    expect(console.sent).toEqual(ON_CONNECT);
 
     // Retrying stays on the capture step, so it has to start the procedure
     // itself: the first prompt comes back and the device is read again.
@@ -495,7 +503,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     );
 
     await waitFor(() => {
-      expect(console.sent).toEqual(["par_raw"]);
+      expect(console.sent).toEqual([...ON_CONNECT, "par_raw"]);
     });
     expect(screen.queryByText("iot.calibration.capture.aborted")).toBeNull();
   });
@@ -549,7 +557,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       },
     });
     // The device was read four times for three points.
-    expect(device.sent).toEqual(["par_raw", "par_raw", "par_raw", "par_raw"]);
+    expect(device.sent).toEqual([...ON_CONNECT, "par_raw", "par_raw", "par_raw", "par_raw"]);
   });
 
   it("offers to connect when no device is attached, and can go back to choosing", async () => {
@@ -603,11 +611,85 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     );
 
     expect(await screen.findByText("iot.calibration.done.rejectedHint")).toBeInTheDocument();
-    expect(console.sent).toEqual(["par_raw", "par_raw", "par_raw"]);
+    expect(console.sent).toEqual([...ON_CONNECT, "par_raw", "par_raw", "par_raw"]);
     // On the device's own page the run is already where it is kept.
     expect(screen.queryByText(/iot\.calibration\.done\.keptOnDevice/)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "iot.calibration.done.close" }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  // The platform has no calibration for this unit, so what it held when it connected is
+  // what the new coefficients are read against.
+  it("compares the review with what a MiniPAR reported holding when it connected", async () => {
+    attachMiniPar([420, 150, 8.33]);
+    server.mount(contract.iot.createCalibrationRun, {
+      status: 201,
+      body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+    });
+    renderWizard();
+
+    await captureThreePoints();
+    await screen.findByRole("button", { name: "iot.calibration.review.approve" });
+
+    // The console holds a slope of 1 and an intercept of 0, so the slope reads against 1 and
+    // the intercept's move from 0 draws the caution.
+    expect(await screen.findAllByText("iot.calibration.review.previousFromUnit")).toHaveLength(2);
+    expect(screen.getByText("iot.calibration.review.caution")).toBeInTheDocument();
+  });
+
+  it("does not ask an Ambit plugged into a MiniPAR wizard for MiniPAR coefficients", async () => {
+    const device = miniparConsole([]);
+    const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
+    driver.initialize(device.transport);
+    mountConnections({
+      connections: [
+        {
+          id: "conn-1",
+          label: "Ambit",
+          family: "ambit",
+          identity: { family: "ambit", raw: {} },
+          driver,
+        },
+      ],
+    });
+    renderWizard();
+
+    await userEvent.click(await screen.findByRole("radio"));
+    await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+
+    expect(device.sent).not.toContain("get_cal_par");
+  });
+
+  it("holds the first reading back no longer than the read's own timeout when the unit is silent", async () => {
+    const device = miniparConsole([420, 150, 8.33], 398.1, ["get_cal_par"]);
+    const driver = new MiniParDriver();
+    driver.initialize(device.transport);
+    mountConnections({
+      connections: [
+        {
+          id: "conn-1",
+          label: "MiniPAR",
+          family: "minipar",
+          identity: { family: "minipar", raw: {} },
+          driver,
+        },
+      ],
+    });
+    server.mount(contract.iot.createCalibrationRun, {
+      status: 201,
+      body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+    });
+    renderWizard();
+
+    await captureThreePoints();
+    await screen.findByRole("button", { name: "iot.calibration.review.approve" });
+
+    const askedAt = device.firstSentAt.get("get_cal_par") ?? Number.NaN;
+    const firstReadAt = device.firstSentAt.get("par_raw") ?? Number.NaN;
+    expect(firstReadAt - askedAt).toBeLessThan(STORED_READ_TIMEOUT_MS + 500);
+    // Nothing came back, so the coefficients read against the platform's record alone.
+    expect(screen.queryByText("iot.calibration.review.previousFromUnit")).toBeNull();
+    expect(screen.getAllByText("iot.calibration.review.previousUnknown")).toHaveLength(2);
   });
 
   it("stays on the review and says so when approval fails", async () => {
@@ -834,7 +916,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           ],
         },
       });
-      expect(device.sent).toEqual(["par_raw", "par_raw", "par_raw"]);
+      expect(device.sent).toEqual([...ON_CONNECT, "par_raw", "par_raw", "par_raw"]);
       await waitFor(() => {
         expect(supply.sent).toEqual([
           KIPRIM_COMMANDS.IDENTIFY,
@@ -983,7 +1065,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(await screen.findByText("iot.calibration.capture.stopped")).toBeInTheDocument();
       expect(createSpy.called).toBe(false);
       // Stopping is not declining a step: the device was never read, and the prompt is gone.
-      expect(device.sent).toEqual([]);
+      expect(device.sent).toEqual(ON_CONNECT);
       expect(screen.queryByRole("button", { name: "iot.calibration.prompt.continue" })).toBeNull();
       expect(
         screen.getByRole("button", { name: "iot.calibration.capture.retry" }),
@@ -1001,7 +1083,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     await captureThreePoints();
 
     expect(await screen.findByText("iot.calibration.capture.submitFailed")).toBeInTheDocument();
-    expect(device.sent).toEqual(["par_raw", "par_raw", "par_raw"]);
+    expect(device.sent).toEqual([...ON_CONNECT, "par_raw", "par_raw", "par_raw"]);
 
     const createSpy = server.mount(contract.iot.createCalibrationRun, {
       status: 201,
@@ -1013,7 +1095,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
     await screen.findByRole("button", { name: "iot.calibration.review.approve" });
     // The same three readings, off the same three reads: the bench was not run again.
-    expect(device.sent).toEqual(["par_raw", "par_raw", "par_raw"]);
+    expect(device.sent).toEqual([...ON_CONNECT, "par_raw", "par_raw", "par_raw"]);
     expect(createSpy.body).toMatchObject({
       payload: { par_sweep: [{ par_raw: 420 }, { par_raw: 150 }, { par_raw: 8.33 }] },
     });
@@ -1122,6 +1204,40 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       await captureThreePoints();
 
       expect(await screen.findByText("The payload misses a series")).toHaveClass("font-mono");
+    });
+
+    it("names each failed check when approval is refused by the output schema", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 400,
+        body: refusal("OUTPUT_SCHEMA_FAILED", "Run blocks fail the output schema", {
+          checks: [
+            {
+              code: "COEFFICIENT_ABOVE_MAX",
+              values: { coefficient: "par.slope", value: 24.5, max: 10 },
+            },
+          ],
+        }),
+      });
+      renderWizard();
+
+      await captureThreePoints();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+
+      await waitFor(() => {
+        expect(vi.mocked(toast)).toHaveBeenCalledWith({
+          title: "errors.reason.OUTPUT_SCHEMA_FAILED",
+          description: "errors.reason.COEFFICIENT_ABOVE_MAX:par.slope:24.5:10",
+          variant: "destructive",
+        });
+      });
+      expect(screen.getByRole("button", { name: "iot.calibration.review.approve" })).toBeEnabled();
     });
 
     it("shows the message when a unit refusal arrives without both serials", async () => {
@@ -1261,6 +1377,8 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
       expect(reportSpy.params.calibrationId).toBe(applied.id);
       expect(device.sent).toContain("get_cal_par");
+      // The only read of what the unit holds is the write's own readback.
+      expect(device.sent.at(0)).not.toBe("get_cal_par");
     });
 
     // The check after a write is the procedure's own, so a manager who cannot open the
@@ -1629,13 +1747,15 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     });
 
     it("records the unit the port named and stops short of deciding anything", async () => {
-      attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+      const device = attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
       renderSitting();
 
       await captureThreePoints();
 
       expect(await screen.findByText("iot.calibration.sitting.recorded")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "iot.calibration.review.approve" })).toBeNull();
+      // A sitting shows no Review, so it never asks the unit what it held.
+      expect(device.sent).not.toContain("get_cal_par");
     });
 
     it("keeps the sitting's tally so a unit is not run twice", async () => {

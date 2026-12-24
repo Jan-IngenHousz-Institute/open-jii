@@ -1155,8 +1155,40 @@
     "reset": "Zurücksetzen"
   },
   "errors": {
+    "reasonNotComputed": {
+      "FIT_ILL_CONDITIONED": "Die Konditionszahl der Kanalmesswerte konnte nicht berechnet werden.",
+      "FIT_COEFFICIENT_OUT_OF_RANGE": "Koeffizient {{coefficient}} konnte nicht berechnet werden.",
+      "FIT_R2_BELOW_MIN": "R² konnte nicht berechnet werden.",
+      "FIT_NRMSE_ABOVE_MAX": "Der normalisierte RMSE konnte nicht berechnet werden.",
+      "FIT_RESIDUAL_ABOVE_MAX": "Das größte Residuum konnte nicht berechnet werden.",
+      "FIT_INTERCEPT_ABOVE_MAX": "Der Achsenabschnitt der freien Anpassung konnte nicht berechnet werden."
+    },
     "reason": {
-      "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}."
+      "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}.",
+      "OUTPUT_SCHEMA_FAILED": "Die berechneten Koeffizienten erfüllen das Ausgabeschema der Kalibrierung nicht.",
+      "SCHEMA_BLOCK_MISSING": "Block {{block}} ist laut Ausgabeschema erforderlich, fehlt aber.",
+      "SCHEMA_BLOCK_UNDECLARED": "Block {{block}} ist im Ausgabeschema nicht deklariert.",
+      "COEFFICIENT_MISSING": "Koeffizient {{coefficient}} ist erforderlich, fehlt aber.",
+      "COEFFICIENT_UNDECLARED": "Koeffizient {{coefficient}} ist im Ausgabeschema nicht deklariert.",
+      "COEFFICIENT_NOT_FINITE": "Koeffizient {{coefficient}} muss eine endliche Zahl sein.",
+      "COEFFICIENT_NOT_LIST": "Koeffizient {{coefficient}} muss eine Liste von Werten sein.",
+      "COEFFICIENT_WRONG_LENGTH": "Koeffizient {{coefficient}} hat {{length}} Werte, das Ausgabeschema erwartet {{expected}}.",
+      "COEFFICIENT_NOT_INTEGER": "Koeffizient {{coefficient}} ist {{value}} und damit keine ganze Zahl.",
+      "COEFFICIENT_BELOW_MIN": "Koeffizient {{coefficient}} ist {{value}} und liegt unter dem zulässigen Minimum von {{min}}.",
+      "COEFFICIENT_ABOVE_MAX": "Koeffizient {{coefficient}} ist {{value}} und liegt über dem zulässigen Maximum von {{max}}.",
+      "FIT_TOO_FEW_POINTS": "Die Anpassung hat {{points}} Punkte, braucht aber mindestens {{required}}.",
+      "FIT_NOT_FINITE": "Jeder Kalibrierwert muss eine endliche Zahl sein.",
+      "FIT_NEGATIVE": "Kalibrierwerte dürfen nicht negativ sein.",
+      "FIT_NO_SPAN": "Die Messwerte müssen einen Bereich von Eingangs- und Referenzwerten abdecken.",
+      "FIT_DEVICE_NOT_MONOTONIC": "Die Messwerte des Geräts steigen nicht gleichmäßig mit dem angelegten Reiz.",
+      "FIT_REFERENCE_NOT_MONOTONIC": "Die Referenzmesswerte steigen nicht gleichmäßig mit dem angelegten Reiz.",
+      "FIT_COLLINEAR": "Die Kanalmesswerte bewegen sich gemeinsam, daher sind die Koeffizienten nicht eindeutig.",
+      "FIT_ILL_CONDITIONED": "Die Kanalmesswerte bewegen sich zu stark gemeinsam: Konditionszahl {{value}}, höchstens {{max}} zulässig.",
+      "FIT_COEFFICIENT_OUT_OF_RANGE": "Koeffizient {{coefficient}} ist {{value}} und liegt außerhalb von {{min}} bis {{max}}.",
+      "FIT_R2_BELOW_MIN": "R² {{value}} liegt unter den geforderten {{min}}.",
+      "FIT_NRMSE_ABOVE_MAX": "Normalisierter RMSE {{value}} liegt über den zulässigen {{max}}.",
+      "FIT_RESIDUAL_ABOVE_MAX": "Das größte Residuum, {{value}} des Messbereichs, liegt über den zulässigen {{max}}.",
+      "FIT_INTERCEPT_ABOVE_MAX": "Der Achsenabschnitt der freien Anpassung, {{value}} des Messbereichs, liegt über den zulässigen {{max}}."
     },
     "pageNotFound": "Seite nicht gefunden",
     "pageNotFoundDescription": "Diese Seite scheint nicht zu existieren. <0>Klicken Sie hier</0>, um zur Startseite zurückzukehren.",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CalibrationOutputSchema } from "./iot-calibration.schema.ts";
+import type { CalibrationOutputSchema, OutputSchemaViolation } from "./iot-calibration.schema.ts";
 import {
   appliedCalibrationBlocks,
   hasComputedBlock,
@@ -13,6 +13,10 @@ const AMBIT_SCHEMA: CalibrationOutputSchema = {
     baseline: { channels: { type: "integer_array", length: 6, min: 0, max: 16_777_215 } },
   },
 };
+
+function checks(violations: OutputSchemaViolation[]) {
+  return violations.map(({ code, values }) => ({ code, values }));
+}
 
 describe("validateCalibrationBlocks", () => {
   it("accepts blocks matching the schema", () => {
@@ -34,9 +38,12 @@ describe("validateCalibrationBlocks", () => {
       { extra: { status: "computed", coefficients: { x: 1 } } },
       AMBIT_SCHEMA,
     );
-    expect(reasons.some((r) => r.includes("'par' is required"))).toBe(true);
-    expect(reasons.some((r) => r.includes("'baseline' is required"))).toBe(true);
-    expect(reasons.some((r) => r.includes("'extra' is not declared"))).toBe(true);
+    expect(checks(reasons)).toEqual([
+      { code: "SCHEMA_BLOCK_MISSING", values: { block: "par" } },
+      { code: "SCHEMA_BLOCK_MISSING", values: { block: "baseline" } },
+      { code: "SCHEMA_BLOCK_UNDECLARED", values: { block: "extra" } },
+    ]);
+    expect(reasons[0].message).toBe("Block 'par' is required by the output schema but missing");
   });
 
   it("flags out-of-bounds and undeclared coefficients", () => {
@@ -47,8 +54,11 @@ describe("validateCalibrationBlocks", () => {
       },
       AMBIT_SCHEMA,
     );
-    expect(reasons.some((r) => r.includes("above the allowed maximum"))).toBe(true);
-    expect(reasons.some((r) => r.includes("'par.stray' is not declared"))).toBe(true);
+    expect(checks(reasons)).toEqual([
+      { code: "COEFFICIENT_ABOVE_MAX", values: { coefficient: "par.spec", value: 250, max: 100 } },
+      { code: "COEFFICIENT_UNDECLARED", values: { coefficient: "par.stray" } },
+    ]);
+    expect(reasons[0].message).toBe("Coefficient 'par.spec' is 250, above the allowed maximum 100");
   });
 
   it("flags non-finite numbers and wrong-length arrays", () => {
@@ -59,8 +69,13 @@ describe("validateCalibrationBlocks", () => {
       },
       AMBIT_SCHEMA,
     );
-    expect(reasons.some((r) => r.includes("finite number"))).toBe(true);
-    expect(reasons.some((r) => r.includes("exactly 6 entries"))).toBe(true);
+    expect(checks(reasons)).toEqual([
+      { code: "COEFFICIENT_NOT_FINITE", values: { coefficient: "par.spec" } },
+      {
+        code: "COEFFICIENT_WRONG_LENGTH",
+        values: { coefficient: "baseline.channels", length: 3, expected: 6 },
+      },
+    ]);
   });
 
   it("flags a declared coefficient the block left out", () => {
@@ -71,7 +86,9 @@ describe("validateCalibrationBlocks", () => {
       },
       AMBIT_SCHEMA,
     );
-    expect(reasons).toEqual(["Coefficient 'par.spec' is required but missing"]);
+    expect(checks(reasons)).toEqual([
+      { code: "COEFFICIENT_MISSING", values: { coefficient: "par.spec" } },
+    ]);
   });
 
   it("flags a number below the allowed minimum", () => {
@@ -82,7 +99,15 @@ describe("validateCalibrationBlocks", () => {
       },
       AMBIT_SCHEMA,
     );
-    expect(reasons).toEqual(["Coefficient 'par.spec' is below the allowed minimum 0.05"]);
+    expect(checks(reasons)).toEqual([
+      {
+        code: "COEFFICIENT_BELOW_MIN",
+        values: { coefficient: "par.spec", value: 0.001, min: 0.05 },
+      },
+    ]);
+    expect(reasons[0].message).toBe(
+      "Coefficient 'par.spec' is 0.001, below the allowed minimum 0.05",
+    );
   });
 
   it("flags an integer array given as a scalar", () => {
@@ -93,7 +118,10 @@ describe("validateCalibrationBlocks", () => {
       },
       AMBIT_SCHEMA,
     );
-    expect(reasons).toEqual(["Coefficient 'baseline.channels' must be an integer array"]);
+    expect(checks(reasons)).toEqual([
+      { code: "COEFFICIENT_NOT_LIST", values: { coefficient: "baseline.channels" } },
+    ]);
+    expect(reasons[0].message).toBe("Coefficient 'baseline.channels' must be an integer array");
   });
 
   it("flags each array entry that is fractional or out of bounds", () => {
@@ -107,10 +135,19 @@ describe("validateCalibrationBlocks", () => {
       },
       AMBIT_SCHEMA,
     );
-    expect(reasons).toEqual([
-      "Coefficient 'baseline.channels[0]' must be an integer",
-      "Coefficient 'baseline.channels[1]' is below the allowed minimum",
-      "Coefficient 'baseline.channels[2]' is above the allowed maximum",
+    expect(checks(reasons)).toEqual([
+      {
+        code: "COEFFICIENT_NOT_INTEGER",
+        values: { coefficient: "baseline.channels[0]", value: 1.5 },
+      },
+      {
+        code: "COEFFICIENT_BELOW_MIN",
+        values: { coefficient: "baseline.channels[1]", value: -1, min: 0 },
+      },
+      {
+        code: "COEFFICIENT_ABOVE_MAX",
+        values: { coefficient: "baseline.channels[2]", value: 16_777_216, max: 16_777_215 },
+      },
     ]);
   });
 
@@ -139,31 +176,48 @@ describe("validateCalibrationBlocks", () => {
         { spec: { status: "computed", coefficients: { channel_coefficients: 0.5 } } },
         SPECTRAL_SCHEMA,
       );
-      expect(reasons).toEqual(["Coefficient 'spec.channel_coefficients' must be a number array"]);
+      expect(checks(reasons)).toEqual([
+        { code: "COEFFICIENT_NOT_LIST", values: { coefficient: "spec.channel_coefficients" } },
+      ]);
     });
 
     it("flags a wrong length and each entry out of bounds or not finite", () => {
       expect(
-        validateCalibrationBlocks(
-          { spec: { status: "computed", coefficients: { channel_coefficients: [0.1, 0.2] } } },
-          SPECTRAL_SCHEMA,
-        ),
-      ).toEqual(["Coefficient 'spec.channel_coefficients' must have exactly 3 entries"]);
-
-      expect(
-        validateCalibrationBlocks(
-          {
-            spec: {
-              status: "computed",
-              coefficients: { channel_coefficients: [Number.NaN, -2, 1.5] },
-            },
-          },
-          SPECTRAL_SCHEMA,
+        checks(
+          validateCalibrationBlocks(
+            { spec: { status: "computed", coefficients: { channel_coefficients: [0.1, 0.2] } } },
+            SPECTRAL_SCHEMA,
+          ),
         ),
       ).toEqual([
-        "Coefficient 'spec.channel_coefficients[0]' must be a finite number",
-        "Coefficient 'spec.channel_coefficients[1]' is below the allowed minimum",
-        "Coefficient 'spec.channel_coefficients[2]' is above the allowed maximum",
+        {
+          code: "COEFFICIENT_WRONG_LENGTH",
+          values: { coefficient: "spec.channel_coefficients", length: 2, expected: 3 },
+        },
+      ]);
+
+      expect(
+        checks(
+          validateCalibrationBlocks(
+            {
+              spec: {
+                status: "computed",
+                coefficients: { channel_coefficients: [Number.NaN, -2, 1.5] },
+              },
+            },
+            SPECTRAL_SCHEMA,
+          ),
+        ),
+      ).toEqual([
+        { code: "COEFFICIENT_NOT_FINITE", values: { coefficient: "spec.channel_coefficients[0]" } },
+        {
+          code: "COEFFICIENT_BELOW_MIN",
+          values: { coefficient: "spec.channel_coefficients[1]", value: -2, min: -1 },
+        },
+        {
+          code: "COEFFICIENT_ABOVE_MAX",
+          values: { coefficient: "spec.channel_coefficients[2]", value: 1.5, max: 1 },
+        },
       ]);
     });
   });

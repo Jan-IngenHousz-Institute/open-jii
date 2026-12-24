@@ -7,6 +7,7 @@ import { useCalibrationRun } from "@/hooks/iot/useCalibrationRun/useCalibrationR
 import { useDeviceCalibrations } from "@/hooks/iot/useDeviceCalibrations/useDeviceCalibrations";
 import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
 import { useLocale } from "@/hooks/useLocale";
+import { describeApiError, describeOutputSchemaChecks } from "@/util/apiError";
 import { ChevronLeft, Loader2, SkipForward } from "lucide-react";
 
 import type { SkippedSeriesList } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -89,8 +90,17 @@ export function CalibrationRunDetail({
   async function approve() {
     try {
       await approveRun.mutateAsync({ runId });
-    } catch {
-      toast({ title: t("iot.calibration.review.approveFailed"), variant: "destructive" });
+    } catch (error) {
+      // A refusal by the output schema names each check it failed; anything else stays generic.
+      const checks = describeOutputSchemaChecks(error, t);
+      const isSchemaRefusal = checks.length > 0;
+      toast({
+        title: isSchemaRefusal
+          ? describeApiError(error, t).text
+          : t("iot.calibration.review.approveFailed"),
+        description: isSchemaRefusal ? checks.join(" ") : undefined,
+        variant: "destructive",
+      });
     }
   }
 

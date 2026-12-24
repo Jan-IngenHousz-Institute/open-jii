@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { OutputSchemaCheck } from "../../../shared/errors.ts";
 import { zResourceCapabilities } from "../../authorization/capabilities.schema.ts";
 import { zSensorFamily } from "../../protocol/protocol.schema.ts";
 import { zVisibility } from "../../visibility/visibility.schema.ts";
@@ -503,6 +504,9 @@ export function firmwareFloorIssue(
   return null;
 }
 
+/** One failed output schema check, with the English sentence a log or an external tool reads. */
+export type OutputSchemaViolation = OutputSchemaCheck & { message: string };
+
 /**
  * Why produced blocks do not satisfy the definition's output schema, empty when they do.
  *
@@ -513,18 +517,26 @@ export function firmwareFloorIssue(
 export function validateCalibrationBlocks(
   blocks: CalibrationBlocks,
   outputSchema: CalibrationOutputSchema,
-): string[] {
-  const reasons: string[] = [];
+): OutputSchemaViolation[] {
+  const violations: OutputSchemaViolation[] = [];
   const specByBlock = new Map(Object.entries(outputSchema.blocks));
 
   for (const name of specByBlock.keys()) {
     if (!(name in blocks)) {
-      reasons.push(`Block '${name}' is required by the output schema but missing`);
+      violations.push({
+        code: "SCHEMA_BLOCK_MISSING",
+        values: { block: name },
+        message: `Block '${name}' is required by the output schema but missing`,
+      });
     }
   }
   for (const name of Object.keys(blocks)) {
     if (!specByBlock.has(name)) {
-      reasons.push(`Block '${name}' is not declared in the output schema`);
+      violations.push({
+        code: "SCHEMA_BLOCK_UNDECLARED",
+        values: { block: name },
+        message: `Block '${name}' is not declared in the output schema`,
+      });
     }
   }
 
@@ -542,23 +554,33 @@ export function validateCalibrationBlocks(
 
     for (const name of specByCoefficient.keys()) {
       if (!(name in coefficients)) {
-        reasons.push(`Coefficient '${blockName}.${name}' is required but missing`);
+        const coefficient = `${blockName}.${name}`;
+        violations.push({
+          code: "COEFFICIENT_MISSING",
+          values: { coefficient },
+          message: `Coefficient '${coefficient}' is required but missing`,
+        });
       }
     }
     for (const [name, value] of Object.entries(coefficients)) {
+      const coefficient = `${blockName}.${name}`;
       const coefficientSpec = specByCoefficient.get(name);
       if (!coefficientSpec) {
-        reasons.push(`Coefficient '${blockName}.${name}' is not declared in the output schema`);
+        violations.push({
+          code: "COEFFICIENT_UNDECLARED",
+          values: { coefficient },
+          message: `Coefficient '${coefficient}' is not declared in the output schema`,
+        });
         continue;
       }
-      reasons.push(...checkCoefficient(`${blockName}.${name}`, value, coefficientSpec));
+      violations.push(...checkCoefficient(coefficient, value, coefficientSpec));
     }
     // A failed quality record does not fail the block here: whether it travels as advice or
     // rejects the block is the script's decision, and the seeded scripts reject it, as the
     // bench tool keeps the existing gain.
   }
 
-  return reasons;
+  return violations;
 }
 
 /** The blocks approval applies: the computed ones, stripped of their status. */
@@ -581,45 +603,89 @@ export function hasComputedBlock(blocks: CalibrationBlocks): boolean {
   return Object.values(blocks).some((block) => block.status === "computed");
 }
 
+function checkBounds(
+  coefficient: string,
+  value: number,
+  spec: CoefficientSpec,
+): OutputSchemaViolation[] {
+  const violations: OutputSchemaViolation[] = [];
+  if (spec.min !== undefined && value < spec.min) {
+    violations.push({
+      code: "COEFFICIENT_BELOW_MIN",
+      values: { coefficient, value, min: spec.min },
+      message: `Coefficient '${coefficient}' is ${value}, below the allowed minimum ${spec.min}`,
+    });
+  }
+  if (spec.max !== undefined && value > spec.max) {
+    violations.push({
+      code: "COEFFICIENT_ABOVE_MAX",
+      values: { coefficient, value, max: spec.max },
+      message: `Coefficient '${coefficient}' is ${value}, above the allowed maximum ${spec.max}`,
+    });
+  }
+  return violations;
+}
+
 function checkCoefficient(
-  label: string,
+  coefficient: string,
   value: number | number[],
   spec: CoefficientSpec,
-): string[] {
+): OutputSchemaViolation[] {
   if (spec.type === "number") {
     if (typeof value !== "number" || !Number.isFinite(value)) {
-      return [`Coefficient '${label}' must be a finite number`];
+      return [
+        {
+          code: "COEFFICIENT_NOT_FINITE",
+          values: { coefficient },
+          message: `Coefficient '${coefficient}' must be a finite number`,
+        },
+      ];
     }
-    const reasons: string[] = [];
-    if (spec.min !== undefined && value < spec.min) {
-      reasons.push(`Coefficient '${label}' is below the allowed minimum ${spec.min}`);
-    }
-    if (spec.max !== undefined && value > spec.max) {
-      reasons.push(`Coefficient '${label}' is above the allowed maximum ${spec.max}`);
-    }
-    return reasons;
+    return checkBounds(coefficient, value, spec);
   }
 
   const isIntegerArray = spec.type === "integer_array";
   if (!Array.isArray(value)) {
-    return [`Coefficient '${label}' must be ${isIntegerArray ? "an integer" : "a number"} array`];
+    return [
+      {
+        code: "COEFFICIENT_NOT_LIST",
+        values: { coefficient },
+        message: `Coefficient '${coefficient}' must be ${isIntegerArray ? "an integer" : "a number"} array`,
+      },
+    ];
   }
   if (value.length !== spec.length) {
-    return [`Coefficient '${label}' must have exactly ${spec.length} entries`];
+    return [
+      {
+        code: "COEFFICIENT_WRONG_LENGTH",
+        values: { coefficient, length: value.length, expected: spec.length },
+        message: `Coefficient '${coefficient}' has ${value.length} entries, not exactly ${spec.length}`,
+      },
+    ];
   }
-  const reasons: string[] = [];
-  value.forEach((entry, index) => {
-    if (isIntegerArray && !Number.isInteger(entry)) {
-      reasons.push(`Coefficient '${label}[${index}]' must be an integer`);
-    } else if (!Number.isFinite(entry)) {
-      reasons.push(`Coefficient '${label}[${index}]' must be a finite number`);
-    } else if (spec.min !== undefined && entry < spec.min) {
-      reasons.push(`Coefficient '${label}[${index}]' is below the allowed minimum`);
-    } else if (spec.max !== undefined && entry > spec.max) {
-      reasons.push(`Coefficient '${label}[${index}]' is above the allowed maximum`);
+
+  return value.flatMap((entry, index): OutputSchemaViolation[] => {
+    const label = `${coefficient}[${index}]`;
+    if (!Number.isFinite(entry)) {
+      return [
+        {
+          code: "COEFFICIENT_NOT_FINITE",
+          values: { coefficient: label },
+          message: `Coefficient '${label}' must be a finite number`,
+        },
+      ];
     }
+    if (isIntegerArray && !Number.isInteger(entry)) {
+      return [
+        {
+          code: "COEFFICIENT_NOT_INTEGER",
+          values: { coefficient: label, value: entry },
+          message: `Coefficient '${label}' is ${entry}, not an integer`,
+        },
+      ];
+    }
+    return checkBounds(label, entry, spec);
   });
-  return reasons;
 }
 
 export type CalibrationFamily = z.infer<typeof zCalibrationFamily>;

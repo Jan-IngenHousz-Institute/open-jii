@@ -108,11 +108,30 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    computed. If the script supplies a quality verdict, the card shows **Quality
    gates passed** or **Quality gates failed**. R² and NRMSE appear when the
    script supplies those numbers with the verdict. A chart appears when the
-   result includes usable fitted-point data or vector coefficients. **Approve**
-   applies the computed coefficients to the device's record, replacing any
-   earlier ones for the same block.
+   result includes usable fitted-point data or vector coefficients.
+   Each failed check names the value it found beside its rule. A block's own
+   quality checks show on its card, such as a slope of 24.5 outside 0.1 to 10,
+   or an R² of 0.95 below the required 0.99. A reason the calibration's own
+   script writes shows as the script wrote it. When a coefficient falls outside
+   the bounds the procedure declares, the run does not compute: the Review step
+   says the script did not produce coefficients and names each coefficient with
+   the value it reached and the bound it crossed, such as a slope of 24.5 above
+   the allowed maximum 10.
+   Under each coefficient is its earlier value: the calibration on the platform
+   for that block, or, when the platform has none, what the unit reported
+   holding when it connected. Today only a MiniPAR reports its PAR
+   coefficients; any other unit compares with the platform's record alone. A
+   coefficient that moved more than 20 percent from its earlier value shows a
+   caution with both values. A list, such as a set of channel coefficients, is
+   compared value by value. An earlier value near zero, such as an intercept,
+   shows the caution for almost any change. A caution never stops you
+   approving.
+   **Approve** applies the computed coefficients to the device's record,
+   replacing any earlier ones for the same block.
    **Reject** applies nothing and keeps the run on record. Only a run that
-   produced coefficients can be approved. Approving does not touch the hardware.
+   produced coefficients can be approved: when no block did, the Review step says
+   there is nothing to approve, and each block's card says why. Approving does
+   not touch the hardware.
 5. **Write.** The step shows the serial the device is registered as and the
    serial the unit on the port reports, which it asks an Ambit for. An Ambit with
    firmware older than 1.3.0 does not report it, and the step says so. A unit

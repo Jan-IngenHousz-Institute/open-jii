@@ -176,7 +176,16 @@ describe("ApproveCalibrationRunUseCase", () => {
 
     const result = await useCase.execute(runId, userId);
     assertFailure(result);
-    expect(result.error.message).toContain("above the allowed maximum");
+    expect(result.error.message).toContain("is 250, above the allowed maximum 100");
+    expect(result.error.code).toBe("OUTPUT_SCHEMA_FAILED");
+    expect(result.error.details).toEqual({
+      checks: [
+        expect.objectContaining({
+          code: "COEFFICIENT_ABOVE_MAX",
+          values: { coefficient: "par.spec", value: 250, max: 100 },
+        }),
+      ],
+    });
   });
 
   it("refuses a caller without manage rights on the device", async () => {

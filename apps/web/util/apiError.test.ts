@@ -1,14 +1,20 @@
 import { renderHook } from "@/test/test-utils";
 import { ORPCError } from "@orpc/client";
 import { describe, it, expect } from "vitest";
+import { z } from "zod";
 
-import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
+import { FIT_VALUE_CHECKS, REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
 import { useTranslation } from "@repo/i18n";
 import deCommon from "@repo/i18n/locales/de-DE/common.json";
 import enCommon from "@repo/i18n/locales/en-US/common.json";
 import nlCommon from "@repo/i18n/locales/nl-NL/common.json";
 
-import { describeApiError, parseApiError } from "./apiError";
+import {
+  describeApiError,
+  describeOutputSchemaChecks,
+  describeReason,
+  parseApiError,
+} from "./apiError";
 
 describe("parseApiError", () => {
   it("reads message from .message and app code from .data.code on an ORPCError", () => {
@@ -156,9 +162,108 @@ describe("reason code sentences", () => {
     for (const code of Object.keys(REASON_CODES).filter(isReasonCode)) {
       const sentence = bundle.errors.reason[code];
 
-      for (const field of Object.keys(REASON_CODES[code].shape)) {
+      // A list of checks reads as a sentence per check, not inside the heading's sentence.
+      const fields = Object.entries(REASON_CODES[code].shape).filter(
+        ([, schema]) => !(schema instanceof z.ZodArray),
+      );
+      for (const [field] of fields) {
         expect(sentence).toContain(`{{${field}}}`);
       }
     }
+  });
+});
+
+describe("sentences for a value the fit could not compute", () => {
+  const bundles = { "en-US": enCommon, "nl-NL": nlCommon, "de-DE": deCommon };
+
+  it.each(Object.entries(bundles))("reads every value check whole in %s", (_, bundle) => {
+    for (const code of FIT_VALUE_CHECKS) {
+      const sentence = bundle.errors.reasonNotComputed[code];
+
+      expect(sentence).toBeTruthy();
+      expect(sentence).not.toContain("{{value}}");
+    }
+  });
+});
+
+describe("describeReason", () => {
+  function translate() {
+    return renderHook(() => useTranslation()).result.current.t;
+  }
+
+  it("prints a number to six significant digits", () => {
+    const values = { coefficient: "slope", value: 24.50000001, min: 0.1, max: 10 };
+
+    expect(describeReason("FIT_COEFFICIENT_OUT_OF_RANGE", values, translate())).toBe(
+      "errors.reason.FIT_COEFFICIENT_OUT_OF_RANGE:slope:24.5:0.1:10",
+    );
+  });
+
+  it("prints an unbounded side of a range as infinity", () => {
+    const values = { coefficient: "intercept", value: 120, min: null, max: 5 };
+
+    expect(describeReason("FIT_COEFFICIENT_OUT_OF_RANGE", values, translate())).toBe(
+      "errors.reason.FIT_COEFFICIENT_OUT_OF_RANGE:intercept:120:-∞:5",
+    );
+  });
+
+  it("reads a value the fit could not compute as a sentence of its own", () => {
+    const r2 = { value: null, min: 0.99 };
+    const slope = { coefficient: "slope", value: null, min: 0.1, max: 10 };
+
+    expect(describeReason("FIT_R2_BELOW_MIN", r2, translate())).toBe(
+      "errors.reasonNotComputed.FIT_R2_BELOW_MIN:0.99",
+    );
+    expect(describeReason("FIT_COEFFICIENT_OUT_OF_RANGE", slope, translate())).toBe(
+      "errors.reasonNotComputed.FIT_COEFFICIENT_OUT_OF_RANGE:slope:0.1:10",
+    );
+  });
+
+  it("prints a whole number exactly beside a bound one apart", () => {
+    const values = { coefficient: "baseline.channels[2]", value: 16_777_216, max: 16_777_215 };
+
+    expect(describeReason("COEFFICIENT_ABOVE_MAX", values, translate())).toBe(
+      "errors.reason.COEFFICIENT_ABOVE_MAX:baseline.channels[2]:16777216:16777215",
+    );
+  });
+
+  it("gives nothing for an unlisted code or values that do not parse", () => {
+    expect(describeReason("R_SQUARED_LOW", { value: 0.9 }, translate())).toBeNull();
+    expect(describeReason("FIT_R2_BELOW_MIN", { value: "low" }, translate())).toBeNull();
+  });
+});
+
+describe("describeOutputSchemaChecks", () => {
+  function translate() {
+    return renderHook(() => useTranslation()).result.current.t;
+  }
+
+  it("reads each check of an output schema refusal as its sentence", () => {
+    const error = new ORPCError("BAD_REQUEST", {
+      message: "Run blocks fail the output schema",
+      data: {
+        code: "OUTPUT_SCHEMA_FAILED",
+        details: {
+          checks: [
+            {
+              code: "COEFFICIENT_ABOVE_MAX",
+              values: { coefficient: "par.slope", value: 24.5, max: 10 },
+            },
+            { code: "SCHEMA_BLOCK_MISSING", values: { block: "spec" } },
+          ],
+        },
+      },
+    });
+
+    expect(describeOutputSchemaChecks(error, translate())).toEqual([
+      "errors.reason.COEFFICIENT_ABOVE_MAX:par.slope:24.5:10",
+      "errors.reason.SCHEMA_BLOCK_MISSING:spec",
+    ]);
+  });
+
+  it("gives nothing for any other refusal", () => {
+    const error = new ORPCError("FORBIDDEN", { message: "No", data: { code: "FORBIDDEN" } });
+
+    expect(describeOutputSchemaChecks(error, translate())).toEqual([]);
   });
 });

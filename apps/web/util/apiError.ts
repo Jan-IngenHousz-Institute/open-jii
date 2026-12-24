@@ -1,7 +1,12 @@
 import { ORPCError, ResponseError } from "@orpc/client";
 import z from "zod";
 
-import { REASON_CODES, isReasonCode } from "@repo/api/shared/errors";
+import {
+  REASON_CODES,
+  isFitValueCheck,
+  isReasonCode,
+  zOutputSchemaFailedDetails,
+} from "@repo/api/shared/errors";
 import type { useTranslation } from "@repo/i18n/client";
 import type enCommon from "@repo/i18n/locales/en-US/common.json";
 
@@ -65,29 +70,76 @@ export function parseApiError(
 
 // A code in REASON_CODES without an English sentence fails the type check here.
 type ReasonSentenceKey = `errors.reason.${keyof (typeof enCommon)["errors"]["reason"]}`;
+// Likewise a fit check that carries a value, for the sentence it reads as without one.
+type NotComputedSentenceKey =
+  `errors.reasonNotComputed.${keyof (typeof enCommon)["errors"]["reasonNotComputed"]}`;
 
 /** A sentence the app wrote for a reason code, or the server's own message. */
 export type ApiErrorText = { kind: "reason"; text: string } | { kind: "message"; text: string };
 
+type Translate = ReturnType<typeof useTranslation>["t"];
+
 /**
- * A code `REASON_CODES` lists, with values its schema accepts, reads as the sentence at
- * `errors.reason.<CODE>` in the common namespace; every namespace falls back to common, so
- * any page's `t` finds it. Anything else reads as the server's message.
+ * A value as its sentence prints it: a whole number exactly, any other to six significant
+ * digits, and an unbounded side of a range, which a sandbox sends as null, as infinity.
  */
-export function describeApiError(
-  error: unknown,
-  t: ReturnType<typeof useTranslation>["t"],
-): ApiErrorText {
+function formatReasonValue(name: string, value: unknown): string | null {
+  if (typeof value === "string") return value;
+  if (typeof value === "number") {
+    return Number.isInteger(value) ? value.toString() : Number(value.toPrecision(6)).toString();
+  }
+  if (value === null && name === "min") return "-∞";
+  if (value === null && name === "max") return "∞";
+  return null;
+}
+
+/**
+ * The sentence at `errors.reason.<CODE>` for a code `REASON_CODES` lists with values its schema
+ * accepts, or null for anything else; every namespace falls back to common, so any page's `t`
+ * finds it.
+ */
+export function describeReason(code: string, values: unknown, t: Translate): string | null {
+  if (!isReasonCode(code)) return null;
+
+  const parsed = REASON_CODES[code].safeParse(values);
+  if (!parsed.success) return null;
+
+  const formatted: Record<string, string> = {};
+  for (const [name, value] of Object.entries(parsed.data)) {
+    const text = formatReasonValue(name, value);
+    if (text !== null) formatted[name] = text;
+  }
+
+  const isNotComputed = "value" in parsed.data && parsed.data.value === null;
+  if (isFitValueCheck(code) && isNotComputed) {
+    const key: NotComputedSentenceKey = `errors.reasonNotComputed.${code}`;
+    return t(key, formatted);
+  }
+
+  const key: ReasonSentenceKey = `errors.reason.${code}`;
+  return t(key, formatted);
+}
+
+/** The sentence a code lists reads as, or the server's own message. */
+export function describeApiError(error: unknown, t: Translate): ApiErrorText {
   const parsed = parseApiError(error);
 
-  if (parsed?.code !== undefined && isReasonCode(parsed.code)) {
-    const values = REASON_CODES[parsed.code].safeParse(parsed.details);
-    if (values.success) {
-      const key: ReasonSentenceKey = `errors.reason.${parsed.code}`;
-      return { kind: "reason", text: t(key, values.data) };
-    }
+  if (parsed?.code !== undefined) {
+    const text = describeReason(parsed.code, parsed.details, t);
+    if (text !== null) return { kind: "reason", text };
   }
 
   const fallback = error instanceof Error ? error.message : String(error);
   return { kind: "message", text: parsed?.message ?? fallback };
+}
+
+/** Each failed check's sentence when the output schema refused the blocks, empty otherwise. */
+export function describeOutputSchemaChecks(error: unknown, t: Translate): string[] {
+  const parsed = parseApiError(error);
+  if (parsed?.code !== "OUTPUT_SCHEMA_FAILED") return [];
+
+  const details = zOutputSchemaFailedDetails.safeParse(parsed.details);
+  if (!details.success) return [];
+
+  return details.data.checks.flatMap((check) => describeReason(check.code, check.values, t) ?? []);
 }

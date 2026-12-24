@@ -912,6 +912,10 @@
       "review": {
         "hint": "Approving applies the computed blocks to this device's record. Nothing reaches the hardware until the next step.",
         "computeFailed": "The script did not produce coefficients.",
+        "nothingToApprove": "No block produced coefficients, so there is nothing to approve. Each block below says why.",
+        "previousFromUnit": "the unit held",
+        "caution": "Moved more than 20% from {{before}} to {{after}}",
+        "cautionEntry": "Entry {{index}} moved more than 20% from {{before}} to {{after}}",
         "approve": "Approve",
         "reject": "Reject",
         "approveFailed": "Could not approve this run.",
