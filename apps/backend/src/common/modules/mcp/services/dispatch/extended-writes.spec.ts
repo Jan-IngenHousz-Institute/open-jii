@@ -429,9 +429,7 @@ describe("web and MCP access parity on the actual controllers", () => {
     await expect(tools.call(args, context)).rejects.toMatchObject({
       status: error.statusCode,
     });
-    if (name === "experiments.approveJoinRequest" || name === "experiments.rejectJoinRequest")
-      expect(finish).toHaveBeenCalledExactlyOnceWith(writeId, { outcome: "failed" });
-    else expect(finish).not.toHaveBeenCalled();
+    expect(finish).toHaveBeenCalledExactlyOnceWith(writeId, { outcome: "failed" });
     expect(execute).toHaveBeenCalledTimes(2);
     expect(execute.mock.calls[0]).toEqual(execute.mock.calls[1]);
   });
@@ -506,9 +504,7 @@ describe("web and MCP access parity on the actual controllers", () => {
         context,
       ),
     ).rejects.toMatchObject({ status: 403 });
-    if (execute.mock.calls.length === 0)
-      expect(finish).toHaveBeenCalledWith(writeId, { outcome: "failed" });
-    else expect(finish).not.toHaveBeenCalled();
+    expect(finish).toHaveBeenCalledExactlyOnceWith(writeId, { outcome: "failed" });
     const delta = checks.map((mock, i) => mock.mock.calls.length - calls[i]);
     expect(delta).toEqual(calls);
     for (const check of checks) expect(check.mock.calls[0]).toEqual(check.mock.calls[1]);

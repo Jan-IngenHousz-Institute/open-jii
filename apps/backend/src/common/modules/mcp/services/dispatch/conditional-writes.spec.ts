@@ -203,11 +203,11 @@ describe.runIf(agentWritesEnabled)("conditional published API writes", () => {
     }
   });
 
-  it("blocks replay after an HTTP 400 returned after committing", async () => {
+  it("blocks replay after an HTTP 500 returned after committing", async () => {
     const create = app.module.get(CreateExperimentUseCase);
     const spy = vi.spyOn(create, "execute").mockImplementationOnce(async (...args) => {
       assertSuccess(await app.module.get(ExperimentRepository).create(...args));
-      return failure(AppError.badRequest("Post-commit failure"));
+      return failure(AppError.internal("Post-commit failure"));
     });
     try {
       const name = "Committed";
@@ -238,30 +238,60 @@ describe.runIf(agentWritesEnabled)("conditional published API writes", () => {
     }
   });
 
-  it.each([400, 409])("keeps an ambiguous protocol %i pending after a commit", async (status) => {
-    const create = app.module.get(CreateProtocolUseCase);
-    const execute = create.execute.bind(create) as CreateProtocolUseCase["execute"];
-    const spy = vi.spyOn(create, "execute").mockImplementationOnce(async (...args) => {
-      assertSuccess(await execute(...args));
-      return failure(status === 400 ? AppError.badRequest() : AppError.conflict());
+  it.each([
+    ["an archived experiment", "experiments.updateExperiment", { name: "New name" }],
+    ["a switched off deletion", "protocols.deleteProtocol", {}],
+  ])("records the refusal of %s as failed and keeps its key", async (_, name, fields) => {
+    const { experiment } = await app.createExperiment({
+      name: "Archived",
+      userId,
+      status: "archived",
     });
+    const protocol = await app.createProtocol({ name: "Kept", createdBy: userId });
+    const { id } = name.startsWith("experiments.") ? experiment : protocol;
+    const call = { name, input: { id, ...fields }, idempotencyKey: crypto.randomUUID() };
+    const request = { name: "call_operation", arguments: call };
+
+    const refused = await connection.client.callTool(request);
+    expect(refused.isError).toBe(true);
+    expect(refused.content).toMatchObject([{ text: "Forbidden. The change was refused." }]);
+    expect(await receipts()).toMatchObject([{ outcome: "failed" }]);
+    const again = await connection.client.callTool(request);
+    expect(JSON.stringify(again.content)).toContain("idempotency_conflict");
+
+    const direct = await connection.client.callTool({
+      name: operationToolName(name),
+      arguments: call.input,
+    });
+    expect(direct.isError).toBe(true);
+    expect(JSON.stringify(direct.content)).toContain("The change was refused.");
+    expect(await receipts()).toMatchObject([{ outcome: "failed" }, { outcome: "failed" }]);
+    const kept = await app.module.get(ExperimentRepository).findOne(experiment.id);
+    assertSuccess(kept);
+    expect(kept.value?.name).toBe("Archived");
+  });
+
+  it.each([400, 409])("records an undeclared %i as failed and blocks replay", async (status) => {
+    const create = app.module.get(CreateProtocolUseCase);
+    const refusal = status === 400 ? AppError.badRequest() : AppError.conflict();
+    const spy = vi.spyOn(create, "execute").mockResolvedValueOnce(failure(refusal));
     try {
       const request = {
         name: "call_operation",
         arguments: {
           name: "protocols.createProtocol",
-          input: { name: "Committed", family: "generic", code: [{}] },
+          input: { name: "Refused", family: "generic", code: [{}] },
           idempotencyKey: crypto.randomUUID(),
         },
       };
       const result = await connection.client.callTool(request);
       expect(result.isError).toBe(true);
-      expect(JSON.stringify(result.content)).toContain("outcome unknown");
+      expect(JSON.stringify(result.content)).toContain("The change was refused.");
       const replay = await connection.client.callTool(request);
       expect(replay.isError).toBe(true);
       expect(JSON.stringify(replay.content)).toContain("idempotency_conflict");
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(await receipts()).toMatchObject([{ outcome: "pending" }]);
+      expect(await receipts()).toMatchObject([{ outcome: "failed" }]);
     } finally {
       spy.mockRestore();
     }

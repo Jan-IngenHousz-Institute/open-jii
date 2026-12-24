@@ -62,7 +62,7 @@ export class CreateUserProfileUseCase {
         };
         const updatedResult = await this.userRepository.update(userId, updatedUser);
         if (updatedResult.isFailure()) {
-          return failure(AppError.notFound(`Cannot update user with ID ${userId}`));
+          return updatedResult;
         }
 
         return success(userProfile);

@@ -37,6 +37,7 @@ import {
   NativeReadRefusal,
   ReportedOperationFailure,
   DeclaredRefusal,
+  RefusedWrite,
   WriteConflict,
   OperationCancelledException,
 } from "./internal-operation-dispatch";
@@ -268,6 +269,7 @@ export class OperationTools {
       else if (
         error instanceof WriteConflict ||
         error instanceof DeclaredRefusal ||
+        error instanceof RefusedWrite ||
         error instanceof GuardRefusal
       )
         progress.outcome = "failed";

@@ -18,6 +18,7 @@ import {
 import {
   DeclaredRefusal,
   GuardRefusal,
+  RefusedWrite,
   WriteConflict,
 } from "../../../common/modules/mcp/services/dispatch/internal-operation-dispatch";
 import { ErrorCodes } from "../../../common/utils/error-codes";
@@ -165,7 +166,7 @@ function problemOf(error: unknown): AssistantChangeProblem | null {
   if (error instanceof WriteConflict && error.code === "stale_source") return "changed_since";
   if (error instanceof AssistantAccessEnded) return null;
   if (error instanceof GuardRefusal) return "no_access";
-  if (error instanceof DeclaredRefusal) return "refused";
+  if (error instanceof DeclaredRefusal || error instanceof RefusedWrite) return "refused";
   const status = error instanceof HttpException ? error.getStatus() : 500;
   return status < 500 && status !== 403 ? "refused" : null;
 }

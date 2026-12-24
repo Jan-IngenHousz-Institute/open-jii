@@ -40,6 +40,7 @@ import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapt
 import { OperationCatalogue } from "../../common/modules/mcp/services/catalogue/operation-catalogue";
 import { InternalOperationDispatch } from "../../common/modules/mcp/services/dispatch/internal-operation-dispatch";
 import { AppError, assertSuccess, failure } from "../../common/utils/fp-utils";
+import { UpdateProtocolUseCase } from "../../protocols/application/use-cases/update-protocol/update-protocol";
 import { ProtocolRepository } from "../../protocols/core/repositories/protocol.repository";
 import { AnswerClient } from "../../test/assistant/answer-client";
 import { useScriptedModel } from "../../test/assistant/scripted-model";
@@ -1159,6 +1160,20 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
       expect(results[1].error).toContain("cannot be put back");
       expect(await storedChanges()).toEqual([]);
       expect(await protocolNow(id)).toEqual(protocol);
+    });
+
+    it.each([
+      ["badRequest", "failed", "refused"],
+      ["forbidden", "failed", "refused"],
+      ["internal", "unknown", null],
+    ] as const)("that the API answers with %s ends as %s", async (answer, state, problem) => {
+      const protocol = await myProtocol();
+      vi.spyOn(first.module.get(UpdateProtocolUseCase), "execute").mockResolvedValueOnce(
+        failure(AppError[answer]("Not this one")),
+      );
+      await answered((call) => edit(call, "protocol", protocol, { description: "New" }));
+      expect(await storedChanges()).toMatchObject([{ state, problem }]);
+      expect(await protocolNow(protocol.id)).toEqual(protocol);
     });
 
     it("is not sent again while nobody knows whether it was saved", async () => {
