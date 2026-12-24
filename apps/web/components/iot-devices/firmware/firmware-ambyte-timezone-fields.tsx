@@ -5,7 +5,7 @@ import type {
   ExperimentSiteZones,
   SiteZone,
 } from "@/hooks/experiment/useExperimentSiteZones/useExperimentSiteZones";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import type { ChangeEvent } from "react";
 import { useWatch } from "react-hook-form";
 import type { UseFormReturn } from "react-hook-form";
@@ -76,7 +76,7 @@ interface FirmwareAmbyteTimezoneFieldsProps {
 /**
  * The time zone an Ambyte keeps its clock in: the picked experiment's site's, chosen by the
  * operator when its sites are in several, or the browser's, which the operator confirms. A zone
- * the operator typed stays until they pick a site.
+ * the operator typed stays until they pick a site or leave the field empty.
  */
 export function FirmwareAmbyteTimezoneFields({ form }: FirmwareAmbyteTimezoneFieldsProps) {
   const { t } = useTranslation("iot");
@@ -94,42 +94,47 @@ export function FirmwareAmbyteTimezoneFields({ form }: FirmwareAmbyteTimezoneFie
   const hasSiteChoice = new Set(sites.map((site) => site.timezone)).size > 1;
   const pickedSite = sites.find((site) => site.id === siteId);
 
-  const isTyped = source === "operator";
+  const isTyped = source === "operator" && timezone.trim() !== "";
   const needsConfirmation = timezone !== "" && source !== "site";
 
-  useEffect(() => {
-    const isOperatorsOwn =
-      getValues("timezoneSource") === "operator" && getValues("timezone").trim() !== "";
-    if (isOperatorsOwn) {
-      return;
-    }
-
+  const takeOffer = useCallback(() => {
     setValue("timezone", offer.timezone);
     setValue("timezoneSource", offeredSource);
     setValue("timezoneConfirmed", false);
     clearErrors(["timezone", "timezoneConfirmed"]);
-  }, [
-    experimentId,
-    siteId,
-    offer.kind,
-    offer.timezone,
-    offeredSource,
-    clearErrors,
-    getValues,
-    setValue,
-  ]);
+  }, [offer.timezone, offeredSource, clearErrors, setValue]);
+
+  useEffect(() => {
+    const isOperatorsOwn =
+      getValues("timezoneSource") === "operator" && getValues("timezone").trim() !== "";
+    if (!isOperatorsOwn) {
+      takeOffer();
+    }
+  }, [experimentId, siteId, offer.kind, getValues, takeOffer]);
 
   function handlePickSite(id: string) {
     setValue("timezoneSource", "site");
     setValue("siteId", id);
   }
 
-  // A confirmation is of the zone it was given for.
+  // A confirmation is of the zone it was given for, and a typed zone is no site's, so the same
+  // site can be picked again.
   function typeInto(onChange: (event: ChangeEvent<HTMLInputElement>) => void) {
     return (event: ChangeEvent<HTMLInputElement>) => {
       setValue("timezoneSource", "operator");
       setValue("timezoneConfirmed", false);
+      setValue("siteId", "");
       onChange(event);
+    };
+  }
+
+  // On leaving, not on the last deletion, which may be someone about to type another zone.
+  function leave(onBlur: () => void) {
+    return () => {
+      onBlur();
+      if (getValues("timezone").trim() === "") {
+        takeOffer();
+      }
     };
   }
 
@@ -204,7 +209,7 @@ export function FirmwareAmbyteTimezoneFields({ form }: FirmwareAmbyteTimezoneFie
           <FormItem>
             <FormLabel>{t("iot.devices.firmware.flash.ambyte.timezone")}</FormLabel>
             <FormControl>
-              <Input {...field} onChange={typeInto(field.onChange)} />
+              <Input {...field} onChange={typeInto(field.onChange)} onBlur={leave(field.onBlur)} />
             </FormControl>
             <FormDescription aria-live="polite">
               {isTyped ? typedHint() : offerHint()}

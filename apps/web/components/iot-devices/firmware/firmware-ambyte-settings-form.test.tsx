@@ -68,6 +68,15 @@ async function pickExperiment(name: string) {
   await user().click(await screen.findByRole("option", { name }));
 }
 
+async function pickSite(option: string) {
+  await user().click(screen.getByRole("combobox", SITE));
+  await user().click(
+    await screen.findByRole("option", {
+      name: `iot.devices.firmware.flash.ambyte.siteOption:${option}`,
+    }),
+  );
+}
+
 async function typeZone(zone: string) {
   await user().clear(zoneField());
   await user().type(zoneField(), zone);
@@ -121,12 +130,7 @@ describe("FirmwareAmbyteSettingsForm's time zone", () => {
     ).toBeVisible();
     expect(onWrite).not.toHaveBeenCalled();
 
-    await user().click(screen.getByRole("combobox", SITE));
-    await user().click(
-      await screen.findByRole("option", {
-        name: "iot.devices.firmware.flash.ambyte.siteOption:Wageningen:Europe/Amsterdam",
-      }),
-    );
+    await pickSite("Wageningen:Europe/Amsterdam");
 
     expect(await screen.findByText(`${FROM}.site:Wageningen`)).toBeVisible();
     expect(zoneField()).toHaveValue("Europe/Amsterdam");
@@ -255,13 +259,64 @@ describe("FirmwareAmbyteSettingsForm's time zone", () => {
     });
   });
 
-  it("fills the zone in again on another experiment once the typed one is cleared", async () => {
-    renderForm({ [CANOPY.id]: [chamwe()], [GREENHOUSE.id]: [wageningen()] });
+  it("offers the location's zone again once the field is left empty", async () => {
+    renderForm({ [CANOPY.id]: [chamwe()] });
 
     await pickExperiment(CANOPY.name);
     await screen.findByText(`${FROM}.site:Chamwe`);
+    await typeZone("Africa/Nairobi");
     await user().clear(zoneField());
+
+    expect(zoneField()).toHaveValue("");
+
+    await user().tab();
+
+    expect(zoneField()).toHaveValue("Africa/Lusaka");
+    expect(screen.getByText(`${FROM}.site:Chamwe`)).toBeVisible();
+    expect(screen.queryByRole("checkbox", CONFIRM)).not.toBeInTheDocument();
+  });
+
+  it("takes the zone of the location already chosen when it is chosen again over a typed one", async () => {
+    renderForm({ [CANOPY.id]: [chamwe(), wageningen()] });
+
+    await pickExperiment(CANOPY.name);
+    await screen.findByText(`${FROM}.siteNeeded`);
+    await pickSite("Wageningen:Europe/Amsterdam");
+    await typeZone("Africa/Nairobi");
+
+    expect(screen.getByText(`${FROM}.operator`)).toBeVisible();
+
+    await pickSite("Wageningen:Europe/Amsterdam");
+
+    expect(await screen.findByText(`${FROM}.site:Wageningen`)).toBeVisible();
+    expect(zoneField()).toHaveValue("Europe/Amsterdam");
+    expect(screen.queryByRole("checkbox", CONFIRM)).not.toBeInTheDocument();
+  });
+
+  it("keeps no zone of the previous experiment while the next one's locations load", async () => {
+    let answer: () => void = () => undefined;
+    const { onWrite } = renderForm({ [CANOPY.id]: [chamwe()] });
+    await pickExperiment(CANOPY.name);
+    await screen.findByText(`${FROM}.site:Chamwe`);
+    server.mount(contract.experiments.getExperimentLocations, {
+      body: [wageningen()],
+      unblock: new Promise<void>((resolve) => {
+        answer = resolve;
+      }),
+    });
+
     await pickExperiment(GREENHOUSE.name);
+
+    expect(await screen.findByText(`${FROM}.reading`)).toBeVisible();
+    expect(zoneField()).toHaveValue("");
+    await typeNetwork();
+    await flash();
+    expect(
+      await screen.findByText("iot.devices.firmware.flash.ambyte.timezoneInvalid"),
+    ).toBeVisible();
+    expect(onWrite).not.toHaveBeenCalled();
+
+    answer();
 
     expect(await screen.findByText(`${FROM}.site:Wageningen`)).toBeVisible();
     expect(zoneField()).toHaveValue("Europe/Amsterdam");
