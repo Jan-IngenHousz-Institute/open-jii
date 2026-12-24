@@ -65,8 +65,9 @@ Separate the editable draft from the version runs rely on, as workbooks do.
    answers `CALIBRATION_NOT_RELEASED`. Creating a run takes an optional version number:
    the version it names must be released and its range must hold the firmware, by the
    same rule. A run without a number is a test run of the open draft, held to the
-   draft's own range. When no draft is open it is refused with `NO_OPEN_DRAFT`, because
-   the draft was released after its steps were measured and the release may differ.
+   draft's own range, and `DRAFT_OUT_OF_RANGE` carries that range when it leaves the unit
+   out. When no draft is open the run is refused with `NO_OPEN_DRAFT`, because the draft was
+   released after its steps were measured and the release may differ.
 8. **A run records the version it relied on, and everything after it reads that
    version.** `calibration_runs.definition_version_id` points at the released version
    row, with a restricted delete. The capture check at creation, the script and

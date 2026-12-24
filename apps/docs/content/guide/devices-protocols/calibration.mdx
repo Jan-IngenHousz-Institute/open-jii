@@ -62,8 +62,8 @@ page and in the device's **Bench sessions** list. Its review offers only **Rejec
 to close it, with a note that the procedure has to be released first. You can keep
 editing a draft between test runs, as often as you like. A test run is held to the
 draft's own firmware range, so a unit outside it is refused when it connects. If the
-draft is released while a test run is under way, that run cannot be recorded, and you
-start a new one.
+draft is released while a test run is under way, or its range is changed to leave the
+unit out, that run cannot be recorded, and you start a new one.
 
 When the procedure works, select **Release** on its page. The confirmation says how
 many test runs the draft has; releasing does not need any. Once released, the
@@ -98,11 +98,12 @@ the firmware the unit reports, and the details say which version that is for eac
 range. A unit that reports no firmware cannot be held to a range, so it runs the latest
 released version with **Any** at both ends, and is refused when there is none. Nothing
 ties a device or an experiment to one version: once a new version is released, the next
-calibration of each unit uses it if its firmware fits. When firmware changes how a
-device stores its coefficients, release a new version whose **Minimum firmware** is the
-first firmware that needs it. Where two ranges overlap, the higher version wins, so
-units on that firmware or later run the new version and units on older firmware keep
-running the earlier one.
+calibration of each unit uses it if its firmware fits. A session that is already
+measuring keeps the version it started on and is recorded under it. When firmware
+changes how a device stores its coefficients, release a new version whose **Minimum
+firmware** is the first firmware that needs it. Where two ranges overlap, the higher
+version wins, so units on that firmware or later run the new version and units on older
+firmware keep running the earlier one.
 
 While a draft is open, **Run at the bench** on the procedure's page asks what to run:
 the draft, as a test run, or the released version that fits the unit, whose runs can
@@ -144,7 +145,10 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
    set everything up before you select **Continue** or **Record**. **Stop** ends
-   the run without recording anything.
+   the run without recording anything. If the platform cannot be reached when the
+   run ends, the readings stay on the page and **Record these readings again** sends
+   them once more. If the platform refuses them, the page says why, and you start a
+   new run.
 4. **Review.** The result lists each block and the coefficients of any block that
    computed. If the script supplies a quality verdict, the card shows **Quality
    gates passed** or **Quality gates failed**. R² and NRMSE appear when the
