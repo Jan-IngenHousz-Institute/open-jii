@@ -1,9 +1,17 @@
+import {
+  PARTITION_TABLE,
+  ambyteImages,
+  checkedRelease,
+  manifestImages,
+} from "@/test/bench-release";
 import { FakeAmbitBootloader } from "@/test/fake-ambit-bootloader";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { zReportedDeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import type * as IotModule from "@repo/iot";
 import type { FlashImage } from "@repo/iot";
-import { FlashManifest, AmbyteFlashBundle, FLASH_FAMILY_SPECS } from "@repo/iot";
+import { FLASH_FAMILY_SPECS } from "@repo/iot";
+import { AppImageSigner, buildAppImage } from "@repo/iot/flash/testing/signed-app-image";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import type { AmbyteUnitReport } from "./ambyte-unit-check";
@@ -11,7 +19,6 @@ import { BenchFlash, RESTART_WAIT_SECONDS } from "./bench-flash";
 import type {
   BenchFlashFailure,
   BenchFlashRecord,
-  BenchFlashRelease,
   BenchFlashResult,
   BenchFlashStage,
   KeptRelease,
@@ -19,59 +26,36 @@ import type {
   UnitCheck,
   UnitRestart,
 } from "./bench-flash";
+import type { CheckedRelease } from "./checked-release";
 import { SerialUnitRestart } from "./serial-unit-restart";
+
+const trusted = vi.hoisted((): string[] => []);
+
+vi.mock("@repo/iot", async (importOriginal) => ({
+  ...(await importOriginal<typeof IotModule>()),
+  AMBYTE_RELEASE_KEY_DIGESTS: trusted,
+}));
 
 const DEVICE_SERIAL = "94A9901C2B3D";
 const UNIT_MAC = "94:a9:90:1c:2b:3d";
 
 const image = (...values: number[]) => new Uint8Array(values);
 
-/** A tiny Ambit release: four images with their real SHA-256 in a manifest. */
-const RELEASE_FILES: Record<string, { offset: string; data: Uint8Array<ArrayBuffer> }> = {
-  "bootloader.bin": { offset: "0x0", data: image(0xe9, 0x03, 0x02, 0x1f, 0x10) },
-  "partitions.bin": { offset: "0x8000", data: image(0xaa, 0x50, 0x01, 0x02) },
-  "boot_app0.bin": { offset: "0xe000", data: image(0xff, 0xff, 0xff, 0xff) },
-  "ambit-fw-v1.4.0.bin": { offset: "0x10000", data: image(0xe9, 0x04, 0x02, 0x20, 0x11, 0x12) },
-};
-
-const PARTITION_TABLE = image(0xaa, 0x50, 0x01, 0x02);
-
-async function sha256(data: Uint8Array<ArrayBuffer>) {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function manifestJson(released: typeof RELEASE_FILES) {
-  const flash = await Promise.all(
-    Object.entries(released).map(async ([file, { offset, data }]) => ({
-      file,
-      offset,
-      size: data.length,
-      sha256: await sha256(data),
-    })),
-  );
-
-  return { name: "ambit-iot", version: "1.4.0", chip: "esp32c3", flash };
-}
+const AMBIT_RELEASE = {
+  family: "ambit",
+  images: manifestImages("ambit-fw-v1.4.0.bin"),
+  version: "1.4.0",
+} as const;
 
 interface Session {
-  /** The images the manifest lists, when they differ from the ones downloaded. */
-  released?: typeof RELEASE_FILES;
   bootloader?: FakeAmbitBootloader;
-  files?: typeof RELEASE_FILES;
   report?: RestartReport;
   restart?: UnitRestart;
 }
 
-async function flashOnce({
-  bootloader,
-  files = RELEASE_FILES,
-  released = RELEASE_FILES,
-  report,
-  restart,
-}: Session = {}) {
+async function flashOnce({ bootloader, report, restart }: Session = {}) {
   const unit = bootloader ?? new FakeAmbitBootloader(PARTITION_TABLE);
-  const manifest = FlashManifest.parse(await manifestJson(released));
+  const release = await checkedRelease(AMBIT_RELEASE);
   const record: string[] = [];
   const finished: BenchFlashResult[] = [];
   const stages: BenchFlashStage[] = [];
@@ -80,13 +64,7 @@ async function flashOnce({
   const result = await new BenchFlash({
     spec: FLASH_FAMILY_SPECS.ambit,
     deviceSerial: DEVICE_SERIAL,
-    release: {
-      manifest,
-      download: (file) => {
-        const entry = new Map(Object.entries(files)).get(file);
-        return entry === undefined ? Promise.reject(new Error("404")) : Promise.resolve(entry.data);
-      },
-    },
+    release,
     bootloader: unit,
     records: [
       {
@@ -128,7 +106,7 @@ describe("BenchFlash", () => {
     expect(result).toEqual({ outcome: "succeeded" });
     expect(record).toEqual(["start", "finish"]);
     expect(finished).toEqual([{ outcome: "succeeded" }]);
-    expect(stages).toEqual(["downloading", "connecting", "writing", "verifying", "restarting"]);
+    expect(stages).toEqual(["connecting", "writing", "verifying", "restarting"]);
     expect(unit.calls).toEqual([
       "connect",
       "md5 8000",
@@ -140,6 +118,44 @@ describe("BenchFlash", () => {
       "leave",
       "close",
     ]);
+  });
+
+  it("writes a MiniPAR's four images, never its settings, and wants the release's version back", async () => {
+    const release = await checkedRelease({
+      family: "minipar",
+      images: manifestImages("minipar-fw-v1.7.1.bin"),
+      version: "1.7.1",
+    });
+    const flashMinipar = async (version: string, table = PARTITION_TABLE) => {
+      const unit = new FakeAmbitBootloader(table);
+      unit.memory.set(0x9000, image(0x4e, 0x56, 0x53));
+
+      const result = await new BenchFlash({
+        spec: FLASH_FAMILY_SPECS.minipar,
+        deviceSerial: DEVICE_SERIAL,
+        release,
+        bootloader: unit,
+        records: [],
+        restart: { awaitReport: () => Promise.resolve({ version, printed: "" }) },
+        onStage: () => undefined,
+        onProgress: () => undefined,
+      }).run();
+      return { result, unit };
+    };
+
+    const flashed = await flashMinipar("1.7.1");
+    const otherTable = await flashMinipar("1.7.1", image(0xaa, 0x50, 0x01, 0x03));
+    const developerBuild = await flashMinipar("1.7.1-2-gabc123-dirty");
+
+    expect(flashed.result).toEqual({ outcome: "succeeded" });
+    expect(flashed.unit.calls).toContain("write 0,8000,e000,10000");
+    expect(flashed.unit.memory.get(0x9000)).toEqual(image(0x4e, 0x56, 0x53));
+    expect(failureOf(otherTable.result)?.code).toBe("PARTITION_TABLE_MISMATCH");
+    expect(otherTable.unit.hasWritten).toBe(false);
+    expect(failureOf(developerBuild.result)).toMatchObject({
+      code: "RESTART_VERSION_MISMATCH",
+      values: { expected: "1.7.1", reported: "1.7.1-2-gabc123-dirty" },
+    });
   });
 
   it("refuses another unit and leaves it untouched", async () => {
@@ -178,53 +194,6 @@ describe("BenchFlash", () => {
 
     expect(result).toEqual({ outcome: "succeeded" });
     expect(unit.calls).toContain("write 0,8000,e000,10000");
-  });
-
-  it("refuses an image whose digest differs from the manifest before touching the unit", async () => {
-    const files = {
-      ...RELEASE_FILES,
-      "ambit-fw-v1.4.0.bin": { offset: "0x10000", data: image(0xe9, 0x04, 0x02, 0x20, 0x11, 0x13) },
-    };
-
-    const { result, record, unit } = await flashOnce({ files });
-
-    expect(failureOf(result)).toEqual({
-      step: "download",
-      code: "IMAGE_DIGEST_MISMATCH",
-      values: { file: "ambit-fw-v1.4.0.bin" },
-    });
-    expect(record).toEqual(["start", "finish"]);
-    expect(unit.calls).toEqual([]);
-  });
-
-  it("stops at the download when the release lacks an image its manifest lists", async () => {
-    const files = Object.fromEntries(
-      Object.entries(RELEASE_FILES).filter(([name]) => name !== "boot_app0.bin"),
-    );
-
-    const { result } = await flashOnce({ files });
-
-    expect(failureOf(result)).toEqual({
-      step: "download",
-      code: "RELEASE_DOWNLOAD_FAILED",
-      values: { file: "boot_app0.bin" },
-    });
-  });
-
-  it("refuses a release whose partition table would reach the settings partition", async () => {
-    const files = {
-      ...RELEASE_FILES,
-      "partitions.bin": { offset: "0x8000", data: new Uint8Array(0x1001).fill(0xaa) },
-    };
-
-    const { result, unit } = await flashOnce({ files, released: files });
-
-    expect(failureOf(result)).toEqual({
-      step: "download",
-      code: "RELEASE_LAYOUT_REFUSED",
-      values: {},
-    });
-    expect(unit.calls).toEqual([]);
   });
 
   it("refuses a unit with another chip", async () => {
@@ -336,34 +305,23 @@ describe("BenchFlash", () => {
   });
 });
 
-/** A tiny Ambyte bundle at the firmware's partition offsets; the bundle names no digests. */
-const AMBYTE_FILES: Record<string, { offset: string; data: Uint8Array<ArrayBuffer> }> = {
-  "bootloader/bootloader.bin": { offset: "0x0", data: image(0xe9, 0x05, 0x02, 0x2f) },
-  "partition_table/partition-table.bin": { offset: "0x8000", data: image(0xaa, 0x50, 0x03) },
-  "ota_data_initial.bin": { offset: "0xf000", data: image(0xff, 0xff, 0xff, 0xff) },
-  "ambyte-iot.bin": { offset: "0x20000", data: image(0xe9, 0x06, 0x02, 0x30, 0x13) },
-};
-
-const AMBYTE_TABLE = image(0xaa, 0x50, 0x03);
 const AMBYTE_MAC = "94:a9:90:1c:2b:3d";
 
 const SETTINGS: FlashImage = { name: "settings", offset: 0x9000, data: image(0x4e, 0x56, 0x53) };
 
-function ambyteRelease(): BenchFlashRelease {
-  const flashFiles = Object.fromEntries(
-    Object.entries(AMBYTE_FILES).map(([file, { offset }]) => [offset, file]),
-  );
+let ambyteRelease: CheckedRelease;
 
-  return {
-    manifest: AmbyteFlashBundle.parse({ flash_files: flashFiles }, "2.3.0"),
-    download: (file) => {
-      const entry = new Map(Object.entries(AMBYTE_FILES)).get(file);
-      return entry === undefined
-        ? Promise.reject(new Error("missing"))
-        : Promise.resolve(entry.data);
-    },
-  };
-}
+beforeAll(async () => {
+  const signer = await AppImageSigner.create();
+  trusted.push(signer.keyDigest);
+
+  const app = await signer.sign(await buildAppImage({ version: "2.3.0" }));
+  ambyteRelease = await checkedRelease({
+    family: "ambyte",
+    images: ambyteImages(app),
+    version: "2.3.0",
+  });
+});
 
 function rowOf(name: string, log: string[]): BenchFlashRecord {
   return {
@@ -379,17 +337,17 @@ function rowOf(name: string, log: string[]): BenchFlashRecord {
 }
 
 interface AmbyteSession {
-  release?: BenchFlashRelease | KeptRelease;
+  release?: CheckedRelease | KeptRelease;
   report?: RestartReport;
   check?: UnitCheck;
 }
 
 async function flashAmbyte({
-  release = ambyteRelease(),
+  release = ambyteRelease,
   report = { version: "2.3.0", printed: "" },
   check,
 }: AmbyteSession = {}) {
-  const unit = new FakeAmbitBootloader(AMBYTE_TABLE);
+  const unit = new FakeAmbitBootloader(PARTITION_TABLE);
   unit.unit = { chip: "ESP32-S3", mac: AMBYTE_MAC };
   const rows: string[] = [];
 
@@ -449,7 +407,7 @@ describe("BenchFlash for an Ambyte", () => {
   });
 
   it("fails the rows already started when a later start is refused, and writes nothing", async () => {
-    const unit = new FakeAmbitBootloader(AMBYTE_TABLE);
+    const unit = new FakeAmbitBootloader(PARTITION_TABLE);
     const finished: BenchFlashResult[] = [];
     const credentials: BenchFlashRecord = {
       start: () => Promise.resolve(),
@@ -466,7 +424,7 @@ describe("BenchFlash for an Ambyte", () => {
     const run = new BenchFlash({
       spec: FLASH_FAMILY_SPECS.ambyte,
       deviceSerial: DEVICE_SERIAL,
-      release: ambyteRelease(),
+      release: ambyteRelease,
       settings: SETTINGS,
       bootloader: unit,
       records: [credentials, flash],

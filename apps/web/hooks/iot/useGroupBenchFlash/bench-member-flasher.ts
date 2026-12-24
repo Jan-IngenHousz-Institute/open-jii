@@ -3,14 +3,14 @@ import type { AmbyteClock } from "@/hooks/iot/useBenchFlash/ambyte-unit-check";
 import { BenchFlash } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type {
   BenchFlashRecord,
-  BenchFlashRelease,
   BenchFlashResult,
   BenchFlashStage,
   KeptRelease,
 } from "@/hooks/iot/useBenchFlash/bench-flash";
+import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
 import { SerialAmbyteClock } from "@/hooks/iot/useBenchFlash/serial-ambyte-clock";
 import { SerialUnitRestart } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
-import { SERIAL_ACCESS, flashRecord, readRelease } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import { SERIAL_ACCESS, checkRelease, flashRecord } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { SerialAccess } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 
@@ -33,7 +33,6 @@ import type {
 const RETURN_SECONDS = 30;
 
 const MOCK_STAGES: readonly BenchFlashStage[] = [
-  "downloading",
   "connecting",
   "writing",
   "verifying",
@@ -41,11 +40,6 @@ const MOCK_STAGES: readonly BenchFlashStage[] = [
 ];
 
 const MOCK_STAGE_MS = 600;
-
-const RELEASE_UNREADABLE: BenchFlashResult = {
-  outcome: "failed",
-  failure: { step: "download", code: "RELEASE_UNREADABLE", values: {} },
-};
 
 function endOf(result: BenchFlashResult, version: string): MemberFlashEnd {
   if (result.outcome === "succeeded") {
@@ -81,6 +75,12 @@ export class BenchMemberFlasher implements MemberFlasher {
     this.restart?.offer(port);
   }
 
+  /** A mock unit's release is checked like any other, and its refusal is not recorded. */
+  check(member: GroupFlashMember, release: FirmwareRelease): Promise<ReleaseCheck> {
+    const recordsRefusal = member.source.kind === "serial";
+    return checkRelease(member, release, { storage: member.storage }, { recordsRefusal });
+  }
+
   flash(
     member: GroupFlashMember,
     write: MemberWrite,
@@ -106,24 +106,8 @@ export class BenchMemberFlasher implements MemberFlasher {
     write: MemberWrite,
     report: MemberFlashReport,
   ): Promise<MemberFlashed> {
-    report.onStage("downloading");
-
     const access = this.accessFor(member.family);
     const settings = "settings" in write ? write.settings : undefined;
-    const loaded = await this.load(member, write.release);
-    if (loaded === undefined) {
-      // No session runs to finish the issued image's row, so it is failed here.
-      await settings?.record.finish(RELEASE_UNREADABLE).catch(() => undefined);
-
-      return {
-        end: {
-          kind: "failed",
-          reason: { code: "RELEASE_UNREADABLE", values: {} },
-          step: "download",
-        },
-        unitReturn: Promise.resolve({ kind: "port", port }),
-      };
-    }
 
     // Read in callbacks, so held in an object the type checker does not narrow.
     const flow = { isRestarting: false, isStarted: false };
@@ -142,10 +126,7 @@ export class BenchMemberFlasher implements MemberFlasher {
 
     // The credentials row comes first, as on the Firmware tab; a release adds its flash row.
     const { release } = write;
-    const flashRows =
-      "keeps" in release || "keeps" in loaded
-        ? []
-        : [flashRecord(member, release.version, loaded.manifest.version)];
+    const flashRows = "keeps" in release ? [] : [flashRecord(member, release)];
     const records = [...(settings === undefined ? [] : [settings.record]), ...flashRows];
     // Started once every row is, as a refused start fails the rows before it.
     const tracked = records.map((record, index): BenchFlashRecord => {
@@ -172,7 +153,7 @@ export class BenchMemberFlasher implements MemberFlasher {
     const benchFlash = new BenchFlash({
       spec,
       deviceSerial: member.serialNumber,
-      release: loaded,
+      release,
       settings: settings?.held.image,
       bootloader: new EsptoolBootloader(port, spec),
       records: tracked,
@@ -182,7 +163,7 @@ export class BenchMemberFlasher implements MemberFlasher {
       onProgress: () => undefined,
     });
 
-    const version = "keeps" in loaded ? loaded.keeps : loaded.manifest.version;
+    const version = "keeps" in release ? release.keeps : release.version;
     let end: MemberFlashEnd;
     try {
       end = endOf(await benchFlash.run(), version);
@@ -202,16 +183,6 @@ export class BenchMemberFlasher implements MemberFlasher {
 
     const isUntouched = !flow.isStarted || (end.kind === "failed" && end.step === "download");
     return { end, unitReturn: this.unitReturn(access, port, restart, end, isUntouched) };
-  }
-
-  private async load(
-    member: GroupFlashMember,
-    release: FirmwareRelease | KeptRelease,
-  ): Promise<BenchFlashRelease | KeptRelease | undefined> {
-    if ("keeps" in release) {
-      return release;
-    }
-    return readRelease(member.family, release).catch(() => undefined);
   }
 
   private accessFor(family: BenchFlashFamily): SerialAccess {
@@ -245,7 +216,7 @@ export class BenchMemberFlasher implements MemberFlasher {
 
   private async simulate(
     family: BenchFlashFamily,
-    release: FirmwareRelease | KeptRelease,
+    release: CheckedRelease | KeptRelease,
     report: MemberFlashReport,
   ): Promise<MemberFlashed> {
     for (const stage of MOCK_STAGES) {

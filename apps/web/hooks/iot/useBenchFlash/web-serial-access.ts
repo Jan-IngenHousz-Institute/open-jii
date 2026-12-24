@@ -5,13 +5,14 @@ import {
   AMBIT_SERIAL_DEFAULTS,
   AMBYTE_SERIAL_DEFAULTS,
   AmbyteDriver,
+  MINIPAR_SERIAL_DEFAULTS,
   identifyDevice,
 } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { WebSerialAdapter } from "@repo/iot/transport/web";
 
 export interface UnitReply {
-  /** The firmware version the unit named, absent when it named none. */
+  /** The whole firmware version the unit printed, absent when it named none. */
   version?: string;
   printed: string;
   /** An Ambyte's `identity`, which is how it names its firmware. */
@@ -29,11 +30,12 @@ export interface SerialAccess {
 const LISTEN_MS = 1500;
 
 const SERIAL_DEFAULTS = {
+  minipar: MINIPAR_SERIAL_DEFAULTS,
   ambit: AMBIT_SERIAL_DEFAULTS,
   ambyte: AMBYTE_SERIAL_DEFAULTS,
 } satisfies Record<BenchFlashFamily, unknown>;
 
-/** Bench serial ports, read through the Ambit driver's hello or the Ambyte's `identity`. */
+/** Bench serial ports, read through a MiniPAR's or an Ambit's hello or the Ambyte's `identity`. */
 export class WebSerialAccess implements SerialAccess {
   constructor(private readonly family: BenchFlashFamily) {}
 
@@ -84,7 +86,10 @@ export class WebSerialAccess implements SerialAccess {
     const hello = typeof info.raw.helloReply === "string" ? info.raw.helloReply : "";
     const reply = [printed.trim(), hello].filter((part) => part !== "").join("\n");
 
-    return { version: family === "ambit" ? info.firmwareVersion : undefined, printed: reply };
+    const isOfFamily = family === this.family;
+    const version = isOfFamily ? (info.firmwareBuild ?? info.firmwareVersion) : undefined;
+
+    return { version, printed: reply };
   }
 
   /** The driver waits out the console's start after a reset before it asks. */

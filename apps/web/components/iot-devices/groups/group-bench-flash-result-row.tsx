@@ -4,8 +4,10 @@ import { FirmwareAmbyteReport } from "@/components/iot-devices/firmware/firmware
 import { FirmwareFlashFailure } from "@/components/iot-devices/firmware/firmware-flash-failure";
 import { StatusBadge } from "@/components/shared/status-badge";
 import type { StatusTone } from "@/components/shared/status-badge";
-import type { BenchFlashStage } from "@/hooks/iot/useBenchFlash/bench-flash";
-import type { GroupFlashRow } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
+import type {
+  GroupFlashRow,
+  GroupRunStage,
+} from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { useLocale } from "@/hooks/useLocale";
 import { describeReason } from "@/util/apiError";
 import { Loader2 } from "lucide-react";
@@ -36,7 +38,7 @@ const STAGE_KEY = {
   writing: "writingRelease",
   verifying: "verifying",
   restarting: "restarting",
-} as const satisfies Record<BenchFlashStage, string>;
+} as const satisfies Record<Exclude<GroupRunStage, "issuing">, string>;
 
 type FailedRow = Extract<GroupFlashRow, { kind: "failed" }>;
 

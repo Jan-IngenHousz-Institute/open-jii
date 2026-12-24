@@ -181,7 +181,7 @@ export function GroupBenchCredentials({
         unitId: unit.id,
         source: unit.source,
         release: memberRelease(family),
-        reported: unit.state.identity.firmwareVersion,
+        ...GroupBenchFlashRun.firmwareOf(unit.state.identity),
       },
     ];
   });

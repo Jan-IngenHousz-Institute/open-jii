@@ -49,6 +49,13 @@ export function FirmwareFlashReleasePicker({
         </p>
       );
     }
+    if (choice === "fallback") {
+      return (
+        <p className="text-muted-foreground text-sm">
+          {t("iot.devices.firmware.flash.fallbackHint", { version: picked.version, running })}
+        </p>
+      );
+    }
     if (choice === "older") {
       return (
         <p className="text-destructive text-sm">

@@ -4,6 +4,7 @@ import type {
   UnitReturn,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type { BenchUnit } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
+import { manifestImages } from "@/test/bench-release";
 import {
   createCapabilities,
   createDeviceGroupDetail,
@@ -72,6 +73,10 @@ const flasher = vi.hoisted(() => {
 
 vi.mock("@/hooks/iot/useGroupBenchFlash/bench-member-flasher", () => ({
   BenchMemberFlasher: class {
+    /** Passes any release: what the check refuses is proven in its own tests. */
+    check(_member: unknown, { version }: { version: string }) {
+      return Promise.resolve({ outcome: "passed", release: { tag: version, version } });
+    }
     flash(
       member: { deviceId: string },
       { release }: { release: { version: string } },
@@ -89,15 +94,14 @@ vi.mock("@/hooks/iot/useGroupBenchFlash/bench-member-flasher", () => ({
   },
 }));
 
-const switchedOn = vi.hoisted(() => ({ families: ["ambit"] }));
+const switchedOn = vi.hoisted(() => ({ families: ["minipar", "ambit", "ambyte"] }));
 
-// Lets a test switch on a second family the way its bench flash will be switched on.
+// Lets a test leave out a family whose bench flash is not switched on yet.
 vi.mock("@/util/firmware-family", async (importOriginal) => {
   const actual = await importOriginal<typeof FirmwareFamilyModule>();
   return {
     ...actual,
     isBenchFlashFamily: (family: string) => switchedOn.families.includes(family),
-    FLASHABLE_RELEASE: { ...actual.FLASHABLE_RELEASE, minipar: () => true },
   };
 });
 
@@ -258,7 +262,7 @@ describe("GroupBenchFlash", () => {
     flasher.scripts.clear();
     flasher.offered.length = 0;
     flasher.onOffer = undefined;
-    switchedOn.families = ["ambit"];
+    switchedOn.families = ["minipar", "ambit", "ambyte"];
     bench.close.mockClear();
     bench.reopen.mockClear();
     requestPort.mockReset();
@@ -269,7 +273,8 @@ describe("GroupBenchFlash", () => {
     vi.unstubAllGlobals();
   });
 
-  it("says why Flash leaves out a MultispeQ, a generic device, a MiniPAR and a device the operator cannot flash", async () => {
+  it("says why Flash leaves out a MultispeQ, a generic device, a family not switched on and a device the operator cannot flash", async () => {
+    switchedOn.families = ["ambit"];
     const leaf = ambit("Leaf 1", 1);
     const viewOnly = ambit("Leaf 2", 2);
     const par = createDeviceGroupMember({ name: "PAR 1", deviceType: "minipar" });
@@ -335,7 +340,6 @@ describe("GroupBenchFlash", () => {
   });
 
   it("flashes the members of two families in turn, going on past a failure and an unplug", async () => {
-    switchedOn.families = ["ambit", "minipar"];
     const [first, second, third] = [ambit("Leaf 1", 1), ambit("Leaf 2", 2), ambit("Leaf 3", 3)];
     const par = createDeviceGroupMember({ name: "PAR 1", deviceType: "minipar" });
     const multispeq = createDeviceGroupMember({
@@ -348,7 +352,16 @@ describe("GroupBenchFlash", () => {
     mountBench({
       members,
       units: members.map((member) => unitFor(member)),
-      releases: { minipar: [createFirmwareRelease({ version: "v2.0.0" })] },
+      releases: {
+        minipar: [
+          createFirmwareRelease({
+            version: "v2.0.0",
+            assets: ["manifest.json", ...Object.keys(manifestImages("minipar-fw-v2.0.0.bin"))].map(
+              (name) => ({ name, sizeBytes: 1024, downloadUrl: `https://example.org/${name}` }),
+            ),
+          }),
+        ],
+      },
     });
     flasher.scripts.set(first.deviceId, succeeds);
     flasher.scripts.set(second.deviceId, failsUnitCheck);
@@ -544,6 +557,24 @@ describe("GroupBenchFlash", () => {
       expect(events).toContain(`flash ${behind.deviceId} v1.3.0`);
     });
     expect(events).not.toContain("close unit-Leaf 1");
+  });
+
+  it("flashes a device on a developer build of the picked release, by the text its unit printed", async () => {
+    const leaf = ambit("Leaf 1", 1);
+    const unit = unitFor(leaf, "1.4.0");
+    if (unit.state.kind === "connected") {
+      unit.state.identity.firmwareBuild = "1.4.0-2-gabc123-dirty";
+    }
+    mountBench({ members: [leaf], units: [unit] });
+    flasher.scripts.set(leaf.deviceId, succeeds);
+    const user = userEvent.setup();
+
+    render(<GroupBenchContent />);
+    await user.click(await screen.findByRole("button", { name: "iot.groups.bench.flash.start:1" }));
+
+    await waitFor(() => {
+      expect(events).toContain(`flash ${leaf.deviceId} v1.4.0`);
+    });
   });
 
   it("skips the devices of a family the operator picked no release for", async () => {

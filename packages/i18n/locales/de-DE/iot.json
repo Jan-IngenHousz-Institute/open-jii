@@ -512,6 +512,8 @@
           "stoppedAt": "Angehalten beim Schritt „{{step}}“",
           "step": {
             "download": "Herunterladen",
+            "check_release": "Release-Prüfung",
+            "check_storage": "Speicherprüfung",
             "connect": "Verbinden",
             "check_unit": "Geräteprüfung",
             "check_partition_table": "Prüfung der Partitionstabelle",
@@ -539,6 +541,7 @@
           "reflash": "{{version}} erneut flashen",
           "reflashHint": "Auf diesem Gerät läuft bereits {{version}}, ein weiteres Flashen ist also ein erneutes Flashen.",
           "olderRefused": "{{version}} ist älter als {{running}}, das auf diesem Gerät läuft, und nennt kein Release, auf das es sicher zurückfallen kann, daher kann es nicht geflasht werden.",
+          "fallbackHint": "{{version}} ist älter als {{running}}, das auf diesem Gerät läuft. Das Release wird nur geschrieben, wenn die Messungen auf dem Gerät lesbar bleiben. Das wird geprüft, bevor etwas geschrieben wird.",
           "plugIn": "Schließen Sie das Gerät über sein USB-Kabel an und wählen Sie dann seinen Port, damit das Panel abfragen kann, welche Firmware es ausführt.",
           "choosePort": "Port wählen",
           "chooseOtherPort": "Anderen Port wählen",
@@ -558,7 +561,6 @@
           },
           "chooseAgain": "Der Port des Geräts ist nicht von selbst zurückgekommen. Wählen Sie ihn erneut, damit das Gerät seine Firmware melden kann.",
           "done": "Auf dem Gerät läuft {{version}}. Der Flash-Vorgang ist unter Flash-Vorgänge erfasst.",
-          "releaseUnreadable": "Das Release konnte nicht gelesen werden, daher wurde nichts geschrieben oder erfasst.",
           "recordRefused": "Der Flash-Vorgang konnte nicht erfasst werden, daher wurde nichts geschrieben.",
           "unrecorded": "Das Flashen wurde ausgeführt, aber sein Ergebnis konnte nicht erfasst werden. Prüfen Sie das Gerät, bevor Sie es verwenden.",
           "ambyteDescription": "Schreiben Sie über das Kabel ein Release mit den Zugangsdaten und WLAN-Einstellungen auf dieses Gerät, oder nur diese Einstellungen. Die Messungen auf dem Gerät bleiben erhalten.",
@@ -613,7 +615,6 @@
               "connection": "Verbindung",
               "connectionNotChecked": "Nicht geprüft. Die Werkbank liest die Verbindung des Geräts nicht aus. Prüfen Sie, ob sich das Gerät verbindet, sobald es im Einsatz ist."
             },
-            "releaseUnreadable": "Das Release konnte nicht gelesen werden, daher wurde nichts geschrieben, und das Gerät hat die dafür ausgestellten Zugangsdaten nicht.",
             "recordRefused": "Der Schreibvorgang konnte nicht erfasst werden, daher wurde nichts geschrieben, und das Gerät hat die dafür ausgestellten Zugangsdaten nicht."
           }
         }

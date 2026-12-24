@@ -1,5 +1,6 @@
 "use client";
 
+import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type {
   BenchHandOver,
   GroupFlashMember,
@@ -135,7 +136,7 @@ export function GroupBenchFlash({
         unitId: unit.id,
         source: unit.source,
         release: memberRelease(family),
-        reported: unit.state.identity.firmwareVersion,
+        ...GroupBenchFlashRun.firmwareOf(unit.state.identity),
       },
     ];
   });

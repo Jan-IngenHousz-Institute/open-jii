@@ -1,4 +1,5 @@
 import type { BenchUnit } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
+import { ambyteBundle, ambyteImages } from "@/test/bench-release";
 import { stubBlobReading } from "@/test/blob-reading";
 import {
   createCapabilities,
@@ -13,21 +14,27 @@ import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { createTestQueryClient, render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
-import { zipSync } from "fflate";
 import { useParams } from "next/navigation";
 import posthog from "posthog-js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
+import type * as IotModule from "@repo/iot";
 import { GenericDeviceDriver } from "@repo/iot";
 import type { FlashPlan, FlashProgress } from "@repo/iot";
+import { AppImageSigner, buildAppImage } from "@repo/iot/flash/testing/signed-app-image";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { GroupBenchContent } from "./group-bench-content";
 
-const PARTITION_TABLE = new Uint8Array([0xaa, 0x50, 0x01, 0x02]);
+const trusted = vi.hoisted((): string[] => []);
+
+vi.mock("@repo/iot", async (importOriginal) => ({
+  ...(await importOriginal<typeof IotModule>()),
+  AMBYTE_RELEASE_KEY_DIGESTS: trusted,
+}));
 
 /** Each unit on the bench by its port: what its bootloader and its app answer. */
 const bench = vi.hoisted(() => ({
@@ -88,6 +95,7 @@ vi.mock("@/hooks/iot/useBenchFlash/web-serial-access", () => ({
         contract: 1,
         schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
         capabilities: ["identity", "rtc"],
+        storage: null,
       };
       return Promise.resolve({ version: app.version, printed: "", identity });
     }
@@ -123,23 +131,6 @@ function settingsImage(thingName: string) {
 
 function base64(data: Uint8Array) {
   return btoa(String.fromCharCode(...data));
-}
-
-function ambyteBundle() {
-  const files: Record<string, [string, Uint8Array]> = {
-    "0x0": ["bootloader/bootloader.bin", new Uint8Array([0xe9, 0x03, 0x02, 0x1f])],
-    "0x8000": ["partition_table/partition-table.bin", PARTITION_TABLE],
-    "0xf000": ["ota_data_initial.bin", new Uint8Array([0xff, 0xff, 0xff, 0xff])],
-    "0x20000": ["ambyte-iot.bin", new Uint8Array([0xe9, 0x07, 0x02, 0x30])],
-  };
-  const flasherArgs = Object.fromEntries(
-    Object.entries(files).map(([offset, [file]]) => [offset, file]),
-  );
-
-  return zipSync({
-    "flasher_args.json": new TextEncoder().encode(JSON.stringify({ flash_files: flasherArgs })),
-    ...Object.fromEntries(Object.values(files)),
-  });
 }
 
 function octetStream(data: Uint8Array) {
@@ -223,7 +214,6 @@ function mountBench(ambytes: ReturnType<typeof benchAmbyte>[]) {
       ],
     },
   });
-  const bundle = ambyteBundle();
   server.mount(contract.iot.downloadIotFirmwareAsset, {
     headers: {
       "content-type": "application/octet-stream",
@@ -294,9 +284,15 @@ function everythingReported(consoleCalls: unknown[][], cached: unknown[]) {
 
 const requestPort = vi.fn<() => Promise<SerialPort>>();
 let restoreBlobReading: () => void;
+let bundle: Uint8Array;
 
-beforeAll(() => {
+beforeAll(async () => {
   restoreBlobReading = stubBlobReading();
+
+  const signer = await AppImageSigner.create();
+  trusted.push(signer.keyDigest);
+  const app = await signer.sign(await buildAppImage({ version: "1.4.0" }));
+  bundle = ambyteBundle(ambyteImages(app));
 });
 
 afterAll(() => {

@@ -64,6 +64,10 @@ const flasher = vi.hoisted(() => ({ scripts: new Map<string, Script>() }));
 /** A fake flasher that notes what it was handed: a release, or the one kept, and the image's thing. */
 vi.mock("@/hooks/iot/useGroupBenchFlash/bench-member-flasher", () => ({
   BenchMemberFlasher: class {
+    /** Passes any release: what the check refuses is proven in its own tests. */
+    check(_member: unknown, { version }: { version: string }) {
+      return Promise.resolve({ outcome: "passed", release: { tag: version, version } });
+    }
     flash(
       member: { deviceId: string },
       write: {

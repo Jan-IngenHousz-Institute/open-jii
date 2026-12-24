@@ -22,6 +22,7 @@ const identity = (overrides: Partial<AmbyteIdentity> = {}): AmbyteIdentity => ({
     scriptVersion: null,
   },
   capabilities: ["identity", "rtc"],
+  storage: null,
   ...overrides,
 });
 

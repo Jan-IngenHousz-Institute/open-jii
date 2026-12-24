@@ -512,6 +512,8 @@
           "stoppedAt": "Stopped at {{step}}",
           "step": {
             "download": "download",
+            "check_release": "release check",
+            "check_storage": "storage check",
             "connect": "connection",
             "check_unit": "unit check",
             "check_partition_table": "partition table check",
@@ -539,6 +541,7 @@
           "reflash": "Reflash {{version}}",
           "reflashHint": "This unit already runs {{version}}, so flashing it again is a reflash.",
           "olderRefused": "{{version}} is older than {{running}}, which this unit runs, and names no release it can safely fall back to, so it cannot be flashed.",
+          "fallbackHint": "{{version}} is older than {{running}}, which this unit runs. It goes on only if it keeps the unit's measurements readable, which is checked before anything is written.",
           "plugIn": "Plug the unit in by its USB cable, then choose its port so the panel can ask which firmware it runs.",
           "choosePort": "Choose the port",
           "chooseOtherPort": "Choose another port",
@@ -558,7 +561,6 @@
           },
           "chooseAgain": "The unit's port did not come back on its own. Choose it again so the unit can report its firmware.",
           "done": "The unit runs {{version}}. The flash is recorded under Flashes.",
-          "releaseUnreadable": "The release could not be read, so nothing was written or recorded.",
           "recordRefused": "The flash could not be recorded, so nothing was written.",
           "unrecorded": "The flash ran, but its result could not be recorded. Check the unit before using it.",
           "ambyteDescription": "Write a release onto this unit over its cable, with its credentials and Wi-Fi settings, or write those settings alone. The unit's measurements stay where they are.",
@@ -613,7 +615,6 @@
               "connection": "Connection",
               "connectionNotChecked": "Not checked. The bench does not read the unit's connection, so check that the device connects once it is deployed."
             },
-            "releaseUnreadable": "The release could not be read, so nothing was written, and the unit does not hold the credentials issued for it.",
             "recordRefused": "The write could not be recorded, so nothing was written, and the unit does not hold the credentials issued for it."
           }
         }

@@ -1,4 +1,5 @@
 import { ShortcutsRoot } from "@/components/shortcuts/shortcuts-root";
+import { ambyteBundle, ambyteImages } from "@/test/bench-release";
 import { stubBlobReading } from "@/test/blob-reading";
 import {
   createCapabilities,
@@ -12,7 +13,6 @@ import type { FakeAmbitBootloader } from "@/test/fake-ambit-bootloader";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { fireEvent, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
-import { zipSync } from "fflate";
 import { usePathname } from "next/navigation";
 import posthog from "posthog-js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +21,9 @@ import DevicesLayout from "~/app/[locale]/platform/devices/layout";
 import { contract } from "@repo/api/contract";
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+import type * as IotModule from "@repo/iot";
 import type { AmbyteIdentity, BootloaderUnit, FlashPlan, FlashProgress } from "@repo/iot";
+import { AppImageSigner, buildAppImage } from "@repo/iot/flash/testing/signed-app-image";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { SidebarProvider } from "@repo/ui/components/sidebar";
 import { toast } from "@repo/ui/hooks/use-toast";
@@ -31,6 +33,13 @@ import { FlashUnitContent } from "./flash-unit-content";
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 const FLASH_ID = "22222222-2222-4222-8222-222222222222";
 const MAC = "94:a9:90:1c:2b:3d";
+
+const trusted = vi.hoisted((): string[] => []);
+
+vi.mock("@repo/iot", async (importOriginal) => ({
+  ...(await importOriginal<typeof IotModule>()),
+  AMBYTE_RELEASE_KEY_DIGESTS: trusted,
+}));
 
 const bench = vi.hoisted(() => {
   const state: {
@@ -307,7 +316,7 @@ afterEach(() => {
 });
 
 describe("FlashUnitContent", () => {
-  it("offers the Ambit and the Ambyte, which the operator names", async () => {
+  it("offers each family flashed at a bench, which the operator names", async () => {
     stubSerial();
     render(<FlashUnitContent />);
 
@@ -319,6 +328,7 @@ describe("FlashUnitContent", () => {
       .click(screen.getByRole("combobox", { name: "iot.devices.flashUnit.family" }));
 
     expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "MiniPAR",
       "Ambit",
       "Ambyte",
     ]);
@@ -680,23 +690,14 @@ const PRIVATE_KEY = "-----BEGIN PRIVATE KEY-----MIIEvQIBADANBgkqhkiG9w0BAQEFAASC
 /** The settings partition as the backend built it: the key and the password among its entries. */
 const SETTINGS_IMAGE = new TextEncoder().encode(`NVS${PRIVATE_KEY}|${WIFI_PASSWORD}`);
 
-/** The firmware's own bundle layout, its partition table the one the unit already has. */
-function ambyteBundle() {
-  const files: Record<string, [string, Uint8Array]> = {
-    "0x0": ["bootloader/bootloader.bin", IMAGES["bootloader.bin"] ?? new Uint8Array()],
-    "0x8000": ["partition_table/partition-table.bin", bench.partitionTable],
-    "0xf000": ["ota_data_initial.bin", new Uint8Array([0xff, 0xff, 0xff, 0xff])],
-    "0x20000": ["ambyte-iot.bin", new Uint8Array([0xe9, 0x07, 0x02, 0x30])],
-  };
-  const flasherArgs = Object.fromEntries(
-    Object.entries(files).map(([offset, [file]]) => [offset, file]),
-  );
+let signer: AppImageSigner;
 
-  return zipSync({
-    "flasher_args.json": new TextEncoder().encode(JSON.stringify({ flash_files: flasherArgs })),
-    ...Object.fromEntries(Object.values(files)),
-  });
-}
+beforeAll(async () => {
+  signer = await AppImageSigner.create();
+  trusted.push(signer.keyDigest);
+});
+
+const signedApp = async () => signer.sign(await buildAppImage({ version: "1.4.0" }));
 
 const benchAmbyte = (overrides: Partial<IotDevice> = {}) =>
   createIotDevice({
@@ -708,7 +709,7 @@ const benchAmbyte = (overrides: Partial<IotDevice> = {}) =>
   });
 
 /** The platform's answers for an Ambyte: its bundle release, its experiment and its rows. */
-function serveAmbyte(device: IotDevice) {
+function serveAmbyte(device: IotDevice, app: Uint8Array<ArrayBuffer>) {
   const served = serveDevice(device);
   const releases = server.mount(contract.iot.listIotFirmwareReleases, {
     body: {
@@ -726,7 +727,7 @@ function serveAmbyte(device: IotDevice) {
       ],
     },
   });
-  const bundle = ambyteBundle();
+  const bundle = ambyteBundle(ambyteImages(app));
   server.mount(contract.iot.downloadIotFirmwareAsset, {
     headers: {
       "content-type": "application/octet-stream",
@@ -826,12 +827,13 @@ describe("FlashUnitContent for an Ambyte", () => {
       contract: 1,
       schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
       capabilities: ["identity", "rtc"],
+      storage: null,
     };
   });
 
   it("asks an Ambyte nobody registered for its name, registers it and hands it to the Ambyte's flash panel", async () => {
     const created = benchAmbyte({ name: "Bench Ambyte" });
-    const { releases } = serveAmbyte(created);
+    const { releases } = serveAmbyte(created, await signedApp());
     server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
     const register = server.mount(contract.iot.registerIotDevice, { body: created });
     stubSerial();
@@ -867,6 +869,39 @@ describe("FlashUnitContent for an Ambyte", () => {
     expect(hasWrittenAnything()).toBe(false);
   });
 
+  it("refuses a release nobody signed before credentials are issued, so the device keeps its certificate", async () => {
+    const { start, finish, issue } = serveAmbyte(
+      benchAmbyte({ status: "active" }),
+      await buildAppImage({ version: "1.4.0" }),
+    );
+    server.mount(contract.iot.lookupIotDevice, {
+      body: { device: benchAmbyte({ status: "active" }) },
+    });
+    stubSerial();
+    render(<FlashUnitContent />);
+
+    await chooseAmbyte();
+    await chooseThePort();
+    await fillAmbyteSettings();
+    await userEvent.setup().click(
+      await screen.findByRole("button", {
+        name: "iot.devices.firmware.flash.ambyte.rotateAction",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "errors.reason.RELEASE_NOT_SIGNED:1.4.0",
+    );
+    await waitFor(() => expect(finish.called).toBe(true));
+    expect(start.body).toEqual({ tag: "v1.4.0", version: "1.4.0" });
+    expect(finish.body).toMatchObject({
+      outcome: "failed",
+      failure: { step: "check_release", code: "RELEASE_NOT_SIGNED" },
+    });
+    expect(issue.called).toBe(false);
+    expect(hasWrittenAnything()).toBe(false);
+  });
+
   it("writes the release and the settings image, retries the held bytes, and lets no secret reach a log, toast or report", async () => {
     const consoleCalls: unknown[][] = [];
     const levels: ("log" | "info" | "warn" | "error" | "debug")[] = [
@@ -881,7 +916,10 @@ describe("FlashUnitContent for an Ambyte", () => {
         consoleCalls.push(args);
       });
     }
-    const { start, finish, issue, startWrite, finishWrite } = serveAmbyte(benchAmbyte());
+    const { start, finish, issue, startWrite, finishWrite } = serveAmbyte(
+      benchAmbyte(),
+      await signedApp(),
+    );
     server.mount(contract.iot.lookupIotDevice, { body: { device: benchAmbyte() } });
     const requestPort = stubSerial();
     const user = userEvent.setup();

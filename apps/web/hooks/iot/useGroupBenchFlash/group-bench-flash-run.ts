@@ -4,6 +4,7 @@ import type {
   BenchFlashStep,
   KeptRelease,
 } from "@/hooks/iot/useBenchFlash/bench-flash";
+import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
 import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { BenchSource } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import { flashChoice, isSameFirmwareVersion } from "@/util/firmware-family";
@@ -12,6 +13,7 @@ import { getSensorFamilyLabel } from "@/util/sensor-family";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { ReasonCode } from "@repo/api/shared/errors";
+import type { AmbyteStorage, DeviceIdentity } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 /** A reason code with its values, as the device action record keeps a failure's. */
@@ -20,8 +22,8 @@ export interface GroupFlashReason {
   values: Record<string, unknown>;
 }
 
-/** A flash stage, or the platform issuing a member's credentials before its flash. */
-export type GroupRunStage = BenchFlashStage | "issuing";
+/** A flash stage, or what comes before it: checking the release, then issuing credentials. */
+export type GroupRunStage = "downloading" | "issuing" | BenchFlashStage;
 
 /** One member's row in a run. */
 export type GroupFlashRow =
@@ -49,8 +51,10 @@ export interface GroupFlashMember {
   unitId: string;
   source: BenchSource;
   release: MemberRelease;
-  /** The version the unit reported when it connected. */
+  /** The whole version the unit printed when it connected. */
   reported: string | undefined;
+  /** What an Ambyte's firmware declares about the measurements it keeps, null when nothing. */
+  storage: AmbyteStorage | null;
 }
 
 export type MemberFlashEnd = Extract<GroupFlashRow, { kind: "succeeded" | "failed" }>;
@@ -72,11 +76,13 @@ export interface MemberFlashed {
 
 /** A release alone, or a settings image with a release or over the one the unit runs. */
 export type MemberWrite =
-  | { release: FirmwareRelease }
-  | { release: FirmwareRelease | KeptRelease; settings: SettingsWrite };
+  | { release: CheckedRelease }
+  | { release: CheckedRelease | KeptRelease; settings: SettingsWrite };
 
 /** Flashes one member's unit on the port it was handed, recording its rows. */
 export interface MemberFlasher {
+  /** Whether a release is fit for the member's unit, answered without its port. */
+  check(member: GroupFlashMember, release: FirmwareRelease): Promise<ReleaseCheck>;
   flash(
     member: GroupFlashMember,
     write: MemberWrite,
@@ -174,6 +180,14 @@ export class GroupBenchFlashRun {
     }
   }
 
+  /** What a connected unit said of its firmware, as its member carries it. */
+  static firmwareOf(identity: DeviceIdentity): Pick<GroupFlashMember, "reported" | "storage"> {
+    return {
+      reported: identity.firmwareBuild ?? identity.firmwareVersion,
+      storage: identity.storage ?? null,
+    };
+  }
+
   /** Whether a Flash run writes to a connected member, and with which release. */
   static flashTurnOf(member: GroupFlashMember): FlashTurn {
     return GroupBenchFlashRun.pickedTurnOf(member, { isAlreadyOnSkipped: true });
@@ -221,7 +235,8 @@ export class GroupBenchFlashRun {
       return { kind: "skip", reason };
     }
 
-    const isOlder = reported !== undefined && flashChoice(release.version, reported) === "older";
+    const isOlder =
+      reported !== undefined && flashChoice(member.family, release.version, reported) === "older";
     if (isOlder) {
       const reason: GroupFlashReason = {
         code: "RELEASE_OLDER_THAN_UNIT",
@@ -242,7 +257,11 @@ export class GroupBenchFlashRun {
         onRow(member.deviceId, { kind: "skipped", reason: turn.reason });
         return;
       }
-      await this.flashOne(member, { release: turn.release });
+
+      const release = await this.checkedFor(member, turn.release);
+      if (release !== undefined) {
+        await this.flashOne(member, { release });
+      }
       return;
     }
 
@@ -251,19 +270,43 @@ export class GroupBenchFlashRun {
       onRow(member.deviceId, { kind: "skipped", reason: turn.reason });
       return;
     }
-    await this.issueAndFlash(member, turn.release, action.issuer);
+
+    // Issuing rotates the member's certificate, so a refused release ends the turn before it.
+    const release =
+      "keeps" in turn.release ? turn.release : await this.checkedFor(member, turn.release);
+    if (release !== undefined) {
+      await this.issueAndFlash(member, release, action.issuer);
+    }
+  }
+
+  /** The release found fit for the member's unit, or undefined once its row says why it is not. */
+  private async checkedFor(
+    member: GroupFlashMember,
+    release: FirmwareRelease,
+  ): Promise<CheckedRelease | undefined> {
+    const { flasher, onRow } = this.parts;
+    onRow(member.deviceId, { kind: "running", stage: "downloading", needsPerson: false });
+
+    const checked = await flasher.check(member, release);
+    if (checked.outcome === "passed") {
+      return checked.release;
+    }
+
+    const { step, code, values } = checked.failure;
+    onRow(member.deviceId, { kind: "failed", reason: { code, values }, step });
+    return undefined;
   }
 
   /** The settings image is issued just before the flash, so no other member's waits in memory. */
   private async issueAndFlash(
     member: GroupFlashMember,
-    release: FirmwareRelease | KeptRelease,
+    release: CheckedRelease | KeptRelease,
     issuer: MemberSettingsIssuer,
   ): Promise<void> {
     const { onRow } = this.parts;
     onRow(member.deviceId, { kind: "running", stage: "issuing", needsPerson: false });
 
-    const firmwareVersion = "keeps" in release ? release.keeps : release.version;
+    const firmwareVersion = "keeps" in release ? release.keeps : release.tag;
     const issued = await issuer.issue(member, firmwareVersion);
     if (issued.kind === "refused") {
       onRow(member.deviceId, { kind: "failed", reason: issued.reason, step: "issue" });
@@ -282,7 +325,7 @@ export class GroupBenchFlashRun {
   /** The group's connection is closed before the flash takes the port, and reopened after. */
   private async flashOne(member: GroupFlashMember, write: MemberWrite): Promise<void> {
     const { bench, flasher, onRow } = this.parts;
-    let stage: BenchFlashStage = "downloading";
+    let stage: BenchFlashStage = "connecting";
     let unitReturn: UnitReturn = { kind: "lost" };
 
     onRow(member.deviceId, { kind: "running", stage, needsPerson: false });

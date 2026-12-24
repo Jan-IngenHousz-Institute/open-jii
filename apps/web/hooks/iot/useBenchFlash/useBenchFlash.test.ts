@@ -1,3 +1,11 @@
+import {
+  PARTITION_TABLE,
+  ambyteBundle,
+  ambyteImages,
+  manifestImages,
+  manifestJson,
+} from "@/test/bench-release";
+import type { ReleaseImages } from "@/test/bench-release";
 import { stubBlobReading } from "@/test/blob-reading";
 import { createFirmwareRelease, createFlashAction } from "@/test/factories";
 import type { SpyCall } from "@/test/msw/mount";
@@ -6,11 +14,15 @@ import { act, renderHook, waitFor } from "@/test/test-utils";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
-import type { BootloaderUnit, FlashPlan } from "@repo/iot";
+import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
+import type { AmbyteStorage, BootloaderUnit, FlashPlan } from "@repo/iot";
 import { Md5 } from "@repo/iot";
+import { buildAppImage } from "@repo/iot/flash/testing/signed-app-image";
 import type { SerialPort } from "@repo/iot/transport/web";
 
+import type { RunningFirmware } from "./checked-release";
 import { useBenchFlash } from "./useBenchFlash";
+import type { FlashTarget, ReadyUnit, SettingsWrite } from "./useBenchFlash";
 
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 const FLASH_ID = "22222222-2222-4222-8222-222222222222";
@@ -29,11 +41,13 @@ const unit = vi.hoisted(() => {
     version?: string;
     /** The thing name an Ambyte's `identity` names, absent for an Ambit. */
     thingName?: string;
+    storage: AmbyteStorage | null;
     memory: Map<number, Uint8Array>;
   } = {
     chip: "ESP32-C3",
     mac: "94:a9:90:1c:2b:3d",
     version: "1.3.0",
+    storage: null,
     memory: new Map(),
   };
   return state;
@@ -78,6 +92,7 @@ vi.mock("./web-serial-access", () => ({
         contract: 1,
         schedule: { source: "NONE", sha256: null, workbookVersionId: null, scriptVersion: null },
         capabilities: ["identity", "rtc"],
+        storage: unit.storage,
       };
       return Promise.resolve({ version: unit.version, printed: "", identity });
     }
@@ -102,30 +117,7 @@ vi.mock("./serial-ambyte-clock", () => ({
   },
 }));
 
-const PARTITION_TABLE = new Uint8Array([0xaa, 0x50, 0x01, 0x02]);
-
-const IMAGES: Record<string, { offset: string; data: Uint8Array<ArrayBuffer> }> = {
-  "bootloader.bin": { offset: "0x0", data: new Uint8Array([0xe9, 0x03, 0x02, 0x1f]) },
-  "partitions.bin": { offset: "0x8000", data: PARTITION_TABLE },
-  "boot_app0.bin": { offset: "0xe000", data: new Uint8Array([0xff, 0xff, 0xff, 0xff]) },
-  "ambit-fw-v1.4.0.bin": { offset: "0x10000", data: new Uint8Array([0xe9, 0x04, 0x02, 0x20]) },
-};
-
-async function sha256(data: Uint8Array<ArrayBuffer>) {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function manifest() {
-  const flash = await Promise.all(
-    Object.entries(IMAGES).map(async ([file, { offset, data }]) => ({
-      file,
-      offset,
-      sha256: await sha256(data),
-    })),
-  );
-  return new TextEncoder().encode(JSON.stringify({ version: "1.4.0", flash }));
-}
+const IMAGES = manifestImages("ambit-fw-v1.4.0.bin");
 
 function octetStream(data: Uint8Array) {
   return new ReadableStream<Uint8Array>({
@@ -136,8 +128,10 @@ function octetStream(data: Uint8Array) {
   });
 }
 
-async function serveRelease() {
-  const manifestBytes = await manifest();
+async function serveRelease(images: ReleaseImages = IMAGES, version = "1.4.0") {
+  const manifestBytes = new TextEncoder().encode(
+    JSON.stringify(await manifestJson(images, version)),
+  );
 
   return server.mount(contract.iot.downloadIotFirmwareAsset, {
     // The client reads a body as a File only when it sees a length or a file name.
@@ -147,7 +141,7 @@ async function serveRelease() {
     },
     body: (call: SpyCall) => {
       const name = String(call.params.asset);
-      const image = new Map(Object.entries(IMAGES)).get(name)?.data ?? new Uint8Array();
+      const image = new Map(Object.entries(images)).get(name)?.data ?? new Uint8Array();
       return octetStream(name === "manifest.json" ? manifestBytes : image);
     },
   });
@@ -176,6 +170,34 @@ const port: SerialPort = {
   removeEventListener: () => undefined,
 };
 
+const readyUnit = (reported: string | null = "1.3.0"): ReadyUnit => ({
+  kind: "ready",
+  port,
+  reported,
+  storage: null,
+});
+
+const AMBIT: FlashTarget = { deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" };
+const AMBYTE: FlashTarget = { ...AMBIT, family: "ambyte" };
+
+/** Checks a release for the ready unit and, only when it passes, writes it, as the panel does. */
+function useCheckedFlash(target: FlashTarget, handed?: Parameters<typeof useBenchFlash>[1]) {
+  const bench = useBenchFlash(target, handed);
+
+  async function checkAndFlash(
+    release: FirmwareRelease,
+    running: RunningFirmware | null = { storage: null },
+    settings?: SettingsWrite,
+  ) {
+    const checked = await bench.check(readyUnit(), release, running);
+    if (checked !== undefined) {
+      await bench.flash(port, checked, settings);
+    }
+  }
+
+  return { ...bench, checkAndFlash };
+}
+
 let restoreBlobReading: () => void;
 
 beforeAll(() => {
@@ -189,6 +211,7 @@ afterAll(() => {
 beforeEach(() => {
   unit.chip = "ESP32-C3";
   unit.thingName = undefined;
+  unit.storage = null;
   unit.mac = "94:a9:90:1c:2b:3d";
   unit.version = "1.3.0";
   unit.memory.clear();
@@ -204,13 +227,11 @@ describe("useBenchFlash", () => {
     const assets = await serveRelease();
     const record = serveRecord();
     stubSerial(() => Promise.resolve(port));
-    const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
-    );
+    const { result } = renderHook(() => useCheckedFlash(AMBIT));
 
     await act(() => result.current.connect());
 
-    expect(result.current.state).toEqual({ kind: "ready", port, reported: "1.3.0" });
+    expect(result.current.state).toEqual(readyUnit());
     expect(assets.called).toBe(false);
     expect(record.start.called).toBe(false);
   });
@@ -218,22 +239,18 @@ describe("useBenchFlash", () => {
   it("holds a unit that names no firmware as having reported none", async () => {
     unit.version = undefined;
     stubSerial(() => Promise.resolve(port));
-    const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
-    );
+    const { result } = renderHook(() => useCheckedFlash(AMBIT));
 
     await act(() => result.current.connect());
 
-    expect(result.current.state).toEqual({ kind: "ready", port, reported: null });
+    expect(result.current.state).toEqual(readyUnit(null));
   });
 
   it("records nothing when the person closes the port chooser", async () => {
     const assets = await serveRelease();
     const record = serveRecord();
     stubSerial(() => Promise.reject(new Error("No port selected by the user.")));
-    const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
-    );
+    const { result } = renderHook(() => useCheckedFlash(AMBIT));
 
     await act(() => result.current.connect());
 
@@ -247,12 +264,12 @@ describe("useBenchFlash", () => {
     const record = serveRecord();
     const requestPort = vi.fn(() => Promise.resolve(port));
     stubSerial(requestPort);
-    const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
-    );
+    const { result } = renderHook(() => useCheckedFlash(AMBIT));
 
     await act(() => result.current.connect());
-    await act(() => result.current.flash(port, createFirmwareRelease({ version: "v1.4.0-rc.3" })));
+    await act(() =>
+      result.current.checkAndFlash(createFirmwareRelease({ version: "v1.4.0-rc.3" })),
+    );
 
     expect(requestPort).toHaveBeenCalledTimes(1);
     expect(result.current.state).toEqual({ kind: "done", version: "1.4.0", written: "release" });
@@ -274,16 +291,12 @@ describe("useBenchFlash", () => {
     const requestPort = vi.fn(() => Promise.resolve(port));
     stubSerial(requestPort);
     const handed = { port, grantedBefore: [port] };
-    const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }, handed),
-    );
+    const { result } = renderHook(() => useCheckedFlash(AMBIT, handed));
 
     expect(result.current.state).toEqual({ kind: "readingUnit" });
-    await waitFor(() =>
-      expect(result.current.state).toEqual({ kind: "ready", port, reported: "1.3.0" }),
-    );
+    await waitFor(() => expect(result.current.state).toEqual(readyUnit()));
 
-    await act(() => result.current.flash(port, createFirmwareRelease({ version: "v1.4.0" })));
+    await act(() => result.current.checkAndFlash(createFirmwareRelease({ version: "v1.4.0" })));
 
     expect(result.current.state).toEqual({ kind: "done", version: "1.4.0", written: "release" });
     expect(record.finish.params).toMatchObject({ deviceId: DEVICE_ID });
@@ -294,11 +307,9 @@ describe("useBenchFlash", () => {
     await serveRelease();
     const record = serveRecord();
     unit.mac = "94:a9:90:1c:2b:3e";
-    const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
-    );
+    const { result } = renderHook(() => useCheckedFlash(AMBIT));
 
-    await act(() => result.current.flash(port, createFirmwareRelease()));
+    await act(() => result.current.checkAndFlash(createFirmwareRelease()));
 
     expect(result.current.state).toMatchObject({
       kind: "failed",
@@ -314,64 +325,98 @@ describe("useBenchFlash", () => {
     });
   });
 
-  it("records nothing when the release's manifest cannot be read", async () => {
+  it("refuses a release whose manifest cannot be read, recording nothing, and keeps the unit ready", async () => {
     server.mount(contract.iot.downloadIotFirmwareAsset, { status: 404 });
     const record = serveRecord();
-    const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
-    );
+    const { result } = renderHook(() => useCheckedFlash(AMBIT));
 
-    await act(() => result.current.flash(port, createFirmwareRelease()));
+    await act(() => result.current.checkAndFlash(createFirmwareRelease()));
 
     expect(result.current.state).toEqual({
-      kind: "notStarted",
-      reason: "releaseUnreadable",
-      withSettings: false,
+      ...readyUnit(),
+      check: {
+        kind: "refused",
+        failure: { step: "download", code: "RELEASE_UNREADABLE", values: {} },
+      },
     });
     expect(record.start.called).toBe(false);
   });
 
-  it("fails the issued image's row when an Ambyte's release cannot be read, and writes nothing", async () => {
-    server.mount(contract.iot.downloadIotFirmwareAsset, { status: 404 });
+  it("records a refused Ambyte release as a failed flash, and writes nothing", async () => {
+    unit.chip = "ESP32-S3";
+    const app = await buildAppImage({ version: "1.4.0" });
+    server.mount(contract.iot.downloadIotFirmwareAsset, {
+      headers: {
+        "content-type": "application/octet-stream",
+        "content-disposition": 'attachment; filename="asset"',
+      },
+      body: () => octetStream(ambyteBundle(ambyteImages(app))),
+    });
     const record = serveRecord();
-    const credentials = {
-      start: vi.fn(() => Promise.resolve()),
-      finish: vi.fn(() => Promise.resolve()),
+    const failure = {
+      step: "check_release",
+      code: "RELEASE_NOT_SIGNED",
+      values: { version: "1.4.0" },
     };
-    const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambyte" }),
-    );
+    const { result } = renderHook(() => useCheckedFlash(AMBYTE));
 
     await act(() =>
-      result.current.flash(port, createFirmwareRelease(), { held: HELD, record: credentials }),
+      result.current.checkAndFlash(
+        createFirmwareRelease({
+          version: "v1.4.0",
+          assets: [
+            {
+              name: "ambyte-iot-v1.4.0.zip",
+              sizeBytes: 1024,
+              downloadUrl: "https://example.org/ambyte-iot-v1.4.0.zip",
+            },
+          ],
+        }),
+      ),
     );
 
     expect(result.current.state).toEqual({
-      kind: "notStarted",
-      reason: "releaseUnreadable",
-      withSettings: true,
+      ...readyUnit(),
+      check: { kind: "refused", failure },
     });
-    expect(credentials.start).toHaveBeenCalledTimes(1);
-    expect(credentials.finish).toHaveBeenCalledWith({
-      outcome: "failed",
-      failure: { step: "download", code: "RELEASE_UNREADABLE", values: {} },
-    });
-    expect(record.start.called).toBe(false);
-    expect(unit.memory.has(0x9000)).toBe(false);
+    expect(record.start.body).toEqual({ tag: "v1.4.0", version: "1.4.0" });
+    expect(record.finish.body).toEqual({ outcome: "failed", failure });
+    expect(unit.memory.has(0x0)).toBe(false);
+  });
+
+  it("reads a MiniPAR's release with the Ambit's manifest reader, and writes its four images", async () => {
+    const assets = await serveRelease(manifestImages("minipar-fw-v1.4.0.bin"));
+    const record = serveRecord();
+    const { result } = renderHook(() => useCheckedFlash({ ...AMBIT, family: "minipar" }));
+
+    await act(() => result.current.checkAndFlash(createFirmwareRelease({ version: "v1.4.0" })));
+
+    expect(result.current.state).toEqual({ kind: "done", version: "1.4.0", written: "release" });
+    expect(assets.calls.map((call) => call.params.family)).toEqual(Array(5).fill("minipar"));
+    expect([...unit.memory.keys()].sort((a, b) => a - b)).toEqual([0x0, 0x8000, 0xe000, 0x10000]);
+    expect(record.finish.body).toEqual({ outcome: "succeeded" });
+  });
+
+  it("holds what an Ambyte's firmware declares it stores", async () => {
+    unit.thingName = "ambyte_bench_1";
+    unit.storage = { readable: [1], written: 1, fallback: 1 };
+    stubSerial(() => Promise.resolve(port));
+    const { result } = renderHook(() => useCheckedFlash(AMBYTE));
+
+    await act(() => result.current.connect());
+
+    expect(result.current.state).toEqual({ ...readyUnit(), storage: unit.storage });
   });
 
   it("writes nothing when the flash cannot be recorded", async () => {
     await serveRelease();
     server.mount(contract.iot.startDeviceFlash, { status: 403 });
-    const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" }),
-    );
+    const { result } = renderHook(() => useCheckedFlash(AMBIT));
 
-    await act(() => result.current.flash(port, createFirmwareRelease()));
+    await act(() => result.current.checkAndFlash(createFirmwareRelease()));
 
     expect(result.current.state).toEqual({
       kind: "notStarted",
-      reason: "recordRefused",
       withSettings: false,
     });
     expect(unit.memory.has(0x0)).toBe(false);
@@ -382,17 +427,14 @@ describe("useBenchFlash", () => {
       start: vi.fn(() => Promise.reject(new Error("The write could not be recorded"))),
       finish: vi.fn(() => Promise.resolve()),
     };
-    const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambyte" }),
-    );
+    const { result } = renderHook(() => useCheckedFlash(AMBYTE));
 
     await act(() =>
-      result.current.writeSettings(port, "2.2.0", { held: HELD, record: credentials }),
+      result.current.writeSettings(port, { keeps: "2.2.0" }, { held: HELD, record: credentials }),
     );
 
     expect(result.current.state).toEqual({
       kind: "notStarted",
-      reason: "recordRefused",
       withSettings: true,
     });
     expect(credentials.finish).not.toHaveBeenCalled();
@@ -410,13 +452,11 @@ describe("useBenchFlash", () => {
       finish: vi.fn(() => Promise.resolve()),
     };
     stubSerial(() => Promise.resolve(port));
-    const { result } = renderHook(() =>
-      useBenchFlash({ deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambyte" }),
-    );
+    const { result } = renderHook(() => useCheckedFlash(AMBYTE));
 
     await act(() => result.current.connect());
     await act(() =>
-      result.current.writeSettings(port, "2.2.0", { held: HELD, record: credentials }),
+      result.current.writeSettings(port, { keeps: "2.2.0" }, { held: HELD, record: credentials }),
     );
 
     expect(result.current.state).toEqual({
