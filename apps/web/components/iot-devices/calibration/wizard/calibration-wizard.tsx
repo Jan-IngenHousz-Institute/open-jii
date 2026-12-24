@@ -211,9 +211,21 @@ function readingsOf(result: PhaseResult): CalibrationRunPayload {
   return "partial" in result ? result.partial : {};
 }
 
-function supersededBlocksOf(calibration: DeviceCalibration): string[] {
+function isSupersededRefusal(refusal: ApiErrorText | null): boolean {
+  return refusal?.kind === "reason" && refusal.code === "CALIBRATION_SUPERSEDED";
+}
+
+/** The blocks later approvals replaced, by the calibration's last answer and how its report fared. */
+function supersededBlocksOf(
+  calibration: DeviceCalibration,
+  refusal: ApiErrorText | null,
+): string[] {
+  const names = Object.keys(calibration.blocks);
+  // That refusal is only given once every block is replaced.
+  if (isSupersededRefusal(refusal)) return names;
+
   const inForce = blocksInForce(calibration);
-  return Object.keys(calibration.blocks).filter((name) => !(name in inForce));
+  return names.filter((name) => !(name in inForce));
 }
 
 /** Of the replaced blocks, those the unit may hold in part or in full, verified or not. */
@@ -228,10 +240,6 @@ function withoutBlocks(
   names: string[],
 ): CalibrationWriteResults {
   return Object.fromEntries(Object.entries(standing).filter(([name]) => !names.includes(name)));
-}
-
-function isSupersededRefusal(refusal: ApiErrorText): boolean {
-  return refusal.kind === "reason" && refusal.code === "CALIBRATION_SUPERSEDED";
 }
 
 /** Bench to coefficient in one sitting; the interpreter asks the operator for what it cannot do itself. */
@@ -551,10 +559,11 @@ export function CalibrationWizard({
   const isTestRun = run?.definitionVersionId === null;
   const isWritten = writeResults !== null;
   // A later approval replaced the calibration, so the same report is refused however often it is sent.
-  const isReportRefusedForGood = reportError !== null && isSupersededRefusal(reportError);
+  const isReportRefusedForGood = isSupersededRefusal(reportError);
   // No write puts a replaced block back in force, so what became of it is told apart.
-  const supersededBlocks = supersededBlocksNow();
+  const supersededBlocks = applied === null ? [] : supersededBlocksOf(applied, reportError);
   const replacedBlocks = replacedOnUnit(standing ?? {}, supersededBlocks);
+  const replacedSince = replacedBlocks.length > 0 ? replacedInWords(replacedBlocks) : null;
   const standingInForce = withoutBlocks(standing ?? {}, supersededBlocks);
   const isWriteConfirmed = Object.values(standingInForce).every((result) => result.verified);
   const mayHoldPart = mayHoldPartOfWrite(writeReach(standingInForce));
@@ -947,12 +956,6 @@ export function CalibrationWizard({
     return current ?? held;
   }
 
-  function supersededBlocksNow(): string[] {
-    if (applied === null) return [];
-    // That refusal is only given once every block is replaced.
-    return isReportRefusedForGood ? Object.keys(applied.blocks) : supersededBlocksOf(applied);
-  }
-
   /** Written, yet the unit holds coefficients its device's record no longer has in force. */
   function replacedInWords(blocks: string[]): string {
     return t("iot.calibration.write.replacedSince", {
@@ -961,40 +964,49 @@ export function CalibrationWizard({
     });
   }
 
-  function writtenOutcome(left: CalibrationWriteResults, superseded: string[]): StepOutcome {
-    const replaced = replacedOnUnit(left, superseded);
-    if (replaced.length > 0) {
-      return {
-        status: "failed",
-        reason: { source: "bench", headline: replacedInWords(replaced) },
-      };
-    }
+  /** What the writes fell short of: a block in force not verified, a replaced one on the unit, or both. */
+  function shortfallInWords(left: CalibrationWriteResults, superseded: string[]): string[] {
     const inForce = withoutBlocks(left, superseded);
     const isConfirmed = Object.values(inForce).every((result) => result.verified);
-    return isConfirmed
-      ? { status: "done" }
-      : {
-          status: "failed",
-          reason: { source: "bench", headline: t("iot.calibration.sitting.notVerified") },
-        };
+    const replaced = replacedOnUnit(left, superseded);
+    return [
+      ...(isConfirmed ? [] : [t("iot.calibration.sitting.notVerified")]),
+      ...(replaced.length === 0 ? [] : [replacedInWords(replaced)]),
+    ];
   }
 
-  /** The coefficients are on the hardware by the time this can fail, so it records without writing again. */
+  function writtenOutcome(shortfall: string[]): StepOutcome {
+    return shortfall.length === 0
+      ? { status: "done" }
+      : { status: "failed", reason: { source: "bench", headline: shortfall.join(" ") } };
+  }
+
+  function unrecordedOutcome(shortfall: string[], refusal: ApiErrorText): StepOutcome {
+    if (shortfall.length === 0) {
+      return { status: "failed", reason: { source: "platform", error: refusal } };
+    }
+    const headline = [...shortfall, t("iot.calibration.write.reportFailed")].join(" ");
+    return { status: "failed", reason: { source: "bench", headline, detail: refusal } };
+  }
+
+  /**
+   * The coefficients are on the hardware by the time this can fail, so it records without writing
+   * again. Answers with the calibration as the platform then has it, or null when it was refused.
+   */
   async function recordWrite(
+    calibration: DeviceCalibration,
     id: string,
     results: CalibrationWriteResults,
     state: Record<string, unknown> | undefined,
     serial: string | undefined,
     checked?: CalibrationRunPayload,
-  ): Promise<boolean> {
-    if (!applied) return false;
-
+  ): Promise<DeviceCalibration | null> {
     const left = standingWrites(standing, results);
     updateUnitRun({ reportError: null, standing: left });
     try {
       // Matched or not: the backend holds the serial against the device and refuses another unit's.
       const answer = await reportWrite.mutateAsync({
-        calibrationId: applied.id,
+        calibrationId: calibration.id,
         writeId: id,
         ...writeReportOf(results),
         postInfo: state,
@@ -1002,13 +1014,14 @@ export function CalibrationWizard({
         reportedSerial: serial,
       });
       updateUnitRun({ isReported: true, applied: answer });
-      noteWritten(writtenOutcome(left, supersededBlocksOf(answer)));
-      return true;
+      noteWritten(writtenOutcome(shortfallInWords(left, supersededBlocksOf(answer, null))));
+      return answer;
     } catch (error) {
       const refusal = describeApiError(error, t, locale);
       updateUnitRun({ reportError: refusal });
-      noteWritten({ status: "failed", reason: { source: "platform", error: refusal } });
-      return false;
+      const superseded = supersededBlocksOf(calibration, refusal);
+      noteWritten(unrecordedOutcome(shortfallInWords(left, superseded), refusal));
+      return null;
     }
   }
 
@@ -1047,11 +1060,11 @@ export function CalibrationWizard({
       );
       updateUnitRun({ writeResults: results, writeId: id, postInfo: state });
       // Before the check starts: a check is operator-paced and the tab may not outlive it.
-      const recorded = await recordWrite(id, results, state, serial);
+      const recorded = await recordWrite(current, id, results, state, serial);
 
       const checked = await verifyOnDevice(results);
-      if (checked && recorded) {
-        await recordWrite(id, results, state, serial, checked);
+      if (checked && recorded !== null) {
+        await recordWrite(recorded, id, results, state, serial, checked);
       }
     } finally {
       isWriteInFlightRef.current = false;
@@ -1079,8 +1092,9 @@ export function CalibrationWizard({
   }
 
   function retryReport() {
-    if (!writeResults || writeId === null) return;
-    void recordWrite(writeId, writeResults, postInfo, writtenSerial, verification ?? undefined);
+    if (applied === null || writeResults === null || writeId === null) return;
+    const checked = verification ?? undefined;
+    void recordWrite(applied, writeId, writeResults, postInfo, writtenSerial, checked);
   }
 
   // Awaited: the teardown behind it rests the bench through the device's own driver, and a
@@ -2040,7 +2054,7 @@ export function CalibrationWizard({
           canWriteAgain={canWriteAgain}
           error={writeError}
           reportError={reportError}
-          replacedSince={replacedBlocks.length > 0 ? replacedInWords(replacedBlocks) : null}
+          replacedSince={replacedSince}
           leftOut={leftOut}
           isDisconnected={connection === undefined}
           registeredSerial={targetSerial}
@@ -2217,11 +2231,12 @@ export function CalibrationWizard({
   /** What the session actually left behind, which is not always what it set out to do. */
   function outcomeOfSession() {
     if (applied === null) return "rejected";
-    if (replacedBlocks.length > 0) return "replaced";
-    if (applied.supersededAt !== null) return "superseded";
+    const isSuperseded = applied.supersededAt !== null || isReportRefusedForGood;
+    if (isSuperseded && replacedSince === null) return "superseded";
     if (!isWritten) return canWrite ? "notWritten" : "recordOnly";
     if (!isReported) return "unrecorded";
-    return isWriteConfirmed ? "confirmed" : "unconfirmed";
+    if (!isWriteConfirmed) return "unconfirmed";
+    return replacedSince === null ? "confirmed" : "replaced";
   }
 
   // At a bench the run belongs to a device the operator never opened; on the device's own
@@ -2248,11 +2263,14 @@ export function CalibrationWizard({
     const outcome = outcomeOfSession();
     const hint = {
       rejected: t("iot.calibration.done.rejectedHint"),
-      replaced: replacedInWords(replacedBlocks),
+      // What became of the replaced blocks is said below, whatever the outcome.
+      replaced: null,
       superseded: t("iot.calibration.done.supersededHint"),
       recordOnly: t("iot.calibration.done.recordOnlyHint"),
       notWritten: t("iot.calibration.done.notWrittenHint"),
-      unrecorded: t("iot.calibration.done.notRecordedHint"),
+      unrecorded: isReportRefusedForGood
+        ? t("iot.calibration.write.reportFailed")
+        : t("iot.calibration.done.notRecordedHint"),
       confirmed: t("iot.calibration.done.writtenHint"),
       unconfirmed: t("iot.calibration.done.unconfirmedHint"),
     }[outcome];
@@ -2281,7 +2299,11 @@ export function CalibrationWizard({
             )}
             aria-hidden
           />
-          <p className="text-sm">{hint}</p>
+          <div className="space-y-2 text-sm">
+            {hint !== null && <p>{hint}</p>}
+            {mayHoldPart && <p>{t("iot.calibration.write.partial")}</p>}
+            {replacedSince !== null && <p>{replacedSince}</p>}
+          </div>
         </div>
         {renderWhereKept()}
         <CalibrationDoneSummary

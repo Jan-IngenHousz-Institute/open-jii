@@ -338,6 +338,12 @@ function ambitWriteConsole() {
 
 const DEFINITION = createCalibrationDefinition({ id: DEFINITION_ID, family: "minipar" });
 
+const REPLACED_AT = "2026-09-02T08:00:00.000Z";
+const PAR_AND_SPEC = {
+  par: { coefficients: { slope: 0.96, intercept: -1.08 } },
+  spec: { coefficients: { channel_coefficients: [0.0078, 0.0081] } },
+};
+
 /** The boot dump in the firmware's shape, carrying what the unit holds by then. */
 function ambitBootDump(stored: { spec: number; act: number; name: string }): string {
   return [
@@ -704,6 +710,17 @@ async function writeToDevice() {
   await userEvent.click(
     await screen.findByRole("button", { name: "iot.calibration.write.confirm.action" }),
   );
+}
+
+/** Fails the commands that start with any of these, as a unit that stops answering them. */
+function refuseCommands(console: { transport: ITransportAdapter }) {
+  const refused: string[] = [];
+  const { send } = console.transport;
+  console.transport.send = (payload) =>
+    refused.some((command) => payload.startsWith(command))
+      ? Promise.reject(new Error("The device stopped answering"))
+      : send(payload);
+  return refused;
 }
 
 /** Choose the procedure, pass the connect step, and answer all three points. */
@@ -2617,6 +2634,41 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(
         await screen.findByText("iot.calibration.write.replacedSince:1:par"),
       ).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.write.reportFailed")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.done.notRecordedHint")).toBeNull();
+    });
+
+    it("does not say that a refused report's write is on the unit when it sent nothing", async () => {
+      const console = attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 201,
+        body: createDeviceCalibration({ deviceId: DEVICE_ID }),
+      });
+      server.mount(contract.iot.reportDeviceCalibrationWrite, {
+        status: 409,
+        body: {
+          ...refusal("CALIBRATION_SUPERSEDED", "Superseded", { supersededAt: REPLACED_AT }),
+          code: "CONFLICT",
+          status: 409,
+        },
+      });
+      renderWizard();
+      await captureThreePoints();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+      refuseCommands(console).push("get_cal_par");
+      await writeToDevice();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.write.finishUnrecorded" }),
+      );
+
+      expect(await screen.findByText("iot.calibration.done.supersededHint")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.done.notRecordedHint")).toBeNull();
     });
 
     it("does not offer refused readings again", async () => {
@@ -4023,17 +4075,6 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       );
     }
 
-    /** Fails the commands that start with any of these, as a unit that stops answering them. */
-    function refuseCommands(console: { transport: ITransportAdapter }) {
-      const refused: string[] = [];
-      const { send } = console.transport;
-      console.transport.send = (payload) =>
-        refused.some((command) => payload.startsWith(command))
-          ? Promise.reject(new Error("The device stopped answering"))
-          : send(payload);
-      return refused;
-    }
-
     async function pressWriteAgain() {
       await userEvent.click(
         await screen.findByRole("button", { name: "iot.calibration.write.again" }),
@@ -4099,14 +4140,9 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     });
 
     describe("from a page left open while the device's calibrations changed", () => {
-      const REPLACED_AT = "2026-09-02T08:00:00.000Z";
       const PAR_AND_LED = {
         par: { coefficients: { slope: 0.96, intercept: -1.08 } },
         led: { coefficients: { gain: 0.8 } },
-      };
-      const PAR_AND_SPEC = {
-        par: { coefficients: { slope: 0.96, intercept: -1.08 } },
-        spec: { coefficients: { channel_coefficients: [0.0078, 0.0081] } },
       };
 
       it("writes nothing when a later approval has replaced the calibration, and says so", async () => {
@@ -4165,12 +4201,11 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
       it("names a block it wrote that the answer to its report calls replaced, and does not end as confirmed", async () => {
         attachMiniPar([420, 150, 8.33]);
-        const { applied } = mountWrite();
+        const { applied } = mountWrite(PAR_AND_SPEC);
         server.mount(contract.iot.reportDeviceCalibrationWrite, {
           body: {
             ...applied,
-            supersededAt: REPLACED_AT,
-            blockSupersededAt: { par: REPLACED_AT },
+            blockSupersededAt: { par: REPLACED_AT, spec: null },
             writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
           },
         });
@@ -4222,6 +4257,49 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(screen.queryByText("iot.calibration.done.supersededHint")).toBeNull();
         expect(console.sent).toHaveLength(sentBefore);
         expect(reportSpy.callCount).toBe(1);
+      });
+
+      it("warns at the end of a block in force that may be on the unit in part, beside a replaced one", async () => {
+        const console = attachMiniPar([420, 150, 8.33]);
+        const { applied } = mountWrite(PAR_AND_SPEC);
+        server.mount(contract.iot.reportDeviceCalibrationWrite, {
+          body: { ...applied, blockSupersededAt: { par: REPLACED_AT, spec: null } },
+        });
+        renderWizard();
+        await approveCapture();
+        refuseCommands(console).push("set_spec_coeff,1");
+        await writeToDevice();
+        await screen.findByRole("button", { name: "iot.calibration.write.again" });
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.done.close" }));
+
+        expect(await screen.findByText("iot.calibration.done.unconfirmedHint")).toBeInTheDocument();
+        expect(screen.getByText("iot.calibration.write.partial")).toBeInTheDocument();
+        expect(screen.getByText("iot.calibration.write.replacedSince:1:par")).toBeInTheDocument();
+      });
+
+      it("says at the end that a second write is not on record, beside the block replaced since the first", async () => {
+        const console = attachMiniPar([420, 150, 8.33]);
+        const { applied } = mountWrite(PAR_AND_SPEC);
+        renderWizard();
+        await approveCapture();
+        const refused = refuseCommands(console);
+        refused.push("set_spec_coeff,1");
+        await writeToDevice();
+        await screen.findByRole("button", { name: "iot.calibration.write.again" });
+
+        server.mount(contract.iot.listDeviceCalibrations, {
+          body: [{ ...applied, blockSupersededAt: { par: REPLACED_AT, spec: null } }],
+        });
+        server.mount(contract.iot.reportDeviceCalibrationWrite, { status: 500 });
+        refused.length = 0;
+        await pressWriteAgain();
+        await userEvent.click(
+          await screen.findByRole("button", { name: "iot.calibration.write.finishUnrecorded" }),
+        );
+
+        expect(await screen.findByText("iot.calibration.done.notRecordedHint")).toBeInTheDocument();
+        expect(screen.getByText("iot.calibration.write.replacedSince:1:par")).toBeInTheDocument();
+        expect(screen.queryByText("iot.calibration.write.partial")).toBeNull();
       });
 
       it("ends as confirmed when the one block not verified never reached the unit and was replaced since", async () => {
@@ -5280,8 +5358,8 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
 
       /** Approves the recorded unit's run and opens its write, with the platform taking the report. */
-      async function reviewForWrite() {
-        const applied = createDeviceCalibration({ deviceId: REGISTERED.id });
+      async function reviewForWrite(overrides: Partial<DeviceCalibration> = {}) {
+        const applied = createDeviceCalibration({ deviceId: REGISTERED.id, ...overrides });
         server.mount(contract.iot.approveCalibrationRun, { status: 201, body: applied });
         renderSitting();
 
@@ -5316,6 +5394,50 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           await screen.findByText("iot.calibration.sitting.step.written.failed"),
         ).toBeInTheDocument();
         expect(screen.getByText("iot.calibration.sitting.notVerified")).toBeInTheDocument();
+      });
+
+      describe("with one of its blocks replaced and the other not verified", () => {
+        async function writeBoth() {
+          const console = attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+          const applied = await reviewForWrite({ blocks: PAR_AND_SPEC });
+          breakOn(console, "set_spec_coeff,1");
+          return { ...applied, blockSupersededAt: { par: REPLACED_AT, spec: null } };
+        }
+
+        it("says both on the unit's row", async () => {
+          const answer = await writeBoth();
+          server.mount(contract.iot.reportDeviceCalibrationWrite, { body: answer });
+          await writeToDevice();
+
+          expect(
+            await screen.findByText(
+              "iot.calibration.sitting.notVerified iot.calibration.write.replacedSince:1:par",
+            ),
+          ).toBeInTheDocument();
+        });
+
+        it("keeps both on the unit's row when a second write goes unrecorded", async () => {
+          const answer = await writeBoth();
+          server.mount(contract.iot.reportDeviceCalibrationWrite, { body: answer });
+          await writeToDevice();
+          await screen.findByRole("button", { name: "iot.calibration.write.again" });
+
+          server.mount(contract.iot.listDeviceCalibrations, { body: [answer] });
+          server.mount(contract.iot.reportDeviceCalibrationWrite, { status: 500 });
+          await userEvent.click(
+            screen.getByRole("button", { name: "iot.calibration.write.again" }),
+          );
+          await userEvent.click(
+            await screen.findByRole("button", { name: "iot.calibration.write.confirm.action" }),
+          );
+
+          expect(
+            await screen.findByText(
+              "iot.calibration.sitting.notVerified iot.calibration.write.replacedSince:1:par iot.calibration.write.reportFailed",
+              { exact: false },
+            ),
+          ).toBeInTheDocument();
+        });
       });
 
       it("marks the reviewed unit not written when its port was lost before the write", async () => {
