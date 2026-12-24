@@ -35,10 +35,15 @@
       "connectToDeviceDescription": "Verbinden Sie sich mit einem Gerät und testen Sie Ihr Protokoll vor dem Speichern",
       "browserNotSupported": "Ihr Browser unterstützt weder Web Bluetooth noch Web Serial APIs.",
       "tryDifferentBrowser": "Versuchen Sie Chrome, Edge oder Opera auf dem Desktop.",
-      "registerDevice": "Dieses Gerät registrieren"
+      "registerDevice": "Dieses Gerät registrieren",
+      "registerUnnamed": "Noch nicht registriert? Dieses Gerät registrieren"
     },
     "deviceIdentity": {
       "unknown": "Unbekanntes Gerät",
+      "otherFamily": {
+        "title": "Eine andere Art von Gerät hat geantwortet",
+        "description": "Sie haben {{chosen}} gewählt, aber das Gerät meldet sich als {{identified}}. Es wird als {{identified}} verwendet."
+      },
       "role": {
         "measurementDevice": "Messgerät",
         "gateway": "Gateway"
@@ -47,7 +52,7 @@
     "devices": {
       "tabLabel": "Geräte",
       "title": "Geräte",
-      "description": "Registrieren und verwalten Sie Ihre Hardware-Geräte. Zertifikate werden in einem späteren Schritt ausgestellt.",
+      "description": "Registrieren und verwalten Sie Ihre Hardware-Geräte.",
       "register": "Gerät registrieren",
       "searchPlaceholder": "Nach Name oder Seriennummer suchen",
       "loadError": "Geräte konnten nicht geladen werden.",
@@ -60,6 +65,7 @@
         "created": "Registriert",
         "family": "Familie"
       },
+      "otherPersonalWorkspace": "Persönlicher Arbeitsbereich einer anderen Person",
       "status": {
         "registered": "Registriert",
         "provisioned": "Bereitgestellt",
@@ -72,8 +78,9 @@
       },
       "detailTabs": {
         "overview": "Übersicht",
-        "credentials": "Anmeldedaten",
+        "credentials": "Zugangsdaten",
         "onboarding": "Einrichtung",
+        "bench": "Messplatz",
         "collaborators": "Mitwirkende",
         "lineage": "Herkunft",
         "monitoring": "Überwachung",
@@ -114,7 +121,7 @@
           "processing": "In der Pipeline berechnet"
         },
         "inspectHint": "Wählen Sie einen Knoten aus, um ihn zu inspizieren.",
-        "thingNameLabel": "Thing-Name",
+        "thingNameLabel": "Gerätekennung",
         "serialLabel": "Seriennummer",
         "familyLabel": "Familie",
         "statusLabel": "Status",
@@ -123,7 +130,7 @@
         "connectivityLabel": "Verbindung",
         "uptimeLabel": "Verfügbarkeit",
         "sessionsLabel": "Sitzungen im Zeitraum",
-        "brokerHint": "Der Broker stempelt jede Zeile, die dieses Gerät veröffentlicht, mit seinem Thing-Namen als client_id, sodass Warehouse-Zeilen fälschungssicher zu ihm zurückführen.",
+        "brokerHint": "Der Broker stempelt jede Zeile, die dieses Gerät veröffentlicht, mit seiner Gerätekennung als client_id, sodass Warehouse-Zeilen fälschungssicher zu ihm zurückführen.",
         "warehouseHint": "Zeilen gelangen über die Broker-Regel nach Bronze, werden nach Silber bereinigt und speisen von dort die Experiment-Tabellen.",
         "lastDataLabel": "Letzte Daten",
         "experimentLabel": "Experiment",
@@ -245,17 +252,51 @@
         "delete": "Löschen",
         "title": "Aktionen",
         "retire": "Außer Betrieb nehmen",
-        "reinstate": "Wieder aufnehmen"
+        "reinstate": "Wieder aufnehmen",
+        "markBenchReference": "Als Referenzgerät markieren",
+        "unmarkBenchReference": "Markierung als Referenzgerät entfernen"
       },
       "empty": {
         "title": "Noch keine Geräte",
-        "description": "Registrieren Sie ein Gerät, um seinen Datensatz zu erstellen. Ein Zertifikat wird in einem späteren Schritt ausgestellt, um es zu aktivieren.",
+        "description": "Registrieren Sie ein Gerät, um seinen Datensatz zu erstellen. Ein Gerät, das sich selbst mit dem Broker verbindet, erhält sein Zertifikat in einem späteren Schritt.",
         "cta": "Gerät registrieren"
       },
       "zeroResults": {
         "title": "Keine Geräte entsprechen Ihren Filtern",
         "description": "Versuchen Sie einen anderen Suchbegriff oder Statusfilter.",
         "clear": "Filter zurücksetzen"
+      },
+      "unitLookup": {
+        "failed": "openJII konnte nicht nachschlagen, welches Gerät dieses Exemplar ist.",
+        "retry": "Erneut fragen",
+        "mayBeRegistered_one": "Kein für Sie sichtbares Gerät hat die Seriennummer {{serial}}, aber dieses Exemplar kann {{devices}} sein. Die dort registrierte Seriennummer ist keine Adresse und lässt sich daher nicht mit dieser vergleichen. Registrieren Sie das Exemplar nur, wenn es ein anderes ist.",
+        "mayBeRegistered_other": "Kein für Sie sichtbares Gerät hat die Seriennummer {{serial}}, aber dieses Exemplar kann eines von diesen sein: {{devices}}. Ihre registrierten Seriennummern sind keine Adressen und lassen sich daher nicht mit dieser vergleichen. Registrieren Sie das Exemplar nur, wenn es keines davon ist.",
+        "mayBeMore_one": "{{count}} weiteres",
+        "mayBeMore_other": "{{count}} weitere"
+      },
+      "flashUnit": {
+        "open": "Exemplar flashen",
+        "title": "Ein Exemplar flashen",
+        "description": "Erkennen Sie ein an diesen Computer angeschlossenes Exemplar, registrieren Sie es, falls das noch niemand getan hat, und flashen Sie ein Release darauf.",
+        "family": "Familie",
+        "familyHeld": "Für dieses Exemplar wird ein Einstellungsabbild gehalten. Schreiben oder verwerfen Sie es, bevor Sie eine andere Familie wählen.",
+        "familyFlashing": "Ein Flash-Vorgang läuft. Wählen Sie eine andere Familie, sobald er beendet ist.",
+        "plugIn": "Schließen Sie das Exemplar über sein USB-Kabel an und wählen Sie seinen Port. Das Exemplar wird in seinem Bootloader gelesen, daher wird auch ein leeres Exemplar gefunden, und es bleibt, wie es war.",
+        "plugInNext": "Um fortzufahren, schließen Sie das nächste Exemplar an und wählen Sie seinen Port. Jedes Exemplar wird neu gelesen, auch dieses.",
+        "identifying": "Chip und MAC-Adresse des Exemplars werden in seinem Bootloader gelesen",
+        "identified": "Das Exemplar am Port hat die MAC-Adresse {{mac}}.",
+        "loseImageTitle": "Mit einem anderen Exemplar fortfahren?",
+        "loseImage": "Das Exemplar am Port hat die MAC-Adresse {{next}}, und das auf dieser Seite gehaltene Einstellungsabbild ist für {{mac}}. Wenn Sie fortfahren, geht dieses Abbild verloren, und der nächste Flash von {{mac}} stellt neue Zugangsdaten aus. Möchten Sie es doch schreiben, brechen Sie ab und wählen Sie den Port von {{mac}}.",
+        "loseImageAction": "Abbild aufgeben und fortfahren",
+        "lookingUp": "Das unter dieser MAC-Adresse registrierte Gerät wird gesucht",
+        "matched": "Dieses Exemplar ist {{name}}.",
+        "openDevice": "Gerät in einem neuen Tab öffnen",
+        "mayNotFlash": "Sie können {{name}} nicht flashen: Zum Flashen braucht es „Kann bearbeiten“ für das Gerät. Bitten Sie einen Eigentümer oder Administrator der Organisation des Geräts, Ihnen diesen Zugriff zu geben.",
+        "otherFamily": "Das Exemplar am Port nennt als Familie {{named}}, hier ist aber {{chosen}} gewählt. Das Exemplar wurde daher in Ruhe gelassen.",
+        "otherFamilyNotFlashed": "Das Exemplar am Port nennt als Familie {{named}}, und die wird hier nicht geflasht. Das Exemplar wurde daher in Ruhe gelassen.",
+        "goOnAs": "Mit {{family}} fortfahren",
+        "unregistered": "Kein Gerät, das Sie sehen können, ist unter {{mac}} registriert. Registrieren Sie das Exemplar hier und flashen Sie es gleich.",
+        "register": "Dieses Exemplar registrieren"
       },
       "bulkDialog": {
         "open": "Sammelregistrierung",
@@ -305,23 +346,32 @@
       },
       "dialog": {
         "title": "Gerät registrieren",
-        "description": "Registrieren Sie ein Hardware-Gerät. In diesem Schritt wird kein Zertifikat ausgestellt.",
+        "description": {
+          "default": "Registrieren Sie ein Hardware-Gerät.",
+          "credentials": "Registrieren Sie ein Hardware-Gerät. In diesem Schritt wird kein Zertifikat ausgestellt.",
+          "noCredentials": "Registrieren Sie ein Hardware-Gerät. Diese Gerätefamilie verbindet sich nie mit dem Broker und erhält daher nie ein Zertifikat."
+        },
         "serialLabel": "Seriennummer",
         "serialPlaceholder": "E8:F6:0A:B1:1D:D4",
         "typeLabel": "Gerätetyp",
         "typePlaceholder": "Gerätetyp auswählen",
         "nameLabel": "Name (optional)",
+        "nameLabelRequired": "Name",
+        "nameRequired": "Geben Sie dem Gerät einen Namen. Das Exemplar speichert ihn an Bord.",
         "namePlaceholder": "Gewächshaus-Sensor 1",
         "submit": "Registrieren",
         "createSuccess": "Gerät registriert",
         "createError": "Gerät konnte nicht registriert werden",
         "createSuccessNext": "Nächster Schritt: mit einem Zertifikat aktivieren.",
-        "multispeqAddress": "Geben Sie die vollständige Bluetooth-Adresse des MultispeQ ein, sechs Bytes wie A0:B1:C2:D3:E4:F5."
+        "multispeqReported": "Dieses MultispeQ meldet nur {{reported}}, vier Bytes seiner Bluetooth-Adresse. Geben Sie die vollständige Adresse ein, die in den Bluetooth-Einstellungen eines damit gekoppelten Telefons oder Computers steht.",
+        "multispeqAddress": "Geben Sie die vollständige Bluetooth-Adresse des MultispeQ ein, sechs Bytes wie A0:B1:C2:D3:E4:F5.",
+        "multispeqAddressPart": "Diese Adresse beginnt und endet nicht mit {{reported}}, den Bytes, die dieses MultispeQ gemeldet hat. Prüfen Sie, ob es die Adresse dieses Exemplars ist."
       },
       "remove": {
         "title": "Gerät löschen",
         "confirm": "Dies löscht {{name}} und seinen Gerätedatensatz endgültig.",
-        "success": "Gerät gelöscht"
+        "success": "Gerät gelöscht",
+        "error": "Das Gerät konnte nicht gelöscht werden"
       },
       "detail": {
         "back": "Zurück zu Geräten",
@@ -338,7 +388,7 @@
           "visibility": "Sichtbarkeit"
         },
         "credentials": {
-          "title": "Anmeldedaten"
+          "title": "Zugangsdaten"
         },
         "cards": {
           "experimentsTitle": "Experimente",
@@ -376,13 +426,18 @@
         "equipmentLink": "In openJII Lab öffnen",
         "about": {
           "title": "Details"
-        }
+        },
+        "renameError": "Das Gerät konnte nicht umbenannt werden"
       },
       "credentials": {
-        "registeredDescription": "Dieses Gerät hat noch kein Zertifikat. Stellen Sie eines aus, um es bereitzustellen und die Verbindung zu AWS IoT zu ermöglichen.",
+        "registeredDescription": {
+          "ambyte": "Dieses Ambyte hat noch kein Zertifikat. Wenn Sie Zugangsdaten ausstellen, erhält es unter seiner Gerätekennung eine Identität beim Broker. Installieren Sie sie auf dem Gateway, damit es die Messwerte seiner Sensoren senden kann.",
+          "generic": "Dieses Gerät hat noch kein Zertifikat. Wenn Sie Zugangsdaten ausstellen, erhält es unter seiner Gerätekennung eine Identität beim Broker. Installieren Sie sie auf dem Gerät, damit es seine Daten veröffentlichen kann."
+        },
         "issue": "Zertifikat ausstellen",
         "reissue": "Zertifikat neu ausstellen",
         "issueError": "Zertifikat konnte nicht ausgestellt werden",
+        "rotateError": "Zertifikat konnte nicht rotiert werden",
         "activeLabel": "Zertifikat aktiv",
         "rotate": "Zertifikat rotieren",
         "rotateTitle": "Zertifikat rotieren",
@@ -425,11 +480,13 @@
           "title": "So funktionieren Zertifikate",
           "step1": "Stellen Sie hier ein Zertifikat aus. Der private Schlüssel wird genau einmal angezeigt und nie von der Plattform gespeichert.",
           "step2": "Laden Sie das Paket herunter und legen Sie alle drei Dateien auf dem Gerät ab; der Schlüssel verlässt es nie.",
-          "step3": "Rotieren Sie, um dem Gerät ein frisches Zertifikat zu geben, oder wenn es den Besitzer wechselt. Widerrufen kappt den Zugang sofort.",
+          "step3": "Rotieren Sie, um dem Gerät ein frisches Zertifikat zu geben. Widerrufen kappt den Zugang sofort.",
           "step4": "Ein widerrufenes Gerät kann sich erst wieder verbinden, wenn ein neues Zertifikat ausgestellt ist."
         },
         "certificateIdLabel": "Zertifikat-ID",
-        "retiredDescription": "Dieses Gerät ist außer Betrieb. Nehmen Sie es über das Aktionsmenü wieder auf, bevor Sie ein Zertifikat ausstellen."
+        "retiredDescription": "Dieses Gerät ist außer Betrieb. Nehmen Sie es über das Aktionsmenü wieder auf, bevor Sie ein Zertifikat ausstellen.",
+        "notOnUnit": "Zugangsdaten noch nicht auf dem Exemplar",
+        "notOnUnitHint": "Die neuesten Zugangsdaten für dieses Exemplar wurden für einen Flash am Messplatz ausgestellt, der sie noch nicht auf das Exemplar gebracht hat. Flashen Sie es über den Tab Firmware."
       },
       "nextAction": {
         "issueCredentials": "Zertifikat ausstellen",
@@ -440,31 +497,193 @@
         "description": "Was dieses Gerät ausführt, was JII veröffentlicht hat und wie Updates es erreichen.",
         "currentTitle": "Auf diesem Gerät",
         "unknownVersion": "Dieses Gerät hat kürzlich keine Firmware-Version gemeldet.",
-        "releasesTitle": "Versionen",
-        "releasesHint": "Von JII veröffentlicht; die neueste stabile Version wird bei einem Rollout standardmäßig installiert.",
+        "releasesTitle": "Releases",
+        "releasesHint": "Von JII veröffentlicht; das neueste stabile Release wird bei einem Rollout standardmäßig installiert.",
         "latest": "Neueste",
         "prerelease": "Vorabversion",
         "installed": "Auf diesem Gerät",
         "noNotes": "Keine Versionshinweise.",
         "showAllNotes": "Alle Hinweise anzeigen",
         "viewOnGitHub": "Auf GitHub ansehen",
-        "noReleases": "Für diese Familie wurden noch keine Versionen veröffentlicht.",
-        "loadError": "Versionen konnten nicht geladen werden.",
+        "noReleases": "Für diese Familie wurden noch keine Releases veröffentlicht.",
+        "loadError": "Releases konnten nicht geladen werden.",
         "versionUnavailable": "Die gemeldete Firmware-Version konnte nicht gelesen werden.",
         "noFirmwareLine": "JII veröffentlicht für diese Gerätefamilie noch keine Firmware.",
         "guide": {
           "title": "Wie Updates dieses Gerät erreichen",
-          "intro": "JII startet Rollouts über einen geprüften Workflow; Geräte werden nie über diese Seite aktualisiert.",
-          "step1": "Eine Version wird im Firmware-Repository veröffentlicht.",
+          "intro": "JII startet Rollouts über einen geprüften Workflow.",
+          "bench": "Ein Exemplar am Messplatz kann auch über sein Kabel mit „Am Messplatz flashen“ geflasht werden, und jeder Flash-Vorgang wird unter Flash-Vorgänge erfasst.",
+          "step1": "Ein Release wird im Firmware-Repository veröffentlicht.",
           "step2": "Eine Bedienperson startet ein Rollout, das gestaffelt ausgeliefert und bei zu vielen Fehlern automatisch gestoppt wird.",
           "step3": "Das Gerät erhält einen Update-Auftrag, lädt das Abbild über einen kurzlebigen Link und prüft die Prüfsumme.",
           "step4": "Das Gerät wendet das Update an, startet neu und meldet das Ergebnis; ein fehlgeschlagenes Update wird zurückgerollt."
         },
-        "showLessNotes": "Weniger Notizen anzeigen",
+        "showLessNotes": "Weniger Hinweise anzeigen",
         "upToDateShort": "Aktuell",
         "updateAvailableShort": "Update verfügbar",
         "reportedCaption": "Vom Gerät in den letzten 30 Tagen gemeldet.",
-        "toolingReleases": "Tooling- und sonstige Releases ({{count}})"
+        "toolingReleases": "Tooling- und sonstige Releases ({{count}})",
+        "flashes": {
+          "title": "Flash-Vorgänge",
+          "description": "Releases, die an einem Messplatz per Kabel auf dieses Exemplar geschrieben wurden.",
+          "empty": "Für dieses Gerät wurde noch kein Flash-Vorgang erfasst.",
+          "loadError": "Flash-Vorgänge konnten nicht geladen werden.",
+          "release": "Release {{tag}}",
+          "by": "Von {{name}}",
+          "stoppedAt": "Angehalten beim Schritt „{{step}}“",
+          "stoppedBeforeWriting": "Angehalten beim Schritt „{{step}}“, bevor etwas geschrieben wurde",
+          "notRecorded": "Die Plattform hat dieses Ergebnis nicht erfasst.",
+          "step": {
+            "download": "Herunterladen",
+            "check_release": "Release-Prüfung",
+            "check_storage": "Speicherprüfung",
+            "connect": "Verbinden",
+            "check_unit": "Prüfung des Exemplars",
+            "check_partition_table": "Prüfung der Partitionstabelle",
+            "write": "Schreiben",
+            "verify": "Zurücklesen",
+            "restart": "Neustart",
+            "check_identity": "Identitätsprüfung",
+            "record": "Erfassung",
+            "issue": "Ausstellung der Zugangsdaten"
+          },
+          "deviceMessage": "Vom Gerät",
+          "outcome": {
+            "started": "Kein Ergebnis gemeldet",
+            "succeeded": "Erfolgreich",
+            "failed": "Fehlgeschlagen"
+          }
+        },
+        "flash": {
+          "title": "Am Messplatz flashen",
+          "description": "Schreiben Sie ein Release über das Kabel auf dieses Exemplar. Die Einstellungen und die Kalibrierung des Exemplars bleiben erhalten.",
+          "release": "Release",
+          "pickRelease": "Release wählen",
+          "noRelease": "Auf dieses Exemplar kann noch kein Release geflasht werden.",
+          "update": "{{version}} flashen",
+          "reflash": "{{version}} erneut flashen",
+          "reflashHint": "Auf diesem Exemplar läuft bereits {{version}}, ein weiteres Flashen ist also ein erneutes Flashen.",
+          "olderRefused": "{{version}} ist älter als {{running}}, das auf diesem Exemplar läuft, und nennt kein Release, auf das es sicher zurückfallen kann, daher kann es nicht geflasht werden.",
+          "fallbackHint": "{{version}} ist älter als {{running}}, das auf diesem Exemplar läuft. Das Release wird nur geschrieben, wenn die Messungen auf dem Exemplar lesbar bleiben. Das wird geprüft, bevor etwas geschrieben wird.",
+          "plugIn": "Schließen Sie das Exemplar über sein USB-Kabel an und wählen Sie dann seinen Port, damit das Panel abfragen kann, welche Firmware es ausführt.",
+          "ambitAdapter": "Schließen Sie den Ambit über seinen USB-Seriell-Adapter an. An einem anderen Port kann er nicht melden, welche Firmware er ausführt, und das Flashen würde als fehlgeschlagen enden.",
+          "choosePort": "Port wählen",
+          "chooseOtherPort": "Anderen Port wählen",
+          "unitRuns": "Das Exemplar meldet, dass es {{version}} ausführt.",
+          "otherUnitNext": "Darauf wird nichts geschrieben. Schließen Sie das Exemplar dieses Geräts an oder wählen Sie den Port, an dem es angeschlossen ist.",
+          "otherFamily": "Das Exemplar am Port nennt als Familie {{named}}, registriert ist dieses Gerät aber als {{registered}}.",
+          "portLost": "Der Port verschwand, während das Exemplar abgefragt wurde. Schließen Sie das Exemplar wieder an und wählen Sie dann seinen Port.",
+          "portFlashing": "An diesem Port läuft noch ein Flash-Vorgang, daher wurde das Exemplar in Ruhe gelassen. Wählen Sie den Port erneut, sobald der Flash-Vorgang beendet ist.",
+          "unchecked": {
+            "title": "{{version}} auf {{name}} flashen?",
+            "serial": "Registriert als {{serial}}",
+            "body": "Diese Seriennummer ist keine Adresse, daher kann die Plattform nicht prüfen, ob das Exemplar am Port dieses Gerät ist. Prüfen Sie das Exemplar selbst, bevor Sie es flashen.",
+            "cancel": "Abbrechen",
+            "action": "Dieses Exemplar flashen"
+          },
+          "unitSilent": "Das Exemplar hat nicht gemeldet, welche Firmware es ausführt, daher werden Releases mit {{version}} verglichen, der neuesten Version, die die Plattform dafür kennt.",
+          "unitBlank": "Das Exemplar hat nicht gemeldet, welche Firmware es ausführt, und die Plattform kennt keine, daher gilt es als leer und jedes Release kann geflasht werden.",
+          "noSerial": "Zum Flashen braucht es einen Desktop-Browser, der einen seriellen Port erreicht, etwa Chrome oder Edge.",
+          "stage": {
+            "choosingPort": "Wählen Sie den Port des Exemplars im Dialog des Browsers.",
+            "readingUnit": "Das Exemplar wird gefragt, welche Firmware es ausführt",
+            "downloading": "Release wird heruntergeladen und seine Images werden geprüft",
+            "confirmingUnit": "Es wird geprüft, ob das Exemplar dieses Geräts noch am Port ist",
+            "connecting": "Verbindung mit dem Bootloader des Exemplars wird hergestellt, und es wird geprüft, ob es dieses Gerät ist",
+            "writingRelease": "Release wird geschrieben",
+            "writing": "{{image}} wird geschrieben",
+            "verifying": "Die geschriebenen Images werden zurückgelesen",
+            "restarting": "Warten, bis das Exemplar neu startet und seine Firmware meldet",
+            "joining": "Der Schreibvorgang ist erfasst. Warten, bis sich das Exemplar mit seinem WLAN-Netz verbindet. Das dauert bis zu etwa anderthalb Minuten, weil das Exemplar neu startet, wenn sein Port geöffnet wird"
+          },
+          "chooseAgain": "Der Port des Exemplars ist nicht von selbst zurückgekommen. Wählen Sie ihn erneut, damit das Exemplar seine Firmware melden kann.",
+          "stillSilent": "Das Exemplar hat seit dem Neustart nichts ausgegeben und wurde deshalb noch einmal zurückgesetzt. Bleibt es still, trennen Sie es und schließen Sie es wieder an: Die Prüfung läuft von selbst weiter.",
+          "done": "Auf dem Exemplar läuft {{version}}. Der Flash-Vorgang ist unter Flash-Vorgänge erfasst.",
+          "recordRefused": "Der Flash-Vorgang konnte nicht erfasst werden, daher wurde nichts geschrieben.",
+          "unrecorded": "Das Flashen wurde ausgeführt, aber sein Ergebnis konnte nicht erfasst werden. Prüfen Sie das Exemplar, bevor Sie es verwenden.",
+          "ambyteDescription": "Schreiben Sie über das Kabel ein Release mit den Zugangsdaten und WLAN-Einstellungen auf dieses Exemplar, oder nur diese Einstellungen. Die Messungen auf dem Exemplar bleiben erhalten.",
+          "ambyte": {
+            "unitUnanswered": "Das Exemplar hat nicht geantwortet, daher kann noch kein Release darauf geschrieben werden. Ein Ambyte, das seine SD-Karte wiederherstellt, kann mehr als 90 Sekunden zum Starten brauchen. Wählen Sie seinen Port erneut, sobald es gestartet ist.",
+            "unitUnfinished": "Das Exemplar hat nicht geantwortet, und sein letzter Flash mit Release {{version}} ist fehlgeschlagen, nachdem das Schreiben begonnen hatte. Dieses Release können Sie erneut flashen. Für ein anderes Release wählen Sie den Port erneut, sobald das Exemplar gestartet ist.",
+            "unitErased": "Auf dem Exemplar ist keine Firmware, daher kann jedes Release geflasht werden.",
+            "unitUnnamed": "Das Exemplar hat geantwortet, aber nicht gemeldet, welche Firmware es ausführt, und die Plattform kennt keine, daher gilt kein Release als älter.",
+            "experiment": "Experiment",
+            "experimentPlaceholder": "Experiment auswählen",
+            "experimentRequired": "Wählen Sie das Experiment, für das dieses Exemplar misst.",
+            "experimentsLoadError": "Die Experimente konnten nicht geladen werden.",
+            "network": "WLAN-Netz",
+            "networkHint": "Dieses Exemplar speichert ein WLAN-Netz.",
+            "ssid": "Netzname",
+            "password": "Passwort",
+            "passwordHint": "Für ein offenes Netz leer lassen.",
+            "ssidInvalid": "Ein Netzname hat 1 bis 32 Bytes und keine Steuerzeichen.",
+            "passwordInvalid": "Ein Passwort ist leer, hat 8 bis 63 druckbare Zeichen oder 64 Hexadezimalziffern.",
+            "site": "Standort",
+            "sitePlaceholder": "Standort auswählen",
+            "siteOption": "{{site}} ({{timezone}})",
+            "timezone": "Zeitzone",
+            "timezoneFrom": {
+              "noExperiment": "Aus diesem Browser übernommen, bis Sie ein Experiment auswählen. Das Exemplar führt seine Uhr in dieser Zone.",
+              "reading": "Die Standorte des Experiments werden ermittelt.",
+              "site": "Das Exemplar führt seine Uhr in dieser Zone, abgeleitet aus den Koordinaten von {{site}}, einem Standort dieses Experiments. Nahe einer Grenze kann es die benachbarte Zone sein, prüfen Sie sie daher.",
+              "sites": "Alle {{total}} Standorte dieses Experiments liegen in dieser Zone, abgeleitet aus ihren Koordinaten. Nahe einer Grenze kann es die benachbarte Zone sein, prüfen Sie sie daher.",
+              "siteNeeded": "Dieses Experiment hat Standorte in mehr als einer Zeitzone. Wählen Sie den Standort, an den dieses Exemplar kommt.",
+              "notInFirmware": "Die Koordinaten von {{site}} ergeben {{timezone}}, eine Zeitzone, die die Firmware des Exemplars nicht kennt. Geben Sie eine ihr bekannte Zeitzone mit derselben Uhrzeit ein.",
+              "noSite": "Dieses Experiment hat keinen Standort, daher ist dies die Zeitzone des Browsers. Bestätigen Sie, dass das Exemplar darin misst.",
+              "unread": "Die Standorte des Experiments konnten nicht gelesen werden, daher ist dies die Zeitzone des Browsers. Bestätigen Sie, dass das Exemplar darin misst.",
+              "operator": "Hier eingegeben. Das Exemplar führt seine Uhr in dieser Zone.",
+              "operatorOverSite": "Hier eingegeben. Die Koordinaten von {{site}}, einem Standort dieses Experiments, ergeben {{timezone}}."
+            },
+            "timezoneInvalid": "Geben Sie die Zeitzone des Exemplars ein, etwa Europe/Amsterdam.",
+            "timezoneUnknown": "Die Firmware des Exemplars kennt diese Zeitzone nicht. Geben Sie eine Standardzone ein, etwa Europe/Amsterdam.",
+            "timezoneConfirm": "Das Exemplar misst in dieser Zeitzone",
+            "timezoneUnconfirmed": "Bestätigen Sie die Zeitzone des Exemplars.",
+            "flashWithSettings": "{{version}} mit diesen Einstellungen flashen",
+            "writeSettingsOnly": "Nur die Einstellungen schreiben",
+            "writeSettingsOnlyHint": "Wenn nur die Einstellungen geschrieben werden, bleibt {{version}} erhalten, das auf dem Exemplar läuft.",
+            "writeSettingsNeedsVersion": "Nur die Einstellungen zu schreiben setzt voraus, dass das Exemplar seine Firmware nennt.",
+            "issuing": "Zugangsdaten und Einstellungsabbild werden ausgestellt",
+            "issueFailed": "Das Einstellungsabbild wurde nicht ausgestellt, daher wurde nichts geschrieben.",
+            "certificate": {
+              "replaced": "openJII hatte für dieses Gerät bereits ein neues Zertifikat ausgestellt. Das Exemplar hat es nicht, und ein Zertifikat, das es vorher hatte, funktioniert nicht mehr. Wenn Sie die Einstellungen erneut schreiben, wird ein weiteres ausgestellt.",
+              "unknown": "openJII hat nicht mitgeteilt, ob das Zertifikat dieses Geräts ersetzt wurde. Das Zertifikat auf dem Exemplar funktioniert daher möglicherweise nicht mehr. Schreiben Sie die Einstellungen erneut, bevor das Exemplar wieder eingesetzt wird."
+            },
+            "heldTitle": "Einstellungsabbild auf dieser Seite gehalten",
+            "heldNote": "Das Abbild mit den neuen Zugangsdaten dieses Exemplars liegt nur auf dieser Seite und wird nirgends gespeichert. Wird die Seite geschlossen, bevor das Exemplar es übernommen hat, stellt der nächste Flash neue Zugangsdaten aus und dieses Abbild funktioniert nicht mehr.",
+            "retryRelease": "{{version}} und die gehaltenen Einstellungen erneut schreiben",
+            "retrySettings": "Die gehaltenen Einstellungen erneut schreiben",
+            "startOver": "Abbild verwerfen und neu beginnen",
+            "rotateAction": "Erneuern und schreiben",
+            "done": "Auf dem Exemplar läuft {{version}} mit seinen neuen Einstellungen. Der Flash und das Schreiben der Zugangsdaten sind erfasst.",
+            "settingsDone": "Das Exemplar hat seine neuen Einstellungen übernommen und läuft weiter mit {{version}}. Das Schreiben der Zugangsdaten ist erfasst.",
+            "report": {
+              "title": "Was das Exemplar nach dem Neustart meldete",
+              "firmware": "Firmware",
+              "notReported": "Nicht gemeldet",
+              "schedule": "Zeitplan",
+              "scheduleRelease": "{{source}}, Release {{version}}",
+              "source": {
+                "NONE": "Keiner geladen",
+                "INSTALLED": "Installiert",
+                "EMBEDDED_DEFAULT": "Eingebauter Standard",
+                "EMBEDDED_FALLBACK": "Eingebaute Rückfallebene"
+              },
+              "clock": "Uhr",
+              "clockSet": "Auf {{utc}} UTC gestellt.",
+              "clockRefused": "Das Exemplar hat die Zeit vom Messplatz abgelehnt. Es geht vielleicht noch von dem Zeitpunkt aus, zu dem seine Einstellungen erstellt wurden, und stellt seine Uhr richtig, sobald es das Netzwerk erreicht.",
+              "clockUnknown": "Das Exemplar hat nicht gemeldet, ob es seine Uhr gestellt hat.",
+              "clockUnreachable": "Das Exemplar war zum Stellen der Uhr nicht erreichbar, daher ist unbekannt, ob sie gestellt ist.",
+              "wifi": "WLAN",
+              "wifiJoined": "Mit {{network}} verbunden.",
+              "wifiNotJoined": "Nicht verbunden. Das Exemplar hat sich innerhalb von {{seconds}} Sekunden nicht mit {{network}} verbunden.",
+              "wifiNotJoinedNext": "Die Einstellungen sind auf dem Exemplar, und es versucht weiter, sich zu verbinden. Ist {{network}} in Reichweite dieses Messplatzes, prüfen Sie, ob das Passwort stimmt und ob das Netz auf 2,4 GHz läuft, dem einzigen Band, das das Exemplar nutzt. Ist das Netz hier nicht in Reichweite, prüfen Sie das Exemplar, sobald es im Einsatz ist.",
+              "wifiNotChecked": "Nicht geprüft. Das Exemplar hat nicht gemeldet, ob es mit seinem Netz verbunden ist.",
+              "broker": "Broker",
+              "brokerNotChecked": "Nicht geprüft. Das Exemplar meldet nicht, ob es den Broker erreicht hat. Prüfen Sie, ob sich das Gerät verbindet, sobald es im Einsatz ist."
+            },
+            "recordRefused": "Der Schreibvorgang konnte nicht erfasst werden, daher wurde nichts geschrieben, und die dafür ausgestellten Zugangsdaten sind nicht auf dem Exemplar."
+          }
+        }
       },
       "fleet": {
         "title": "Flottenpuls",
@@ -494,9 +713,22 @@
       },
       "reinstate": {
         "title": "Gerät wieder aufnehmen",
-        "confirm": "{{name}} kehrt als registriertes Gerät in die Registry zurück. Stellen Sie ein neues Zertifikat aus, um es wieder in Betrieb zu nehmen.",
+        "confirm": {
+          "credentials": "{{name}} kehrt als registriertes Gerät in die Registry zurück. Stellen Sie ein neues Zertifikat aus, um es wieder in Betrieb zu nehmen.",
+          "noCredentials": "{{name}} kehrt als registriertes Gerät in die Registry zurück und ist wieder einsatzbereit."
+        },
         "success": "Gerät wieder aufgenommen",
         "error": "Das Gerät konnte nicht wieder aufgenommen werden"
+      },
+      "benchReference": {
+        "label": "Referenzgerät",
+        "marked": "Markiert",
+        "unmarked": "Nicht markiert",
+        "markSuccess": "Als Referenzgerät markiert",
+        "unmarkSuccess": "Markierung als Referenzgerät entfernt",
+        "markError": "Das Gerät konnte nicht als Referenzgerät markiert werden",
+        "unmarkError": "Die Markierung als Referenzgerät konnte nicht entfernt werden",
+        "setBy": "Markiert von {{name}} am {{date}}"
       }
     },
     "onboarding": {
@@ -514,7 +746,7 @@
       "loadError": "Experimente konnten nicht geladen werden. Bitte erneut versuchen.",
       "inactiveDevice": "Dieses Gerät hat keine aktiven Zugangsdaten und kann daher nicht onboardet werden. Stellen Sie zuerst Zugangsdaten aus.",
       "inlineProcedureNote": "Dieses Gerät akzeptiert keine gespeicherte Konfiguration; es erhält sein Verfahren pro Messung. Laden Sie die Konfiguration stattdessen herunter.",
-      "provisionNote": "Dieses Gerät kann nicht über eine Direktverbindung konfiguriert werden. Laden Sie die Konfiguration herunter und übertragen Sie sie bei der Bereitstellung auf das Gerät.",
+      "provisionNote": "Der Flash am Messplatz im Tab Firmware dieses Geräts schreibt Broker-Einstellungen, Zugangsdaten und WLAN-Netz über das Kabel. Die Plattform installiert den Zeitplan noch nicht, laden Sie die Konfiguration also für die Person herunter, die den Zeitplan des Exemplars vorbereitet.",
       "includeWorkbook": "Workbook-Prozeduren in die Konfiguration aufnehmen",
       "questionsTitle": "Antworten auf Messfragen vorbelegen",
       "questionsDescription": "Ein Gerät kann Fragen nicht interaktiv beantworten; hier gesetzte Antworten reisen in der Konfiguration mit und werden jeder Messung angehängt.",
@@ -539,7 +771,7 @@
         "issuedAt": "Ausgegeben {{time}}",
         "updating": "Wird aktualisiert…",
         "stale": "Veraltet",
-        "thingName": "Thing-Name",
+        "thingName": "Gerätekennung",
         "endpoint": "Broker-Endpunkt",
         "resolvedWhenIssued": "Wird bei Ausgabe aufgelöst",
         "copy": "Kopieren",
@@ -682,23 +914,23 @@
       "noAddableDevices": "Alle Ihre Geräte sind bereits in dieser Gruppe.",
       "noMembers": "Noch keine Geräte in dieser Gruppe.",
       "remove": "Entfernen",
-      "sectionHint": "Geräte in Gruppen organisieren, gemeinsam überwachen und onboarden.",
+      "sectionHint": "Organisieren Sie Geräte in Gruppen, die Sie gemeinsam überwachen und einrichten können.",
       "statusColumn": "Status",
       "onboarding": {
-        "title": "Gruppe onboarden",
-        "description": "Die ausgewählten Geräte an Experimente binden und jedem seine Konfiguration übergeben.",
+        "title": "Gruppe einrichten",
+        "description": "Binden Sie die ausgewählten Geräte an Experimente und übergeben Sie jedem seine Konfiguration.",
         "experimentsLabel": "Experimente",
         "noExperiments": "Sie sind noch kein Mitglied eines Experiments.",
         "reissueHint": "Ohne ausgewähltes Experiment wird die aktuelle Konfiguration jedes Geräts neu ausgestellt.",
         "devicesTitle": "Geräte",
-        "devicesDescription": "Geeignete Geräte sind vorausgewählt; abwählen, um sie auszulassen.",
+        "devicesDescription": "Geeignete Geräte sind vorausgewählt; wählen Sie Geräte ab, um sie auszulassen.",
         "devicesSelected": "{{selected}} von {{total}}",
-        "mobileIneligible": "Telefone onboarden sich selbst",
+        "mobileIneligible": "Telefone richten sich selbst ein",
         "inactiveIneligible": "Keine aktiven Zugangsdaten",
-        "onboard_one": "{{count}} Gerät onboarden",
-        "onboard_other": "{{count}} Geräte onboarden",
-        "onboardSuccess": "Gruppe onboardet",
-        "overCap": "Höchstens {{max}} Geräte können in einem Durchgang eingebunden werden; wählen Sie einige Geräte ab.",
+        "onboard_one": "{{count}} Gerät einrichten",
+        "onboard_other": "{{count}} Geräte einrichten",
+        "onboardSuccess": "Gruppe eingerichtet",
+        "overCap": "Höchstens {{max}} Geräte können in einem Durchgang eingerichtet werden; wählen Sie einige Geräte ab.",
         "boundNote": "An {{experiments}} gebunden. Jede Zeile zeigt alles, was das Gerät jetzt bedient.",
         "reissuedNote": "Konfigurationen neu ausgestellt; keine Bindungen geändert.",
         "serves": "Bedient {{experiments}}",
@@ -724,6 +956,7 @@
         "devicesDescription": "Nur für die gewählte Aktion geeignete Geräte können ausgewählt werden.",
         "devicesSelected": "{{selected}} von {{total}}",
         "mobileIneligible": "Für Telefone nicht anwendbar",
+        "familyIneligible": "Verbindet sich nie mit dem Broker",
         "hasCredentialsIneligible": "Hat bereits Zugangsdaten",
         "noCertificateIneligible": "Kein Zertifikat",
         "submitIssue_one": "{{count}} Zertifikat ausstellen",
@@ -742,7 +975,7 @@
         "rotateSuccess": "Zertifikate rotiert",
         "revokeSuccess": "Zertifikate widerrufen",
         "actionError": "Der Stapel konnte nicht verarbeitet werden",
-        "allFailed": "Keine Geräte konnten verarbeitet werden",
+        "allFailed": "Es konnten keine Geräte verarbeitet werden",
         "overCap": "Höchstens {{max}} Geräte können in einem Durchgang verarbeitet werden; wählen Sie einige Geräte ab.",
         "resultsTitle": "Ergebnisse",
         "downloadOne": "Zugangsdaten für {{device}} herunterladen",
@@ -768,7 +1001,128 @@
       "showAll": "{{count}} weitere Gruppen anzeigen",
       "showFewer": "Weniger Gruppen anzeigen",
       "searchPlaceholder": "Gruppen durchsuchen",
-      "searchNoMatches": "Keine Gruppen entsprechen der Suche."
+      "searchNoMatches": "Keine Gruppen entsprechen der Suche.",
+      "bench": {
+        "title": "Messplatz",
+        "description": "Verbinden Sie die Geräte der Gruppe nacheinander mit diesem Computer und ordnen Sie jedes Exemplar seinem Mitglied zu.",
+        "connect": "Gerät verbinden",
+        "connectBle": "Über Bluetooth Low Energy verbinden",
+        "reconnect": "Bekannte Geräte erneut verbinden",
+        "reconnectUnopened_one": "Ein Port, den diese Website verwenden darf, ließ sich nicht öffnen. Schließen Sie ein Programm, das ihn verwendet, oder ziehen Sie das Exemplar ab und schließen Sie es wieder an, und wählen Sie danach noch einmal Bekannte Geräte erneut verbinden.",
+        "reconnectUnopened_other": "{{count}} Ports, die diese Website verwenden darf, ließen sich nicht öffnen. Schließen Sie Programme, die sie verwenden, oder ziehen Sie die Exemplare ab und schließen Sie sie wieder an, und wählen Sie danach noch einmal Bekannte Geräte erneut verbinden.",
+        "pickFailed": "Der Browser konnte seine Geräteliste nicht öffnen.",
+        "membersTitle": "Mitglieder",
+        "membersDescription": "Jedes Gerät der Gruppe, und ob sein Exemplar mit diesem Computer verbunden ist.",
+        "membersOnComputer": "{{count}} von {{total}} an diesem Computer",
+        "membersEmpty": "Diese Gruppe hat noch keine Mitglieder. Verbinden Sie ein Exemplar und registrieren Sie es oder fügen Sie es der Gruppe hinzu.",
+        "onComputer": "An diesem Computer",
+        "notOnComputer": "Nicht an diesem Computer",
+        "link": {
+          "usb": "USB",
+          "bluetooth": "Bluetooth"
+        },
+        "unitsTitle": "Nicht zugeordnete Exemplare",
+        "unitsDescription": "Exemplare an diesem Computer, die noch keinem Mitglied entsprechen.",
+        "unitsEmpty": "Jedes Exemplar an diesem Computer ist einem Mitglied zugeordnet.",
+        "unit": {
+          "fromDevice": "Vom Gerät gemeldet:",
+          "identifying": "Das Exemplar an diesem Port wird erkannt.",
+          "starting": "Es wird gewartet, bis das Exemplar gestartet ist. Ein Ambyte kann neu starten, wenn sein Port geöffnet wird, und bis zu {{seconds}} Sekunden brauchen, um zu antworten.",
+          "failed": {
+            "portInUse": "Ein anderes Programm verwendet diesen Port. Schließen Sie einen eventuell geöffneten seriellen Monitor und verbinden Sie das Exemplar erneut.",
+            "portFlashing": "An diesem Port läuft noch ein Flash-Vorgang, daher wurde das Exemplar in Ruhe gelassen. Versuchen Sie es erneut, sobald der Flash-Vorgang beendet ist.",
+            "openFailed": "Dieser Port ließ sich nicht öffnen. Ziehen Sie das Exemplar ab, schließen Sie es wieder an und verbinden Sie es erneut."
+          },
+          "refused": {
+            "noPrompt": "Dieses Exemplar zeigte innerhalb von {{seconds}} Sekunden keine Ambyte-Eingabeaufforderung und beantwortete keine andere Abfrage, daher wird es keinem Mitglied zugeordnet. Ziehen Sie es ab, schließen Sie es wieder an und verbinden Sie es erneut.",
+            "identityUnsupported": "Die Firmware dieses Ambyte meldet seine Identität nicht, daher lässt sich seine MAC-Adresse nicht lesen und es wird keinem Mitglied zugeordnet. Flashen Sie es zuerst über seine eigene Geräteseite.",
+            "identityFailed": "Dieses Ambyte konnte seine Identität nicht melden, daher wird es keinem Mitglied zugeordnet.",
+            "identityUnreadable": "Die Identität dieses Ambyte ließ sich nicht lesen, daher wird es keinem Mitglied zugeordnet. Ziehen Sie es ab, schließen Sie es wieder an und verbinden Sie es erneut."
+          },
+          "noSerial": "Dieses Exemplar meldet keine Seriennummer und wird daher keinem Mitglied zugeordnet. Bereiten Sie es auf seiner eigenen Geräteseite vor.",
+          "duplicate": "Ein anderes Exemplar an diesem Computer meldet bereits {{serial}}, daher wird dieses nicht zugeordnet.",
+          "fits_one": "Die vier Bytes {{reported}} passen zu diesem Gerät. Bestätigen Sie, dass es dieses Exemplar ist.",
+          "fits_other": "Die vier Bytes {{reported}} passen zu {{count}} Geräten. Wählen Sie das Gerät, das dieses Exemplar ist.",
+          "confirm": "Bestätigen",
+          "outsideGroup": "Dieses Exemplar ist {{name}}, das nicht in dieser Gruppe ist.",
+          "addToGroup": "Zur Gruppe hinzufügen",
+          "addFailed": "Das Gerät konnte nicht zur Gruppe hinzugefügt werden.",
+          "unregistered": "Kein für Sie sichtbares Gerät hat die Seriennummer {{serial}}.",
+          "unregisteredPart": "Kein für Sie sichtbares Gerät passt zu den vier Bytes {{reported}}. Registrieren Sie es mit seiner vollständigen Bluetooth-Adresse.",
+          "register": "In dieser Gruppe registrieren",
+          "checking": "Die Plattform wird gefragt, welches Gerät dies ist."
+        },
+        "flash": {
+          "actionTitle": "Aktion",
+          "actionDescription": "Führen Sie eine Aktion für die Mitglieder an diesem Computer aus, ein Gerät nach dem anderen.",
+          "actionFlash": "Flashen",
+          "flashHint": "Schreibt das für jede Familie gewählte Release über das Kabel auf jedes Mitglied, startet es neu und prüft die Firmware, die es meldet.",
+          "releasesTitle": "Releases",
+          "releasesDescription": "Wählen Sie ein Release für jede Familie unter den Mitgliedern, die Flashen erreicht.",
+          "releasesEmpty": "Kein Mitglied an diesem Computer kann geflasht werden, daher gibt es kein Release zu wählen.",
+          "releaseLabel": "Release für {{productName}}",
+          "releaseDefault": "{{version}}, neuestes stabiles",
+          "releaseNone": "Kein Release, diese Geräte überspringen",
+          "releaseUnflashable": "Kein Release von {{productName}} kann am Messplatz geflasht werden, daher werden diese Geräte übersprungen.",
+          "releasesLoadError": "Die Releases von {{productName}} konnten nicht geladen werden.",
+          "devicesTitle": "Geräte an diesem Computer",
+          "devicesDescription": "Jedes Mitglied, dem ein Exemplar an diesem Computer zugeordnet ist, und ob es geflasht wird.",
+          "devicesEmpty": "An diesem Computer ist noch kein Mitglied. Verbinden Sie oben ein Gerät.",
+          "reaches": "Wird geflasht",
+          "notFlashed": "Nicht geflasht",
+          "goesBack": "Dieses Exemplar geht von {{running}} auf {{version}} zurück, sofern seine Messungen dabei lesbar bleiben.",
+          "checking": "Wird geprüft",
+          "ineligible": {
+            "twoStageUpdater": "Ein MultispeQ kann noch nicht am Messplatz geflasht werden.",
+            "noFirmware": "JII veröffentlicht keine Firmware für dieses Gerät.",
+            "notSwitchedOn": "Das Flashen eines {{productName}} am Messplatz ist noch nicht eingeschaltet.",
+            "readingAccess": "Ihr Zugriff auf dieses Gerät wird geprüft",
+            "accessNotRead": "Ihr Zugriff auf dieses Gerät konnte nicht gelesen werden.",
+            "onlyAmbyte": "Nur ein Ambyte erhält Zugangsdaten über das Kabel."
+          },
+          "start_one": "{{count}} Gerät flashen",
+          "start_other": "{{count}} Geräte flashen",
+          "stop": "Nach diesem Gerät anhalten",
+          "stopping": "Hält an, sobald dieses Gerät fertig ist",
+          "connectPaused": "Verbinden ist pausiert, solange Flashen läuft, damit nichts anderes einen Port öffnet, den ein Flash belegt oder erwartet.",
+          "resultsTitle": "Ergebnisse",
+          "resultsEmpty": "Das Ergebnis jedes Geräts erscheint hier, sobald Flashen läuft. Ohne Lauf sehen Sie von jedem Mitglied den letzten Flash-Vorgang oder das letzte Schreiben von Zugangsdaten.",
+          "resultsLoadError": "Die letzten Flash-Vorgänge und geschriebenen Zugangsdaten der Geräte konnten nicht geladen werden.",
+          "row": {
+            "waiting": "Wartet",
+            "running": "Läuft",
+            "needsPerson": "Eingriff nötig",
+            "succeeded": "Erfolgreich",
+            "skipped": "Übersprungen",
+            "failed": "Fehlgeschlagen",
+            "runs": "Läuft mit {{version}}",
+            "lastFlash": "Letzter Flash-Vorgang von {{version}}, {{when}}"
+          }
+        },
+        "credentials": {
+          "action": "Zugangsdaten",
+          "hint": "Stellt die Zugangsdaten jedes Ambyte für das gewählte Experiment aus und schreibt sie mit dem WLAN-Netz des Standorts über das Kabel, mit dem gewählten Release oder ohne Release, sodass das Exemplar sein laufendes Release behält.",
+          "settingsTitle": "Experiment und Standort",
+          "settingsDescription": "Einmal abgefragt und auf jedes Ambyte des Laufs geschrieben. Die Plattform speichert weder das Netz noch die Zeitzone. Die Felder sind wieder leer, sobald der Lauf endet, und der Name des Netzes bleibt unter Ergebnisse stehen, bis Sie diese Seite verlassen.",
+          "releasesDescription": "Wählen Sie das Release, das die Geräte jeder Familie mit ihren Zugangsdaten erhalten, oder behalten Sie das Release, das jedes Exemplar ausführt.",
+          "keepRunning": "Das Release behalten, das jedes Exemplar ausführt",
+          "devicesDescription": "Jedes Mitglied, dem ein Exemplar an diesem Computer zugeordnet ist, und ob es Zugangsdaten erhält.",
+          "reaches": "Erhält Zugangsdaten",
+          "notWritten": "Nicht geschrieben",
+          "mayNotWrite": "Sie können keine Zugangsdaten auf {{name}} schreiben: Dafür braucht es „Kann bearbeiten“ für das Gerät. Bitten Sie einen Eigentümer oder Administrator der Organisation des Geräts, Ihnen diesen Zugriff zu geben.",
+          "releasesEmpty": "Zugangsdaten erreichen kein Mitglied an diesem Computer, daher gibt es kein Release zu wählen.",
+          "connectPaused": "Verbinden ist pausiert, solange Zugangsdaten läuft, damit nichts anderes einen Port öffnet, den ein Schreibvorgang belegt oder erwartet.",
+          "resultsEmpty": "Das Ergebnis jedes Geräts erscheint hier, sobald Zugangsdaten läuft. Ohne Lauf sehen Sie von jedem Mitglied den letzten Flash-Vorgang oder das letzte Schreiben von Zugangsdaten.",
+          "boundElsewhere_one": "Auch an {{count}} anderes Experiment gebunden. Das Exemplar sendet nur an das gewählte Experiment.",
+          "boundElsewhere_other": "Auch an {{count}} andere Experimente gebunden. Das Exemplar sendet nur an das gewählte Experiment.",
+          "start_one": "Zugangsdaten auf {{count}} Gerät schreiben",
+          "start_other": "Zugangsdaten auf {{count}} Geräte schreiben",
+          "rotateConfirm_one": "{{count}} dieser Ambytes hat bereits ein Zertifikat. Es erhält ein neues, und das bisherige funktioniert sofort nicht mehr, bevor das Exemplar die neuen Zugangsdaten hat.",
+          "rotateConfirm_other": "{{count}} dieser Ambytes haben bereits ein Zertifikat. Jedes erhält ein neues, und das bisherige funktioniert sofort nicht mehr, bevor das Exemplar die neuen Zugangsdaten hat.",
+          "notOnUnitNext": "Die Zugangsdaten sind noch nicht auf dem Exemplar. Beim nächsten Schreiben werden neue ausgestellt und das Zertifikat ersetzt.",
+          "lastWrite": "Zuletzt Zugangsdaten geschrieben, {{when}}"
+        }
+      }
     },
     "calibration": {
       "title": "Kalibrierung",
@@ -794,7 +1148,18 @@
         "written": "Auf das Gerät geschrieben",
         "notWritten": "Noch nicht auf das Gerät geschrieben",
         "validFrom": "Seit {{date}}",
-        "unconfirmed": "Geschrieben, aber nicht bestätigt"
+        "unconfirmed": "Geschrieben, aber nicht verifiziert"
+      },
+      "recalibration": {
+        "needed": "Neukalibrierung nötig",
+        "reason": "Auf diesem Gerät läuft Firmware {{firmware}}, und diese Kalibrierung wurde für Firmware {{range}} erstellt.",
+        "reasonLastVerified": "Auf diesem Gerät läuft Firmware {{firmware}}, und die zuletzt darauf verifizierte Kalibrierung wurde für Firmware {{range}} erstellt.",
+        "unread": "Es konnte nicht geprüft werden, ob eine Neukalibrierung dieses Geräts nötig ist. Laden Sie die Seite neu, um es erneut zu versuchen.",
+        "recalibrate": "Neu kalibrieren",
+        "openRun": "Freigegebene Sitzung öffnen",
+        "openCalibration": "Kalibrierung öffnen",
+        "afterFlash": "Die {{block}}-Kalibrierung dieses Geräts wurde für Firmware {{range}} erstellt. Nach dem Flashen von {{version}} ist eine Neukalibrierung nötig.",
+        "afterFlashUnknown": "Die Kalibrierung dieses Geräts konnte nicht gelesen werden. Prüfen Sie nach dem Flashen, ob eine Neukalibrierung nötig ist."
       },
       "runs": {
         "title": "Messbank-Sitzungen",
@@ -809,7 +1174,6 @@
         "definitionUnknown": "Unbekanntes Verfahren",
         "started": "Begonnen",
         "finished": "Beendet",
-        "reviewed": "Geprüft",
         "firmware": "Firmware",
         "source": "Erfasst von",
         "sourceWizard": "Kalibrierassistent",
@@ -826,7 +1190,8 @@
         "writtenAt": "Geschrieben am {{date}}",
         "verificationTitle": "Prüfung mit den neuen Koeffizienten",
         "writeToDevice": "Auf das Gerät schreiben",
-        "skippedTitle": "Vom Messplatz übersprungene Schritte"
+        "skippedTitle": "Vom Messplatz übersprungene Schritte",
+        "reviewed": "Geprüft"
       },
       "cta": {
         "calibrate": "Kalibrieren",
@@ -917,7 +1282,6 @@
         "reject": "Ablehnen",
         "approveFailed": "Dieser Lauf konnte nicht freigegeben werden.",
         "rejectFailed": "Dieser Lauf konnte nicht abgelehnt werden.",
-        "testRun": "Ein Testlauf kann nicht freigegeben werden. Schreiben Sie die Kalibrierung fest und führen Sie sie erneut aus.",
         "previousUnknown": "vorher nichts in Kraft",
         "previousLabel": "vorher",
         "unchanged": "unverändert",
@@ -937,7 +1301,8 @@
         "residualAxis": "Abweichung, % des Bereichs",
         "tolerance": "Zulässig",
         "residualsTruncated": "Das Skript hat nur die ersten Residuen gemeldet.",
-        "showReadings": "Messwerte des Messplatzes anzeigen, {{points}} Werte in {{series}} Serien"
+        "showReadings": "Messwerte des Messplatzes anzeigen, {{points}} Werte in {{series}} Serien",
+        "testRun": "Ein Testlauf kann nicht freigegeben werden. Schreiben Sie die Kalibrierung fest und führen Sie sie erneut aus."
       },
       "write": {
         "hint": "Schreiben Sie die freigegebenen Koeffizienten auf das Gerät. Jeder Block wird durch Zurücklesen bestätigt.",
@@ -951,13 +1316,13 @@
         "reportFailed": "Das Gerät wurde beschrieben, das Ergebnis konnte aber nicht gespeichert werden.",
         "verifyHeading": "Prüfung mit den neuen Koeffizienten",
         "verifying": "Das Gerät wird mit den neuen Koeffizienten ausgelesen…",
-        "verificationStopped": "Die Prüfung wurde vorzeitig beendet: {{reason}}. Die oben geschriebenen Koeffizienten bleiben bestehen.",
         "disconnected": "Das Gerät wurde getrennt. Erneut verbinden und noch einmal schreiben.",
         "procedureUnreadable": "Es kann nichts geschrieben werden, weil Sie diese Kalibrierung nicht öffnen können: Bitten Sie die Person, die sie erstellt hat, sie mit Ihnen oder mit der Organisation des Geräts zu teilen.",
         "retryReport": "Schreibvorgang erneut aufzeichnen",
         "finishUnrecorded": "Ohne Aufzeichnung beenden",
         "reconnect": "Gerät erneut verbinden",
-        "pending": "noch nicht geschrieben"
+        "pending": "noch nicht geschrieben",
+        "verificationStopped": "Die Prüfung wurde vorzeitig beendet: {{reason}}. Die oben geschriebenen Koeffizienten bleiben bestehen."
       },
       "done": {
         "close": "Schließen",
@@ -1010,22 +1375,22 @@
         "notWritable": "Für {{coefficients}} gibt es keinen Konsolenbefehl. Ein Lauf wird protokolliert, die Werte erreichen das Gerät aber nie.",
         "describePlaceholder": "Beschreiben, was dieser Prüfstand misst und wogegen.",
         "readOnly": "Sie können diese Kalibrierung lesen, aber nicht ändern. Duplizieren Sie sie, um eine eigene Kopie zu erstellen, die Sie ändern können.",
-        "released": "Diese Kalibrierung wurde am {{date}} festgeschrieben. Läufe stützen sich darauf, daher kann sie nicht mehr geändert werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
         "verifyOptional": "optional",
         "duplicate": "Duplizieren",
         "delete": "Löschen",
         "deleteTitle": "Diese Kalibrierung löschen?",
         "deleteHint": "„{{name}}“ wird gelöscht. Kein Lauf hat sie protokolliert, daher ist sonst nichts betroffen.",
         "deleteSuccess": "Kalibrierung gelöscht",
+        "notSaving_one": "Wird nicht gespeichert: 1 Problem. Die rot markierten Werte sagen, warum.",
+        "notSaving_other": "Wird nicht gespeichert: {{count}} Probleme. Die rot markierten Werte sagen, warum.",
+        "problemStep": "Schritt {{position}}",
+        "released": "Diese Kalibrierung wurde am {{date}} festgeschrieben. Läufe stützen sich darauf, daher kann sie nicht mehr geändert werden. Erstellen Sie ein Duplikat, um die Prozedur in eine neue zu übernehmen.",
         "release": "Festschreiben",
         "releaseTitle": "Diese Kalibrierung festschreiben?",
         "releaseHint_zero": "Sie hat keine Testläufe. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
         "releaseHint_one": "Sie hat 1 Testlauf. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
         "releaseHint_other": "Sie hat {{count}} Testläufe. Läufe ab jetzt stützen sich darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
         "releaseSuccess": "Kalibrierung festgeschrieben",
-        "notSaving_one": "Wird nicht gespeichert: 1 Problem. Die rot markierten Werte sagen, warum.",
-        "notSaving_other": "Wird nicht gespeichert: {{count}} Probleme. Die rot markierten Werte sagen, warum.",
-        "problemStep": "Schritt {{position}}",
         "releaseHintUncounted": "Sie hat Testläufe. Ab jetzt stützen sich Läufe darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",
         "releaseError": "Die Kalibrierung konnte nicht festgeschrieben werden"
       },
@@ -1267,13 +1632,13 @@
         "recordedHint": "Noch ist nichts entschieden. Arbeiten Sie erst die Einheiten ab und prüfen Sie das Gemessene danach gemeinsam.",
         "rigStaysBound": "Lampe und Referenzen bleiben verbunden. Nur der Port der Einheit wird freigegeben.",
         "nextUnit": "Nächste Einheit",
-        "review_one": "1 Lauf prüfen",
-        "review_other": "{{count}} Läufe prüfen",
         "thisSitting": "Diese Sitzung",
         "recordedOf": "{{recorded}} von {{total}} erfasst",
         "alreadyDone": "{{unit}} war in dieser Sitzung bereits an der Reihe.",
         "whichDevice": "Welches Gerät ist das?",
-        "whichDeviceHint": "Die Firmware dieser Einheit meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden."
+        "whichDeviceHint": "Die Firmware dieser Einheit meldet über die Konsole keine Kennung, daher muss der Lauf einem von Ihnen benannten Gerät zugeordnet werden.",
+        "review_one": "1 Lauf prüfen",
+        "review_other": "{{count}} Läufe prüfen"
       },
       "invalid": {
         "number": "Muss eine Zahl sein.",

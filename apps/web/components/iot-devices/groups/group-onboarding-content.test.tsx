@@ -4,7 +4,7 @@ import {
   createExperiment,
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen } from "@/test/test-utils";
+import { render, screen, waitFor } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { useParams } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,6 +65,41 @@ describe("GroupOnboardingContent", () => {
     expect(screen.getByText("iot.groups.onboarding.inactiveIneligible")).toBeInTheDocument();
     expect(screen.getByText("iot.groups.onboarding.mobileIneligible")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /iot.onboarding.reissue/ })).toBeInTheDocument();
+  });
+
+  it("sets a group's Ambits aside with their own reason, offering only its Ambyte", async () => {
+    mountGroup([
+      createDeviceGroupMember({ name: "Gateway", status: "active" }),
+      createDeviceGroupMember({ name: "Leaf 1", deviceType: "ambit", status: "registered" }),
+      createDeviceGroupMember({ name: "Leaf 2", deviceType: "ambit", status: "registered" }),
+    ]);
+
+    render(<GroupOnboardingContent />);
+    await screen.findByText("Gateway");
+
+    expect(screen.getAllByText("iot.groups.credentials.familyIneligible")).toHaveLength(2);
+    expect(screen.queryByText("iot.devices.nextAction.issueCredentials")).not.toBeInTheDocument();
+    // The experiment list comes first; the three members are the last boxes.
+    const [ambyteBox, ...ambitBoxes] = screen.getAllByRole("checkbox").slice(-3);
+    expect(ambyteBox).toBeChecked();
+    for (const ambitBox of ambitBoxes) {
+      expect(ambitBox).not.toBeChecked();
+      expect(ambitBox).toBeDisabled();
+    }
+  });
+
+  it("sends a group whose members never connect to the broker back to the overview", async () => {
+    mountGroup([
+      createDeviceGroupMember({ deviceType: "ambit", status: "registered" }),
+      createDeviceGroupMember({ deviceType: "ambit", status: "registered" }),
+    ]);
+
+    const { container, router } = render(<GroupOnboardingContent />);
+
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith(`/en-US/platform/devices/groups/${GROUP_ID}`);
+    });
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("onboards the selection and offers the config zip", async () => {

@@ -20,6 +20,9 @@ export const useBulkRegisterIotDevices = (props: BulkRegisterIotDevicesProps = {
         await queryClient.invalidateQueries({
           queryKey: orpc.iot.listIotDeviceGroupMembers.key(),
         });
+        await queryClient.invalidateQueries({
+          queryKey: orpc.iot.listIotDeviceGroupLatestActions.key(),
+        });
       },
       onSuccess: (result) => {
         props.onSuccess?.(result);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { BulkRegisterIotDevicesDialog } from "@/components/iot-devices/bulk-register-iot-devices-dialog";
 import { ListFilterBar } from "@/components/list-filter-bar";
 import { ListPagination } from "@/components/list-pagination";
@@ -7,10 +8,10 @@ import { OPEN_DEVICE_BULK_REGISTER_EVENT } from "@/components/navigation/site-he
 import { ResetSortingButton } from "@/components/overview-table/reset-sorting-button";
 import { useIotDeviceList } from "@/hooks/iot/useIotDeviceList/useIotDeviceList";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
-import { CircleDot, Layers } from "lucide-react";
+import { BookmarkCheck, CircleDot, Layers } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { zIotDeviceRung } from "@repo/api/domains/iot/iot.schema";
+import { zBenchReferenceMark, zIotDeviceRung } from "@repo/api/domains/iot/iot.schema";
 import { zSensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
@@ -26,6 +27,7 @@ export function IotDevicesTableView() {
   const { t } = useTranslation(["iot", "common"]);
   const { openRegister } = useDevicesRegister();
   const list = useIotDeviceList();
+  const isCalibrationEnabled = useIsCalibrationEnabled();
   const [bulkOpen, setBulkOpen] = useState(false);
 
   useEffect(() => {
@@ -36,6 +38,18 @@ export function IotDevicesTableView() {
     };
   }, []);
 
+  const benchReferenceFilter: ListFilter = {
+    key: "benchReference",
+    label: t("iot.devices.benchReference.label"),
+    icon: BookmarkCheck,
+    options: zBenchReferenceMark.options.map((value) => ({
+      value,
+      label: t(`iot.devices.benchReference.${value}`),
+    })),
+    selected: list.filters.benchReference,
+    onChange: (values) =>
+      list.setFilter("benchReference", zBenchReferenceMark.array().parse(values)),
+  };
   const filters: ListFilter[] = [
     {
       key: "status",
@@ -60,6 +74,7 @@ export function IotDevicesTableView() {
       selected: list.filters.family,
       onChange: (values) => list.setFilter("family", zSensorFamily.array().parse(values)),
     },
+    ...(isCalibrationEnabled ? [benchReferenceFilter] : []),
   ];
   const hasSearch = list.search.trim() !== "";
   const isEmpty = !list.isLoading && list.data?.totalCount === 0;

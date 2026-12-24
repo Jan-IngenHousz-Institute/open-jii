@@ -35,6 +35,8 @@ interface DeviceIdentityProps {
  * unknown-device fallback. Surfaces that shortcut to `name ?? serialNumber`
  * agree with it on the common cases but diverge on blank names and on devices
  * with no serial, which is how one device ends up answering to two labels.
+ *
+ * A serial is compared with the label on the unit, so it breaks and is never cut.
  */
 export function DeviceIdentity({ device, href, showSerial, className }: DeviceIdentityProps) {
   const { t } = useTranslation("iot");
@@ -43,18 +45,18 @@ export function DeviceIdentity({ device, href, showSerial, className }: DeviceId
   return (
     <div className={cn("flex min-w-0 flex-col", className)}>
       {href === undefined ? (
-        <span className="truncate text-sm font-medium">{label}</span>
+        <span className="break-words text-sm font-medium sm:truncate">{label}</span>
       ) : (
         <IntentLink
           href={href}
           onClick={(event) => event.stopPropagation()}
-          className="focus-visible:ring-primary/40 focus-visible:outline-hidden truncate text-sm font-medium hover:underline focus-visible:ring-2"
+          className="focus-visible:ring-primary/40 focus-visible:outline-hidden break-words text-sm font-medium hover:underline focus-visible:ring-2 sm:truncate"
         >
           {label}
         </IntentLink>
       )}
       {showSerial === true && (
-        <span className="text-muted-foreground truncate font-mono text-xs">
+        <span className="text-muted-foreground break-words font-mono text-xs">
           {device.serialNumber}
         </span>
       )}
@@ -85,7 +87,8 @@ interface DeviceRowProps {
 /**
  * One device row, two presentational densities. Fixed anatomy left to right:
  * identity, family, status, actions. Actions are always visible, never
- * revealed on hover.
+ * revealed on hover. On a narrow screen the identity has the row's width and
+ * the rest wraps below it, in line with the name.
  *
  * The `table` density is not here: on a table the same anatomy is expressed as
  * cells, so those surfaces compose {@link DeviceIdentity} inside their own
@@ -107,6 +110,7 @@ export function DeviceRow({
     <>
       {selection !== undefined && (
         <Checkbox
+          className={isCompact ? "max-sm:-ml-6" : "max-sm:-ml-7"}
           checked={selection.checked}
           disabled={selection.disabled}
           onCheckedChange={(checked) => {
@@ -119,7 +123,7 @@ export function DeviceRow({
         device={device}
         href={href}
         showSerial={!isCompact}
-        className="flex-1 shrink"
+        className="flex-1 shrink max-sm:basis-full"
       />
 
       {hideFamily !== true && (
@@ -132,9 +136,12 @@ export function DeviceRow({
     </>
   );
 
+  // A checkbox stands in the padding on a narrow screen, so what wraps starts under the name.
+  const indent = isCompact ? "max-sm:pl-8" : "max-sm:pl-10";
   const layout = cn(
-    "flex items-center",
+    "flex items-center max-sm:flex-wrap max-sm:gap-y-1.5",
     isCompact ? "gap-2 px-2 py-1.5" : "gap-3 px-3 py-2.5",
+    selection !== undefined && indent,
     className,
   );
 

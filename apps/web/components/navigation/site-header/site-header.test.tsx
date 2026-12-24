@@ -117,6 +117,16 @@ describe("SiteHeader", () => {
     expect(register.querySelector("svg")).toBeInTheDocument();
   });
 
+  it("offers Flash a unit beside both device registration actions", () => {
+    renderHeader("/en/platform/devices");
+
+    const flashUnit = screen.getByRole("link", { name: "iot.devices.flashUnit.open" });
+
+    expect(flashUnit).toHaveAttribute("href", "/en/platform/devices/flash");
+    expect(flashUnit.querySelector("svg")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "iot.devices.register" })).toBeInTheDocument();
+  });
+
   it("opens the bulk register dialog from the devices header", async () => {
     const user = userEvent.setup();
     const handler = vi.fn();

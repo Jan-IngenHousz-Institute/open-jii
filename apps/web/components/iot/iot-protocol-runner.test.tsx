@@ -1,6 +1,7 @@
 import { createIotDevice } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { useRouter } from "next/navigation";
 import type React from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
@@ -638,18 +639,19 @@ describe("IotProtocolRunner", () => {
   });
 
   describe("register stitch", () => {
-    it("offers registration for an unregistered serial and prefills the dialog with it", async () => {
+    const REGISTER = { name: "iot.protocolRunner.registerDevice" };
+
+    it("offers registration for a serial the lookup did not find and prefills the dialog with it", async () => {
       const user = userEvent.setup();
       mockIsConnected = true;
       mockDeviceInfo = { device_id: "SN-IN-HAND" };
-      server.mount(contract.iot.listIotDevices, { body: [] });
+      const lookup = server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
 
-      render(<IotProtocolRunner {...defaultProps} />);
+      render(<IotProtocolRunner {...defaultProps} sensorFamily="ambyte" />);
 
-      const registerButton = await screen.findByRole("button", {
-        name: "iot.protocolRunner.registerDevice",
-      });
+      const registerButton = await screen.findByRole("button", REGISTER);
       expect(registerButton.querySelector(".lucide-plus")).toBeInTheDocument();
+      expect(lookup.calls[0]?.query).toEqual({ deviceType: "ambyte", serialNumber: "SN-IN-HAND" });
       await user.click(registerButton);
 
       // The dialog mounts before the serial is known, so the prefill only
@@ -657,22 +659,187 @@ describe("IotProtocolRunner", () => {
       expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue("SN-IN-HAND");
     });
 
-    it("stays quiet when the serial is already registered", async () => {
+    it("says the platform could not be asked about the unit, and asks again", async () => {
+      const user = userEvent.setup();
       mockIsConnected = true;
-      mockDeviceInfo = { device_id: "SN-KNOWN" };
-      const spy = server.mount(contract.iot.listIotDevices, {
-        body: [createIotDevice({ serialNumber: "SN-KNOWN" })],
+      mockDeviceInfo = { device_id: "SN-IN-HAND" };
+      server.mount(contract.iot.lookupIotDevice, { status: 500 });
+
+      render(<IotProtocolRunner {...defaultProps} sensorFamily="ambyte" />);
+
+      expect(await screen.findByText("iot.devices.unitLookup.failed")).toBeInTheDocument();
+      expect(screen.queryByRole("button", REGISTER)).not.toBeInTheDocument();
+
+      server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+      await user.click(screen.getByRole("button", { name: "iot.devices.unitLookup.retry" }));
+
+      expect(await screen.findByRole("button", REGISTER)).toBeInTheDocument();
+      expect(screen.queryByText("iot.devices.unitLookup.failed")).not.toBeInTheDocument();
+    });
+
+    it("stays quiet when the lookup finds the device", async () => {
+      mockIsConnected = true;
+      mockDeviceInfo = { device_id: "sn-known" };
+      const spy = server.mount(contract.iot.lookupIotDevice, {
+        body: { device: createIotDevice({ deviceType: "ambyte", serialNumber: "SN-KNOWN" }) },
       });
 
-      render(<IotProtocolRunner {...defaultProps} />);
+      render(<IotProtocolRunner {...defaultProps} sensorFamily="ambyte" />);
 
-      // Absence only means anything once the registry read has resolved.
+      // Absence only means anything once the lookup has resolved.
       await waitFor(() => {
         expect(spy.calls.length).toBeGreaterThan(0);
       });
+      expect(screen.queryByRole("button", REGISTER)).not.toBeInTheDocument();
+    });
+
+    it("stays on the page after registering, and the stitch goes", async () => {
+      const user = userEvent.setup();
+      mockIsConnected = true;
+      mockDeviceInfo = { device_id: "SN-IN-HAND" };
+      const created = createIotDevice({ deviceType: "ambyte", serialNumber: "SN-IN-HAND" });
+      let found: unknown = null;
+      server.mount(contract.iot.lookupIotDevice, { body: () => ({ device: found }) });
+      server.mount(contract.iot.registerIotDevice, {
+        status: 201,
+        body: () => {
+          found = created;
+          return created;
+        },
+      });
+
+      render(<IotProtocolRunner {...defaultProps} sensorFamily="ambyte" />);
+      // Mounting connected runs the family-change disconnect once; only later calls count.
+      mockDisconnect.mockClear();
+      await user.click(await screen.findByRole("button", REGISTER));
+      await user.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole("button", REGISTER)).not.toBeInTheDocument();
+      });
+      expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
+      expect(mockDisconnect).not.toHaveBeenCalled();
+    });
+
+    // A MiniPAR and an Ambit report no serial yet, so the operator types it. Nothing says
+    // whether such a unit is registered, and the link does not claim it is not.
+    it("offers registration with the serial to type for a unit that reports none", async () => {
+      const user = userEvent.setup();
+      mockIsConnected = true;
+      mockDeviceInfo = {};
+      const lookup = server.mount(contract.iot.lookupIotDevice, { body: { device: null } });
+
+      render(<IotProtocolRunner {...defaultProps} sensorFamily="minipar" />);
+      expect(screen.queryByRole("button", REGISTER)).not.toBeInTheDocument();
+      await user.click(
+        await screen.findByRole("button", { name: "iot.protocolRunner.registerUnnamed" }),
+      );
+
+      expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue("");
+      expect(lookup.called).toBe(false);
+    });
+
+    it("stays quiet for a MiniPAR whose MAC is registered in another spelling", async () => {
+      mockIsConnected = true;
+      mockDeviceInfo = { device_id: "A4:CF:12:6B:3E:01" };
+      const lookup = server.mount(contract.iot.lookupIotDevice, {
+        body: {
+          device: createIotDevice({ deviceType: "minipar", serialNumber: "a4-cf-12-6b-3e-01" }),
+        },
+      });
+
+      render(<IotProtocolRunner {...defaultProps} sensorFamily="minipar" />);
+
+      await waitFor(() => {
+        expect(lookup.calls.length).toBeGreaterThan(0);
+      });
+      expect(lookup.calls[0]?.query).toEqual({
+        deviceType: "minipar",
+        serialNumber: "A4:CF:12:6B:3E:01",
+      });
+      expect(screen.queryByRole("button", REGISTER)).not.toBeInTheDocument();
       expect(
-        screen.queryByRole("button", { name: "iot.protocolRunner.registerDevice" }),
+        screen.queryByRole("button", { name: "iot.protocolRunner.registerUnnamed" }),
       ).not.toBeInTheDocument();
+    });
+
+    describe("a MiniPAR whose MAC the lookup did not find", () => {
+      it("offers registration with its MAC when every MiniPAR is registered under one", async () => {
+        const user = userEvent.setup();
+        mockIsConnected = true;
+        mockDeviceInfo = { device_id: "A4:CF:12:6B:3E:01" };
+        server.mount(contract.iot.lookupIotDevice, { body: { device: null, uncomparable: [] } });
+
+        render(<IotProtocolRunner {...defaultProps} sensorFamily="minipar" />);
+        await user.click(await screen.findByRole("button", REGISTER));
+
+        expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue(
+          "A4:CF:12:6B:3E:01",
+        );
+      });
+
+      it("names the MiniPAR it may be, whose serial is not a MAC, and still offers registration", async () => {
+        const user = userEvent.setup();
+        mockIsConnected = true;
+        mockDeviceInfo = { device_id: "A4:CF:12:6B:3E:01" };
+        server.mount(contract.iot.lookupIotDevice, {
+          body: {
+            device: null,
+            uncomparable: [
+              createIotDevice({
+                deviceType: "minipar",
+                name: "Bench PAR",
+                serialNumber: "MP-07",
+              }),
+            ],
+          },
+        });
+
+        render(<IotProtocolRunner {...defaultProps} sensorFamily="minipar" />);
+
+        expect(
+          await screen.findByText(
+            "iot.devices.unitLookup.mayBeRegistered:1:A4:CF:12:6B:3E:01:Bench PAR (MP-07)",
+          ),
+        ).toBeInTheDocument();
+        await user.click(screen.getByRole("button", REGISTER));
+        expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue(
+          "A4:CF:12:6B:3E:01",
+        );
+      });
+    });
+
+    describe("a MultispeQ, which reports four bytes of its address", () => {
+      it("asks for its full address when no device's address holds them", async () => {
+        const user = userEvent.setup();
+        mockIsConnected = true;
+        mockDeviceInfo = { device_id: "aa:bb:cc:dd" };
+        server.mount(contract.iot.lookupIotDevice, { body: { device: null, fits: [] } });
+
+        render(<IotProtocolRunner {...defaultProps} />);
+        await user.click(await screen.findByRole("button", REGISTER));
+
+        expect(screen.getByText("iot.devices.dialog.multispeqReported")).toBeInTheDocument();
+        expect(screen.getByLabelText("iot.devices.dialog.serialLabel")).toHaveValue("");
+      });
+
+      it("stays quiet when a device's address ends with them", async () => {
+        mockIsConnected = true;
+        mockDeviceInfo = { device_id: "cc:dd:ee:ff" };
+        const spy = server.mount(contract.iot.lookupIotDevice, {
+          body: {
+            device: null,
+            fits: [createIotDevice({ deviceType: "multispeq", serialNumber: "AA:BB:CC:DD:EE:FF" })],
+          },
+        });
+
+        render(<IotProtocolRunner {...defaultProps} />);
+
+        await waitFor(() => {
+          expect(spy.calls.length).toBeGreaterThan(0);
+        });
+        expect(screen.queryByRole("button", REGISTER)).not.toBeInTheDocument();
+      });
     });
   });
 });

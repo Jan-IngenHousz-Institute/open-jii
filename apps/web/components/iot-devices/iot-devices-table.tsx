@@ -1,6 +1,7 @@
 "use client";
 
 import type { OverviewTableSorting } from "@/components/overview-table/overview-table";
+import { useMyOrganizations } from "@/hooks/organization/useMyOrganizations/useMyOrganizations";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 
 import type { IotDeviceSort, IotDeviceWithConnectivity } from "@repo/api/domains/iot/iot.schema";
@@ -27,6 +28,36 @@ interface IotDevicesTableProps {
 
 export function IotDevicesTable({ devices, isLoading, sorting }: IotDevicesTableProps) {
   const { t } = useTranslation("iot");
+  const { t: tCommon } = useTranslation("common");
+  const { data: organizations } = useMyOrganizations();
+
+  // The personal workspace is one of them: its devices sit in this list beside a lab's.
+  const hasSeveralOrganizations = organizations !== undefined && organizations.length > 1;
+
+  const ownWorkspace = organizations?.find(({ isPersonal }) => isPersonal);
+
+  // Every personal workspace arrives without a name, a colleague's as well as the reader's. A
+  // device that no organization owns is listed only for the person who registered it.
+  function organizationLabel(device: IotDeviceWithConnectivity): string {
+    if (device.organizationName) {
+      return device.organizationName;
+    }
+
+    const isOwn = device.organizationId === null || device.organizationId === ownWorkspace?.id;
+    return isOwn
+      ? tCommon("organizations.picker.personal")
+      : t("iot.devices.otherPersonalWorkspace");
+  }
+
+  function renderDevice(device: IotDeviceWithConnectivity) {
+    return (
+      <IotDeviceTableRow
+        key={device.id}
+        device={device}
+        organization={hasSeveralOrganizations ? organizationLabel(device) : undefined}
+      />
+    );
+  }
 
   return (
     <div className="border-border overflow-hidden rounded-md border">
@@ -73,7 +104,7 @@ export function IotDevicesTable({ devices, isLoading, sorting }: IotDevicesTable
         <TableBody>
           {isLoading
             ? Array.from({ length: 6 }).map((_, index) => <SkeletonRow key={index} />)
-            : devices.map((device) => <IotDeviceTableRow key={device.id} device={device} />)}
+            : devices.map(renderDevice)}
         </TableBody>
       </Table>
     </div>

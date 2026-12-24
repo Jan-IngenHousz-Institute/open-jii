@@ -1,7 +1,16 @@
+import { PortFlashingError, RunningFlashes } from "@/hooks/iot/useBenchFlash/running-flashes";
 import { act, renderHook, waitFor } from "@/test/test-utils";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createDriver, useIotCommunication } from "./useIotCommunication";
+import { ChooserClosedError, WebBluetoothAdapter, WebSerialAdapter } from "@repo/iot/transport/web";
+import type { SerialPort } from "@repo/iot/transport/web";
+
+import {
+  createAdapter,
+  createDriver,
+  openSerialPort,
+  useIotCommunication,
+} from "./useIotCommunication";
 
 // Mock the IoT package
 vi.mock("@repo/iot", () => ({
@@ -69,6 +78,7 @@ vi.mock("../device-type-mapping", () => ({
 
 // Mock transport adapters
 vi.mock("@repo/iot/transport/web", () => ({
+  ChooserClosedError: class ChooserClosedError extends Error {},
   WebBluetoothAdapter: {
     requestAndConnect: vi.fn().mockResolvedValue({
       isConnected: vi.fn().mockReturnValue(true),
@@ -79,7 +89,8 @@ vi.mock("@repo/iot/transport/web", () => ({
     }),
   },
   WebSerialAdapter: {
-    requestAndConnect: vi.fn().mockResolvedValue({
+    requestPort: vi.fn(),
+    connect: vi.fn().mockResolvedValue({
       isConnected: vi.fn().mockReturnValue(true),
       send: vi.fn(),
       onDataReceived: vi.fn(),
@@ -88,6 +99,17 @@ vi.mock("@repo/iot/transport/web", () => ({
     }),
   },
 }));
+
+const PORT: SerialPort = {
+  readable: null,
+  writable: null,
+  open: () => Promise.resolve(),
+  close: () => Promise.resolve(),
+  getInfo: () => ({}),
+  setSignals: () => Promise.resolve(),
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+};
 
 describe("useIotCommunication", () => {
   beforeEach(() => {
@@ -98,6 +120,55 @@ describe("useIotCommunication", () => {
     it("constructs the dedicated Ambit and MiniPAR drivers", () => {
       expect(createDriver("ambit")).toMatchObject({ family: "ambit" });
       expect(createDriver("minipar")).toMatchObject({ family: "minipar" });
+    });
+  });
+
+  describe("openSerialPort", () => {
+    it("opens a bench port at the generic serial defaults", async () => {
+      vi.mocked(WebSerialAdapter.requestPort).mockResolvedValueOnce(PORT);
+
+      await openSerialPort();
+
+      expect(WebSerialAdapter.connect).toHaveBeenCalledWith(PORT, { baudRate: 115200 });
+    });
+  });
+
+  describe("on a port a flash runs on", () => {
+    const flash = { uses: (port: SerialPort) => port === PORT };
+
+    beforeEach(() => {
+      RunningFlashes.add(flash);
+      vi.mocked(WebSerialAdapter.requestPort).mockResolvedValue(PORT);
+    });
+
+    afterEach(() => {
+      RunningFlashes.remove(flash);
+      vi.mocked(WebSerialAdapter.requestPort).mockReset();
+    });
+
+    it("opens the port for neither a bench instrument nor a unit", async () => {
+      await expect(openSerialPort()).rejects.toThrow(PortFlashingError);
+      await expect(createAdapter("minipar", "serial")).rejects.toThrow(PortFlashingError);
+      await expect(createAdapter("minipar", "serial", PORT)).rejects.toThrow(PortFlashingError);
+
+      expect(WebSerialAdapter.connect).not.toHaveBeenCalled();
+    });
+
+    it("says so on the protocol runner", async () => {
+      const { result } = renderHook(() => useIotCommunication("multispeq", "serial"));
+
+      await act(() => result.current.connect());
+
+      expect(result.current.error).toBe("iot.devices.firmware.flash.portFlashing");
+      expect(result.current.isConnected).toBe(false);
+    });
+
+    it("opens the port again once the flash is over", async () => {
+      RunningFlashes.remove(flash);
+
+      await openSerialPort();
+
+      expect(WebSerialAdapter.connect).toHaveBeenCalledWith(PORT, { baudRate: 115200 });
     });
   });
 
@@ -140,6 +211,32 @@ describe("useIotCommunication", () => {
     it("provides connect function", () => {
       const { result } = renderHook(() => useIotCommunication("multispeq", "bluetooth"));
       expect(typeof result.current.connect).toBe("function");
+    });
+
+    it("says nothing when the browser's list is closed without a choice", async () => {
+      vi.mocked(WebSerialAdapter.requestPort).mockRejectedValueOnce(new ChooserClosedError());
+      const { result } = renderHook(() => useIotCommunication("multispeq", "serial"));
+
+      await act(() => result.current.connect());
+
+      expect(result.current.error).toBeNull();
+      expect(result.current.isConnected).toBe(false);
+      expect(result.current.isConnecting).toBe(false);
+    });
+
+    it("gives the browser's reason when the computer has no Bluetooth", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {
+        // no-op
+      });
+      vi.mocked(WebBluetoothAdapter.requestAndConnect).mockRejectedValueOnce(
+        new Error("Bluetooth adapter not available."),
+      );
+      const { result } = renderHook(() => useIotCommunication("generic", "bluetooth"));
+
+      await act(() => result.current.connect());
+
+      expect(result.current.error).toBe("Bluetooth adapter not available.");
+      expect(result.current.isConnecting).toBe(false);
     });
 
     it("errors when connecting multispeq via bluetooth (BLE not supported)", async () => {
@@ -258,7 +355,7 @@ describe("useIotCommunication", () => {
   });
 
   describe("device disconnect", () => {
-    it("resets state when device disconnects via transport status change", async () => {
+    it("resets state and closes the port when device disconnects via transport status change", async () => {
       // The hook logs the disconnect via console.debug; expected here.
       vi.spyOn(console, "debug").mockImplementation(() => {
         // no-op
@@ -268,7 +365,7 @@ describe("useIotCommunication", () => {
       let statusCallback: ((connected: boolean, error?: Error) => void) | undefined;
       const { WebSerialAdapter } = await import("@repo/iot/transport/web");
 
-      vi.mocked(WebSerialAdapter.requestAndConnect).mockResolvedValue({
+      vi.mocked(WebSerialAdapter.connect).mockResolvedValue({
         isConnected: vi.fn().mockReturnValue(true),
         send: vi.fn(),
         onDataReceived: vi.fn(),
@@ -286,6 +383,14 @@ describe("useIotCommunication", () => {
         expect(result.current.isConnected).toBe(true);
       });
 
+      // Closing the port reports the unit gone a second time, as the real adapter does.
+      const lost = result.current.driver;
+      const destroy = vi.fn(() => {
+        statusCallback?.(false);
+        return Promise.resolve();
+      });
+      if (lost) lost.destroy = destroy;
+
       // Simulate device disconnect
       statusCallback?.(false, new Error("Device removed"));
 
@@ -294,6 +399,7 @@ describe("useIotCommunication", () => {
         expect(result.current.driver).toBe(null);
         expect(result.current.error).toBe("Device removed");
       });
+      expect(destroy).toHaveBeenCalledOnce();
     });
   });
 

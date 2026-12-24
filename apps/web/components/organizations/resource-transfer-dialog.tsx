@@ -1,11 +1,13 @@
 "use client";
 
 import { DocsHelpLink } from "@/components/docs-help-link";
+import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useMyOrganizations } from "@/hooks/organization/useMyOrganizations/useMyOrganizations";
 import { useTransferResourceOrganization } from "@/hooks/sharing/useTransferResourceOrganization/useTransferResourceOrganization";
+import { useLocale } from "@/hooks/useLocale";
 import { UserRound } from "lucide-react";
 import { useState } from "react";
-import { parseApiError } from "~/util/apiError";
+import { describeApiError } from "~/util/apiError";
 
 import type { TransferableResourceType } from "@repo/api/domains/sharing/transfer-org/sharing-transfer-org.schema";
 import { useTranslation } from "@repo/i18n";
@@ -29,6 +31,8 @@ import {
 } from "@repo/ui/components/select";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { DeviceTransferWarning } from "./device-transfer-warning";
+
 interface ResourceTransferDialogProps {
   resourceType: TransferableResourceType;
   resourceId: string;
@@ -46,6 +50,7 @@ interface ResourceTransferDialogProps {
  * Team grants of the source organization are dropped by the transfer: a team
  * cannot hold access outside the organization it belongs to. So is the receiving
  * organization's own grant. User grants, visibility and data survive, as the note says.
+ * A device leaves more behind, so it has a note of its own.
  *
  * The flow only; its trigger belongs to whatever displays the owning organization,
  * so that value is both the answer and the way to change it.
@@ -58,6 +63,7 @@ export function ResourceTransferDialog({
   onOpenChange,
 }: ResourceTransferDialogProps) {
   const { t } = useTranslation();
+  const locale = useLocale();
 
   const [targetOrganizationId, setTargetOrganizationId] = useState("");
 
@@ -77,6 +83,7 @@ export function ResourceTransferDialog({
   const shared = targets.filter((organization) => !organization.isPersonal);
   const personal = targets.find((organization) => organization.isPersonal);
   const isPersonalSelected = personal?.id === targetOrganizationId;
+  const isDevice = resourceType === "device";
 
   const close = (next: boolean) => {
     // Escape, the close button and an outside click all route here, so a request in
@@ -95,7 +102,8 @@ export function ResourceTransferDialog({
       onOpenChange(false);
     } catch (err) {
       toast({
-        description: parseApiError(err)?.message ?? t("organizations.transfer.failed"),
+        title: t("organizations.transfer.failed"),
+        description: <ApiErrorDetail error={describeApiError(err, t, locale)} />,
         variant: "destructive",
       });
     }
@@ -159,12 +167,21 @@ export function ResourceTransferDialog({
               else, and that is worth saying at the moment it is picked. */}
           {isPersonalSelected ? (
             <p className="bg-muted/40 text-muted-foreground rounded-md border px-3 py-2 text-xs leading-relaxed">
-              {t("organizations.transfer.personalNote")}
+              {isDevice
+                ? t("organizations.transfer.devicePersonalNote")
+                : t("organizations.transfer.personalNote")}
             </p>
           ) : null}
 
+          {isDevice ? (
+            <DeviceTransferWarning
+              deviceId={resourceId}
+              currentOrganizationId={currentOrganizationId}
+            />
+          ) : null}
+
           <p className="text-muted-foreground text-xs leading-relaxed">
-            {t("organizations.transfer.note")}
+            {isDevice ? t("organizations.transfer.deviceNote") : t("organizations.transfer.note")}
           </p>
         </div>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { familyHoldsCredentials } from "@/components/iot-devices/device-next-action";
 import { DeviceOnboardingPanel } from "@/components/iot-devices/device-onboarding-panel";
 import { useIotDevice } from "@/hooks/iot/useIotDevice/useIotDevice";
 import { useLocale } from "@/hooks/useLocale";
@@ -23,14 +24,14 @@ export default function DeviceOnboardingPage({ params }: DeviceOnboardingPagePro
   // Only once the capabilities are actually in hand: "not yet known" must not read
   // as "nothing to show here".
   const mayOnboard = !!data && allowsDeviceAction(data.capabilities, "onboard");
-  const hasNoSurface = !!data && (!mayOnboard || data.deviceType === "mobile");
+  const hasNoSurface = !!data && (!mayOnboard || !familyHoldsCredentials(data.deviceType));
 
   useEffect(() => {
     // `replace`, not `push`: this route is not somewhere to come back to.
     if (hasNoSurface) router.replace(detailPath);
   }, [hasNoSurface, detailPath, router]);
 
-  if (!data || !mayOnboard || data.deviceType === "mobile") return null;
+  if (!data || hasNoSurface) return null;
 
   // Keyed so an issued config never survives a device-to-device navigation.
   return <DeviceOnboardingPanel key={data.id} device={data} />;

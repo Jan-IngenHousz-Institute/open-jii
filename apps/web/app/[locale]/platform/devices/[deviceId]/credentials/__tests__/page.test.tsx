@@ -87,6 +87,19 @@ describe("DeviceCredentialsPage", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("sends a MiniPAR back to the overview, since it never connects to the broker", async () => {
+    server.mount(contract.iot.getIotDevice, {
+      body: createIotDeviceDetail({ id: DEVICE_ID, deviceType: "minipar", status: "registered" }),
+    });
+
+    const { container, router } = renderPage();
+
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith(`/en-US/platform/devices/${DEVICE_ID}`),
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("does not redirect while the capabilities are still unknown", async () => {
     server.mount(contract.iot.getIotDevice, {
       body: createIotDeviceDetail({ id: DEVICE_ID }),

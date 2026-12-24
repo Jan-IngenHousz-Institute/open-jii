@@ -1,13 +1,20 @@
+import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import { OPEN_DEVICE_BULK_REGISTER_EVENT } from "@/components/navigation/site-header/platform-header-events";
-import { createIotDevice } from "@/test/factories";
+import {
+  createIotDevice,
+  createMyOrganization,
+  createSession,
+  createUseSessionResult,
+} from "@/test/factories";
 import { arrayParam, listEnvelope, openOnUrl } from "@/test/list-request";
 import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { act, render, screen, userEvent, waitFor } from "@/test/test-utils";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { IotDeviceWithConnectivity } from "@repo/api/domains/iot/iot.schema";
+import { useSession } from "@repo/auth/client";
 
 import { IotDevicesTableView } from "./iot-devices-table-view";
 
@@ -17,6 +24,14 @@ function devicePage(items: IotDeviceWithConnectivity[], page = 1, totalPages = 1
 }
 
 beforeEach(() => openOnUrl("/platform/devices", ""));
+
+function signIn() {
+  vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: createSession() }));
+}
+
+afterEach(() => {
+  vi.mocked(useSession).mockReturnValue(createUseSessionResult());
+});
 
 describe("IotDevicesTableView", () => {
   it("keeps a Filter menu with search and route-wide registration actions out of the toolbar", async () => {
@@ -29,6 +44,59 @@ describe("IotDevicesTableView", () => {
     expect(screen.queryByRole("button", { name: "iot.devices.bulkDialog.open" })).toBeNull();
     expect(screen.queryByRole("button", { name: "iot.devices.register" })).toBeNull();
     expect(spy.calls[0]?.query.page).toBe("1");
+  });
+
+  it("names each device's organization under its name to someone who belongs to more than one", async () => {
+    signIn();
+    const ownWorkspace = createMyOrganization({ name: "Ada's workspace", isPersonal: true });
+    server.mount(contract.organizations.listMyOrganizations, {
+      body: [createMyOrganization({ name: "Plant Sensing Lab" }), ownWorkspace],
+    });
+    server.mount(contract.iot.listIotDevices, {
+      body: devicePage([
+        createIotDevice({ name: "Alpha", organizationName: "Plant Sensing Lab" }),
+        createIotDevice({
+          name: "Beta",
+          organizationId: ownWorkspace.id,
+          organizationName: null,
+        }),
+        createIotDevice({
+          name: "Gamma",
+          organizationId: crypto.randomUUID(),
+          organizationName: null,
+        }),
+        createIotDevice({ name: "Delta", organizationId: null, organizationName: null }),
+      ]),
+    });
+
+    render(<IotDevicesTableView />);
+
+    const nameCell = (name: string) => screen.getByRole("link", { name }).closest("td");
+    await screen.findByRole("link", { name: "Alpha" });
+    await waitFor(() => {
+      expect(nameCell("Alpha")).toHaveTextContent("Plant Sensing Lab");
+    });
+    expect(nameCell("Beta")).toHaveTextContent("organizations.picker.personal");
+    expect(nameCell("Gamma")).toHaveTextContent("iot.devices.otherPersonalWorkspace");
+    expect(nameCell("Delta")).toHaveTextContent("organizations.picker.personal");
+  });
+
+  it("names no organization to someone who belongs to one", async () => {
+    signIn();
+    const memberships = server.mount(contract.organizations.listMyOrganizations, {
+      body: [createMyOrganization({ name: "Plant Sensing Lab" })],
+    });
+    server.mount(contract.iot.listIotDevices, {
+      body: devicePage([createIotDevice({ name: "Alpha", organizationName: "Plant Sensing Lab" })]),
+    });
+
+    render(<IotDevicesTableView />);
+
+    await screen.findByRole("link", { name: "Alpha" });
+    await waitFor(() => {
+      expect(memberships.called).toBe(true);
+    });
+    expect(screen.queryByText(/Plant Sensing Lab/)).toBeNull();
   });
 
   it("opens bulk registration from the header event", async () => {
@@ -161,6 +229,19 @@ describe("IotDevicesTableView", () => {
     expect(await screen.findByText("iot.devices.bulkDialog.title")).toBeInTheDocument();
   });
 
+  it("offers Flash a unit beside Register device in the registry empty state", async () => {
+    server.mount(contract.iot.listIotDevices, { body: devicePage([]) });
+    server.mount(contract.iot.listIotDeviceGroups, { body: [] });
+    render(<IotDevicesTableView />);
+    await screen.findByText("iot.devices.empty.title");
+
+    expect(screen.getByRole("button", { name: "iot.devices.empty.cta" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "iot.devices.flashUnit.open" })).toHaveAttribute(
+      "href",
+      "/en-US/platform/devices/flash",
+    );
+  });
+
   it("searches on the server and distinguishes no matches from an empty registry", async () => {
     server.mount(contract.iot.listIotDevices, {
       body: (call: SpyCall) =>
@@ -206,6 +287,41 @@ describe("IotDevicesTableView", () => {
     await user.click(screen.getByRole("option", { name: "iot.devices.columns.family" }));
     await user.click(screen.getByRole("option", { name: "Mobile" }));
     await waitFor(() => expect(arrayParam(spy.url, "family")).toEqual(["mobile"]));
+  });
+
+  it("filters on the bench reference mark", async () => {
+    const user = userEvent.setup();
+    const spy = server.mount(contract.iot.listIotDevices, {
+      body: devicePage([createIotDevice({ name: "Alpha" })]),
+    });
+    render(
+      <CalibrationFlagProvider isEnabled>
+        <IotDevicesTableView />
+      </CalibrationFlagProvider>,
+    );
+    await screen.findByRole("link", { name: "Alpha" });
+    await user.click(screen.getByRole("button", { name: "common.filter" }));
+    await user.click(screen.getByRole("option", { name: "iot.devices.benchReference.label" }));
+    expect(
+      screen.getByRole("option", { name: "iot.devices.benchReference.unmarked" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("option", { name: "iot.devices.benchReference.marked" }));
+    await waitFor(() => expect(arrayParam(spy.url, "benchReference")).toEqual(["marked"]));
+  });
+
+  it("offers no bench reference filter without calibration", async () => {
+    const user = userEvent.setup();
+    server.mount(contract.iot.listIotDevices, {
+      body: devicePage([createIotDevice({ name: "Alpha" })]),
+    });
+    render(<IotDevicesTableView />);
+    await screen.findByRole("link", { name: "Alpha" });
+    await user.click(screen.getByRole("button", { name: "common.filter" }));
+
+    expect(screen.getByRole("option", { name: "iot.devices.columns.family" })).toBeVisible();
+    expect(
+      screen.queryByRole("option", { name: "iot.devices.benchReference.label" }),
+    ).not.toBeInTheDocument();
   });
 
   it.each(["name", "status", "family", "created"] as const)(

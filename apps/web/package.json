@@ -43,6 +43,7 @@
     "@orpc/contract": "catalog:orpc",
     "@orpc/openapi": "catalog:orpc",
     "@orpc/tanstack-query": "catalog:orpc",
+    "@photostructure/tz-lookup": "^10.0.0",
     "@repo/analytics": "workspace:*",
     "@repo/api": "workspace:*",
     "@repo/auth": "workspace:*",

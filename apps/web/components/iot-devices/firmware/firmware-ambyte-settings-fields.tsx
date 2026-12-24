@@ -1,0 +1,126 @@
+"use client";
+
+import { orpc } from "@/lib/orpc";
+import { useQuery } from "@tanstack/react-query";
+import type { UseFormReturn } from "react-hook-form";
+import { listQueries } from "~/hooks/resource-list-queries";
+
+import type { Experiment } from "@repo/api/domains/experiment/experiment.schema";
+import { listItems } from "@repo/api/shared/listing";
+import { useTranslation } from "@repo/i18n";
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@repo/ui/components/form";
+import { Input } from "@repo/ui/components/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui/components/select";
+
+import type { AmbyteSettingsValues } from "./firmware-ambyte-settings-form";
+import { FirmwareAmbyteTimezoneFields } from "./firmware-ambyte-timezone-fields";
+
+interface FirmwareAmbyteSettingsFieldsProps {
+  form: UseFormReturn<AmbyteSettingsValues>;
+}
+
+/** The experiment, the Wi-Fi network and the time zone an Ambyte's settings image needs. */
+export function FirmwareAmbyteSettingsFields({ form }: FirmwareAmbyteSettingsFieldsProps) {
+  const { t } = useTranslation("iot");
+  const experimentsRead = useQuery(
+    listQueries(orpc).experiments.listExperiments.queryOptions({ input: { scope: "related" } }),
+  );
+
+  const experiments = listItems(experimentsRead.data);
+
+  function renderExperiment(experiment: Experiment) {
+    return (
+      <SelectItem key={experiment.id} value={experiment.id}>
+        {experiment.name}
+      </SelectItem>
+    );
+  }
+
+  return (
+    <>
+      <FormField
+        control={form.control}
+        name="experimentId"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>{t("iot.devices.firmware.flash.ambyte.experiment")}</FormLabel>
+            <Select value={field.value} onValueChange={field.onChange}>
+              <FormControl>
+                <SelectTrigger
+                  className="min-w-0"
+                  aria-label={t("iot.devices.firmware.flash.ambyte.experiment")}
+                >
+                  <SelectValue
+                    placeholder={t("iot.devices.firmware.flash.ambyte.experimentPlaceholder")}
+                  />
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>{experiments.map(renderExperiment)}</SelectContent>
+            </Select>
+            {experimentsRead.isError && (
+              <p className="text-destructive text-sm">
+                {t("iot.devices.firmware.flash.ambyte.experimentsLoadError")}
+              </p>
+            )}
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium">
+          {t("iot.devices.firmware.flash.ambyte.network")}
+        </legend>
+        <p className="text-muted-foreground text-xs">
+          {t("iot.devices.firmware.flash.ambyte.networkHint")}
+        </p>
+        <div className="grid items-start gap-3 sm:grid-cols-2">
+          <FormField
+            control={form.control}
+            name="network.ssid"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("iot.devices.firmware.flash.ambyte.ssid")}</FormLabel>
+                <FormControl>
+                  <Input {...field} autoComplete="off" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="network.password"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t("iot.devices.firmware.flash.ambyte.password")}</FormLabel>
+                <FormControl>
+                  <Input {...field} type="password" autoComplete="off" />
+                </FormControl>
+                <FormDescription>
+                  {t("iot.devices.firmware.flash.ambyte.passwordHint")}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+      </fieldset>
+
+      <FirmwareAmbyteTimezoneFields form={form} />
+    </>
+  );
+}

@@ -4,14 +4,17 @@ import { SettingsCard } from "@/components/shared/settings-card";
 import { useIssueIotCredentials } from "@/hooks/iot/useIssueIotCredentials/useIssueIotCredentials";
 import { useRevokeIotCredentials } from "@/hooks/iot/useRevokeIotCredentials/useRevokeIotCredentials";
 import { useRotateIotCredentials } from "@/hooks/iot/useRotateIotCredentials/useRotateIotCredentials";
+import { useLocale } from "@/hooks/useLocale";
+import { describeApiError } from "@/util/apiError";
 import { KeyRound, Loader2, RefreshCw, ShieldOff } from "lucide-react";
 import { useState } from "react";
 
 import type {
-  IotDeviceWithConnectivity,
+  IotDeviceDetail,
   IssueIotCredentialsResponse,
 } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
+import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 import { CopyButton } from "@repo/ui/components/copy-button";
 import { toast } from "@repo/ui/hooks/use-toast";
@@ -19,8 +22,9 @@ import { toast } from "@repo/ui/hooks/use-toast";
 import { CredentialConfirmDialog } from "./credential-confirm-dialog";
 import { IotCredentialsDialog } from "./iot-credentials-dialog";
 
-export function IotDeviceCredentialsCard({ device }: { device: IotDeviceWithConnectivity }) {
+export function IotDeviceCredentialsCard({ device }: { device: IotDeviceDetail }) {
   const { t } = useTranslation("iot");
+  const locale = useLocale();
   const [issued, setIssued] = useState<IssueIotCredentialsResponse | null>(null);
   const [confirmingRotate, setConfirmingRotate] = useState(false);
   const [confirmingRevoke, setConfirmingRevoke] = useState(false);
@@ -45,11 +49,19 @@ export function IotDeviceCredentialsCard({ device }: { device: IotDeviceWithConn
     },
   });
 
-  const onIssueError = () =>
-    toast({ title: t("iot.devices.credentials.issueError"), variant: "destructive" });
+  const toastFailure = (title: string, error: unknown) =>
+    toast({ title, description: describeApiError(error, t, locale).text, variant: "destructive" });
 
-  const handleIssue = () => issue({ deviceId: device.id }, { onError: onIssueError });
-  const handleRotate = () => rotate({ deviceId: device.id }, { onError: onIssueError });
+  const handleIssue = () =>
+    issue(
+      { deviceId: device.id },
+      { onError: (error) => toastFailure(t("iot.devices.credentials.issueError"), error) },
+    );
+  const handleRotate = () =>
+    rotate(
+      { deviceId: device.id },
+      { onError: (error) => toastFailure(t("iot.devices.credentials.rotateError"), error) },
+    );
   const handleRevoke = () =>
     revoke(
       { deviceId: device.id },
@@ -61,6 +73,13 @@ export function IotDeviceCredentialsCard({ device }: { device: IotDeviceWithConn
 
   return (
     <SettingsCard title={t("iot.devices.detail.credentials.title")} contentClassName="space-y-4">
+      {device.credentialsNotOnUnit && (
+        <Alert>
+          <AlertTitle>{t("iot.devices.credentials.notOnUnit")}</AlertTitle>
+          <AlertDescription>{t("iot.devices.credentials.notOnUnitHint")}</AlertDescription>
+        </Alert>
+      )}
+
       {device.status === "retired" && (
         <p className="text-muted-foreground text-sm">
           {t("iot.devices.credentials.retiredDescription")}
@@ -72,7 +91,7 @@ export function IotDeviceCredentialsCard({ device }: { device: IotDeviceWithConn
           <p className="text-muted-foreground text-sm">
             {device.status === "revoked"
               ? t("iot.devices.credentials.revokedDescription")
-              : t("iot.devices.credentials.registeredDescription")}
+              : t(`iot.devices.credentials.registeredDescription.${device.deviceType}`)}
           </p>
           <Button className="w-fit" onClick={handleIssue} disabled={isIssuing}>
             {isIssuing ? (

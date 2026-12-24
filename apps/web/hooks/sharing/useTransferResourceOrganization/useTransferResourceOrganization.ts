@@ -16,6 +16,8 @@ type UseTransferResourceOrganizationOptions = Pick<
  *
  * The source organization's team grants are dropped server-side in the same
  * transaction: a team cannot hold access outside the organization it belongs to.
+ * A device also leaves that organization's experiments and groups. The dialog says
+ * why a move failed in its own words, so the app-wide toast stays quiet.
  */
 export const useTransferResourceOrganization = (
   options?: UseTransferResourceOrganizationOptions,
@@ -25,6 +27,7 @@ export const useTransferResourceOrganization = (
   return useMutation(
     orpc.sharing.transferResourceOrganization.mutationOptions({
       ...options,
+      meta: { errorToast: false },
       onSettled: async (...args) => {
         for (const queryKey of [
           ...allResourceCacheFamilies(),
@@ -34,6 +37,9 @@ export const useTransferResourceOrganization = (
           // Transferring the last resource out is exactly what unblocks a pending
           // organization deletion, on both sides of the move.
           orpc.organizations.getOrganizationDeletionBlockers.key(),
+          orpc.iot.listDeviceExperiments.key(),
+          orpc.experiments.listExperimentDevices.key(),
+          orpc.iot.listIotDeviceGroupMembers.key(),
         ]) {
           await queryClient.invalidateQueries({ queryKey });
         }

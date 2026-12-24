@@ -1,6 +1,9 @@
 "use client";
 
 import { FirmwareDeliveryGuide } from "@/components/iot-devices/firmware/firmware-delivery-guide";
+import { FirmwareFlashList } from "@/components/iot-devices/firmware/firmware-flash-list";
+import { FirmwareFlashPanel } from "@/components/iot-devices/firmware/firmware-flash-panel";
+import { FirmwareRecalibrationNotice } from "@/components/iot-devices/firmware/firmware-recalibration-notice";
 import { FirmwareReleaseList } from "@/components/iot-devices/firmware/firmware-release-list";
 import { resolveMonitoringPreset } from "@/components/iot-devices/monitoring/monitoring-range";
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
@@ -8,10 +11,12 @@ import { TabBodyHeader } from "@/components/iot-devices/tab-body-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { useDeviceFirmwareHistory } from "@/hooks/iot/useDeviceFirmwareHistory/useDeviceFirmwareHistory";
 import { useIotDevice } from "@/hooks/iot/useIotDevice/useIotDevice";
+import { hasNoReleaseRepository } from "@/hooks/iot/useIotFirmwareReleases/iot-firmware-releases-query";
 import { useIotFirmwareReleases } from "@/hooks/iot/useIotFirmwareReleases/useIotFirmwareReleases";
 import { useLocale } from "@/hooks/useLocale";
 import {
   hasManagedFirmware,
+  isBenchFlashFamily,
   isSameFirmwareVersion,
   latestReportedVersion,
 } from "@/util/firmware-family";
@@ -19,7 +24,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, HelpCircle } from "lucide-reac
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 
-import { getOpenAPIError } from "@repo/api/shared/openapi-error";
+import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { EmptyState } from "@repo/ui/components/empty-state";
@@ -30,9 +35,10 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 const FIRMWARE_LOOKBACK = "last30d" as const;
 
 /**
- * Read-only firmware surface: what this device runs, what JII has published,
- * and how an update reaches it. Rollouts are started from a reviewed workflow,
- * never from here.
+ * Firmware surface: what this device runs, a flash at the bench for whoever may
+ * flash it, what was flashed onto it at a bench, what JII has published, and how
+ * an update reaches it. Rollouts are started from a reviewed workflow, never from
+ * here.
  */
 export default function DeviceFirmwarePage() {
   const { t } = useTranslation("iot");
@@ -60,15 +66,14 @@ export default function DeviceFirmwarePage() {
   const {
     data: releases,
     isLoading,
-    isError,
+    isLoadingError,
     error,
     refetch: refetchReleases,
   } = useIotFirmwareReleases(releasesFamily, { enabled: isManaged });
 
-  // A family with no repository configured yet is a gap, not a fault: the
-  // backend answers 404 for it, and "we publish nothing here yet" is the
-  // honest thing to show rather than a generic failure.
-  const hasNoFirmwareLine = getOpenAPIError(error)?.status === 404;
+  // A family with no repository configured yet is a gap, not a fault. A read of
+  // GitHub that failed is a 404 too, and keeps its error and its retry.
+  const hasNoFirmwareLine = hasNoReleaseRepository(error);
 
   // Families without a JII firmware line have no tab; a direct visit leaves.
   const detailPath = `/${locale}/platform/devices/${deviceId}`;
@@ -88,11 +93,18 @@ export default function DeviceFirmwarePage() {
   const installed = latestReportedVersion(firmwareHistory?.versions ?? []);
   const latest = (releases?.releases ?? []).find((release) => release.latest) ?? null;
 
+  const benchFamily = isBenchFlashFamily(family) ? family : null;
+  // A later read that fails leaves the panel, which may be writing or hold a settings image.
+  const mayFlash =
+    benchFamily !== null &&
+    allowsDeviceAction(device.capabilities, "flashAtBench") &&
+    releases !== undefined;
+
   function renderReleases() {
     if (hasNoFirmwareLine) {
       return <EmptyState size="inline" description={t("iot.devices.firmware.noFirmwareLine")} />;
     }
-    if (isError) {
+    if (isLoadingError) {
       return (
         <EmptyState
           size="inline"
@@ -184,9 +196,25 @@ export default function DeviceFirmwarePage() {
         description={t("iot.devices.firmware.description")}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="space-y-6">
-          <PanelCard title={t("iot.devices.firmware.currentTitle")}>{renderStatus()}</PanelCard>
+          <PanelCard title={t("iot.devices.firmware.currentTitle")}>
+            <div className="space-y-4">
+              {renderStatus()}
+              <FirmwareRecalibrationNotice device={device} />
+            </div>
+          </PanelCard>
+
+          {mayFlash && (
+            <FirmwareFlashPanel
+              family={benchFamily}
+              device={device}
+              releases={releases.releases}
+              reportedVersion={installed}
+            />
+          )}
+
+          <FirmwareFlashList deviceId={deviceId} />
 
           <PanelCard
             title={t("iot.devices.firmware.releasesTitle")}
@@ -197,7 +225,7 @@ export default function DeviceFirmwarePage() {
         </div>
 
         <div className="lg:sticky lg:top-20 lg:self-start">
-          <FirmwareDeliveryGuide defaultOpen />
+          <FirmwareDeliveryGuide defaultOpen hasBenchFlash={mayFlash} />
         </div>
       </div>
     </div>

@@ -1,14 +1,27 @@
 "use client";
 
+import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
 import { useDeleteIotDevice } from "@/hooks/iot/useDeleteIotDevice/useDeleteIotDevice";
+import { useMarkIotDeviceBenchReference } from "@/hooks/iot/useMarkIotDeviceBenchReference/useMarkIotDeviceBenchReference";
 import { useReinstateIotDevice } from "@/hooks/iot/useReinstateIotDevice/useReinstateIotDevice";
 import { useRetireIotDevice } from "@/hooks/iot/useRetireIotDevice/useRetireIotDevice";
+import { useUnmarkIotDeviceBenchReference } from "@/hooks/iot/useUnmarkIotDeviceBenchReference/useUnmarkIotDeviceBenchReference";
 import { useLocale } from "@/hooks/useLocale";
+import { describeApiError } from "@/util/apiError";
 import { resolveDeviceLabel } from "@/util/device-presentation";
-import { Archive, ArchiveRestore, Loader2, ChevronDown, Trash2 } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  BookmarkMinus,
+  BookmarkPlus,
+  Loader2,
+  ChevronDown,
+  Trash2,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { zCalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
 import type { IotDeviceDetail } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
@@ -31,6 +44,8 @@ import {
 } from "@repo/ui/components/dropdown-menu";
 import { toast } from "@repo/ui/hooks/use-toast";
 
+import { familyHoldsCredentials } from "./device-next-action";
+
 /**
  * The detail header's overflow menu: rare, whole-device actions, available
  * from every tab. Deleting lives here rather than as a danger-zone card so
@@ -42,6 +57,7 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
   const { t: tCommon } = useTranslation("common");
   const locale = useLocale();
   const router = useRouter();
+  const isCalibrationEnabled = useIsCalibrationEnabled();
   const [confirming, setConfirming] = useState<"delete" | "retire" | "reinstate" | null>(null);
 
   const { mutate: deleteDevice, isPending: isDeleting } = useDeleteIotDevice({
@@ -62,13 +78,32 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
       setConfirming(null);
     },
   });
+  const { mutate: markBenchReference, isPending: isMarking } = useMarkIotDeviceBenchReference({
+    onSuccess: () => {
+      toast({ title: t("iot.devices.benchReference.markSuccess") });
+    },
+  });
+  const { mutate: unmarkBenchReference, isPending: isUnmarking } = useUnmarkIotDeviceBenchReference(
+    {
+      onSuccess: () => {
+        toast({ title: t("iot.devices.benchReference.unmarkSuccess") });
+      },
+    },
+  );
 
   const isRetired = device.status === "retired";
+  const isBenchReference = device.benchReferenceAt !== null;
   const mayRetire = allowsDeviceAction(device.capabilities, "retire");
   const mayReinstate = allowsDeviceAction(device.capabilities, "reinstate");
   const mayDelete = allowsDeviceAction(device.capabilities, "delete");
+  // The mark only refuses calibration, so it is offered only where calibration is.
+  const isCalibrationFamily = zCalibrationFamily.safeParse(device.deviceType).success;
+  const mayMarkBenchReference =
+    isCalibrationEnabled &&
+    isCalibrationFamily &&
+    allowsDeviceAction(device.capabilities, "markBenchReference");
   const mayChangeLifecycle = isRetired ? mayReinstate : mayRetire;
-  const hasAnyAction = mayChangeLifecycle || mayDelete;
+  const hasAnyAction = mayChangeLifecycle || mayMarkBenchReference || mayDelete;
 
   if (!hasAnyAction) {
     return null;
@@ -76,10 +111,22 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
 
   const isBusy = isDeleting || isRetiring || isReinstating;
   const deviceName = resolveDeviceLabel(device, t);
+  const holdsCredentials = familyHoldsCredentials(device.deviceType);
 
   function confirmSelected() {
     if (confirming === "delete") {
-      deleteDevice({ deviceId: device.id });
+      deleteDevice(
+        { deviceId: device.id },
+        {
+          onError: (error) => {
+            toast({
+              title: t("iot.devices.remove.error"),
+              description: describeApiError(error, t, locale).text,
+              variant: "destructive",
+            });
+          },
+        },
+      );
     } else if (confirming === "retire") {
       retireDevice(
         { deviceId: device.id },
@@ -99,6 +146,45 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
         },
       );
     }
+  }
+
+  function toggleBenchReference() {
+    if (isBenchReference) {
+      unmarkBenchReference(
+        { deviceId: device.id },
+        {
+          onError: () => {
+            toast({ title: t("iot.devices.benchReference.unmarkError"), variant: "destructive" });
+          },
+        },
+      );
+    } else {
+      markBenchReference(
+        { deviceId: device.id },
+        {
+          onError: () => {
+            toast({ title: t("iot.devices.benchReference.markError"), variant: "destructive" });
+          },
+        },
+      );
+    }
+  }
+
+  function renderBenchReferenceItem() {
+    if (!mayMarkBenchReference) {
+      return undefined;
+    }
+    const Icon = isBenchReference ? BookmarkMinus : BookmarkPlus;
+    return (
+      <DropdownMenuItem disabled={isMarking || isUnmarking} onSelect={toggleBenchReference}>
+        <Icon className="text-muted-foreground mr-2 size-4" />
+        {t(
+          isBenchReference
+            ? "iot.devices.actions.unmarkBenchReference"
+            : "iot.devices.actions.markBenchReference",
+        )}
+      </DropdownMenuItem>
+    );
   }
 
   function renderLifecycleItem() {
@@ -144,7 +230,9 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
     },
     reinstate: {
       title: t("iot.devices.reinstate.title"),
-      body: t("iot.devices.reinstate.confirm", { name: deviceName }),
+      body: holdsCredentials
+        ? t("iot.devices.reinstate.confirm.credentials", { name: deviceName })
+        : t("iot.devices.reinstate.confirm.noCredentials", { name: deviceName }),
       action: t("iot.devices.actions.reinstate"),
       destructive: false,
     },
@@ -161,6 +249,7 @@ export function DeviceHeaderActions({ device }: { device: IotDeviceDetail }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {renderBenchReferenceItem()}
           {renderLifecycleItem()}
           {mayDelete && (
             <DropdownMenuItem

@@ -21,6 +21,13 @@ describe("FirmwareDeliveryGuide", () => {
     expect(screen.getByText("iot.devices.firmware.guide.intro")).toBeInTheDocument();
     expect(screen.getByText("iot.devices.firmware.guide.step1")).toBeInTheDocument();
     expect(screen.getByText("iot.devices.firmware.guide.step4")).toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.firmware.guide.bench")).not.toBeInTheDocument();
+  });
+
+  it("points to Flash at the bench only where the page offers it", () => {
+    render(<FirmwareDeliveryGuide defaultOpen hasBenchFlash />);
+
+    expect(screen.getByText("iot.devices.firmware.guide.bench")).toBeInTheDocument();
   });
 
   it("copies the job document example and confirms it", async () => {

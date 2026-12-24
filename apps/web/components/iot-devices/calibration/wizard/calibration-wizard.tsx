@@ -29,6 +29,7 @@ import type {
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { serialsMatch } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import type { CalibrationWriteResults } from "@repo/iot";
 import { canWriteCalibration, isSensorFamily, writeCalibrationBlocks } from "@repo/iot";
@@ -156,7 +157,16 @@ export function CalibrationWizard({
   // Told which device, or left to find out. A bench asks the port and holds the answer
   // against the fleet; the query is already in cache from the page that opened this.
   const fleet = useIotDevices({ enabled: deviceId === undefined });
-  const onPort = unitOnPort(capture.connection?.identity.deviceId, family, fleet.data);
+  const unitSerial = capture.connection?.identity.deviceId;
+  // Family as well as serial: two families could print the same identifier, and a procedure is
+  // only ever run against the family it was written for.
+  const fleetDevice = fleet.data?.find(
+    (device) =>
+      unitSerial !== undefined &&
+      device.deviceType === family &&
+      serialsMatch(unitSerial, device.serialNumber, family),
+  );
+  const onPort = unitOnPort(unitSerial, { device: fleetDevice ?? null });
   // Nobody named a device, so this is a bench working through whatever is put on it.
   const isSitting = deviceId === undefined;
   const resolved = onPort.kind === "registered" ? onPort.device.id : null;

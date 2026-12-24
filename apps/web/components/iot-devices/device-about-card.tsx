@@ -1,12 +1,17 @@
 "use client";
 
+import { useIsCalibrationEnabled } from "@/components/calibrations/calibration-flag-context";
+import { OwningOrganizationField } from "@/components/organizations/owning-organization-field";
+import { personName } from "@/components/people/person-name";
 import { CollaboratorsAboutRow } from "@/components/sharing/collaborators-about-row";
 import { useLocalDateFormat } from "@/hooks/useLocalDateFormat";
 import { useLocale } from "@/hooks/useLocale";
 import { presentDevice, resolveDeviceRoleLabels } from "@/util/device-presentation";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 import type { ReactNode } from "react";
+import { useFeatureFlagEnabled } from "~/providers/posthog-context";
 
+import { FEATURE_FLAGS } from "@repo/analytics";
 import type { IotDeviceDetail } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import { Card } from "@repo/ui/components/card";
@@ -25,6 +30,11 @@ export function DeviceAboutCard({ device }: { device: IotDeviceDetail }) {
   const locale = useLocale();
   const format = useLocalDateFormat("en-US");
   const formatLastSeen = useFormatLastSeen();
+  const isCalibrationEnabled = useIsCalibrationEnabled();
+  const isTransferEnabled = useFeatureFlagEnabled(FEATURE_FLAGS.DEVICE_TRANSFER);
+
+  // The server already withholds the capability from a phone's own device.
+  const canTransfer = device.capabilities.canTransfer && isTransferEnabled === true;
 
   const present = presentDevice({
     name: device.name,
@@ -32,6 +42,13 @@ export function DeviceAboutCard({ device }: { device: IotDeviceDetail }) {
     id: device.serialNumber,
   });
   const roleLabels = resolveDeviceRoleLabels(present, t);
+  const benchReferenceSetBy =
+    !isCalibrationEnabled || device.benchReferenceAt === null
+      ? null
+      : t("iot.devices.benchReference.setBy", {
+          name: personName({ displayName: device.benchReferenceByName }, t),
+          date: format.date(device.benchReferenceAt),
+        });
 
   return (
     <Card padding="none" className="shadow-xs rounded-xl p-5">
@@ -59,6 +76,9 @@ export function DeviceAboutCard({ device }: { device: IotDeviceDetail }) {
         <Row label={t("iot.devices.detail.meta.lastSeen")}>
           {formatLastSeen(device.connectivity)}
         </Row>
+        {benchReferenceSetBy !== null && (
+          <Row label={t("iot.devices.benchReference.label")}>{benchReferenceSetBy}</Row>
+        )}
         <CollaboratorsAboutRow
           resourceType="device"
           resourceId={device.id}
@@ -66,6 +86,15 @@ export function DeviceAboutCard({ device }: { device: IotDeviceDetail }) {
           enabled={device.capabilities.canShare}
         />
       </dl>
+      <div className="mt-3">
+        <OwningOrganizationField
+          resourceType="device"
+          resourceId={device.id}
+          organizationId={device.organizationId}
+          organizationName={device.organizationName}
+          canTransfer={canTransfer}
+        />
+      </div>
       <div className="mt-4 empty:hidden">
         <DeviceEquipmentLink device={device} />
       </div>
