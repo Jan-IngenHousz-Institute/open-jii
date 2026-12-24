@@ -389,22 +389,64 @@ export class IotCalibrationRunRepository {
 
   async listCalibrationsByDevice(deviceId: string): Promise<Result<DeviceCalibrationDto[]>> {
     return tryCatch(async () => {
-      const rows = await this.calibrationRowsByDevice(deviceId);
+      const rows = await this.database
+        .select()
+        .from(deviceCalibrations)
+        .where(eq(deviceCalibrations.deviceId, deviceId))
+        .orderBy(desc(deviceCalibrations.validFrom));
       return this.withWrites(this.database, rows);
     });
   }
 
-  /** As listCalibrationsByDevice, without the exchanges a read of what is in force never shows. */
+  /**
+   * As listCalibrationsByDevice, without the exchanges a read of what is in force never shows,
+   * and with each run's firmware. Left-joined to the version, so a run without one never hides
+   * its calibration.
+   */
   async listCalibrationSummariesByDevice(
     deviceId: string,
   ): Promise<Result<DeviceCalibrationSummaryDto[]>> {
     return tryCatch(async () => {
-      const rows = await this.calibrationRowsByDevice(deviceId);
+      const rows = await this.database
+        .select({
+          calibration: deviceCalibrations,
+          run: {
+            inputSource: calibrationRuns.inputSource,
+            firmwareVersion: calibrationRuns.firmwareVersion,
+            createdAt: calibrationRuns.createdAt,
+          },
+          version: {
+            id: calibrationDefinitionVersions.id,
+            minFirmwareVersion: calibrationDefinitionVersions.minFirmwareVersion,
+            maxFirmwareVersion: calibrationDefinitionVersions.maxFirmwareVersion,
+          },
+        })
+        .from(deviceCalibrations)
+        .innerJoin(calibrationRuns, eq(deviceCalibrations.runId, calibrationRuns.id))
+        .leftJoin(
+          calibrationDefinitionVersions,
+          eq(calibrationRuns.definitionVersionId, calibrationDefinitionVersions.id),
+        )
+        .where(eq(deviceCalibrations.deviceId, deviceId))
+        .orderBy(desc(deviceCalibrations.validFrom));
       const writes = await this.writeSummariesByCalibration(
         this.database,
-        rows.map((row) => row.id),
+        rows.map(({ calibration }) => calibration.id),
       );
-      return rows.map((row) => this.parseCalibration(row, writes.get(row.id) ?? []));
+
+      return rows.map(({ calibration, run, version }) => ({
+        ...this.parseCalibration(calibration, writes.get(calibration.id) ?? []),
+        run: {
+          ...run,
+          versionRange:
+            version === null
+              ? null
+              : {
+                  minFirmwareVersion: version.minFirmwareVersion,
+                  maxFirmwareVersion: version.maxFirmwareVersion,
+                },
+        },
+      }));
     });
   }
 
@@ -558,14 +600,6 @@ export class IotCalibrationRunRepository {
       rows.map((row) => row.id),
     );
     return rows.map((row) => this.parseCalibration(row, writes.get(row.id) ?? []));
-  }
-
-  private calibrationRowsByDevice(deviceId: string) {
-    return this.database
-      .select()
-      .from(deviceCalibrations)
-      .where(eq(deviceCalibrations.deviceId, deviceId))
-      .orderBy(desc(deviceCalibrations.validFrom));
   }
 
   /** Each calibration's writes, oldest first. */

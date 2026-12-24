@@ -1,5 +1,8 @@
 import { Injectable } from "@nestjs/common";
 
+import { firmwareRangeHolds } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { FirmwareRange } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+
 import { Result, failure, success } from "../../../../common/utils/fp-utils";
 import type {
   ActiveCalibrationBlockDto,
@@ -30,7 +33,11 @@ export class GetActiveDeviceCalibrationUseCase {
       return success(null);
     }
 
-    return success({ deviceId, blocks: this.newestBlockPerName(history.value) });
+    return success({
+      deviceId,
+      blocks: this.newestBlockPerName(history.value),
+      benchFirmware: this.benchFirmware(history.value),
+    });
   }
 
   /** Approvals arrive newest first, so the first sighting of a block is the one in force. */
@@ -56,10 +63,44 @@ export class GetActiveDeviceCalibrationUseCase {
           // calibration's own time waits for every block, which a block in force need not.
           writtenToDeviceAt: calibration.blockWrittenAt[name],
           writeResult: calibration.writeResults?.[name] ?? null,
+          firmwareRange: this.madeFor(calibration),
+          onDevice: this.newestOnDevice(history, name),
         };
       }
     }
 
     return inForce;
+  }
+
+  private newestOnDevice(
+    history: DeviceCalibrationSummaryDto[],
+    name: string,
+  ): ActiveCalibrationBlockDto["onDevice"] {
+    const written = history.find((calibration) => calibration.blockWrittenAt[name] != null);
+    return written === undefined
+      ? null
+      : { calibrationId: written.id, firmwareRange: this.madeFor(written) };
+  }
+
+  /**
+   * A bench tool's run records the latest version when it names none, and is not held to its
+   * range; a run older than the versions took the range its calibration had later. The unit's
+   * own firmware in the run is what shows the range applied to it.
+   */
+  private madeFor({ run }: DeviceCalibrationSummaryDto): FirmwareRange | null {
+    const isRangeProven = firmwareRangeHolds(run.versionRange, run.firmwareVersion) === true;
+    return isRangeProven ? run.versionRange : null;
+  }
+
+  /** Read from the platform's own runs only: a bench tool may hand in a session months old. */
+  private benchFirmware(
+    history: DeviceCalibrationSummaryDto[],
+  ): ActiveDeviceCalibrationDto["benchFirmware"] {
+    const reports = history.flatMap(({ run }) =>
+      run.inputSource === "bench_wizard" && run.firmwareVersion !== null
+        ? [{ version: run.firmwareVersion, reportedAt: run.createdAt }]
+        : [],
+    );
+    return reports.sort((a, b) => b.reportedAt.getTime() - a.reportedAt.getTime()).at(0) ?? null;
   }
 }

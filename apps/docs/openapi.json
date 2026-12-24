@@ -36884,6 +36884,112 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "firmwareRange": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "minFirmwareVersion": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "maxLength": 32,
+                                            "pattern": "^\\d+(\\.\\d+){1,2}$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "maxFirmwareVersion": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "maxLength": 32,
+                                            "pattern": "^\\d+(\\.\\d+){1,2}$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "minFirmwareVersion",
+                                      "maxFirmwareVersion"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The firmware range of the version the run relied on. Null when the run named no firmware, or named one outside that range, so the range does not say which firmware the calibration was made for."
+                              },
+                              "onDevice": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "calibrationId": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "firmwareRange": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "minFirmwareVersion": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "maxLength": 32,
+                                                    "pattern": "^\\d+(\\.\\d+){1,2}$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "maxFirmwareVersion": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "maxLength": 32,
+                                                    "pattern": "^\\d+(\\.\\d+){1,2}$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "minFirmwareVersion",
+                                              "maxFirmwareVersion"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The firmware range of the version the run relied on. Null when the run named no firmware, or named one outside that range, so the range does not say which firmware the calibration was made for."
+                                      }
+                                    },
+                                    "required": [
+                                      "calibrationId",
+                                      "firmwareRange"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -36892,15 +36998,43 @@
                               "runId",
                               "validFrom",
                               "writtenToDeviceAt",
-                              "writeResult"
+                              "writeResult",
+                              "firmwareRange",
+                              "onDevice"
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "benchFirmware": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "string"
+                                },
+                                "reportedAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                }
+                              },
+                              "required": [
+                                "version",
+                                "reportedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
                         "deviceId",
-                        "blocks"
+                        "blocks",
+                        "benchFirmware"
                       ],
                       "additionalProperties": false
                     },

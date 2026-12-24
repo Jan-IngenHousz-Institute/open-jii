@@ -99,6 +99,12 @@ const FIRMWARE_RANGE_ORDER = {
   path: ["maxFirmwareVersion"],
 };
 
+/** The firmware a version applies to, from its oldest to its newest; a null end is open. */
+export const zFirmwareRange = z.object({
+  minFirmwareVersion: zFirmwareVersion.nullable(),
+  maxFirmwareVersion: zFirmwareVersion.nullable(),
+});
+
 // Whether an array holds integers is the output schema's call, checked against its spec.
 export const zCoefficientValue = z.union([z.number().finite(), z.array(z.number().finite())]);
 
@@ -686,6 +692,12 @@ export const zDeviceCalibration = z.object({
 
 export const zDeviceCalibrationList = z.array(zDeviceCalibration);
 
+const zMadeForRange = zFirmwareRange
+  .nullable()
+  .describe(
+    "The firmware range of the version the run relied on. Null when the run named no firmware, or named one outside that range, so the range does not say which firmware the calibration was made for.",
+  );
+
 /**
  * One block of coefficients the device is running on, and the session that put it there.
  *
@@ -703,11 +715,17 @@ export const zActiveCalibrationBlock = z.object({
   validFrom: z.string().datetime(),
   writtenToDeviceAt: z.string().datetime().nullable(),
   writeResult: zCalibrationWriteResult.nullable(),
+  firmwareRange: zMadeForRange,
+  // The newest calibration of this block that verified on the unit. Until the one in force is
+  // written it is an earlier one, and null while the unit never took any.
+  onDevice: z.object({ calibrationId: z.string().guid(), firmwareRange: zMadeForRange }).nullable(),
 });
 
 export const zActiveDeviceCalibration = z.object({
   deviceId: z.string().guid(),
   blocks: z.record(zCoefficientName, zActiveCalibrationBlock),
+  // What the unit named at the bench in its newest approved run; null when it named none there.
+  benchFirmware: z.object({ version: z.string(), reportedAt: z.string().datetime() }).nullable(),
 });
 
 export const zDeviceCalibrationPathParam = z.object({
@@ -823,12 +841,6 @@ export function firmwareCeilingIssue(
   return null;
 }
 
-/** The firmware a version applies to, from its oldest to its newest; a null end is open. */
-export interface FirmwareRange {
-  minFirmwareVersion: string | null;
-  maxFirmwareVersion: string | null;
-}
-
 /** Why a device's firmware falls outside a version's range, or null when the range holds it. */
 export function firmwareRangeIssue(
   range: FirmwareRange,
@@ -838,6 +850,66 @@ export function firmwareRangeIssue(
     firmwareFloorIssue(range.minFirmwareVersion, reported) ??
     firmwareCeilingIssue(range.maxFirmwareVersion, reported)
   );
+}
+
+/** Whether a range holds a firmware, or null when either is unknown or the firmware carries no number. */
+export function firmwareRangeHolds(
+  range: FirmwareRange | null,
+  firmware: string | null,
+): boolean | null {
+  const isComparable =
+    range !== null && firmware !== null && parseFirmwareVersion(firmware) !== null;
+  return isComparable ? firmwareRangeIssue(range, firmware) === null : null;
+}
+
+/** A block whose coefficients on the unit were made for other firmware than the unit runs. */
+export interface OutdatedCalibrationBlock {
+  name: string;
+  runId: string;
+  /** The firmware the coefficients on the unit were made for. */
+  madeFor: FirmwareRange;
+  /** The unit still holds an earlier calibration than the one in force. */
+  isEarlierOnDevice: boolean;
+  /** The calibration in force was made for this firmware and can still be written. */
+  isWriteEnough: boolean;
+}
+
+/**
+ * The blocks that need recalibration on the given firmware. A block is judged by the calibration
+ * the unit holds, and by the one in force only while the unit never took any, so an approval
+ * changes nothing until it is written and verified. An unknown range or firmware marks nothing.
+ */
+export function outdatedCalibrationBlocks(
+  calibration: ActiveDeviceCalibration,
+  firmware: string,
+): OutdatedCalibrationBlock[] {
+  // A later approval supersedes the ones before it, and only the newest can still be written.
+  const [newestApproval] = Object.values(calibration.blocks)
+    .map(({ validFrom }) => validFrom)
+    .sort()
+    .reverse();
+
+  return Object.entries(calibration.blocks).flatMap(([name, block]) => {
+    const { calibrationId, firmwareRange: madeFor } = block.onDevice ?? block;
+    const isOutdated = madeFor !== null && firmwareRangeHolds(madeFor, firmware) === false;
+    if (!isOutdated) {
+      return [];
+    }
+
+    const isEarlierOnDevice = calibrationId !== block.calibrationId;
+    return [
+      {
+        name,
+        runId: block.runId,
+        madeFor,
+        isEarlierOnDevice,
+        isWriteEnough:
+          isEarlierOnDevice &&
+          block.validFrom === newestApproval &&
+          firmwareRangeHolds(block.firmwareRange, firmware) === true,
+      },
+    ];
+  });
 }
 
 /** A range whose newest is below its oldest holds no firmware at all. */
@@ -1034,6 +1106,7 @@ function checkCoefficient(
 }
 
 export type CalibrationFamily = z.infer<typeof zCalibrationFamily>;
+export type FirmwareRange = z.infer<typeof zFirmwareRange>;
 export type CoefficientSpec = z.infer<typeof zCoefficientSpec>;
 export type CalibrationOutputSchema = z.infer<typeof zCalibrationOutputSchema>;
 export type CalibrationBlockStatus = z.infer<typeof zCalibrationBlockStatus>;
