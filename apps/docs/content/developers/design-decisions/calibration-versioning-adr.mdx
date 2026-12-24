@@ -86,6 +86,15 @@ Separate the editable draft from the version runs rely on, as workbooks do.
 12. **Release is not Publish.** Publish changes who can see a calibration; Release
     freezes it for runs. A draft can be private or public, and so can a released
     calibration.
+13. **A device outgrows a calibration by firmware.** A block needs recalibration when
+    the device's firmware falls outside the range of the version its calibration ran.
+    Nothing is stored. `GET /api/v1/devices/{deviceId}/calibration` gives each block's
+    range, for the calibration in force and for the one the unit last verified, and
+    the browser compares them with the firmware, which is the newest in time of the
+    last succeeded flash, the last report and what the unit named in its last approved
+    bench run. The unit's own calibration decides, so an approval clears the mark only
+    once it is written and verified. A range is left out when the run's own firmware
+    does not fall inside it, since it then says nothing about that run.
 
 Calibrations that existed before this change were released as version 1 when they
 had a run that produced coefficients: one that reached computed or approved, or a
@@ -131,7 +140,5 @@ calibration became a draft, and its earlier runs test runs.
   the server picks the version when the run is created.
 - A bench sitting started for a tray of units does not yet ask once which version to
   run.
-- A device does not yet show that it needs recalibration when its firmware leaves
-  the range of the version it was calibrated with.
 
 See [Calibration](/guide/devices-protocols/calibration) for the researcher workflow.

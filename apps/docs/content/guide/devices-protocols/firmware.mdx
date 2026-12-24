@@ -47,7 +47,10 @@ credentials and Wi-Fi settings in the same session, as
    version, the panel judges releases against the newest version the platform
    knows for the device, from its reports or its last flash. If the platform
    knows none either, the unit is treated as blank: the newest stable release
-   is picked and no release is refused.
+   is picked and no release is refused. If a calibration on the device was made
+   for other firmware than the release you picked, the panel says so here, as
+   [After a flash the calibration may no longer fit](#after-a-flash-the-calibration-may-no-longer-fit)
+   describes.
 3. Select **Flash** (or **Reflash**). The flash runs on the port you already
    chose, without asking for it again.
 4. The page downloads the release and checks each image against the SHA-256 in
@@ -168,6 +171,26 @@ the unit on the way if nobody has. You need the same browser and cable as above.
    unit on the port is the device before it writes.
 
 Stay on the page until the flash ends: leaving it closes the port.
+
+### After a flash the calibration may no longer fit
+
+A flash leaves the coefficients on the unit, but the new firmware may read them
+in another way. Each version of a calibration therefore names the
+[range of firmware](/guide/devices-protocols/calibration#versions-and-firmware-ranges)
+it applies to, and going to a newer or an older release can take the device out
+of it.
+
+The panel warns you before that happens. When the release you pick is outside
+the range of a calibration on the device, it names the calibration and the range
+it was made for. You can still flash.
+
+Afterwards **On this device** marks that calibration **Needs recalibration** and
+gives the firmware the device runs next to the range. **Open Calibration**, for
+people with **Can edit**, leads to the device's **Calibration** tab, which shows
+the same mark.
+[Needs recalibration](/guide/devices-protocols/calibration#needs-recalibration)
+says how it is worked out and what clears it. After a flash on the **Flash a
+unit** page, look for the mark on the device's own tabs.
 
 ### When a flash stops
 
