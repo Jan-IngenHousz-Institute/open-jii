@@ -1,0 +1,133 @@
+# Device jobs rig
+
+A firmware rollout is an AWS IoT job, and AWS IoT has no local version. This app is a stand-in for
+the part of it that rollouts use, together with as many virtual Ambytes as you ask for. Use it to
+run rollout code on your laptop with no AWS account and no hardware. It is never deployed.
+
+The virtual Ambyte copies the firmware at commit `2f97061090` (v2.25.1) of `ambyte-iot`. The files
+under `src/virtual-ambyte/` name the C files they copy. If the two disagree, the firmware is right
+and this app has a bug.
+
+## Start it
+
+```bash
+pnpm --filter device-jobs-rig dev --healthy 3 --rolls-back 1 --never-connects 1 --running-version 1.2.0
+```
+
+The terminal prints a line for every change on every unit. It prints the whole list when a job
+ends, and whenever you press Enter. To see something happen without the backend, send an example
+job for an empty v1.3.0 image from a second terminal:
+
+```bash
+pnpm --filter device-jobs-rig example --count 5
+```
+
+Three units succeed with running version 1.3.0. One fails with `new image rolled back after
+reboot`. The last one never connects, so its execution stays queued and the job never completes.
+`example` also takes `--version`, `--family`, `--prefix` and `--endpoint`. Try `--family ambit` and
+every unit that is online rejects the job.
+
+## Behaviours
+
+Each is an option that takes a count, and the counts add up to one numbered series
+(`virtual-ambyte-001` and on, or your own `--prefix`). With no counts you get three healthy units.
+
+| Option                      | What the unit does                                    | What the job shows                             |
+| --------------------------- | ----------------------------------------------------- | ---------------------------------------------- |
+| `--healthy`                 | Downloads, checks, reboots, confirms the image        | `SUCCEEDED`, `running this version`            |
+| `--rolls-back`              | Boots the image, never gets online, goes back         | `FAILED`, `new image rolled back after reboot` |
+| `--busy`                    | Has another maintenance task, asks again later        | stays `QUEUED`, nothing reported               |
+| `--never-connects`          | Stays offline                                         | stays `QUEUED`                                 |
+| `--no-jobs-policy`          | Connects, and the broker refuses its job topics       | stays `QUEUED`                                 |
+| `--protects-before-install` | Refuses to flash on a weak battery, asks again later  | stays `QUEUED`, nothing reported               |
+| `--protects-during-install` | The same, after it reported the start                 | stays `IN_PROGRESS` until the job's timeout    |
+| `--refuses-signature`       | Trusts another key than the one that signed the image | `FAILED`, `signature_invalid`                  |
+
+A busy or protecting unit stays that way, unless `--recovers-after 2` lets it recover on its second
+retry.
+
+The backend targets devices by the thing names in its database. Give units those names with
+`--thing`, as often as you like:
+
+```bash
+pnpm --filter device-jobs-rig dev --thing seed-ambyte-gw-01=healthy --thing seed-ambyte-gw-02=busy
+```
+
+A target that no unit answers for stays queued, like a unit that never connects.
+
+## Versions and signatures
+
+Units start on 2.24.0. From v2.12.0 on, an Ambyte installs only what the release key signed, so a
+rollout of a real release works and the unsigned example image fails with `signature_invalid`. Start
+units on an older version with `--running-version` to let them take unsigned images. If you sign your
+own images, name your key's digest with `--trusted-key`. The default is the production key.
+
+## Waits
+
+The real waits are too long to sit through, so these are short by default.
+
+| Option                  | Default | On a real Ambyte or on AWS                                                |
+| ----------------------- | ------- | ------------------------------------------------------------------------- |
+| `--retry-seconds`       | 10      | 10 minutes until a busy or protecting unit asks again                     |
+| `--reboot-seconds`      | 2       | Not measured. It includes the boot and joining the network again          |
+| `--health-gate-seconds` | 5       | 5 minutes for a new image to get online before the unit rolls back        |
+| `--minute-seconds`      | 60      | A minute, for `maximumPerMinute` and `inProgressTimeoutInMinutes` in jobs |
+
+## Point AWS clients at it
+
+Job calls and image uploads both go to `http://localhost:8930`. The rig reads from the request's
+signature which service a call is for, so any credentials will do. The backend's own settings are in
+its README.
+
+- CreateJob, DescribeJob, GetJobDocument, ListJobExecutionsForJob, DescribeJobExecution, CancelJob
+  and CancelJobExecution work as the SDK sends them. A setting of CreateJob that the rig does not act on,
+  such as a schedule or a thing group, gets an `InvalidRequestException` instead of being ignored.
+- PutObject and HeadObject work, and a wrong SHA-256 or CRC32 is refused.
+- In a job document, `${aws:iot:s3-presigned-url:https://s3.<region>.amazonaws.com/<bucket>/<key>}`
+  becomes a signed https link to the stored object, made anew each time a unit asks.
+
+Devices connect over MQTT with TLS on 8931, and download over https on 8932. Change the ports with
+`--http-port`, `--mqtt-port` and `--download-port`. Everything listens on this machine only.
+
+To see how your code takes throttling, switch it on for a while. The SDK makes three
+attempts by itself, within a few seconds, so the rig refuses to throttle for less than 10:
+
+```bash
+curl -X PUT "http://localhost:8930/rig/throttle?seconds=60"
+curl -X DELETE http://localhost:8930/rig/throttle
+```
+
+## What it does not know
+
+Jobs and images live in memory. Restart the rig and they are gone, and a job the backend still
+follows answers `ResourceNotFoundException`.
+
+Some answers are a reading of the AWS documentation that nobody has compared with AWS yet:
+
+- The abort rule divides the failures by the number of things the job was offered to. AWS may divide
+  by the number that ran it, and would then abort earlier.
+- More than 100 targets answers `LimitExceededException`.
+- Canceling a job that already ended answers `InvalidRequestException`, and so does a presigned link
+  in a job without a presign role.
+- The first things get their job in the instant after CreateJob, and the next ones exactly a minute
+  later. AWS spreads them in its own way.
+
+## Keys
+
+The rig makes a certificate authority, a server certificate and one certificate per unit each time it
+starts, in `.certificates/`, which git ignores. A certificate from the last run does not work in the
+next.
+
+A virtual Ambyte takes an endpoint, a client id, a certificate and a key, and nothing in it knows
+about the rig. That is what it will need to connect to AWS on dev one day.
+
+## Work on it
+
+```bash
+pnpm --filter device-jobs-rig test
+pnpm --filter device-jobs-rig check-types
+pnpm --filter device-jobs-rig lint
+```
+
+The tests call the rig with the real AWS SDK clients, on ports the system picks. They sign images
+with a key they make themselves.
