@@ -47,7 +47,7 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
     }
     return replacedAt === null
       ? t("iot.calibration.run.blockUnwritten")
-      : t("iot.calibration.run.blockNeverWritten");
+      : t("iot.calibration.run.blockUnwrittenInForce");
   }
 
   function renderBlock([block, writtenAt]: (typeof blocks)[number]) {

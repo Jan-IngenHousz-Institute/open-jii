@@ -9,25 +9,46 @@ import nlIot from "@repo/i18n/locales/nl-NL/iot.json";
  * checked here: the record, the In force card and the wizard call a write verified, in one word.
  */
 const BUNDLES = [
-  ["en-US", enIot, { verified: "verified", notCompleted: "Not completed", confirmed: "confirm" }],
+  [
+    "en-US",
+    enIot,
+    {
+      verified: "verified",
+      notCompleted: "Not completed",
+      confirmed: "confirm",
+      inForce: "in force",
+    },
+  ],
   [
     "nl-NL",
     nlIot,
-    { verified: "geverifieerd", notCompleted: "Niet voltooid", confirmed: "bevestig" },
+    {
+      verified: "geverifieerd",
+      notCompleted: "Niet voltooid",
+      confirmed: "bevestig",
+      inForce: "van kracht",
+    },
   ],
   [
     "de-DE",
     deIot,
-    { verified: "verifiziert", notCompleted: "Nicht abgeschlossen", confirmed: "bestätig" },
+    {
+      verified: "verifiziert",
+      notCompleted: "Nicht abgeschlossen",
+      confirmed: "bestätig",
+      inForce: "in Kraft",
+    },
   ],
 ] satisfies [string, typeof enIot, Record<string, string>][];
 
 const WRITE_STATE_KEYS = [
   "active.unconfirmed",
   "run.writtenAt",
+  "run.writtenAtRest",
   "run.writeIncomplete",
   "run.blockWritten",
   "run.blockUnwritten",
+  "run.blockUnwrittenInForce",
   "write.hint",
   "write.verified",
   "write.failed",
@@ -65,6 +86,14 @@ describe.each(BUNDLES)("calibration record strings in %s", (locale, bundle, word
   it("reads a write that did not verify every block as not completed", () => {
     expect(run.writeIncomplete).toMatch(new RegExp(`^${words.notCompleted}`));
   });
+
+  // A write can still verify a block after a later approval replaced it, and the list shows that.
+  it.each(["writtenAtRest", "blockUnwrittenInForce"])(
+    "says a replaced block was not verified while it was in force in %s",
+    (key) => {
+      expect(run[key]).toContain(words.inForce);
+    },
+  );
 
   it("names both people and the review", () => {
     expect(run.requestedBy?.trim()).toBeTruthy();

@@ -396,7 +396,7 @@ describe("CalibrationWriteRecord", () => {
     );
 
     const [par, led] = screen.getAllByRole("listitem");
-    expect(within(par).getByText("iot.calibration.run.blockNeverWritten")).toBeInTheDocument();
+    expect(within(par).getByText("iot.calibration.run.blockUnwrittenInForce")).toBeInTheDocument();
     expect(within(par).getByText("iot.calibration.run.blockReplaced")).toBeInTheDocument();
     expect(within(led).getByText("iot.calibration.run.blockUnwritten")).toBeInTheDocument();
     expect(within(led).queryByText("iot.calibration.run.blockReplaced")).toBeNull();
@@ -418,6 +418,30 @@ describe("CalibrationWriteRecord", () => {
 
     expect(screen.getByText("iot.calibration.run.writtenAtRest")).toBeInTheDocument();
     expect(screen.queryByText("iot.calibration.run.writtenAt")).toBeNull();
+  });
+
+  it("says a block verified only after it was replaced was not verified while in force", () => {
+    render(
+      <CalibrationWriteRecord
+        applied={createDeviceCalibration({
+          ...WRITTEN,
+          blocks: TWO_BLOCKS,
+          blockSupersededAt: { par: null, led: "2026-09-01T10:10:00.000Z" },
+          writes: [
+            write("66666666-6666-4666-8666-666666666661", FIRST_REPORT),
+            write("66666666-6666-4666-8666-666666666662", SECOND_REPORT, {
+              results: { par: { verified: true }, led: { verified: true } },
+            }),
+          ],
+          blockWrittenAt: { par: FIRST_REPORT, led: null },
+        })}
+      />,
+    );
+
+    expect(screen.getByText("iot.calibration.run.writtenAtRest")).toBeInTheDocument();
+    const [, led] = screen.getAllByRole("listitem");
+    expect(within(led).getByText("iot.calibration.run.blockUnwrittenInForce")).toBeInTheDocument();
+    expect(within(led).getByText("iot.calibration.run.blockReplaced")).toBeInTheDocument();
   });
 
   it("says nothing about a replacement while the calibration is in force", () => {
