@@ -6,6 +6,7 @@ import type { UseFormReturn } from "react-hook-form";
 import { z } from "zod";
 
 import { useTranslation } from "@repo/i18n";
+import { deviceNameIssue } from "@repo/iot";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -24,15 +25,42 @@ type Translate = ReturnType<typeof useTranslation>["t"];
 // Leaves room for the turn the name ends on, within the contract's 255 characters.
 const PREFIX_MAX_LENGTH = 240;
 
-/** What the sitting names a new unit. An empty name gives the unit its turn's. */
-export function sittingPrepareFormSchema(t: Translate) {
+/** What a unit is named when nobody names it by hand: the tray's prefix, then its turn. */
+export function turnNameOf(prefix: string, turn: number): string {
+  return `${prefix.trim()} ${String(turn).padStart(2, "0")}`;
+}
+
+/**
+ * What the sitting names a new unit in its turn. An empty name gives the unit its turn's. A
+ * calibration that writes the name onto the unit limits it to `writtenMaxLength` characters.
+ */
+export function sittingPrepareFormSchema(t: Translate, turn: number, writtenMaxLength?: number) {
+  function writtenNameIssue(name: string): string | null {
+    const rule = writtenMaxLength === undefined ? null : deviceNameIssue(name, writtenMaxLength);
+    if (rule === null) return null;
+    return rule === "tooLong"
+      ? t("iot.calibration.sitting.prepare.nameTooLong", { name, max: writtenMaxLength })
+      : t("iot.calibration.sitting.prepare.nameUnwritable", { name });
+  }
+
   return z.object({
     prefix: z
       .string()
       .trim()
       .min(1, t("iot.calibration.sitting.prepare.prefixRequired"))
-      .max(PREFIX_MAX_LENGTH),
-    name: z.string().trim().max(255),
+      .max(PREFIX_MAX_LENGTH)
+      .superRefine((prefix, context) => {
+        const message = writtenNameIssue(turnNameOf(prefix, turn));
+        if (message !== null) context.addIssue({ code: "custom", message });
+      }),
+    name: z
+      .string()
+      .trim()
+      .max(255)
+      .superRefine((name, context) => {
+        const message = name === "" ? null : writtenNameIssue(name);
+        if (message !== null) context.addIssue({ code: "custom", message });
+      }),
   });
 }
 

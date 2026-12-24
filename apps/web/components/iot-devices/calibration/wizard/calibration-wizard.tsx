@@ -106,7 +106,11 @@ import { CalibrationSessionRail } from "./calibration-session-rail";
 import { CalibrationSittingBootRead } from "./calibration-sitting-boot-read";
 import { CalibrationSittingGroup } from "./calibration-sitting-group";
 import { CalibrationSittingNotJoined } from "./calibration-sitting-not-joined";
-import { CalibrationSittingPrepare, sittingPrepareFormSchema } from "./calibration-sitting-prepare";
+import {
+  CalibrationSittingPrepare,
+  sittingPrepareFormSchema,
+  turnNameOf,
+} from "./calibration-sitting-prepare";
 import type { SittingOrganization, SittingPrepareValues } from "./calibration-sitting-prepare";
 import { CalibrationSittingRelease } from "./calibration-sitting-release";
 import type { SpotRegistration } from "./calibration-spot-registration";
@@ -220,12 +224,12 @@ function isSupersededRefusal(refusal: ApiErrorText): boolean {
   return refusal.kind === "reason" && refusal.code === "CALIBRATION_SUPERSEDED";
 }
 
+/** Bench to coefficient in one sitting; the interpreter asks the operator for what it cannot do itself. */
 export function CalibrationWizard({
   deviceId,
   family,
   serialNumber,
   deviceName,
-/** Bench to coefficient in one sitting; the interpreter asks the operator for what it cannot do itself. */
   presetDefinitionId,
   runsDraft = false,
   writeSession,
@@ -394,13 +398,26 @@ export function CalibrationWizard({
     isUnitLookedUp &&
     onPort.serial === registration.serial;
   const spotRegistration = isRegistrationOnPort ? registration : null;
-  const prepareSchema = useMemo(() => sittingPrepareFormSchema(t), [t]);
+  // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
+  const writableFamily = isSensorFamily(family) ? family : null;
+  // Checked as the tray is prepared, against the limit the unit's own name is held to later.
+  const writtenNameMaxLength = writtenNameLimitOf(procedure);
+  const prepareSchema = useMemo(
+    () => sittingPrepareFormSchema(t, turn, writtenNameMaxLength),
+    [t, turn, writtenNameMaxLength],
+  );
   const prepare = useForm<SittingPrepareValues>({
     resolver: zodResolver(prepareSchema),
     mode: "onChange",
     defaultValues: { prefix: getSensorFamilyLabel(family), name: "" },
   });
   const prepared = prepare.watch();
+  const checkNames = useEffectEvent(() => {
+    void prepare.trigger();
+  });
+  useEffect(() => {
+    if (writtenNameMaxLength !== undefined) checkNames();
+  }, [turn, writtenNameMaxLength]);
   const myOrganizations = useMyOrganizations({ enabled: isSitting });
   // A pick is wrapped so that picking the personal workspace counts as one.
   const [pickedOrganization, setPickedOrganization] = useState<{ id: string | undefined } | null>(
@@ -412,7 +429,7 @@ export function CalibrationWizard({
   const isUnitHeld = spotSerial !== null && isOrganizationsLoading;
   const isNamed = prepareSchema.safeParse(prepared).success;
   const isPrepared = isNamed && sittingOrganization.status === "chosen";
-  const turnName = turnNameOf(turn);
+  const turnName = turnNameOf(prepared.prefix, turn);
   const unitName = prepared.name.trim() === "" ? turnName : prepared.name.trim();
   const turnRow = units.find((unit) => unit.turn === turn);
   const recordedCount = units.filter(isRecorded).length;
@@ -502,14 +519,10 @@ export function CalibrationWizard({
     setAskedFirmware(unitFirmware);
   }, [unitFirmware]);
 
-  // The device package drives fewer families than the platform registers, so writing back is offered only where a driver exists.
-  const writableFamily = isSensorFamily(family) ? family : null;
   // A write-only session and a sitting never reach a Review, so they do not ask the unit.
   const isReviewed = !isWriteOnly && !isSitting;
   // Asked as the family it identified as, which can differ from the one the wizard opened for.
   const unitCoefficients = useUnitCoefficients(isReviewed ? connection : undefined);
-  const nameMaxLength =
-    writableFamily === null ? undefined : DEVICE_NAME_MAX_LENGTH[writableFamily];
   const nameRule = nameRuleOf(procedure);
   const isNameRefused = nameRule !== null;
   // A write-only session never measures anything, so its rail is the two phases it has.
@@ -606,10 +619,6 @@ export function CalibrationWizard({
     return hasSharedOrganization ? { status: "unchosen" } : { status: "chosen", id: undefined };
   }
 
-  function turnNameOf(unitTurn: number): string {
-    return `${prepared.prefix.trim()} ${String(unitTurn).padStart(2, "0")}`;
-  }
-
   /** No dialog: the sitting's organization and the unit's name were settled at the start. */
   async function registerOnTheSpot(
     unit: { serial: string; turn: number; name: string },
@@ -677,7 +686,7 @@ export function CalibrationWizard({
     }
 
     if (isPrepared) {
-      const name = isTurnTaken ? turnNameOf(unitTurn) : unitName;
+      const name = isTurnTaken ? turnNameOf(prepared.prefix, unitTurn) : unitName;
       void registerOnTheSpot({ serial, turn: unitTurn, name }, sittingOrganization.id);
     } else {
       updateUnitRun({ registration: { status: "waiting", serial } });
@@ -772,12 +781,20 @@ export function CalibrationWizard({
       : t("iot.calibration.connect.outsideDraft", { range, firmware: reportedFirmware });
   }
 
-  /** Settled before Next, so a name the unit cannot take sends nothing to the bench at all. */
-  function nameRuleOf(calibrationProcedure: CaptureProcedure | undefined) {
+  /** How much of a name the unit keeps, or undefined when the calibration writes none onto it. */
+  function writtenNameLimitOf(calibrationProcedure: CaptureProcedure | undefined) {
     const isNameWritten =
       calibrationProcedure !== undefined && writesDeviceName(calibrationProcedure, isWriteOnly);
-    return isNameWritten && nameMaxLength !== undefined && runDeviceId !== null
-      ? deviceNameIssue(recordName, nameMaxLength)
+    return isNameWritten && writableFamily !== null
+      ? DEVICE_NAME_MAX_LENGTH[writableFamily]
+      : undefined;
+  }
+
+  /** Settled before Next, so a name the unit cannot take sends nothing to the bench at all. */
+  function nameRuleOf(calibrationProcedure: CaptureProcedure | undefined) {
+    const maxLength = writtenNameLimitOf(calibrationProcedure);
+    return maxLength !== undefined && runDeviceId !== null
+      ? deviceNameIssue(recordName, maxLength)
       : null;
   }
 
@@ -1253,6 +1270,10 @@ export function CalibrationWizard({
     }
   }
 
+  function nameWithSerial(device: IotDevice): string {
+    return `${resolveDeviceLabel(device, t)} (${device.serialNumber})`;
+  }
+
   function choiceHint() {
     switch (onPort.kind) {
       case "partial":
@@ -1271,10 +1292,6 @@ export function CalibrationWizard({
     updateUnitRun({
       chosenDevice: choiceCandidates()?.find((device) => device.id === id) ?? null,
     });
-  }
-
-  function nameWithSerial(device: IotDevice): string {
-    return `${resolveDeviceLabel(device, t)} (${device.serialNumber})`;
   }
 
   function renderDeviceChoice() {
@@ -1737,7 +1754,7 @@ export function CalibrationWizard({
     return (
       <Alert variant="destructive">
         <AlertDescription>
-          {t(`iot.calibration.connect.name.${nameRule}`, { max: nameMaxLength })}{" "}
+          {t(`iot.calibration.connect.name.${nameRule}`, { max: writtenNameMaxLength })}{" "}
           <IntentLink
             href={`/${locale}/platform/devices/${runDeviceId}`}
             className="font-medium underline underline-offset-4"

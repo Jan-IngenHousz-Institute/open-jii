@@ -6020,6 +6020,86 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         ).toBeNull();
       });
 
+      describe("under a name the calibration writes onto the unit", () => {
+        beforeEach(() => {
+          mountProcedure(namingDefinition("minipar"));
+        });
+
+        async function openPrepare() {
+          await chooseProcedure();
+          return screen.findByLabelText("iot.calibration.sitting.prepare.prefixLabel");
+        }
+
+        it("says the names of new units are too long before any unit is connected", async () => {
+          mountConnections();
+          mountRegistration();
+          renderSitting();
+          const prefix = await openPrepare();
+
+          await userEvent.clear(prefix);
+          await userEvent.type(prefix, "Greenhouse bay 12");
+
+          expect(
+            await screen.findByText(
+              "iot.calibration.sitting.prepare.nameTooLong:Greenhouse bay 12 01:19",
+            ),
+          ).toBeInTheDocument();
+          expect(screen.queryByText("iot.calibration.connect.connected")).toBeNull();
+
+          await userEvent.type(prefix, "{Backspace}");
+          await waitFor(() => {
+            expect(screen.queryByText(/prepare\.nameTooLong/)).toBeNull();
+          });
+        });
+
+        it("says a unit's own name is one the unit cannot store", async () => {
+          mountConnections();
+          mountRegistration();
+          renderSitting();
+          await openPrepare();
+
+          await userEvent.type(
+            screen.getByLabelText("iot.calibration.sitting.prepare.nameLabel"),
+            "Bay 3, left",
+          );
+
+          expect(
+            await screen.findByText("iot.calibration.sitting.prepare.nameUnwritable:Bay 3, left"),
+          ).toBeInTheDocument();
+        });
+
+        it("registers no unit under a name it could not store", async () => {
+          mountConnections();
+          const { register } = mountRegistration();
+          const onClose = vi.fn();
+          const { rerender } = render(<CalibrationWizard family="minipar" onClose={onClose} />);
+          const prefix = await openPrepare();
+          await userEvent.clear(prefix);
+          await userEvent.type(prefix, "Greenhouse bay 12");
+
+          attachMiniPar([], "ffeeddccbbaa");
+          rerender(<CalibrationWizard family="minipar" onClose={onClose} />);
+
+          expect(
+            await screen.findByText("iot.calibration.sitting.awaitingPrepare"),
+          ).toBeInTheDocument();
+          expect(register.called).toBe(false);
+        });
+      });
+
+      it("takes a long prefix for a calibration that writes no name", async () => {
+        mountConnections();
+        mountRegistration();
+        renderSitting();
+        await chooseProcedure();
+        const prefix = await screen.findByLabelText("iot.calibration.sitting.prepare.prefixLabel");
+        await userEvent.clear(prefix);
+        await userEvent.type(prefix, "Greenhouse bay 12");
+
+        expect(await screen.findByPlaceholderText("Greenhouse bay 12 01")).toBeInTheDocument();
+        expect(screen.queryByText(/prepare\.nameTooLong/)).toBeNull();
+      });
+
       // A MiniPAR and an Ambit report no serial yet, so the operator types it.
       it("offers Register beside the choice for a unit that names no serial", async () => {
         attachMiniPar([420, 150, 8.33]);

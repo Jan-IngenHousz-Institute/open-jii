@@ -1892,6 +1892,8 @@
           "nameLabel": "Naam voor deze unit",
           "nameHint": "Laat dit leeg om de unit te registreren als {{name}}.",
           "nameRegistered": "Deze unit is geregistreerd als {{name}}.",
+          "nameTooLong": "{{name}} is langer dan de {{max}} tekens die het exemplaar bewaart. Deze kalibratie schrijft de naam naar het exemplaar.",
+          "nameUnwritable": "Het exemplaar kan {{name}} niet opslaan. Deze kalibratie schrijft de naam naar het exemplaar, dus gebruik alleen gewone ASCII-letters, cijfers, spaties en leestekens behalve een komma.",
           "chooseOrganization": "Kies de organisatie waarin nieuwe units worden geregistreerd.",
           "organizationsFailed": "Je organisaties konden niet worden geladen, dus nieuwe units wachten met registreren.",
           "retryOrganizations": "Opnieuw laden",

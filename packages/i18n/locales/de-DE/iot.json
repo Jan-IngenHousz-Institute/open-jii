@@ -1892,6 +1892,8 @@
           "nameLabel": "Name dieser Einheit",
           "nameHint": "Leer lassen, um die Einheit als {{name}} zu registrieren.",
           "nameRegistered": "Diese Einheit ist als {{name}} registriert.",
+          "nameTooLong": "{{name}} ist länger als die {{max}} Zeichen, die das Gerät behält. Diese Kalibrierung schreibt den Namen auf das Gerät.",
+          "nameUnwritable": "Das Gerät kann {{name}} nicht speichern. Diese Kalibrierung schreibt den Namen auf das Gerät, verwenden Sie daher nur einfache ASCII-Buchstaben, Ziffern, Leerzeichen und Satzzeichen außer dem Komma.",
           "chooseOrganization": "Wählen Sie die Organisation, in der neue Einheiten registriert werden.",
           "organizationsFailed": "Ihre Organisationen konnten nicht geladen werden, daher warten neue Einheiten mit der Registrierung.",
           "retryOrganizations": "Erneut laden",

@@ -1892,6 +1892,8 @@
           "nameLabel": "Name for this unit",
           "nameHint": "Leave it empty to register the unit as {{name}}.",
           "nameRegistered": "This unit is registered as {{name}}.",
+          "nameTooLong": "{{name}} is longer than the {{max}} characters the unit keeps. This calibration writes the name onto the unit.",
+          "nameUnwritable": "The unit cannot store {{name}}. This calibration writes the name onto the unit, so use only plain ASCII letters, digits, spaces and punctuation other than a comma.",
           "chooseOrganization": "Choose the organization new units are registered in.",
           "organizationsFailed": "Your organizations could not be loaded, so new units wait to be registered.",
           "retryOrganizations": "Load again",
