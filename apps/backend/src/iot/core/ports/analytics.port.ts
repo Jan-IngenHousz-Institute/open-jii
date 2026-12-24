@@ -6,9 +6,7 @@ import type { FeatureFlagKey, FlagUser } from "@repo/analytics";
 export const ANALYTICS_PORT = Symbol("ANALYTICS_PORT");
 
 /**
- * Port for analytics and feature flag operations
- * This interface defines the contract for feature flag checking
- * in the iot domain
+ * Port for feature flag checking and error tracking in the iot domain
  */
 export interface AnalyticsPort {
   /**
@@ -18,4 +16,10 @@ export interface AnalyticsPort {
    * @returns Whether the flag is enabled
    */
   isFeatureFlagEnabled(flagKey: FeatureFlagKey, user: FlagUser): Promise<boolean>;
+
+  /**
+   * Report an error that points at a bug to error tracking, for work outside a request
+   * @param properties - What identifies the failure, such as the operation and error code
+   */
+  reportError(error: unknown, properties: Record<string, unknown>): void;
 }

@@ -15,8 +15,12 @@ import { ExperimentModule } from "../experiments/experiment.module";
 import { NotificationModule } from "../notifications/notification.module";
 import { SharingModule } from "../sharing/sharing.module";
 import { WorkbookModule } from "../workbooks/workbook.module";
+import { AttachJobsPolicyStep } from "./application/services/attach-jobs-policy.step";
 import { CalibrationRunNotifier } from "./application/services/calibration-run-notifier";
 import { DeviceDataSourceService } from "./application/services/device-data-source.service";
+import { DEVICE_MAINTENANCE_STEPS } from "./application/services/device-maintenance-step";
+import type { DeviceMaintenanceStep } from "./application/services/device-maintenance-step";
+import { DeviceMaintenanceService } from "./application/services/device-maintenance.service";
 import { ReadableDeviceExperimentsService } from "./application/services/readable-device-experiments.service";
 import { AddIotDeviceGroupMembersUseCase } from "./application/use-cases/add-iot-device-group-members/add-iot-device-group-members";
 import { ApproveCalibrationRunUseCase } from "./application/use-cases/approve-calibration-run/approve-calibration-run";
@@ -88,6 +92,7 @@ import { IotCalibrationDefinitionRepository } from "./core/repositories/iot-cali
 import { IotCalibrationRunRepository } from "./core/repositories/iot-calibration-run.repository";
 import { IotDeviceGroupRepository } from "./core/repositories/iot-device-group.repository";
 import { IotDeviceRepository } from "./core/repositories/iot-device.repository";
+import { ScheduledTaskLeaseRepository } from "./core/repositories/scheduled-task-lease.repository";
 import { DeviceSnapshotCache } from "./infrastructure/device-snapshot-cache";
 import { GroupMonitoringCacheAdapter } from "./infrastructure/group-monitoring-cache.adapter";
 import { ExperimentDeviceController } from "./presentation/experiment-device.controller";
@@ -184,6 +189,14 @@ import { IotController } from "./presentation/iot.controller";
     CalibrationRunNotifier,
     DeviceDataSourceService,
     ReadableDeviceExperimentsService,
+    DeviceMaintenanceService,
+    AttachJobsPolicyStep,
+    {
+      provide: DEVICE_MAINTENANCE_STEPS,
+      inject: [AttachJobsPolicyStep],
+      useFactory: (...steps: DeviceMaintenanceStep[]) => steps,
+    },
+    ScheduledTaskLeaseRepository,
     IotDeviceRepository,
     IotDeviceGroupRepository,
     ExperimentDeviceRepository,

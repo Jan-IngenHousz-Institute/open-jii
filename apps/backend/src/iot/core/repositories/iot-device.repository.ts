@@ -9,6 +9,7 @@ import {
   inArray,
   iotDevices,
   getTableColumns,
+  isNotNull,
   isNull,
   or,
   sql,
@@ -27,6 +28,11 @@ import { lockStaffedResource, seedCreatorControl } from "../../../sharing/core/r
 import { CreateIotDeviceDto, IotDeviceDto, UpdateIotDeviceDto } from "../models/iot-device.model";
 
 const { searchVector: _searchVector, ...deviceColumns } = getTableColumns(iotDevices);
+
+export interface ActiveCertificate {
+  deviceId: string;
+  certificateArn: string;
+}
 
 type DeviceListingParams = Omit<IotDeviceFilterQuery, "page" | "pageSize"> & { userId: string };
 
@@ -226,6 +232,20 @@ export class IotDeviceRepository {
         .where(inArray(iotDevices.thingName, thingNames));
       return results;
     });
+  }
+
+  /** The certificate of every active device, whoever owns it. */
+  async listActiveCertificates(): Promise<Result<ActiveCertificate[]>> {
+    return tryCatch(async () =>
+      this.database
+        .select({
+          deviceId: iotDevices.id,
+          certificateArn: sql<string>`${iotDevices.certificateArn}`,
+        })
+        .from(iotDevices)
+        .where(and(eq(iotDevices.status, "active"), isNotNull(iotDevices.certificateArn)))
+        .orderBy(iotDevices.id),
+    );
   }
 
   /**
