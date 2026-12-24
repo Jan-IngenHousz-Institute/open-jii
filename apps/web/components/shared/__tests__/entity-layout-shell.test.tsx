@@ -80,6 +80,26 @@ describe("EntityLayoutShell", () => {
     expect(mockNotFound).not.toHaveBeenCalled();
   });
 
+  it("keeps the page when a later read fails over data it has", () => {
+    renderComponent({ hasData: true, error: { status: 500 } });
+
+    expect(screen.getByTestId("children-content")).toBeInTheDocument();
+    expect(screen.queryByTestId("error-display")).not.toBeInTheDocument();
+    expect(mockNotFound).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page when a later read gets no answer", () => {
+    renderComponent({ hasData: true, error: new TypeError("Failed to fetch") });
+
+    expect(screen.getByTestId("children-content")).toBeInTheDocument();
+  });
+
+  it.each([404, 400])("says not found for a %s even over data it has", (status) => {
+    renderComponent({ hasData: true, error: { status } });
+
+    expect(mockNotFound).toHaveBeenCalled();
+  });
+
   it("shows custom errorDescription when provided", () => {
     renderComponent({
       error: { status: 500 },

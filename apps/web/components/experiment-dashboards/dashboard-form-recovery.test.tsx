@@ -5,7 +5,6 @@ import {
 import {
   createExperimentAccess,
   createExperimentDashboard,
-  createRichTextWidget,
   createSession,
   createUseSessionResult,
 } from "@/test/factories";
@@ -108,7 +107,7 @@ function setupDashboard() {
   };
 }
 
-it("restores the latest saved title after a later dashboard read fails and recovers", async () => {
+it("keeps the latest saved title and the editor when a later dashboard read fails", async () => {
   const editor = setupDashboard();
   const closeSave = Promise.withResolvers<void>();
   const firstPatch = server.mount(contract.experiments.updateExperimentDashboard, {
@@ -136,16 +135,11 @@ it("restores the latest saved title after a later dashboard read fails and recov
 
     server.mount(contract.experiments.getExperimentDashboard, { status: 503 });
     await act(() => editor.refetch());
-    await screen.findByRole("heading", { name: "errors.error" });
-    expect(screen.queryByText("Dashboard canvas")).toBeNull();
-
-    const recovered = { ...editor.getStored(), widgets: [createRichTextWidget()] };
-    server.mount(contract.experiments.getExperimentDashboard, { body: recovered });
-    await act(() => editor.refetch());
-    expect(await screen.findByText("Dashboard canvas")).toBeInTheDocument();
+    expect(editor.queryClient.getQueryState(editor.queryKey)?.status).toBe("error");
+    expect(screen.queryByRole("heading", { name: "errors.error" })).toBeNull();
+    expect(screen.getByText("Dashboard canvas")).toBeInTheDocument();
     expect(screen.getByText("Second saved title")).toBeInTheDocument();
 
-    await screen.findByRole("button", { name: "ui.actions.done" });
     const description = screen.getByPlaceholderText("form.descriptionPlaceholder");
     fireEvent.change(description, { target: { value: "New description" } });
     editor.leave();
@@ -153,7 +147,6 @@ it("restores the latest saved title after a later dashboard read fails and recov
       expect(secondPatch.body).toMatchObject({
         name: "Second saved title",
         description: "New description",
-        widgets: recovered.widgets,
       }),
     );
   } finally {
