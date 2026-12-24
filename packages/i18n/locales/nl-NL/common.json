@@ -1226,7 +1226,7 @@
       "CALIBRATION_NOT_RELEASED": "{{definitionName}} heeft nog geen vrijgegeven versie en kan dus geen apparaat kalibreren. Geef de kalibratie eerst vrij.",
       "NO_OPEN_DRAFT": "{{definitionName}} is vrijgegeven terwijl u aan het meten was, dus deze metingen kunnen niet meer als testrun worden vastgelegd. Start een nieuwe run om dit apparaat opnieuw te meten.",
       "DRAFT_OUT_OF_RANGE": "Het firmwarebereik van {{definitionName}} is gewijzigd terwijl u aan het meten was. Het concept geldt nu voor firmware {{range}} en deze unit valt daarbuiten, dus deze metingen kunnen niet worden vastgelegd.",
-      "RIG_INSTRUMENT_MISMATCH": "De kalibratie noemt voor de rol {{role}} een ander instrument dan waarmee u hebt gemeten, dus deze metingen kunnen niet worden vastgelegd. Verbind het instrument dat de kalibratie noemt en start een nieuwe run.",
+      "RIG_INSTRUMENT_MISMATCH": "Waarmee u voor de rol {{role}} hebt gemeten, is niet wat de kalibratie nu noemt, dus deze metingen kunnen niet worden vastgelegd. Start een nieuwe run: de stap Verbinden leest de kalibratie opnieuw.",
       "OUTPUT_SCHEMA_FAILED": "De berekende coëfficiënten voldoen niet aan het uitvoerschema van de kalibratie.",
       "SCHEMA_BLOCK_MISSING": "Blok {{block}} is verplicht volgens het uitvoerschema, maar ontbreekt.",
       "SCHEMA_BLOCK_UNDECLARED": "Blok {{block}} staat niet in het uitvoerschema.",

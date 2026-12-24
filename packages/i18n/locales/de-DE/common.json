@@ -1226,7 +1226,7 @@
       "CALIBRATION_NOT_RELEASED": "{{definitionName}} hat noch keine festgeschriebene Version und kann daher kein Gerät kalibrieren. Schreiben Sie die Kalibrierung zuerst fest.",
       "NO_OPEN_DRAFT": "{{definitionName}} wurde festgeschrieben, während Sie gemessen haben, daher können diese Messwerte nicht mehr als Testlauf gespeichert werden. Starten Sie einen neuen Lauf, um dieses Gerät erneut zu messen.",
       "DRAFT_OUT_OF_RANGE": "Der Firmwarebereich von {{definitionName}} wurde geändert, während Sie gemessen haben. Der Entwurf gilt jetzt für Firmware {{range}} und diese Einheit liegt außerhalb, daher können diese Messwerte nicht gespeichert werden.",
-      "RIG_INSTRUMENT_MISMATCH": "Die Kalibrierung nennt für die Rolle {{role}} ein anderes Instrument als das, mit dem Sie gemessen haben, daher können diese Messwerte nicht gespeichert werden. Verbinden Sie das genannte Instrument und starten Sie einen neuen Lauf.",
+      "RIG_INSTRUMENT_MISMATCH": "Womit Sie für die Rolle {{role}} gemessen haben, ist nicht das, was die Kalibrierung jetzt nennt, daher können diese Messwerte nicht gespeichert werden. Starten Sie einen neuen Lauf: Der Schritt Verbinden liest die Kalibrierung erneut.",
       "OUTPUT_SCHEMA_FAILED": "Die berechneten Koeffizienten erfüllen das Ausgabeschema der Kalibrierung nicht.",
       "SCHEMA_BLOCK_MISSING": "Block {{block}} ist laut Ausgabeschema erforderlich, fehlt aber.",
       "SCHEMA_BLOCK_UNDECLARED": "Block {{block}} ist im Ausgabeschema nicht deklariert.",
