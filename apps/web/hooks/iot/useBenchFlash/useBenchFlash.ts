@@ -188,6 +188,22 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     setState({ kind: "running", stage });
   }, []);
 
+  const refreshRecord = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceActions.key() }),
+    [queryClient],
+  );
+
+  // The rows are finished before the unit is asked about its network.
+  const handleStage = useCallback(
+    (stage: BenchFlashStage) => {
+      setStage(stage);
+      if (stage === "joining") {
+        void refreshRecord();
+      }
+    },
+    [refreshRecord, setStage],
+  );
+
   const setProgress = useCallback((progress: FlashProgress) => {
     setState({ kind: "running", stage: "writing", progress });
   }, []);
@@ -293,7 +309,7 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
         restart,
         check,
         network,
-        onStage: setStage,
+        onStage: handleStage,
         onProgress: setProgress,
       });
 
@@ -319,10 +335,10 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
         return undefined;
       } finally {
         restartRef.current = null;
-        await queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceActions.key() });
+        await refreshRecord();
       }
     },
-    [family, queryClient, serialAccess, setProgress, setRoute, setStage, target.serialNumber],
+    [family, handleStage, refreshRecord, serialAccess, setProgress, setRoute, target.serialNumber],
   );
 
   /** Writes a release, with the settings image in the same session when one is held. */
