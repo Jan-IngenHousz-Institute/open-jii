@@ -12,14 +12,14 @@ import {
   zReadExperimentRowsToolInput,
 } from "@repo/api/domains/experiment/data/experiment-data.tools.schema";
 import type { FetchItemType } from "@repo/api/domains/search/fetch.tools.schema";
-import { zFetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
+import { zFetchItemType, zFetchToolOutput } from "@repo/api/domains/search/fetch.tools.schema";
 import { zSearchResultType } from "@repo/api/domains/search/search.schema";
 import type { SearchResultType } from "@repo/api/domains/search/search.schema";
 
 import { AssistantAccessEnded } from "../../../common/modules/mcp/services/auth/session-authority";
 import type { AssistantToolName } from "../../../common/modules/mcp/services/dispatch/assistant-operations";
 import type { AnswerSources } from "../../core/answer-sources";
-import { itemSource, itemTypeOf } from "../../core/item-sources";
+import { itemSource, itemTypeNamed, itemTypeOf } from "../../core/item-sources";
 
 type DataSource = Extract<AssistantSource, { kind: "data" }>;
 type ItemSource = Extract<AssistantSource, { kind: "item" }>;
@@ -44,17 +44,6 @@ const zDistinctValues = z.object({ values: z.array(z.unknown()) });
 // Where the operations put a list that is not the whole result.
 const LIST_FIELDS = ["items", "results", "experiments", "organizations", "resources"];
 
-/** Their lists hold items of several kinds, and each says which it is. */
-const MIXED_LISTS = ["search.globalSearch", "organizations.listOrganizationResources"];
-
-/** The kinds of item `fetch` can name, by the first word of the operations about them. */
-const FETCHED_DOMAINS: Partial<Record<string, FetchItemType>> = {
-  experiments: "experiment",
-  protocols: "protocol",
-  macros: "macro",
-  workbooks: "workbook",
-};
-
 /** Numbers what one answer's tool results let it cite. */
 export class ResultSources {
   private readonly items = new Map<string, ItemSource>();
@@ -75,9 +64,9 @@ export class ResultSources {
   ): Promise<CitedResult> {
     switch (tool) {
       case "search":
-        return this.citeEntries(result);
+        return this.citeEntries(result) ?? { result };
       case "list_experiments":
-        return this.citeEntries(result, "experiment");
+        return this.citeEntries(result, "experiment") ?? { result };
       case "fetch":
         return this.whole(this.fetched(result), result);
       case "list_experiment_tables": {
@@ -106,13 +95,13 @@ export class ResultSources {
     const call = zOperationCall.safeParse(input).data;
     if (!call) return { result };
 
-    const type = itemTypeOf(call.name);
-    if (type || MIXED_LISTS.includes(call.name)) return this.citeEntries(result, type);
+    const cited = this.citeEntries(result, itemTypeOf(call.name));
+    if (cited) return cited;
 
     const read = dataRead(call.name, call.input, result);
     if (read) return this.whole(await this.data(read), result);
 
-    const domain = FETCHED_DOMAINS[call.name.split(".")[0]];
+    const domain = zFetchItemType.safeParse(itemTypeNamed(call.name.split(".")[0])).data;
     const id = zWithId.safeParse(call.input).data?.id;
     return this.whole(domain && id ? await this.item(domain, id) : null, result);
   }
@@ -121,23 +110,27 @@ export class ResultSources {
     return source ? { source: this.sources.add(source), result } : { result };
   }
 
-  /** Numbers each entry of a list, or the result itself when it is one item. */
-  private citeEntries(result: unknown, type?: SearchResultType): CitedResult {
-    const number = (entry: unknown) => {
-      const source = itemSource(entry, type);
-      return source ? { source: this.sources.add(source), ...zFields.parse(entry) } : entry;
-    };
-    if (Array.isArray(result)) return { result: result.map(number) };
-    const fields = zFields.safeParse(result).data;
+  /** Numbers each entry of a list, or the result itself when it is one item. Null without an item. */
+  private citeEntries(result: unknown, type?: SearchResultType): CitedResult | null {
+    if (Array.isArray(result)) {
+      const sources = result.map((entry) => itemSource(entry, type));
+      if (!sources.some(Boolean)) return null;
+      const number = (source: AssistantSource | null, index: number) => {
+        const entry: unknown = result[index];
+        return source ? { source: this.sources.add(source), ...zFields.parse(entry) } : entry;
+      };
+      return { result: sources.map(number) };
+    }
     const whole = itemSource(result, type);
-    if (!fields || whole) return this.whole(whole, result);
+    if (whole) return this.whole(whole, result);
 
+    const fields = zFields.safeParse(result).data ?? {};
     // A search in one collection names its kind, and holds the list or a page of it.
     const view = zSearchResultType.safeParse(fields.view).data;
-    if (view) return { result: { ...fields, data: this.citeEntries(fields.data, view).result } };
-    const field = LIST_FIELDS.find((name) => Array.isArray(fields[name]));
-    if (!field) return { result };
-    return { result: { ...fields, [field]: this.citeEntries(fields[field], type).result } };
+    const field = view ? "data" : LIST_FIELDS.find((name) => Array.isArray(fields[name]));
+    if (!field) return null;
+    const cited = this.citeEntries(fields[field], view ?? type ?? itemTypeNamed(field));
+    return cited && { result: { ...fields, [field]: cited.result } };
   }
 
   private async data(read: DataRead): Promise<DataSource | null> {

@@ -16,12 +16,6 @@ const MAX_PER_DOCUMENT = 2;
 // A researcher waits for this one, so it gets far less time than the sync does.
 const QUESTION_TIMEOUT_MS = 5000;
 
-export interface LibrarySearchResult {
-  passages: FoundPassage[];
-  /** True when the question could not be embedded, so only matching words were searched. */
-  wordsOnly: boolean;
-}
-
 /** Merges rankings by reciprocal rank, so their scores never have to be comparable. */
 function fuse(rankings: FoundPassage[][]): FoundPassage[] {
   const merged = new Map<string, { passage: FoundPassage; score: number }>();
@@ -51,7 +45,7 @@ export class LibrarySearchService {
   async search(
     question: string,
     options: { limit: number; kind?: LibraryKind; signal?: AbortSignal },
-  ): Promise<Result<LibrarySearchResult>> {
+  ): Promise<Result<{ passages: FoundPassage[] }>> {
     // Postgres refuses a NUL character.
     const text = question.replaceAll("\0", " ");
     const embedding = this.gateway.isConfigured()
@@ -77,6 +71,6 @@ export class LibrarySearchService {
         return count <= MAX_PER_DOCUMENT;
       })
       .slice(0, options.limit);
-    return success({ passages, wordsOnly: vector === null });
+    return success({ passages });
   }
 }

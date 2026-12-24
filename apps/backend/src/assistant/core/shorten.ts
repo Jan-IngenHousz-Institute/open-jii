@@ -1,3 +1,5 @@
+import { zItem } from "./item-sources";
+
 export interface Shortened {
   value: unknown;
   /** What a reader has to know about the parts that are missing, in a few sentences. */
@@ -18,8 +20,7 @@ interface Place {
 const MAX_NAMED_PLACES = 5;
 const MAX_PATH_BYTES = 120;
 
-// What tells an item apart and leads to its page.
-const KEPT_FIRST = new Set(["id", "name", "title", "type", "status", "experimentId", "parent"]);
+const KEPT_FIRST = new Set(Object.keys(zItem.shape));
 // Room for `"source":12345,` in everything that can get one.
 const SOURCE_BYTES = 16;
 
