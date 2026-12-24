@@ -14,6 +14,7 @@ import type { BenchFlashFamily } from "@/util/firmware-family";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
+import { identifyUnit } from "@repo/api/domains/iot/iot.schema";
 import type { ReasonCode } from "@repo/api/shared/errors";
 import type { DeviceIdentity } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
@@ -392,22 +393,27 @@ export class GroupBenchFlashRun {
     }
   }
 
-  /** Why the member's unit is not on its port any more, asked straight before its image is issued. */
+  /** Why no image may be issued for the unit on the member's port, asked straight before it is. */
   private async unitRefusal(
     member: GroupFlashMember,
     units: BenchUnitReader,
   ): Promise<GroupFlashEndRow | undefined> {
-    const serial = await units.readSerial(member.unitId);
-    const reportedSerial = otherSerialOf({ serial }, member);
-    if (reportedSerial !== undefined) {
-      const values = { deviceSerial: member.serialNumber, reportedSerial };
+    const { serialNumber: deviceSerial, family, unitId } = member;
+    const unit = identifyUnit(await units.readSerial(unitId), deviceSerial, family);
+
+    if (unit.kind === "mismatch") {
+      const values = { deviceSerial, reportedSerial: unit.reported };
       return { kind: "failed", reason: { code: "UNIT_MISMATCH", values }, step: "check_unit" };
     }
-    if (serial !== undefined) {
+    if (unit.kind === "uncomparable") {
+      const reason: GroupFlashReason = { code: "UNIT_NOT_COMPARABLE", values: { deviceSerial } };
+      return { kind: "failed", reason, step: "check_unit" };
+    }
+    if (unit.kind !== "unnamed") {
       return undefined;
     }
 
-    return this.parts.bench.isConnected(member.unitId)
+    return this.parts.bench.isConnected(unitId)
       ? { kind: "failed", reason: { code: "UNIT_SILENT", values: {} }, step: "check_unit" }
       : { kind: "skipped", reason: { code: "UNIT_NOT_CONNECTED", values: {} } };
   }
