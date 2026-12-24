@@ -301,9 +301,9 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
 
   /**
    * Identity from the hello sentinel line; the printed name is hardcoded
-   * upstream. The hardware MAC is not reachable over the text console (the
-   * firmware's cmd 33 writes a raw binary struct), so `deviceId` is only
-   * populated once a measurement has carried the trace's `sensor_id`.
+   * upstream. Hello carries no MAC, so `deviceId` is only populated once a
+   * measurement has carried the trace's `sensor_id`; firmware 1.3.0 and later
+   * also answers INFO with it (`readSerialOverInfo`).
    */
   async getDeviceIdentity(): Promise<DeviceIdentity> {
     const result = await this.execute<unknown>(AMBIT_COMMANDS.HELLO);

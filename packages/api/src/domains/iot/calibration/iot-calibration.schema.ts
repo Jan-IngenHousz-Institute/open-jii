@@ -392,6 +392,8 @@ export const zDeviceCalibration = z.object({
   validFrom: z.string().datetime(),
   supersededAt: z.string().datetime().nullable(),
   writtenToDeviceAt: z.string().datetime().nullable(),
+  // What the unit reported in the report that set writtenToDeviceAt; null when it reported none.
+  writtenSerial: zReportedSerial.nullable(),
   writeResults: zCalibrationWriteResults.nullable(),
   // What the procedure's verify phase read after the write, in the run payload's shape.
   verification: zCalibrationRunPayload.nullable(),

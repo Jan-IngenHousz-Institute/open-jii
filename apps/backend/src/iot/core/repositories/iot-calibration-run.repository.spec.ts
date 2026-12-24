@@ -204,4 +204,50 @@ describe("IotCalibrationRunRepository", () => {
     assertSuccess(stored);
     expect(stored.value?.postInfo).toEqual({ helloReply: "cal_par_slope=1.19" });
   });
+
+  // The serial on record names the unit the stored write time belongs to.
+  it("keeps the first accepted report's serial", async () => {
+    const run = await createComputedRun();
+    const approved = await repository.approve(run.id, deviceId, APPLIED, userId);
+    assertSuccess(approved);
+
+    const first = await repository.markWritten(
+      approved.value.id,
+      { par: { verified: true } },
+      undefined,
+      undefined,
+      "a4cf12aa93b0",
+    );
+    assertSuccess(first);
+    expect(first.value.writtenSerial).toBe("a4cf12aa93b0");
+
+    const second = await repository.markWritten(
+      approved.value.id,
+      { par: { verified: true } },
+      undefined,
+      undefined,
+      "A4:CF:12:AA:93:B0",
+    );
+    assertSuccess(second);
+    expect(second.value.writtenSerial).toBe("a4cf12aa93b0");
+  });
+
+  it("keeps no serial when the first accepted report named none", async () => {
+    const run = await createComputedRun();
+    const approved = await repository.approve(run.id, deviceId, APPLIED, userId);
+    assertSuccess(approved);
+
+    const first = await repository.markWritten(approved.value.id, { par: { verified: true } });
+    assertSuccess(first);
+
+    const second = await repository.markWritten(
+      approved.value.id,
+      { par: { verified: true } },
+      undefined,
+      undefined,
+      "a4cf12aa93b0",
+    );
+    assertSuccess(second);
+    expect(second.value.writtenSerial).toBeNull();
+  });
 });

@@ -6,6 +6,7 @@ import { CheckCircle2, CircleDashed, XCircle } from "lucide-react";
 
 import type { DeviceCalibration } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
+import { Trans } from "@repo/i18n/client";
 
 import { CalibrationSeriesTable } from "../result/calibration-series-table";
 
@@ -46,6 +47,22 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
     return <CalibrationSeriesTable key={series} series={series} rows={rows} />;
   }
 
+  function renderWrittenSerial() {
+    if (applied.writtenSerial === null) {
+      return <p>{t("iot.calibration.run.writtenSerialNone")}</p>;
+    }
+    return (
+      <p>
+        <Trans
+          t={t}
+          i18nKey="iot.calibration.run.writtenSerial"
+          values={{ serial: applied.writtenSerial }}
+          components={{ serial: <span className="font-mono">{applied.writtenSerial}</span> }}
+        />
+      </p>
+    );
+  }
+
   function renderBody() {
     const writtenAt = applied.writtenToDeviceAt;
     if (writtenAt === null) {
@@ -59,11 +76,14 @@ export function CalibrationWriteRecord({ applied }: { applied: DeviceCalibration
 
     return (
       <div className="space-y-4">
-        <p className="text-muted-foreground text-sm">
-          {t("iot.calibration.run.writtenAt", {
-            date: new Date(writtenAt).toLocaleString(locale),
-          })}
-        </p>
+        <div className="text-muted-foreground space-y-1 text-sm">
+          <p>
+            {t("iot.calibration.run.writtenAt", {
+              date: new Date(writtenAt).toLocaleString(locale),
+            })}
+          </p>
+          {renderWrittenSerial()}
+        </div>
         {results.length > 0 && <ul className="space-y-1">{results.map(renderResult)}</ul>}
         {verification.length > 0 && (
           <div className="space-y-3">
