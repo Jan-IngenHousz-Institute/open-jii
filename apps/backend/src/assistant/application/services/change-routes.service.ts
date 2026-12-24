@@ -39,8 +39,14 @@ export interface ChangeTarget extends ItemTarget {
 
 const zFields = z.record(z.string(), z.unknown());
 const zProperties = z.object({
-  properties: z.record(z.string(), z.object({ default: z.unknown() }).partial()).default({}),
+  properties: z.record(z.string(), z.looseObject({ default: z.unknown() }).partial()).default({}),
 });
+const zWordlessSchema = z.union([
+  z.object({ enum: z.array(z.unknown()) }),
+  z.object({ type: z.enum(["boolean", "integer", "number"]) }),
+  z.object({ format: z.literal("date-time") }),
+]);
+const zIds = z.union([z.guid(), z.array(z.guid())]);
 const zShared = z.union([
   z.object({ resourceType: zSharingResourceType, resourceId: z.guid() }).transform((input) => ({
     type: input.resourceType,
@@ -156,6 +162,17 @@ export class ChangeRoutesService {
   shownFields(operation: string, input: Fields): Fields {
     const hidden = ["expectedRevision", ...(this.itemIn(operation, input)?.namedBy ?? [])];
     return Object.fromEntries(Object.entries(input).filter(([name]) => !hidden.includes(name)));
+  }
+
+  /** The fields with a choice, a number, a date or ids. Any other can hold what somebody wrote. */
+  wordlessFields(operation: string, input: Fields): Fields {
+    const properties = propertiesOf(this.catalogue.published(operation)?.inputSchema);
+    return Object.fromEntries(
+      Object.entries(input).filter(
+        ([name, value]) =>
+          zIds.safeParse(value).success || zWordlessSchema.safeParse(properties[name]).success,
+      ),
+    );
   }
 
   /** The input with what the platform would fill in itself, so the researcher sees it. */

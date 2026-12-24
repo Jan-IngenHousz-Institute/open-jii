@@ -596,6 +596,20 @@
       "when": 1798130797193,
       "tag": "0084_assistant_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798135504063,
+      "tag": "0085_assistant_change_stops",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798136010767,
+      "tag": "0086_assistant_starts_in_auto",
+      "breakpoints": true
     }
   ]
 }

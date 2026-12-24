@@ -8,6 +8,9 @@ import { tryCatch } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import { holdOpenAccount } from "../hold-open-account";
 
+/** Until the researcher chooses. The column has the same default, for a row made for the memory. */
+const ALLOWS_CHANGES_AT_START = true;
+
 @Injectable()
 export class AssistantPreferencesRepository {
   constructor(@Inject("DATABASE") private readonly database: DatabaseInstance) {}
@@ -18,18 +21,21 @@ export class AssistantPreferencesRepository {
         .select({ allowChanges: assistantPreferences.allowChanges })
         .from(assistantPreferences)
         .where(eq(assistantPreferences.userId, userId));
-      return rows.at(0) ?? { allowChanges: false };
+      return rows.at(0) ?? { allowChanges: ALLOWS_CHANGES_AT_START };
     });
   }
 
-  /** Holds the setting until the transaction ends, so a change to it comes before or after. */
+  /**
+   * Holds the setting until the transaction ends, so a change to it comes before or after. Lock the
+   * account first: that holds it also while the researcher has no row yet.
+   */
   async holdAllowsChanges(tx: Transaction, userId: string): Promise<boolean> {
     const rows = await tx
       .select({ allowChanges: assistantPreferences.allowChanges })
       .from(assistantPreferences)
       .where(eq(assistantPreferences.userId, userId))
       .for("share");
-    return rows.at(0)?.allowChanges ?? false;
+    return rows.at(0)?.allowChanges ?? ALLOWS_CHANGES_AT_START;
   }
 
   save(

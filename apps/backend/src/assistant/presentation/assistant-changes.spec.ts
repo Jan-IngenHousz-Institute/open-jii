@@ -325,8 +325,12 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
       expect((await protocolNow(protocol.id)).description).toBe("New");
     });
 
-    it("takes effect only after a reservation that has already read the mode", async () => {
-      await one.allowChanges(true).expect(200);
+    it.each([
+      ["that was chosen", true],
+      ["nobody chose yet", false],
+    ])("takes effect only after a reservation that has read a mode %s", async (_, isChosen) => {
+      if (isChosen) await one.allowChanges(true).expect(200);
+      else await db().delete(assistantPreferences);
       const protocol = await myProtocol();
       const preferences = first.module.get(AssistantPreferencesRepository);
       const hold = preferences.holdAllowsChanges.bind(

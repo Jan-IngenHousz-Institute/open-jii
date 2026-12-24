@@ -295,6 +295,17 @@ const zAssistantChangeProblem = z.enum([
   "asked_again",
 ]);
 
+/** Why a change waits although changes run straight away: what the check before it found. */
+export const zAssistantStopReason = z.enum([
+  "not_asked",
+  "other_item",
+  "other_value",
+  "more_than_asked",
+  "unclear",
+  /** The check was too slow, failed, or the change is too long for it. */
+  "unchecked",
+]);
+
 /** Everything with access rules of its own, and the parts of an experiment with a revision. */
 export const zAssistantItemType = z.enum([
   ...zSharingResourceType.options,
@@ -314,6 +325,17 @@ export const zAssistantChange = z.object({
   description: z.string(),
   state: zAssistantChangeState,
   problem: zAssistantChangeProblem.nullable(),
+  /**
+   * Set when changes run straight away and this one did not, because the researcher did not clearly
+   * ask for it in the chat. It stays after they decide.
+   */
+  stopped: z
+    .object({
+      reason: zAssistantStopReason,
+      /** Written by the model for the researcher, so show it as plain text. */
+      sentence: z.string().nullable(),
+    })
+    .nullable(),
   /**
    * What it changes. Null when the operation names no item with access rules. For something new it
    * is what that goes into, or null, until it exists. Also in `done` when the reply was lost: it was saved then, but only the
@@ -423,6 +445,7 @@ export type AssistantChange = z.infer<typeof zAssistantChange>;
 export type AssistantChangePart = z.infer<typeof zAssistantChangePart>;
 export type AssistantChangeProblem = z.infer<typeof zAssistantChangeProblem>;
 export type AssistantChangeState = z.infer<typeof zAssistantChangeState>;
+export type AssistantStopReason = z.infer<typeof zAssistantStopReason>;
 export type AssistantUndo = z.infer<typeof zAssistantUndo>;
 export type AssistantEnding = z.infer<typeof zAssistantEnding>;
 export type AssistantFailureReason = z.infer<typeof zAssistantFailureReason>;

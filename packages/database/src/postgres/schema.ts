@@ -1953,6 +1953,14 @@ const assistantChangeStates = [
   "undone",
 ] as const;
 const assistantChangeProblems = ["changed_since", "no_access", "refused", "asked_again"] as const;
+const assistantStopReasons = [
+  "not_asked",
+  "other_item",
+  "other_value",
+  "more_than_asked",
+  "unclear",
+  "unchecked",
+] as const;
 
 // Every change the assistant made or proposed. The id is also the idempotency key of its write, which
 // leads through agent_create_requests to what became of it.
@@ -1974,6 +1982,9 @@ export const assistantChanges = pgTable(
     inputDigest: text("input_digest").notNull(),
     state: text("state", { enum: assistantChangeStates }).notNull(),
     problem: text("problem", { enum: assistantChangeProblems }),
+    // What the check before the change found, when that is why it waits.
+    stopReason: text("stop_reason", { enum: assistantStopReasons }),
+    stopSentence: text("stop_sentence"),
     // The values an undo writes back, by the name of the field.
     before: jsonb("before").$type<Record<string, unknown>>(),
     revisionBefore: rowRevision("revision_before"),
@@ -1989,6 +2000,7 @@ export const assistantChanges = pgTable(
       .on(t.turnId)
       .where(sql`${t.state} = 'waiting'`),
     check("assistant_changes_state", isOneOf(t.state, assistantChangeStates)),
+    check("assistant_changes_stop_reason", isOneOf(t.stopReason, assistantStopReasons)),
     check("assistant_changes_problem", isOneOf(t.problem, assistantChangeProblems)),
   ],
 );
@@ -1998,7 +2010,7 @@ export const assistantPreferences = pgTable("assistant_preferences", {
   userId: uuid("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
-  allowChanges: boolean("allow_changes").default(false).notNull(),
+  allowChanges: boolean("allow_changes").default(true).notNull(),
   // An answer to a question from before this moment may save no memory any more. Otherwise it could
   // bring back what the researcher has just deleted.
   memoryDeletedAt: timestamp("memory_deleted_at", { withTimezone: true }),

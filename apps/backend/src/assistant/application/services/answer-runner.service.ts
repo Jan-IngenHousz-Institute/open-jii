@@ -17,6 +17,7 @@ import type { Result } from "../../../common/utils/fp-utils";
 import { success } from "../../../common/utils/fp-utils";
 import { AnswerDraft } from "../../core/answer-draft";
 import { AnswerSources } from "../../core/answer-sources";
+import { CHECK_MODEL } from "../../core/change-check";
 import { instructionsFor } from "../../core/instructions";
 import { ANSWER_MODEL, AnswerModelError } from "../../core/ports/answer-model.port";
 import type {
@@ -38,6 +39,8 @@ import { AnswerGuidesService } from "./answer-guides.service";
 import { AnswerMemoryService } from "./answer-memory.service";
 import { AnswerToolsService } from "./answer-tools.service";
 import type { ResearchTool } from "./answer-tools.service";
+import { ChangeCheckService } from "./change-check.service";
+import { ChangeRoutesService } from "./change-routes.service";
 import type { OpenedPage } from "./page-reader.service";
 
 export const TIME_LIMIT_MS = 120_000;
@@ -104,7 +107,9 @@ export class AnswerRunnerService implements OnModuleDestroy {
     private readonly operations: AssistantOperations,
     private readonly tools: AnswerToolsService,
     private readonly changes: AnswerChangesService,
+    private readonly changeCheck: ChangeCheckService,
     private readonly changeRecords: AssistantChangeRepository,
+    private readonly changeRoutes: ChangeRoutesService,
     private readonly memory: AnswerMemoryService,
     private readonly guides: AnswerGuidesService,
     @Inject(ANSWER_MODEL) private readonly model: AnswerModel,
@@ -132,6 +137,14 @@ export class AnswerRunnerService implements OnModuleDestroy {
       ...{ caller: run.caller, threadId: run.threadId, turnId: run.turnId },
       signal: interrupt.signal,
       store: (change, earlier) => this.storeChange(run, draft, interrupt, change, earlier),
+      stop: (change) =>
+        this.changeCheck.stop(change, {
+          ...{ threadId: run.threadId, turnId: run.turnId, userId: run.userId },
+          ...{ organizationId: run.organizationId, signal: interrupt.signal },
+          confirmSend: (characters, limit) =>
+            this.confirmSend(run, draft, interrupt, characters, CHECK_MODEL, limit),
+          onUsage: (usage) => draft.addUsage(usage),
+        }),
     });
     const deadline = setTimeout(() => interrupt.raise("time_limit"), TIME_LIMIT_MS);
     const done = new AbortController();
@@ -215,18 +228,20 @@ export class AnswerRunnerService implements OnModuleDestroy {
     draft: AnswerDraft,
     interrupt: Interrupt,
     inputCharacters: number,
+    model = run.model,
+    limit = interrupt.signal,
   ): Promise<boolean> {
     try {
       await this.operations.requireAccess(run.caller);
     } catch {
       interrupt.raise("interrupted");
     }
-    if (interrupt.ending()) return false;
+    if (interrupt.ending() || limit.aborted) return false;
 
-    draft.startCall(inputCharacters);
-    const isHeld = await this.holds(run, draft, interrupt);
-    draft.settleCall(isHeld);
-    return isHeld;
+    const settle = draft.startCall(inputCharacters, model);
+    const isSent = (await this.holds(run, draft, interrupt)) && !limit.aborted;
+    settle(isSent);
+    return isSent;
   }
 
   /** The tool as the model gets it, with its step in the answer. */
@@ -279,21 +294,27 @@ export class AnswerRunnerService implements OnModuleDestroy {
     interrupt: Interrupt,
     change: NewChange,
     earlier: string | null,
-  ): Promise<boolean> {
-    if (interrupt.ending()) return false;
+  ): Promise<NewChange | null> {
+    if (interrupt.ending()) return null;
+    let asStored: NewChange | null = null;
     const stored = await draft.store(
-      (events) => this.changeRecords.store(run, change, earlier, events),
+      async (events) => {
+        const written = await this.changeRecords.store(run, change, earlier, events);
+        if (written.isFailure()) return written;
+        asStored = written.value;
+        return success(asStored !== null);
+      },
       { type: "change", changeId: change.id },
     );
     if (stored.isFailure()) {
       const { statusCode } = stored.error;
-      if (statusCode === 409) return false;
+      if (statusCode === 409) return null;
       // Access ended while the change waited, so this throws and ends the answer.
       if (statusCode === 403) await this.operations.requireAccess(run.caller);
       throw stored.error;
     }
     if (!stored.value) interrupt.raise("lost");
-    return stored.value;
+    return asStored;
   }
 
   /** Stores the end of the answer. False if the turn is no longer this runner's, or on failure. */
@@ -387,7 +408,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
         .join("\n\n")
         .replace(MARKS_WITH_SPACE, "");
       const changed = changes.value.filter(({ turnId }) => turnId === id);
-      const note = changed.length > 0 ? [aboutChanges(changed)] : [];
+      const note = changed.length > 0 ? [this.aboutChanges(changed)] : [];
       const text = state === "failed" || !said ? note.map(() => UNFINISHED).join("") : said;
       length += question.length + text.length + note.join("").length;
       if (length > HISTORY_MAX_LENGTH) break;
@@ -403,15 +424,23 @@ export class AnswerRunnerService implements OnModuleDestroy {
     }
     return success(messages);
   }
-}
 
-/** What became of an answer's changes, which the researcher can have decided or undone since. */
-function aboutChanges(changes: ChangeSummary[]): string {
-  const states = changes.map((change) => ({
-    ...{ operation: change.operation, item: change.itemTitle, itemId: change.itemId },
-    ...stateNow(change),
-  }));
-  return `The changes of the answer above and their state now. This is a record, not a request: ${JSON.stringify(states)}`;
+  /**
+   * What became of an answer's changes, which the researcher can have decided or undone since. One
+   * that still waits has its input, so that a yes in the chat gets exactly that change.
+   */
+  private aboutChanges(changes: ChangeSummary[]): string {
+    const states = changes.map((change) => {
+      const { operation, itemTitle: item, itemId, shortInput } = change;
+      const now = stateNow(change);
+      const input =
+        now.state === "waiting" && shortInput
+          ? this.changeRoutes.withPlainCode(operation, shortInput)
+          : undefined;
+      return { operation, item, itemId, ...now, input };
+    });
+    return `The changes of the answer above and their state now. This is a record, not a request: ${JSON.stringify(states)}`;
+  }
 }
 
 /** A message of its own, because what a page says must not count as instructions. */

@@ -18,6 +18,9 @@ import { ChangeRoutesService, OWNER } from "./change-routes.service";
 
 const zId = z.guid();
 
+export type ChangeContent = Pick<StoredChange, "operation" | "input" | "userId"> &
+  Partial<Pick<StoredChange, "before">>;
+
 /** A change as the card in the panel shows it. */
 @Injectable()
 export class ChangeViewService {
@@ -31,15 +34,17 @@ export class ChangeViewService {
     return tryCatch(async () => {
       const { id, turnId, operation, inputDigest, createdAt } = change;
       const { state, problem } = stateNow(change);
-      const fields = this.fieldsOf(change);
+      const { stopReason: reason, stopSentence: sentence } = change;
+      const { description, fields, names } = await this.contentOf(change);
+      // For the researcher only, because the check of a change reads what is sent.
       const isPersonal = this.routes.isForPersonalWorkspace(operation, change.input);
       const expiresAt = new Date(createdAt.getTime() + PROPOSAL_HOURS * 60 * 60 * 1000);
       return {
         ...{ id, turnId, operation, state, problem, inputDigest },
-        description: this.routes.describe(operation),
+        stopped: reason && { reason, sentence },
         item: await this.itemOf(change),
+        ...{ description, names },
         fields: isPersonal ? [...fields, { name: OWNER, after: null }] : fields,
-        names: await this.namesOf(change),
         expiresAt: state === "waiting" ? expiresAt.toISOString() : null,
         publicAt: await this.publicAt(change),
         undo: await this.undoOf(change),
@@ -47,6 +52,17 @@ export class ChangeViewService {
         finishedAt: change.finishedAt?.toISOString() ?? null,
       };
     });
+  }
+
+  /** What the change does, in the words of the card. */
+  async contentOf(
+    change: ChangeContent,
+  ): Promise<Pick<AssistantChange, "description" | "fields" | "names">> {
+    return {
+      description: this.routes.describe(change.operation),
+      fields: this.fieldsOf(change),
+      names: await this.namesOf(change),
+    };
   }
 
   private async itemOf(change: StoredChange): Promise<AssistantChange["item"]> {
@@ -75,7 +91,7 @@ export class ChangeViewService {
     }
   }
 
-  private fieldsOf({ operation, input, before }: StoredChange): AssistantChange["fields"] {
+  private fieldsOf({ operation, input, before }: ChangeContent): AssistantChange["fields"] {
     const now = this.routes.withPlainCode(operation, this.routes.shownFields(operation, input));
     const old = this.routes.withPlainCode(operation, before ?? {});
     return Object.entries(now).map(([name, after]) => ({
@@ -106,7 +122,7 @@ export class ChangeViewService {
     operation,
     input,
     userId,
-  }: StoredChange): Promise<Record<string, string>> {
+  }: ChangeContent): Promise<Record<string, string>> {
     const ids = idsIn(this.routes.shownFields(operation, input));
     const names = unwrap(await this.items.namesOf(ids, userId));
     for (const { id, name, item } of unwrap(await this.items.sharingNamesOf(ids, userId))) {

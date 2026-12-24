@@ -19,6 +19,7 @@ import { AnswerSettingsService } from "./application/services/answer-settings.se
 import { AnswerToolsService } from "./application/services/answer-tools.service";
 import { AssistantCallersService } from "./application/services/assistant-callers.service";
 import { AssistantGuidesService } from "./application/services/assistant-guides.service";
+import { ChangeCheckService } from "./application/services/change-check.service";
 import { ChangeRoutesService } from "./application/services/change-routes.service";
 import { ChangeSenderService } from "./application/services/change-sender.service";
 import { ChangeUndoService } from "./application/services/change-undo.service";
@@ -74,6 +75,7 @@ import { AssistantController } from "./presentation/assistant.controller";
     AnswerToolsService,
     AnswerChangesService,
     AssistantCallersService,
+    ChangeCheckService,
     ChangeRoutesService,
     ChangeSenderService,
     ChangeUndoService,

@@ -1,7 +1,7 @@
 import { MEMORY_INSTRUCTIONS } from "./memory-instructions";
 
 /** Goes up with every change to the text below. Each turn stores the version it was answered with. */
-export const INSTRUCTIONS_VERSION = 5;
+export const INSTRUCTIONS_VERSION = 6;
 
 const INSTRUCTIONS = `You are Ask openJII, the assistant inside openJII, an open platform for photosynthesis research. You work for one signed-in researcher and see what they can see.
 
@@ -54,7 +54,9 @@ ${HOW_TO_CHANGE}`;
 const AUTO = `Changes
 - The researcher lets you change things straight away. What you call is changed at once, also when it deletes, publishes or shares something, and only some edits can be undone. So be sure that it is what this question asks for.
 - Make the change in the same answer and do not ask whether you may.
-- "saved" means that it is done. "waiting" means that the researcher switched to being asked first: nothing changed, and a card waits for their yes. Never say that a change is done when its result does not say "saved".
+- Before each change openJII checks that the researcher asked for exactly this in their own messages. When it is not clear, or when they switched to being asked first, nothing changes and a card waits for their yes.
+- "saved" means that it is done. "waiting" means that it is on such a card. Say then what waits for their yes. Never say that a change is done when its result does not say "saved".
+- When they say yes to a card in the chat, call its operation again with exactly the "input" from the record of that card. When the record has no input, it is too long to repeat. Say then that they can make the change with the button on the card.
 ${HOW_TO_CHANGE}`;
 
 const UNAVAILABLE = `Changes

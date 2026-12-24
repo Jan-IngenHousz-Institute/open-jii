@@ -16,6 +16,7 @@ import type { NewChange } from "../../core/repositories/assistant-change.reposit
 import { AssistantItemRepository } from "../../core/repositories/assistant-item.repository";
 import type { FoundItem } from "../../core/repositories/assistant-item.repository";
 import { SeenItems, unseenFields } from "../../core/seen-items";
+import type { ChangeStop, PlannedChange } from "./change-check.service";
 import { ChangeRoutesService } from "./change-routes.service";
 import { ChangeSenderService } from "./change-sender.service";
 import { EditedItemsService } from "./edited-items.service";
@@ -29,9 +30,12 @@ export interface ChangesOf {
   signal: AbortSignal;
   /**
    * Stores the change with its place in the answer, and ends the `earlier` card for the same one.
-   * False once the answer is over or that card is decided.
+   * Gives it as stored, because it can have to wait. Null once the answer is over or that card is
+   * decided.
    */
-  store: (change: NewChange, earlier: string | null) => Promise<boolean>;
+  store: (change: NewChange, earlier: string | null) => Promise<NewChange | null>;
+  /** Why the change waits for a yes although none is needed. Null when the researcher asked for it. */
+  stop: (change: PlannedChange) => Promise<ChangeStop | null>;
 }
 
 /** What the model reads about a change. Never the values themselves, which it has written. */
@@ -89,7 +93,10 @@ interface Services {
 }
 
 /** A change that passed every check and is not recorded yet. */
-type Draft = Omit<NewChange, "id" | "turnId" | "call" | "state" | "inputDigest">;
+type Draft = Omit<
+  NewChange,
+  "id" | "turnId" | "call" | "state" | "inputDigest" | "stopReason" | "stopSentence"
+>;
 
 /** What one answer read and changes. */
 export class AnswerChanges {
@@ -134,18 +141,22 @@ export class AnswerChanges {
     const isEarlier = same !== null && same.turnId !== turnId;
     // An edit that is done can be asked for again. Two new items from one answer with the same
     // content are a mistake, not a wish. Once no yes is needed, a card that waits is no answer, but
-    // a click on it during this answer is.
+    // a click on it during this answer is. One that the check stopped is not checked twice, because
+    // the researcher wrote nothing since.
+    const isStopped = card?.turnId === turnId && card.stopReason !== null;
     const isRepeat = card
-      ? !isAuto
+      ? !isAuto || isStopped
       : isEarlier || same?.state === "running" || same?.state === "unknown" || routes.isNew(name);
     if (same && isRepeat) return report(same, { isEarlier });
 
     const draft = await this.prepare(name, input);
-    const change: NewChange = {
+    const stop = isAuto ? await this.answer.stop({ ...draft, inputDigest }) : null;
+    const planned: NewChange = {
       ...{ ...draft, id: randomUUID(), turnId, call, inputDigest },
-      state: isAuto ? "running" : "waiting",
+      ...{ state: isAuto && !stop ? "running" : "waiting", ...stop },
     };
-    if (!(await this.answer.store(change, card?.id ?? null))) {
+    const change = await this.answer.store(planned, card?.id ?? null);
+    if (!change) {
       const stored = unwrap(await changes.ofCall(own, call));
       if (stored) return report(stored);
       throw refuse(
@@ -155,7 +166,7 @@ export class AnswerChanges {
           : "The answer is over. Nothing was sent.",
       );
     }
-    if (!isAuto) return report(change);
+    if (change.state === "waiting") return report(change);
 
     const sent = await sender.send(change, caller);
     if (sent.error instanceof AssistantAccessEnded) throw sent.error;
@@ -293,7 +304,8 @@ function report(
     itemId,
     itemTitle,
     revisionAfter,
-  }: Pick<NewChange, "state" | "itemId" | "itemTitle" | "revisionAfter">,
+    stopReason,
+  }: Pick<NewChange, "state" | "itemId" | "itemTitle" | "revisionAfter" | "stopReason">,
   { isEarlier = false } = {},
 ): ChangeReport {
   const item = itemId ? { item: { id: itemId, title: itemTitle ?? null } } : {};
@@ -307,7 +319,7 @@ function report(
         ...{ change: "waiting", ...item },
         message: isEarlier
           ? "Nothing was changed yet. This change already waits for the researcher on an earlier answer of this chat. Tell them to decide about it there. Do not say that it is done, and do not ask for it again."
-          : "Nothing was changed yet. The researcher now sees this change and decides about it. Do not say that it is done, and do not ask for it again.",
+          : `Nothing was changed yet. ${stopReason ? "openJII did not make it straight away, because it could not see for sure that the researcher asked for exactly this. " : ""}The researcher now sees this change and decides about it. Do not say that it is done, and do not ask for it again.`,
       };
     default:
       return {

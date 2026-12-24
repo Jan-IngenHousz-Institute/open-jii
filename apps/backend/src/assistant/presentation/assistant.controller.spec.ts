@@ -426,15 +426,25 @@ describe("AssistantController", () => {
     const changes = async (user: string) =>
       (await as(user, "getPreferences").expect(200)).body as unknown;
 
-    it("keeps changes off until the researcher turns them on, for that researcher only", async () => {
-      expect(await changes(userId)).toEqual({ allowChanges: false });
-
-      const on = await as(userId, "updatePreferences", "", { allowChanges: true }).expect(200);
-      expect(on.body).toEqual({ allowChanges: true });
+    it("lets changes run until the researcher wants to be asked, for that researcher only", async () => {
       expect(await changes(userId)).toEqual({ allowChanges: true });
-      expect(await changes(otherId)).toEqual({ allowChanges: false });
+
+      const off = await as(userId, "updatePreferences", "", { allowChanges: false }).expect(200);
+      expect(off.body).toEqual({ allowChanges: false });
+      expect(await changes(userId)).toEqual({ allowChanges: false });
+      expect(await changes(otherId)).toEqual({ allowChanges: true });
+
+      await as(userId, "updatePreferences", "", { allowChanges: true }).expect(200);
+      expect(await changes(userId)).toEqual({ allowChanges: true });
+    });
+
+    it("does not take a deleted memory for a choice, and keeps a choice after one", async () => {
+      await as(userId, "deleteAllMemories").expect(204);
+      expect(await app.database.select().from(assistantPreferences)).toHaveLength(1);
+      expect(await changes(userId)).toEqual({ allowChanges: true });
 
       await as(userId, "updatePreferences", "", { allowChanges: false }).expect(200);
+      await as(userId, "deleteAllMemories").expect(204);
       expect(await changes(userId)).toEqual({ allowChanges: false });
     });
   });

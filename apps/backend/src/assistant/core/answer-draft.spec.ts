@@ -124,12 +124,34 @@ describe("AnswerDraft", () => {
 
   it("counts a call that was not sent only until the end", () => {
     const draft = new AnswerDraft("gpt-6-1-terra", new AnswerSources());
-    draft.startCall(4_000);
+    const settle = draft.startCall(4_000);
     expect(draft.usage()).toMatchObject({ inputTokens: 1_000, isUsageEstimated: true });
     expect(draft.usage({ isLast: true })).toMatchObject({
       ...{ inputTokens: 0, costMicroUsd: 0, isUsageEstimated: false },
     });
-    draft.settleCall(true);
+    settle(true);
     expect(draft.usage({ isLast: true })).toMatchObject({ inputTokens: 1_000 });
+  });
+
+  it("forgets a call that is refused after the next one started", () => {
+    const draft = new AnswerDraft("gpt-6-1-terra", new AnswerSources());
+    const refuse = draft.startCall(4_000);
+    draft.startCall(8_000)(true);
+    refuse(false);
+    expect(draft.usage({ isLast: true })).toMatchObject({ inputTokens: 2_000 });
+    draft.addUsage({ inputTokens: 1_900, cachedInputTokens: 0, outputTokens: 10 });
+    expect(draft.usage()).toMatchObject({ inputTokens: 1_900, isUsageEstimated: false });
+  });
+
+  it("counts each call at the price of its own model", () => {
+    const draft = new AnswerDraft("gpt-6-3-astra", new AnswerSources());
+    const usage = { inputTokens: 1_000, cachedInputTokens: 0, outputTokens: 0 };
+    draft.addUsage(usage);
+    draft.startCall(8_000, "gpt-6-1-terra")(true);
+    expect(draft.usage()).toMatchObject({ inputTokens: 3_000, costMicroUsd: 8_800 + 2_200 });
+    draft.addUsage(usage);
+    expect(draft.usage()).toMatchObject({
+      ...{ inputTokens: 2_000, costMicroUsd: 8_800 + 1_100, isUsageEstimated: false },
+    });
   });
 });

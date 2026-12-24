@@ -182,6 +182,7 @@ describe("the guides an answer reads", () => {
   });
 
   it("give no permission, also to a model that does what a guide says", async () => {
+    await client.allowChanges(false).expect(200);
     const { experiment } = await app.createExperiment({
       ...{ name: "Shade trial", visibility: "private", userId },
     });

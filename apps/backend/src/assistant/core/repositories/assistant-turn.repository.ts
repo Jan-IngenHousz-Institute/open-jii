@@ -241,6 +241,20 @@ export class AssistantTurnRepository {
     });
   }
 
+  /** What the researcher wrote in the thread, oldest first, also when no answer came of it. */
+  questions({ threadId, userId }: OwnTurn) {
+    const { question, pageId, createdAt } = assistantTurns;
+    return tryCatch(async () => {
+      const newest = await this.database
+        .select({ question, pageId, createdAt })
+        .from(assistantTurns)
+        .where(and(eq(assistantTurns.threadId, threadId), this.ownedBy(userId)))
+        .orderBy(desc(assistantTurns.position))
+        .limit(HISTORY_TURNS);
+      return newest.toReversed();
+    });
+  }
+
   /** Whether the runner may still act for this turn. */
   async isHeld(db: DbOrTx, lease: TurnLease): Promise<boolean> {
     const held = await db

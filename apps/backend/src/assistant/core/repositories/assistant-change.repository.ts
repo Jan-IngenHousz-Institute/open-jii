@@ -18,6 +18,7 @@ import {
   gt,
   gte,
   inArray,
+  ne,
   or,
   sql,
 } from "@repo/database";
@@ -38,6 +39,8 @@ export const PROPOSAL_HOURS = 24;
 /** One day less than a write is kept, so that one deleted just now never counts as failed. */
 const WRITE_DAYS = 89;
 
+const SHORT_INPUT = 1_000;
+
 type ChangeRow = typeof assistantChanges.$inferSelect;
 export type NewChange = typeof assistantChanges.$inferInsert & { id: string };
 
@@ -50,8 +53,13 @@ export interface StoredChange extends ChangeRow {
   isTooOld: boolean;
 }
 
+export type SentChange = Pick<ChangeRow, "operation" | "input">;
+
 /** A change without its values, which can be large. */
-export type ChangeSummary = Omit<StoredChange, "input" | "before">;
+export interface ChangeSummary extends Omit<StoredChange, "input" | "before"> {
+  /** Null when it is long. */
+  shortInput: ChangeRow["input"] | null;
+}
 
 /** What an undo did to the item: its new revision, if it has one, or why it did nothing. */
 export interface PutBack {
@@ -119,6 +127,9 @@ const stateOfWrite = sql<AssistantChangeState>`coalesce((
 ), CASE WHEN ${assistantChanges.startedAt} < now() - make_interval(days => ${WRITE_DAYS})
   THEN 'unknown' ELSE 'failed' END)`;
 
+const shortInput = sql<ChangeRow["input"] | null>`CASE
+  WHEN length(${assistantChanges.input}::text) <= ${SHORT_INPUT} THEN ${assistantChanges.input} END`;
+
 const { input, before, ...otherColumns } = getTableColumns(assistantChanges);
 const summaryColumns = {
   ...otherColumns,
@@ -135,26 +146,31 @@ export class AssistantChangeRepository {
   ) {}
 
   /**
-   * Stores a change with its place in the answer, neither without the other. False once the answer
-   * is over. Refuses the second of two runs of one tool call, and everything once the account is
-   * closed.
+   * Stores a change with its place in the answer, neither without the other. Null once the answer is
+   * over. Refuses the second of two runs of one tool call, and everything once the account is closed.
    *
    * It takes the place of the `earlier` card that waited for the same change, so that is refused
-   * too once the researcher has decided about it.
+   * too once the researcher has decided about it. A change that would run straight away waits when
+   * they decided about one like it during this answer, which can have done what they asked for.
    */
   store(
     run: OwnTurn & TurnLease,
     change: NewChange,
     earlier: string | null,
     events: PositionedEvent[],
-  ): Promise<Result<boolean>> {
+  ): Promise<Result<NewChange | null>> {
     return tryCatch(() =>
       this.database.transaction(async (tx) => {
         await holdOpenAccount(tx, run.userId);
-        if (!(await this.turns.lockHeld(tx, run))) return false;
+        if (!(await this.turns.lockHeld(tx, run))) return null;
+        const mustWait =
+          change.state === "running" && (await this.isDecidedSince(tx, run, change.operation));
+        const stored: NewChange = mustWait
+          ? { ...change, state: "waiting", stopReason: "unchecked" }
+          : change;
         const inserted = await tx
           .insert(assistantChanges)
-          .values({ ...change, startedAt: change.state === "running" ? sql`now()` : null })
+          .values({ ...stored, startedAt: stored.state === "running" ? sql`now()` : null })
           .onConflictDoNothing()
           .returning({ id: assistantChanges.id });
         if (inserted.length === 0) throw AppError.conflict("This call already made its change");
@@ -167,7 +183,7 @@ export class AssistantChangeRepository {
           if (ended.length === 0) throw AppError.conflict("The earlier card is decided");
         }
         await this.turns.append(tx, run.turnId, events);
-        return true;
+        return stored;
       }),
     );
   }
@@ -196,6 +212,24 @@ export class AssistantChangeRepository {
       for (const { id } of unsettled) await this.settle(id);
       return unsettled.length > 0 ? this.summaries(inTurns, userId) : found;
     });
+  }
+
+  /** Every change of the thread, and whether this one is the same. */
+  inThread({ threadId, userId }: OwnTurn, { operation, input: asked }: SentChange) {
+    // An edit made again carries another revision.
+    const values = (sent: SQLWrapper) => sql`${sent} - 'expectedRevision'`;
+    const isSame = sql<boolean>`(${assistantChanges.operation} = ${operation}
+      AND ${values(assistantChanges.input)} = ${values(sql`${JSON.stringify(asked)}::jsonb`)})`;
+    return tryCatch(() =>
+      this.database
+        .select({ ...this.columns(userId), shortInput, isSame })
+        .from(assistantChanges)
+        .innerJoin(assistantTurns, eq(assistantTurns.id, assistantChanges.turnId))
+        .innerJoin(assistantThreads, eq(assistantThreads.id, assistantTurns.threadId))
+        .where(and(eq(assistantThreads.id, threadId), eq(assistantThreads.userId, userId)))
+        .orderBy(asc(assistantTurns.position), asc(assistantChanges.call))
+        .then((rows) => rows),
+    );
   }
 
   ofCall({ turnId, userId }: OwnTurn, call: number): Promise<Result<StoredChange | null>> {
@@ -347,7 +381,8 @@ export class AssistantChangeRepository {
         if (refusal) return refusal;
         await tx
           .update(assistantChanges)
-          .set({ state: "undone" })
+          // It counts from now on, not from when the change was made or this transaction began.
+          .set({ state: "undone", finishedAt: sql`clock_timestamp()` })
           .where(eq(assistantChanges.id, id));
         if (revision && revisionBefore) {
           await tx
@@ -364,6 +399,36 @@ export class AssistantChangeRepository {
         return null;
       }),
     );
+  }
+
+  /** Whether the researcher decided about another such change of the thread since this turn began. */
+  private async isDecidedSince(
+    tx: Transaction,
+    { threadId, turnId }: OwnTurn,
+    operation: string,
+  ): Promise<boolean> {
+    const { startedAt, finishedAt, state } = assistantChanges;
+    const ofThread = tx
+      .select({ id: assistantTurns.id })
+      .from(assistantTurns)
+      .where(and(eq(assistantTurns.threadId, threadId), ne(assistantTurns.id, turnId)));
+    const turnBegan = tx
+      .select({ at: assistantTurns.createdAt })
+      .from(assistantTurns)
+      .where(eq(assistantTurns.id, turnId));
+    // Locked, so that a decision under way is waited for.
+    const others = await tx
+      .select({
+        state,
+        isSince: sql<boolean | null>`greatest(${startedAt}, ${finishedAt}) >= (${turnBegan})`,
+      })
+      .from(assistantChanges)
+      .where(
+        and(eq(assistantChanges.operation, operation), inArray(assistantChanges.turnId, ofThread)),
+      )
+      .for("share");
+    const isUndecided = ["waiting", "expired", "failed"];
+    return others.some((other) => other.isSince && !isUndecided.includes(other.state));
   }
 
   private columns(userId: string) {
@@ -383,7 +448,7 @@ export class AssistantChangeRepository {
 
   private summaries(where: SQL | undefined, userId: string): Promise<ChangeSummary[]> {
     return this.database
-      .select(this.columns(userId))
+      .select({ ...this.columns(userId), shortInput })
       .from(assistantChanges)
       .innerJoin(assistantTurns, eq(assistantTurns.id, assistantChanges.turnId))
       .innerJoin(assistantThreads, eq(assistantThreads.id, assistantTurns.threadId))
