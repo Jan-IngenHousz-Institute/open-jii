@@ -41,7 +41,7 @@ describe("useUnitCoefficients", () => {
   });
 
   it("asks nothing of a family the device package has no driver for", () => {
-    const { result } = renderUnit({ driver: new MiniParDriver(), family: "ambyte" });
+    const { result } = renderUnit({ driver: new MiniParDriver(), family: "mobile" });
 
     expect(result.current).toBeUndefined();
     expect(readStoredCoefficients).not.toHaveBeenCalled();

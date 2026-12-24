@@ -811,7 +811,7 @@ describe("CalibrationRunDetail", () => {
 
       expect(await screen.findByText("iot.calibration.write.failed")).toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+        await screen.findByRole("button", { name: "iot.calibration.run.writeToDevice" }),
       ).toBeInTheDocument();
     });
   });

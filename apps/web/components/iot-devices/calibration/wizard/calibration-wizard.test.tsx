@@ -1481,7 +1481,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           ],
         },
       });
-      expect(device.sent).toEqual(["par_raw", "par_raw", "par_raw"]);
+      expect(device.sent).toEqual([...ON_CONNECT, "par_raw", "par_raw", "par_raw"]);
     });
 
     it("returns the rig to rest when the run aborts", async () => {
@@ -2941,7 +2941,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         ),
       ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
-      expect(device.sent).toEqual([]);
+      expect(device.sent).toEqual(ON_CONNECT);
     });
 
     it("says a calibration with no release cannot calibrate a device", async () => {
