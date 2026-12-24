@@ -41,7 +41,17 @@ page before authentication starts.
 - `scripts/record-maintenance.ts` records maintenance-mode screenshots and video but is not a test.
 - `scripts/capture-docs-media.ts` stages documentation screenshots and recordings for `apps/docs`.
 - `scripts/capture-ticket-screens.ts` captures the screens a Linear ticket carries.
-- `pnpm --filter @repo/e2e test` runs the unit tests for the capture tooling, not the browser suite.
+- `pnpm --filter @repo/e2e test` runs the unit tests for the capture tooling and the simulated bench, not the browser suite.
+
+## Simulated bench
+
+`serial-bench/` holds simulated serial ports, the model of a calibration bench, and one simulated
+instrument per file: MiniPAR, Ambit, Ambyte, MultispeQ and its tool board. Each is written from the
+instrument's firmware, and lint keeps the platform's own drivers out of the folder. A browser spec
+that imports `test` from `serial-bench/bench-fixture.ts` gets the ports in its page.
+
+`pnpm --filter @repo/e2e test` runs their unit tests. `pnpm --filter @repo/e2e flag-server` answers
+both applications' flag requests on `http://127.0.0.1:3399` with `iot-devices` switched on.
 
 ## Documentation media
 
