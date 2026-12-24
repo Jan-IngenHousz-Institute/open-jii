@@ -5989,7 +5989,9 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
 
         expect(await screen.findByText("iot.calibration.sitting.unregistered")).toBeInTheDocument();
         expect(
-          await screen.findByText("iot.calibration.sitting.whichDeviceUncomparableHint"),
+          await screen.findByText(
+            "iot.calibration.sitting.whichDeviceUncomparableHint:1:Typed MiniPAR (MP-07)",
+          ),
         ).toBeInTheDocument();
         expect(screen.queryByRole("radio", { name: /Bench MiniPAR/ })).toBeNull();
         expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();

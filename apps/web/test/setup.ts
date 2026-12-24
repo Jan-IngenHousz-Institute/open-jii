@@ -258,6 +258,10 @@ vi.mock("@repo/i18n", () => ({
                                         key === "iot.calibration.trial.releasedOptionHint" ||
                                         key === "iot.calibration.connect.runsVersion" ||
                                         key === "iot.calibration.write.replacedSince" ||
+                                        key === "iot.calibration.sitting.prepare.nameTooLong" ||
+                                        key === "iot.calibration.sitting.prepare.nameUnwritable" ||
+                                        key ===
+                                          "iot.calibration.sitting.whichDeviceUncomparableHint" ||
                                         key === "iot.calibration.connect.outsideVersion" ||
                                         key === "iot.calibration.connect.outsideDraft" ||
                                         key === "iot.calibration.connect.outsideDraftUnreported" ||

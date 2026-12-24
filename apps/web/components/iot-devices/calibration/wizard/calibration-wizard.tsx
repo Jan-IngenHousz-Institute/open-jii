@@ -45,6 +45,7 @@ import {
   firmwareRangeInWords,
   isRefusal,
 } from "@/util/apiError";
+import { resolveDeviceLabel } from "@/util/device-presentation";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, CircleDashed, Loader2, TriangleAlert } from "lucide-react";
@@ -1257,7 +1258,10 @@ export function CalibrationWizard({
       case "partial":
         return t("iot.calibration.sitting.whichDevicePartHint", { reported: onPort.reported });
       case "unregistered":
-        return t("iot.calibration.sitting.whichDeviceUncomparableHint");
+        return t("iot.calibration.sitting.whichDeviceUncomparableHint", {
+          count: onPort.uncomparable.length,
+          device: onPort.uncomparable.map(nameWithSerial).at(0),
+        });
       default:
         return t("iot.calibration.sitting.whichDeviceHint");
     }
@@ -1267,6 +1271,10 @@ export function CalibrationWizard({
     updateUnitRun({
       chosenDevice: choiceCandidates()?.find((device) => device.id === id) ?? null,
     });
+  }
+
+  function nameWithSerial(device: IotDevice): string {
+    return `${resolveDeviceLabel(device, t)} (${device.serialNumber})`;
   }
 
   function renderDeviceChoice() {
