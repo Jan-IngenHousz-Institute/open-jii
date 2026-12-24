@@ -1,0 +1,78 @@
+---
+title: "Firmware"
+description: "See which firmware a device runs, what JII has published for it, and flash a release onto an Ambit at the bench."
+---
+
+{/* verified: code@1af9d37222 2026-12-21 */}
+
+MiniPAR, Ambit and Ambyte devices have a **Firmware** tab. It shows the version
+the device last reported under **On this device**, the releases written onto it
+at a bench under **Flashes**, and the releases JII has published under
+**Releases**. A side panel explains how a rollout reaches a device over the air.
+A MultispeQ has no Firmware tab, because JII publishes no MultispeQ firmware.
+
+## Flash at the bench
+
+To flash is to write a firmware release onto a unit over its cable. On an Ambit,
+the Firmware tab has a **Flash at the bench** panel that does this from the
+browser and records each flash on the device.
+
+<Callout type="info">
+  Only the Ambit can be flashed at the bench so far. The MiniPAR and the Ambyte follow once their
+  releases ship a manifest that lists each image with its digest.
+</Callout>
+
+### What you need
+
+- An Ambit registered in **Devices**, on which you have **Can edit**. With
+  **Can view** you see its flashes, not the panel.
+- A desktop browser that can reach a serial port, such as Chrome or Edge.
+- The unit plugged into the computer by its USB cable. Close any serial monitor
+  or other flashing tool that holds the port.
+
+### Flash a release
+
+1. Open the device and select the **Firmware** tab. Under **Flash at the
+   bench**, select **Choose the port** and choose the unit's port in the
+   browser's dialog. The panel asks the unit which firmware it runs, then
+   closes the port again.
+2. The panel picks the newest stable release that is newer than the version
+   the unit named, from releases whose tag is a version number and that carry
+   `manifest.json` and the four images it lists. Pick another release if you
+   need to. The version the unit runs is offered as **Reflash**, never picked
+   for you. A release older than it cannot be flashed, because Ambit releases
+   name no release that can safely be fallen back to. If the unit names no
+   version, the panel judges releases against the newest version the platform
+   knows for the device, from its reports or its last flash. If the platform
+   knows none either, the unit is treated as blank: the newest stable release
+   is picked and no release is refused.
+3. Select **Flash** (or **Reflash**). The flash runs on the port you already
+   chose, without asking for it again.
+4. The page downloads the release and checks each image against the SHA-256 in
+   its manifest. It then connects to the unit's bootloader and checks two
+   things before writing anything: that the unit is this device, by comparing
+   the MAC the chip reports with the device's serial, and that the unit's
+   partition table is the release's.
+5. The page writes the four images, reads each one back, and restarts the
+   unit. If the unit's port does not come back on its own, the panel asks you
+   to choose it again.
+6. The flash succeeds once the restarted unit reports the version in the
+   release's manifest, within 180 seconds.
+
+The flash writes the bootloader, the partition table, `boot_app0.bin` and the
+application at 0x0, 0x8000, 0xe000 and 0x10000. It never writes the settings
+partition at 0x9000, so the unit keeps its name, calibration and site metadata.
+A flash writes no rollout record either, so it never changes a version a
+rollout confirmed.
+
+### When a flash stops
+
+A flash that stops names the step it stopped at and the reason, both in the
+panel and in the device's **Flashes** list. Text the unit printed is shown as
+it printed it, labelled as coming from the device.
+
+If the unit on the port is another device, its partition table differs from the
+release's, or an image does not match its digest, nothing is written to the
+unit, and the attempt is still recorded as a failed flash. If writing stops
+part way or an image reads back differently, flash the release again before you
+use the unit.

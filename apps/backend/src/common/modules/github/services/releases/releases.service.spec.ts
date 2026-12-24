@@ -168,4 +168,47 @@ describe("GithubReleasesService", () => {
     assertSuccess(stale);
     expect(stale.value.map((entry) => entry.version)).toEqual(["v1.3.0"]);
   });
+
+  describe("downloadAsset", () => {
+    const ASSET_PATH = `/${REPOSITORY}/releases/download/v1.3.0/firmware.bin`;
+
+    it("follows GitHub's redirect to the asset host and returns the bytes, sending no token", async () => {
+      const download = nock("https://github.com", { badheaders: ["authorization"] })
+        .get(ASSET_PATH)
+        .reply(302, "", { Location: "https://release-assets.githubusercontent.com/asset/1" });
+      const asset = nock("https://release-assets.githubusercontent.com", {
+        badheaders: ["authorization"],
+      })
+        .get("/asset/1")
+        .reply(200, Buffer.from([0xe9, 0x03, 0x02, 0x4f]));
+
+      const result = await service.downloadAsset(REPOSITORY, "v1.3.0", "firmware.bin");
+
+      assertSuccess(result);
+      expect(result.value.name).toBe("firmware.bin");
+      expect(new Uint8Array(await result.value.arrayBuffer())).toEqual(
+        new Uint8Array([0xe9, 0x03, 0x02, 0x4f]),
+      );
+      expect(download.isDone() && asset.isDone()).toBe(true);
+    });
+
+    it("reports a missing asset as not found", async () => {
+      nock("https://github.com").get(ASSET_PATH).reply(404);
+
+      const result = await service.downloadAsset(REPOSITORY, "v1.3.0", "firmware.bin");
+
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(404);
+    });
+
+    it("refuses an asset larger than any ESP32 flash", async () => {
+      nock("https://github.com")
+        .get(ASSET_PATH)
+        .reply(200, Buffer.alloc(16 * 1024 * 1024 + 1));
+
+      const result = await service.downloadAsset(REPOSITORY, "v1.3.0", "firmware.bin");
+
+      assertFailure(result);
+    });
+  });
 });

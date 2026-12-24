@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { zFirmwareFamily, zFirmwareRelease } from "./iot-firmware.schema.ts";
+import {
+  zFirmwareAssetPathParam,
+  zFirmwareFamily,
+  zFirmwareRelease,
+} from "./iot-firmware.schema.ts";
 
 describe("zFirmwareFamily", () => {
   it("covers only the families JII builds firmware for", () => {
@@ -49,5 +53,33 @@ describe("zFirmwareRelease", () => {
         assets: [],
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("zFirmwareAssetPathParam", () => {
+  const parse = (version: string, asset: string) =>
+    zFirmwareAssetPathParam.safeParse({ family: "ambit", version, asset }).success;
+
+  it("accepts a release tag and an asset name as GitHub writes them", () => {
+    expect(parse("v1.4.0-rc.3", "ambit-fw-v1.4.0.bin")).toBe(true);
+    expect(parse("v1.4.0", "boot_app0.bin")).toBe(true);
+  });
+
+  it("refuses anything that could leave the release's path", () => {
+    expect(parse("v1.4.0", "../secrets")).toBe(false);
+    expect(parse("..", "manifest.json")).toBe(false);
+    expect(parse("v1.4.0/..", "manifest.json")).toBe(false);
+    expect(parse("v1.4.0", "manifest.json?token=1")).toBe(false);
+    expect(parse("v1.4.0", ".hidden")).toBe(false);
+  });
+
+  it("refuses a family with no JII firmware line", () => {
+    expect(
+      zFirmwareAssetPathParam.safeParse({
+        family: "multispeq",
+        version: "v1.0.0",
+        asset: "firmware.bin",
+      }).success,
+    ).toBe(false);
   });
 });

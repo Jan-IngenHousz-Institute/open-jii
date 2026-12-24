@@ -34,6 +34,8 @@ const RELEASES_PER_PAGE = 20;
 const FRESH_MS = 15 * 60 * 1000;
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const FAILURE_TTL_MS = 60 * 1000;
+// The largest release today, an Ambyte zip, is 1.1 MB; an ESP32 flash is at most 16 MB.
+const MAX_ASSET_BYTES = 16 * 1024 * 1024;
 const CACHE_PREFIX = "github-releases:";
 const FAILURE_PREFIX = "github-releases-failed:";
 
@@ -111,6 +113,36 @@ export class GithubReleasesService {
 
     await this.writeCache(`${FAILURE_PREFIX}${repository}`, true, FAILURE_TTL_MS);
     return this.staleOr(cached, repository, "refresh failed");
+  }
+
+  /** One asset's bytes from the public download URL, without a token: the assets are public. */
+  async downloadAsset(repository: string, tag: string, name: string): Promise<Result<File>> {
+    const url = `https://github.com/${repository}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;
+
+    return tryCatch(
+      async () => {
+        const response = await this.httpService.axiosRef.get<ArrayBuffer>(url, {
+          responseType: "arraybuffer",
+          maxContentLength: MAX_ASSET_BYTES,
+        });
+
+        return new File([response.data], name, { type: "application/octet-stream" });
+      },
+      (error) => {
+        this.logger.warn({
+          msg: "Failed to download firmware asset",
+          operation: "downloadAsset",
+          repository,
+          tag,
+          name,
+          error: getAxiosErrorMessage(error),
+        });
+        return AppError.notFound(
+          `Could not download ${name} from ${repository} ${tag}`,
+          ErrorCodes.GITHUB_RELEASES_FAILED,
+        );
+      },
+    );
   }
 
   /** Last good answer beats an error the caller can do nothing about. */

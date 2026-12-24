@@ -1,0 +1,105 @@
+"use client";
+
+import type { BenchFlashState } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import { CheckCircle2, Loader2 } from "lucide-react";
+
+import { useTranslation } from "@repo/i18n";
+import type { FlashProgress } from "@repo/iot";
+import { Button } from "@repo/ui/components/button";
+import { Progress } from "@repo/ui/components/progress";
+
+import { FirmwareFlashFailure } from "./firmware-flash-failure";
+
+interface FirmwareFlashStatusProps {
+  state: BenchFlashState;
+  onChooseAgain: () => void;
+}
+
+type RunningState = Extract<BenchFlashState, { kind: "running" }>;
+
+export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatusProps) {
+  const { t } = useTranslation("iot");
+
+  function renderStep(text: string) {
+    return (
+      <p role="status" className="text-muted-foreground flex items-center gap-2 text-sm">
+        <Loader2 className="size-4 animate-spin" aria-hidden />
+        {text}
+      </p>
+    );
+  }
+
+  function renderWriting(progress: FlashProgress | undefined) {
+    if (progress === undefined) {
+      return renderStep(t("iot.devices.firmware.flash.stage.writingRelease"));
+    }
+
+    const percent =
+      progress.total === 0 ? 0 : Math.round((progress.written / progress.total) * 100);
+
+    return (
+      <div className="space-y-2">
+        {renderStep(t("iot.devices.firmware.flash.stage.writing", { image: progress.image }))}
+        <Progress value={percent} aria-label={progress.image} />
+      </div>
+    );
+  }
+
+  function renderRunning(running: RunningState) {
+    if (running.stage === "writing") {
+      return renderWriting(running.progress);
+    }
+
+    const isPortLost = running.stage === "restarting" && running.route === "choose-again";
+    if (isPortLost) {
+      return (
+        <div className="space-y-2">
+          {renderStep(t("iot.devices.firmware.flash.stage.restarting"))}
+          <p className="text-sm">{t("iot.devices.firmware.flash.chooseAgain")}</p>
+          <Button variant="outline" size="sm" onClick={onChooseAgain}>
+            {t("iot.devices.firmware.flash.choosePort")}
+          </Button>
+        </div>
+      );
+    }
+
+    return renderStep(t(`iot.devices.firmware.flash.stage.${running.stage}`));
+  }
+
+  switch (state.kind) {
+    case "idle":
+    case "ready":
+      return null;
+    case "choosingPort":
+      return renderStep(t("iot.devices.firmware.flash.stage.choosingPort"));
+    case "readingUnit":
+      return renderStep(t("iot.devices.firmware.flash.stage.readingUnit"));
+    case "running":
+      return renderRunning(state);
+    case "done":
+      return (
+        <p role="status" className="flex items-center gap-2 text-sm">
+          <CheckCircle2 className="text-status-active-foreground size-4" aria-hidden />
+          {t("iot.devices.firmware.flash.done", { version: state.version })}
+        </p>
+      );
+    case "failed":
+      return (
+        <div role="alert">
+          <FirmwareFlashFailure failure={state.failure} />
+        </div>
+      );
+    case "notStarted":
+      return (
+        <p role="alert" className="text-destructive text-sm">
+          {t(`iot.devices.firmware.flash.${state.reason}`)}
+        </p>
+      );
+    case "unrecorded":
+      return (
+        <p role="alert" className="text-destructive text-sm">
+          {t("iot.devices.firmware.flash.unrecorded")}
+        </p>
+      );
+  }
+}

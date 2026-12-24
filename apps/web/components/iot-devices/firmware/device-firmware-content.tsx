@@ -2,6 +2,7 @@
 
 import { FirmwareDeliveryGuide } from "@/components/iot-devices/firmware/firmware-delivery-guide";
 import { FirmwareFlashList } from "@/components/iot-devices/firmware/firmware-flash-list";
+import { FirmwareFlashPanel } from "@/components/iot-devices/firmware/firmware-flash-panel";
 import { FirmwareReleaseList } from "@/components/iot-devices/firmware/firmware-release-list";
 import { resolveMonitoringPreset } from "@/components/iot-devices/monitoring/monitoring-range";
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
@@ -20,6 +21,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, HelpCircle } from "lucide-reac
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 
+import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
 import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
@@ -31,9 +33,10 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 const FIRMWARE_LOOKBACK = "last30d" as const;
 
 /**
- * Read-only firmware surface: what this device runs, what was flashed onto it at
- * a bench, what JII has published, and how an update reaches it. Rollouts are
- * started from a reviewed workflow, never from here.
+ * Firmware surface: what this device runs, a flash at the bench for whoever may
+ * flash it, what was flashed onto it at a bench, what JII has published, and how
+ * an update reaches it. Rollouts are started from a reviewed workflow, never from
+ * here.
  */
 export default function DeviceFirmwarePage() {
   const { t } = useTranslation("iot");
@@ -88,6 +91,13 @@ export default function DeviceFirmwarePage() {
 
   const installed = latestReportedVersion(firmwareHistory?.versions ?? []);
   const latest = (releases?.releases ?? []).find((release) => release.latest) ?? null;
+
+  // Only the Ambit flashes at a bench so far; the other families switch on with their releases.
+  const mayFlash =
+    family === "ambit" &&
+    allowsDeviceAction(device.capabilities, "flashAtBench") &&
+    !isLoading &&
+    !isError;
 
   function renderReleases() {
     if (hasNoFirmwareLine) {
@@ -189,6 +199,15 @@ export default function DeviceFirmwarePage() {
         <div className="space-y-6">
           <PanelCard title={t("iot.devices.firmware.currentTitle")}>{renderStatus()}</PanelCard>
 
+          {mayFlash && (
+            <FirmwareFlashPanel
+              deviceId={deviceId}
+              serialNumber={device.serialNumber}
+              releases={releases?.releases ?? []}
+              reportedVersion={installed}
+            />
+          )}
+
           <FirmwareFlashList deviceId={deviceId} />
 
           <PanelCard
@@ -200,7 +219,7 @@ export default function DeviceFirmwarePage() {
         </div>
 
         <div className="lg:sticky lg:top-20 lg:self-start">
-          <FirmwareDeliveryGuide defaultOpen />
+          <FirmwareDeliveryGuide defaultOpen hasBenchFlash={mayFlash} />
         </div>
       </div>
     </div>

@@ -11,6 +11,7 @@ import {
   zFitCoefficientOutOfRangeDetails,
   zFlashAlreadyFinishedDetails,
   zFirmwareOutOfRangeDetails,
+  zNoDetails,
   zNoFirmwareForFamilyDetails,
   zOutputSchemaFailedDetails,
   zReasonCode,
@@ -19,7 +20,11 @@ import {
   zSerialAlreadyRegisteredDetails,
   zTestRunNotApprovableDetails,
   zTransferRefusalDetails,
+  zReleaseFileDetails,
+  zRestartTimeoutDetails,
+  zRestartVersionMismatchDetails,
   zUnitMismatchDetails,
+  zWrongChipDetails,
 } from "./errors.ts";
 
 describe("REASON_CODES", () => {
@@ -69,9 +74,14 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.TRANSFER_NOT_TARGET_MEMBER).toBe(zTransferRefusalDetails);
   });
 
-  it("lists the flash routes' codes with their values schemas", () => {
+  it("lists the flash codes with their values schemas", () => {
     expect(REASON_CODES.NO_FIRMWARE_FOR_FAMILY).toBe(zNoFirmwareForFamilyDetails);
     expect(REASON_CODES.FLASH_ALREADY_FINISHED).toBe(zFlashAlreadyFinishedDetails);
+    expect(REASON_CODES.IMAGE_DIGEST_MISMATCH).toBe(zReleaseFileDetails);
+    expect(REASON_CODES.WRONG_CHIP).toBe(zWrongChipDetails);
+    expect(REASON_CODES.PARTITION_TABLE_MISMATCH).toBe(zNoDetails);
+    expect(REASON_CODES.RESTART_TIMEOUT).toBe(zRestartTimeoutDetails);
+    expect(REASON_CODES.RESTART_VERSION_MISMATCH).toBe(zRestartVersionMismatchDetails);
   });
 });
 

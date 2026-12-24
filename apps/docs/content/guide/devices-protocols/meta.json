@@ -6,6 +6,7 @@
     "devices",
     "multispeq",
     "calibration",
+    "firmware",
     "continuous-sensors",
     "protocols",
     "writing-protocols",

@@ -470,7 +470,8 @@
         "noFirmwareLine": "JII publiceert nog geen firmware voor deze apparaatfamilie.",
         "guide": {
           "title": "Hoe updates dit apparaat bereiken",
-          "intro": "JII start uitrollen via een beoordeelde workflow; apparaten worden nooit vanaf deze pagina bijgewerkt.",
+          "intro": "JII start uitrollen via een beoordeelde workflow.",
+          "bench": "Een exemplaar op de werkbank kan ook via zijn kabel worden geflasht met Flashen op de werkbank, en elke flash wordt vastgelegd onder Flashes.",
           "step1": "Een versie wordt gepubliceerd in de firmware-repository.",
           "step2": "Een operator start een uitrol, die gefaseerd wordt uitgeleverd en automatisch stopt bij te veel fouten.",
           "step3": "Het apparaat ontvangt een update-taak, downloadt het image via een kortlevende link en verifieert de checksum.",
@@ -489,12 +490,54 @@
           "release": "Versie {{tag}}",
           "by": "Door {{name}}",
           "stoppedAt": "Gestopt bij {{step}}",
+          "step": {
+            "download": "downloaden",
+            "connect": "verbinden",
+            "check_unit": "controle van het exemplaar",
+            "check_partition_table": "controle van de partitietabel",
+            "write": "schrijven",
+            "verify": "teruglezen",
+            "restart": "herstart"
+          },
           "deviceMessage": "Van het apparaat",
           "outcome": {
             "started": "Geen resultaat gemeld",
             "succeeded": "Geslaagd",
             "failed": "Mislukt"
           }
+        },
+        "flash": {
+          "title": "Flashen op de werkbank",
+          "description": "Schrijf een release via de kabel naar dit exemplaar. De instellingen en kalibratie van het exemplaar blijven staan.",
+          "release": "Release",
+          "pickRelease": "Kies een release",
+          "noRelease": "Er kan nog geen release naar dit exemplaar worden geflasht.",
+          "update": "{{version}} flashen",
+          "reflash": "{{version}} opnieuw flashen",
+          "reflashHint": "Dit exemplaar draait al {{version}}, dus nog eens flashen is opnieuw flashen.",
+          "olderRefused": "{{version}} is ouder dan {{running}}, die dit exemplaar draait, en noemt geen release waarop het veilig kan terugvallen, dus deze kan niet worden geflasht.",
+          "plugIn": "Sluit het exemplaar aan met zijn USB-kabel en kies daarna de poort, zodat het paneel kan vragen welke firmware het draait.",
+          "choosePort": "Poort kiezen",
+          "chooseOtherPort": "Andere poort kiezen",
+          "unitRuns": "Het exemplaar meldt dat het {{version}} draait.",
+          "unitSilent": "Het exemplaar meldde niet welke firmware het draait, dus releases worden vergeleken met {{version}}, de nieuwste versie die het platform ervan kent.",
+          "unitBlank": "Het exemplaar meldde niet welke firmware het draait en het platform kent er geen, dus het geldt als leeg en elke release kan worden geflasht.",
+          "noSerial": "Flashen vraagt een desktopbrowser die een seriële poort kan bereiken, zoals Chrome of Edge.",
+          "stage": {
+            "choosingPort": "Kies de poort van het exemplaar in het venster van de browser.",
+            "readingUnit": "Het exemplaar vragen welke firmware het draait",
+            "downloading": "De release downloaden en de images controleren",
+            "connecting": "Verbinden met de bootloader van het exemplaar en controleren of het dit apparaat is",
+            "writingRelease": "De release schrijven",
+            "writing": "{{image}} schrijven",
+            "verifying": "De geschreven images teruglezen",
+            "restarting": "Wachten tot het exemplaar herstart en zijn firmware meldt"
+          },
+          "chooseAgain": "De poort van het exemplaar kwam niet vanzelf terug. Kies hem opnieuw zodat het exemplaar zijn firmware kan melden.",
+          "done": "Het exemplaar draait {{version}}. De flash staat onder Flashes.",
+          "releaseUnreadable": "De release kon niet worden gelezen, dus er is niets geschreven of vastgelegd.",
+          "recordRefused": "De flash kon niet worden vastgelegd, dus er is niets geschreven.",
+          "unrecorded": "Het flashen is uitgevoerd, maar het resultaat kon niet worden vastgelegd. Controleer het exemplaar voordat je het gebruikt."
         }
       },
       "fleet": {
