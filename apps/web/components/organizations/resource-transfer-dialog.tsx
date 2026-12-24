@@ -4,6 +4,7 @@ import { DocsHelpLink } from "@/components/docs-help-link";
 import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useMyOrganizations } from "@/hooks/organization/useMyOrganizations/useMyOrganizations";
 import { useTransferResourceOrganization } from "@/hooks/sharing/useTransferResourceOrganization/useTransferResourceOrganization";
+import { useLocale } from "@/hooks/useLocale";
 import { UserRound } from "lucide-react";
 import { useState } from "react";
 import { describeApiError } from "~/util/apiError";
@@ -62,6 +63,7 @@ export function ResourceTransferDialog({
   onOpenChange,
 }: ResourceTransferDialogProps) {
   const { t } = useTranslation();
+  const locale = useLocale();
 
   const [targetOrganizationId, setTargetOrganizationId] = useState("");
 
@@ -101,7 +103,7 @@ export function ResourceTransferDialog({
     } catch (err) {
       toast({
         title: t("organizations.transfer.failed"),
-        description: <ApiErrorDetail error={describeApiError(err, t)} />,
+        description: <ApiErrorDetail error={describeApiError(err, t, locale)} />,
         variant: "destructive",
       });
     }

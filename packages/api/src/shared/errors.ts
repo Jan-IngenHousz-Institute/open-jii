@@ -162,6 +162,14 @@ export const zSerialAlreadyRegisteredDetails = z.object({
  */
 export const zTransferRefusalDetails = z.object({});
 
+/** The values of a `NO_FIRMWARE_FOR_FAMILY` refusal: JII publishes no firmware for the device's family. */
+export const zNoFirmwareForFamilyDetails = z.object({
+  family: z.string(),
+});
+
+/** A `FLASH_ALREADY_FINISHED` refusal needs no values: a flash reports its result once. */
+export const zFlashAlreadyFinishedDetails = z.object({});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -189,6 +197,8 @@ export const REASON_CODES = {
   TRANSFER_SAME_ORGANIZATION: zTransferRefusalDetails,
   TRANSFER_NOT_SOURCE_ADMIN: zTransferRefusalDetails,
   TRANSFER_NOT_TARGET_MEMBER: zTransferRefusalDetails,
+  NO_FIRMWARE_FOR_FAMILY: zNoFirmwareForFamilyDetails,
+  FLASH_ALREADY_FINISHED: zFlashAlreadyFinishedDetails,
 } satisfies Record<string, z.ZodObject>;
 
 /**
@@ -199,6 +209,8 @@ export const zReasonRefusal = z.object({
   code: z.string(),
   details: z.record(z.string(), z.unknown()),
 });
+
+export const zReasonCode = z.object(REASON_CODES).keyof();
 
 export type ReasonCode = keyof typeof REASON_CODES;
 

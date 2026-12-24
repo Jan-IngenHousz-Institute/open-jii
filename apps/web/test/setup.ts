@@ -231,6 +231,7 @@ vi.mock("@repo/i18n", () => ({
                                     ].join(":")
                                   : (key.startsWith("errors.reason.") ||
                                         key.startsWith("errors.reasonNotComputed.") ||
+                                        key.startsWith("iot.devices.firmware.flashes.") ||
                                         key === "iot.calibration.run.reviewedBy" ||
                                         key === "iot.calibration.run.reportedBy" ||
                                         key.startsWith("iot.calibration.versions.") ||

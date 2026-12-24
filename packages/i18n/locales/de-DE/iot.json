@@ -480,7 +480,22 @@
         "upToDateShort": "Aktuell",
         "updateAvailableShort": "Update verfügbar",
         "reportedCaption": "Vom Gerät in den letzten 30 Tagen gemeldet.",
-        "toolingReleases": "Tooling- und sonstige Releases ({{count}})"
+        "toolingReleases": "Tooling- und sonstige Releases ({{count}})",
+        "flashes": {
+          "title": "Flash-Vorgänge",
+          "description": "Versionen, die an einem Arbeitsplatz per Kabel auf dieses Gerät geschrieben wurden.",
+          "empty": "Für dieses Gerät wurde noch kein Flash-Vorgang erfasst.",
+          "loadError": "Flash-Vorgänge konnten nicht geladen werden.",
+          "release": "Version {{tag}}",
+          "by": "Von {{name}}",
+          "stoppedAt": "Angehalten bei {{step}}",
+          "deviceMessage": "Vom Gerät",
+          "outcome": {
+            "started": "Kein Ergebnis gemeldet",
+            "succeeded": "Erfolgreich",
+            "failed": "Fehlgeschlagen"
+          }
+        }
       },
       "fleet": {
         "title": "Flottenpuls",

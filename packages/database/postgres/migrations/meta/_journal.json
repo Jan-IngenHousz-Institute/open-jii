@@ -596,6 +596,13 @@
       "when": 1797870648688,
       "tag": "0084_device_thing_arn_nullable",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1797870649688,
+      "tag": "0085_device_actions",
+      "breakpoints": true
     }
   ]
 }

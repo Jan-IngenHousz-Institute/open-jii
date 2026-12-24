@@ -1856,3 +1856,53 @@ export const agentCreateRequests = pgTable(
     unique("agent_create_requests_write").on(t.writeId),
   ],
 );
+
+export const deviceActionKindEnum = pgEnum("device_action_kind", [
+  "flash",
+  "credentials",
+  "configuration",
+  "check",
+]);
+
+export const deviceActionChannelEnum = pgEnum("device_action_channel", ["bench", "air"]);
+
+export const deviceActionOutcomeEnum = pgEnum("device_action_outcome", [
+  "started",
+  "succeeded",
+  "failed",
+]);
+
+// History: a row is updated only to finish the action it started.
+export const deviceActions = pgTable(
+  "device_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    deviceId: uuid("device_id")
+      .references(() => iotDevices.id, { onDelete: "cascade" })
+      .notNull(),
+    kind: deviceActionKindEnum("kind").notNull(),
+    channel: deviceActionChannelEnum("channel").notNull(),
+    performedBy: uuid("performed_by")
+      .references(() => users.id)
+      .notNull(),
+    // Shaped per kind by the contract.
+    written: jsonb("written").notNull(),
+    outcome: deviceActionOutcomeEnum("outcome").default("started").notNull(),
+    failure: jsonb("failure"),
+    startedAt: timestamp("started_at")
+      .default(sql`(now() AT TIME ZONE 'UTC')`)
+      .notNull(),
+    finishedAt: timestamp("finished_at"),
+  },
+  (t) => [
+    index("device_actions_device_id_kind_started_at_idx").on(t.deviceId, t.kind, t.startedAt),
+    check(
+      "device_actions_failure_check",
+      sql`(${t.outcome} = 'failed') = (${t.failure} IS NOT NULL)`,
+    ),
+    check(
+      "device_actions_finished_at_check",
+      sql`(${t.outcome} = 'started') = (${t.finishedAt} IS NULL)`,
+    ),
+  ],
+);

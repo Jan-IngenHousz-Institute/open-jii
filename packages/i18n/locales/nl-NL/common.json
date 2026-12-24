@@ -1169,6 +1169,8 @@
     },
     "reason": {
       "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}.",
+      "NO_FIRMWARE_FOR_FAMILY": "JII publiceert geen firmware voor de familie {{family}}, dus dit apparaat kan niet worden geflasht.",
+      "FLASH_ALREADY_FINISHED": "Deze flash heeft al een resultaat en kan niet nog eens worden afgerond.",
       "TRANSFER_DISABLED": "Apparaten verplaatsen is voor u nog niet beschikbaar.",
       "TRANSFER_NOT_FOUND": "Dit item bestaat niet meer, of u kunt het niet zien.",
       "TRANSFER_NOT_MANAGER": "U hebt „Kan bewerken” op dit item nodig om het te verplaatsen.",

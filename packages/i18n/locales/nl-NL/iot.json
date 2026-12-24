@@ -480,7 +480,22 @@
         "upToDateShort": "Actueel",
         "updateAvailableShort": "Update beschikbaar",
         "reportedCaption": "In de afgelopen 30 dagen door het apparaat gemeld.",
-        "toolingReleases": "Tooling- en overige releases ({{count}})"
+        "toolingReleases": "Tooling- en overige releases ({{count}})",
+        "flashes": {
+          "title": "Flashes",
+          "description": "Versies die aan een werkbank via de kabel op dit exemplaar zijn gezet.",
+          "empty": "Voor dit apparaat is nog geen flash vastgelegd.",
+          "loadError": "Flashes konden niet worden geladen.",
+          "release": "Versie {{tag}}",
+          "by": "Door {{name}}",
+          "stoppedAt": "Gestopt bij {{step}}",
+          "deviceMessage": "Van het apparaat",
+          "outcome": {
+            "started": "Geen resultaat gemeld",
+            "succeeded": "Geslaagd",
+            "failed": "Mislukt"
+          }
+        }
       },
       "fleet": {
         "title": "Vlootpols",

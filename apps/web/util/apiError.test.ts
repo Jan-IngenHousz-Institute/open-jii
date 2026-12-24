@@ -246,6 +246,22 @@ describe("describeRowError", () => {
   });
 });
 
+describe("describeReason", () => {
+  function translate() {
+    return renderHook(() => useTranslation()).result.current.t;
+  }
+
+  it("reads a code's values as its sentence", () => {
+    expect(describeReason("NO_FIRMWARE_FOR_FAMILY", { family: "multispeq" }, translate(), "en-US")).toBe(
+      "errors.reason.NO_FIRMWARE_FOR_FAMILY:multispeq",
+    );
+  });
+
+  it("has no sentence for values the code does not declare", () => {
+    expect(describeReason("UNIT_MISMATCH", { family: "multispeq" }, translate(), "en-US")).toBeNull();
+  });
+});
+
 describe("reason code sentences", () => {
   const bundles = { "en-US": enCommon, "nl-NL": nlCommon, "de-DE": deCommon };
 

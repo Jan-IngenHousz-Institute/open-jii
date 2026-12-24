@@ -9,8 +9,11 @@ import {
   zDeviceHasCalibrationRunsDetails,
   zFamilyNeverConnectsDetails,
   zFitCoefficientOutOfRangeDetails,
+  zFlashAlreadyFinishedDetails,
   zFirmwareOutOfRangeDetails,
+  zNoFirmwareForFamilyDetails,
   zOutputSchemaFailedDetails,
+  zReasonCode,
   zReasonRefusal,
   zSerialInOtherOrganizationDetails,
   zSerialAlreadyRegisteredDetails,
@@ -64,6 +67,18 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.TRANSFER_SAME_ORGANIZATION).toBe(zTransferRefusalDetails);
     expect(REASON_CODES.TRANSFER_NOT_SOURCE_ADMIN).toBe(zTransferRefusalDetails);
     expect(REASON_CODES.TRANSFER_NOT_TARGET_MEMBER).toBe(zTransferRefusalDetails);
+  });
+
+  it("lists the flash routes' codes with their values schemas", () => {
+    expect(REASON_CODES.NO_FIRMWARE_FOR_FAMILY).toBe(zNoFirmwareForFamilyDetails);
+    expect(REASON_CODES.FLASH_ALREADY_FINISHED).toBe(zFlashAlreadyFinishedDetails);
+  });
+});
+
+describe("zReasonCode", () => {
+  it("accepts exactly the listed codes", () => {
+    expect(zReasonCode.options).toEqual(Object.keys(REASON_CODES));
+    expect(zReasonCode.safeParse("BAD_REQUEST").success).toBe(false);
   });
 });
 

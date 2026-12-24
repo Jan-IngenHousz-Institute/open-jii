@@ -1169,6 +1169,8 @@
     },
     "reason": {
       "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}.",
+      "NO_FIRMWARE_FOR_FAMILY": "JII publishes no firmware for the {{family}} family, so this device cannot be flashed.",
+      "FLASH_ALREADY_FINISHED": "This flash already has its result, so it cannot be finished again.",
       "TRANSFER_DISABLED": "Moving devices is not available to you yet.",
       "TRANSFER_NOT_FOUND": "This item no longer exists, or you cannot see it.",
       "TRANSFER_NOT_MANAGER": "You need Can edit on this item to move it.",

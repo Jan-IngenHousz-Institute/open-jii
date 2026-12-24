@@ -1169,6 +1169,8 @@
     },
     "reason": {
       "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}.",
+      "NO_FIRMWARE_FOR_FAMILY": "JII veröffentlicht keine Firmware für die Familie {{family}}, daher kann dieses Gerät nicht geflasht werden.",
+      "FLASH_ALREADY_FINISHED": "Dieser Flash-Vorgang hat bereits ein Ergebnis und kann nicht erneut abgeschlossen werden.",
       "TRANSFER_DISABLED": "Das Verschieben von Geräten steht Ihnen noch nicht zur Verfügung.",
       "TRANSFER_NOT_FOUND": "Dieses Element existiert nicht mehr, oder Sie können es nicht sehen.",
       "TRANSFER_NOT_MANAGER": "Sie benötigen „Kann bearbeiten“ für dieses Element, um es zu verschieben.",
