@@ -13,7 +13,8 @@
 import type { DeviceIdentity, SensorFamily } from "../../core/families.ts";
 import type { ITransportAdapter } from "../../transport/interface.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
-import { DeviceDriver, REPLY_DATA_LOST } from "../driver-base.ts";
+import { REPLY_DATA_LOST } from "../../utils/reply-guard/reply-guard.ts";
+import { DeviceDriver } from "../driver-base.ts";
 import type { CommandResult, ExecuteOptions } from "../driver-base.ts";
 import { AMBYTE_IDENTITY, AMBYTE_STATUS_WIFI, ambyteRtcSet } from "./commands.ts";
 import type { AmbyteConsoleCommand, AmbyteConsoleReply } from "./commands.ts";
@@ -190,7 +191,7 @@ export class AmbyteDriver extends DeviceDriver<AmbyteStreamEvents> {
     }
 
     await this.settle();
-    this.beginReply();
+    this.replyGuard.begin();
     await this.write(request);
     const isComplete = await this.waitForBuffer(endsWithPrompt, Date.now() + timeoutMs);
     const raw = this.rxBuffer;

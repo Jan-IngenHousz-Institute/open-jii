@@ -3,6 +3,7 @@ import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base.ts";
 import type { ITransportAdapter } from "../../transport/interface.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
 import { defaultLogger } from "../../utils/logger/logger.ts";
+import { ReplyGuard } from "../../utils/reply-guard/reply-guard.ts";
 import type { BenchInstrument, InstrumentReading, InstrumentSetpoint } from "../interface.ts";
 import { handshakeMatches } from "../interface.ts";
 import {
@@ -83,6 +84,7 @@ export class CalitoolSpectralBoard implements BenchInstrument {
   private readonly replyTimeoutMs: number;
   private rxBuffer = "";
   private onChunk: (() => void) | undefined;
+  private readonly replyGuard = new ReplyGuard();
 
   constructor(config?: CalitoolConfig, logger?: Logger) {
     this.log = logger ?? defaultLogger;
@@ -103,15 +105,17 @@ export class CalitoolSpectralBoard implements BenchInstrument {
       }
       this.onChunk?.();
     });
+    this.replyGuard.watch(transport);
     return Promise.resolve();
   }
 
   async identify(): Promise<string> {
-    const transport = this.requireTransport();
-    this.rxBuffer = "";
-    await transport.send(CALITOOL_COMMANDS.IDENTIFY);
-
-    const greeting = await this.awaitGreeting();
+    const greeting = await this.replyGuard.run(async () => {
+      const transport = this.requireTransport();
+      this.rxBuffer = "";
+      await transport.send(CALITOOL_COMMANDS.IDENTIFY);
+      return this.awaitGreeting();
+    });
     const identity = greeting.find((line) => handshakeMatches(line, this.identityToken));
 
     // A foreign banner is still returned: the caller decides what answered, not this class.
@@ -135,10 +139,12 @@ export class CalitoolSpectralBoard implements BenchInstrument {
       );
     }
 
-    const transport = this.requireTransport();
-    this.rxBuffer = "";
-    await transport.send(setpoint.write(value));
-    await this.expectAck(name);
+    await this.replyGuard.run(async () => {
+      const transport = this.requireTransport();
+      this.rxBuffer = "";
+      await transport.send(setpoint.write(value));
+      await this.expectAck(name);
+    });
   }
 
   async read(name: string, timeoutMs?: number): Promise<number> {
@@ -147,30 +153,35 @@ export class CalitoolSpectralBoard implements BenchInstrument {
       throw new Error(`Spectral tool board has no reading "${name}"`);
     }
 
-    const transport = this.requireTransport();
-    this.rxBuffer = "";
-    // The integration is what takes time, and it is what the caller's timeout is for; a
-    // long atime and astep run it past the default while the channel read stays instant.
-    await transport.send(CALITOOL_COMMANDS.MEASURE);
-    await this.expectAck("measure", timeoutMs ?? this.replyTimeoutMs);
+    const answer = await this.replyGuard.run(async () => {
+      const transport = this.requireTransport();
+      this.rxBuffer = "";
+      // The integration is what takes time, and it is what the caller's timeout is for; a
+      // long atime and astep run it past the default while the channel read stays instant.
+      await transport.send(CALITOOL_COMMANDS.MEASURE);
+      await this.expectAck("measure", timeoutMs ?? this.replyTimeoutMs);
 
-    await transport.send(CALITOOL_COMMANDS.getChannel(reading.channel));
-    const answer = await this.awaitLine(this.replyTimeoutMs);
+      await transport.send(CALITOOL_COMMANDS.getChannel(reading.channel));
+      return this.awaitLine(this.replyTimeoutMs);
+    });
     return this.parseChannelValue(answer);
   }
 
   /** Darken the board: an LED left driving both heats and biases whatever is under it. */
   async shutdown(): Promise<void> {
-    if (!this.transport) {
+    const transport = this.transport;
+    if (!transport) {
       return;
     }
 
     try {
-      this.rxBuffer = "";
-      await this.transport.send(CALITOOL_COMMANDS.setLed(0));
-      // Read like every other write. Unread, the board's answer would be waiting in the
-      // buffer to be taken for the next command's, and a refusal would pass unnoticed.
-      await this.expectAck("setled 0");
+      await this.replyGuard.run(async () => {
+        this.rxBuffer = "";
+        await transport.send(CALITOOL_COMMANDS.setLed(0));
+        // Read like every other write. Unread, the board's answer would be waiting in the
+        // buffer to be taken for the next command's, and a refusal would pass unnoticed.
+        await this.expectAck("setled 0");
+      });
     } catch (error) {
       this.log.error("Spectral tool board could not be darkened", error);
       throw error;

@@ -339,6 +339,46 @@ describe("CalitoolSpectralBoard", () => {
     });
   });
 
+  describe("a reply the line lost part of", () => {
+    /** Answers the next write with a break in the middle of the reply. */
+    function breakNext(transport: MockTransport, before: string, after: string) {
+      vi.mocked(transport.send).mockImplementationOnce(() => {
+        setTimeout(() => {
+          transport.simulateData(before);
+          transport.simulateDataLoss();
+          transport.simulateData(after);
+        }, 0);
+        return Promise.resolve();
+      });
+    }
+
+    it("refuses a channel count, and gives the next read its own", async () => {
+      const transport = board();
+      const instrument = await connected(transport);
+      vi.mocked(transport.send).mockImplementationOnce(() => {
+        setTimeout(() => transport.simulateData("OK\r\n"), 0);
+        return Promise.resolve();
+      });
+      breakNext(transport, "ch: 4", "11\r\n");
+
+      await expect(instrument.read("channel_0")).rejects.toThrow(
+        "The serial line lost data during the reply",
+      );
+      await expect(instrument.read("channel_0")).resolves.toBe(4211);
+    });
+
+    it("does not take the board as darkened from it", async () => {
+      const transport = board();
+      const instrument = await connected(transport);
+      breakNext(transport, "OK", "\r\n");
+
+      await expect(instrument.shutdown()).rejects.toThrow(
+        "The serial line lost data during the reply",
+      );
+      await expect(instrument.shutdown()).resolves.toBeUndefined();
+    });
+  });
+
   describe("the receive buffer", () => {
     it("discards an oversized buffer instead of growing it, and reads cleanly afterwards", async () => {
       const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };

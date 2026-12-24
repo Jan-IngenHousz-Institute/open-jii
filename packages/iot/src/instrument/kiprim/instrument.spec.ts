@@ -77,6 +77,24 @@ describe("KiprimDcSource", () => {
     await expect(instrument.identify()).rejects.toThrow(/did not answer/);
   });
 
+  it("refuses an identity the line lost part of, and takes the next one", async () => {
+    const transport = replyTo("*IDN?\n", IDN_REPLY);
+    const instrument = await connected(transport);
+    vi.mocked(transport.send).mockImplementationOnce(() => {
+      setTimeout(() => {
+        transport.simulateData("KIPRIM,DC310S,25");
+        transport.simulateDataLoss();
+        transport.simulateData("669,FV:V5.2.0\n");
+      }, 0);
+      return Promise.resolve();
+    });
+
+    await expect(instrument.identify()).rejects.toThrow(
+      "The serial line lost data during the reply",
+    );
+    await expect(instrument.identify()).resolves.toBe("KIPRIM,DC310S,25011669,FV:V5.2.0");
+  });
+
   // Three decimals and CRLF are the firmware's format, not a preference.
   it("writes a current setpoint in the firmware's exact format", async () => {
     const transport = replyTo("*IDN?\n", IDN_REPLY);

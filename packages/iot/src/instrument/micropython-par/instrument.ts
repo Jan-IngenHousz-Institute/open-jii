@@ -3,6 +3,7 @@ import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base.ts";
 import type { ITransportAdapter } from "../../transport/interface.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
 import { defaultLogger } from "../../utils/logger/logger.ts";
+import { ReplyGuard } from "../../utils/reply-guard/reply-guard.ts";
 import type { BenchInstrument, InstrumentReading, InstrumentSetpoint } from "../interface.ts";
 import { findReading } from "../interface.ts";
 import { MICROPYTHON_COMMANDS, MICROPYTHON_IDENTITY_TOKEN } from "./commands.ts";
@@ -36,6 +37,7 @@ export class MicroPythonParReference implements BenchInstrument {
   private readonly readTimeoutMs: number;
   private rxBuffer = "";
   private onChunk: (() => void) | undefined;
+  private readonly replyGuard = new ReplyGuard();
 
   constructor(config?: MicroPythonParConfig, logger?: Logger) {
     this.log = logger ?? defaultLogger;
@@ -55,22 +57,25 @@ export class MicroPythonParReference implements BenchInstrument {
       }
       this.onChunk?.();
     });
+    this.replyGuard.watch(transport);
     return Promise.resolve();
   }
 
-  async identify(): Promise<string> {
-    const transport = this.requireTransport();
-    this.rxBuffer = "";
-    await transport.send(MICROPYTHON_COMMANDS.ENTER_RAW);
-    const banner = await this.awaitLines(1, this.identifyTimeoutMs);
+  identify(): Promise<string> {
+    return this.replyGuard.run(async () => {
+      const transport = this.requireTransport();
+      this.rxBuffer = "";
+      await transport.send(MICROPYTHON_COMMANDS.ENTER_RAW);
+      const banner = await this.awaitLines(1, this.identifyTimeoutMs);
 
-    // Leave raw mode whatever answered, so a foreign board is not left in a state its tooling does not expect.
-    await transport.send(MICROPYTHON_COMMANDS.LEAVE_RAW_AND_REBOOT);
-    // The raw prompt is the same on every board; only the reboot's banner names the firmware.
-    const reboot = await this.awaitQuiet(REBOOT_QUIET_MS, this.identifyTimeoutMs);
-    const firmware = this.firmwareBanner(reboot);
+      // Leave raw mode whatever answered, so a foreign board is not left in a state its tooling does not expect.
+      await transport.send(MICROPYTHON_COMMANDS.LEAVE_RAW_AND_REBOOT);
+      // The raw prompt is the same on every board; only the reboot's banner names the firmware.
+      const reboot = await this.awaitQuiet(REBOOT_QUIET_MS, this.identifyTimeoutMs);
+      const firmware = this.firmwareBanner(reboot);
 
-    return firmware === undefined ? banner[0] : `${banner[0]}${IDENTITY_SEPARATOR}${firmware}`;
+      return firmware === undefined ? banner[0] : `${banner[0]}${IDENTITY_SEPARATOR}${firmware}`;
+    });
   }
 
   applySetpoint(name: string, _value: number): Promise<void> {
@@ -81,12 +86,17 @@ export class MicroPythonParReference implements BenchInstrument {
     if (!findReading(this, name)) {
       throw new Error(`MicroPython PAR reference has no reading "${name}"`);
     }
-    const transport = this.requireTransport();
-    this.rxBuffer = "";
-    await transport.send(MICROPYTHON_COMMANDS.GET_PAR);
 
-    // Line one is the REPL echoing the call; line two is the value.
-    const [, valueLine] = await this.awaitLines(2, timeoutMs ?? this.readTimeoutMs);
+    const valueLine = await this.replyGuard.run(async () => {
+      const transport = this.requireTransport();
+      this.rxBuffer = "";
+      await transport.send(MICROPYTHON_COMMANDS.GET_PAR);
+
+      // Line one is the REPL echoing the call; line two is the value.
+      const [, line] = await this.awaitLines(2, timeoutMs ?? this.readTimeoutMs);
+      return line;
+    });
+
     const value = Number.parseFloat(valueLine);
     if (!Number.isFinite(value)) {
       throw new Error(`MicroPython PAR reference answered "${valueLine}", not a number`);

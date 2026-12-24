@@ -115,7 +115,7 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
     }
     this.lastTrafficAt = Date.now();
     this.rxBuffer += clean;
-    if (PRINTED_TEXT.test(clean)) this.isRestarting = false;
+    if (PRINTED_TEXT.test(clean)) this.replyGuard.isRestarting = false;
 
     if (this.rxBuffer.length > this.maxBufferSize) {
       this.log.error("Ambit receive buffer exceeded max size, discarding data");
@@ -205,7 +205,7 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
   private async ensureAwake(): Promise<void> {
     if (Date.now() - this.lastTrafficAt < AMBIT_FRAMING.SLEEP_AFTER_IDLE_MS) return;
     await this.wake();
-    this.beginReply();
+    this.replyGuard.begin();
   }
 
   /** Run protocol JSON through the firmware's openJII envelope: one write, footer-framed reply. */
@@ -273,7 +273,7 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
         const trimmed = command.trim();
         const token = trimmed.split(",")[0].trim();
         const payload = `${trimmed}${AMBIT_FRAMING.LINE_ENDING}`;
-        this.isRestarting = token === AMBIT_COMMANDS.REBOOT;
+        this.replyGuard.isRestarting = token === AMBIT_COMMANDS.REBOOT;
 
         // Calibration writers reply with nothing: fire, settle, re-verify.
         if (AMBIT_SILENT_COMMANDS.includes(token)) {

@@ -7,6 +7,7 @@ import { CommandQueue } from "../utils/command-queue/command-queue.ts";
 import { Emitter } from "../utils/emitter/emitter.ts";
 import type { Logger } from "../utils/logger/logger.ts";
 import { defaultLogger } from "../utils/logger/logger.ts";
+import { REPLY_DATA_LOST, ReplyGuard } from "../utils/reply-guard/reply-guard.ts";
 
 /** Command execution result */
 export interface CommandResult<T = unknown> {
@@ -76,8 +77,6 @@ export interface IDeviceDriver {
   destroy(): Promise<void>;
 }
 
-export const REPLY_DATA_LOST = "The serial line lost data during the reply";
-
 /** Default maximum receive buffer size (1 MB) before discarding data */
 export const DEFAULT_MAX_BUFFER_SIZE = 1024 * 1024;
 
@@ -115,10 +114,7 @@ export abstract class DeviceDriver<
   /** Serializes execute() calls so only one command is in-flight at a time */
   protected readonly commandQueue = new CommandQueue();
 
-  private isReplyDamaged = false;
-
-  /** From a restart command until the unit prints again, as a restart can break the line itself. */
-  protected isRestarting = false;
+  protected readonly replyGuard = new ReplyGuard(() => this.dataLostError());
 
   constructor(logger?: Logger) {
     this.log = logger ?? defaultLogger;
@@ -128,32 +124,12 @@ export abstract class DeviceDriver<
   initialize(transport: ITransportAdapter): void | Promise<void> {
     this.transport = transport;
     this.initialized = true;
-    transport.onDataLost?.(() => {
-      this.isReplyDamaged ||= !this.isRestarting;
-    });
+    this.replyGuard.watch(transport);
   }
 
-  /** What the line lost before this call belongs to no reply the running command waits for. */
-  protected beginReply(): void {
-    this.isReplyDamaged = false;
-    this.isRestarting = false;
-  }
-
-  /**
-   * Runs one exchange at a time. A reply that lost bytes can still parse, so it is refused, but
-   * only once the exchange is over: its rest would otherwise land in the next one.
-   */
+  /** Runs one exchange at a time, and refuses a reply the line lost part of. */
   protected exchange<T>(run: () => Promise<T>): Promise<T> {
-    return this.commandQueue.enqueue(async () => {
-      this.beginReply();
-      const reply = run();
-      await reply.catch(() => undefined);
-
-      if (this.isReplyDamaged) {
-        throw this.dataLostError();
-      }
-      return reply;
-    });
+    return this.commandQueue.enqueue(() => this.replyGuard.run(run));
   }
 
   /** exchange() for a command that answers its failure rather than throwing it. */

@@ -4,6 +4,7 @@ import { GENERIC_SERIAL_DEFAULTS } from "../../driver/generic/config.ts";
 import type { ITransportAdapter, SerialPortSettings } from "../../transport/interface.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
 import { defaultLogger } from "../../utils/logger/logger.ts";
+import { ReplyGuard } from "../../utils/reply-guard/reply-guard.ts";
 import type { BenchInstrument } from "../interface.ts";
 import { identityMatches } from "../interface.ts";
 import {
@@ -45,6 +46,7 @@ export class DeclaredBenchInstrument implements BenchInstrument {
   private readonly readTimeoutMs: number;
   private rxBuffer = "";
   private onChunk: (() => void) | undefined;
+  private readonly replyGuard = new ReplyGuard();
 
   constructor(
     private readonly declaration: BenchInstrumentDeclaration,
@@ -77,6 +79,7 @@ export class DeclaredBenchInstrument implements BenchInstrument {
       }
       this.onChunk?.();
     });
+    this.replyGuard.watch(transport);
     return Promise.resolve();
   }
 
@@ -86,10 +89,12 @@ export class DeclaredBenchInstrument implements BenchInstrument {
    */
   identityReply(): Promise<string[]> {
     const { identityCommand, lineEnding } = this.declaration;
-    return this.collectLines(
-      identityCommand,
-      declaredIdentityPayload(identityCommand, lineEnding),
-      this.identifyTimeoutMs,
+    return this.replyGuard.run(() =>
+      this.collectLines(
+        identityCommand,
+        declaredIdentityPayload(identityCommand, lineEnding),
+        this.identifyTimeoutMs,
+      ),
     );
   }
 
@@ -133,7 +138,9 @@ export class DeclaredBenchInstrument implements BenchInstrument {
       throw new Error(`${this.declaration.name} has no reading "${name}"`);
     }
 
-    const reply = await this.ask(reading.command, timeoutMs ?? this.readTimeoutMs);
+    const reply = await this.replyGuard.run(() =>
+      this.ask(reading.command, timeoutMs ?? this.readTimeoutMs),
+    );
     // The pattern runs on the page's one thread, and a long line gives a backtracking
     // pattern room to stall it before the stop path can send the safe command.
     if (reply.length > MAX_READING_REPLY_LENGTH) {
@@ -193,9 +200,10 @@ export class DeclaredBenchInstrument implements BenchInstrument {
 
     const deadline = Date.now() + timeoutMs;
     const first = await this.awaitLine(timeoutMs);
-    const isEcho = first === command.trim();
+    // An echo with bytes missing no longer reads as one, and the answer is still to come.
+    const mayBeEcho = first === command.trim() || this.replyGuard.isReplyDamaged;
 
-    return isEcho ? this.awaitLine(deadline - Date.now()) : first;
+    return mayBeEcho ? this.awaitLine(deadline - Date.now()) : first;
   }
 
   private collectLines(command: string, payload: string, timeoutMs: number): Promise<string[]> {
