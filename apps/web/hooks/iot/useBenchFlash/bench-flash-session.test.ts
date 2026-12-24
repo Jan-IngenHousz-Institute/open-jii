@@ -148,4 +148,19 @@ describe("BenchFlashSession", () => {
     });
     expect(bootloader.connects).toBe(0);
   });
+
+  it("runs on its port until its rows are filed, however it ends, and on no other", async () => {
+    const seen: boolean[] = [];
+    const look = () => {
+      seen.push(BenchFlashSession.isRunningOn(PORT), BenchFlashSession.isRunningOn({ ...PORT }));
+      return Promise.resolve();
+    };
+    start.mockImplementation(look);
+    finish.mockImplementation(look);
+
+    await run(KEPT);
+
+    expect(seen).toEqual([true, false, true, false]);
+    expect(BenchFlashSession.isRunningOn(PORT)).toBe(false);
+  });
 });

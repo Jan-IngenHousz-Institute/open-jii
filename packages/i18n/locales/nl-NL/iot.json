@@ -271,6 +271,7 @@
         "description": "Herken een exemplaar dat op deze computer is aangesloten, registreer het als niemand dat deed, en flash er een release op.",
         "family": "Familie",
         "familyHeld": "Er wordt een instellingenbestand bewaard voor dit exemplaar. Schrijf het of gooi het weg voordat u een andere familie kiest.",
+        "familyFlashing": "Er loopt een flash. Kies een andere familie zodra die klaar is.",
         "plugIn": "Sluit het exemplaar aan met zijn USB-kabel en kies de poort. Het exemplaar wordt in zijn bootloader gelezen, dus ook een leeg exemplaar wordt gevonden, en het blijft zoals het was.",
         "plugInNext": "Sluit het volgende exemplaar aan en kies de poort om door te gaan. Elk exemplaar wordt opnieuw gelezen, ook dit.",
         "identifying": "De chip en het MAC-adres van het exemplaar worden in zijn bootloader gelezen",
@@ -556,6 +557,7 @@
           "chooseOtherPort": "Andere poort kiezen",
           "unitRuns": "Het exemplaar meldt dat het {{version}} draait.",
           "otherUnitNext": "Er wordt niets naar geschreven. Sluit het exemplaar van dit apparaat aan, of kies de poort waarop het zit.",
+          "portFlashing": "Op deze poort loopt nog een flash, dus het exemplaar is met rust gelaten. Kies de poort opnieuw zodra de flash klaar is.",
           "unitSilent": "Het exemplaar meldde niet welke firmware het draait, dus releases worden vergeleken met {{version}}, de nieuwste versie die het platform ervan kent.",
           "unitBlank": "Het exemplaar meldde niet welke firmware het draait en het platform kent er geen, dus het geldt als leeg en elke release kan worden geflasht.",
           "noSerial": "Flashen vraagt een desktopbrowser die een seriële poort kan bereiken, zoals Chrome of Edge.",
@@ -1000,6 +1002,7 @@
           "starting": "Er wordt gewacht tot het exemplaar is opgestart. Een Ambyte kan opnieuw opstarten wanneer de poort opent en tot {{seconds}} seconden nodig hebben om te antwoorden.",
           "failed": {
             "portInUse": "Een ander programma gebruikt deze poort. Sluit een eventuele seriële monitor en verbind het exemplaar opnieuw.",
+            "portFlashing": "Op deze poort loopt nog een flash, dus het exemplaar is met rust gelaten. Probeer het opnieuw zodra de flash klaar is.",
             "openFailed": "Deze poort kon niet worden geopend. Koppel het exemplaar los, sluit het opnieuw aan en verbind het opnieuw."
           },
           "refused": {

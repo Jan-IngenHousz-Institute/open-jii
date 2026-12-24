@@ -127,6 +127,28 @@ describe("SerialUnitRestart", () => {
     expect(routes).toEqual(["choose-again"]);
   });
 
+  it("counts the port the unit left on, the one it came back on and one chosen for it as its own", async () => {
+    const flashed = port();
+    const returned = port();
+    const chosen = port();
+    const { restart } = check(flashed, {
+      opens: new Set([returned]),
+      granted: [flashed, returned],
+      replies: [{ version: "1.4.0", printed: "" }],
+    });
+    expect(restart.uses(returned)).toBe(false);
+
+    await restart.awaitReport(60_000);
+    restart.offer(chosen);
+
+    expect([flashed, returned, chosen].map((candidate) => restart.uses(candidate))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(restart.uses(port())).toBe(false);
+  });
+
   it("gives up at the deadline with what the unit printed last", async () => {
     const flashed = port();
     const { restart, routes } = check(flashed, {

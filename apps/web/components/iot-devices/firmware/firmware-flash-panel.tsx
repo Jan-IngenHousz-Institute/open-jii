@@ -51,6 +51,8 @@ interface FirmwareFlashPanelProps {
   onChoosePort?: () => void;
   /** Whether a settings image issued for the unit is in this panel's memory. */
   onHeldChange?: (holdsImage: boolean) => void;
+  /** Whether a flash is on its way, from its release's check until the unit's last one. */
+  onFlashingChange?: (isFlashing: boolean) => void;
 }
 
 /** What the held settings image goes onto: a release written with it, or the running one. */
@@ -76,6 +78,7 @@ export function FirmwareFlashPanel({
   port,
   onChoosePort,
   onHeldChange,
+  onFlashingChange,
 }: FirmwareFlashPanelProps) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
@@ -148,6 +151,15 @@ export function FirmwareFlashPanel({
     void connect();
   }
 
+  async function runFlash(steps: () => Promise<void>) {
+    onFlashingChange?.(true);
+    try {
+      await steps();
+    } finally {
+      onFlashingChange?.(false);
+    }
+  }
+
   async function checkAndFlash(ready: ReadyUnit, release: FirmwareRelease) {
     const checked = await check(ready, release, unfinished);
     if (checked !== undefined) {
@@ -157,7 +169,7 @@ export function FirmwareFlashPanel({
 
   function handleFlash() {
     if (state.kind === "ready" && picked !== undefined) {
-      void checkAndFlash(state, picked);
+      void runFlash(() => checkAndFlash(state, picked));
     }
   }
 
@@ -252,13 +264,13 @@ export function FirmwareFlashPanel({
       setConfirming({ values, target });
       return;
     }
-    void issueAndWrite(state, { values, target });
+    void runFlash(() => issueAndWrite(state, { values, target }));
   }
 
   function handleConfirmRotate() {
     if (state.kind === "ready" && confirming !== null) {
       setConfirming(null);
-      void issueAndWrite(state, confirming);
+      void runFlash(() => issueAndWrite(state, confirming));
     }
   }
 
@@ -269,8 +281,9 @@ export function FirmwareFlashPanel({
   }
 
   function handleRetry() {
-    if (state.kind === "ready" && settingsImage.held !== null && heldFor !== null) {
-      void retryHeld(state, settingsImage.held, heldFor);
+    const { held } = settingsImage;
+    if (state.kind === "ready" && held !== null && heldFor !== null) {
+      void runFlash(() => retryHeld(state, held, heldFor));
     }
   }
 

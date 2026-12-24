@@ -1,5 +1,6 @@
 "use client";
 
+import { BenchFlashSession } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MockTransportAdapter, parseMockFamilies } from "~/lib/iot/mock-devices";
 import type { MockDeviceFamily } from "~/lib/iot/mock-devices";
@@ -58,7 +59,7 @@ export type BenchUnitState =
     }
   | { kind: "closed" };
 
-export type BenchFailure = "portInUse" | "openFailed";
+export type BenchFailure = "portInUse" | "portFlashing" | "openFailed";
 
 export type BenchRefusal =
   | { code: "noPrompt"; seconds: number }
@@ -110,6 +111,10 @@ function linkOf(source: BenchSource): BenchLink {
     return "bluetooth";
   }
   return "usb";
+}
+
+function isPortFlashing(state: BenchUnitState): boolean {
+  return state.kind === "failed" && state.reason === "portFlashing";
 }
 
 function isListDismissed(error: unknown): boolean {
@@ -255,10 +260,17 @@ export function useIotGroupConnections({ waitsForAmbyte }: BenchGroupOptions) {
 
   const openUnit = useCallback(
     async (unit: BenchUnit): Promise<BenchUnitState> => {
+      const { source } = unit;
+      if (source.kind === "serial" && BenchFlashSession.isRunningOn(source.port)) {
+        const state: BenchUnitState = { kind: "failed", reason: "portFlashing" };
+        updateUnit(unit.id, state);
+        return state;
+      }
+
       let adapter: ITransportAdapter | undefined;
 
       try {
-        adapter = await openAdapter(unit.source);
+        adapter = await openAdapter(source);
         openingRef.current.set(unit.id, adapter);
         const identified = await identifyDevice(adapter, {
           probeTimeoutMs: PROBE_TIMEOUT_MS,
@@ -445,8 +457,9 @@ export function useIotGroupConnections({ waitsForAmbyte }: BenchGroupOptions) {
 
   /**
    * Opens every port this site was allowed that no unit holds, identifies them in parallel, and
-   * closes again each one that `belongs` turns away, along with each that would not open. A unit
-   * that failed is tried again on its own row. Resolves to how many of those ports would not open.
+   * closes again each one that `belongs` turns away, along with each that would not open. A port a
+   * flash still runs on keeps a row that says so, and a unit that failed is tried again on its
+   * own. Resolves to how many of those ports would not open.
    */
   const reconnectKnown = useCallback(
     async (
@@ -483,7 +496,7 @@ export function useIotGroupConnections({ waitsForAmbyte }: BenchGroupOptions) {
         added.map(async (unit) => {
           const state = await openUnit(unit);
           const isMember = state.kind === "connected" && belongs(state.family, state.serial);
-          if (isMember) return state;
+          if (isMember || isPortFlashing(state)) return state;
 
           if (state.kind === "connected") {
             connectionsRef.current.delete(unit.id);
@@ -495,7 +508,7 @@ export function useIotGroupConnections({ waitsForAmbyte }: BenchGroupOptions) {
       );
       await retrying;
 
-      return states.filter((state) => state.kind === "failed").length;
+      return states.filter((state) => state.kind === "failed" && !isPortFlashing(state)).length;
     },
     [dropUnit, openUnit, reopen],
   );

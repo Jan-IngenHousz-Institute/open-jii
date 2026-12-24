@@ -1,9 +1,13 @@
 "use client";
 
 import { CredentialConfirmDialog } from "@/components/iot-devices/credential-confirm-dialog";
-import type { IdentificationRefusal } from "@/hooks/iot/useBenchIdentification/bench-identification";
 import { useBenchIdentification } from "@/hooks/iot/useBenchIdentification/useBenchIdentification";
-import type { IdentifiedUnit } from "@/hooks/iot/useBenchIdentification/useBenchIdentification";
+import type {
+  BenchIdentificationState,
+  IdentifiedUnit,
+  NextUnit,
+  NoUnit,
+} from "@/hooks/iot/useBenchIdentification/useBenchIdentification";
 import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
 import { useLocale } from "@/hooks/useLocale";
 import { describeReason } from "@/util/apiError";
@@ -20,6 +24,11 @@ interface FlashUnitIdentifyProps {
   /** A settings image issued for the identified unit is in memory only. */
   holdsImage: boolean;
   onHeldChange: (holdsImage: boolean) => void;
+  onFlashingChange: (isFlashing: boolean) => void;
+}
+
+function foundNoUnit(read: BenchIdentificationState | NextUnit): read is NoUnit {
+  return read.kind === "refused" || read.kind === "portFlashing";
 }
 
 /**
@@ -27,7 +36,12 @@ interface FlashUnitIdentifyProps {
  * every port chosen after it. A unit whose settings image is held stays until its own port is
  * found, or the operator gives the image up for the unit that is there.
  */
-export function FlashUnitIdentify({ family, holdsImage, onHeldChange }: FlashUnitIdentifyProps) {
+export function FlashUnitIdentify({
+  family,
+  holdsImage,
+  onHeldChange,
+  onFlashingChange,
+}: FlashUnitIdentifyProps) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
   const { serial: hasSerial } = useIotBrowserSupport(family);
@@ -48,10 +62,19 @@ export function FlashUnitIdentify({ family, holdsImage, onHeldChange }: FlashUni
     }
   }
 
-  function renderRefusal(refusal: IdentificationRefusal) {
+  function noUnitText(noUnit: NoUnit) {
+    if (noUnit.kind === "portFlashing") {
+      return t("iot.devices.firmware.flash.portFlashing");
+    }
+
+    const { code, values } = noUnit.refusal;
+    return describeReason(code, values, t, locale) ?? code;
+  }
+
+  function renderNoUnit(noUnit: NoUnit) {
     return (
       <p role="alert" className="text-destructive text-sm">
-        {describeReason(refusal.code, refusal.values, t, locale) ?? refusal.code}
+        {noUnitText(noUnit)}
       </p>
     );
   }
@@ -74,7 +97,7 @@ export function FlashUnitIdentify({ family, holdsImage, onHeldChange }: FlashUni
           {t("iot.devices.firmware.flash.choosePort")}
         </Button>
         {isIdentifying && renderIdentifying()}
-        {state.kind === "refused" && renderRefusal(state.refusal)}
+        {foundNoUnit(state) && renderNoUnit(state)}
       </div>
     );
   }
@@ -98,10 +121,11 @@ export function FlashUnitIdentify({ family, holdsImage, onHeldChange }: FlashUni
             mac={unit.mac}
             onChoosePort={handleChoosePort}
             onHeldChange={onHeldChange}
+            onFlashingChange={onFlashingChange}
           />
         </fieldset>
         {isIdentifying && renderIdentifying()}
-        {next?.kind === "refused" && renderRefusal(next.refusal)}
+        {next !== undefined && foundNoUnit(next) && renderNoUnit(next)}
         <CredentialConfirmDialog
           open={next?.kind === "other"}
           onOpenChange={handleKeep}

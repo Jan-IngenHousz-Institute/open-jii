@@ -16,13 +16,21 @@ import {
 interface FlashUnitFamilySelectProps {
   value: BenchFlashFamily;
   /** A settings image held for a unit of this family would be lost with another. */
-  isHeld: boolean;
+  holdsImage: boolean;
+  /** A flash goes on when its panel leaves the page, and another family could pick its port. */
+  isFlashing: boolean;
   onChange: (family: BenchFlashFamily) => void;
 }
 
 /** Families can share a chip, so the operator names the family rather than the unit telling it. */
-export function FlashUnitFamilySelect({ value, isHeld, onChange }: FlashUnitFamilySelectProps) {
+export function FlashUnitFamilySelect({
+  value,
+  holdsImage,
+  isFlashing,
+  onChange,
+}: FlashUnitFamilySelectProps) {
   const { t } = useTranslation("iot");
+  const isHeld = holdsImage || isFlashing;
 
   function handleChange(next: string) {
     if (isBenchFlashFamily(next)) {
@@ -48,7 +56,11 @@ export function FlashUnitFamilySelect({ value, isHeld, onChange }: FlashUnitFami
         <SelectContent>{BENCH_FLASH_FAMILIES.map(renderOption)}</SelectContent>
       </Select>
       {isHeld && (
-        <p className="text-muted-foreground text-xs">{t("iot.devices.flashUnit.familyHeld")}</p>
+        <p className="text-muted-foreground text-xs">
+          {isFlashing
+            ? t("iot.devices.flashUnit.familyFlashing")
+            : t("iot.devices.flashUnit.familyHeld")}
+        </p>
       )}
     </div>
   );

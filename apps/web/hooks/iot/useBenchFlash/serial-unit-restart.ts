@@ -79,6 +79,11 @@ export class SerialUnitRestart implements UnitRestart {
     this.offered = port;
   }
 
+  /** Whether a port is the unit's own: the one it left on, came back on, or was chosen for it. */
+  uses(port: SerialPort): boolean {
+    return port === this.port || port === this.offered || port === this.answered;
+  }
+
   /** The port the unit last answered on, once it has answered at all. */
   get answeredOn(): SerialPort | undefined {
     return this.answered;

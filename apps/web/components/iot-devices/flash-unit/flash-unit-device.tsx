@@ -27,6 +27,7 @@ interface FlashUnitDeviceProps {
   port: ResetPort;
   onChoosePort: () => void;
   onHeldChange: (holdsImage: boolean) => void;
+  onFlashingChange: (isFlashing: boolean) => void;
 }
 
 // The Firmware tab's window, so the panel judges releases the same way in both places.
@@ -42,6 +43,7 @@ export function FlashUnitDevice({
   port,
   onChoosePort,
   onHeldChange,
+  onFlashingChange,
 }: FlashUnitDeviceProps) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
@@ -106,6 +108,7 @@ export function FlashUnitDevice({
         port={port}
         onChoosePort={onChoosePort}
         onHeldChange={onHeldChange}
+        onFlashingChange={onFlashingChange}
       />
     );
   }

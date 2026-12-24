@@ -102,6 +102,9 @@ export function flashRecord(
  * how a flash ended.
  */
 export class BenchFlashSession {
+  /** A session runs to its end when its page is left, so what runs is known beyond any page. */
+  private static readonly running = new Set<BenchFlashSession>();
+
   private startedRows = 0;
 
   private constructor(
@@ -114,6 +117,11 @@ export class BenchFlashSession {
     const { target, port, onRoute, access } = parts;
     const restart = await SerialUnitRestart.watch(port, onRoute, access, target);
     return new BenchFlashSession(parts, restart);
+  }
+
+  /** Whether a flash still runs on a port, from its first contact to the unit's last check. */
+  static isRunningOn(port: SerialPort): boolean {
+    return [...BenchFlashSession.running].some((session) => session.restart.uses(port));
   }
 
   /** The port a person chose again for the unit's restart. */
@@ -151,6 +159,7 @@ export class BenchFlashSession {
       now: () => access.now(),
     });
 
+    BenchFlashSession.running.add(this);
     try {
       return { hasStarted: true, result: await flash.run(), isUnrecorded: false };
     } catch (error) {
@@ -160,6 +169,8 @@ export class BenchFlashSession {
         result: error instanceof ResultNotRecorded ? error.result : undefined,
         isUnrecorded: hasStarted,
       };
+    } finally {
+      BenchFlashSession.running.delete(this);
     }
   }
 

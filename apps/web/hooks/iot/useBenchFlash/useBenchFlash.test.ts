@@ -51,12 +51,20 @@ const unit = vi.hoisted(() => {
     memory: Map<number, Uint8Array>;
     /** Holds the unit's answer about its Wi-Fi back until it resolves. */
     joining: Promise<void>;
+    /** Holds a write back until it resolves. */
+    writing: Promise<void>;
+    /** How often the unit's app and its bootloader were asked. */
+    reads: number;
+    connects: number;
   } = {
     chip: "ESP32-C3",
     mac: "94:a9:90:1c:2b:3d",
     version: "1.3.0",
     memory: new Map(),
     joining: Promise.resolve(),
+    writing: Promise.resolve(),
+    reads: 0,
+    connects: 0,
   };
   return state;
 });
@@ -65,6 +73,7 @@ const unit = vi.hoisted(() => {
 vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
   EsptoolBootloader: class {
     connect(): Promise<BootloaderUnit> {
+      unit.connects += 1;
       return Promise.resolve({ chip: unit.chip, mac: unit.mac });
     }
     regionMd5(offset: number, size: number) {
@@ -72,13 +81,13 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
       region.set((unit.memory.get(offset) ?? new Uint8Array()).subarray(0, size));
       return Promise.resolve(Md5.hex(region));
     }
-    write(plan: FlashPlan) {
+    async write(plan: FlashPlan) {
+      await unit.writing;
       for (const image of plan.images) {
         unit.memory.set(image.offset, image.data);
       }
       const isRelease = plan.images.some((image) => image.offset === 0);
       unit.version = isRelease ? "1.4.0" : unit.version;
-      return Promise.resolve();
     }
     leave() {
       return Promise.resolve();
@@ -93,6 +102,7 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
 vi.mock("./web-serial-access", () => ({
   WebSerialAccess: class {
     read() {
+      unit.reads += 1;
       const identity = unit.thingName && {
         mac: unit.mac,
         thingName: unit.thingName,
@@ -240,6 +250,9 @@ beforeEach(() => {
   unit.memory.clear();
   unit.memory.set(0x8000, PARTITION_TABLE);
   unit.joining = Promise.resolve();
+  unit.writing = Promise.resolve();
+  unit.reads = 0;
+  unit.connects = 0;
 });
 
 afterEach(() => {
@@ -693,5 +706,62 @@ describe("useBenchFlash", () => {
     await act(() => writing);
 
     expect(result.current.state).toMatchObject({ kind: "done" });
+  });
+
+  describe("while a flash whose page was left still writes to the port", () => {
+    async function leaveWhileWriting() {
+      await serveRelease();
+      const record = serveRecord();
+      stubSerial(() => Promise.resolve(port));
+      let endWrite: () => void = () => undefined;
+      unit.writing = new Promise((resolve) => {
+        endWrite = resolve;
+      });
+      const left = renderHook(() => useCheckedFlash(AMBIT));
+
+      let flashing: Promise<unknown> = Promise.resolve();
+      act(() => {
+        flashing = left.result.current.checkAndFlash(createFirmwareRelease({ version: "v1.4.0" }));
+      });
+      await waitFor(() =>
+        expect(left.result.current.state).toMatchObject({ kind: "running", stage: "writing" }),
+      );
+      left.unmount();
+
+      const finishWrite = async () => {
+        endWrite();
+        await flashing;
+      };
+      return { record, finishWrite };
+    }
+
+    it("asks nothing of the unit when its port is chosen again, until the flash has ended", async () => {
+      const { record, finishWrite } = await leaveWhileWriting();
+      const { result } = renderHook(() => useCheckedFlash(AMBIT));
+
+      await act(() => result.current.connect());
+
+      expect(result.current.state).toEqual({ kind: "portFlashing" });
+      expect(unit.reads).toBe(0);
+
+      await finishWrite();
+      await act(() => result.current.connect());
+
+      expect(record.finish.body).toEqual({ outcome: "succeeded" });
+      expect(result.current.state).toEqual(readyUnit("1.4.0"));
+    });
+
+    it("starts no second flash on the port", async () => {
+      const { record, finishWrite } = await leaveWhileWriting();
+      const { result } = renderHook(() => useCheckedFlash(AMBIT));
+
+      await act(() => result.current.checkAndFlash(createFirmwareRelease({ version: "v1.4.0" })));
+
+      expect(result.current.state).toEqual({ kind: "portFlashing" });
+      expect(unit.connects).toBe(1);
+      expect(record.start.calls).toHaveLength(1);
+
+      await finishWrite();
+    });
   });
 });

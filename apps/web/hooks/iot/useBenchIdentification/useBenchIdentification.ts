@@ -1,5 +1,6 @@
 "use client";
 
+import { BenchFlashSession } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { ResetPort } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import { WebSerialAccess } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import { useCallback, useState } from "react";
@@ -18,22 +19,17 @@ export interface IdentifiedUnit {
   mac: string;
 }
 
-interface RefusedUnit {
-  kind: "refused";
-  refusal: IdentificationRefusal;
-}
+/** Why a chosen port gave no unit; a port a flash still runs on is left alone. */
+export type NoUnit = { kind: "refused"; refusal: IdentificationRefusal } | { kind: "portFlashing" };
 
 /** What a port chosen while the identified unit is kept came to. */
-export type NextUnit =
-  | { kind: "identifying" }
-  | { kind: "other"; unit: IdentifiedUnit }
-  | RefusedUnit;
+export type NextUnit = { kind: "identifying" } | { kind: "other"; unit: IdentifiedUnit } | NoUnit;
 
 export type BenchIdentificationState =
   | { kind: "idle" }
   | { kind: "identifying" }
   | ({ kind: "identified"; next?: NextUnit } & IdentifiedUnit)
-  | RefusedUnit;
+  | NoUnit;
 
 /**
  * Chooses a bench port and identifies the unit on it in its bootloader. The port stays with the
@@ -53,7 +49,11 @@ export function useBenchIdentification(family: FlashFamily) {
   }, []);
 
   const readUnit = useCallback(
-    async (port: SerialPort): Promise<({ kind: "identified" } & IdentifiedUnit) | RefusedUnit> => {
+    async (port: SerialPort): Promise<({ kind: "identified" } & IdentifiedUnit) | NoUnit> => {
+      if (BenchFlashSession.isRunningOn(port)) {
+        return { kind: "portFlashing" };
+      }
+
       const grantedBefore = await WebSerialAccess.grantedPorts();
       const spec = FLASH_FAMILY_SPECS[family];
       const identity = await new BenchIdentification(new EsptoolBootloader(port, spec), spec).run();
@@ -87,7 +87,7 @@ export function useBenchIdentification(family: FlashFamily) {
 
       showNext({ kind: "identifying" });
       const read = await readUnit(port);
-      if (read.kind === "refused") {
+      if (read.kind !== "identified") {
         showNext(read);
         return;
       }

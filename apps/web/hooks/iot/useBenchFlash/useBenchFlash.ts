@@ -59,6 +59,8 @@ export type BenchFlashState =
   | ReadyUnit
   /** The unit on the port named another MAC than the device's, so nothing is offered for it. */
   | { kind: "otherUnit"; values: ReasonCodeDetails<"UNIT_MISMATCH"> }
+  /** Another flash still runs on the port, so its unit was not asked anything. */
+  | { kind: "portFlashing" }
   | {
       kind: "running";
       stage: BenchFlashStage;
@@ -298,6 +300,10 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
       setState({ kind: "idle" });
       return;
     }
+    if (BenchFlashSession.isRunningOn(port)) {
+      setState({ kind: "portFlashing" });
+      return;
+    }
 
     await readUnit(port);
   }, [readUnit]);
@@ -333,6 +339,10 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
       release: CheckedRelease | KeptRelease,
       settings?: SettingsWrite,
     ): Promise<BenchFlashResult | undefined> => {
+      if (BenchFlashSession.isRunningOn(port)) {
+        setState({ kind: "portFlashing" });
+        return undefined;
+      }
       setStage("connecting");
 
       const session = await BenchFlashSession.open({

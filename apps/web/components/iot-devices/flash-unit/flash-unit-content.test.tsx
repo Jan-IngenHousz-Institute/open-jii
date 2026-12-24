@@ -1,4 +1,5 @@
 import { ShortcutsRoot } from "@/components/shortcuts/shortcuts-root";
+import { BenchFlashSession } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import { ambyteBundle, ambyteImages } from "@/test/bench-release";
 import { stubBlobReading } from "@/test/blob-reading";
 import {
@@ -76,6 +77,8 @@ const bench = vi.hoisted(() => {
     identity?: AmbyteIdentity;
     /** Each epoch an Ambyte's clock was set to. */
     clockSetTo: number[];
+    /** Holds a write back until it resolves. */
+    writing: Promise<void>;
   } = {
     sessions: [],
     sessionPorts: [],
@@ -91,6 +94,7 @@ const bench = vi.hoisted(() => {
     isClockRunning: true,
     afterReset: () => undefined,
     clockSetTo: [],
+    writing: Promise.resolve(),
   };
   return state;
 });
@@ -111,6 +115,7 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", async () => {
 
       async write(plan: FlashPlan, onProgress: (progress: FlashProgress) => void) {
         await super.write(plan, onProgress);
+        await bench.writing;
         bench.app.version = "1.4.0";
       }
 
@@ -331,6 +336,7 @@ beforeEach(() => {
   bench.afterReset = () => undefined;
   bench.identity = undefined;
   bench.clockSetTo.length = 0;
+  bench.writing = Promise.resolve();
 });
 
 afterEach(() => {
@@ -736,6 +742,65 @@ function plugInNext(version: string) {
   bench.unit = { ...bench.unit, mac: NEXT_MAC };
   bench.app.version = version;
 }
+
+describe("FlashUnitContent while a flash writes", () => {
+  const FAMILY = { name: "iot.devices.flashUnit.family" };
+  const DONE = "iot.devices.firmware.flash.done:1.4.0";
+
+  async function renderWriting() {
+    const { finish } = serveMatchedAmbit();
+    await serveRelease();
+    stubSerial();
+    let endWrite: () => void = () => undefined;
+    bench.writing = new Promise((resolve) => {
+      endWrite = resolve;
+    });
+    const page = render(<FlashUnitContent />);
+
+    await chooseThePort();
+    await userEvent.setup().click(await screen.findByRole("button", FLASH_BUTTON));
+    await waitFor(() => expect(hasWrittenAnything()).toBe(true));
+    return { finish, page, endWrite };
+  }
+
+  it("holds the family until the flash has ended, and says why", async () => {
+    const { endWrite } = await renderWriting();
+
+    expect(screen.getByRole("combobox", FAMILY)).toBeDisabled();
+    expect(screen.getByText("iot.devices.flashUnit.familyFlashing")).toBeInTheDocument();
+
+    endWrite();
+
+    expect(await screen.findByText(DONE)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("combobox", FAMILY)).toBeEnabled());
+    expect(screen.queryByText("iot.devices.flashUnit.familyFlashing")).not.toBeInTheDocument();
+  });
+
+  it("leaves the unit alone when the page is opened again and its port chosen, until the flash has ended", async () => {
+    const { finish, page, endWrite } = await renderWriting();
+    page.unmount();
+    render(<FlashUnitContent />);
+    const [, flashing] = bench.sessions;
+    const callsBefore = [...flashing.calls];
+
+    await chooseThePort();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "iot.devices.firmware.flash.portFlashing",
+    );
+    expect(bench.sessions).toHaveLength(2);
+    expect(flashing.calls).toEqual(callsBefore);
+
+    endWrite();
+    await waitFor(() => expect(BenchFlashSession.isRunningOn(port)).toBe(false));
+    await chooseThePort();
+
+    expect(finish.body).toEqual({ outcome: "succeeded" });
+    expect(
+      await screen.findByText("iot.devices.flashUnit.matched:Bench Ambit 7"),
+    ).toBeInTheDocument();
+  });
+});
 
 describe("FlashUnitContent for the next unit", () => {
   const nextAmbit = () =>

@@ -387,6 +387,17 @@ describe("FirmwareFlashPanel", () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
+  it("says a flash still runs on the chosen port, and offers to choose the port again", () => {
+    withState({ kind: "portFlashing" });
+
+    renderPanel("1.3.0");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("iot.devices.firmware.flash.portFlashing");
+    expect(
+      screen.getByRole("button", { name: "iot.devices.firmware.flash.choosePort" }),
+    ).toBeEnabled();
+  });
+
   it("says what the unit runs once it is done, and offers to choose the port again", () => {
     withState({ kind: "done", version: "1.4.0", written: "release" });
 

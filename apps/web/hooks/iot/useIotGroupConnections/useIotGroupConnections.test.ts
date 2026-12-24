@@ -1,3 +1,4 @@
+import { BenchFlashSession } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import { act, renderHook, waitFor } from "@/test/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
@@ -264,6 +265,25 @@ describe("useIotGroupConnections", () => {
     expect(result.current.units[0]?.state).toMatchObject({ kind: "failed", reason: "portInUse" });
   });
 
+  it("never opens a port a flash still runs on, and opens it on Try again once that has ended", async () => {
+    const flashing = plug("minipar", "A4:CF:12:6B:3E:01");
+    wire(flashing);
+    mockRequestPort.mockResolvedValueOnce(flashing.port);
+    const isRunningOn = vi.spyOn(BenchFlashSession, "isRunningOn").mockReturnValue(true);
+
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
+    await act(() => result.current.connect("serial"));
+
+    expect(result.current.units[0]?.state).toEqual({ kind: "failed", reason: "portFlashing" });
+    expect(isRunningOn).toHaveBeenCalledWith(flashing.port);
+    expect(mockSerialConnect).not.toHaveBeenCalled();
+
+    isRunningOn.mockRestore();
+    await act(() => result.current.reopen(result.current.units[0]?.id ?? ""));
+
+    expect(result.current.units[0]?.state).toMatchObject({ kind: "connected" });
+  });
+
   it("shows any other failure to open as one that would not open, and logs the browser's words", async () => {
     const lost = plug("minipar", "A4:CF:12:6B:3E:01");
     const error = new Error("The device has been lost.");
@@ -505,6 +525,26 @@ describe("useIotGroupConnections", () => {
     expect(result.current.units.map((unit) => unit.source)).toEqual([
       { kind: "serial", port: member.port },
     ]);
+  });
+
+  it("keeps the row of a port a flash still runs on when it reconnects, and does not count it as unopened", async () => {
+    const flashing = plug("minipar", "A4:CF:12:6B:3E:01");
+    mockKnownPorts.mockResolvedValueOnce([flashing.port]);
+    const isRunningOn = vi.spyOn(BenchFlashSession, "isRunningOn").mockReturnValue(true);
+
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
+    let unopened: number | undefined;
+    await act(async () => {
+      unopened = await result.current.reconnectKnown(() => false, USB_ONLY);
+    });
+
+    expect(unopened).toBe(0);
+    expect(result.current.units).toMatchObject([
+      { state: { kind: "failed", reason: "portFlashing" } },
+    ]);
+    expect(mockSerialConnect).not.toHaveBeenCalled();
+
+    isRunningOn.mockRestore();
   });
 
   it("never opens a paired Bluetooth port for a group without a MultispeQ", async () => {

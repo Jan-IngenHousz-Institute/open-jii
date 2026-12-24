@@ -142,6 +142,12 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
       return renderCheck(state);
     case "otherUnit":
       return renderOtherUnit(state);
+    case "portFlashing":
+      return (
+        <p role="alert" className="text-destructive text-sm">
+          {t("iot.devices.firmware.flash.portFlashing")}
+        </p>
+      );
     case "choosingPort":
       return renderStep(t("iot.devices.firmware.flash.stage.choosingPort"));
     case "readingUnit":

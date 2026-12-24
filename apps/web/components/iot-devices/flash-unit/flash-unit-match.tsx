@@ -20,6 +20,7 @@ interface FlashUnitMatchProps {
   mac: string;
   onChoosePort: () => void;
   onHeldChange: (holdsImage: boolean) => void;
+  onFlashingChange: (isFlashing: boolean) => void;
 }
 
 /** The device the identified unit is registered as, found by its family and MAC. */
@@ -29,6 +30,7 @@ export function FlashUnitMatch({
   mac,
   onChoosePort,
   onHeldChange,
+  onFlashingChange,
 }: FlashUnitMatchProps) {
   const { t } = useTranslation("iot");
   const { unit, retry } = useUnitOnPort(mac, family);
@@ -72,6 +74,7 @@ export function FlashUnitMatch({
         port={port}
         onChoosePort={onChoosePort}
         onHeldChange={onHeldChange}
+        onFlashingChange={onFlashingChange}
       />
     );
   }

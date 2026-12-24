@@ -271,6 +271,7 @@
         "description": "Erkennen Sie ein an diesen Computer angeschlossenes Gerät, registrieren Sie es, falls das noch niemand getan hat, und flashen Sie ein Release darauf.",
         "family": "Familie",
         "familyHeld": "Für dieses Gerät wird ein Einstellungsabbild gehalten. Schreiben oder verwerfen Sie es, bevor Sie eine andere Familie wählen.",
+        "familyFlashing": "Ein Flash-Vorgang läuft. Wählen Sie eine andere Familie, sobald er beendet ist.",
         "plugIn": "Schließen Sie das Gerät über sein USB-Kabel an und wählen Sie seinen Port. Das Gerät wird in seinem Bootloader gelesen, daher wird auch ein leeres Gerät gefunden, und es bleibt, wie es war.",
         "plugInNext": "Um fortzufahren, schließen Sie das nächste Gerät an und wählen Sie seinen Port. Jedes Gerät wird neu gelesen, auch dieses.",
         "identifying": "Chip und MAC-Adresse des Geräts werden in seinem Bootloader gelesen",
@@ -556,6 +557,7 @@
           "chooseOtherPort": "Anderen Port wählen",
           "unitRuns": "Das Gerät meldet, dass es {{version}} ausführt.",
           "otherUnitNext": "Darauf wird nichts geschrieben. Schließen Sie das Gerät mit der registrierten Seriennummer an oder wählen Sie seinen Port.",
+          "portFlashing": "An diesem Port läuft noch ein Flash-Vorgang, daher wurde das Gerät in Ruhe gelassen. Wählen Sie den Port erneut, sobald der Flash-Vorgang beendet ist.",
           "unitSilent": "Das Gerät hat nicht gemeldet, welche Firmware es ausführt, daher werden Releases mit {{version}} verglichen, der neuesten Version, die die Plattform dafür kennt.",
           "unitBlank": "Das Gerät hat nicht gemeldet, welche Firmware es ausführt, und die Plattform kennt keine, daher gilt es als leer und jedes Release kann geflasht werden.",
           "noSerial": "Zum Flashen braucht es einen Desktop-Browser, der einen seriellen Port erreicht, etwa Chrome oder Edge.",
@@ -1000,6 +1002,7 @@
           "starting": "Es wird gewartet, bis das Exemplar gestartet ist. Ein Ambyte kann neu starten, wenn sein Anschluss geöffnet wird, und bis zu {{seconds}} Sekunden brauchen, um zu antworten.",
           "failed": {
             "portInUse": "Ein anderes Programm verwendet diesen Anschluss. Schließen Sie einen seriellen Monitor und verbinden Sie das Exemplar erneut.",
+            "portFlashing": "An diesem Anschluss läuft noch ein Flash-Vorgang, daher wurde das Exemplar in Ruhe gelassen. Versuchen Sie es erneut, sobald der Flash-Vorgang beendet ist.",
             "openFailed": "Dieser Anschluss ließ sich nicht öffnen. Ziehen Sie das Exemplar ab, schließen Sie es wieder an und verbinden Sie es erneut."
           },
           "refused": {
