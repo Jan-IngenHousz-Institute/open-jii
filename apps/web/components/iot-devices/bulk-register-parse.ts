@@ -1,6 +1,7 @@
 import {
   isMultispeqAddress,
   normalizedSerial,
+  serialSpellings,
   zRegisterIotDeviceFields,
 } from "@repo/api/domains/iot/iot.schema";
 import type { RegisterIotDeviceBody } from "@repo/api/domains/iot/iot.schema";
@@ -35,7 +36,8 @@ export interface BulkBatch {
  * Every line is classified instead of one bad line voiding the batch: invalid
  * serials, duplicates within the paste, and serials already in the registry
  * are flagged per row and excluded from the submit. Serials compare as the
- * registry compares them, so another spelling of one is the same serial.
+ * registry compares them, so another spelling of one is the same serial, and
+ * so is an Ambit's address with its bytes in the opposite order.
  */
 export function parseBulkBatch(
   text: string,
@@ -102,11 +104,14 @@ function classifyRow(
   if (!zSerialNumber.safeParse(serialNumber).success || isMultispeqPart) {
     return "invalid";
   }
-  const key = normalizedSerial(serialNumber);
-  if (seen.has(key)) {
+  const spellings =
+    deviceType === undefined
+      ? [normalizedSerial(serialNumber)]
+      : serialSpellings(serialNumber, deviceType);
+  if (spellings.some((spelling) => seen.has(spelling))) {
     return "duplicate";
   }
-  if (registered.has(key)) {
+  if (spellings.some((spelling) => registered.has(spelling))) {
     return "registered";
   }
   return "ready";
