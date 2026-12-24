@@ -13,8 +13,6 @@ import { useAskCalibrationDefinition } from "@/hooks/iot/useAskCalibrationDefini
 import { BenchIdentification } from "@/hooks/iot/useBenchIdentification/bench-identification";
 import type { PhaseResult } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import {
-  identifyUnit,
-  reportedSerialOf,
   useCalibrationCapture,
 } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
@@ -69,6 +67,7 @@ import {
   firmwareRangeIssue,
   zReportedFirmwareVersion,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { identifyUnit, reportedSerialOf } from "@repo/api/domains/iot/iot.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import type {

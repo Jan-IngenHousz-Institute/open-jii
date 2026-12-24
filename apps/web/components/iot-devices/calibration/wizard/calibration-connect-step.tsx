@@ -1,6 +1,5 @@
 "use client";
 
-import type { UnitIdentity } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import type {
   IdentityQuestion,
   RigRole,
@@ -13,6 +12,7 @@ import { Loader2 } from "lucide-react";
 import { useId, useState } from "react";
 
 import type { BenchInstrumentDeclaration } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
+import type { UnitIdentity } from "@repo/api/domains/iot/iot.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";

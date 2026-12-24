@@ -12,7 +12,7 @@ import type {
   CalibrationRunPayload,
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { isComparableSerial, serialsMatch } from "@repo/api/domains/iot/iot.schema";
+import { identifyUnit } from "@repo/api/domains/iot/iot.schema";
 import type { ReasonRefusal } from "@repo/api/shared/errors";
 import type {
   CaptureProcedure,
@@ -67,51 +67,6 @@ function reasonOf(caught: unknown): ReasonRefusal | undefined {
   return cause instanceof UnitNameMismatch
     ? { code: cause.code, details: { ...cause.details } }
     : undefined;
-}
-
-/** A family whose firmware announces no identifier leaves the question open, rather than implying a match. */
-export type UnitIdentity =
-  | { kind: "unnamed" }
-  /** It said who it is, and there was no expectation to hold it against. */
-  | { kind: "reported"; serial: string }
-  | { kind: "match"; serial: string }
-  | { kind: "mismatch"; reported: string; expected: string }
-  /** It said who it is, but its device was registered under a serial nothing it says can match. */
-  | { kind: "uncomparable"; serial: string; expected: string };
-
-export function identifyUnit(
-  reported: string | undefined,
-  expected: string | null,
-  family: CalibrationFamily,
-): UnitIdentity {
-  if (reported === undefined || reported.trim() === "") {
-    return { kind: "unnamed" };
-  }
-  // A bench takes whatever is put on it and works out afterwards which device that is, so
-  // there is nothing for the unit to contradict.
-  if (expected === null) {
-    return { kind: "reported", serial: reported };
-  }
-  if (!isComparableSerial(expected, family)) {
-    return { kind: "uncomparable", serial: reported, expected };
-  }
-  return serialsMatch(reported, expected, family)
-    ? { kind: "match", serial: reported }
-    : { kind: "mismatch", reported, expected };
-}
-
-/** What the unit called itself, whether or not that matched; nothing for a unit that named none. */
-export function reportedSerialOf(unit: UnitIdentity | undefined): string | undefined {
-  switch (unit?.kind) {
-    case "reported":
-    case "match":
-    case "uncomparable":
-      return unit.serial;
-    case "mismatch":
-      return unit.reported;
-    default:
-      return undefined;
-  }
 }
 
 function messageOf(error: unknown): string {

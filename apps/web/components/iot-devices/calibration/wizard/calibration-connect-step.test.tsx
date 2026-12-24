@@ -1,10 +1,10 @@
-import type { UnitIdentity } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import type { RigRole } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
 import { createBenchInstrumentDeclaration } from "@/test/factories";
 import { render, screen, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { UnitIdentity } from "@repo/api/domains/iot/iot.schema";
 import { MiniParDriver } from "@repo/iot";
 
 import type { CalibrationRig } from "./calibration-connect-step";

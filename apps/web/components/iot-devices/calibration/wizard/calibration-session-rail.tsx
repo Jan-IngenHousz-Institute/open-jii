@@ -2,7 +2,6 @@
 
 import { stepAppearance, stepLabel } from "@/components/calibrations/step-appearance";
 import { InsetPanel } from "@/components/shared/inset-panel";
-import type { UnitIdentity } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import type { RigRole } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
 import type { IotDeviceConnection } from "@/hooks/iot/useIotConnections/useIotConnections";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
@@ -10,6 +9,7 @@ import { Check, CircleDashed, Loader2, TriangleAlert } from "lucide-react";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { UnitIdentity } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import { cn } from "@repo/ui/lib/utils";
 

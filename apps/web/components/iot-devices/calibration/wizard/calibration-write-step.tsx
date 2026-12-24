@@ -1,8 +1,6 @@
 "use client";
 
 import { ApiErrorDetail } from "@/components/shared/api-error-detail";
-import type { UnitIdentity } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
-import { reportedSerialOf } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import type { ApiErrorText } from "@/util/apiError";
 
 import type {
@@ -10,6 +8,8 @@ import type {
   CalibrationWriteResults,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { reportedSerialOf } from "@repo/api/domains/iot/iot.schema";
+import type { UnitIdentity } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import { Trans } from "@repo/i18n/client";
 import type { ProcedureProgress } from "@repo/iot";
