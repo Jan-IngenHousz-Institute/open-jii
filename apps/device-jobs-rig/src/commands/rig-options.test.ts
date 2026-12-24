@@ -52,6 +52,18 @@ describe("RigOptions", () => {
     );
   });
 
+  it.each(["--refuses-signature=1", "--thing=unit=refuses-signature"])(
+    "refuses %s on a version that checks no signature, and says why",
+    (argument) => {
+      expect(() => RigOptions.parse([argument, "--running-version=2.11.0"])).toThrow(
+        "An Ambyte on 2.11.0 checks no signature, so it cannot refuse one.",
+      );
+      expect(RigOptions.parse([argument, "--running-version=v2.12.0"]).fleet.members).toHaveLength(
+        1,
+      );
+    },
+  );
+
   it.each(["--healthy=some", "--thing=seed-ambyte-gw-01", "--thing=a=sleepy", "--sleepy=1"])(
     "refuses %s",
     (argument) => {

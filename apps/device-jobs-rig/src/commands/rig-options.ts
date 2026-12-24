@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { RigSettings } from "../rig/rig.ts";
 import { BEHAVIOURS } from "../virtual-ambyte/behaviour.ts";
 import type { Behaviour } from "../virtual-ambyte/behaviour.ts";
-import { PRODUCTION_KEY_DIGEST } from "../virtual-ambyte/image-check.ts";
+import { ImageCheck, PRODUCTION_KEY_DIGEST } from "../virtual-ambyte/image-check.ts";
 import type { FleetMember, FleetSettings } from "../virtual-ambyte/virtual-fleet.ts";
 
 const zPort = z.coerce.number().int().min(0).max(65_535);
@@ -52,7 +52,7 @@ const zOptions = z.object({
 
 type Options = z.infer<typeof zOptions>;
 
-/** What `pnpm --filter device-jobs-rig dev` takes on its command line. */
+/** What `pnpm --filter device-jobs-rig start` takes on its command line. */
 export class RigOptions {
   private constructor(private readonly options: Options) {}
 
@@ -65,7 +65,27 @@ export class RigOptions {
       ),
     });
 
-    return new RigOptions(zOptions.parse(values));
+    const parsed = zOptions.safeParse(values);
+    if (!parsed.success) {
+      throw new Error(z.prettifyError(parsed.error));
+    }
+
+    const options = new RigOptions(parsed.data);
+    options.checkSignatureBehaviour();
+
+    return options;
+  }
+
+  private checkSignatureBehaviour(): void {
+    const { members, runningVersion } = this.fleet;
+    const refusesSignatures = members.some(({ behaviour }) => behaviour === "refuses-signature");
+
+    if (refusesSignatures && !ImageCheck.checksSignaturesOn(runningVersion)) {
+      throw new Error(
+        `An Ambyte on ${runningVersion} checks no signature, so it cannot refuse one. ` +
+          "Start refuses-signature units with --running-version 2.12.0 or later.",
+      );
+    }
   }
 
   get rig(): RigSettings {

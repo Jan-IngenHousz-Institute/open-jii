@@ -7,9 +7,9 @@
     "build": "tsc --noEmit",
     "check-types": "tsc --noEmit",
     "clean": "git clean -xdf .cache .certificates .turbo node_modules",
-    "dev": "tsx src/commands/start-rig.ts",
     "example": "tsx src/commands/send-example-job.ts",
     "lint": "eslint",
+    "start": "tsx src/commands/start-rig.ts",
     "test": "vitest run"
   },
   "dependencies": {

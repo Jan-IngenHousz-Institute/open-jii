@@ -10,8 +10,12 @@ and this app has a bug.
 
 ## Start it
 
+You need Node 26 or later, the version in `.nvmrc`, and the workspace's packages. From the root of
+the repository:
+
 ```bash
-pnpm --filter device-jobs-rig dev --healthy 3 --rolls-back 1 --never-connects 1 --running-version 1.2.0
+pnpm install
+pnpm --filter device-jobs-rig start --healthy 3 --rolls-back 1 --never-connects 1 --running-version 1.2.0
 ```
 
 The terminal prints a line for every change on every unit. It prints the whole list when a job
@@ -43,6 +47,9 @@ Each is an option that takes a count, and the counts add up to one numbered seri
 | `--protects-during-install` | The same, after it reported the start                 | stays `IN_PROGRESS` until the job's timeout    |
 | `--refuses-signature`       | Trusts another key than the one that signed the image | `FAILED`, `signature_invalid`                  |
 
+`--refuses-signature` needs units on 2.12.0 or later. Older ones check no signature, so the rig does
+not start with that combination.
+
 A busy or protecting unit stays that way, unless `--recovers-after 2` lets it recover on its second
 retry.
 
@@ -50,7 +57,7 @@ The backend targets devices by the thing names in its database. Give units those
 `--thing`, as often as you like:
 
 ```bash
-pnpm --filter device-jobs-rig dev --thing seed-ambyte-gw-01=healthy --thing seed-ambyte-gw-02=busy
+pnpm --filter device-jobs-rig start --thing seed-ambyte-gw-01=healthy --thing seed-ambyte-gw-02=busy
 ```
 
 A target that no unit answers for stays queued, like a unit that never connects.
@@ -75,26 +82,43 @@ The real waits are too long to sit through, so these are short by default.
 
 ## Point AWS clients at it
 
-Job calls and image uploads both go to `http://localhost:8930`. The rig reads from the request's
-signature which service a call is for, so any credentials will do. The backend's own settings are in
-its README.
+Job calls and image uploads both go to `http://127.0.0.1:8930`, the address the rig prints. The rig
+reads from the request's signature which service a call is for, so any credentials will do. The
+backend's own settings are in its README.
+
+`http://localhost:8930` is the same address, but give the S3 client `forcePathStyle: true` with it.
+Without that the client calls `<bucket>.localhost`, a name that not every machine resolves.
 
 - CreateJob, DescribeJob, GetJobDocument, ListJobExecutionsForJob, DescribeJobExecution, CancelJob
-  and CancelJobExecution work as the SDK sends them. A setting of CreateJob that the rig does not act on,
-  such as a schedule or a thing group, gets an `InvalidRequestException` instead of being ignored.
+  and CancelJobExecution work as the SDK sends them.
+- Every other call gets an `InvalidRequestException`, such as DeleteJob, UpdateJob and ListJobs. So
+  does a CreateJob setting that the rig does not act on, such as a schedule or a thing group.
 - PutObject and HeadObject work, and a wrong SHA-256 or CRC32 is refused.
+- Descriptions, comments and status details follow AWS's limits. A line break in one is refused.
 - In a job document, `${aws:iot:s3-presigned-url:https://s3.<region>.amazonaws.com/<bucket>/<key>}`
   becomes a signed https link to the stored object, made anew each time a unit asks.
 
-Devices connect over MQTT with TLS on 8931, and download over https on 8932. Change the ports with
-`--http-port`, `--mqtt-port` and `--download-port`. Everything listens on this machine only.
+The download is more lenient than S3 in ways that can hide a mistake:
 
-To see how your code takes throttling, switch it on for a while. The SDK makes three
-attempts by itself, within a few seconds, so the rig refuses to throttle for less than 10:
+- The rig signs a link for any bucket and any object, whatever role the job names. On AWS the link
+  has the rights of that role, which may read the firmware bucket only. With a mistyped role or
+  another bucket the unit gets no image, and the job fails.
+- The rig's links are short. A real one carries a session token of more than 1 KB, and an Ambyte
+  rejects a link of 2,048 bytes or more with `job document exceeds device limits`. A long object key
+  can pass here and fail in the field.
+- A virtual Ambyte downloads from the rig only. It trusts no public certificate and follows no
+  redirect, so a job that links to a GitHub release fails here and installs on a real Ambyte.
+
+Devices connect over MQTT with TLS on 8931, and download over https on 8932. A unit may use the job
+topics that the platform's own policy allows, and no others. Change the ports with `--http-port`,
+`--mqtt-port` and `--download-port`. Everything listens on this machine only.
+
+To see how your code takes throttling, switch it on for a while. The SDK makes three attempts by
+itself, within a few seconds, so the rig refuses to throttle for less than 10:
 
 ```bash
-curl -X PUT "http://localhost:8930/rig/throttle?seconds=60"
-curl -X DELETE http://localhost:8930/rig/throttle
+curl -X PUT "http://127.0.0.1:8930/rig/throttle?seconds=60"
+curl -X DELETE http://127.0.0.1:8930/rig/throttle
 ```
 
 ## What it does not know
@@ -111,6 +135,15 @@ Some answers are a reading of the AWS documentation that nobody has compared wit
   in a job without a presign role.
 - The first things get their job in the instant after CreateJob, and the next ones exactly a minute
   later. AWS spreads them in its own way.
+- An execution can go from `QUEUED` straight to `SUCCEEDED` or `FAILED`, and an Ambyte that already
+  runs the version does that. AWS's description of the lifecycle does not name that step.
+- A target that is no registered thing stays queued. AWS may refuse the whole job with
+  `ResourceNotFoundException` instead.
+- A target that was not offered the job yet has no execution, so DescribeJobExecution answers
+  `ResourceNotFoundException` and the list leaves it out.
+- `processingTargets` holds full thing ARNs. AWS says only that they are strings.
+
+One difference is known. A timeout comes exactly on time here, and up to 60 seconds later on AWS.
 
 ## Keys
 
