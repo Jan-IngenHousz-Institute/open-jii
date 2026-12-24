@@ -1,13 +1,17 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 
+import type { DeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import { DEVICE_PROFILES } from "@repo/api/domains/iot/device-profile";
 import type { IotSettingsImage, IssueIotSettingsImageBody } from "@repo/api/domains/iot/iot.schema";
+import { isReasonCode } from "@repo/api/shared/errors";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
+import { zCredentialsWrite } from "../../../core/models/iot-device-action.model";
 import type { IotDeviceDto } from "../../../core/models/iot-device.model";
 import { AWS_PORT } from "../../../core/ports/aws.port";
 import type { AwsPort, CertificateResult } from "../../../core/ports/aws.port";
+import { IotDeviceActionRepository } from "../../../core/repositories/iot-device-action.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
 import { AmbyteSettingsImage } from "../../services/ambyte-settings-image";
 import { IssueIotCredentialsUseCase } from "../issue-iot-credentials/issue-iot-credentials";
@@ -15,9 +19,9 @@ import { OnboardDeviceUseCase } from "../onboard-device/onboard-device";
 import { RotateIotCredentialsUseCase } from "../rotate-iot-credentials/rotate-iot-credentials";
 
 /**
- * An Ambyte's bench flash in one request: every refusal first, then the credentials, the
- * onboarding to one experiment, and the settings image built from both in memory. The private
- * key and the Wi-Fi passwords exist only in the answer.
+ * An Ambyte's bench flash in one request: every refusal first, then the credentials, a pending
+ * credentials write, the onboarding to one experiment, and the settings image built from them in
+ * memory. The private key and the Wi-Fi passwords exist only in the answer.
  */
 @Injectable()
 export class IssueIotSettingsImageUseCase {
@@ -27,6 +31,7 @@ export class IssueIotSettingsImageUseCase {
     @Inject(AWS_PORT)
     private readonly awsPort: AwsPort,
     private readonly deviceRepository: IotDeviceRepository,
+    private readonly actionRepository: IotDeviceActionRepository,
     private readonly issueCredentials: IssueIotCredentialsUseCase,
     private readonly rotateCredentials: RotateIotCredentialsUseCase,
     private readonly onboardDevice: OnboardDeviceUseCase,
@@ -82,20 +87,33 @@ export class IssueIotSettingsImageUseCase {
       return failure(credentialsResult.error);
     }
 
+    // Started as soon as the certificate exists, since a rotation has already revoked the one the
+    // unit holds. Pending until the bench reports the image on the unit, so a page closed before
+    // then leaves the device marked as not holding its credentials.
+    const writeResult = await this.actionRepository.startCredentialsWrite({
+      deviceId,
+      performedBy: userId,
+      written: {
+        thingName: device.thingName,
+        experimentId,
+        certificateId: credentialsResult.value.certificateId,
+      },
+    });
+    if (writeResult.isFailure()) {
+      return failure(writeResult.error);
+    }
+
+    const writeId = writeResult.value.id;
     const onboardResult = await this.onboardDevice.execute(deviceId, [experimentId], userId, false);
     if (onboardResult.isFailure()) {
-      this.logger.warn({
-        msg: "Credentials were issued but no settings image was built; the next flash rotates them",
-        deviceId,
-        errorCode: onboardResult.error.code,
-      });
-      return failure(onboardResult.error);
+      return this.failWrite(writeId, onboardResult.error);
     }
 
     const { thingName, endpoint, experiments } = onboardResult.value;
     const onboarded = experiments.find((experiment) => experiment.experimentId === experimentId);
     if (!onboarded) {
-      return failure(
+      return this.failWrite(
+        writeId,
         AppError.internal(
           "Onboarding returned no topic for the picked experiment",
           ErrorCodes.IOT_CREDENTIALS_ISSUE_FAILED,
@@ -123,7 +141,34 @@ export class IssueIotSettingsImageUseCase {
       networkCount: Math.min(networks.length, this.settingsImage.networkCapacity),
       offset: this.settingsImage.offset,
       image: image.toString("base64"),
+      credentialsWriteId: writeId,
     });
+  }
+
+  // The unit never got the new certificate. The write keeps the error's reason code where it
+  // has one, and a row that cannot be finished stays started, which marks the device all the same.
+  private async failWrite(writeId: string, error: AppError): Promise<Result<never>> {
+    this.logger.warn({
+      msg: "Credentials were issued but no settings image was built; the next flash rotates them",
+      writeId,
+      errorCode: error.code,
+    });
+
+    const refusal = AppError.reasonRefusal(error);
+    const failed: DeviceActionFailure =
+      refusal !== null && isReasonCode(refusal.code)
+        ? { step: "issue", code: refusal.code, values: refusal.details }
+        : { step: "issue", code: "SETTINGS_IMAGE_NOT_BUILT", values: {} };
+    const finishResult = await this.actionRepository.finish(
+      writeId,
+      { outcome: "failed", failure: failed },
+      zCredentialsWrite,
+    );
+    if (finishResult.isFailure()) {
+      this.logger.warn({ msg: "The credentials write stays started", writeId });
+    }
+
+    return failure(error);
   }
 
   // Every refusal that needs no AWS call, before a certificate is issued or rotated, so a

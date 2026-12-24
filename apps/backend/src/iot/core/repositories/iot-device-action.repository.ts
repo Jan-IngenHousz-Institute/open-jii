@@ -1,8 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
+import type { z } from "zod";
 
 import { zDeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import type { DeviceActionFailure } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
-import { and, desc, deviceActions, eq, profiles, sql } from "@repo/database";
+import { and, desc, deviceActions, eq, inArray, iotDevices, profiles, sql } from "@repo/database";
 import type { DatabaseInstance, SQL } from "@repo/database";
 
 import { Result, tryCatch } from "../../../common/utils/fp-utils";
@@ -10,12 +11,21 @@ import {
   getAnonymizedFirstName,
   getAnonymizedLastName,
 } from "../../../common/utils/profile-anonymization";
-import { zStoredDeviceActionWrite } from "../models/iot-device-action.model";
+import {
+  zCredentialsWrite,
+  zFlashWrite,
+  zStoredDeviceActionWrite,
+} from "../models/iot-device-action.model";
 import type {
+  CredentialsActionDto,
   DeviceActionDto,
   DeviceActionPageQuery,
+  DeviceActionRecordDto,
   FinishActionDto,
+  FlashActionDto,
+  StartCredentialsWriteDto,
   StartFlashDto,
+  StoredDeviceActionWrite,
 } from "../models/iot-device-action.model";
 
 interface DeviceActionRow {
@@ -32,33 +42,67 @@ export class IotDeviceActionRepository {
   ) {}
 
   /** A flash at a bench is recorded before the unit is touched, so its row starts unfinished. */
-  async startFlash(dto: StartFlashDto): Promise<Result<DeviceActionDto>> {
-    return tryCatch(async () => {
-      const [inserted] = await this.database
-        .insert(deviceActions)
-        .values({ ...dto, kind: "flash", channel: "bench" })
-        .returning({ id: deviceActions.id });
-
-      const rows = await this.selectWithName().where(eq(deviceActions.id, inserted.id));
-      return this.parseAction(rows[0]);
-    });
+  async startFlash(dto: StartFlashDto): Promise<Result<FlashActionDto>> {
+    return tryCatch(() => this.insertStarted({ ...dto, kind: "flash" }, zFlashWrite));
   }
 
-  async findFlash(deviceId: string, flashId: string): Promise<Result<DeviceActionDto | null>> {
+  /** Started once the image exists, and finished once the bench knows whether it is on the unit. */
+  async startCredentialsWrite(
+    dto: StartCredentialsWriteDto,
+  ): Promise<Result<CredentialsActionDto>> {
+    return tryCatch(() => this.insertStarted({ ...dto, kind: "credentials" }, zCredentialsWrite));
+  }
+
+  async findFlash(deviceId: string, flashId: string): Promise<Result<FlashActionDto | null>> {
+    return tryCatch(() => this.findOfKind(deviceId, flashId, "flash", zFlashWrite));
+  }
+
+  async findCredentialsWrite(
+    deviceId: string,
+    writeId: string,
+  ): Promise<Result<CredentialsActionDto | null>> {
+    return tryCatch(() => this.findOfKind(deviceId, writeId, "credentials", zCredentialsWrite));
+  }
+
+  /**
+   * The devices among `deviceIds` whose latest credentials write has not succeeded and carried
+   * the certificate the device holds. Credentials issued for download write no row and replace
+   * the certificate, so a device holding downloaded credentials is never among them.
+   */
+  async findCredentialsNotOnUnit(deviceIds: readonly string[]): Promise<Result<Set<string>>> {
     return tryCatch(async () => {
-      const rows = await this.selectWithName().where(
-        and(
-          eq(deviceActions.id, flashId),
-          eq(deviceActions.deviceId, deviceId),
-          eq(deviceActions.kind, "flash"),
-        ),
-      );
-      return rows.length > 0 ? this.parseAction(rows[0]) : null;
+      const latest = await this.database
+        .selectDistinctOn([deviceActions.deviceId], {
+          deviceId: deviceActions.deviceId,
+          outcome: deviceActions.outcome,
+          writtenCertificateId: sql<string | null>`${deviceActions.written}->>'certificateId'`,
+          certificateId: iotDevices.certificateId,
+        })
+        .from(deviceActions)
+        .innerJoin(iotDevices, eq(iotDevices.id, deviceActions.deviceId))
+        .where(
+          and(
+            inArray(deviceActions.deviceId, [...deviceIds]),
+            eq(deviceActions.kind, "credentials"),
+          ),
+        )
+        .orderBy(deviceActions.deviceId, desc(deviceActions.startedAt), desc(deviceActions.id));
+
+      const isNotOnUnit = (row: (typeof latest)[number]) =>
+        row.outcome !== "succeeded" &&
+        row.writtenCertificateId !== null &&
+        row.writtenCertificateId === row.certificateId;
+
+      return new Set(latest.filter(isNotOnUnit).map((row) => row.deviceId));
     });
   }
 
   /** Only a started row is finished, so a second report never rewrites the first. Null when it was not started. */
-  async finish(actionId: string, result: FinishActionDto): Promise<Result<DeviceActionDto | null>> {
+  async finish<Write extends StoredDeviceActionWrite>(
+    actionId: string,
+    result: FinishActionDto,
+    write: z.ZodType<Write>,
+  ): Promise<Result<(DeviceActionRecordDto & Write) | null>> {
     return tryCatch(async () => {
       const finished = await this.database
         .update(deviceActions)
@@ -74,7 +118,7 @@ export class IotDeviceActionRepository {
       }
 
       const rows = await this.selectWithName().where(eq(deviceActions.id, actionId));
-      return this.parseAction(rows[0]);
+      return this.parseAction(rows[0], write);
     });
   }
 
@@ -97,7 +141,10 @@ export class IotDeviceActionRepository {
         .limit(query.pageSize)
         .offset((query.page - 1) * query.pageSize);
 
-      return { items: rows.map((row) => this.parseAction(row)), totalCount: countRow.count };
+      return {
+        items: rows.map((row): DeviceActionDto => this.parseAction(row, zStoredDeviceActionWrite)),
+        totalCount: countRow.count,
+      };
     });
   }
 
@@ -148,6 +195,38 @@ export class IotDeviceActionRepository {
     );
   }
 
+  private async insertStarted<Write extends StoredDeviceActionWrite>(
+    values: Pick<
+      typeof deviceActions.$inferInsert,
+      "deviceId" | "performedBy" | "written" | "kind"
+    >,
+    write: z.ZodType<Write>,
+  ): Promise<DeviceActionRecordDto & Write> {
+    const [inserted] = await this.database
+      .insert(deviceActions)
+      .values({ ...values, channel: "bench" })
+      .returning({ id: deviceActions.id });
+
+    const rows = await this.selectWithName().where(eq(deviceActions.id, inserted.id));
+    return this.parseAction(rows[0], write);
+  }
+
+  private async findOfKind<Write extends StoredDeviceActionWrite>(
+    deviceId: string,
+    actionId: string,
+    kind: Write["kind"],
+    write: z.ZodType<Write>,
+  ): Promise<(DeviceActionRecordDto & Write) | null> {
+    const rows = await this.selectWithName().where(
+      and(
+        eq(deviceActions.id, actionId),
+        eq(deviceActions.deviceId, deviceId),
+        eq(deviceActions.kind, kind),
+      ),
+    );
+    return rows.length > 0 ? this.parseAction(rows[0], write) : null;
+  }
+
   /** A person's deletion keeps their rows; the profile join is what loses the name. */
   private selectWithName() {
     return this.database
@@ -161,14 +240,17 @@ export class IotDeviceActionRepository {
   }
 
   /** jsonb columns come back untyped; the contract schemas are the narrowing gate. */
-  private parseAction({ action, firstName, lastName }: DeviceActionRow): DeviceActionDto {
+  private parseAction<Write extends StoredDeviceActionWrite>(
+    { action, firstName, lastName }: DeviceActionRow,
+    write: z.ZodType<Write>,
+  ): DeviceActionRecordDto & Write {
     const { performedBy, written, failure, kind, ...rest } = action;
-
-    return {
+    const record: DeviceActionRecordDto = {
       ...rest,
-      ...zStoredDeviceActionWrite.parse({ kind, written }),
       performedBy: { id: performedBy, name: `${firstName} ${lastName}` },
       failure: failure == null ? null : zDeviceActionFailure.parse(failure),
     };
+
+    return { ...record, ...write.parse({ kind, written }) };
   }
 }

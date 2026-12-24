@@ -4,7 +4,7 @@ import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { useDeviceActions } from "@/hooks/iot/useDeviceActions/useDeviceActions";
 import { useState } from "react";
 
-import type { FlashAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import type { DeviceAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
 import { EmptyState } from "@repo/ui/components/empty-state";
@@ -29,8 +29,8 @@ export function FirmwareFlashList({ deviceId }: { deviceId: string }) {
     setPage(page + 1);
   }
 
-  function renderFlash(flash: FlashAction) {
-    return <FirmwareFlashRow key={flash.id} flash={flash} />;
+  function renderFlash(action: DeviceAction) {
+    return action.kind === "flash" && <FirmwareFlashRow key={action.id} flash={action} />;
   }
 
   function renderPager() {

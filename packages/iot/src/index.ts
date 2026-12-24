@@ -329,3 +329,9 @@ export type { BootloaderUnit, FlashBootloader, FlashProgress } from "./flash/fla
 export { Md5 } from "./flash/md5.ts";
 export type { AmbitManifestFile } from "./flash/ambit-manifest.ts";
 export { AMBIT_MANIFEST_ASSET, AmbitManifest, AmbitManifestError } from "./flash/ambit-manifest.ts";
+export type { AmbyteBundleFile } from "./flash/ambyte-flash-bundle.ts";
+export {
+  AMBYTE_FLASHER_ARGS,
+  AmbyteFlashBundle,
+  AmbyteFlashBundleError,
+} from "./flash/ambyte-flash-bundle.ts";

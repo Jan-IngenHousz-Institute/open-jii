@@ -1,10 +1,11 @@
-import type { BenchFlashFailure } from "@/hooks/iot/useBenchFlash/bench-flash";
+import type { AmbyteClockOutcome } from "@/hooks/iot/useBenchFlash/ambyte-unit-check";
+import type { BenchFlashFailure, BenchFlashResult } from "@/hooks/iot/useBenchFlash/bench-flash";
 import { useBenchFlash } from "@/hooks/iot/useBenchFlash/useBenchFlash";
-import type { BenchFlashState } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import type { BenchFlashState, SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
-import { createFirmwareRelease, createFlashAction } from "@/test/factories";
+import { createFirmwareRelease, createFlashAction, createIotDeviceDetail } from "@/test/factories";
 import { server } from "@/test/msw/server";
-import { render, screen } from "@/test/test-utils";
+import { render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,7 +22,22 @@ const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 const SERIAL = "94A9901C2B3D";
 
 const connect = vi.fn<() => Promise<void>>();
-const flash = vi.fn<(port: SerialPort, release: FirmwareRelease) => Promise<void>>();
+const flash =
+  vi.fn<
+    (
+      port: SerialPort,
+      release: FirmwareRelease,
+      settings?: SettingsWrite,
+    ) => Promise<BenchFlashResult | undefined>
+  >();
+const writeSettings =
+  vi.fn<
+    (
+      port: SerialPort,
+      runningVersion: string,
+      settings: SettingsWrite,
+    ) => Promise<BenchFlashResult | undefined>
+  >();
 const chooseAgain = vi.fn<() => Promise<void>>();
 
 const PORT: SerialPort = {
@@ -36,7 +52,7 @@ const PORT: SerialPort = {
 };
 
 function withState(state: BenchFlashState) {
-  vi.mocked(useBenchFlash).mockReturnValue({ state, connect, flash, chooseAgain });
+  vi.mocked(useBenchFlash).mockReturnValue({ state, connect, flash, writeSettings, chooseAgain });
 }
 
 function withUnitReporting(reported: string | null) {
@@ -58,11 +74,13 @@ const RELEASES = [
   createFirmwareRelease({ version: "calibratron-2" }),
 ];
 
+const DEVICE = createIotDeviceDetail({ id: DEVICE_ID, serialNumber: SERIAL, deviceType: "ambit" });
+
 function renderPanel(reportedVersion: string | null, releases: FirmwareRelease[] = RELEASES) {
   return render(
     <FirmwareFlashPanel
-      deviceId={DEVICE_ID}
-      serialNumber={SERIAL}
+      family="ambit"
+      device={DEVICE}
       releases={releases}
       reportedVersion={reportedVersion}
     />,
@@ -78,6 +96,7 @@ async function pick(version: string) {
 beforeEach(() => {
   connect.mockReset().mockResolvedValue(undefined);
   flash.mockReset().mockResolvedValue(undefined);
+  writeSettings.mockReset().mockResolvedValue(undefined);
   chooseAgain.mockReset().mockResolvedValue(undefined);
   vi.mocked(useIotBrowserSupport).mockReturnValue({
     bluetooth: false,
@@ -117,8 +136,8 @@ describe("FirmwareFlashPanel", () => {
 
     render(
       <FirmwareFlashPanel
-        deviceId={DEVICE_ID}
-        serialNumber={SERIAL}
+        family="ambit"
+        device={DEVICE}
         releases={RELEASES}
         reportedVersion={null}
         port={handed}
@@ -126,7 +145,7 @@ describe("FirmwareFlashPanel", () => {
     );
 
     expect(useBenchFlash).toHaveBeenCalledWith(
-      { deviceId: DEVICE_ID, serialNumber: SERIAL },
+      { deviceId: DEVICE_ID, serialNumber: SERIAL, family: "ambit" },
       handed,
     );
     expect(screen.getByText("iot.devices.firmware.flash.stage.readingUnit")).toBeInTheDocument();
@@ -316,7 +335,7 @@ describe("FirmwareFlashPanel", () => {
   });
 
   it("says what the unit runs once it is done, and offers to choose the port again", () => {
-    withState({ kind: "done", version: "1.4.0" });
+    withState({ kind: "done", version: "1.4.0", written: "release" });
 
     renderPanel("1.3.0");
 
@@ -356,6 +375,15 @@ describe("FirmwareFlashPanel", () => {
       { step: "restart", code: "RESTART_TIMEOUT", values: { seconds: 180 } },
       "errors.reason.RESTART_TIMEOUT:180",
     ],
+    [
+      "an Ambyte naming another thing",
+      {
+        step: "check_identity",
+        code: "THING_NAME_MISMATCH",
+        values: { expected: "ambyte-A", reported: "ambyte-B" },
+      },
+      "errors.reason.THING_NAME_MISMATCH:ambyte-A:ambyte-B",
+    ],
   ])("refuses %s with the step's name and its translated sentence", (_name, failure, sentence) => {
     withState({ kind: "failed", failure });
 
@@ -385,12 +413,384 @@ describe("FirmwareFlashPanel", () => {
   });
 
   it("says nothing was written when the release could not be read", () => {
-    withState({ kind: "notStarted", reason: "releaseUnreadable" });
+    withState({ kind: "notStarted", reason: "releaseUnreadable", withSettings: false });
 
     renderPanel("1.3.0");
 
     expect(screen.getByRole("alert")).toHaveTextContent(
       "iot.devices.firmware.flash.releaseUnreadable",
     );
+  });
+
+  it("says the unit lacks the credentials issued for it when a write with settings never started", () => {
+    withState({ kind: "notStarted", reason: "recordRefused", withSettings: true });
+
+    renderPanel("1.3.0");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "iot.devices.firmware.flash.ambyte.recordRefused",
+    );
+  });
+});
+
+const THING_NAME = "ambyte_bench_1";
+const WRITE_ID = "33333333-3333-4333-8333-333333333333";
+const RETRY_WRITE_ID = "44444444-4444-4444-8444-444444444444";
+const EXPERIMENT = { id: "55555555-5555-4555-8555-555555555555", name: "Canopy run" };
+const PASSWORD = "sunflower-field-42";
+/** Stands in for the private key the image carries. */
+const IMAGE_TEXT = "NVS-----BEGIN PRIVATE KEY-----S3CR3T";
+
+const AMBYTE_RELEASES = [
+  createFirmwareRelease({
+    version: "v2.3.0",
+    assets: [
+      {
+        name: "ambyte-iot-v2.3.0.zip",
+        sizeBytes: 1024,
+        downloadUrl: "https://example.org/ambyte-iot-v2.3.0.zip",
+      },
+    ],
+  }),
+  createFirmwareRelease({ version: "schedule-v4", assets: [] }),
+];
+
+const IDENTITY_FAILURE: BenchFlashFailure = {
+  step: "check_identity",
+  code: "THING_NAME_MISMATCH",
+  values: { expected: THING_NAME, reported: "ambyte_other" },
+};
+
+function serveSettingsImage() {
+  server.mount(contract.experiments.listExperiments, { body: [EXPERIMENT] });
+  const issue = server.mount(contract.iot.issueIotSettingsImage, {
+    body: {
+      thingName: THING_NAME,
+      endpoint: "example-ats.iot.eu-central-1.amazonaws.com",
+      networkCount: 1,
+      offset: 0x9000,
+      image: btoa(IMAGE_TEXT),
+      credentialsWriteId: WRITE_ID,
+    },
+  });
+  const start = server.mount(contract.iot.startDeviceCredentialsWrite, {
+    body: { id: RETRY_WRITE_ID },
+  });
+  const finish = server.mount(contract.iot.finishDeviceCredentialsWrite, { body: {} });
+
+  return { issue, start, finish };
+}
+
+function renderAmbyte(device = createIotDeviceDetail({ serialNumber: SERIAL })) {
+  return render(
+    <FirmwareFlashPanel
+      family="ambyte"
+      device={device}
+      releases={AMBYTE_RELEASES}
+      reportedVersion={null}
+    />,
+  );
+}
+
+/** Runs the held image's credentials row as a bench session would, ending as `result`. */
+function sessionEnding(result: BenchFlashResult) {
+  return async (_port: SerialPort, _release: unknown, settings?: SettingsWrite) => {
+    await settings?.record.start();
+    await settings?.record.finish(result);
+    return result;
+  };
+}
+
+async function fillSettings() {
+  const user = userEvent.setup();
+
+  await user.click(
+    screen.getByRole("combobox", { name: "iot.devices.firmware.flash.ambyte.experiment" }),
+  );
+  await user.click(await screen.findByRole("option", { name: EXPERIMENT.name }));
+  await user.type(screen.getByLabelText("iot.devices.firmware.flash.ambyte.ssid"), "JII-Field");
+  await user.type(screen.getByLabelText("iot.devices.firmware.flash.ambyte.password"), PASSWORD);
+  await user.click(
+    screen.getByRole("checkbox", { name: "iot.devices.firmware.flash.ambyte.timezoneConfirm" }),
+  );
+
+  return user;
+}
+
+describe("FirmwareFlashPanel for an Ambyte", () => {
+  it("offers only the firmware releases, and asks for the experiment, one network and the time zone", () => {
+    withUnitReporting("2.2.0");
+
+    renderAmbyte();
+
+    expect(
+      screen.getByRole("combobox", { name: "iot.devices.firmware.flash.release" }),
+    ).toHaveTextContent("v2.3.0");
+    expect(screen.getAllByLabelText("iot.devices.firmware.flash.ambyte.ssid")).toHaveLength(1);
+    expect(screen.getByText("iot.devices.firmware.flash.ambyte.networkHint")).toBeInTheDocument();
+    expect(screen.getByLabelText("iot.devices.firmware.flash.ambyte.timezone")).toHaveValue(
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
+  });
+
+  it("issues nothing until the time zone is confirmed", async () => {
+    withUnitReporting("2.2.0");
+    const { issue } = serveSettingsImage();
+    renderAmbyte();
+    const user = await fillSettings();
+
+    await user.click(
+      screen.getByRole("checkbox", { name: "iot.devices.firmware.flash.ambyte.timezoneConfirm" }),
+    );
+    await user.click(
+      screen.getByRole("button", {
+        name: "iot.devices.firmware.flash.ambyte.flashWithSettings:v2.3.0",
+      }),
+    );
+
+    expect(
+      await screen.findByText("iot.devices.firmware.flash.ambyte.timezoneUnconfirmed"),
+    ).toBeInTheDocument();
+    expect(issue.called).toBe(false);
+    expect(flash).not.toHaveBeenCalled();
+  });
+
+  it("issues the image once, writes it with the release, and marks the issued row succeeded", async () => {
+    withUnitReporting("2.2.0");
+    const { issue, start, finish } = serveSettingsImage();
+    flash.mockImplementation(sessionEnding({ outcome: "succeeded" }));
+    renderAmbyte();
+    const user = await fillSettings();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "iot.devices.firmware.flash.ambyte.flashWithSettings:v2.3.0",
+      }),
+    );
+
+    await waitFor(() => expect(finish.called).toBe(true));
+    expect(issue.body).toEqual({
+      experimentId: EXPERIMENT.id,
+      networks: [{ ssid: "JII-Field", password: PASSWORD }],
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      firmwareVersion: "2.3.0",
+    });
+    const settings = flash.mock.calls[0]?.[2];
+    expect(flash.mock.calls[0]?.[1]).toMatchObject({ version: "v2.3.0" });
+    expect(settings?.held.thingName).toBe(THING_NAME);
+    expect(settings?.held.image).toMatchObject({ name: "settings", offset: 0x9000 });
+    expect(new TextDecoder().decode(settings?.held.image.data)).toBe(IMAGE_TEXT);
+    expect(start.called).toBe(false);
+    expect(finish.params).toMatchObject({ writeId: WRITE_ID });
+    expect(finish.body).toEqual({ outcome: "succeeded" });
+    expect(
+      screen.queryByText("iot.devices.firmware.flash.ambyte.heldTitle"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("writes the settings image alone over the release the unit runs", async () => {
+    withUnitReporting("2.2.0");
+    const { issue } = serveSettingsImage();
+    writeSettings.mockResolvedValue({ outcome: "succeeded" });
+    renderAmbyte();
+    const user = await fillSettings();
+
+    await user.click(
+      screen.getByRole("button", { name: "iot.devices.firmware.flash.ambyte.writeSettingsOnly" }),
+    );
+
+    await waitFor(() => expect(writeSettings).toHaveBeenCalled());
+    expect(issue.body).toMatchObject({ firmwareVersion: "2.2.0" });
+    expect(writeSettings.mock.calls[0]?.[1]).toBe("2.2.0");
+    expect(flash).not.toHaveBeenCalled();
+  });
+
+  it("offers no settings-only write when the unit names no firmware", () => {
+    withUnitReporting(null);
+
+    renderAmbyte();
+
+    expect(
+      screen.getByRole("button", { name: "iot.devices.firmware.flash.ambyte.writeSettingsOnly" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText("iot.devices.firmware.flash.ambyte.writeSettingsNeedsVersion"),
+    ).toBeInTheDocument();
+  });
+
+  it("holds the image after a failed write and retries it without issuing again, each write on its own row", async () => {
+    withUnitReporting("2.2.0");
+    const { issue, start, finish } = serveSettingsImage();
+    flash.mockImplementation(sessionEnding({ outcome: "failed", failure: IDENTITY_FAILURE }));
+    const { rerender } = renderAmbyte();
+    const user = await fillSettings();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "iot.devices.firmware.flash.ambyte.flashWithSettings:v2.3.0",
+      }),
+    );
+
+    expect(
+      await screen.findByText("iot.devices.firmware.flash.ambyte.heldNote"),
+    ).toBeInTheDocument();
+    expect(finish.params).toMatchObject({ writeId: WRITE_ID });
+    expect(finish.body).toEqual({ outcome: "failed", failure: IDENTITY_FAILURE });
+
+    flash.mockImplementation(sessionEnding({ outcome: "succeeded" }));
+    withUnitReporting("2.2.0");
+    rerender(
+      <FirmwareFlashPanel
+        family="ambyte"
+        device={createIotDeviceDetail({ serialNumber: SERIAL })}
+        releases={AMBYTE_RELEASES}
+        reportedVersion={null}
+      />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "iot.devices.firmware.flash.ambyte.retryRelease:v2.3.0" }),
+    );
+
+    await waitFor(() => expect(flash).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(finish.calls).toHaveLength(2));
+    expect(issue.calls).toHaveLength(1);
+    expect(flash.mock.calls[1]?.[2]?.held).toBe(flash.mock.calls[0]?.[2]?.held);
+    expect(start.body).toEqual({ retriedWriteId: WRITE_ID });
+    expect(finish.params).toMatchObject({ writeId: RETRY_WRITE_ID });
+    expect(finish.body).toEqual({ outcome: "succeeded" });
+  });
+
+  it("warns that a device with a certificate gets a new one before anything is issued", async () => {
+    withUnitReporting("2.2.0");
+    const { issue } = serveSettingsImage();
+    flash.mockImplementation(sessionEnding({ outcome: "succeeded" }));
+    renderAmbyte(createIotDeviceDetail({ serialNumber: SERIAL, status: "active" }));
+    const user = await fillSettings();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "iot.devices.firmware.flash.ambyte.flashWithSettings:v2.3.0",
+      }),
+    );
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("iot.devices.credentials.rotateConfirm")).toBeInTheDocument();
+    expect(issue.called).toBe(false);
+
+    await user.click(
+      within(dialog).getByRole("button", {
+        name: "iot.devices.firmware.flash.ambyte.rotateAction",
+      }),
+    );
+
+    await waitFor(() => expect(issue.called).toBe(true));
+  });
+
+  it("issues nothing for a device without a certificate before writing, with no warning", async () => {
+    withUnitReporting("2.2.0");
+    const { issue } = serveSettingsImage();
+    flash.mockImplementation(sessionEnding({ outcome: "succeeded" }));
+    renderAmbyte(createIotDeviceDetail({ serialNumber: SERIAL, status: "registered" }));
+    const user = await fillSettings();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "iot.devices.firmware.flash.ambyte.flashWithSettings:v2.3.0",
+      }),
+    );
+
+    await waitFor(() => expect(issue.called).toBe(true));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("says the image was not issued, with the refusal's sentence, and holds nothing", async () => {
+    withUnitReporting("2.2.0");
+    serveSettingsImage();
+    server.mount(contract.iot.issueIotSettingsImage, {
+      status: 400,
+      body: { message: "retired", code: "DEVICE_RETIRED", details: {} },
+    });
+    renderAmbyte();
+    const user = await fillSettings();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "iot.devices.firmware.flash.ambyte.flashWithSettings:v2.3.0",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "iot.devices.firmware.flash.ambyte.issueFailed",
+    );
+    expect(
+      screen.queryByText("iot.devices.firmware.flash.ambyte.heldNote"),
+    ).not.toBeInTheDocument();
+    expect(flash).not.toHaveBeenCalled();
+  });
+
+  it("shows what the unit reported after a write: firmware, schedule, clock and an unchecked connection", () => {
+    withState({
+      kind: "done",
+      version: "2.3.0",
+      written: "release",
+      unit: {
+        firmware: "2.3.0",
+        schedule: {
+          source: "INSTALLED",
+          sha256: "ab",
+          workbookVersionId: null,
+          scriptVersion: "4",
+        },
+        clock: { outcome: "refused", unitMessage: "E: RTC busy" },
+        connection: "notChecked",
+      },
+    });
+
+    renderAmbyte();
+
+    expect(screen.getByText("iot.devices.firmware.flash.ambyte.done:2.3.0")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "iot.devices.firmware.flash.ambyte.report.scheduleRelease:iot.devices.firmware.flash.ambyte.report.source.INSTALLED:4",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("iot.devices.firmware.flash.ambyte.report.clockRefused"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("iot.devices.firmware.flashes.deviceMessage")).toBeInTheDocument();
+    expect(screen.getByText("E: RTC busy")).toBeInTheDocument();
+    expect(
+      screen.getByText("iot.devices.firmware.flash.ambyte.report.connectionNotChecked"),
+    ).toBeInTheDocument();
+  });
+
+  it.each<[AmbyteClockOutcome, string]>([
+    [{ outcome: "unknown" }, "clockUnknown"],
+    [{ outcome: "unreachable" }, "clockUnreachable"],
+    [{ outcome: "set", utc: "2026-12-22 20:00:00" }, "clockSet:2026-12-22 20:00:00"],
+  ])("reports the clock as %o", (clock, sentence) => {
+    withState({
+      kind: "done",
+      version: "2.2.0",
+      written: "settings",
+      unit: {
+        firmware: null,
+        schedule: { source: null, sha256: null, workbookVersionId: null, scriptVersion: null },
+        clock,
+        connection: "notChecked",
+      },
+    });
+
+    renderAmbyte();
+
+    expect(
+      screen.getByText("iot.devices.firmware.flash.ambyte.settingsDone:2.2.0"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(`iot.devices.firmware.flash.ambyte.report.${sentence}`),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("iot.devices.firmware.flashes.deviceMessage"),
+    ).not.toBeInTheDocument();
   });
 });

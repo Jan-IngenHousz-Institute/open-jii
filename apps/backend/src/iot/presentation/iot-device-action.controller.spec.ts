@@ -2,14 +2,17 @@ import { StatusCodes } from "http-status-codes";
 
 import { contract } from "@repo/api/contract";
 import type {
+  CredentialsAction,
   DeviceActionList,
   FlashAction,
 } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 import { deviceActions } from "@repo/database";
 
 import { AuthorizationService } from "../../authorization/authorization.service";
+import { assertSuccess } from "../../common/utils/fp-utils";
 import { TestHarness } from "../../test/test-harness";
 import type { SuperTestResponse } from "../../test/test-harness";
+import { IotDeviceActionRepository } from "../core/repositories/iot-device-action.repository";
 
 const RELEASE = { tag: "v1.4.0-rc.3", version: "1.4.0" };
 
@@ -213,6 +216,110 @@ describe("IotDeviceActionController", () => {
 
         expect(response.body.data).toEqual({ code: "FLASH_ALREADY_FINISHED", details: {} });
       });
+    });
+  });
+
+  describe("credential writes", () => {
+    let ambyteId: string;
+    let experimentId: string;
+    let issuedWriteId: string;
+
+    beforeEach(async () => {
+      const ambyte = await testApp.createIotDevice({ createdBy: userId, deviceType: "ambyte" });
+      ambyteId = ambyte.id;
+      experimentId = (await testApp.createExperiment({ name: "Canopy", userId })).experiment.id;
+
+      const issued = await testApp.module.get(IotDeviceActionRepository).startCredentialsWrite({
+        deviceId: ambyteId,
+        performedBy: userId,
+        written: { thingName: ambyte.thingName, experimentId, certificateId: null },
+      });
+      assertSuccess(issued);
+      issuedWriteId = issued.value.id;
+    });
+
+    function startWritePath() {
+      return testApp.resolveOrpcPath(contract.iot.startDeviceCredentialsWrite, {
+        deviceId: ambyteId,
+      });
+    }
+
+    function finishWritePath(writeId: string) {
+      return testApp.resolveOrpcPath(contract.iot.finishDeviceCredentialsWrite, {
+        deviceId: ambyteId,
+        writeId,
+      });
+    }
+
+    async function startWrite(): Promise<SuperTestResponse<CredentialsAction>> {
+      return testApp
+        .post(startWritePath())
+        .withAuth(userId)
+        .send({ retriedWriteId: issuedWriteId })
+        .expect(StatusCodes.CREATED);
+    }
+
+    it("starts a retry's credentials write (201)", async () => {
+      const response = await startWrite();
+
+      expect(response.body).toMatchObject({
+        deviceId: ambyteId,
+        kind: "credentials",
+        channel: "bench",
+        outcome: "started",
+        written: { experimentId },
+      });
+    });
+
+    it("finishes a write as failed with its reason (200)", async () => {
+      const write = await startWrite();
+      const failure = {
+        step: "check_identity",
+        code: "THING_NAME_MISMATCH",
+        values: { expected: "ambyte_A", reported: "ambyte_B" },
+      };
+
+      const response: SuperTestResponse<CredentialsAction> = await testApp
+        .patch(finishWritePath(write.body.id))
+        .withAuth(userId)
+        .send({ outcome: "failed", failure })
+        .expect(StatusCodes.OK);
+
+      expect(response.body.outcome).toBe("failed");
+      expect(response.body.failure).toEqual(failure);
+    });
+
+    it("returns 400 for a success reported with a failure", async () => {
+      const write = await startWrite();
+
+      await testApp
+        .patch(finishWritePath(write.body.id))
+        .withAuth(userId)
+        .send({ outcome: "succeeded", failure: FAILURE })
+        .expect(StatusCodes.BAD_REQUEST);
+    });
+
+    it("refuses a Can view grantee a credentials write (403)", async () => {
+      const viewer = await testApp.createTestUser({ name: "Vera Viewer" });
+      await testApp.addResourceGrant({
+        resourceType: "device",
+        resourceId: ambyteId,
+        granteeType: "user",
+        granteeId: viewer,
+        role: "viewer",
+      });
+      const write = await startWrite();
+
+      await testApp
+        .post(startWritePath())
+        .withAuth(viewer)
+        .send({ retriedWriteId: issuedWriteId })
+        .expect(StatusCodes.FORBIDDEN);
+      await testApp
+        .patch(finishWritePath(write.body.id))
+        .withAuth(viewer)
+        .send({ outcome: "succeeded" })
+        .expect(StatusCodes.FORBIDDEN);
     });
   });
 

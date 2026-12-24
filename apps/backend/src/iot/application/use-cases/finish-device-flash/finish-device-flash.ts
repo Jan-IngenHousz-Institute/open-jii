@@ -5,7 +5,8 @@ import type { FinishDeviceFlashBody } from "@repo/api/domains/iot/device-action/
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
 import { AppError, Result, failure, success } from "../../../../common/utils/fp-utils";
-import type { DeviceActionDto } from "../../../core/models/iot-device-action.model";
+import { zFlashWrite } from "../../../core/models/iot-device-action.model";
+import type { FlashActionDto } from "../../../core/models/iot-device-action.model";
 import { IotDeviceActionRepository } from "../../../core/repositories/iot-device-action.repository";
 
 @Injectable()
@@ -14,7 +15,7 @@ export class FinishDeviceFlashUseCase {
 
   constructor(private readonly actionRepository: IotDeviceActionRepository) {}
 
-  async execute(body: FinishDeviceFlashBody, userId: string): Promise<Result<DeviceActionDto>> {
+  async execute(body: FinishDeviceFlashBody, userId: string): Promise<Result<FlashActionDto>> {
     this.logger.log({
       msg: "Finishing a flash at the bench",
       operation: "finishDeviceFlash",
@@ -37,10 +38,14 @@ export class FinishDeviceFlashUseCase {
       );
     }
 
-    const finishResult = await this.actionRepository.finish(body.flashId, {
-      outcome: body.outcome,
-      failure: body.failure ?? null,
-    });
+    const finishResult = await this.actionRepository.finish(
+      body.flashId,
+      {
+        outcome: body.outcome,
+        failure: body.failure ?? null,
+      },
+      zFlashWrite,
+    );
     if (finishResult.isFailure()) {
       return failure(finishResult.error);
     }

@@ -1,12 +1,10 @@
 import type { BenchFlashStage, BenchFlashStep } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type { BenchSource } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import { flashChoice, isSameFirmwareVersion } from "@/util/firmware-family";
+import type { BenchFlashFamily } from "@/util/firmware-family";
 import { getSensorFamilyLabel } from "@/util/sensor-family";
 
-import type {
-  FirmwareFamily,
-  FirmwareRelease,
-} from "@repo/api/domains/iot/firmware/iot-firmware.schema";
+import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { ReasonCode } from "@repo/api/shared/errors";
 import type { SerialPort } from "@repo/iot/transport/web";
 
@@ -35,7 +33,7 @@ export type MemberRelease =
 export interface GroupFlashMember {
   deviceId: string;
   serialNumber: string;
-  family: FirmwareFamily;
+  family: BenchFlashFamily;
   unitId: string;
   source: BenchSource;
   release: MemberRelease;

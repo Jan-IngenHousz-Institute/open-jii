@@ -17,8 +17,6 @@ export type BenchIdentificationState =
   | { kind: "identified"; port: ResetPort; mac: string }
   | { kind: "refused"; refusal: IdentificationRefusal };
 
-const serialAccess = new WebSerialAccess();
-
 /**
  * Chooses a bench port and identifies the unit on it in its bootloader. The port stays with the
  * caller, so whatever follows runs on it without the chooser opening again. The unit is reset
@@ -39,7 +37,7 @@ export function useBenchIdentification(family: FlashFamily) {
     }
 
     setState({ kind: "identifying" });
-    const grantedBefore = await serialAccess.grantedPorts();
+    const grantedBefore = await WebSerialAccess.grantedPorts();
     const spec = FLASH_FAMILY_SPECS[family];
     const identity = await new BenchIdentification(new EsptoolBootloader(port, spec), spec).run();
 

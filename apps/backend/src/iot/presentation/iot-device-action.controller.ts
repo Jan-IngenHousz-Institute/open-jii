@@ -12,8 +12,10 @@ import { CanAccess } from "../../authorization/can-access.decorator";
 import { formatDates, formatDatesList } from "../../common/utils/date-formatter";
 import { throwOrpcFailure } from "../../common/utils/orpc-fp";
 import { toPage } from "../../common/utils/pagination";
+import { FinishDeviceCredentialsWriteUseCase } from "../application/use-cases/finish-device-credentials-write/finish-device-credentials-write";
 import { FinishDeviceFlashUseCase } from "../application/use-cases/finish-device-flash/finish-device-flash";
 import { ListDeviceActionsUseCase } from "../application/use-cases/list-device-actions/list-device-actions";
+import { StartDeviceCredentialsWriteUseCase } from "../application/use-cases/start-device-credentials-write/start-device-credentials-write";
 import { StartDeviceFlashUseCase } from "../application/use-cases/start-device-flash/start-device-flash";
 
 @Controller()
@@ -23,6 +25,8 @@ export class IotDeviceActionController {
   constructor(
     private readonly startDeviceFlashUseCase: StartDeviceFlashUseCase,
     private readonly finishDeviceFlashUseCase: FinishDeviceFlashUseCase,
+    private readonly startDeviceCredentialsWriteUseCase: StartDeviceCredentialsWriteUseCase,
+    private readonly finishDeviceCredentialsWriteUseCase: FinishDeviceCredentialsWriteUseCase,
     private readonly listDeviceActionsUseCase: ListDeviceActionsUseCase,
   ) {}
 
@@ -60,6 +64,52 @@ export class IotDeviceActionController {
 
       return throwOrpcFailure(result, this.logger, "finishDeviceFlash");
     });
+  }
+
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.flashAtBench.access,
+    param: "deviceId",
+  })
+  @Implement(iotDeviceActionContract.startDeviceCredentialsWrite)
+  startDeviceCredentialsWrite(@Session() session: UserSession) {
+    return implement(iotDeviceActionContract.startDeviceCredentialsWrite).handler(
+      async ({ input }) => {
+        const result = await this.startDeviceCredentialsWriteUseCase.execute(
+          input,
+          session.user.id,
+        );
+
+        if (result.isSuccess()) {
+          return formatDates(result.value);
+        }
+
+        return throwOrpcFailure(result, this.logger, "startDeviceCredentialsWrite");
+      },
+    );
+  }
+
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.flashAtBench.access,
+    param: "deviceId",
+  })
+  @Implement(iotDeviceActionContract.finishDeviceCredentialsWrite)
+  finishDeviceCredentialsWrite(@Session() session: UserSession) {
+    return implement(iotDeviceActionContract.finishDeviceCredentialsWrite).handler(
+      async ({ input }) => {
+        const result = await this.finishDeviceCredentialsWriteUseCase.execute(
+          input,
+          session.user.id,
+        );
+
+        if (result.isSuccess()) {
+          return formatDates(result.value);
+        }
+
+        return throwOrpcFailure(result, this.logger, "finishDeviceCredentialsWrite");
+      },
+    );
   }
 
   @CanAccess({

@@ -34,6 +34,7 @@ import {
   zSerialAlreadyRegisteredDetails,
   zSerialInOtherOrganizationDetails,
   zTestRunNotApprovableDetails,
+  zThingNameMismatchDetails,
   zTimezoneNotInFirmwareDetails,
   zTransferRefusalDetails,
   zUnitMismatchDetails,
@@ -121,6 +122,15 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.DEVICE_SERVES_HIDDEN_EXPERIMENTS).toBe(
       zDeviceServesHiddenExperimentsDetails,
     );
+  });
+
+  it("lists the credentials write codes with their values schemas", () => {
+    expect(REASON_CODES.THING_NAME_MISMATCH).toBe(zThingNameMismatchDetails);
+    expect(REASON_CODES.THING_NAME_UNREADABLE).toBe(zNoDetails);
+    expect(REASON_CODES.CREDENTIALS_WRITE_ALREADY_FINISHED).toBe(zNoDetails);
+    expect(REASON_CODES.SETTINGS_IMAGE_NOT_BUILT).toBe(zNoDetails);
+    expect(REASON_CODES.RELEASE_UNREADABLE).toBe(zNoDetails);
+    expect(REASON_CODES.RECORD_REFUSED).toBe(zNoDetails);
   });
 });
 
@@ -330,5 +340,13 @@ describe("zTimezoneNotInFirmwareDetails", () => {
     expect(
       zTimezoneNotInFirmwareDetails.parse({ timezone: "Mars/Olympus_Mons", deviceId: "d-1" }),
     ).toEqual({ timezone: "Mars/Olympus_Mons" });
+  });
+});
+
+describe("zThingNameMismatchDetails", () => {
+  it("keeps both thing names and drops any other field", () => {
+    expect(
+      zThingNameMismatchDetails.parse({ expected: "ambyte_A", reported: "ambyte_B", mac: "x" }),
+    ).toEqual({ expected: "ambyte_A", reported: "ambyte_B" });
   });
 });

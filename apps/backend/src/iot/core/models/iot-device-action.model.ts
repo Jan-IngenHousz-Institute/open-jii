@@ -1,29 +1,55 @@
 import { z } from "zod";
 
 import type {
+  CredentialsWritten,
   DeviceAction,
   DeviceActionFailure,
   DeviceActionKind,
   DeviceActionResult,
   FlashWritten,
 } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
-import { zFlashAction } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
+import {
+  zCredentialsAction,
+  zFlashAction,
+} from "@repo/api/domains/iot/device-action/iot-device-action.schema";
 
-/** The rows carry Dates; the controller's `formatDates` is what makes the wire shape. */
-export type DeviceActionDto = Omit<DeviceAction, "startedAt" | "finishedAt"> & {
+/** The fields every kind shares, with Dates; the controller's `formatDates` makes the wire shape. */
+export type DeviceActionRecordDto = Omit<
+  DeviceAction,
+  "kind" | "written" | "startedAt" | "finishedAt"
+> & {
   startedAt: Date;
   finishedAt: Date | null;
 };
 
+export const zFlashWrite = zFlashAction.pick({ kind: true, written: true });
+
+export const zCredentialsWrite = zCredentialsAction.pick({ kind: true, written: true });
+
 /** What a stored row wrote, narrowed by its kind. */
 export const zStoredDeviceActionWrite = z.discriminatedUnion("kind", [
-  zFlashAction.pick({ kind: true, written: true }),
+  zFlashWrite,
+  zCredentialsWrite,
 ]);
+
+export type StoredDeviceActionWrite = z.infer<typeof zStoredDeviceActionWrite>;
+
+export type DeviceActionDto = DeviceActionRecordDto & StoredDeviceActionWrite;
+
+export type FlashActionDto = DeviceActionRecordDto & z.infer<typeof zFlashWrite>;
+
+export type CredentialsActionDto = DeviceActionRecordDto & z.infer<typeof zCredentialsWrite>;
 
 export interface StartFlashDto {
   deviceId: string;
   performedBy: string;
   written: FlashWritten;
+}
+
+export interface StartCredentialsWriteDto {
+  deviceId: string;
+  performedBy: string;
+  written: CredentialsWritten;
 }
 
 export interface FinishActionDto {

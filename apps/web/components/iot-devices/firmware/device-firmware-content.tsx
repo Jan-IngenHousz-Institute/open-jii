@@ -14,6 +14,7 @@ import { useIotFirmwareReleases } from "@/hooks/iot/useIotFirmwareReleases/useIo
 import { useLocale } from "@/hooks/useLocale";
 import {
   hasManagedFirmware,
+  isBenchFlashFamily,
   isSameFirmwareVersion,
   latestReportedVersion,
 } from "@/util/firmware-family";
@@ -92,9 +93,9 @@ export default function DeviceFirmwarePage() {
   const installed = latestReportedVersion(firmwareHistory?.versions ?? []);
   const latest = (releases?.releases ?? []).find((release) => release.latest) ?? null;
 
-  // Only the Ambit flashes at a bench so far; the other families switch on with their releases.
+  const benchFamily = isBenchFlashFamily(family) ? family : null;
   const mayFlash =
-    family === "ambit" &&
+    benchFamily !== null &&
     allowsDeviceAction(device.capabilities, "flashAtBench") &&
     !isLoading &&
     !isError;
@@ -201,8 +202,8 @@ export default function DeviceFirmwarePage() {
 
           {mayFlash && (
             <FirmwareFlashPanel
-              deviceId={deviceId}
-              serialNumber={device.serialNumber}
+              family={benchFamily}
+              device={device}
               releases={releases?.releases ?? []}
               reportedVersion={installed}
             />

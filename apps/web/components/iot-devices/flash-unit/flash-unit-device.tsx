@@ -80,8 +80,8 @@ export function FlashUnitDevice({ family, device, port }: FlashUnitDeviceProps) 
 
     return (
       <FirmwareFlashPanel
-        deviceId={device.id}
-        serialNumber={device.serialNumber}
+        family={family}
+        device={detail}
         releases={releases.data.releases}
         reportedVersion={latestReportedVersion(history?.versions ?? [])}
         port={port}

@@ -1,4 +1,4 @@
-import { createIotDevice } from "@/test/factories";
+import { createIotDevice, createIotDeviceDetail } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
@@ -24,7 +24,7 @@ describe("IotDeviceCredentialsCard", () => {
   it("issues a certificate and shows the one-time bundle for a registered device", async () => {
     const user = userEvent.setup();
     server.mount(contract.iot.issueIotCredentials, { status: 201, body: CERT });
-    render(<IotDeviceCredentialsCard device={createIotDevice({ status: "registered" })} />);
+    render(<IotDeviceCredentialsCard device={createIotDeviceDetail({ status: "registered" })} />);
 
     await user.click(screen.getByRole("button", { name: "iot.devices.credentials.issue" }));
 
@@ -46,7 +46,9 @@ describe("IotDeviceCredentialsCard", () => {
     "explains what issuing credentials does for a registered %s",
     (deviceType) => {
       render(
-        <IotDeviceCredentialsCard device={createIotDevice({ status: "registered", deviceType })} />,
+        <IotDeviceCredentialsCard
+          device={createIotDeviceDetail({ status: "registered", deviceType })}
+        />,
       );
 
       expect(
@@ -58,7 +60,7 @@ describe("IotDeviceCredentialsCard", () => {
   it("offers rotate and revoke for an active device", () => {
     render(
       <IotDeviceCredentialsCard
-        device={createIotDevice({ status: "active", certificateId: "cert-x" })}
+        device={createIotDeviceDetail({ status: "active", certificateId: "cert-x" })}
       />,
     );
 
@@ -79,7 +81,7 @@ describe("IotDeviceCredentialsCard", () => {
     });
     render(
       <IotDeviceCredentialsCard
-        device={createIotDevice({ status: "active", certificateId: "cert-x" })}
+        device={createIotDeviceDetail({ status: "active", certificateId: "cert-x" })}
       />,
     );
 
@@ -95,7 +97,7 @@ describe("IotDeviceCredentialsCard", () => {
   });
 
   it("offers re-issue for a revoked device", () => {
-    render(<IotDeviceCredentialsCard device={createIotDevice({ status: "revoked" })} />);
+    render(<IotDeviceCredentialsCard device={createIotDeviceDetail({ status: "revoked" })} />);
 
     expect(screen.getByText("iot.devices.credentials.revokedDescription")).toBeInTheDocument();
     expect(
@@ -108,7 +110,7 @@ describe("IotDeviceCredentialsCard", () => {
     server.mount(contract.iot.rotateIotCredentials, { status: 201, body: CERT });
     render(
       <IotDeviceCredentialsCard
-        device={createIotDevice({ status: "active", certificateId: "cert-x" })}
+        device={createIotDeviceDetail({ status: "active", certificateId: "cert-x" })}
       />,
     );
 
@@ -128,7 +130,7 @@ describe("IotDeviceCredentialsCard", () => {
     const user = userEvent.setup();
     render(
       <IotDeviceCredentialsCard
-        device={createIotDevice({
+        device={createIotDeviceDetail({
           status: "active",
           certificateId: "cert-x",
           connectivity: { connected: true, lastSeenAt: null },
@@ -148,7 +150,7 @@ describe("IotDeviceCredentialsCard", () => {
     const user = userEvent.setup();
     render(
       <IotDeviceCredentialsCard
-        device={createIotDevice({
+        device={createIotDeviceDetail({
           status: "active",
           certificateId: "cert-x",
           connectivity: { connected: false, lastSeenAt: null },
@@ -165,7 +167,7 @@ describe("IotDeviceCredentialsCard", () => {
   });
 
   it("tells a retired device to be reinstated before anything is issued", () => {
-    render(<IotDeviceCredentialsCard device={createIotDevice({ status: "retired" })} />);
+    render(<IotDeviceCredentialsCard device={createIotDeviceDetail({ status: "retired" })} />);
 
     expect(screen.getByText("iot.devices.credentials.retiredDescription")).toBeInTheDocument();
     expect(
@@ -176,7 +178,7 @@ describe("IotDeviceCredentialsCard", () => {
   it("guards the close while nothing was downloaded, then dismisses", async () => {
     const user = userEvent.setup();
     server.mount(contract.iot.issueIotCredentials, { status: 201, body: CERT });
-    render(<IotDeviceCredentialsCard device={createIotDevice({ status: "registered" })} />);
+    render(<IotDeviceCredentialsCard device={createIotDeviceDetail({ status: "registered" })} />);
 
     await user.click(screen.getByRole("button", { name: "iot.devices.credentials.issue" }));
     await screen.findByText("iot.devices.credentials.dialogTitle");
@@ -196,7 +198,7 @@ describe("IotDeviceCredentialsCard", () => {
   it("shows an error toast when issuing fails", async () => {
     const user = userEvent.setup();
     server.mount(contract.iot.issueIotCredentials, { status: 500, body: { message: "Nope" } });
-    render(<IotDeviceCredentialsCard device={createIotDevice({ status: "registered" })} />);
+    render(<IotDeviceCredentialsCard device={createIotDeviceDetail({ status: "registered" })} />);
 
     await user.click(screen.getByRole("button", { name: "iot.devices.credentials.issue" }));
 
@@ -217,7 +219,7 @@ describe("IotDeviceCredentialsCard", () => {
         data: { code: "FAMILY_NEVER_CONNECTS", details: { productName: "MiniPAR" } },
       },
     });
-    render(<IotDeviceCredentialsCard device={createIotDevice({ status: "registered" })} />);
+    render(<IotDeviceCredentialsCard device={createIotDeviceDetail({ status: "registered" })} />);
 
     await user.click(screen.getByRole("button", { name: "iot.devices.credentials.issue" }));
 
@@ -239,7 +241,7 @@ describe("IotDeviceCredentialsCard", () => {
     });
     render(
       <IotDeviceCredentialsCard
-        device={createIotDevice({ status: "active", certificateId: "cert-x" })}
+        device={createIotDeviceDetail({ status: "active", certificateId: "cert-x" })}
       />,
     );
 
@@ -263,7 +265,7 @@ describe("IotDeviceCredentialsCard", () => {
     server.mount(contract.iot.revokeIotCredentials, { status: 500, body: { message: "Nope" } });
     render(
       <IotDeviceCredentialsCard
-        device={createIotDevice({ status: "active", certificateId: "cert-x" })}
+        device={createIotDeviceDetail({ status: "active", certificateId: "cert-x" })}
       />,
     );
 
@@ -276,5 +278,25 @@ describe("IotDeviceCredentialsCard", () => {
     await waitFor(() => {
       expect(toast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
     });
+  });
+
+  it("says the credentials are not on the unit yet while its latest bench write has not succeeded", () => {
+    render(
+      <IotDeviceCredentialsCard
+        device={createIotDeviceDetail({ status: "active", credentialsNotOnUnit: true })}
+      />,
+    );
+
+    expect(screen.getByText("iot.devices.credentials.notOnUnit")).toBeInTheDocument();
+  });
+
+  it("says nothing about the unit once its credentials are on it, or were downloaded", () => {
+    render(
+      <IotDeviceCredentialsCard
+        device={createIotDeviceDetail({ status: "active", credentialsNotOnUnit: false })}
+      />,
+    );
+
+    expect(screen.queryByText("iot.devices.credentials.notOnUnit")).not.toBeInTheDocument();
   });
 });

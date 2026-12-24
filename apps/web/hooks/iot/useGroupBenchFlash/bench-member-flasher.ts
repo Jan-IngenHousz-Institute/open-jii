@@ -5,8 +5,9 @@ import type {
   BenchFlashStage,
 } from "@/hooks/iot/useBenchFlash/bench-flash";
 import { SerialUnitRestart } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
-import { flashRecord, readRelease, serialAccess } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import { SERIAL_ACCESS, flashRecord, readRelease } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { SerialAccess } from "@/hooks/iot/useBenchFlash/web-serial-access";
+import type { BenchFlashFamily } from "@/util/firmware-family";
 
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import { AMBIT_MANIFEST_ASSET, FLASH_FAMILY_SPECS } from "@repo/iot";
@@ -52,7 +53,8 @@ function endOf(result: BenchFlashResult, version: string): MemberFlashEnd {
 export class BenchMemberFlasher implements MemberFlasher {
   private restart: SerialUnitRestart | null = null;
 
-  constructor(private readonly access: SerialAccess = serialAccess) {}
+  /** `access` stands in for every family's serial access, for a bench without real ports. */
+  constructor(private readonly access?: SerialAccess) {}
 
   offer(port: SerialPort): void {
     this.restart?.offer(port);
@@ -67,7 +69,7 @@ export class BenchMemberFlasher implements MemberFlasher {
       case "serial":
         return this.flashPort(member, member.source.port, release, report);
       case "mock":
-        return this.simulate(release, report);
+        return this.simulate(member.family, release, report);
       case "bluetooth":
         // No ROM bootloader answers over Bluetooth, so nothing is started.
         return Promise.resolve({
@@ -85,7 +87,8 @@ export class BenchMemberFlasher implements MemberFlasher {
   ): Promise<MemberFlashed> {
     report.onStage("downloading");
 
-    const loaded = await readRelease(release.version).catch(() => undefined);
+    const access = this.accessFor(member.family);
+    const loaded = await readRelease(member.family, release).catch(() => undefined);
     if (loaded === undefined) {
       return {
         end: {
@@ -108,7 +111,7 @@ export class BenchMemberFlasher implements MemberFlasher {
       (route) => {
         report.onNeedsPerson(flow.isRestarting && route === "choose-again");
       },
-      this.access,
+      access,
     );
     this.restart = restart;
 
@@ -127,7 +130,7 @@ export class BenchMemberFlasher implements MemberFlasher {
       deviceSerial: member.serialNumber,
       release: loaded,
       bootloader: new EsptoolBootloader(port, spec),
-      record: tracked,
+      records: [tracked],
       restart,
       onStage,
       onProgress: () => undefined,
@@ -151,11 +154,16 @@ export class BenchMemberFlasher implements MemberFlasher {
     }
 
     const isUntouched = !flow.isStarted || (end.kind === "failed" && end.step === "download");
-    return { end, unitReturn: this.unitReturn(port, restart, end, isUntouched) };
+    return { end, unitReturn: this.unitReturn(access, port, restart, end, isUntouched) };
+  }
+
+  private accessFor(family: BenchFlashFamily): SerialAccess {
+    return this.access ?? SERIAL_ACCESS[family];
   }
 
   /** The port the unit answered on after the flash, searched again only when nothing has yet. */
   private async unitReturn(
+    access: SerialAccess,
     port: SerialPort,
     restart: SerialUnitRestart,
     end: MemberFlashEnd,
@@ -174,17 +182,18 @@ export class BenchMemberFlasher implements MemberFlasher {
       return { kind: "lost" };
     }
 
-    const answer = await restart.awaitUnit(this.access.now() + RETURN_SECONDS * 1000);
+    const answer = await restart.awaitUnit(access.now() + RETURN_SECONDS * 1000);
     return answer === undefined ? { kind: "lost" } : { kind: "port", port: answer.port };
   }
 
   private async simulate(
+    family: BenchFlashFamily,
     release: FirmwareRelease,
     report: MemberFlashReport,
   ): Promise<MemberFlashed> {
     for (const stage of MOCK_STAGES) {
       report.onStage(stage);
-      await this.access.pause(MOCK_STAGE_MS);
+      await this.accessFor(family).pause(MOCK_STAGE_MS);
     }
 
     return {

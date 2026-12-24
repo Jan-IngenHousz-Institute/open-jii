@@ -1416,6 +1416,7 @@ export function createIotDeviceDetail(overrides: Partial<IotDeviceDetail> = {}):
   return {
     ...createIotDevice(overrides),
     capabilities: createCapabilities({ canContribute: false, canLeave: false }),
+    credentialsNotOnUnit: false,
     ...overrides,
   };
 }
