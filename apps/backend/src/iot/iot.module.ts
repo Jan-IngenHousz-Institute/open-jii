@@ -75,6 +75,7 @@ import { ListDeviceCalibrationRunsUseCase } from "./application/use-cases/list-d
 import { ListDeviceCalibrationsUseCase } from "./application/use-cases/list-device-calibrations/list-device-calibrations";
 import { ListDeviceExperimentsUseCase } from "./application/use-cases/list-device-experiments/list-device-experiments";
 import { ListExperimentDevicesUseCase } from "./application/use-cases/list-experiment-devices/list-experiment-devices";
+import { ListIotDeviceGroupLatestActionsUseCase } from "./application/use-cases/list-iot-device-group-latest-actions/list-iot-device-group-latest-actions";
 import { ListIotDeviceGroupMembersUseCase } from "./application/use-cases/list-iot-device-group-members/list-iot-device-group-members";
 import { ListIotDeviceGroupsUseCase } from "./application/use-cases/list-iot-device-groups/list-iot-device-groups";
 import { ListIotDevicesUseCase } from "./application/use-cases/list-iot-devices/list-iot-devices";
@@ -205,6 +206,7 @@ import { IotController } from "./presentation/iot.controller";
     UpdateIotDeviceGroupUseCase,
     DeleteIotDeviceGroupUseCase,
     ListIotDeviceGroupMembersUseCase,
+    ListIotDeviceGroupLatestActionsUseCase,
     AddIotDeviceGroupMembersUseCase,
     RemoveIotDeviceGroupMemberUseCase,
     CreateCalibrationDefinitionUseCase,

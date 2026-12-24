@@ -3,7 +3,7 @@ import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
 import { basicRead } from "../../../shared/basic-read.ts";
-import { nonDelegable } from "../../../shared/disclosure.ts";
+import { excludedFromBasicReads, nonDelegable } from "../../../shared/disclosure.ts";
 import {
   zAddIotDeviceGroupMembersBody,
   zCreateIotDeviceGroupBody,
@@ -11,6 +11,7 @@ import {
   zIotDeviceGroupCredentialsBody,
   zIotDeviceGroupCredentialsResult,
   zIotDeviceGroupDetail,
+  zIotDeviceGroupLatestActionList,
   zIotDeviceGroupList,
   zIotDeviceGroupMemberList,
   zIotDeviceGroupOnboardResult,
@@ -111,6 +112,16 @@ export const iotDeviceGroupContract = {
     )
     .input(zIotDeviceGroupPathParam)
     .output(zIotDeviceGroupMemberList),
+  listIotDeviceGroupLatestActions: excludedFromBasicReads("device-state")
+    .meta(
+      openapi({
+        method: "GET",
+        path: "/api/v1/device-groups/{groupId}/latest-actions",
+        successStatus: 200,
+      }),
+    )
+    .input(zIotDeviceGroupPathParam)
+    .output(zIotDeviceGroupLatestActionList),
   addIotDeviceGroupMembers: oc
     .meta(
       openapi({

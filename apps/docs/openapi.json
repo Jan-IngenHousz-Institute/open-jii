@@ -20585,28 +20585,23 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
                     "description": "The experiment the device is onboarded to"
                   },
-                  "networks": {
-                    "minItems": 1,
-                    "maxItems": 3,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "ssid": {
-                          "type": "string",
-                          "pattern": "^\\P{Cc}+$"
-                        },
-                        "password": {
-                          "type": "string",
-                          "pattern": "^(?:|[\\x20-\\x7e]{8,63}|[0-9a-fA-F]{64})$"
-                        }
+                  "network": {
+                    "type": "object",
+                    "properties": {
+                      "ssid": {
+                        "type": "string",
+                        "pattern": "^\\P{Cc}+$"
                       },
-                      "required": [
-                        "ssid",
-                        "password"
-                      ]
+                      "password": {
+                        "type": "string",
+                        "pattern": "^(?:|[\\x20-\\x7e]{8,63}|[0-9a-fA-F]{64})$"
+                      }
                     },
-                    "description": "Wi-Fi networks in the order the unit tries them. Never stored."
+                    "required": [
+                      "ssid",
+                      "password"
+                    ],
+                    "description": "The Wi-Fi network the unit joins. Never stored."
                   },
                   "timezone": {
                     "type": "string",
@@ -20622,7 +20617,7 @@
                 },
                 "required": [
                   "experimentId",
-                  "networks",
+                  "network",
                   "timezone",
                   "firmwareVersion"
                 ]
@@ -20645,12 +20640,6 @@
                       "type": "string",
                       "description": "MQTT broker host the image points the device at"
                     },
-                    "networkCount": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991,
-                      "description": "How many of the networks sent the image holds, in their order"
-                    },
                     "offset": {
                       "type": "integer",
                       "minimum": 0,
@@ -20671,7 +20660,6 @@
                   "required": [
                     "thingName",
                     "endpoint",
-                    "networkCount",
                     "offset",
                     "image",
                     "credentialsWriteId"
@@ -22821,6 +22809,383 @@
                       "addedAt"
                     ],
                     "additionalProperties": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/device-groups/{groupId}/latest-actions": {
+      "get": {
+        "operationId": "iot.listIotDeviceGroupLatestActions",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "groupId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "deviceId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "const": "flash"
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "started",
+                              "succeeded",
+                              "failed"
+                            ]
+                          },
+                          "failure": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "step": {
+                                    "type": "string",
+                                    "description": "The step the action stopped at"
+                                  },
+                                  "code": {
+                                    "type": "string",
+                                    "enum": [
+                                      "UNIT_MISMATCH",
+                                      "OUTPUT_SCHEMA_FAILED",
+                                      "SCHEMA_BLOCK_MISSING",
+                                      "SCHEMA_BLOCK_UNDECLARED",
+                                      "COEFFICIENT_MISSING",
+                                      "COEFFICIENT_UNDECLARED",
+                                      "COEFFICIENT_NOT_FINITE",
+                                      "COEFFICIENT_NOT_LIST",
+                                      "COEFFICIENT_WRONG_LENGTH",
+                                      "COEFFICIENT_NOT_INTEGER",
+                                      "COEFFICIENT_BELOW_MIN",
+                                      "COEFFICIENT_ABOVE_MAX",
+                                      "FIT_TOO_FEW_POINTS",
+                                      "FIT_NOT_FINITE",
+                                      "FIT_NEGATIVE",
+                                      "FIT_NO_SPAN",
+                                      "FIT_DEVICE_NOT_MONOTONIC",
+                                      "FIT_REFERENCE_NOT_MONOTONIC",
+                                      "FIT_COLLINEAR",
+                                      "FIT_ILL_CONDITIONED",
+                                      "FIT_COEFFICIENT_OUT_OF_RANGE",
+                                      "FIT_R2_BELOW_MIN",
+                                      "FIT_NRMSE_ABOVE_MAX",
+                                      "FIT_RESIDUAL_ABOVE_MAX",
+                                      "FIT_INTERCEPT_ABOVE_MAX",
+                                      "CALIBRATION_SUPERSEDED",
+                                      "TEST_RUN_NOT_APPROVABLE",
+                                      "FIRMWARE_OUT_OF_RANGE",
+                                      "FIRMWARE_NOT_REPORTED",
+                                      "CALIBRATION_NOT_RELEASED",
+                                      "FAMILY_NEVER_CONNECTS",
+                                      "DEVICE_HAS_CALIBRATION_RUNS",
+                                      "SERIAL_IN_OTHER_ORGANIZATION",
+                                      "SERIAL_ALREADY_REGISTERED",
+                                      "DEVICE_NOT_MANAGED",
+                                      "TRANSFER_DISABLED",
+                                      "TRANSFER_NOT_FOUND",
+                                      "TRANSFER_NOT_MANAGER",
+                                      "TRANSFER_PHONE_DEVICE",
+                                      "TRANSFER_SAME_ORGANIZATION",
+                                      "TRANSFER_NOT_SOURCE_ADMIN",
+                                      "TRANSFER_NOT_TARGET_MEMBER",
+                                      "NO_FIRMWARE_FOR_FAMILY",
+                                      "FLASH_ALREADY_FINISHED",
+                                      "RELEASE_DOWNLOAD_FAILED",
+                                      "IMAGE_DIGEST_MISMATCH",
+                                      "RELEASE_LAYOUT_REFUSED",
+                                      "RELEASE_IMAGE_DAMAGED",
+                                      "RELEASE_NOT_SIGNED",
+                                      "RELEASE_SIGNATURE_INVALID",
+                                      "RELEASE_SIGNED_BY_OTHER_KEY",
+                                      "RELEASE_CHIP_MISMATCH",
+                                      "RELEASE_VERSION_MISMATCH",
+                                      "RELEASE_STORAGE_UNDECLARED",
+                                      "RELEASE_STORAGE_MISMATCH",
+                                      "UNIT_STORAGE_UNKNOWN",
+                                      "UNIT_WRITE_UNFINISHED",
+                                      "BOOTLOADER_NO_ANSWER",
+                                      "WRONG_CHIP",
+                                      "PARTITION_TABLE_MISMATCH",
+                                      "FLASH_WRITE_FAILED",
+                                      "FLASH_VERIFY_MISMATCH",
+                                      "RESTART_TIMEOUT",
+                                      "RESTART_VERSION_MISMATCH",
+                                      "ALREADY_ON_RELEASE",
+                                      "RELEASE_OLDER_THAN_UNIT",
+                                      "NO_RELEASE_PICKED",
+                                      "RELEASES_NOT_READ",
+                                      "UNIT_NOT_CONNECTED",
+                                      "FLASH_NOT_RECORDED",
+                                      "FLASH_RESULT_NOT_RECORDED",
+                                      "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                      "TIMEZONE_NOT_IN_FIRMWARE",
+                                      "DEVICE_NAME_MISSING",
+                                      "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                      "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                      "EXPERIMENT_ARCHIVED",
+                                      "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                      "DEVICE_RETIRED",
+                                      "THING_NAME_MISMATCH",
+                                      "THING_NAME_UNREADABLE",
+                                      "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                      "SETTINGS_IMAGE_NOT_BUILT",
+                                      "RELEASE_UNREADABLE",
+                                      "RECORD_REFUSED",
+                                      "SETTINGS_IMAGE_NOT_ISSUED",
+                                      "UNIT_NAMES_NO_FIRMWARE",
+                                      "BENCH_REFERENCE",
+                                      "UNIT_NAME_MISMATCH",
+                                      "NO_OPEN_DRAFT",
+                                      "DRAFT_OUT_OF_RANGE"
+                                    ]
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {}
+                                  },
+                                  "deviceMessage": {
+                                    "type": "string",
+                                    "description": "What the unit printed, as it printed it"
+                                  }
+                                },
+                                "required": [
+                                  "step",
+                                  "code",
+                                  "values"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "startedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "written": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "string",
+                                "maxLength": 32,
+                                "pattern": "^\\d+(\\.\\d+){1,2}(?:[-+][0-9A-Za-z][0-9A-Za-z.-]*)?$",
+                                "description": "The version the release's manifest names"
+                              }
+                            },
+                            "required": [
+                              "version"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "deviceId",
+                          "kind",
+                          "outcome",
+                          "failure",
+                          "startedAt",
+                          "written"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "deviceId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "const": "credentials"
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "started",
+                              "succeeded",
+                              "failed"
+                            ]
+                          },
+                          "failure": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "step": {
+                                    "type": "string",
+                                    "description": "The step the action stopped at"
+                                  },
+                                  "code": {
+                                    "type": "string",
+                                    "enum": [
+                                      "UNIT_MISMATCH",
+                                      "OUTPUT_SCHEMA_FAILED",
+                                      "SCHEMA_BLOCK_MISSING",
+                                      "SCHEMA_BLOCK_UNDECLARED",
+                                      "COEFFICIENT_MISSING",
+                                      "COEFFICIENT_UNDECLARED",
+                                      "COEFFICIENT_NOT_FINITE",
+                                      "COEFFICIENT_NOT_LIST",
+                                      "COEFFICIENT_WRONG_LENGTH",
+                                      "COEFFICIENT_NOT_INTEGER",
+                                      "COEFFICIENT_BELOW_MIN",
+                                      "COEFFICIENT_ABOVE_MAX",
+                                      "FIT_TOO_FEW_POINTS",
+                                      "FIT_NOT_FINITE",
+                                      "FIT_NEGATIVE",
+                                      "FIT_NO_SPAN",
+                                      "FIT_DEVICE_NOT_MONOTONIC",
+                                      "FIT_REFERENCE_NOT_MONOTONIC",
+                                      "FIT_COLLINEAR",
+                                      "FIT_ILL_CONDITIONED",
+                                      "FIT_COEFFICIENT_OUT_OF_RANGE",
+                                      "FIT_R2_BELOW_MIN",
+                                      "FIT_NRMSE_ABOVE_MAX",
+                                      "FIT_RESIDUAL_ABOVE_MAX",
+                                      "FIT_INTERCEPT_ABOVE_MAX",
+                                      "CALIBRATION_SUPERSEDED",
+                                      "TEST_RUN_NOT_APPROVABLE",
+                                      "FIRMWARE_OUT_OF_RANGE",
+                                      "FIRMWARE_NOT_REPORTED",
+                                      "CALIBRATION_NOT_RELEASED",
+                                      "FAMILY_NEVER_CONNECTS",
+                                      "DEVICE_HAS_CALIBRATION_RUNS",
+                                      "SERIAL_IN_OTHER_ORGANIZATION",
+                                      "SERIAL_ALREADY_REGISTERED",
+                                      "DEVICE_NOT_MANAGED",
+                                      "TRANSFER_DISABLED",
+                                      "TRANSFER_NOT_FOUND",
+                                      "TRANSFER_NOT_MANAGER",
+                                      "TRANSFER_PHONE_DEVICE",
+                                      "TRANSFER_SAME_ORGANIZATION",
+                                      "TRANSFER_NOT_SOURCE_ADMIN",
+                                      "TRANSFER_NOT_TARGET_MEMBER",
+                                      "NO_FIRMWARE_FOR_FAMILY",
+                                      "FLASH_ALREADY_FINISHED",
+                                      "RELEASE_DOWNLOAD_FAILED",
+                                      "IMAGE_DIGEST_MISMATCH",
+                                      "RELEASE_LAYOUT_REFUSED",
+                                      "RELEASE_IMAGE_DAMAGED",
+                                      "RELEASE_NOT_SIGNED",
+                                      "RELEASE_SIGNATURE_INVALID",
+                                      "RELEASE_SIGNED_BY_OTHER_KEY",
+                                      "RELEASE_CHIP_MISMATCH",
+                                      "RELEASE_VERSION_MISMATCH",
+                                      "RELEASE_STORAGE_UNDECLARED",
+                                      "RELEASE_STORAGE_MISMATCH",
+                                      "UNIT_STORAGE_UNKNOWN",
+                                      "UNIT_WRITE_UNFINISHED",
+                                      "BOOTLOADER_NO_ANSWER",
+                                      "WRONG_CHIP",
+                                      "PARTITION_TABLE_MISMATCH",
+                                      "FLASH_WRITE_FAILED",
+                                      "FLASH_VERIFY_MISMATCH",
+                                      "RESTART_TIMEOUT",
+                                      "RESTART_VERSION_MISMATCH",
+                                      "ALREADY_ON_RELEASE",
+                                      "RELEASE_OLDER_THAN_UNIT",
+                                      "NO_RELEASE_PICKED",
+                                      "RELEASES_NOT_READ",
+                                      "UNIT_NOT_CONNECTED",
+                                      "FLASH_NOT_RECORDED",
+                                      "FLASH_RESULT_NOT_RECORDED",
+                                      "FAMILY_TAKES_NO_SETTINGS_IMAGE",
+                                      "TIMEZONE_NOT_IN_FIRMWARE",
+                                      "DEVICE_NAME_MISSING",
+                                      "DEVICE_NAME_UNFIT_FOR_UNIT",
+                                      "CANNOT_CONTRIBUTE_TO_EXPERIMENT",
+                                      "EXPERIMENT_ARCHIVED",
+                                      "DEVICE_SERVES_HIDDEN_EXPERIMENTS",
+                                      "DEVICE_RETIRED",
+                                      "THING_NAME_MISMATCH",
+                                      "THING_NAME_UNREADABLE",
+                                      "CREDENTIALS_WRITE_ALREADY_FINISHED",
+                                      "SETTINGS_IMAGE_NOT_BUILT",
+                                      "RELEASE_UNREADABLE",
+                                      "RECORD_REFUSED",
+                                      "SETTINGS_IMAGE_NOT_ISSUED",
+                                      "UNIT_NAMES_NO_FIRMWARE",
+                                      "BENCH_REFERENCE",
+                                      "UNIT_NAME_MISMATCH",
+                                      "NO_OPEN_DRAFT",
+                                      "DRAFT_OUT_OF_RANGE"
+                                    ]
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {}
+                                  },
+                                  "deviceMessage": {
+                                    "type": "string",
+                                    "description": "What the unit printed, as it printed it"
+                                  }
+                                },
+                                "required": [
+                                  "step",
+                                  "code",
+                                  "values"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "startedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "deviceId",
+                          "kind",
+                          "outcome",
+                          "failure",
+                          "startedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
                   }
                 }
               }

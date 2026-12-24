@@ -1901,6 +1901,7 @@ export const deviceActions = pgTable(
   },
   (t) => [
     index("device_actions_device_id_kind_started_at_idx").on(t.deviceId, t.kind, t.startedAt),
+    index("device_actions_device_id_started_at_id_idx").on(t.deviceId, t.startedAt, t.id),
     check(
       "device_actions_failure_check",
       sql`(${t.outcome} = 'failed') = (${t.failure} IS NOT NULL)`,

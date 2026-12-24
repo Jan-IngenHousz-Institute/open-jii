@@ -118,6 +118,7 @@ export const reviewedDelegatedOperations = [
   "iot.listDeviceCalibrations",
   "iot.listDeviceExperiments",
   "iot.listDeviceObservedExperiments",
+  "iot.listIotDeviceGroupLatestActions",
   "iot.listIotDeviceGroupMembers",
   "iot.listIotDeviceGroups",
   "iot.listIotDevices",
