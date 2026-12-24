@@ -270,6 +270,60 @@ describe("FirmwareFlashPanel", () => {
     expect(flash).toHaveBeenCalledWith(PORT, checked);
   });
 
+  describe("on a device registered under a typed serial", () => {
+    const LABELLED = { ...DEVICE, name: "Ambit 7", serialNumber: "AMB-07" };
+
+    async function askToFlash() {
+      withUnitReporting("1.3.0");
+      render(
+        <FirmwareFlashPanel
+          family="ambit"
+          device={LABELLED}
+          releases={RELEASES}
+          reportedVersion={null}
+        />,
+      );
+      await userEvent.setup().click(screen.getByRole("button", { name: /flash\.update:v1\.4\.0/ }));
+      return screen.findByRole("alertdialog", {
+        name: "iot.devices.firmware.flash.unchecked.title:v1.4.0:Ambit 7",
+      });
+    }
+
+    it("flashes once a person confirms the unit, which the platform cannot check", async () => {
+      const dialog = await askToFlash();
+
+      expect(
+        within(dialog).getByText("iot.devices.firmware.flash.unchecked.serial:AMB-07"),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText("iot.devices.firmware.flash.unchecked.body"),
+      ).toBeInTheDocument();
+      expect(check).not.toHaveBeenCalled();
+
+      await userEvent.setup().click(
+        within(dialog).getByRole("button", {
+          name: "iot.devices.firmware.flash.unchecked.action",
+        }),
+      );
+
+      await waitFor(() => expect(flash).toHaveBeenCalledWith(PORT, checked));
+    });
+
+    it("writes nothing when the person backs out", async () => {
+      const dialog = await askToFlash();
+
+      await userEvent.setup().click(
+        within(dialog).getByRole("button", {
+          name: "iot.devices.firmware.flash.unchecked.cancel",
+        }),
+      );
+
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(check).not.toHaveBeenCalled();
+      expect(flash).not.toHaveBeenCalled();
+    });
+  });
+
   it("offers only releases with a version tag and the Ambit's images", async () => {
     withUnitReporting("1.3.0");
     renderPanel("1.3.0");
@@ -736,6 +790,26 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     expect(screen.getByLabelText("iot.devices.firmware.flash.ambyte.timezone")).toHaveValue(
       Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
+  });
+
+  it("offers a release and no settings for a device registered under a typed serial, saying why", async () => {
+    const { issue } = serveSettingsImage();
+    withUnitReporting("2.2.0");
+    renderAmbyte(createIotDeviceDetail({ serialNumber: "AMB-07" }));
+    const user = userEvent.setup();
+
+    expect(screen.getByText("errors.reason.UNIT_NOT_COMPARABLE:AMB-07")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("combobox", { name: "iot.devices.firmware.flash.ambyte.experiment" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: FLASH_BUTTON }));
+    await user.click(
+      await screen.findByRole("button", { name: "iot.devices.firmware.flash.unchecked.action" }),
+    );
+
+    await waitFor(() => expect(flash).toHaveBeenCalledWith(PORT, checked));
+    expect(issue.called).toBe(false);
   });
 
   it("offers only another port while another unit is on this one, and issues nothing", async () => {

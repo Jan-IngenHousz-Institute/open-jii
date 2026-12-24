@@ -568,6 +568,13 @@
           "unitRuns": "Das Gerät meldet, dass es {{version}} ausführt.",
           "otherUnitNext": "Darauf wird nichts geschrieben. Schließen Sie das Gerät mit der registrierten Seriennummer an oder wählen Sie seinen Port.",
           "portFlashing": "An diesem Port läuft noch ein Flash-Vorgang, daher wurde das Gerät in Ruhe gelassen. Wählen Sie den Port erneut, sobald der Flash-Vorgang beendet ist.",
+          "unchecked": {
+            "title": "{{version}} auf {{name}} flashen?",
+            "serial": "Registriert als {{serial}}",
+            "body": "Diese Seriennummer ist keine Adresse, daher kann die Plattform nicht prüfen, ob das Gerät am Port dieses Gerät ist. Prüfen Sie das Gerät selbst, bevor Sie es flashen.",
+            "cancel": "Abbrechen",
+            "action": "Dieses Gerät flashen"
+          },
           "unitSilent": "Das Gerät hat nicht gemeldet, welche Firmware es ausführt, daher werden Releases mit {{version}} verglichen, der neuesten Version, die die Plattform dafür kennt.",
           "unitBlank": "Das Gerät hat nicht gemeldet, welche Firmware es ausführt, und die Plattform kennt keine, daher gilt es als leer und jedes Release kann geflasht werden.",
           "noSerial": "Zum Flashen braucht es einen Desktop-Browser, der einen seriellen Port erreicht, etwa Chrome oder Edge.",
@@ -1916,6 +1923,7 @@
         "flash": {
           "title": "Flashen",
           "start": "{{version}} flashen",
+          "unchecked": "Das Gerät am Port konnte nicht geprüft werden: {{name}} ist als {{serial}} registriert, und das ist keine Adresse. Es wird als {{name}} geflasht, weil Sie dieses Gerät gewählt haben.",
           "failedHint": "Diese Einheit wurde nicht geflasht und wird in dieser Sitzung daher nicht kalibriert. Nehmen Sie die nächste Einheit."
         },
         "boot": {

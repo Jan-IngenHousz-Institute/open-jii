@@ -568,6 +568,13 @@
           "unitRuns": "Het exemplaar meldt dat het {{version}} draait.",
           "otherUnitNext": "Er wordt niets naar geschreven. Sluit het exemplaar van dit apparaat aan, of kies de poort waarop het zit.",
           "portFlashing": "Op deze poort loopt nog een flash, dus het exemplaar is met rust gelaten. Kies de poort opnieuw zodra de flash klaar is.",
+          "unchecked": {
+            "title": "{{version}} op {{name}} flashen?",
+            "serial": "Geregistreerd als {{serial}}",
+            "body": "Dit serienummer is geen adres, dus het platform kan niet controleren of het exemplaar op de poort dit apparaat is. Controleer het exemplaar zelf voordat u het flasht.",
+            "cancel": "Annuleren",
+            "action": "Dit exemplaar flashen"
+          },
           "unitSilent": "Het exemplaar meldde niet welke firmware het draait, dus releases worden vergeleken met {{version}}, de nieuwste versie die het platform ervan kent.",
           "unitBlank": "Het exemplaar meldde niet welke firmware het draait en het platform kent er geen, dus het geldt als leeg en elke release kan worden geflasht.",
           "noSerial": "Flashen vraagt een desktopbrowser die een seriële poort kan bereiken, zoals Chrome of Edge.",
@@ -1916,6 +1923,7 @@
         "flash": {
           "title": "Flashen",
           "start": "{{version}} flashen",
+          "unchecked": "Het exemplaar op de poort kon niet worden gecontroleerd: {{name}} staat geregistreerd als {{serial}}, en dat is geen adres. Het wordt als {{name}} geflasht omdat u dat apparaat hebt gekozen.",
           "failedHint": "Deze unit is niet geflasht en wordt in deze sessie dus niet gekalibreerd. Neem de volgende unit."
         },
         "boot": {
