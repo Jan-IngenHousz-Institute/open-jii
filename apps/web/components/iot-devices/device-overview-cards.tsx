@@ -358,7 +358,7 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
       <OverviewCard
         key="activity"
         icon={<Activity aria-hidden />}
-        wellClassName="bg-chart-2/10 text-chart-2"
+        wellClassName="bg-chart-2/10 text-chart-2 dark:bg-chart-1/10 dark:text-chart-1"
         title={t("iot.devices.detail.cards.activityTitle")}
         link={{
           href: `${basePath}/monitoring`,
@@ -402,7 +402,7 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
       {!isMobileFamily && (
         <OverviewCard
           icon={<FlaskConical aria-hidden />}
-          wellClassName="bg-primary/10 text-primary"
+          wellClassName="bg-primary/10 text-primary dark:bg-chart-2/10 dark:text-chart-2"
           title={t("iot.devices.detail.cards.experimentsTitle")}
           link={{
             href: `${basePath}/onboarding`,
@@ -416,7 +416,7 @@ export function DeviceOverviewCards({ device }: DeviceOverviewCardsProps) {
       {isMobileFamily && (
         <OverviewCard
           icon={<FlaskConical aria-hidden />}
-          wellClassName="bg-primary/10 text-primary"
+          wellClassName="bg-primary/10 text-primary dark:bg-chart-2/10 dark:text-chart-2"
           title={t("iot.devices.detail.cards.experimentsTitle")}
           link={{
             href: `${basePath}/monitoring`,
