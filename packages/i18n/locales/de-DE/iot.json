@@ -1601,6 +1601,7 @@
         "deleteTitle": "Diese Kalibrierung löschen?",
         "deleteHint": "„{{name}}“ wird gelöscht. Es wurde kein Lauf damit aufgezeichnet, daher ist sonst nichts betroffen.",
         "deleteSuccess": "Kalibrierung gelöscht",
+        "deleteError": "Die Kalibrierung konnte nicht gelöscht werden",
         "release": "Festschreiben",
         "releaseTitle": "Diese Kalibrierung festschreiben?",
         "releaseHint_zero": "Sie hat keine Testläufe. Ab jetzt stützen sich Läufe darauf, daher kann diese Version nicht mehr geändert werden. Das lässt sich nicht rückgängig machen.",

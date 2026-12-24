@@ -6,10 +6,12 @@ import {
 import { server } from "@/test/msw/server";
 import { render, screen, waitFor, within } from "@/test/test-utils";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { useParams } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { AutosaveIndicator } from "../shared/autosave/autosave-indicator";
 import { AutosaveStatusProvider } from "../shared/autosave/autosave-status-context";
@@ -20,6 +22,16 @@ import { CalibrationDuplicateAction } from "./calibration-duplicate-action";
 // because that is where the dynamic import happens.
 vi.mock("@/components/charts/scatter-chart", () => ({
   ScatterChart: () => <div data-testid="scatter" />,
+}));
+
+vi.mock("@repo/ui/components/rich-textarea", () => ({
+  RichTextarea: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
+    <textarea
+      aria-label="description"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  ),
 }));
 
 /** The page as its layout composes it: the indicator reads what the detail reports. */
@@ -69,6 +81,27 @@ describe("CalibrationDefinitionDetail", () => {
   beforeEach(() => {
     vi.mocked(useParams).mockReturnValue({ locale: "en-US", definitionId: definition.id });
     server.mount(contract.iot.listCalibrationDefinitionVersions, { body: [] });
+  });
+
+  it("says that the description was not saved when the request got no answer", async () => {
+    server.mount(contract.iot.getCalibrationDefinition, {
+      body: { ...definition, description: "PAR against the reference meter" },
+    });
+    server.use(http.patch("*/calibration-definitions/:definitionId", () => HttpResponse.error()));
+    const user = userEvent.setup();
+    renderDetail();
+
+    await user.click(await screen.findByText("PAR against the reference meter"));
+    await user.type(screen.getByRole("textbox", { name: "description" }), ", at 25 C");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenLastCalledWith({
+        title: "iot.calibration.sidebar.saveError",
+        description: "errors.unreachable",
+        variant: "destructive",
+      });
+    });
   });
 
   // The rig, the schema and the script are one document: a rename that reaches into the
@@ -171,7 +204,10 @@ describe("CalibrationDefinitionDetail", () => {
 
     it("after its save failed", async () => {
       server.mount(contract.iot.getCalibrationDefinition, { body: definition });
-      server.mount(contract.iot.updateCalibrationDefinition, { status: 500 });
+      server.mount(contract.iot.updateCalibrationDefinition, {
+        status: 500,
+        body: { message: "The calibration is locked" },
+      });
       renderWithDuplicate();
       await screen.findByText("iot.calibration.detail.rig");
 
@@ -181,6 +217,11 @@ describe("CalibrationDefinitionDetail", () => {
         await screen.findByText("autosave.failed", undefined, { timeout: 3000 }),
       ).toBeInTheDocument();
       expect(duplicateButton()).toBeDisabled();
+      expect(toast).toHaveBeenLastCalledWith({
+        title: "iot.calibration.sidebar.saveError",
+        description: "The calibration is locked",
+        variant: "destructive",
+      });
     });
 
     it("only until the edit is saved", async () => {

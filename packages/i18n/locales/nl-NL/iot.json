@@ -1601,6 +1601,7 @@
         "deleteTitle": "Deze kalibratie verwijderen?",
         "deleteHint": "\"{{name}}\" wordt verwijderd. Er is geen run van vastgelegd, dus verder verandert er niets.",
         "deleteSuccess": "Kalibratie verwijderd",
+        "deleteError": "De kalibratie kon niet worden verwijderd",
         "release": "Vrijgeven",
         "releaseTitle": "Deze kalibratie vrijgeven?",
         "releaseHint_zero": "Er zijn geen testruns. Vanaf nu steunen runs erop, dus deze versie kan niet meer worden gewijzigd. Dit kan niet ongedaan worden gemaakt.",

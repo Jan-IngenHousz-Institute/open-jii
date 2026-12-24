@@ -13,7 +13,7 @@ import { FlaskConical, Lock } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import type { z } from "zod";
-import { parseApiError } from "~/util/apiError";
+import { describeApiError } from "~/util/apiError";
 
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import { rigDeclarationRefs } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
@@ -151,11 +151,15 @@ export function CalibrationDefinitionDetail() {
       try {
         await update({ definitionId, ...value });
       } catch (error) {
-        toast({ description: parseApiError(error)?.message, variant: "destructive" });
+        toast({
+          title: t("iot.calibration.sidebar.saveError"),
+          description: describeApiError(error, t, locale).text,
+          variant: "destructive",
+        });
         throw error;
       }
     },
-    [definitionId, update],
+    [definitionId, locale, t, update],
   );
 
   const issues = saveIssues(edited);
@@ -187,10 +191,14 @@ export function CalibrationDefinitionDetail() {
       try {
         await update({ definitionId, description });
       } catch (error) {
-        toast({ description: parseApiError(error)?.message, variant: "destructive" });
+        toast({
+          title: t("iot.calibration.sidebar.saveError"),
+          description: describeApiError(error, t, locale).text,
+          variant: "destructive",
+        });
       }
     },
-    [definitionId, update],
+    [definitionId, locale, t, update],
   );
 
   if (isLoading) {

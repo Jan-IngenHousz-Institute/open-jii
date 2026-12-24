@@ -6,7 +6,7 @@ import { useLocale } from "@/hooks/useLocale";
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { parseApiError } from "~/util/apiError";
+import { describeApiError } from "~/util/apiError";
 
 import type { CalibrationDefinitionDetail } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
@@ -44,7 +44,11 @@ export function CalibrationDeleteAction({ definition }: CalibrationDeleteActionP
         // A run recorded meanwhile makes the server refuse; the dialog closes on its reason.
         onError: (error) => {
           setIsConfirming(false);
-          toast({ description: parseApiError(error)?.message, variant: "destructive" });
+          toast({
+            title: t("iot.calibration.detail.deleteError"),
+            description: describeApiError(error, t, locale).text,
+            variant: "destructive",
+          });
         },
       },
     );

@@ -4,11 +4,12 @@ import { OrganizationPicker } from "@/components/organizations/organization-pick
 import type { IdentityQuestion, RigRole } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
 import { useCreateBenchInstrumentDeclaration } from "@/hooks/iot/useCreateBenchInstrumentDeclaration/useCreateBenchInstrumentDeclaration";
 import { useUpdateBenchInstrumentDeclaration } from "@/hooks/iot/useUpdateBenchInstrumentDeclaration/useUpdateBenchInstrumentDeclaration";
+import { useLocale } from "@/hooks/useLocale";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
-import { parseApiError } from "~/util/apiError";
+import { describeApiError } from "~/util/apiError";
 
 import type { BenchInstrumentDeclaration } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
 import { useTranslation } from "@repo/i18n";
@@ -73,6 +74,7 @@ export function CalibrationDeclareDialog({
 }: CalibrationDeclareDialogProps) {
   const { t } = useTranslation("iot");
   const { t: tCommon } = useTranslation("common");
+  const locale = useLocale();
 
   const handshake = role?.handshake ?? "";
   const resolver = useMemo(
@@ -151,7 +153,7 @@ export function CalibrationDeclareDialog({
   function handleSaveError(error: unknown) {
     toast({
       title: t("iot.calibration.declare.saveError"),
-      description: parseApiError(error)?.message,
+      description: describeApiError(error, t, locale).text,
       variant: "destructive",
     });
   }

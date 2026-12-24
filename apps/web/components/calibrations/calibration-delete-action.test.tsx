@@ -8,6 +8,7 @@ import { render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationDeleteAction } from "./calibration-delete-action";
 
@@ -53,8 +54,11 @@ describe("CalibrationDeleteAction", () => {
   });
 
   // A run recorded between opening the page and confirming makes the server refuse.
-  it("stays on the page when the server refuses", async () => {
-    const remove = server.mount(contract.iot.deleteCalibrationDefinition, { status: 400 });
+  it("stays on the page when the server refuses, and says what failed and why", async () => {
+    const remove = server.mount(contract.iot.deleteCalibrationDefinition, {
+      status: 400,
+      body: { message: "A run has recorded this calibration" },
+    });
     const user = userEvent.setup();
     const definition = createCalibrationDefinitionDetail();
 
@@ -71,5 +75,10 @@ describe("CalibrationDeleteAction", () => {
       expect(screen.queryByRole("alertdialog")).toBeNull();
     });
     expect(router.push).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenLastCalledWith({
+      title: "iot.calibration.detail.deleteError",
+      description: "A run has recorded this calibration",
+      variant: "destructive",
+    });
   });
 });

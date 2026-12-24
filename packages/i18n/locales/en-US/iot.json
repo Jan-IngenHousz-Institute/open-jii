@@ -1601,6 +1601,7 @@
         "deleteTitle": "Delete this calibration?",
         "deleteHint": "\"{{name}}\" will be deleted. No run has recorded it, so nothing else is affected.",
         "deleteSuccess": "Calibration deleted",
+        "deleteError": "Could not delete the calibration",
         "release": "Release",
         "releaseTitle": "Release this calibration?",
         "releaseHint_zero": "It has no test runs. Runs from now on rely on it, so this version can no longer be edited. This cannot be undone.",

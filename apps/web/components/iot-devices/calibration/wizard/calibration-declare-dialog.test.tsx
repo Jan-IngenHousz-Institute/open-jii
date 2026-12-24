@@ -2,10 +2,12 @@ import type { RigRole } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
 import { createBenchInstrumentDeclaration } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
 import type { BenchInstrumentDeclaration } from "@repo/api/domains/iot/calibration/iot-bench-instrument-declaration.schema";
+import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationDeclareDialog } from "./calibration-declare-dialog";
 
@@ -233,6 +235,28 @@ describe("CalibrationDeclareDialog", () => {
       await screen.findByText("iot.calibration.declare.identityTextMissingHandshake"),
     ).toBeInTheDocument();
     expect(spy.called).toBe(false);
+  });
+
+  it("keeps what was described when the request got no answer, and says why it was not saved", async () => {
+    server.use(http.post("*/bench-instrument-declarations", () => HttpResponse.error()));
+    const user = userEvent.setup();
+    const { onDeclared, onOpenChange } = renderDialog();
+
+    await user.type(field("iot.calibration.declare.identityCommandLabel"), "*IDN?");
+    await askAndPick(user);
+    await describeLamp(user);
+    await user.click(saveButton());
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenLastCalledWith({
+        title: "iot.calibration.declare.saveError",
+        description: "errors.unreachable",
+        variant: "destructive",
+      });
+    });
+    expect(field("iot.calibration.declare.nameLabel")).toHaveValue("Lamp supply");
+    expect(onDeclared).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it("holds back an instrument with nothing to set or read", async () => {
