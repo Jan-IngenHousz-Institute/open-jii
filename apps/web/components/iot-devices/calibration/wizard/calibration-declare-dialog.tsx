@@ -52,7 +52,7 @@ const SECTION_HEADING = "text-sm font-medium";
 interface CalibrationDeclareDialogProps {
   /** The role whose port nothing recognised; the dialog is closed without one. */
   role: RigRole | undefined;
-  /** A declaration already saved from this port, which saving revises rather than declares again. */
+  /** The declaration to revise. Without one, saving declares another instrument. */
   saved: BenchInstrumentDeclaration | undefined;
   onOpenChange: (open: boolean) => void;
   ask: (role: string, question: IdentityQuestion) => Promise<string[]>;
@@ -201,7 +201,11 @@ export function CalibrationDeclareDialog({
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{t("iot.calibration.declare.title")}</DialogTitle>
+          <DialogTitle>
+            {saved
+              ? t("iot.calibration.declare.titleEdit", { name: saved.latestRevision.name })
+              : t("iot.calibration.declare.title")}
+          </DialogTitle>
           <DialogDescription>
             {t("iot.calibration.declare.description", { role: roleName, handshake })}
           </DialogDescription>

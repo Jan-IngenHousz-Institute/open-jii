@@ -17,6 +17,7 @@ const LAMP_ROLE: RigRole = {
 };
 
 const REPLY = "RIGOL TECHNOLOGIES,DP832,DP8B123,00.01.14";
+const MAKE_AND_MODEL = "RIGOL TECHNOLOGIES,DP832,";
 
 function renderDialog(
   ask = vi.fn(() => Promise.resolve([REPLY])),
@@ -123,7 +124,7 @@ describe("CalibrationDeclareDialog", () => {
     expect(ask).not.toHaveBeenCalled();
   });
 
-  it("shows what the port answered and takes the picked line as the identity text", async () => {
+  it("takes the make and model of the picked line as the identity text, and marks what they match", async () => {
     const user = userEvent.setup();
     renderDialog();
 
@@ -133,7 +134,9 @@ describe("CalibrationDeclareDialog", () => {
       await screen.findByRole("button", { name: "iot.calibration.declare.pickLine" }),
     );
 
-    expect(field("iot.calibration.declare.identityTextLabel")).toHaveValue(REPLY);
+    expect(field("iot.calibration.declare.identityTextLabel")).toHaveValue(MAKE_AND_MODEL);
+    expect(screen.getByText("iot.calibration.declare.identityMatch")).toBeInTheDocument();
+    expect(screen.getByText(MAKE_AND_MODEL, { selector: "mark" })).toBeInTheDocument();
   });
 
   it("says when the port answered nothing, and when it could not be asked", async () => {
@@ -188,7 +191,7 @@ describe("CalibrationDeclareDialog", () => {
     expect(spy.body).toEqual({
       name: "Lamp supply",
       identityCommand: "*IDN?",
-      identityText: REPLY,
+      identityText: MAKE_AND_MODEL,
       baudRate: 115200,
       lineEnding: "lf",
       setpoints: [
