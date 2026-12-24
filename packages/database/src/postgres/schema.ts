@@ -1874,12 +1874,14 @@ export interface LibraryCitation {
   licenceUrl: string;
 }
 
+const libraryKinds = ["docs", "paper"] as const;
+
 /** Docs pages and approved papers the assistant may quote. No researcher content belongs here. */
 export const libraryDocuments = pgTable(
   "library_documents",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    kind: text("kind", { enum: ["docs", "paper"] }).notNull(),
+    kind: text("kind", { enum: libraryKinds }).notNull(),
     // The path of a docs page, or the PMC id of a paper.
     key: text("key").notNull(),
     title: text("title").notNull(),
@@ -1893,7 +1895,7 @@ export const libraryDocuments = pgTable(
   },
   (t) => [
     unique("library_documents_key").on(t.kind, t.key),
-    check("library_documents_kind", sql`${t.kind} IN ('docs', 'paper')`),
+    check("library_documents_kind", isOneOf(t.kind, libraryKinds)),
     check("library_documents_citation", sql`(${t.kind} = 'paper') = (${t.citation} IS NOT NULL)`),
   ],
 );

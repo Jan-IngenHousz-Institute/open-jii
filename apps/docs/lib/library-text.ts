@@ -47,9 +47,25 @@ function addTitles(node: Node): void {
   else node.children.unshift({ type: "paragraph", children: [text] });
 }
 
+/** Puts the number or dash of a list item in front of its text. A task has neither on the page. */
+function addListMarks(node: Node): void {
+  if (!("children" in node)) return;
+  node.children.forEach(addListMarks);
+  if (node.type !== "list") return;
+
+  node.children.forEach((item, index) => {
+    if (typeof item.checked === "boolean") return;
+    const first = item.children.find((child) => child.type === "paragraph" && plainText(child));
+    if (first?.type !== "paragraph") return;
+    const mark = node.ordered ? `${(node.start ?? 1) + index}. ` : "- ";
+    first.children.unshift({ type: "text", value: mark });
+  });
+}
+
 /**
  * The site search keeps Fumadocs' defaults. The assistant's copy needs text without Markdown marks,
- * and table rows in one piece, because a cell on its own says nothing about its row.
+ * the numbers and dashes of lists as a reader sees them, and table rows in one piece, because a cell
+ * on its own says nothing about its row.
  *
  * A plugin of its own, because unified merges two uses of the same plugin into one.
  */
@@ -61,9 +77,10 @@ export function remarkLibrary(this: Processor): Transformer {
   }) as Transformer;
 
   return (tree, file) => {
-    // The titles go into a copy, because the page itself renders from this tree.
+    // The titles and marks go into a copy, because the page itself renders from this tree.
     const copy = structuredClone(tree);
     addTitles(copy);
+    addListMarks(copy);
     readStructure(copy, file);
     tree.children.unshift(copy.children[0]);
   };
