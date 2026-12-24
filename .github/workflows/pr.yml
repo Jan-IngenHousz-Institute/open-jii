@@ -565,7 +565,7 @@ jobs:
           skip-coverage: ${{ github.actor == 'dependabot[bot]' }}
 
       # The ordinary shards cover the default, read-only setting. Repeat just
-      # the flag-sensitive suites once, preserving the original coverage files.
+      # the flag-sensitive suites once, with their coverage in a folder of its own.
       - name: Test MCP with agent writes enabled
         if: matrix.task == 'test' && contains(matrix.filters, 'backend') && (matrix.shard == '' || startsWith(matrix.shard, '1/'))
         working-directory: apps/backend
@@ -575,12 +575,28 @@ jobs:
         run: |
           trap 'pnpm run test:teardown' EXIT
           pnpm run test:setup
-          pnpm exec vitest run --no-coverage \
+          pnpm exec vitest run \
+            --coverage.reporter=json --coverage.reportsDirectory=coverage/agent-writes \
             src/assistant/presentation/assistant-changes.spec.ts \
             src/common/modules/mcp/services/auth/api-grant.spec.ts \
             src/common/modules/mcp/services/catalogue/api-parity.integration.spec.ts \
             src/common/modules/mcp/services/dispatch/assistant-operations.spec.ts \
             src/common/modules/mcp/services/dispatch/conditional-writes.spec.ts
+          mv coverage/agent-writes/coverage-final.json coverage/agent-writes/coverage.json
+
+      - name: Upload coverage of agent writes to Codecov
+        if: matrix.task == 'test' && github.actor != 'dependabot[bot]' && hashFiles('apps/backend/coverage/agent-writes/coverage.json') != ''
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: apps/backend/coverage/agent-writes/coverage.json
+          disable_search: true
+          flags: affected
+          fail_ci_if_error: false
+          verbose: true
+          override_branch: ${{ github.head_ref }}
+          override_commit: ${{ github.event.pull_request.head.sha }}
+          override_pr: ${{ github.event.number }}
 
       - name: Save coverage artifacts for main branch upload
         if: matrix.task == 'test'
@@ -593,6 +609,7 @@ jobs:
           path: |
             apps/*/coverage.json
             apps/*/coverage/lcov.info
+            apps/backend/coverage/agent-writes/coverage.json
             packages/*/coverage.json
             packages/*/coverage/lcov.info
             tooling/*/coverage.json
