@@ -82,6 +82,7 @@ export function GroupBenchCredentials({
     canStart,
     pickRelease,
     retryReleases,
+    retryAccess,
   } = useGroupBenchMembers({
     members,
     unitByMember,
@@ -180,6 +181,7 @@ export function GroupBenchCredentials({
           member={member}
           label={labels.get(member.deviceId) ?? member.serialNumber}
           eligibility={eligibility}
+          onRetryAccess={() => retryAccess(member.deviceId)}
           cannotKeepRelease={cannotKeepRelease(member)}
           goesBack={turn?.kind === "write" ? turn.goesBack : undefined}
           otherExperimentCount={otherExperimentsById.get(member.deviceId) ?? 0}

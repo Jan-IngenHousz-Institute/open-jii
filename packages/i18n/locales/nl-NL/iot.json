@@ -1044,6 +1044,7 @@
             "noFirmware": "JII publiceert geen firmware voor dit apparaat.",
             "notSwitchedOn": "Een {{productName}} flashen aan de werkbank is nog niet ingeschakeld.",
             "readingAccess": "Je toegang tot dit apparaat wordt gecontroleerd",
+            "accessNotRead": "Je toegang tot dit apparaat kon niet worden gelezen.",
             "onlyAmbyte": "Alleen een Ambyte krijgt inloggegevens via de kabel."
           },
           "start_one": "{{count}} apparaat flashen",

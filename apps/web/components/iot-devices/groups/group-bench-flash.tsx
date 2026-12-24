@@ -49,6 +49,7 @@ export function GroupBenchFlash({
     canStart,
     pickRelease,
     retryReleases,
+    retryAccess,
   } = useGroupBenchMembers({
     members,
     unitByMember,
@@ -80,6 +81,7 @@ export function GroupBenchFlash({
           member={member}
           label={labels.get(member.deviceId) ?? member.serialNumber}
           eligibility={eligibility}
+          onRetryAccess={() => retryAccess(member.deviceId)}
           goesBack={turn?.kind === "write" ? turn.goesBack : undefined}
         />
       )

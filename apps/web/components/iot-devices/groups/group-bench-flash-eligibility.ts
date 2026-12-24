@@ -4,6 +4,7 @@ import type { BenchFlashFamily } from "@/util/firmware-family";
 import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
 import { allowsDeviceAction } from "@repo/api/domains/iot/device-actions";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 
 /** Why a bench flashes no device of a family, whoever holds it. */
 export type FamilyFlashIneligibility = "twoStageUpdater" | "noFirmware" | "notSwitchedOn";
@@ -13,7 +14,14 @@ export type FlashIneligibility =
   | FamilyFlashIneligibility
   | "onlyAmbyte"
   | "readingAccess"
+  | "accessNotRead"
   | "mayNotFlash";
+
+/** The device's read, whose capabilities say what this person may do with it. */
+export interface DeviceAccessRead {
+  data: { capabilities: Pick<ResourceCapabilities, "canManage"> } | undefined;
+  error: unknown;
+}
 
 export type FamilyFlashEligibility =
   | { kind: "eligible"; family: BenchFlashFamily }
@@ -40,20 +48,25 @@ export function familyFlashEligibility(deviceType: SensorFamily): FamilyFlashEli
 
 /**
  * Whether Flash applies to a member: its family's eligibility, and only for someone who may
- * flash the device. `capabilities` is undefined until the device has been read.
+ * flash the device. A device they may not open is one they may not flash.
  */
 export function flashEligibility(
   deviceType: SensorFamily,
-  capabilities: Pick<ResourceCapabilities, "canManage"> | undefined,
+  { data, error }: DeviceAccessRead,
 ): FlashEligibility {
   const family = familyFlashEligibility(deviceType);
   if (family.kind === "ineligible") {
     return family;
   }
-  if (capabilities === undefined) {
-    return { kind: "ineligible", reason: "readingAccess" };
+
+  const isRefused = getOpenAPIError(error)?.status === 403;
+  if (isRefused) {
+    return { kind: "ineligible", reason: "mayNotFlash" };
   }
-  if (!allowsDeviceAction(capabilities, "flashAtBench")) {
+  if (data === undefined) {
+    return { kind: "ineligible", reason: error === null ? "readingAccess" : "accessNotRead" };
+  }
+  if (!allowsDeviceAction(data.capabilities, "flashAtBench")) {
     return { kind: "ineligible", reason: "mayNotFlash" };
   }
 
@@ -66,11 +79,11 @@ export function flashEligibility(
  */
 export function credentialsEligibility(
   deviceType: SensorFamily,
-  capabilities: Pick<ResourceCapabilities, "canManage"> | undefined,
+  read: DeviceAccessRead,
 ): FlashEligibility {
   if (deviceType !== "ambyte") {
     return { kind: "ineligible", reason: "onlyAmbyte" };
   }
 
-  return flashEligibility(deviceType, capabilities);
+  return flashEligibility(deviceType, read);
 }

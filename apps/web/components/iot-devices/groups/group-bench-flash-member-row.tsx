@@ -9,11 +9,14 @@ import { Badge } from "@repo/ui/components/badge";
 
 import { DeviceRow } from "../device-row";
 import type { FlashEligibility } from "./group-bench-flash-eligibility";
+import { GroupBenchMemberReason } from "./group-bench-member-reason";
 
 interface GroupBenchFlashMemberRowProps {
   member: IotDeviceGroupMember;
   label: string;
   eligibility: FlashEligibility;
+  /** Asks the platform again for this person's access to the device. */
+  onRetryAccess: () => void;
   /** Set when the run takes the unit back to an older release. */
   goesBack: GoesBack | undefined;
 }
@@ -26,6 +29,7 @@ export function GroupBenchFlashMemberRow({
   member,
   label,
   eligibility,
+  onRetryAccess,
   goesBack,
 }: GroupBenchFlashMemberRowProps) {
   const { t } = useTranslation("iot");
@@ -58,7 +62,8 @@ export function GroupBenchFlashMemberRow({
   }
 
   const reason = reasonText();
-  const hasReason = reason !== undefined;
+  const isAccessNotRead =
+    eligibility.kind === "ineligible" && eligibility.reason === "accessNotRead";
 
   return (
     <li>
@@ -70,7 +75,12 @@ export function GroupBenchFlashMemberRow({
           </Badge>
         }
       />
-      {hasReason && <p className="text-muted-foreground px-3 pb-2.5 text-xs">{reason}</p>}
+      {reason !== undefined && (
+        <GroupBenchMemberReason
+          text={reason}
+          onRetry={isAccessNotRead ? onRetryAccess : undefined}
+        />
+      )}
       {goesBack !== undefined && (
         <p className="text-muted-foreground px-3 pb-2.5 text-xs">
           {t("iot.groups.bench.flash.goesBack", { ...goesBack })}

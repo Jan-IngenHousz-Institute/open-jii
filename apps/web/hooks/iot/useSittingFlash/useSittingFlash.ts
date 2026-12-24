@@ -40,9 +40,7 @@ export function useSittingFlash(
     enabled: isFamilyFlashed && options.deviceId !== null,
   });
   const unitEligibility =
-    isFamilyFlashed && options.deviceId !== null
-      ? flashEligibility(family, device.data?.capabilities)
-      : null;
+    isFamilyFlashed && options.deviceId !== null ? flashEligibility(family, device) : null;
   const families = isFamilyFlashed ? [eligibility.family] : [];
   const releaseReads = useQueries({
     queries: families.map((flashFamily) =>
@@ -76,6 +74,11 @@ export function useSittingFlash(
   const retryReleases = useCallback(() => {
     void releaseRead?.refetch();
   }, [releaseRead]);
+
+  const { refetch: refetchDevice } = device;
+  const retryAccess = useCallback(() => {
+    void refetchDevice();
+  }, [refetchDevice]);
 
   /** Flashes one unit, handing its port over and back, and resolves to how its row ended. */
   const flash = useCallback(
@@ -125,6 +128,7 @@ export function useSittingFlash(
     isReleasesLoading: releaseRead?.isPending ?? false,
     isReleasesError: releaseRead?.isError ?? false,
     unitEligibility,
+    retryAccess,
     pickedTag,
     /** Nobody picked yet, so `pickedTag` is the page's own choice. */
     isDefaultPick: pick === null,

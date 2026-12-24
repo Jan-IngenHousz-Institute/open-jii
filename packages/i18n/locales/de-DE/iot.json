@@ -1044,6 +1044,7 @@
             "noFirmware": "JII veröffentlicht keine Firmware für dieses Gerät.",
             "notSwitchedOn": "Das Flashen eines {{productName}} an der Werkbank ist noch nicht eingeschaltet.",
             "readingAccess": "Ihr Zugriff auf dieses Gerät wird geprüft",
+            "accessNotRead": "Ihr Zugriff auf dieses Gerät konnte nicht gelesen werden.",
             "onlyAmbyte": "Nur ein Ambyte erhält Zugangsdaten über das Kabel."
           },
           "start_one": "{{count}} Gerät flashen",

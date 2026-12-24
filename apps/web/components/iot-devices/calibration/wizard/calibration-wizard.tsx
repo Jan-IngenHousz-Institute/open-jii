@@ -2,6 +2,7 @@
 
 import { CalibrationDevicePicker } from "@/components/calibrations/calibration-device-picker";
 import { GroupBenchFlashResultRow } from "@/components/iot-devices/groups/group-bench-flash-result-row";
+import { GroupBenchMemberReason } from "@/components/iot-devices/groups/group-bench-member-reason";
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { UnitLookupFailed } from "@/components/iot-devices/unit-lookup-failed";
 import { IntentLink } from "@/components/navigation/intent-link/intent-link";
@@ -443,8 +444,9 @@ export function CalibrationWizard({
   const unitFlash = sittingFlash.unitEligibility;
   // A unit its operator may not flash is measured on its own firmware, and its row says why.
   const isUnitUnflashable = unitFlash?.kind === "ineligible" && unitFlash.reason === "mayNotFlash";
+  const hasAccessFailed = unitFlash?.kind === "ineligible" && unitFlash.reason === "accessNotRead";
   const isUnitAccessUnread =
-    unitFlash?.kind === "ineligible" && unitFlash.reason === "readingAccess";
+    hasAccessFailed || (unitFlash?.kind === "ineligible" && unitFlash.reason === "readingAccess");
   const isFlashDue =
     sittingFlash.release !== null && turnFlashed === undefined && !isUnitUnflashable;
   // Flash and Next wait for the family's releases, so no unit is measured before its flash is known.
@@ -1576,6 +1578,17 @@ export function CalibrationWizard({
     );
   }
 
+  function renderAccessNotRead() {
+    if (!isFlashDue || !hasAccessFailed) return null;
+
+    return (
+      <GroupBenchMemberReason
+        text={t("iot.groups.bench.flash.ineligible.accessNotRead")}
+        onRetry={sittingFlash.retryAccess}
+      />
+    );
+  }
+
   function renderFlash() {
     const row = sittingFlash.row;
     if (row === null) return null;
@@ -1677,6 +1690,7 @@ export function CalibrationWizard({
           />
         )}
         {renderGoesBack()}
+        {renderAccessNotRead()}
         {renderFlash()}
         {renderVersionRefusal()}
         {renderStartNotice()}

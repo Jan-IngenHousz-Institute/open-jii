@@ -1,6 +1,9 @@
 "use client";
 
-import type { FlashEligibility } from "@/components/iot-devices/groups/group-bench-flash-eligibility";
+import type {
+  DeviceAccessRead,
+  FlashEligibility,
+} from "@/components/iot-devices/groups/group-bench-flash-eligibility";
 import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type {
   GroupFlashMember,
@@ -16,7 +19,6 @@ import type { BenchFlashFamily } from "@/util/firmware-family";
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 
-import type { ResourceCapabilities } from "@repo/api/domains/authorization/capabilities.schema";
 import type { IotDeviceGroupMember } from "@repo/api/domains/iot/device-group/iot-device-group.schema";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
 import type { SensorFamily } from "@repo/api/domains/protocol/protocol.schema";
@@ -40,10 +42,7 @@ interface GroupBenchMembersOptions {
   /** The run's rows, so a member keeps its place while the run holds its port. */
   rows: GroupFlashRows;
   /** Whether the action reaches a member of a family, for what this person may do with it. */
-  eligibilityOf: (
-    deviceType: SensorFamily,
-    capabilities: Pick<ResourceCapabilities, "canManage"> | undefined,
-  ) => FlashEligibility;
+  eligibilityOf: (deviceType: SensorFamily, read: DeviceAccessRead) => FlashEligibility;
   /** What it means for a family's members that no release is picked for them. */
   withoutRelease: Extract<MemberRelease, { kind: "none" | "running" }>;
 }
@@ -80,7 +79,7 @@ export function useGroupBenchMembers({
   const eligibilityById = new Map(
     listed.map((member, index) => [
       member.deviceId,
-      eligibilityOf(member.deviceType, devices.at(index)?.data?.capabilities),
+      eligibilityOf(member.deviceType, devices[index]),
     ]),
   );
 
@@ -148,6 +147,10 @@ export function useGroupBenchMembers({
     void releaseReads.at(reached.indexOf(family))?.refetch();
   }
 
+  function retryAccess(deviceId: string) {
+    void devices.at(listed.findIndex((member) => member.deviceId === deviceId))?.refetch();
+  }
+
   return {
     listed,
     labels,
@@ -159,5 +162,7 @@ export function useGroupBenchMembers({
     canStart: runMembers.length > 0 && !isReadingReleases,
     pickRelease,
     retryReleases,
+    /** Reads again what this person may do with a member whose device could not be read. */
+    retryAccess,
   };
 }

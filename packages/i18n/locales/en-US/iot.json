@@ -1044,6 +1044,7 @@
             "noFirmware": "JII publishes no firmware for this device.",
             "notSwitchedOn": "Flashing a {{productName}} at the bench is not switched on yet.",
             "readingAccess": "Checking your access to this device",
+            "accessNotRead": "Your access to this device could not be read.",
             "onlyAmbyte": "Only an Ambyte takes credentials over the cable."
           },
           "start_one": "Flash {{count}} device",
