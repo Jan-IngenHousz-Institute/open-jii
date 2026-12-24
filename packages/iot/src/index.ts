@@ -186,7 +186,10 @@ export {
   canWriteCalibration,
   writableCalibrationBlocks,
   formatCoefficient,
+  isWorthWritingAgain,
+  mayBeOnDevice,
   mayHoldPartOfWrite,
+  standingWrites,
   writeCalibrationBlocks,
   writeReach,
 } from "./calibration/write-back.ts";

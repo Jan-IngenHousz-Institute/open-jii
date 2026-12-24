@@ -42,6 +42,11 @@ export interface CoefficientWriteResult {
   verified: boolean;
   error?: string;
   /**
+   * Set when the device still holds what it held before: no write command was sent for the block,
+   * or its earlier values were written back and read back.
+   */
+  isUnchanged?: boolean;
+  /**
    * Every command sent for the block and its reply, in order, up to where the block stopped,
    * writing back what the device held before included.
    */
@@ -57,26 +62,38 @@ export interface CalibrationWriteOutcome {
 }
 
 /**
- * How far a write got on the device. Nothing is rolled back, so a block that was sent and not
- * verified may be on it in part; a block no command was sent for is on record only.
+ * How far a write got on the device. A block that was written and not verified may be on it in
+ * part; one the device was only asked about, or that was given back what it held, is on record only.
  */
 export type WriteReach =
   | "written"
-  /** Some blocks are verified, and another was sent and is not. */
+  /** Some blocks are verified, and another may be on the device in part. */
   | "partlyWritten"
-  /** Something was sent and no block is verified. */
+  /** No block is verified, and one may be on the device in part. */
   | "unverified"
-  /** Every block that was sent is verified, and another was never sent. */
+  /** Some blocks are verified, and the device holds nothing of the others. */
   | "partlySent"
+  /** The device holds nothing of any block. */
   | "notWritten";
+
+/**
+ * Whether the device may hold any of the block. A result that does not say what the write left
+ * counts every command, the read before the write included.
+ */
+export function mayBeOnDevice({
+  verified,
+  isUnchanged,
+  exchanges,
+}: CoefficientWriteResult): boolean {
+  return verified || !(isUnchanged ?? exchanges.length === 0);
+}
 
 export function writeReach(results: CalibrationWriteResults): WriteReach {
   const outcomes = Object.values(results);
   const unverified = outcomes.filter((outcome) => !outcome.verified);
   const hasVerified = unverified.length < outcomes.length;
-  const wasUnverifiedSent = unverified.some((outcome) => outcome.exchanges.length > 0);
 
-  if (wasUnverifiedSent) {
+  if (unverified.some(mayBeOnDevice)) {
     return hasVerified ? "partlyWritten" : "unverified";
   }
   if (!hasVerified) {
@@ -85,9 +102,33 @@ export function writeReach(results: CalibrationWriteResults): WriteReach {
   return unverified.length > 0 ? "partlySent" : "written";
 }
 
-/** Only such a write is worth sending again: a block that was never sent would not be this time. */
+/** Such a device must not be measured with until a write to it has been verified. */
 export function mayHoldPartOfWrite(reach: WriteReach): boolean {
   return reach === "unverified" || reach === "partlyWritten";
+}
+
+/**
+ * What the device holds of each block after another write of the same calibration: a block the
+ * latest write left unchanged is still as the writes before it left it.
+ */
+export function standingWrites(
+  earlier: CalibrationWriteResults | null,
+  latest: CalibrationWriteResults,
+): CalibrationWriteResults {
+  const standing: CalibrationWriteResults = { ...earlier };
+  for (const [block, result] of Object.entries(latest)) {
+    if (mayBeOnDevice(result) || !(block in standing)) {
+      standing[block] = result;
+    }
+  }
+  return standing;
+}
+
+/** Whether writing again may get further: a block no command went out for would get none again. */
+export function isWorthWritingAgain(results: CalibrationWriteResults): boolean {
+  return Object.values(results).some(
+    ({ verified, exchanges }) => !verified && exchanges.length > 0,
+  );
 }
 
 /** What a vector's entries must be for the firmware to take the command at all. */
@@ -597,10 +638,13 @@ async function executeOrFail(
 /** One block's view of the device: every command it sends is kept with the reply. */
 class RecordingDriver {
   readonly exchanges: DeviceExchange[] = [];
+  /** Whether anything but a read went out, however the device answered it. */
+  hasWritten = false;
 
   constructor(private readonly driver: IDeviceDriver) {}
 
   async execute(command: string, options?: ExecuteOptions): Promise<CommandResult<unknown>> {
+    this.hasWritten = true;
     const result = await executeOrFail(this.driver, command, options);
     this.record(command, result, typeof result.data === "string" ? result.data : null);
     return result;
@@ -679,12 +723,14 @@ export async function writeCalibrationBlocks(
 
   for (const [block, { coefficients }] of Object.entries(blocks)) {
     const recording = new RecordingDriver(driver);
-    const outcome = writers
+    const outcome: BlockOutcome = writers
       ? await writeBlock(recording, writers, block, coefficients, pacer, sleep, pending)
       : { verified: false, error: `The platform cannot write calibrations to a ${family} device` };
+    const isUnchanged = outcome.isUnchanged === true || !recording.hasWritten;
     results[block] = {
-      ...outcome,
+      verified: outcome.verified,
       ...(outcome.error !== undefined && { error: storable(outcome.error) }),
+      ...(isUnchanged && { isUnchanged }),
       exchanges: recording.exchanges,
     };
   }
@@ -723,6 +769,8 @@ async function readPostInfo(
   }
 }
 
+type BlockOutcome = Omit<CoefficientWriteResult, "exchanges">;
+
 /** One coefficient with the writer that sends it. */
 interface ResolvedWrite {
   name: string;
@@ -744,6 +792,12 @@ interface Restore {
   writes: ResolvedWrite[];
 }
 
+/** How writing back what the device held went. */
+interface RestoreOutcome {
+  isRestored: boolean;
+  account: string;
+}
+
 /** Why a value cannot go to its writer, or null. */
 function refusalOf(writer: CoefficientWriter, value: CoefficientValue): string | null {
   if (writer.kind !== "scalar") {
@@ -760,7 +814,7 @@ async function writeBlock(
   pacer: WritePacer,
   sleep: (ms: number) => Promise<void>,
   pending: PendingReadback[],
-): Promise<Omit<CoefficientWriteResult, "exchanges">> {
+): Promise<BlockOutcome> {
   const writers = family.blocks[block];
   if (!writers) {
     return { verified: false, error: `No writers for block "${block}"` };
@@ -804,14 +858,21 @@ async function writeBlock(
     }
   }
 
-  const failWith = async (failure: string): Promise<Omit<CoefficientWriteResult, "exchanges">> => ({
-    verified: false,
-    error: restore
-      ? `${failure}; ${await restorePrevious(driver, block, restore, pacer, sleep)}`
-      : failure,
-  });
+  const sent: string[] = [];
+  const failWith = async (failure: string): Promise<BlockOutcome> => {
+    if (!restore) {
+      return { verified: false, error: failure };
+    }
 
-  for (const { label, writer, value } of resolved) {
+    const { previous } = restore;
+    const { isRestored, account } = await restorePrevious(driver, block, restore, pacer, sleep);
+    // The gain an Ambit's PAR block can carry is not among what is read first and written back.
+    const isUnchanged = isRestored && sent.every((name) => name in previous);
+    return { verified: false, error: `${failure}; ${account}`, isUnchanged };
+  };
+
+  for (const { name, label, writer, value } of resolved) {
+    sent.push(name);
     const failure = await writeCoefficient(driver, writer, label, value, pacer, sleep);
     if (failure) {
       return failWith(failure);
@@ -901,11 +962,16 @@ async function restorePrevious(
   restore: Restore,
   pacer: WritePacer,
   sleep: (ms: number) => Promise<void>,
-): Promise<string> {
+): Promise<RestoreOutcome> {
+  const failedWith = (failure: string): RestoreOutcome => ({
+    isRestored: false,
+    account: `writing back what the device held before failed: ${failure}`,
+  });
+
   for (const { label, writer, value } of restore.writes) {
     const failure = await writeCoefficient(driver, writer, label, value, pacer, sleep);
     if (failure) {
-      return `writing back what the device held before failed: ${failure}`;
+      return failedWith(failure);
     }
   }
 
@@ -913,7 +979,7 @@ async function restorePrevious(
   const result = await driver.readBack(restore.readback.command);
   const disagreement = checkReadback(result, restore.readback, block, restore.previous);
   if (disagreement) {
-    return `writing back what the device held before failed: ${disagreement}`;
+    return failedWith(disagreement);
   }
 
   const describe = restore.readback.describeWritten ?? formatCoefficient;
@@ -923,7 +989,10 @@ async function restorePrevious(
         `"${label}" ${typeof value === "number" ? describe(value) : JSON.stringify(value)}`,
     )
     .join(", ");
-  return `what the device held before (${previous}) was written back and read back`;
+  return {
+    isRestored: true,
+    account: `what the device held before (${previous}) was written back and read back`,
+  };
 }
 
 function writeCoefficient(

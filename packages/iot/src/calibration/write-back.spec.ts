@@ -8,7 +8,9 @@ import { createMockTransport } from "../driver/testing/mock-transport.ts";
 import {
   canWriteCalibration,
   formatCoefficient,
+  isWorthWritingAgain,
   mayHoldPartOfWrite,
+  standingWrites,
   writableCalibrationBlocks,
   writeCalibrationBlocks,
   writeReach,
@@ -458,6 +460,7 @@ describe("writeCalibrationBlocks", () => {
       { command: "get_cal_par", reply: "slope=1.000000,intercept=0.000000" },
     ]);
     expect(transport.state).toMatchObject({ slope: 1, intercept: 0 });
+    expect(writeReach(results)).toBe("notWritten");
   });
 
   it("writes nothing when the pair the device holds cannot be read", async () => {
@@ -469,6 +472,7 @@ describe("writeCalibrationBlocks", () => {
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/so nothing was written: "\?\?\?"/);
     expect(transport.sent).toEqual(["get_cal_par"]);
+    expect(writeReach(results)).toBe("notWritten");
   });
 
   // The echo can agree while the stored value does not; the readback is the last word.
@@ -690,6 +694,7 @@ describe("writeCalibrationBlocks", () => {
     expect(results.tph).toEqual({
       verified: false,
       error: 'No writers for block "tph"',
+      isUnchanged: true,
       exchanges: [],
     });
     expect(transport.sent).toEqual([]);
@@ -1315,6 +1320,25 @@ describe("writeCalibrationBlocks to an Ambit's PAR slope and intercept", () => {
     expect(results.par.error).toBe(
       'Device holds 3.5 for "par.intercept" after writing -0.480000; writing back what the device held before failed: Device holds 3.5 for "par.intercept" after writing 0.000000',
     );
+    expect(writeReach(results)).toBe("unverified");
+  });
+
+  it("counts a gain sent before the pair failed, which writing the pair back leaves on the unit", async () => {
+    const transport = ambitConsole({
+      set_par_slope: (_line, previousSends) =>
+        previousSends === 0 ? "PAR slope rejected\n" : "PAR slope saved and verified\n",
+    });
+    await driver.initialize(transport);
+
+    const { results } = await writeCalibrationBlocks(
+      driver,
+      "ambit",
+      { par: { coefficients: { spec: 1.1893, slope: 1.0523, intercept: -0.48 } } },
+      noSleep,
+    );
+
+    expect(results.par.error).toMatch(/was written back and read back$/);
+    expect(writeReach(results)).toBe("unverified");
   });
 
   it("writes nothing when it cannot read what the unit holds first", async () => {
@@ -1522,6 +1546,21 @@ describe("how far a write got", () => {
     exchanges: [{ command: "cal_par_slope,0.96", reply: null, error: "Driver not initialized" }],
   };
   const NEVER_SENT: CoefficientWriteResult = { verified: false, exchanges: [] };
+  const ONLY_ASKED: CoefficientWriteResult = {
+    verified: false,
+    isUnchanged: true,
+    exchanges: [{ command: "get_cal_par", reply: "???" }],
+  };
+  const GIVEN_BACK: CoefficientWriteResult = {
+    verified: false,
+    isUnchanged: true,
+    exchanges: [
+      { command: "get_cal_par", reply: "slope=1.000000,intercept=0.000000" },
+      { command: "cal_par_slope,0.96", reply: null, error: "Command timeout" },
+      { command: "cal_par_slope,1", reply: "1.00" },
+      { command: "get_cal_par", reply: "slope=1.000000,intercept=0.000000" },
+    ],
+  };
 
   it.each([
     { reach: "written", results: { par: VERIFIED, spec: VERIFIED }, mayHoldPart: false },
@@ -1529,8 +1568,28 @@ describe("how far a write got", () => {
     { reach: "unverified", results: { par: CUT, spec: NEVER_SENT }, mayHoldPart: true },
     { reach: "partlySent", results: { par: VERIFIED, spec: NEVER_SENT }, mayHoldPart: false },
     { reach: "notWritten", results: { par: NEVER_SENT, spec: NEVER_SENT }, mayHoldPart: false },
+    { reach: "notWritten", results: { par: ONLY_ASKED, spec: NEVER_SENT }, mayHoldPart: false },
+    { reach: "notWritten", results: { par: GIVEN_BACK, spec: NEVER_SENT }, mayHoldPart: false },
+    { reach: "partlySent", results: { par: ONLY_ASKED, spec: VERIFIED }, mayHoldPart: false },
   ])("is $reach", ({ reach, results, mayHoldPart }) => {
     expect(writeReach(results)).toBe(reach);
     expect(mayHoldPartOfWrite(writeReach(results))).toBe(mayHoldPart);
+  });
+
+  it("leaves a block the next write did not touch as the one before it left it", () => {
+    const cutThenRefused = standingWrites({ par: CUT }, { par: ONLY_ASKED });
+    expect(writeReach(cutThenRefused)).toBe("unverified");
+    expect(writeReach(standingWrites(cutThenRefused, { par: GIVEN_BACK }))).toBe("unverified");
+
+    expect(writeReach(standingWrites({ par: CUT }, { par: VERIFIED }))).toBe("written");
+    expect(writeReach(standingWrites({ par: VERIFIED }, { par: CUT }))).toBe("unverified");
+    expect(writeReach(standingWrites(null, { par: ONLY_ASKED }))).toBe("notWritten");
+  });
+
+  it("is worth another try wherever the unit was reached and the block not verified", () => {
+    expect(isWorthWritingAgain({ par: VERIFIED, spec: CUT })).toBe(true);
+    expect(isWorthWritingAgain({ par: ONLY_ASKED })).toBe(true);
+    expect(isWorthWritingAgain({ par: GIVEN_BACK })).toBe(true);
+    expect(isWorthWritingAgain({ par: VERIFIED, spec: NEVER_SENT })).toBe(false);
   });
 });
