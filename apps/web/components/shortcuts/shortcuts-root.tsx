@@ -1,8 +1,9 @@
 "use client";
 
+import { useAssistant } from "@/components/assistant/assistant-context";
 import { useDepartureRouter } from "@/components/navigation/list-departure/list-departure";
 import { modifierLabel } from "@/lib/platform";
-import { useHotkey } from "@tanstack/react-hotkeys";
+import { useHotkey, useHotkeys } from "@tanstack/react-hotkeys";
 import type { Hotkey } from "@tanstack/react-hotkeys";
 import { usePathname } from "next/navigation";
 import * as React from "react";
@@ -30,6 +31,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   const pathname = usePathname();
   const requestCreate = useRequestCreate(locale);
   const { toggleSidebar } = useSidebar();
+  const assistant = useAssistant();
   const { t } = useTranslation("navigation");
 
   const shortcuts = useShortcuts(locale);
@@ -42,6 +44,7 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
   const clearFilters = shortcutById(shortcuts, "clearFilters");
   const previousPage = shortcutById(shortcuts, "previousPage");
   const nextPage = shortcutById(shortcuts, "nextPage");
+  const assistantKey = assistant && shortcutById(shortcuts, "assistant");
 
   const goToShortcuts = React.useMemo<GoToShortcut[]>(
     () =>
@@ -128,6 +131,24 @@ export function ShortcutsRoot({ locale }: { locale: string }) {
       toggleSidebar();
       hint(toggleSidebarKey);
     },
+    { preventDefault: true },
+  );
+
+  // Left to the browser for people without the assistant.
+  useHotkeys(
+    assistantKey
+      ? [
+          {
+            hotkey: assistantKey.keys.join("+") as Hotkey,
+            callback: () => {
+              if (document.body.hasAttribute("data-shortcuts-blocked")) return;
+              if (assistant.isOpen) assistant.close();
+              else assistant.open();
+              hint(assistantKey);
+            },
+          },
+        ]
+      : [],
     { preventDefault: true },
   );
 

@@ -132,7 +132,7 @@ export function getWorkbookColumns(
     {
       header: t("workbooks.columns.user"),
       sortId: "user",
-      className: "hidden w-48 xl:table-cell",
+      className: "hidden w-48 xl:table-cell beside-assistant:@max-4xl:hidden",
       cell: (workbook) => <ListAuthorCell displayName={workbook.createdByName} />,
     },
     activityColumn(t("workbooks.columns.activity"), "workbook"),

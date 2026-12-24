@@ -20,6 +20,13 @@ jobs:
     env:
       DO_NOT_TRACK: 1
       TURBO_TELEMETRY_DISABLED: 1
+      # `assistant-stand-ins` answers for the flags and the AI model, so no run reaches the real ones.
+      E2E_STAND_INS_PORT: 3050
+      POSTHOG_KEY: phc_e2e
+      POSTHOG_HOST: http://127.0.0.1:3050
+      NEXT_PUBLIC_POSTHOG_KEY: phc_e2e
+      NEXT_PUBLIC_POSTHOG_HOST: http://127.0.0.1:3050
+      DATABRICKS_HOST: http://127.0.0.1:3050
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

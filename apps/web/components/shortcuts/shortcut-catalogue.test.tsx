@@ -1,8 +1,13 @@
+import { AssistantProvider } from "@/components/assistant/assistant-context";
+import { forgetAssistantPanel } from "@/components/assistant/assistant-storage";
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
 import { CommandPalette } from "@/components/command/command-palette";
+import { createSession, createUseSessionResult } from "@/test/factories";
 import { act, fireEvent, render, screen, within } from "@/test/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useSession } from "@repo/auth/client";
 import { SidebarProvider } from "@repo/ui/components/sidebar";
 
 import { isKeyedShortcut, MOD_KEY, shortcutsFor } from "./shortcut-catalogue";
@@ -13,14 +18,35 @@ import { ShortcutsRoot } from "./shortcuts-root";
 
 const FLAG_STATES = [true, false];
 
-function renderSurfaces(calibrations: boolean) {
-  return render(
+/** Every flag at once, on or off. */
+const flagsFor = (isOn: boolean) => ({ calibrations: isOn, assistant: isOn });
+
+function Flags({ isOn, children }: { isOn: boolean; children: ReactNode }) {
+  return (
     <SidebarProvider>
-      <CalibrationFlagProvider isEnabled={calibrations}>
-        <ShortcutsRoot locale="en-US" />
-        <CommandPalette locale="en-US" />
+      <CalibrationFlagProvider isEnabled={isOn}>
+        <AssistantProvider userId="user-1" isEnabled={isOn}>
+          {children}
+        </AssistantProvider>
       </CalibrationFlagProvider>
-    </SidebarProvider>,
+    </SidebarProvider>
+  );
+}
+
+beforeEach(() => {
+  vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: createSession() }));
+});
+afterEach(() => {
+  forgetAssistantPanel();
+  vi.mocked(useSession).mockReturnValue(createUseSessionResult());
+});
+
+function renderSurfaces(isOn: boolean) {
+  return render(
+    <Flags isOn={isOn}>
+      <ShortcutsRoot locale="en-US" />
+      <CommandPalette locale="en-US" />
+    </Flags>,
   );
 }
 
@@ -37,30 +63,28 @@ function press({ keys }: KeyedShortcut) {
   }
 }
 
-function renderRootWithList(calibrations: boolean) {
+function renderRootWithList(isOn: boolean) {
   return render(
-    <SidebarProvider>
-      <CalibrationFlagProvider isEnabled={calibrations}>
-        <div data-shortcut-list="">
-          <input data-inline-search="" aria-label="Search" />
-          <button data-shortcut-filter="">Filter</button>
-          <button data-shortcut-clear="">Clear</button>
-          <button data-shortcut-previous="">Previous</button>
-          <button data-shortcut-next="">Next</button>
-        </div>
-        <ShortcutHint />
-        <ShortcutsRoot locale="en-US" />
-      </CalibrationFlagProvider>
-    </SidebarProvider>,
+    <Flags isOn={isOn}>
+      <div data-shortcut-list="">
+        <input data-inline-search="" aria-label="Search" />
+        <button data-shortcut-filter="">Filter</button>
+        <button data-shortcut-clear="">Clear</button>
+        <button data-shortcut-previous="">Previous</button>
+        <button data-shortcut-next="">Next</button>
+      </div>
+      <ShortcutHint />
+      <ShortcutsRoot locale="en-US" />
+    </Flags>,
   );
 }
 
 describe("the shortcut catalogue", () => {
-  it.each(FLAG_STATES)("binds every key the root owns (calibrations %s)", (calibrations) => {
-    renderRootWithList(calibrations);
+  it.each(FLAG_STATES)("binds every key the root owns (flags %s)", (isOn) => {
+    renderRootWithList(isOn);
     const sheetOpened = vi.fn();
     window.addEventListener(CHEATSHEET_OPEN_EVENT, sheetOpened);
-    const owned = shortcutsFor({ locale: "en-US", flags: { calibrations } })
+    const owned = shortcutsFor({ locale: "en-US", flags: flagsFor(isOn) })
       .filter(isKeyedShortcut)
       .filter((shortcut) => !BOUND_ELSEWHERE.has(shortcut.id));
 
@@ -76,9 +100,9 @@ describe("the shortcut catalogue", () => {
     window.removeEventListener(CHEATSHEET_OPEN_EVENT, sheetOpened);
   });
 
-  it.each(FLAG_STATES)("runs every go-to key it lists (calibrations %s)", (calibrations) => {
-    const { router } = renderSurfaces(calibrations);
-    const goTo = shortcutsFor({ locale: "en-US", flags: { calibrations } })
+  it.each(FLAG_STATES)("runs every go-to key it lists (flags %s)", (isOn) => {
+    const { router } = renderSurfaces(isOn);
+    const goTo = shortcutsFor({ locale: "en-US", flags: flagsFor(isOn) })
       .filter(isKeyedShortcut)
       .filter((shortcut) => shortcut.scope === "goTo");
 
@@ -98,35 +122,31 @@ describe("the shortcut catalogue", () => {
     }
   });
 
-  it.each(FLAG_STATES)(
-    "lists every key in the sheet by scope (calibrations %s)",
-    (calibrations) => {
-      renderSurfaces(calibrations);
-      act(() => {
-        window.dispatchEvent(new Event(CHEATSHEET_OPEN_EVENT));
-      });
-      const sheet = screen.getByRole("dialog");
-      const keyed = shortcutsFor({ locale: "en-US", flags: { calibrations } }).filter(
-        isKeyedShortcut,
-      );
+  it.each(FLAG_STATES)("lists every key in the sheet by scope (flags %s)", (isOn) => {
+    renderSurfaces(isOn);
+    act(() => {
+      window.dispatchEvent(new Event(CHEATSHEET_OPEN_EVENT));
+    });
+    const sheet = screen.getByRole("dialog");
+    const keyed = shortcutsFor({ locale: "en-US", flags: flagsFor(isOn) }).filter(isKeyedShortcut);
 
-      const rows = within(sheet).getAllByRole("listitem");
-      expect(rows).toHaveLength(keyed.length);
-      keyed.forEach(({ labelKey }, index) => {
-        expect(rows[index]).toHaveTextContent(labelKey);
-      });
-      expect(within(sheet).queryByText("shortcuts.calibrations") !== null).toBe(calibrations);
-    },
-  );
+    const rows = within(sheet).getAllByRole("listitem");
+    expect(rows).toHaveLength(keyed.length);
+    keyed.forEach(({ labelKey }, index) => {
+      expect(rows[index]).toHaveTextContent(labelKey);
+    });
+    expect(within(sheet).queryByText("shortcuts.calibrations") !== null).toBe(isOn);
+    expect(within(sheet).queryByText("shortcuts.assistant") !== null).toBe(isOn);
+  });
 
   it.each(FLAG_STATES)(
-    "puts every palette command in the palette with its key (calibrations %s)",
-    (calibrations) => {
-      renderSurfaces(calibrations);
+    "puts every palette command in the palette with its key (flags %s)",
+    (isOn) => {
+      renderSurfaces(isOn);
       act(() => {
         window.dispatchEvent(new Event(COMMAND_PALETTE_OPEN_EVENT));
       });
-      const commands = shortcutsFor({ locale: "en-US", flags: { calibrations } }).filter(
+      const commands = shortcutsFor({ locale: "en-US", flags: flagsFor(isOn) }).filter(
         (shortcut) => shortcut.palette,
       );
 
@@ -135,7 +155,17 @@ describe("the shortcut catalogue", () => {
         expect(item).not.toBeNull();
         if (isKeyedShortcut(command)) expect(item).toHaveTextContent(command.keys.join(" "));
       }
-      expect(screen.queryByText("commandPalette.entries.calibrations") !== null).toBe(calibrations);
+      expect(screen.queryByText("commandPalette.entries.calibrations") !== null).toBe(isOn);
+      expect(screen.queryByText("commandPalette.entries.assistant") !== null).toBe(isOn);
     },
   );
+
+  it("leaves the assistant's key to the browser for people without the assistant", () => {
+    const { unmount } = renderSurfaces(false);
+    expect(fireEvent.keyDown(document.body, { key: "j", ctrlKey: true })).toBe(true);
+    unmount();
+
+    renderSurfaces(true);
+    expect(fireEvent.keyDown(document.body, { key: "j", ctrlKey: true })).toBe(false);
+  });
 });

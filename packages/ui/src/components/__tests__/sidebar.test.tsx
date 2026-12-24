@@ -55,6 +55,53 @@ beforeEach(() => {
   }
 });
 
+function AsideButtons() {
+  const { setAside } = useSidebar();
+  return (
+    <>
+      <button onClick={() => setAside(true)}>Step aside</button>
+      <button onClick={() => setAside(false)}>Come back</button>
+    </>
+  );
+}
+
+describe("a sidebar that steps aside", () => {
+  const renderAside = () =>
+    render(
+      <SidebarProvider>
+        <SidebarConsumer />
+        <AsideButtons />
+      </SidebarProvider>,
+    );
+  const click = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+  const isOpen = () => screen.getByTestId("sidebar-open").textContent === "true";
+
+  it("collapses and returns without changing what the person chose", async () => {
+    const { unmount } = renderAside();
+
+    await click("Step aside");
+    expect(isOpen()).toBe(false);
+    expect(window.localStorage.getItem("openjii.sidebar") ?? "").not.toContain('"collapsed":true');
+    expect(document.cookie).not.toContain("sidebar_state=false");
+
+    await click("Come back");
+    expect(isOpen()).toBe(true);
+
+    await click("Toggle");
+    await click("Step aside");
+    await click("Come back");
+    expect(isOpen()).toBe(false);
+    unmount();
+  });
+
+  it("opens for a person who asks for it", async () => {
+    renderAside();
+    await click("Step aside");
+    await click("Toggle");
+    expect(isOpen()).toBe(true);
+  });
+});
+
 describe("SidebarProvider", () => {
   beforeEach(() => {
     // Clear cookies before each test

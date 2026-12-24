@@ -1,0 +1,102 @@
+{
+  "title": "Ask openJII",
+  "close": "Ask openJII schließen",
+  "newChat": "Neue Unterhaltung",
+  "chat": "Unterhaltung",
+  "asked": "Sie haben gefragt:",
+  "toEnd": "Zum Ende",
+  "loading": "Unterhaltung wird geladen",
+  "loadFailed": {
+    "title": "Ask openJII wurde nicht geladen",
+    "body": "Laden Sie die Seite neu, um es noch einmal zu versuchen."
+  },
+  "chatFailed": "Diese Unterhaltung wurde nicht geladen",
+  "unavailable": "Ask openJII ist für Ihr Konto nicht mehr verfügbar",
+  "firstOpen": {
+    "title": "Was möchten Sie wissen?",
+    "reads": "Ask openJII liest, was Sie in openJII öffnen können, die Dokumentation und von JII freigegebene Fachartikel.",
+    "caution": "Die Antworten stammen von einem KI-Modell und können falsch sein. Prüfen Sie Wichtiges, bevor Sie sich darauf verlassen."
+  },
+  "composer": {
+    "label": "Frage",
+    "placeholder": "Fragen Sie zu Ihrer Arbeit oder zur Dokumentation",
+    "send": "Frage senden",
+    "stop": "Antwort stoppen",
+    "left_one": "Heute noch {{count}} Frage",
+    "left_other": "Heute noch {{count}} Fragen",
+    "tooLong": "Ihre Frage hat {{count}} Zeichen. Erlaubt sind {{max}}."
+  },
+  "answer": {
+    "heading": "Antwort",
+    "started": "Die Antwort kommt",
+    "working": "Die Antwort entsteht",
+    "finished": "Die Antwort ist vollständig",
+    "stopped": "Sie haben diese Antwort gestoppt",
+    "table": "Tabelle",
+    "code": "Code",
+    "notStopped": {
+      "title": "Die Antwort wurde nicht gestoppt",
+      "body": "Sie läuft möglicherweise noch. Versuchen Sie es erneut."
+    }
+  },
+  "failed": {
+    "retry": "Noch einmal versuchen",
+    "notCounted": "Die Frage wird nicht gezählt.",
+    "provider_error": {
+      "title": "Das KI-Modell hat nicht geantwortet",
+      "body": "Der Fehler liegt bei uns."
+    },
+    "provider_refused": {
+      "title": "Das KI-Modell hat diese Frage abgelehnt",
+      "body": "Stellen Sie sie anders."
+    },
+    "time_limit": {
+      "title": "Die Antwort hat zu lange gedauert",
+      "body": "Fragen Sie nach weniger auf einmal, zum Beispiel zu einem Experiment."
+    },
+    "interrupted": {
+      "title": "Die Antwort wurde unterbrochen",
+      "body": "openJII hat die Arbeit daran beendet, bevor sie vollständig war."
+    },
+    "answer_too_long": {
+      "title": "Die Antwort wurde zu lang",
+      "body": "Fragen Sie nach weniger auf einmal, zum Beispiel zu einem Experiment."
+    },
+    "unknown": {
+      "title": "Die Antwort ist fehlgeschlagen",
+      "body": "Stellen Sie die Frage noch einmal oder anders."
+    }
+  },
+  "refused": {
+    "paused": {
+      "title": "Ask openJII ist pausiert",
+      "body": "Es nimmt gerade keine neuen Fragen an. Ihre Unterhaltungen bleiben lesbar, und Ihr Text bleibt hier stehen."
+    },
+    "limit": {
+      "title_one": "Sie haben die Frage für heute gestellt",
+      "title_other": "Sie haben die {{count}} Fragen für heute gestellt",
+      "body": "Ab {{time}} können Sie wieder fragen. Ihre Unterhaltungen bleiben lesbar, und die Suche funktioniert weiter.",
+      "search": "openJII durchsuchen"
+    },
+    "gone": {
+      "title": "Diese Unterhaltung gibt es nicht mehr",
+      "body": "Senden Sie Ihre Frage, um eine neue zu beginnen."
+    },
+    "running": {
+      "title": "In dieser Unterhaltung läuft noch eine Antwort",
+      "body": "Warten Sie, bis sie vollständig ist, oder stoppen Sie sie. Senden Sie dann Ihre Frage."
+    },
+    "tooLong": {
+      "title": "Ihre Frage ist zu lang",
+      "body": "Kürzen Sie sie und senden Sie sie noch einmal."
+    },
+    "noAccess": {
+      "title": "Sie haben hier keinen Zugriff mehr",
+      "body": "Kopieren Sie Ihre Frage und laden Sie dann die Seite neu."
+    },
+    "other": {
+      "title": "Ihre Frage wurde nicht gesendet",
+      "body": "Prüfen Sie Ihre Verbindung und senden Sie sie noch einmal."
+    }
+  }
+}

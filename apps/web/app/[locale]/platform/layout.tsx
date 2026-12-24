@@ -1,4 +1,7 @@
 import { ActivityProvider } from "@/components/activity/activity-context";
+import { AssistantButton } from "@/components/assistant/assistant-button";
+import { AssistantProvider } from "@/components/assistant/assistant-context";
+import { AssistantDock } from "@/components/assistant/assistant-dock";
 import { PasskeyCreatePrompt } from "@/components/auth/passkey-create-prompt";
 import { PrincipalProvider } from "@/components/auth/principal-context";
 import { CalibrationFlagProvider } from "@/components/calibrations/calibration-flag-context";
@@ -30,9 +33,10 @@ import { SidebarEdgePeek, SidebarInset, SidebarProvider } from "@repo/ui/compone
 import { Toaster } from "@repo/ui/components/toaster";
 
 // Every namespace but common, which the locale layout already ships: a client component reaching
-// for one that was not shipped would suspend the whole page until it loaded.
+// for one that was not shipped would suspend the whole page until it loaded. The assistant's
+// goes only to the people who have it.
 const PLATFORM_NAMESPACES: Namespace[] = namespaces.filter(
-  (namespace) => namespace !== defaultNamespace,
+  (namespace) => namespace !== defaultNamespace && namespace !== "assistant",
 );
 
 export const metadata: Metadata = {
@@ -72,10 +76,17 @@ export default async function AppLayout({
   }
 
   // The same person and memberships the backend checks, so one PostHog rule decides both sides.
-  const [releaseNotes, isCalibrationEnabled, bundles] = await Promise.all([
+  const assistantFlag = isFeatureFlagEnabledForSession(FEATURE_FLAGS.RESEARCH_ASSISTANT, session);
+  const [releaseNotes, isCalibrationEnabled, isAssistantEnabled, bundles] = await Promise.all([
     fetchWebReleaseNotes(locale),
     isFeatureFlagEnabledForSession(FEATURE_FLAGS.CALIBRATION, session),
-    loadNamespaceBundles(locale, PLATFORM_NAMESPACES),
+    assistantFlag,
+    assistantFlag.then((isEnabled) =>
+      loadNamespaceBundles(
+        locale,
+        isEnabled ? [...PLATFORM_NAMESPACES, "assistant"] : PLATFORM_NAMESPACES,
+      ),
+    ),
   ]);
   const releaseDates = publishedDates(releaseNotes);
 
@@ -84,33 +95,39 @@ export default async function AppLayout({
       <PrincipalProvider userId={session.user.id} sessionId={session.session.id}>
         <SidebarProvider defaultWidth={232}>
           <CalibrationFlagProvider isEnabled={isCalibrationEnabled}>
-            <ActivityProvider>
-              <NavigationSidebarWrapper
-                locale={locale}
-                releaseDates={releaseDates}
-                user={{ id: session.user.id, email: session.user.email }}
-                isCalibrationEnabled={isCalibrationEnabled}
-              />
-              <SidebarEdgePeek />
-              <SidebarInset>
-                <PlatformHeaderProvider>
-                  <SiteHeader locale={locale} />
-                  <div className="3xl:px-10 4xl:px-14 flex flex-1 flex-col px-4 py-4 md:px-6 md:py-6">
-                    <PageContainer width="wide" className="flex flex-1 flex-col gap-4">
-                      {/* List pages write their URL with history.replaceState on first load; without this boundary that write drops Next's history entry and Back from a detail page keeps the detail rendered. */}
-                      <Suspense>{children}</Suspense>
-                    </PageContainer>
-                  </div>
-                </PlatformHeaderProvider>
-              </SidebarInset>
-              <NavigationTimingReporter />
-              <ShortcutsRoot locale={locale} />
-              <CommandPalette locale={locale} />
-              <Toaster />
-              <ShortcutHint />
-              <PasskeyCreatePrompt userId={session.user.id} sessionId={session.session.id} />
-              <WhatsNewSheet releaseDates={releaseDates} />
-            </ActivityProvider>
+            <AssistantProvider userId={session.user.id} isEnabled={isAssistantEnabled}>
+              <ActivityProvider>
+                <NavigationSidebarWrapper
+                  locale={locale}
+                  releaseDates={releaseDates}
+                  user={{ id: session.user.id, email: session.user.email }}
+                  isCalibrationEnabled={isCalibrationEnabled}
+                />
+                <SidebarEdgePeek />
+                <SidebarInset>
+                  <PlatformHeaderProvider>
+                    <SiteHeader
+                      locale={locale}
+                      assistantButton={isAssistantEnabled && <AssistantButton />}
+                    />
+                    <div className="3xl:px-10 4xl:px-14 flex flex-1 flex-col px-4 py-4 md:px-6 md:py-6">
+                      <PageContainer width="wide" className="flex flex-1 flex-col gap-4">
+                        {/* List pages write their URL with history.replaceState on first load; without this boundary that write drops Next's history entry and Back from a detail page keeps the detail rendered. */}
+                        <Suspense>{children}</Suspense>
+                      </PageContainer>
+                    </div>
+                  </PlatformHeaderProvider>
+                </SidebarInset>
+                {isAssistantEnabled && <AssistantDock />}
+                <NavigationTimingReporter />
+                <ShortcutsRoot locale={locale} />
+                <CommandPalette locale={locale} />
+                <Toaster />
+                <ShortcutHint />
+                <PasskeyCreatePrompt userId={session.user.id} sessionId={session.session.id} />
+                <WhatsNewSheet releaseDates={releaseDates} />
+              </ActivityProvider>
+            </AssistantProvider>
           </CalibrationFlagProvider>
         </SidebarProvider>
       </PrincipalProvider>

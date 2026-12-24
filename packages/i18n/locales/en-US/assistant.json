@@ -1,0 +1,102 @@
+{
+  "title": "Ask openJII",
+  "close": "Close Ask openJII",
+  "newChat": "New chat",
+  "chat": "Chat",
+  "asked": "You asked:",
+  "toEnd": "Go to the end",
+  "loading": "Loading the chat",
+  "loadFailed": {
+    "title": "Ask openJII did not load",
+    "body": "Reload the page to try again."
+  },
+  "chatFailed": "This chat did not load",
+  "unavailable": "Ask openJII is no longer available for your account",
+  "firstOpen": {
+    "title": "What do you want to know?",
+    "reads": "Ask openJII reads what you can open in openJII, the docs and papers JII approved.",
+    "caution": "Answers come from an AI model and can be wrong. Check what matters before you rely on it."
+  },
+  "composer": {
+    "label": "Question",
+    "placeholder": "Ask about your work or the docs",
+    "send": "Send question",
+    "stop": "Stop the answer",
+    "left_one": "{{count}} question left today",
+    "left_other": "{{count}} questions left today",
+    "tooLong": "Your question has {{count}} characters. The limit is {{max}}."
+  },
+  "answer": {
+    "heading": "Answer",
+    "started": "The answer is arriving",
+    "working": "Working on the answer",
+    "finished": "The answer is complete",
+    "stopped": "You stopped this answer",
+    "table": "Table",
+    "code": "Code",
+    "notStopped": {
+      "title": "The answer was not stopped",
+      "body": "It may still be running. Try again."
+    }
+  },
+  "failed": {
+    "retry": "Try again",
+    "notCounted": "The question does not count.",
+    "provider_error": {
+      "title": "The AI model did not respond",
+      "body": "This is a fault on our side."
+    },
+    "provider_refused": {
+      "title": "The AI model refused this question",
+      "body": "Ask it in another way."
+    },
+    "time_limit": {
+      "title": "The answer took too long",
+      "body": "Ask for less at once, for example about one experiment."
+    },
+    "interrupted": {
+      "title": "The answer was interrupted",
+      "body": "openJII stopped working on it before it was complete."
+    },
+    "answer_too_long": {
+      "title": "The answer became too long",
+      "body": "Ask for less at once, for example about one experiment."
+    },
+    "unknown": {
+      "title": "The answer failed",
+      "body": "Ask the question again, or in another way."
+    }
+  },
+  "refused": {
+    "paused": {
+      "title": "Ask openJII is paused",
+      "body": "It takes no new questions right now. Your chats stay readable, and what you wrote stays here."
+    },
+    "limit": {
+      "title_one": "You have asked today’s question",
+      "title_other": "You have asked today’s {{count}} questions",
+      "body": "You can ask again from {{time}}. Your chats stay readable and search still works.",
+      "search": "Search openJII"
+    },
+    "gone": {
+      "title": "This chat no longer exists",
+      "body": "Send your question to start a new one."
+    },
+    "running": {
+      "title": "Another answer is still running in this chat",
+      "body": "Wait until it is complete or stop it, then send your question."
+    },
+    "tooLong": {
+      "title": "Your question is too long",
+      "body": "Shorten it and send it again."
+    },
+    "noAccess": {
+      "title": "You no longer have access here",
+      "body": "Copy your question, then reload the page."
+    },
+    "other": {
+      "title": "Your question was not sent",
+      "body": "Check your connection and send it again."
+    }
+  }
+}
