@@ -18,7 +18,10 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("~/shared/i18n", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string, values?: { deviceSerial?: string }) =>
+      values?.deviceSerial === undefined ? key : `${key}:${values.deviceSerial}`,
+  }),
 }));
 vi.mock("~/features/connection/hooks/use-sensor-registration", () => ({
   useSensorRegistration: () => mocks.registration.current,
@@ -117,6 +120,13 @@ describe("SensorCalibrationAction", () => {
     renderAction({ kind: "noEditAccess" });
 
     expect(screen.getByText("action.noEditAccess")).toBeTruthy();
+    expect(screen.queryByText("action.calibrate")).toBeNull();
+  });
+
+  it("names a bench reference, instead of offering Calibrate", () => {
+    renderAction({ kind: "benchReference", deviceSerial: SENSOR.serialNumber });
+
+    expect(screen.getByText(`refusal.BENCH_REFERENCE:${SENSOR.serialNumber}`)).toBeTruthy();
     expect(screen.queryByText("action.calibrate")).toBeNull();
   });
 

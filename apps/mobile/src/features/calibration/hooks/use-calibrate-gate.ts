@@ -97,6 +97,7 @@ export function useCalibrateGate(
     isOnline,
     calibratesOverTransport: calibratesOver(device),
     canManage: isForbidden(detail) ? false : detail.data?.capabilities.canManage,
+    isBenchReference: detail.data !== undefined && detail.data.benchReferenceAt !== null,
     isCalibrationOn: calibrationSwitch(probe),
     // A request sent again forgets how the last one ended.
     hasCheckFailed: isRetrying || isUnanswered(probe) || isUnanswered(detail),

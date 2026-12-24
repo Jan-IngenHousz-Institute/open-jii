@@ -18,6 +18,8 @@ export type CalibrateGate =
   /** What the operator may do was asked and got no answer, so it can be asked again. */
   | { kind: "checkFailed" }
   | { kind: "noEditAccess" }
+  /** Marked as a bench reference, which others are calibrated against and nothing is written to. */
+  | { kind: "benchReference"; deviceSerial: string }
   /** An earlier write is still running on this sensor, whether or not its screen is still open. */
   | { kind: "beingWritten" }
   /** Another run holds the one session, and starting over it would drop what that run waits for. */
@@ -32,6 +34,8 @@ export interface CalibrateGateInput {
   calibratesOverTransport: boolean;
   /** The caller's Can edit on the device, unknown until the device's detail has answered. */
   canManage: boolean | undefined;
+  /** Whether the device's detail, once it has answered, says it is marked as a bench reference. */
+  isBenchReference: boolean;
   /**
    * Whether a calibration route answered for this account, the phone's only sign that calibration
    * is switched on for it; unknown until one has.
@@ -55,6 +59,7 @@ export function calibrateGate({
   isOnline,
   calibratesOverTransport,
   canManage,
+  isBenchReference,
   isCalibrationOn,
   hasCheckFailed,
   isBeingWritten,
@@ -84,6 +89,9 @@ export function calibrateGate({
   }
   if (canManage === undefined) {
     return { kind: hasCheckFailed ? "checkFailed" : "checkingAccess" };
+  }
+  if (isBenchReference) {
+    return { kind: "benchReference", deviceSerial: sensor.serialNumber };
   }
   if (!canManage) {
     return { kind: "noEditAccess" };

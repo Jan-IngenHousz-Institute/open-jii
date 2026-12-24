@@ -47,6 +47,7 @@ function gate(patch: Partial<CalibrateGateInput> = {}) {
     isOnline: true,
     calibratesOverTransport: true,
     canManage: true,
+    isBenchReference: false,
     isCalibrationOn: true,
     hasCheckFailed: false,
     isBeingWritten: false,
@@ -62,6 +63,12 @@ describe("calibrateGate", () => {
 
   it("explains that Can edit is needed when the operator only views the device", () => {
     expect(gate({ canManage: false })).toEqual({ kind: "noEditAccess" });
+  });
+
+  it("refuses a sensor marked as a bench reference by name, whoever holds the phone", () => {
+    const refused = { kind: "benchReference", deviceSerial: DEVICE.serialNumber };
+    expect(gate({ isBenchReference: true })).toEqual(refused);
+    expect(gate({ isBenchReference: true, canManage: false })).toEqual(refused);
   });
 
   it("says nothing until the device's detail has said what the operator may do", () => {

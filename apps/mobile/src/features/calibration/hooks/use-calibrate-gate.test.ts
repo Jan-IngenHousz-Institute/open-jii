@@ -213,6 +213,21 @@ describe("useCalibrateGate", () => {
     await waitFor(() => expect(result.current.gate).toEqual({ kind: "noEditAccess" }));
   });
 
+  it("refuses a sensor marked as a bench reference since the phone read its registration", async () => {
+    mocks.detail.mockResolvedValue({
+      ...detailWith(true),
+      benchReferenceAt: "2026-12-20T00:00:00.000Z",
+    });
+    const { result } = renderGate();
+
+    await waitFor(() =>
+      expect(result.current.gate).toEqual({
+        kind: "benchReference",
+        deviceSerial: SENSOR.serialNumber,
+      }),
+    );
+  });
+
   it("offers Calibrate the next time the sheet opens once Can edit was given meanwhile", async () => {
     const client = new QueryClient({ defaultOptions: queryDefaultOptions });
     mocks.detail.mockResolvedValue(detailWith(false));

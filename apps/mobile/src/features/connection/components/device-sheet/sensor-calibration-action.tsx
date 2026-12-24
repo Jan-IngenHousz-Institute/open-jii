@@ -47,6 +47,12 @@ export function SensorCalibrationAction({ device, identity, title }: SensorCalib
         return (
           <Text className="text-muted-body mt-2.5 text-[12px]">{t(`action.${gate.kind}`)}</Text>
         );
+      case "benchReference":
+        return (
+          <Text className="text-muted-body mt-2.5 text-[12px]">
+            {t("refusal.BENCH_REFERENCE", { deviceSerial: gate.deviceSerial })}
+          </Text>
+        );
       case "checkFailed":
         return <CalibrationCheckFailed isRetrying={isRetrying} onRetry={retryCheck} />;
       default:
