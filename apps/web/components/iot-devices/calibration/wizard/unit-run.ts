@@ -1,0 +1,113 @@
+import type { PhaseResult } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
+import type { ApiErrorText } from "@/util/apiError";
+
+import type {
+  CalibrationDefinitionVersion,
+  CalibrationRun,
+  CalibrationRunPayload,
+  DeviceCalibration,
+  SkippedSeriesList,
+  UnitNameWrite,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
+import type { CalibrationWriteResults } from "@repo/iot";
+
+import type { BootRead } from "./calibration-sitting-boot-read";
+import type { SpotRegistration } from "./calibration-spot-registration";
+
+/** What the bench runs, whether that is a released version or the open draft. */
+export type RunnableCalibration = Pick<
+  CalibrationDefinitionVersion,
+  "version" | "captureProcedure" | "outputSchema"
+>;
+
+/** Why a run that could have started did not, short of a draft it may not run. */
+export type StartHold = { kind: "rigChanged" } | { kind: "unanswered"; error: ApiErrorText };
+
+/** Why the readings are not on record yet, and whether sending the same ones again can help. */
+export interface SubmitFailure {
+  error: ApiErrorText;
+  canSendAgain: boolean;
+}
+
+/** What one write of the coefficients left behind, which the next write does not take over. */
+interface UnitWriteState {
+  writeResults: CalibrationWriteResults | null;
+  /** Names the write to the unit, so every report of it, a retry included, is logged once. */
+  writeId: string | null;
+  postInfo: Record<string, unknown> | undefined;
+  writeError: string | null;
+  /** The unit that took the write, so a retried report names it and not the unit on the port now. */
+  writtenSerial: string | undefined;
+  reportError: ApiErrorText | null;
+  isReported: boolean;
+  verification: CalibrationRunPayload | null;
+  verifyOutcome: PhaseResult | null;
+  hasChecked: boolean;
+}
+
+/** One unit's run and write. The rig, the procedure and the tray's rows outlive it. */
+export interface UnitRunState extends UnitWriteState {
+  registration: SpotRegistration | null;
+  /** The device a unit whose port does not name it was said to be, picked or registered by hand. */
+  chosenDevice: IotDevice | null;
+  /**
+   * The unit was flashed as the device chosen for it, which stays its device whatever serial its
+   * new firmware reports.
+   */
+  isFlashedAsChosen: boolean;
+  bootRead: BootRead | null;
+  /**
+   * What the bench started on, kept until the next start. A release or an edit the page learns of
+   * meanwhile changes neither the steps, the rig nor the version on record.
+   */
+  started: RunnableCalibration | null;
+  startHold: StartHold | null;
+  /** The turn whose capture started last. */
+  captureTurn: number | null;
+  payload: CalibrationRunPayload | null;
+  skipped: SkippedSeriesList;
+  writtenName: UnitNameWrite | undefined;
+  submitFailure: SubmitFailure | null;
+  isSubmitting: boolean;
+  run: CalibrationRun | null;
+  /** The device the sitting's run was taken on, which its calibration belongs to. */
+  recordedDevice: IotDevice | null;
+  applied: DeviceCalibration | null;
+  isConfirmOpen: boolean;
+  isWriting: boolean;
+}
+
+export const NOTHING_WRITTEN: UnitWriteState = {
+  writeResults: null,
+  writeId: null,
+  postInfo: undefined,
+  writeError: null,
+  writtenSerial: undefined,
+  reportError: null,
+  isReported: false,
+  verification: null,
+  verifyOutcome: null,
+  hasChecked: false,
+};
+
+export const INITIAL_UNIT_RUN: UnitRunState = {
+  ...NOTHING_WRITTEN,
+  registration: null,
+  chosenDevice: null,
+  isFlashedAsChosen: false,
+  bootRead: null,
+  started: null,
+  startHold: null,
+  captureTurn: null,
+  payload: null,
+  skipped: [],
+  writtenName: undefined,
+  submitFailure: null,
+  isSubmitting: false,
+  run: null,
+  recordedDevice: null,
+  applied: null,
+  isConfirmOpen: false,
+  isWriting: false,
+};
