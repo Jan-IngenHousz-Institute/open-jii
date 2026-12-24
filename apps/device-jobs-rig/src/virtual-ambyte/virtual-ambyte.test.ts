@@ -8,6 +8,8 @@ import { buildExampleImage } from "./example-image.ts";
 import { JobsConnection } from "./jobs-connection.ts";
 import type { FleetSettings } from "./virtual-fleet.ts";
 
+/** Short enough to wait for a timeout, and long enough for a slow machine to see what precedes it. */
+const MINUTE_MS = 4000;
 const image = buildExampleImage("1.3.0");
 
 describe("a virtual Ambyte that is offered a firmware job", () => {
@@ -15,7 +17,7 @@ describe("a virtual Ambyte that is offered a firmware job", () => {
   let downloads: string[];
 
   beforeEach(async () => {
-    bench = await RigBench.start(1000);
+    bench = await RigBench.start(MINUTE_MS);
     downloads = [];
     bench.rig.downloads.on("download", (path) => downloads.push(path));
   });
@@ -127,13 +129,19 @@ describe("a virtual Ambyte that is offered a firmware job", () => {
     expect(downloads).toEqual([]);
   });
 
-  it("fails on another digest and on a missing image, and keeps its version", async () => {
+  it("fails on another digest, another version and a missing image, and keeps its version", async () => {
     await start({ unit: "healthy" });
     const document = await bench.publish(image, "v1.3.0");
 
     await bench.createJob("digest", ["unit"], { ...document, sha256: "0".repeat(64) });
     expect(await bench.outcome("digest", "unit", "FAILED")).toEqual({
       reason: "sha256 mismatch: downloaded image is not the released one",
+      runningVersion: "1.2.0",
+    });
+
+    await bench.createJob("version", ["unit"], { ...document, version: "v9.9.9\n" });
+    expect(await bench.outcome("version", "unit", "FAILED")).toEqual({
+      reason: "image is 1.3.0, job expects v9.9.9",
       runningVersion: "1.2.0",
     });
 
@@ -226,6 +234,51 @@ describe("a virtual Ambyte that is offered a firmware job", () => {
       runningVersion: "1.3.0",
     });
     expect(downloads).toHaveLength(1);
+  });
+
+  it("starts the job that waited behind a failed one at once, and not on its retry", async () => {
+    const document = await bench.publish(image, "v1.3.0");
+    await bench.createJob("first", ["unit"], { ...document, sha256: "0".repeat(64) });
+    await vi.waitFor(() => bench.describeExecution("first", "unit"));
+    await bench.createJob("second", ["unit"], document);
+    await vi.waitFor(() => bench.describeExecution("second", "unit"));
+
+    await start(
+      { unit: "healthy" },
+      { waits: { retryMs: 60_000, rebootMs: 20, healthGateMs: 300 } },
+    );
+
+    expect(await bench.outcome("first", "unit", "FAILED")).toMatchObject({
+      reason: "sha256 mismatch: downloaded image is not the released one",
+    });
+    expect(await bench.outcome("second", "unit", "SUCCEEDED")).toMatchObject({
+      runningVersion: "1.3.0",
+    });
+    expect(bench.activityOf("unit")).not.toContainEqual(expect.stringMatching(/asks again/));
+  });
+
+  it("starts the waiting job even when the broker acknowledges the failure after announcing it", async () => {
+    const document = await bench.publish(image, "v1.3.0");
+    await start(
+      { unit: "healthy" },
+      { waits: { retryMs: 60_000, rebootMs: 20, healthGateMs: 300 } },
+    );
+    vi.spyOn(JobsConnection.prototype, "report").mockImplementationOnce(async function (
+      this: JobsConnection,
+      ...report
+    ) {
+      await this.report(...report);
+      await settle();
+    });
+
+    await bench.createJob("page", ["unit"], { ...document, url: "https://github.com/a/blob/b" });
+    await bench.createJob("second", ["unit"], document);
+
+    await bench.outcome("second", "unit", "SUCCEEDED");
+    expect(await bench.outcome("page", "unit", "FAILED")).toMatchObject({
+      reason: "bad url: a GitHub web page, not a file",
+    });
+    expect(bench.activityOf("unit")).not.toContainEqual(expect.stringMatching(/asks again/));
   });
 
   it("drops a job message above 16,384 bytes without an answer", async () => {

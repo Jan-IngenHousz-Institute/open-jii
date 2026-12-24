@@ -8,7 +8,10 @@ const TIMEOUT_MS = 20_000;
 /** A download that ended without an image. The message is what the firmware reports for it. */
 export class DownloadError extends Error {}
 
-/** Fetches an image over TLS, trusting the public authorities and the given one. */
+/**
+ * Fetches an image over TLS, trusting the given authorities, or the public ones if there are none.
+ * The firmware follows a redirect. This does not, since no link to the store redirects.
+ */
 export class ImageDownload {
   constructor(private readonly authorities: string[] | undefined) {}
 

@@ -317,14 +317,16 @@ export class VirtualAmbyte extends EventEmitter<VirtualAmbyteEvents> {
 
   /**
    * After a failed download the unit is back online before its job topics are granted again. The
-   * job stays active meanwhile, or the answer to its own question would install it once more.
+   * job stays active meanwhile, or the answer to its own question would install it once more. It
+   * ends with the sending of the report, not with its acknowledgement: the next job can come first.
    */
   private async fail(jobId: string, reason: string): Promise<void> {
     const isAuthorized = () => this.connection?.isAuthorized === true;
     await this.waitUntil(isAuthorized, GRANT_WAIT_MS, GRANT_POLL_MS);
 
-    await this.report(jobId, "FAILED", reason);
+    const sent = this.report(jobId, "FAILED", reason);
     this.activeJobId = undefined;
+    await sent;
   }
 
   /**

@@ -47,15 +47,15 @@ export class ImageCheck {
     if (image.digest !== order.sha256.toLowerCase()) {
       return "sha256 mismatch: downloaded image is not the released one";
     }
-    if (this.checksSignatures) {
+    if (ImageCheck.checksSignaturesOn(this.running.version)) {
       return this.admissionRefusalOf(image);
     }
     return image.isIntact ? undefined : NOT_AN_IMAGE;
   }
 
   /** A unit on an unsigned release takes any image whose digest and version are right. */
-  private get checksSignatures(): boolean {
-    const [major = 0, minor = 0] = this.running.version.replace(/^[vV]/, "").split(".").map(Number);
+  static checksSignaturesOn(runningVersion: string): boolean {
+    const [major = 0, minor = 0] = runningVersion.replace(/^[vV]/, "").split(".").map(Number);
 
     return (
       major > FIRST_SIGNED_RELEASE.major ||

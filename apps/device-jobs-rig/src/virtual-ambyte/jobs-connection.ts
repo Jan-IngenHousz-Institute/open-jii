@@ -10,6 +10,8 @@ import { EventEmitter } from "node:events";
 const LARGEST_MESSAGE_BYTES = 16_384;
 const KEEPALIVE_SECONDS = 300;
 const RECONNECT_MS = 1000;
+/** `json_escape` leaves them out. A version from a job document can carry them into a reason. */
+const CONTROL_CHARACTERS = /\p{Cc}/gu;
 
 export interface MqttIdentity {
   /** `mqtts://<host>:<port>` */
@@ -84,7 +86,10 @@ export class JobsConnection extends EventEmitter<JobsConnectionEvents> {
 
   async report(jobId: string, { status, reason, runningVersion }: JobReport): Promise<void> {
     if (this.isAuthorized) {
-      const body = JSON.stringify({ status, statusDetails: { reason, runningVersion } });
+      const body = JSON.stringify({
+        status,
+        statusDetails: { reason: reason.replaceAll(CONTROL_CHARACTERS, ""), runningVersion },
+      });
       await this.client.publishAsync(`${this.topic}/${jobId}/update`, body, { qos: 1 });
     }
   }
