@@ -2826,6 +2826,37 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(screen.queryByText("iot.calibration.done.notRecordedHint")).toBeNull();
     });
 
+    it("says nothing was written, and that the attempt is not on record, when it sent nothing", async () => {
+      const console = attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 201,
+        body: createDeviceCalibration({ deviceId: DEVICE_ID }),
+      });
+      server.mount(contract.iot.reportDeviceCalibrationWrite, { status: 500 });
+      renderWizard();
+      await captureThreePoints();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+      refuseCommands(console).push("get_cal_par");
+      await writeToDevice();
+
+      expect(
+        await screen.findByText("iot.calibration.write.attemptUnrecorded"),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.write.reportFailed")).toBeNull();
+      await userEvent.click(
+        screen.getByRole("button", { name: "iot.calibration.write.finishUnrecorded" }),
+      );
+
+      expect(await screen.findByText("iot.calibration.done.notWrittenHint")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.done.notRecordedHint")).toBeNull();
+    });
+
     it("does not offer refused readings again", async () => {
       attachMiniPar([420, 150, 8.33]);
       const createSpy = server.mount(contract.iot.createCalibrationRun, {
@@ -5937,6 +5968,21 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
           await screen.findByText("iot.calibration.sitting.step.written.failed"),
         ).toBeInTheDocument();
         expect(screen.getByText("iot.calibration.sitting.notVerified")).toBeInTheDocument();
+      });
+
+      it("does not say on the unit's row that a write that sent nothing is on the unit", async () => {
+        const console = attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
+        server.mount(contract.iot.reportDeviceCalibrationWrite, { status: 500 });
+        await reviewForWrite();
+        breakOn(console, "get_cal_par");
+        await writeToDevice();
+
+        expect(
+          await screen.findByText(
+            "iot.calibration.sitting.notVerified iot.calibration.write.attemptUnrecorded",
+            { exact: false },
+          ),
+        ).toBeInTheDocument();
       });
 
       it("marks the reviewed unit not written when the platform refuses its report", async () => {

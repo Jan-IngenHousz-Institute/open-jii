@@ -1499,6 +1499,7 @@
         "unsupported": "Het platform kan deze coëfficiënten niet naar het apparaat schrijven. De kalibratie is alleen in het record goedgekeurd.",
         "skip": "Afronden zonder te schrijven",
         "reportFailed": "Het apparaat is beschreven, maar het resultaat kon niet worden vastgelegd.",
+        "attemptUnrecorded": "De schrijfpoging kon niet worden vastgelegd.",
         "verifyHeading": "Controle met de nieuwe coëfficiënten",
         "verifying": "Het apparaat wordt uitgelezen met de nieuwe coëfficiënten…",
         "verificationStopped": "De controle is voortijdig gestopt: {{reason}}. De hierboven geschreven coëfficiënten blijven staan.",

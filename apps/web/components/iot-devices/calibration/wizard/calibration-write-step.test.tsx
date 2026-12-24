@@ -12,7 +12,7 @@ function renderStep(overrides: Partial<Parameters<typeof CalibrationWriteStep>[0
     mayHoldPart: false,
     canWriteAgain: false,
     error: null,
-    reportError: null,
+    reportFailure: null,
     leftOut: [],
     isDisconnected: false,
     registeredSerial: "A4:CF:12:AA:93:B0",
@@ -169,7 +169,10 @@ describe("CalibrationWriteStep", () => {
   it("reports a failed recording apart from the write it is reporting", () => {
     renderStep({
       results: { par: { verified: true } },
-      reportError: { kind: "message", text: "Request failed with status 500" },
+      reportFailure: {
+        headline: "iot.calibration.write.reportFailed",
+        detail: { kind: "message", text: "Request failed with status 500" },
+      },
     });
 
     expect(screen.getByText("iot.calibration.write.reportFailed")).toBeInTheDocument();

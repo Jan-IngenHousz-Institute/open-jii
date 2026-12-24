@@ -35,8 +35,8 @@ interface CalibrationWriteStepProps {
   /** Another write may get further, whether or not the last one left anything on the unit. */
   canWriteAgain: boolean;
   error: string | null;
-  /** The write reached the device; recording it did not. The two are separate failures. */
-  reportError: ApiErrorText | null;
+  /** The write is not on record, and why, whatever it left on the device. */
+  reportFailure: { headline: string; detail: ApiErrorText } | null;
   /** What became of blocks the session wrote and a later approval replaced, already in words. */
   replacedSince?: string | null;
   /** Blocks a later approval replaced with nothing of them on the unit, so none is written. */
@@ -66,7 +66,7 @@ export function CalibrationWriteStep({
   mayHoldPart,
   canWriteAgain,
   error,
-  reportError,
+  reportFailure,
   replacedSince = null,
   leftOut,
   isDisconnected,
@@ -190,11 +190,11 @@ export function CalibrationWriteStep({
         </Alert>
       )}
       {isWriteInView && renderUnit()}
-      {reportError !== null && (
+      {reportFailure !== null && (
         <Alert variant="destructive">
           <AlertDescription>
-            {t("iot.calibration.write.reportFailed")}
-            <ApiErrorDetail error={reportError} />
+            {reportFailure.headline}
+            <ApiErrorDetail error={reportFailure.detail} />
           </AlertDescription>
         </Alert>
       )}

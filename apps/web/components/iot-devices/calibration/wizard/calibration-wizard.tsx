@@ -575,6 +575,7 @@ export function CalibrationWizard({
   const replacedBlocks = replacedOnUnit(standing ?? {}, supersededBlocks);
   const replacedSince = replacedBlocks.length > 0 ? replacedInWords(replacedBlocks) : null;
   const standingInForce = withoutBlocks(standing ?? {}, supersededBlocks);
+  const isNothingWritten = writeReach(standing ?? {}) === "notWritten";
   const isWriteConfirmed = Object.values(standingInForce).every((result) => result.verified);
   const mayHoldPart = mayHoldPartOfWrite(writeReach(standingInForce));
   const canWriteAgain = isWorthWritingAgain(standingInForce);
@@ -1016,11 +1017,22 @@ export function CalibrationWizard({
       : { status: "failed", reason: { source: "bench", headline: shortfall.join(" ") } };
   }
 
-  function unrecordedOutcome(shortfall: string[], refusal: ApiErrorText): StepOutcome {
+  /** A write that reached nothing on the unit is only an attempt, and is not said to be on it. */
+  function unrecordedInWords(results: CalibrationWriteResults): string {
+    return writeReach(results) === "notWritten"
+      ? t("iot.calibration.write.attemptUnrecorded")
+      : t("iot.calibration.write.reportFailed");
+  }
+
+  function unrecordedOutcome(
+    shortfall: string[],
+    results: CalibrationWriteResults,
+    refusal: ApiErrorText,
+  ): StepOutcome {
     if (shortfall.length === 0) {
       return { status: "failed", reason: { source: "platform", error: refusal } };
     }
-    const headline = [...shortfall, t("iot.calibration.write.reportFailed")].join(" ");
+    const headline = [...shortfall, unrecordedInWords(results)].join(" ");
     return { status: "failed", reason: { source: "bench", headline, detail: refusal } };
   }
 
@@ -1055,7 +1067,7 @@ export function CalibrationWizard({
       const refusal = describeApiError(error, t, locale);
       updateUnitRun({ reportError: refusal });
       const superseded = supersededBlocksOf(calibration, refusal);
-      noteWritten(unrecordedOutcome(shortfallInWords(left, superseded), refusal));
+      noteWritten(unrecordedOutcome(shortfallInWords(left, superseded), results, refusal));
       return null;
     }
   }
@@ -2069,7 +2081,11 @@ export function CalibrationWizard({
           mayHoldPart={mayHoldPart}
           canWriteAgain={canWriteAgain}
           error={writeError}
-          reportError={reportError}
+          reportFailure={
+            reportError === null || writeResults === null
+              ? null
+              : { headline: unrecordedInWords(writeResults), detail: reportError }
+          }
           replacedSince={replacedSince}
           leftOut={leftOut}
           isDisconnected={connection === undefined}
@@ -2262,6 +2278,7 @@ export function CalibrationWizard({
     const isSuperseded = applied.supersededAt !== null || isReportRefusedForGood;
     if (isSuperseded && replacedSince === null) return "superseded";
     if (!isWritten) return canWrite ? "notWritten" : "recordOnly";
+    if (isNothingWritten) return "notWritten";
     if (!isReported) return "unrecorded";
     if (!isWriteConfirmed) return "unconfirmed";
     return replacedSince === null ? "confirmed" : "replaced";
