@@ -262,6 +262,12 @@ export const zBenchReferenceDetails = z.object({
   deviceSerial: z.string(),
 });
 
+/** The values of a `UNIT_NAME_MISMATCH`: the unit read back another name than the one written. */
+export const zUnitNameMismatchDetails = z.object({
+  registeredName: z.string(),
+  unitName: z.string(),
+});
+
 /**
  * Every reason code an app may turn into its own sentence, with the values that sentence needs.
  * This module and each code's schema depend on zod alone, so a client can load them without
@@ -326,6 +332,7 @@ export const REASON_CODES = {
   SETTINGS_IMAGE_NOT_ISSUED: zNoDetails,
   UNIT_NAMES_NO_FIRMWARE: zNoDetails,
   BENCH_REFERENCE: zBenchReferenceDetails,
+  UNIT_NAME_MISMATCH: zUnitNameMismatchDetails,
 } satisfies Record<string, z.ZodObject>;
 
 /**

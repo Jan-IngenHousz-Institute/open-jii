@@ -23,17 +23,20 @@ interface InlineEditableTitleProps {
   headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
 }
 
-const titleVariants = cva("text-2xl leading-tight transition-all duration-300", {
-  variants: {
-    editable: {
-      true: "hover:bg-muted -ml-2 cursor-pointer rounded-md px-2 group",
-      false: "",
+const titleVariants = cva(
+  "min-w-0 break-words text-2xl leading-tight transition-all duration-300",
+  {
+    variants: {
+      editable: {
+        true: "hover:bg-muted -ml-2 cursor-pointer rounded-md px-2 group",
+        false: "",
+      },
+    },
+    defaultVariants: {
+      editable: false,
     },
   },
-  defaultVariants: {
-    editable: false,
-  },
-});
+);
 
 export function InlineEditableTitle({
   name,

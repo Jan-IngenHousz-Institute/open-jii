@@ -63,6 +63,8 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
   private lastTrafficAt = 0;
   /** eFuse MAC from the last trace, remembered for identity reporting. */
   private sensorId: string | undefined;
+  /** The last boot dump read: another costs the unit a restart. */
+  private bootInfo: AmbitDeviceInfo | undefined;
 
   constructor(config?: AmbitDriverConfig, logger?: Logger) {
     super(logger);
@@ -330,13 +332,32 @@ export class AmbitDriver extends DeviceDriver<AmbitStreamEvents> {
    * coefficients are reported nowhere else.
    */
   async readDeviceInfo(): Promise<AmbitDeviceInfo | null> {
+    // Whatever the earlier dump said, the unit may have changed it before this restart.
+    this.bootInfo = undefined;
+
     const result = await this.execute<unknown>(AMBIT_COMMANDS.REBOOT);
     // A failed command and a truncated dump need different handling at the bench, so the transport failure is thrown.
     if (!result.success) {
       throw result.error ?? new Error("Ambit did not answer the reboot");
     }
     const dump = typeof result.data === "string" ? result.data : "";
-    return parseAmbitBootDump(dump);
+    const info = parseAmbitBootDump(dump);
+    this.bootInfo = info ?? undefined;
+    return info;
+  }
+
+  /** The name the unit booted with, from the boot dump already read where there is one. */
+  async currentName(): Promise<string | undefined> {
+    return this.bootInfo?.name ?? this.readName();
+  }
+
+  /**
+   * Restarts the unit. `set_name` stores a name the firmware only loads at boot, and `hello`
+   * prints the name the unit booted with, so only a fresh boot dump shows what it now holds.
+   */
+  async readName(): Promise<string | undefined> {
+    const info = await this.readDeviceInfo();
+    return info?.name;
   }
 
   /** Thrown on a failed or unreadable read; a firmware without the command reports nothing. */

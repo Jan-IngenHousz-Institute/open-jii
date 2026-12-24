@@ -87,6 +87,8 @@ export function useCalibrationOperator() {
             },
           });
         }),
+      // Never asked: a calibration that writes the sensor's name is left to the web bench.
+      confirmName: () => Promise.resolve(false),
     }),
     [open, settle],
   );

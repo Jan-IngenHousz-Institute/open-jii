@@ -220,6 +220,9 @@ export const zRegisterIotDeviceBody = zRegisterIotDeviceFields.superRefine((body
 
 export const zRegisterIotDeviceResponse = zIotDevice;
 
+// A rename takes the name registration takes, required rather than optional.
+export const zUpdateIotDeviceBody = zRegisterIotDeviceFields.pick({ name: true }).required();
+
 // A unit as it reports itself. Serials compare without separators or letter case, so one
 // without a letter or digit would match nothing.
 export const zLookupIotDeviceQuery = z.object({
@@ -710,6 +713,7 @@ export type IotDeviceList = z.infer<typeof zIotDeviceList>;
 export type RegisterIotDeviceBody = z.infer<typeof zRegisterIotDeviceBody>;
 export type LookupIotDeviceQuery = z.infer<typeof zLookupIotDeviceQuery>;
 export type LookupIotDeviceResponse = z.infer<typeof zLookupIotDeviceResponse>;
+export type UpdateIotDeviceBody = z.infer<typeof zUpdateIotDeviceBody>;
 export type BulkRegisterIotDevicesBody = z.infer<typeof zBulkRegisterIotDevicesBody>;
 export type BulkRegisteredIotDevice = z.infer<typeof zBulkRegisteredIotDevice>;
 export type BulkRegisterIotDevicesResult = z.infer<typeof zBulkRegisterIotDevicesResult>;

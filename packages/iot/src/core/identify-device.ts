@@ -214,9 +214,9 @@ function classifyHelloReply(reply: string): DeviceIdentity | null {
   // anchoring "ready" to end-of-line only ever matched the bare-name form.
   const readyMatch = /^(.*?)\s*\bready\b(?:\s.*)?$/im.exec(text);
   if (readyMatch) {
-    // Ambit firmware currently hardcodes the text before "Ready".  It is a
-    // family signature, not a device name, so do not leak the placeholder into
-    // $device.name.
+    // The text before "Ready" is the name the unit holds as of its last boot,
+    // which says nothing about the device it is registered as, so do not leak it
+    // into $device.name.
     // The build after the sentinel is the only version an Ambit states before a reboot;
     // its numeric core is what a calibration's firmware floor compares, the rest stays in raw.
     const firmwareVersion = /\bFW:(\d+(?:\.\d+){1,2})/i.exec(text)?.[1];

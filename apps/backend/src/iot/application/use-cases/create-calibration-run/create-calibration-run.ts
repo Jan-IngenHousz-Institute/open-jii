@@ -127,6 +127,7 @@ export class CreateCalibrationRunUseCase {
       params: body.params,
       skippedSeries: body.skippedSeries,
       instruments: body.instruments,
+      unitName: body.unitName,
       preInfo: body.preInfo,
       firmwareVersion: body.firmwareVersion,
       sittingId: body.sittingId,

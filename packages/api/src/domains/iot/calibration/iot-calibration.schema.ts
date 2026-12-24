@@ -423,6 +423,19 @@ export const zSittingId = z
     "Names one visit to the bench that works through several units in turn. Every run of that visit carries the same id, and the visit asks for approval once per calibration rather than once per unit. Make a new id for every visit: a run that names an id an earlier visit used tells nobody who already heard of that visit.",
   );
 
+/** Ample for either family's firmware limit, which the bench checks before it writes. */
+const UNIT_NAME_MAX_LENGTH = 64;
+
+/**
+ * What the unit was called before the run wrote the device's name onto it, and what it read
+ * back after. Evidence only: the device a run is recorded against is never found by name.
+ */
+export const zUnitNameWrite = z.object({
+  // Null when the unit reported no name.
+  before: z.string().max(UNIT_NAME_MAX_LENGTH).nullable(),
+  after: z.string().max(UNIT_NAME_MAX_LENGTH),
+});
+
 export const zCalibrationRun = z.object({
   id: z.string().guid(),
   definitionId: z.string().guid(),
@@ -437,6 +450,7 @@ export const zCalibrationRun = z.object({
   blocks: zCalibrationBlocks.nullable(),
   skippedSeries: zSkippedSeriesList.nullable(),
   instruments: zRecordedBenchInstrumentList.nullable(),
+  unitName: zUnitNameWrite.nullable(),
   preInfo: zInfoRecord.nullable(),
   postInfo: zInfoRecord.nullable(),
   firmwareVersion: z.string().nullable(),
@@ -544,6 +558,7 @@ export const zCreateCalibrationRunBody = zIotDevicePathParam.extend({
   skippedSeries: zSkippedSeriesList.optional(),
   instruments: zRecordedBenchInstrumentList.optional(),
   sittingId: zSittingId.optional(),
+  unitName: zUnitNameWrite.optional(),
 });
 
 /**
@@ -1051,6 +1066,7 @@ export type CalibrationRunDetail = z.infer<typeof zCalibrationRunDetail>;
 export type CalibrationRunBlockSummary = z.infer<typeof zCalibrationRunBlockSummary>;
 export type CalibrationDefinitionRun = z.infer<typeof zCalibrationDefinitionRun>;
 export type CreateCalibrationRunBody = z.infer<typeof zCreateCalibrationRunBody>;
+export type UnitNameWrite = z.infer<typeof zUnitNameWrite>;
 export type CreateExternalCalibrationRunBody = z.infer<typeof zCreateExternalCalibrationRunBody>;
 export type ReportDeviceCalibrationWriteBody = z.infer<typeof zReportDeviceCalibrationWriteBody>;
 export type DeviceCalibration = z.infer<typeof zDeviceCalibration>;

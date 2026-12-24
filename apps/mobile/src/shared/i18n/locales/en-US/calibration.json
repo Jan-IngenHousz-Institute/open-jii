@@ -13,7 +13,7 @@
     "loadFailed": "The calibrations could not be loaded. Check your connection and try again.",
     "switchedOff": "Calibration is not switched on for your account yet.",
     "none": "No calibration is released for this sensor yet.",
-    "benchOnly": "Calibrations that drive a bench instrument run on the web bench.",
+    "benchOnly": "Calibrations that drive a bench instrument or write the device's name run on the web bench.",
     "version": "Version {{version}}",
     "refusedHeading": "Not available for this sensor",
     "history": "Calibration history"

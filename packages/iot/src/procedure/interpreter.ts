@@ -5,18 +5,24 @@
 import type { BenchInstrument } from "../instrument/interface.ts";
 import type { Logger } from "../utils/logger/logger.ts";
 import { defaultLogger } from "../utils/logger/logger.ts";
+import { deviceNameIssue } from "./device-name.ts";
 import {
+  DeviceNameRefused,
   ProcedureAborted,
   ProcedureDeclined,
   ProcedureRigError,
   ProcedureStopped,
+  UnitNameMismatch,
 } from "./operator.ts";
 import type { OperatorPort, ProcedureProgress, PromptNext } from "./operator.ts";
 import {
+  DEVICE_NAME_PLACEHOLDER,
   DUT_ROLE,
   SWEEP_STIMULUS_COLUMN,
+  commandWritesDeviceName,
   isInstrumentRead,
   isInstrumentStimulus,
+  stepsWriteDeviceName,
 } from "./types.ts";
 import type {
   CaptureProcedure,
@@ -31,6 +37,7 @@ import type {
   SetStep,
   SetpointValue,
   SweepStep,
+  UnitNameWrite,
 } from "./types.ts";
 
 /** Deliberately not generic: a reading is narrowed by toCell, so a type parameter would only invite a cast. */
@@ -45,16 +52,35 @@ export interface SetpointTarget {
   applySetpoint(name: string, value: number): Promise<void>;
 }
 
+export interface NameTarget {
+  /** The longest name the family's firmware keeps whole. */
+  readonly maxLength: number;
+  /** What the unit holds before a write. */
+  currentName(): Promise<string | undefined>;
+  /** What the unit holds after a write, read the way its firmware reports it. */
+  readName(): Promise<string | undefined>;
+}
+
 /** What is plugged in, by declared role; a role may read, apply setpoints, or both. */
 export interface RigBinding {
   read?: ReadTarget;
   setpoint?: SetpointTarget;
+  /** Only the device under test takes a name: bench instruments are bound to roles by theirs. */
+  name?: NameTarget;
+}
+
+/** The device a run is recorded against, as the platform holds it. */
+export interface ProcedureDevice {
+  /** Null when the device's record has no name. */
+  name: string | null;
 }
 
 export interface ProcedureContext {
   /** Partial: a declared role may simply not be plugged in. */
   rig: Partial<Record<string, RigBinding>>;
   operator: OperatorPort;
+  /** Needed by a command that carries `{device.name}`. */
+  device?: ProcedureDevice;
   onProgress?: (event: ProcedureProgress) => void;
   logger?: Logger;
   /** Injected so tests do not wait out real settle times. */
@@ -106,6 +132,7 @@ class ProcedureRunner {
   private readonly log: Logger;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly signal: AbortSignal | undefined;
+  private unitName: UnitNameWrite | undefined;
 
   constructor(
     private readonly procedure: CaptureProcedure,
@@ -119,6 +146,7 @@ class ProcedureRunner {
 
   async run(): Promise<CaptureResult> {
     this.assertRigDeclaresDut();
+    this.assertDeviceNameWritable();
 
     const steps = this.steps;
     for (const [index, step] of steps.entries()) {
@@ -139,7 +167,11 @@ class ProcedureRunner {
       }
     }
 
-    return { payload: this.payload, skipped: this.skipped };
+    return {
+      payload: this.payload,
+      skipped: this.skipped,
+      ...(this.unitName !== undefined ? { unitName: this.unitName } : {}),
+    };
   }
 
   private stopIfRequested(): void {
@@ -173,6 +205,26 @@ class ProcedureRunner {
   private assertRigDeclaresDut(): void {
     if (!this.procedure.instruments.some((instrument) => instrument.role === DUT_ROLE)) {
       throw new ProcedureRigError(`The procedure does not declare the "${DUT_ROLE}" instrument`);
+    }
+  }
+
+  /**
+   * Checked before the first step rather than at the write, so a name the unit cannot take
+   * whole sends nothing at all, and the bench is never left half driven over it.
+   */
+  private assertDeviceNameWritable(): void {
+    if (!stepsWriteDeviceName(this.steps)) {
+      return;
+    }
+
+    const naming = this.context.rig[DUT_ROLE]?.name;
+    if (!naming) {
+      throw new ProcedureRigError(`The "${DUT_ROLE}" instrument cannot be given a name`);
+    }
+
+    const rule = deviceNameIssue(this.context.device?.name ?? null, naming.maxLength);
+    if (rule !== null) {
+      throw new DeviceNameRefused(rule, naming.maxLength);
     }
   }
 
@@ -408,6 +460,10 @@ class ProcedureRunner {
     read: InstrumentRead,
     value?: SetpointValue,
   ): Promise<SeriesCell> {
+    if (read.command !== undefined && commandWritesDeviceName(read.command)) {
+      return this.writeDeviceName(target, read, interpolate(read.command, value));
+    }
+
     const command =
       read.command === undefined
         ? this.resolveProtocol(read, value)
@@ -427,6 +483,47 @@ class ProcedureRunner {
       );
     }
     return cell;
+  }
+
+  /**
+   * Confirmed first and read back after: an Ambit answers a name write with nothing, and a
+   * unit keeps a name cut short without saying so. The cell is the name the unit now holds.
+   */
+  private async writeDeviceName(
+    target: ReadTarget,
+    read: InstrumentRead,
+    command: string,
+  ): Promise<SeriesCell> {
+    const naming = this.context.rig[read.instrument]?.name;
+    const name = this.context.device?.name;
+    if (!naming || !name) {
+      throw new ProcedureRigError(`Instrument "${read.instrument}" cannot be given a name`);
+    }
+
+    const current = await naming.currentName();
+    const isConfirmed = await this.context.operator.confirmName({ name, current });
+    if (!isConfirmed) {
+      throw new ProcedureDeclined(`Write the name "${name}" onto the unit`);
+    }
+
+    // The name goes in last, so text in it is never read as a placeholder.
+    const result = await target.execute(command.split(DEVICE_NAME_PLACEHOLDER).join(name), {
+      timeoutMs: read.timeoutMs,
+    });
+    if (!result.success) {
+      throw result.error ?? new Error(`Writing the name "${name}" failed`);
+    }
+
+    const after = await naming.readName();
+    if (after === undefined) {
+      throw new ProcedureRigError("The unit reported no name after the write");
+    }
+    if (after !== name) {
+      throw new UnitNameMismatch({ registeredName: name, unitName: after });
+    }
+
+    this.unitName = { before: current ?? null, after };
+    return after;
   }
 
   /** A read names a protocol; the device gets the declared object, whole, or a clone per setpoint. */
@@ -552,10 +649,13 @@ class ProcedureRunner {
   }
 }
 
-/** Adds the instrument columns read ahead of the first operator read, and says whether one was reached. */
+/**
+ * Adds the instrument columns read ahead of the first read that asks the operator, and says
+ * whether one was reached. A name write asks before it sends.
+ */
 function collectInstrumentReads(reads: ProcedureRead[], columns: string[]): boolean {
   for (const read of reads) {
-    if (!isInstrumentRead(read)) {
+    if (!isInstrumentRead(read) || commandWritesDeviceName(read.command)) {
       return true;
     }
     columns.push(read.as);

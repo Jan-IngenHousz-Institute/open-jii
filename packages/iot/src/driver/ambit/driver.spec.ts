@@ -734,6 +734,85 @@ describe("AmbitDriver sensor_id", () => {
     });
   });
 
+  describe("name", () => {
+    const named = (name: string) =>
+      `Calibration: Name:${name}\tActinic:0.2412\tSpec:1.1893\tEmit:0.9910\nFW: 1.1.3\n`;
+
+    function sentCommands(transport: MockTransport): string[] {
+      return vi.mocked(transport.send).mock.calls.map(([payload]) => payload);
+    }
+
+    // The Connect step already restarted the unit for its configuration.
+    it("takes the current name from the boot dump already read", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": named("Ambit 01") });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      await driver.readDeviceInfo();
+
+      expect(await driver.currentName()).toBe("Ambit 01");
+      expect(sentCommands(transport).filter((payload) => payload === "reboot\n")).toHaveLength(1);
+    });
+
+    it("restarts the unit for its current name when no dump was read", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": named("Ambit 01") });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      expect(await driver.currentName()).toBe("Ambit 01");
+      expect(sentCommands(transport)).toContain("reboot\n");
+    });
+
+    // A written name only reaches the dump after a restart, so the readback never reuses one.
+    it("restarts the unit to read the name back", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": named("Ambit 07") });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      await driver.readDeviceInfo();
+
+      expect(await driver.readName()).toBe("Ambit 07");
+      expect(sentCommands(transport).filter((payload) => payload === "reboot\n")).toHaveLength(2);
+    });
+
+    it("wakes and reads back the seeded Ambit's name whole, brackets and all", async () => {
+      const transport = tableTransport({
+        "hello\n": "NEW [Seed] Ambit 1 Ready FW:1.1.4\n",
+        "reboot\n": `NEW [Seed] Ambit 1 Ready\n${named("[Seed] Ambit 1")}`,
+      });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+
+      expect(await driver.readName()).toBe("[Seed] Ambit 1");
+    });
+
+    // The unit may hold the new name by now, so the old one must not come back as current.
+    it("forgets the name it booted with once a restart yields no usable dump", async () => {
+      const table: Partial<Record<string, string>> = {
+        "hello\n": HELLO_REPLY,
+        "reboot\n": named("Ambit 01"),
+      };
+      const transport = tableTransport(table);
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      await driver.readDeviceInfo();
+      table["reboot\n"] = "rst:0x1 boot:0x13\n";
+
+      expect(await driver.readName()).toBeUndefined();
+      expect(await driver.currentName()).toBeUndefined();
+      expect(sentCommands(transport).filter((payload) => payload === "reboot\n")).toHaveLength(3);
+    });
+
+    it("forgets the name it booted with once a restart fails", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY, "reboot\n": named("Ambit 01") });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      await driver.readDeviceInfo();
+      vi.mocked(transport.send).mockRejectedValue(new Error("port closed"));
+
+      await expect(driver.readName()).rejects.toThrow(/port closed/);
+      await expect(driver.currentName()).rejects.toThrow(/port closed/);
+    });
+  });
+
   it("leaves a firmware-supplied device_id alone", async () => {
     const protocol = [{ label: "arrun,1,0,2,0,0,9,0,1,0,1" }];
     const withDeviceId = TRACE.replace('"device_name"', '"device_id":"FW-SET","device_name"');

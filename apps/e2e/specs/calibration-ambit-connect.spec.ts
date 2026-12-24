@@ -66,7 +66,7 @@ test("connects the Ambit and both reference MiniPARs for the seeded Ambit factor
   );
   const wizard = new CalibrationWizardPage(page);
 
-  await wizard.openCalibrationTab("[Seed] Ambit Logger 01");
+  await wizard.openCalibrationTab("[Seed] Ambit 1");
   await wizard.start(AMBIT_FACTORY_PROCEDURE);
   await wizard.connectDevice(serialBench, "ambit-01");
   await expect(page.getByText(/^Expected an? \w+ device but/)).toHaveCount(0);

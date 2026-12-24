@@ -11,6 +11,7 @@ import {
   zIotDeviceFilterQuery,
   zIotDeviceListResponse,
   zRegisterIotDeviceBody,
+  zUpdateIotDeviceBody,
   zIssueIotCredentialsResponse,
   zOnboardDeviceBody,
   zDeviceOnboardingConfig,
@@ -227,6 +228,19 @@ describe("Iot Schema", () => {
       expect(mayHoldUncomparableSerial("minipar")).toBe(true);
       expect(mayHoldUncomparableSerial("ambit")).toBe(false);
       expect(mayHoldUncomparableSerial("multispeq")).toBe(false);
+    });
+  });
+
+  describe("zUpdateIotDeviceBody", () => {
+    it("takes a name registration would take", () => {
+      expect(zUpdateIotDeviceBody.safeParse({ name: "Greenhouse sensor 1" }).success).toBe(true);
+      expect(zUpdateIotDeviceBody.safeParse({ name: "a".repeat(255) }).success).toBe(true);
+    });
+
+    it("refuses a rename without a name, or with one registration would refuse", () => {
+      expect(zUpdateIotDeviceBody.safeParse({}).success).toBe(false);
+      expect(zUpdateIotDeviceBody.safeParse({ name: "" }).success).toBe(false);
+      expect(zUpdateIotDeviceBody.safeParse({ name: "a".repeat(256) }).success).toBe(false);
     });
   });
 

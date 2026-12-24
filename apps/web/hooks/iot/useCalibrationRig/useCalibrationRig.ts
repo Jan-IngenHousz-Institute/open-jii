@@ -23,6 +23,7 @@ import {
   GENERIC_SERIAL_DEFAULTS,
   askPort,
   bindBenchInstrument,
+  bindDeviceName,
   bindDeviceSetpoints,
   declarationsForHandshake,
   handshakeMatches,
@@ -271,11 +272,17 @@ export function useCalibrationRig(
   const dutSetpointRef = useRef(dutSetpoint);
   dutSetpointRef.current = dutSetpoint;
 
+  const dutName = useMemo(() => (dut ? bindDeviceName(dut) : undefined), [dut]);
+
   const bindings = useMemo(() => {
     const rig: Partial<Record<string, RigBinding>> = {};
 
     if (dut) {
-      rig[DUT_ROLE] = dutSetpoint ? { read: dut, setpoint: dutSetpoint } : { read: dut };
+      rig[DUT_ROLE] = {
+        read: dut,
+        ...(dutSetpoint ? { setpoint: dutSetpoint } : {}),
+        ...(dutName ? { name: dutName } : {}),
+      };
     }
 
     for (const [role, entry] of connected) {
@@ -283,7 +290,7 @@ export function useCalibrationRig(
     }
 
     return rig;
-  }, [connected, dut, dutSetpoint]);
+  }, [connected, dut, dutName, dutSetpoint]);
 
   const instruments = useMemo<RecordedBenchInstrumentList>(
     () =>

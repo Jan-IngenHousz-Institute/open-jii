@@ -1170,6 +1170,7 @@
     },
     "reason": {
       "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}.",
+      "UNIT_NAME_MISMATCH": "The unit read back the name {{unitName}}, but this device is registered as {{registeredName}}.",
       "BENCH_REFERENCE": "Device {{deviceSerial}} is marked as a bench reference, so the bench will not calibrate it. Someone with Can edit access on the device can remove the mark.",
       "NO_FIRMWARE_FOR_FAMILY": "JII publishes no firmware for the {{family}} family, so this device cannot be flashed.",
       "FLASH_ALREADY_FINISHED": "This flash already has its result, so it cannot be finished again.",

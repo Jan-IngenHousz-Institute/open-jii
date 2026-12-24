@@ -25,7 +25,7 @@ export const AMBIT_FRAMING = {
   WAKE_INTERVAL_MS: 100,
   /** The firmware light-sleeps ~30s after console traffic stops. */
   SLEEP_AFTER_IDLE_MS: 20_000,
-  /** `hello` replies `NEW <name> Ready`; the name is firmware-hardcoded, never trust it. */
+  /** `hello` replies `NEW <name> Ready`; the name is the unit's own as of its last boot. */
   READY_SENTINEL: "NEW",
   /**
    * JSON-envelope replies end with this constant sentinel before the newline

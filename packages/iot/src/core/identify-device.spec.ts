@@ -317,6 +317,19 @@ describe("identifyDevice", () => {
     expect(transport.sent).toEqual([HELLO, INFO]);
   });
 
+  // Brackets open no JSON: the seeded Ambit's name stays in the line it came in.
+  it("classifies an Ambit whose name carries brackets and spaces", async () => {
+    const transport = createMockTransport((payload, reply) => {
+      if (payload === HELLO || payload === "hello\n") reply("NEW [Seed] Ambit 1 Ready FW:1.1.4\n");
+    });
+
+    const identified = await identifyDevice(transport, { probeTimeoutMs: 50 });
+
+    expect(identified.family).toBe("ambit");
+    expect(identified.info.firmwareVersion).toBe("1.1.4");
+    expect(identified.info.raw.helloReply).toBe("NEW [Seed] Ambit 1 Ready FW:1.1.4");
+  });
+
   it("classifies a JSON hello by its device key case-insensitively, capturing name and version", async () => {
     const jsonHello = '{"device":"Ambit","version":"2.0","name":"Greenhouse A"}\nAmbit Ready\n';
     const transport = createMockTransport((payload, reply) => {

@@ -1170,6 +1170,7 @@
     },
     "reason": {
       "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}.",
+      "UNIT_NAME_MISMATCH": "Das Gerät meldete nach dem Schreiben den Namen {{unitName}}, registriert ist dieses Gerät aber als {{registeredName}}.",
       "BENCH_REFERENCE": "Das Gerät {{deviceSerial}} ist als Referenzgerät markiert, daher kalibriert der Messplatz es nicht. Jemand mit „Kann bearbeiten“ für das Gerät kann die Markierung entfernen.",
       "NO_FIRMWARE_FOR_FAMILY": "JII veröffentlicht keine Firmware für die Familie {{family}}, daher kann dieses Gerät nicht geflasht werden.",
       "FLASH_ALREADY_FINISHED": "Dieser Flash-Vorgang hat bereits ein Ergebnis und kann nicht erneut abgeschlossen werden.",

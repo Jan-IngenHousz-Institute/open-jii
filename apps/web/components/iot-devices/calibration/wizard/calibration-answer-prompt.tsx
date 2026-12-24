@@ -23,7 +23,7 @@ const promptFormSchema = z.object({ answer: z.string() });
 
 type PromptFormValues = z.infer<typeof promptFormSchema>;
 
-type AnswerRequest = Exclude<OperatorRequest, { kind: "confirmReading" }>;
+type AnswerRequest = Exclude<OperatorRequest, { kind: "confirmReading" | "confirmName" }>;
 
 /** A request the operator answers: an instruction to acknowledge, or a value to type. */
 export function CalibrationAnswerPrompt({ request }: { request: AnswerRequest }) {

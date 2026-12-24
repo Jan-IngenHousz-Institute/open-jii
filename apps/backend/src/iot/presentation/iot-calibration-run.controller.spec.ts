@@ -682,6 +682,28 @@ describe("IotCalibrationRunController", () => {
       expect(single.body.instruments).toEqual(instruments);
     });
 
+    it("returns the unit's name around the write with the run and in the list (200)", async () => {
+      const unitName = { before: "Bench-7", after: "Greenhouse PAR 7" };
+
+      const created: SuperTestResponse<CalibrationRun> = await testApp
+        .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))
+        .withAuth(userId)
+        .send({ definitionId, payload: PAYLOAD, unitName })
+        .expect(StatusCodes.CREATED);
+
+      const single: SuperTestResponse<CalibrationRunDetail> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: created.body.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(single.body.unitName).toEqual(unitName);
+
+      const list: SuperTestResponse<CalibrationRun[]> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrationRuns, { deviceId }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(list.body[0].unitName).toEqual(unitName);
+    });
+
     it("returns 400 for a connected bench instrument without its identity line", async () => {
       await testApp
         .post(testApp.resolveOrpcPath(contract.iot.createCalibrationRun, { deviceId }))

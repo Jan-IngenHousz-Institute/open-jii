@@ -13,7 +13,7 @@
     "loadFailed": "De kalibraties konden niet worden geladen. Controleer je verbinding en probeer het opnieuw.",
     "switchedOff": "Kalibratie is nog niet ingeschakeld voor je account.",
     "none": "Voor deze sensor is nog geen kalibratie vrijgegeven.",
-    "benchOnly": "Kalibraties die een bankinstrument aansturen, lopen op de webbank.",
+    "benchOnly": "Kalibraties die een bankinstrument aansturen of de naam van het apparaat schrijven, lopen op de webbank.",
     "version": "Versie {{version}}",
     "refusedHeading": "Niet beschikbaar voor deze sensor",
     "history": "Kalibratiegeschiedenis"

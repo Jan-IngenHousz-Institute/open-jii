@@ -3,7 +3,7 @@ import type {
   CalibrationDefinitionVersion,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { CaptureProcedure } from "@repo/iot";
-import { DUT_ROLE } from "@repo/iot";
+import { DUT_ROLE, writesDeviceName } from "@repo/iot";
 
 /** What the version route answered for one calibration, asked with the firmware the sensor reported. */
 export type VersionAnswer =
@@ -25,15 +25,19 @@ export interface CalibrationOffer {
   offered: OfferedCalibration[];
   /** Refused before any run starts, such as for firmware outside every released range. */
   refused: RefusedCalibration[];
-  /** Released and fitting, and left to the web bench since they drive a bench instrument. */
+  /** Released and fitting, and left to the web bench since they need more than the phone has. */
   benchOnly: CalibrationDefinitionSummary[];
   /** Every calibration has its answer, so an empty offer means the phone has none to run. */
   isSettled: boolean;
 }
 
-/** The phone runs a calibration only when its one instrument is the sensor under test. */
+/**
+ * The phone runs a calibration only when its one instrument is the sensor under test, and only
+ * when it leaves the sensor's name alone: a name write is confirmed on the web bench.
+ */
 export function needsNoBench(procedure: CaptureProcedure): boolean {
-  return procedure.instruments.every((instrument) => instrument.role === DUT_ROLE);
+  const isSensorAlone = procedure.instruments.every((instrument) => instrument.role === DUT_ROLE);
+  return isSensorAlone && !writesDeviceName(procedure, false);
 }
 
 /**

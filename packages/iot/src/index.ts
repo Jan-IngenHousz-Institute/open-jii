@@ -216,25 +216,33 @@ export {
 } from "./procedure/interpreter.ts";
 export type {
   ProcedureContext,
+  ProcedureDevice,
   RigBinding,
+  NameTarget,
   ReadTarget,
   SetpointTarget,
 } from "./procedure/interpreter.ts";
 export {
+  DeviceNameRefused,
   ProcedureAborted,
   ProcedureDeclined,
   ProcedureRigError,
   ProcedureStopped,
+  UnitNameMismatch,
 } from "./procedure/operator.ts";
 export type {
+  NameChange,
   OperatorPort,
   OperatorReading,
   ProcedureProgress,
   PromptNext,
+  UnitNameMismatchDetails,
 } from "./procedure/operator.ts";
 export {
   requiredSeriesNames,
   requiredRoles,
+  writesDeviceName,
+  DEVICE_NAME_PLACEHOLDER,
   DUT_ROLE,
   SWEEP_STIMULUS_COLUMN,
 } from "./procedure/types.ts";
@@ -242,6 +250,14 @@ export {
 // Setpoints the device under test applies itself, the sibling of a bench instrument's.
 export { DEVICE_SETPOINTS, bindDeviceSetpoints } from "./procedure/device-setpoints.ts";
 export type { DeviceSetpoint } from "./procedure/device-setpoints.ts";
+
+// The name a procedure writes onto the device under test, with each family's limits.
+export {
+  DEVICE_NAME_MAX_LENGTH,
+  bindDeviceName,
+  deviceNameIssue,
+} from "./procedure/device-name.ts";
+export type { DeviceNameRule } from "./procedure/device-name.ts";
 export type {
   CaptureProcedure,
   CaptureResult,
@@ -251,6 +267,7 @@ export type {
   SeriesRow,
   SeriesCell,
   SetpointValue,
+  UnitNameWrite,
 } from "./procedure/types.ts";
 
 export {

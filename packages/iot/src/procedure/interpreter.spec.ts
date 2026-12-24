@@ -14,10 +14,12 @@ import {
 } from "./interpreter.ts";
 import type { ProcedureContext, RigBinding } from "./interpreter.ts";
 import {
+  DeviceNameRefused,
   ProcedureAborted,
   ProcedureDeclined,
   ProcedureRigError,
   ProcedureStopped,
+  UnitNameMismatch,
 } from "./operator.ts";
 import type { OperatorPort, ProcedureProgress } from "./operator.ts";
 import type { CaptureProcedure, ProcedureRead } from "./types.ts";
@@ -90,6 +92,7 @@ function operator(overrides?: Partial<OperatorPort>): OperatorPort {
     acknowledge: vi.fn(() => Promise.resolve(true)),
     readValue: vi.fn(() => Promise.resolve(0)),
     confirmReading: vi.fn(() => Promise.resolve(true)),
+    confirmName: vi.fn(() => Promise.resolve(true)),
     ...overrides,
   };
 }
@@ -1438,6 +1441,180 @@ describe("runCaptureProcedure", () => {
       );
 
       expect(aborted.reason).toBeInstanceOf(ProcedureDeclined);
+    });
+  });
+
+  describe("writing the device's name", () => {
+    const NAMING_PROCEDURE: CaptureProcedure = {
+      instruments: [{ role: "dut" }, { role: "lamp", handshake: "KIPRIM" }],
+      steps: [
+        { kind: "set", instrument: "lamp", set: "current_a", value: 0 },
+        {
+          kind: "read",
+          series: "unit_name",
+          read: [{ instrument: "dut", command: "set_name,{device.name}", as: "name" }],
+        },
+      ],
+    };
+
+    /** A unit that holds `held` until a name is written, then reads back `readBack`. */
+    function namedDut(held: string | undefined, readBack?: string) {
+      const binding = reader({});
+      const naming = {
+        maxLength: 14,
+        currentName: vi.fn(() => Promise.resolve(held)),
+        readName: vi.fn(() => Promise.resolve(readBack)),
+      };
+      return { dut: { ...binding, name: naming }, execute: binding.read?.execute, naming };
+    }
+
+    it("writes the record's name once the operator confirms it over the unit's current one", async () => {
+      const { dut, execute } = namedDut("AmbitV003", "Ambit 07");
+      const confirmName = vi.fn(() => Promise.resolve(true));
+
+      const result = await runCaptureProcedure(
+        NAMING_PROCEDURE,
+        context({
+          rig: { dut, lamp: setpointTarget() },
+          operator: operator({ confirmName }),
+          device: { name: "Ambit 07" },
+        }),
+      );
+
+      expect(confirmName).toHaveBeenCalledWith({ name: "Ambit 07", current: "AmbitV003" });
+      expect(execute).toHaveBeenCalledWith("set_name,Ambit 07", { timeoutMs: undefined });
+      expect(result.payload.unit_name).toEqual([{ name: "Ambit 07" }]);
+      expect(result.unitName).toEqual({ before: "AmbitV003", after: "Ambit 07" });
+    });
+
+    it("records a unit that reported no name before the write as having none", async () => {
+      const { dut } = namedDut(undefined, "Ambit 07");
+
+      const result = await runCaptureProcedure(
+        NAMING_PROCEDURE,
+        context({ rig: { dut, lamp: setpointTarget() }, device: { name: "Ambit 07" } }),
+      );
+
+      expect(result.unitName).toEqual({ before: null, after: "Ambit 07" });
+    });
+
+    it("ends the run without writing when the operator cancels", async () => {
+      const { dut, execute, naming } = namedDut("AmbitV003", "Ambit 07");
+
+      const aborted = await abortOf(
+        runCaptureProcedure(
+          NAMING_PROCEDURE,
+          context({
+            rig: { dut, lamp: setpointTarget() },
+            operator: operator({ confirmName: vi.fn(() => Promise.resolve(false)) }),
+            device: { name: "Ambit 07" },
+          }),
+        ),
+      );
+
+      expect(aborted.reason).toBeInstanceOf(ProcedureDeclined);
+      expect(execute).not.toHaveBeenCalled();
+      expect(naming.readName).not.toHaveBeenCalled();
+    });
+
+    it("fails the step with both names when the unit reads back another", async () => {
+      const { dut } = namedDut("AmbitV003", "Ambit 0");
+
+      const aborted = await abortOf(
+        runCaptureProcedure(
+          NAMING_PROCEDURE,
+          context({ rig: { dut, lamp: setpointTarget() }, device: { name: "Ambit 07" } }),
+        ),
+      );
+
+      expect(aborted.reason).toBeInstanceOf(UnitNameMismatch);
+      expect(aborted.reason).toMatchObject({
+        code: "UNIT_NAME_MISMATCH",
+        details: { registeredName: "Ambit 07", unitName: "Ambit 0" },
+      });
+    });
+
+    // Nothing to compare the record's name with, so there is no second name to show.
+    it("fails the step without recording a name when the unit reports none after the write", async () => {
+      const { dut, execute } = namedDut("AmbitV003", undefined);
+
+      const aborted = await abortOf(
+        runCaptureProcedure(
+          NAMING_PROCEDURE,
+          context({ rig: { dut, lamp: setpointTarget() }, device: { name: "Ambit 07" } }),
+        ),
+      );
+
+      expect(execute).toHaveBeenCalledWith("set_name,Ambit 07", { timeoutMs: undefined });
+      expect(aborted.reason).toBeInstanceOf(ProcedureRigError);
+      expect(aborted.reason.message).toBe("The unit reported no name after the write");
+      expect(aborted.partial.payload.unit_name).toBeUndefined();
+    });
+
+    // Refused before the first step, so the lamp is not driven over a name the unit cannot take.
+    it.each([
+      ["a comma", "Ambit,07", "comma"],
+      ["a name over the family's limit", "Ambit 07 bench 3", "tooLong"],
+    ])("sends nothing at all for %s", async (_case, name, rule) => {
+      const { dut, execute } = namedDut("AmbitV003", name);
+      const lamp = setpointTarget();
+
+      const refused = runCaptureProcedure(
+        NAMING_PROCEDURE,
+        context({ rig: { dut, lamp }, device: { name } }),
+      );
+
+      await expect(refused).rejects.toBeInstanceOf(DeviceNameRefused);
+      await expect(refused).rejects.toMatchObject({ rule, maxLength: 14 });
+      expect(execute).not.toHaveBeenCalled();
+      expect(lamp.applied).toEqual([]);
+    });
+
+    it("sends nothing for a device whose record has no name", async () => {
+      const { dut, execute } = namedDut("AmbitV003", "AmbitV003");
+
+      await expect(
+        runCaptureProcedure(
+          NAMING_PROCEDURE,
+          context({ rig: { dut, lamp: setpointTarget() }, device: { name: null } }),
+        ),
+      ).rejects.toMatchObject({ rule: "missing" });
+      expect(execute).not.toHaveBeenCalled();
+    });
+
+    // The name step asks before it sends, so a prompt ahead of it sets nothing off.
+    it("tells a prompt ahead of the name step that nothing is read without asking", async () => {
+      const { dut } = namedDut("AmbitV003", "Ambit 07");
+      const acknowledge = vi.fn(() => Promise.resolve(true));
+
+      await runCaptureProcedure(
+        {
+          instruments: [{ role: "dut" }],
+          steps: [
+            { kind: "operator", prompt: "Seat the unit" },
+            ...NAMING_PROCEDURE.steps.slice(1),
+          ],
+        },
+        context({
+          rig: { dut },
+          operator: operator({ acknowledge }),
+          device: { name: "Ambit 07" },
+        }),
+      );
+
+      expect(acknowledge).toHaveBeenCalledWith("Seat the unit", undefined, { reads: [] });
+    });
+
+    it("refuses a unit whose family takes no name before anything is sent", async () => {
+      const dut = reader({});
+
+      await expect(
+        runCaptureProcedure(
+          NAMING_PROCEDURE,
+          context({ rig: { dut, lamp: setpointTarget() }, device: { name: "Ambit 07" } }),
+        ),
+      ).rejects.toBeInstanceOf(ProcedureRigError);
+      expect(dut.read?.execute).not.toHaveBeenCalled();
     });
   });
 

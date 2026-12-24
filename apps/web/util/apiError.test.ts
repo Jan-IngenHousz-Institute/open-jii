@@ -266,8 +266,20 @@ describe("describeReason", () => {
     );
   });
 
-  it("has no sentence for values the code does not declare", () => {
-    expect(describeReason("UNIT_MISMATCH", { family: "multispeq" }, translate(), "en-US")).toBeNull();
+  // The bench raises a reason code of its own when a unit reads back another name.
+  it("reads a code the bench raised as the code's sentence", () => {
+    const names = { registeredName: "Ambit 07", unitName: "Ambit 0" };
+
+    expect(describeReason("UNIT_NAME_MISMATCH", names, translate(), "en-US")).toBe(
+      "errors.reason.UNIT_NAME_MISMATCH:Ambit 07:Ambit 0",
+    );
+  });
+
+  it("has no sentence for an unlisted code, or for values the code does not declare", () => {
+    expect(describeReason("BAD_REQUEST", {}, translate(), "en-US")).toBeNull();
+    expect(
+      describeReason("UNIT_NAME_MISMATCH", { registeredName: "Ambit 07" }, translate(), "en-US"),
+    ).toBeNull();
   });
 });
 

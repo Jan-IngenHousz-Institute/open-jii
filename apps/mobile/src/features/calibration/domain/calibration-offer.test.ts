@@ -62,6 +62,21 @@ describe("needsNoBench", () => {
   it("does not hold once a bench instrument is declared", () => {
     expect(needsNoBench(version("automated", WITH_LAMP).captureProcedure)).toBe(false);
   });
+
+  it("does not hold for a procedure that writes the device's name onto the sensor", () => {
+    expect(
+      needsNoBench({
+        instruments: SENSOR_ONLY,
+        steps: [
+          {
+            kind: "read",
+            series: "unit_name",
+            read: [{ instrument: "dut", command: "set_name,{device.name}", as: "name" }],
+          },
+        ],
+      }),
+    ).toBe(false);
+  });
 });
 
 describe("calibrationOffer", () => {

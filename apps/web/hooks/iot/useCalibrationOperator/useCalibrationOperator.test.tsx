@@ -68,6 +68,44 @@ describe("useCalibrationOperator", () => {
     expect(result.current.pending).toBeNull();
   });
 
+  it("surfaces a name about to be written beside the unit's current one", async () => {
+    const { result } = renderHook(() => useCalibrationOperator());
+
+    let answer: Promise<boolean> | undefined;
+    act(() => {
+      answer = result.current.port.confirmName({ name: "Ambit 07", current: "AmbitV003" });
+    });
+
+    expect(result.current.pending).toMatchObject({
+      kind: "confirmName",
+      change: { name: "Ambit 07", current: "AmbitV003" },
+    });
+
+    act(() => {
+      const pending = result.current.pending;
+      if (pending?.kind === "confirmName") pending.resolve(true);
+    });
+
+    await expect(answer).resolves.toBe(true);
+    expect(result.current.pending).toBeNull();
+  });
+
+  // Leaving at the name prompt writes nothing, so it reads as a cancelled write.
+  it("declines an open name write when cancelled", async () => {
+    const { result } = renderHook(() => useCalibrationOperator());
+
+    let answer: Promise<boolean> | undefined;
+    act(() => {
+      answer = result.current.port.confirmName({ name: "Ambit 07", current: undefined });
+    });
+
+    act(() => {
+      result.current.cancel();
+    });
+
+    await expect(answer).resolves.toBe(false);
+  });
+
   // A value the operator never typed must not be recorded; the failed read aborts the run.
   it("fails an open value request when cancelled", async () => {
     const { result } = renderHook(() => useCalibrationOperator());

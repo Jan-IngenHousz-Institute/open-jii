@@ -32,6 +32,7 @@ import { RetireIotDeviceUseCase } from "../application/use-cases/retire-iot-devi
 import { RevokeIotCredentialsUseCase } from "../application/use-cases/revoke-iot-credentials/revoke-iot-credentials";
 import { RotateIotCredentialsUseCase } from "../application/use-cases/rotate-iot-credentials/rotate-iot-credentials";
 import { SetIotDeviceBenchReferenceUseCase } from "../application/use-cases/set-iot-device-bench-reference/set-iot-device-bench-reference";
+import { UpdateIotDeviceUseCase } from "../application/use-cases/update-iot-device/update-iot-device";
 
 @Controller()
 export class IotDeviceController {
@@ -48,6 +49,7 @@ export class IotDeviceController {
     private readonly getIotFleetMonitoringUseCase: GetIotFleetMonitoringUseCase,
     private readonly listDeviceObservedExperimentsUseCase: GetDeviceObservedExperimentsUseCase,
     private readonly getIotDeviceFirmwareHistoryUseCase: GetIotDeviceFirmwareHistoryUseCase,
+    private readonly updateIotDeviceUseCase: UpdateIotDeviceUseCase,
     private readonly deleteIotDeviceUseCase: DeleteIotDeviceUseCase,
     private readonly issueIotCredentialsUseCase: IssueIotCredentialsUseCase,
     private readonly revokeIotCredentialsUseCase: RevokeIotCredentialsUseCase,
@@ -282,6 +284,25 @@ export class IotDeviceController {
       }
 
       return throwOrpcFailure(result, this.logger, "getDeviceMonitoring");
+    });
+  }
+
+  @CanAccess({
+    resource: "device",
+    action: DEVICE_ACTION_ACCESS.rename.access,
+    param: "deviceId",
+  })
+  @Implement(iotContract.updateIotDevice)
+  updateIotDevice(@Session() session: UserSession) {
+    return implement(iotContract.updateIotDevice).handler(async ({ input }) => {
+      const { deviceId, ...body } = input;
+      const result = await this.updateIotDeviceUseCase.execute(deviceId, body, session.user.id);
+
+      if (result.isSuccess()) {
+        return formatDates(result.value);
+      }
+
+      return throwOrpcFailure(result, this.logger, "updateIotDevice");
     });
   }
 

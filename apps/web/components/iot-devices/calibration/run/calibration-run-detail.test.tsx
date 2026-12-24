@@ -446,6 +446,28 @@ describe("CalibrationRunDetail", () => {
     expect(screen.queryByText("iot.calibration.run.benchInstruments")).toBeNull();
   });
 
+  it("shows the unit's name before and after a run that wrote it", async () => {
+    server.mount(contract.iot.getCalibrationRun, {
+      body: createCalibrationRunDetail({
+        id: RUN_ID,
+        deviceId: DEVICE_ID,
+        unitName: { before: "Bench-7", after: "Greenhouse PAR 7" },
+      }),
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText("iot.calibration.run.unitName")).toBeInTheDocument();
+    expect(screen.getByText("Greenhouse PAR 7")).toBeInTheDocument();
+  });
+
+  it("shows no unit name for a run that wrote none", async () => {
+    renderDetail();
+
+    expect(await screen.findByText("MiniPAR bench v1")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.run.unitName")).toBeNull();
+  });
+
   it("returns to the list", async () => {
     const onBack = renderDetail();
 

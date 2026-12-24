@@ -14,8 +14,20 @@ import type {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
-import type { CaptureProcedure, CapturePayload, ProcedureProgress } from "@repo/iot";
-import { ProcedureAborted, runCaptureProcedure, runVerificationProcedure } from "@repo/iot";
+import type { ReasonRefusal } from "@repo/api/shared/errors";
+import type {
+  CaptureProcedure,
+  CapturePayload,
+  ProcedureDevice,
+  ProcedureProgress,
+  UnitNameWrite,
+} from "@repo/iot";
+import {
+  ProcedureAborted,
+  UnitNameMismatch,
+  runCaptureProcedure,
+  runVerificationProcedure,
+} from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 /** The interpreter never yields null cells in practice; the contract has no room for them. */
@@ -31,14 +43,32 @@ export function toRunPayload(payload: CapturePayload): CalibrationRunPayload {
 
 /** How a phase ended. Anything short of captured carries what the bench had read by then. */
 export type PhaseResult =
-  | { kind: "captured"; payload: CalibrationRunPayload; skipped: SkippedSeriesList }
+  | {
+      kind: "captured";
+      payload: CalibrationRunPayload;
+      skipped: SkippedSeriesList;
+      unitName?: UnitNameWrite;
+    }
   | PhaseFailure;
 
 export type PhaseFailure =
   | { kind: "stopped"; partial: CalibrationRunPayload }
   | { kind: "disconnected" }
   | { kind: "noProcedure" }
-  | { kind: "failed"; message: string; partial: CalibrationRunPayload };
+  | {
+      kind: "failed";
+      message: string;
+      partial: CalibrationRunPayload;
+      /** A failure the bench names by a listed reason code, with the values its sentence needs. */
+      reason?: ReasonRefusal;
+    };
+
+function reasonOf(caught: unknown): ReasonRefusal | undefined {
+  const cause = caught instanceof ProcedureAborted ? caught.reason : caught;
+  return cause instanceof UnitNameMismatch
+    ? { code: cause.code, details: { ...cause.details } }
+    : undefined;
+}
 
 /** A family whose firmware announces no identifier leaves the question open, rather than implying a match. */
 export type UnitIdentity =
@@ -153,7 +183,7 @@ export function useCalibrationCapture(
   rigRef.current = rig;
 
   const runPhase = useCallback(
-    (run: typeof runCaptureProcedure): Promise<PhaseResult> => {
+    (run: typeof runCaptureProcedure, device: ProcedureDevice): Promise<PhaseResult> => {
       if (inFlightRef.current) {
         return inFlightRef.current;
       }
@@ -183,6 +213,7 @@ export function useCalibrationCapture(
           const result = await run(procedure, {
             rig: rigRef.current.bindings,
             operator: operator.port,
+            device,
             signal: controller.signal,
             onProgress: (event) => setEvents((previous) => [...previous, event]),
           });
@@ -190,6 +221,7 @@ export function useCalibrationCapture(
             kind: "captured",
             payload: toRunPayload(result.payload),
             skipped: result.skipped,
+            ...(result.unitName !== undefined ? { unitName: result.unitName } : {}),
           };
         } catch (caught) {
           const partial =
@@ -198,7 +230,7 @@ export function useCalibrationCapture(
           // it unwinds with underneath, the stop is what happened.
           const outcome: PhaseFailure = controller.signal.aborted
             ? { kind: "stopped", partial }
-            : { kind: "failed", message: messageOf(caught), partial };
+            : { kind: "failed", message: messageOf(caught), partial, reason: reasonOf(caught) };
           setFailure(outcome);
           return outcome;
         } finally {
@@ -220,8 +252,15 @@ export function useCalibrationCapture(
     [connection, operator.port, procedure],
   );
 
-  const capture = useCallback(() => runPhase(runCaptureProcedure), [runPhase]);
-  const verify = useCallback(() => runPhase(runVerificationProcedure), [runPhase]);
+  // The device is the one the run is recorded against, known only once the unit is.
+  const capture = useCallback(
+    (device: ProcedureDevice) => runPhase(runCaptureProcedure, device),
+    [runPhase],
+  );
+  const verify = useCallback(
+    (device: ProcedureDevice) => runPhase(runVerificationProcedure, device),
+    [runPhase],
+  );
 
   const disconnectAll = connections.disconnectAll;
 

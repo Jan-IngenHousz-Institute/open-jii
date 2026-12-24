@@ -39,6 +39,7 @@ import {
   zTimezoneNotInFirmwareDetails,
   zTransferRefusalDetails,
   zUnitMismatchDetails,
+  zUnitNameMismatchDetails,
   zWrongChipDetails,
 } from "./errors.ts";
 
@@ -373,5 +374,19 @@ describe("zBenchReferenceDetails", () => {
 
   it("refuses values without the device serial", () => {
     expect(zBenchReferenceDetails.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("zUnitNameMismatchDetails", () => {
+  it("is listed, with both names", () => {
+    expect(REASON_CODES.UNIT_NAME_MISMATCH).toBe(zUnitNameMismatchDetails);
+    expect(
+      zUnitNameMismatchDetails.safeParse({ registeredName: "Ambit 07", unitName: "Ambit 0" })
+        .success,
+    ).toBe(true);
+  });
+
+  it("refuses values without the name the unit read back", () => {
+    expect(zUnitNameMismatchDetails.safeParse({ registeredName: "Ambit 07" }).success).toBe(false);
   });
 });

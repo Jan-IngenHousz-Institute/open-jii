@@ -23,6 +23,7 @@ export const DEVICE_ACTION_ACCESS = {
   viewCalibrationHistory: { access: "read" },
   onboard: { access: "manage" },
   addToGroup: { access: "manage" },
+  rename: { access: "manage" },
   retire: { access: "manage" },
   reinstate: { access: "manage" },
   delete: { access: "manage" },

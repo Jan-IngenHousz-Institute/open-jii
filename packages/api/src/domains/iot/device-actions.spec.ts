@@ -35,6 +35,7 @@ describe("DEVICE_ACTION_ACCESS", () => {
       "onboard",
       "reinstate",
       "rejectCalibration",
+      "rename",
       "retire",
       "writeCalibration",
       "writeConfiguration",

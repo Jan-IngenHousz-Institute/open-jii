@@ -32,7 +32,7 @@ export const MINIPAR_COMMANDS = {
   SPEC_SET_ATIME: "spec_set_atime", // 0-255 or "error:*"
   SPEC_SET_ASTEP: "spec_set_astep",
   SPEC_SET_GAIN:  "spec_set_gain",
-  SET_NAME:       "set_name",       // set_name,<string>: keeps the first 19 characters
+  SET_NAME:       "set_name",       // set_name,<string>: replies the name it kept
   GET_NAME:       "get_name",
 
   // Calibration writers and their readbacks
@@ -49,3 +49,6 @@ export const MINIPAR_COMMANDS = {
  * and the unit does not restart.
  */
 export const MINIPAR_SERIAL_PROTOCOL = [{ label: MINIPAR_COMMANDS.HELLO }];
+
+/** The longest name a MiniPAR keeps whole: `set_name` copies into a 20-byte buffer, terminator included. */
+export const MINIPAR_NAME_MAX_LENGTH = 19;

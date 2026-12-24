@@ -394,6 +394,17 @@ export class IotDeviceRepository {
     });
   }
 
+  async rename(deviceId: string, name: string): Promise<Result<IotDeviceDto | null>> {
+    return tryCatch(async () => {
+      const results = await this.database
+        .update(iotDevices)
+        .set({ name })
+        .where(eq(iotDevices.id, deviceId))
+        .returning(deviceColumns);
+      return results.length === 0 ? null : results[0];
+    });
+  }
+
   async update(
     tx: DbOrTx,
     deviceId: string,
