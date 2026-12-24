@@ -94,6 +94,8 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   private writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
   private connected = false;
+  /** Stays true when the reads gave up, as the port is still held then. */
+  private isPortOpen = false;
   private dataCallback?: (data: string) => void;
   private bytesCallback?: (data: Uint8Array) => void;
   private statusCallback?: (connected: boolean, error?: Error) => void;
@@ -270,6 +272,7 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
     if (this.port) {
       try {
         await this.port.close();
+        this.isPortOpen = false;
       } catch (error) {
         this.log.error("Error closing port:", error);
       }
@@ -286,7 +289,7 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
       throw new Error("Serial port was never opened");
     }
 
-    if (this.connected) {
+    if (this.isPortOpen) {
       await this.disconnect();
     }
     this.removeDisconnectListener();
@@ -359,6 +362,7 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
     }
 
     const adapter = new WebSerialAdapter(port, logger);
+    adapter.isPortOpen = true;
 
     // Set up writer
     if (port.writable) {

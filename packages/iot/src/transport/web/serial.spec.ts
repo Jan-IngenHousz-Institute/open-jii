@@ -305,7 +305,11 @@ describe("WebSerialAdapter", () => {
     /** A port whose stream can fail: the browser gives a new one after a line error, none after a loss. */
     function failingPort() {
       let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
-      const close = vi.fn<SerialPort["close"]>(() => Promise.resolve());
+      let isOpen = false;
+      const close = vi.fn<SerialPort["close"]>(() => {
+        isOpen = false;
+        return Promise.resolve();
+      });
 
       function openStream() {
         port.readable = new ReadableStream<Uint8Array>({
@@ -319,6 +323,8 @@ describe("WebSerialAdapter", () => {
         readable: null,
         writable: null,
         open: () => {
+          if (isOpen) return Promise.reject(new Error("The port is already open."));
+          isOpen = true;
           openStream();
           port.writable = new WritableStream<Uint8Array>();
           return Promise.resolve();
@@ -403,6 +409,21 @@ describe("WebSerialAdapter", () => {
 
       expect(statuses).toEqual([false]);
       expect(adapter.isConnected()).toBe(false);
+    });
+
+    it("closes a port it gave up reading before it opens it again", async () => {
+      const { adapter, breakLine, close } = await connected();
+      for (let error = 0; error < 10; error += 1) {
+        breakLine();
+        await flush();
+      }
+      expect(adapter.isConnected()).toBe(false);
+
+      const reopened = await adapter.reopen({ baudRate: 9600 });
+
+      expect(close).toHaveBeenCalledOnce();
+      expect(reopened.isConnected()).toBe(true);
+      await reopened.disconnect();
     });
 
     it("starts the count again once a byte arrives", async () => {
