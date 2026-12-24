@@ -19,7 +19,10 @@ export interface FirmwareImage {
 
 export interface StoredFirmwareImage {
   key: string;
-  /** The address AWS IoT presigns when a job document names it. */
+  /**
+   * A job document has to name it as `${aws:iot:s3-presigned-url:<url>}`. Without that wrapper AWS
+   * sends the device this bare address, which a private bucket refuses.
+   */
   url: string;
 }
 
