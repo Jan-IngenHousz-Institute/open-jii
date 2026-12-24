@@ -431,8 +431,8 @@ export class TestHarness {
   };
 
   /** Signs a user in for a request that does not go through this harness, such as a stream. */
-  public signIn(userId: string) {
-    this.mockUserSession(userId);
+  public signIn(userId: string, session?: { id: string; token: string }) {
+    this.mockUserSession(userId, session);
   }
 
   // Mock the Better Auth session for testing

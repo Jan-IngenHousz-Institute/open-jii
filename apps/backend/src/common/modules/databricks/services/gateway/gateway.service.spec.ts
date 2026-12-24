@@ -100,10 +100,25 @@ describe("DatabricksGatewayService", () => {
   it("stops waiting at the timeout", async () => {
     nock(host).post(path).delay(1000).reply(200, embeddings(1));
 
-    const result = await gateway.embed(["one"], 50);
+    const result = await gateway.embed(["one"], { timeoutMs: 50 });
 
     assertFailure(result);
     expect(result.error.statusCode).toBe(503);
+  });
+
+  it("leaves a request that is cancelled, and does not repeat it", async () => {
+    const error = vi.spyOn(Logger.prototype, "error").mockReturnValue(undefined);
+    nock(host).post(path).reply(503);
+    const second = nock(host).post(path).reply(200, embeddings(1));
+    const cancel = new AbortController();
+
+    const embedding = gateway.embed(["one"], { signal: cancel.signal });
+    setTimeout(() => cancel.abort(), 100);
+
+    assertFailure(await embedding);
+    assertFailure(await gateway.embed(["one"], { signal: cancel.signal }));
+    expect(second.isDone()).toBe(false);
+    expect(error).toHaveBeenCalledTimes(0);
   });
 
   it.each([

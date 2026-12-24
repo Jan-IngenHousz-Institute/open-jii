@@ -1,11 +1,100 @@
 import { z } from "zod";
 
 import { zPaginated } from "../../shared/listing.ts";
+import {
+  zExperimentDataFilter,
+  zExperimentDataFlagged,
+  zExperimentDataJoin,
+  zExperimentDataTable,
+} from "../experiment/data/experiment-data.schema.ts";
+import { zSearchResultType } from "../search/search.schema.ts";
 
+/** Holds marks such as `【2】`, each after the claim that rests on the source with that number. */
 const zAssistantTextPart = z.object({ type: z.literal("text"), text: z.string() });
 
-/** An answer is its parts in the order they were produced. */
-export const zAssistantAnswer = z.array(z.discriminatedUnion("type", [zAssistantTextPart]));
+/** One thing the assistant looks at. It says neither what was asked for nor what was found. */
+const zAssistantStepPart = z.object({
+  type: z.literal("step"),
+  /** Counts from 1 within the answer. */
+  step: z.int(),
+  code: z.enum([
+    "search",
+    "experiments",
+    "experiment",
+    "protocol",
+    "macro",
+    "workbook",
+    "item",
+    "tables",
+    "measurements",
+    "docs",
+    "papers",
+    "library",
+    "operations",
+    "platform",
+  ]),
+  /** Stays at `started` when the answer ended in the middle of the step. */
+  state: z.enum(["started", "finished"]),
+});
+
+const zAssistantPassage = z.object({
+  title: z.string(),
+  heading: z.string().nullable(),
+  /** Opens the page or article at the heading. */
+  url: z.url({ protocol: /^https?$/ }),
+  /** Plain text, as stored when the question was asked. */
+  passage: z.string(),
+});
+
+/** What a claim rests on. The backend fills it from what it read, never from the model's text. */
+export const zAssistantSource = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("item"),
+    itemType: zSearchResultType,
+    title: z.string(),
+    /** Within the platform, such as `/platform/protocols/{id}`. */
+    path: z.string(),
+  }),
+  z.object({
+    kind: z.literal("data"),
+    /** The experiment's name. */
+    title: z.string(),
+    path: z.string(),
+    table: z.string(),
+    filters: z.array(z.object(zExperimentDataFilter.shape)),
+    /** The minute that rolling time filters, such as the last 24 hours, counted back from. */
+    filterEvaluatedAt: zExperimentDataTable.shape.filterEvaluatedAt.unwrap().nullable(),
+    flagged: zExperimentDataFlagged.nullable(),
+    /** How readings of a second table were matched to these rows. It holds that table's name. */
+    join: zExperimentDataJoin.nullable(),
+    /** Set when the assistant read the distinct values of one column, which are then its rows. */
+    column: z.string().nullable(),
+    /** The rows the assistant saw. */
+    rows: z.int(),
+    /** The rows that match the filters. Null for a summary, whose rows are its groups. */
+    totalRows: z.int().nullable(),
+  }),
+  zAssistantPassage.extend({ kind: z.literal("docs") }),
+  zAssistantPassage.extend({
+    kind: z.literal("paper"),
+    authors: z.array(z.string()),
+    year: z.int(),
+    licence: z.string(),
+  }),
+]);
+
+/** Sent before the first mark with its number. Only sources that the text marks are sent. */
+const zAssistantSourcePart = z.object({
+  type: z.literal("source"),
+  /** Counts from 1 within the answer, in the order of the first marks. */
+  number: z.int(),
+  source: zAssistantSource,
+});
+
+/** An answer is its parts in the order they were produced, each source before the text it is in. */
+export const zAssistantAnswer = z.array(
+  z.discriminatedUnion("type", [zAssistantTextPart, zAssistantStepPart, zAssistantSourcePart]),
+);
 
 const zAssistantFailureReason = z.enum([
   "provider_error",
@@ -22,9 +111,19 @@ const zAssistantEnding = z.object({
   failureReason: zAssistantFailureReason.nullable(),
 });
 
+// Postgres gives ids back in lower case, so a repeated id has to arrive that way too.
+const zAssistantId = z.guid().toLowerCase();
+
+/** The page a question is about. */
+export const zAssistantPage = z.object({
+  type: zSearchResultType.extract(["experiment", "protocol", "macro", "workbook", "dashboard"]),
+  id: zAssistantId,
+});
+
 export const zAssistantTurn = z.object({
   id: z.guid(),
   question: z.string(),
+  page: zAssistantPage.nullable(),
   state: z.enum(["running", ...zAssistantEnding.shape.state.options]),
   failureReason: zAssistantEnding.shape.failureReason,
   /** Whether asking a failed question again can help. */
@@ -35,12 +134,13 @@ export const zAssistantTurn = z.object({
   finishedAt: z.iso.datetime().nullable(),
 });
 
-const zAssistantTextEvent = z.object({ type: z.literal("text"), text: z.string() });
 const zAssistantEndEvent = zAssistantEnding.extend({ type: z.literal("end") });
 
 /** One entry of a turn's stored log, which ends with `end`. */
 export const zAssistantLogEvent = z.discriminatedUnion("type", [
-  zAssistantTextEvent,
+  zAssistantTextPart,
+  zAssistantStepPart,
+  zAssistantSourcePart,
   zAssistantEndEvent,
 ]);
 
@@ -49,7 +149,9 @@ export const zAssistantLogEvent = z.discriminatedUnion("type", [
  * `answer` is sent when the log is gone and replaces everything drawn so far.
  */
 export const zAssistantTurnEvent = z.discriminatedUnion("type", [
-  zAssistantTextEvent.extend({ position: z.int() }),
+  zAssistantTextPart.extend({ position: z.int() }),
+  zAssistantStepPart.extend({ position: z.int() }),
+  zAssistantSourcePart.extend({ position: z.int() }),
   zAssistantEndEvent.extend({ position: z.int(), canRetry: z.boolean() }),
   z.object({ type: z.literal("answer"), answer: zAssistantAnswer }),
   z.object({ type: z.literal("heartbeat") }),
@@ -79,9 +181,6 @@ export const zAssistantThread = zAssistantThreadSummary.extend({
   turns: z.array(zAssistantTurn),
 });
 
-// Postgres gives ids back in lower case, so a repeated id has to arrive that way too.
-const zAssistantId = z.guid().toLowerCase();
-
 const zAssistantInputText = z
   .string()
   .trim()
@@ -109,6 +208,7 @@ export const zSendAssistantQuestionInput = zAssistantThreadIdPathParam.extend({
   turnId: zAssistantId,
   /** At most ASSISTANT_QUESTION_MAX_LENGTH characters, refused with a reason code. */
   question: zAssistantInputText,
+  page: zAssistantPage.optional(),
 });
 
 export const zAssistantTurnPathParams = zAssistantThreadIdPathParam.extend({
@@ -143,6 +243,9 @@ export const zAssistantPreferences = z.object({
 export type AssistantAnswer = z.infer<typeof zAssistantAnswer>;
 export type AssistantEnding = z.infer<typeof zAssistantEnding>;
 export type AssistantFailureReason = z.infer<typeof zAssistantFailureReason>;
+export type AssistantPage = z.infer<typeof zAssistantPage>;
+export type AssistantSource = z.infer<typeof zAssistantSource>;
+export type AssistantStepCode = z.infer<typeof zAssistantStepPart>["code"];
 export type AssistantLogEvent = z.infer<typeof zAssistantLogEvent>;
 export type AssistantStatus = z.infer<typeof zAssistantStatus>;
 export type AssistantTurn = z.infer<typeof zAssistantTurn>;

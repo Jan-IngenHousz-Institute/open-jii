@@ -12,6 +12,12 @@ import { DatabricksAuthService } from "../auth/auth.service";
 import { DatabricksConfigService } from "../config/config.service";
 import { embeddingsResponseSchema } from "./gateway.types";
 
+interface RequestLimits {
+  timeoutMs?: number;
+  /** Ends the request once nobody needs the result any more. */
+  signal?: AbortSignal;
+}
+
 @Injectable()
 export class DatabricksGatewayService {
   private readonly logger = new Logger(DatabricksGatewayService.name);
@@ -37,7 +43,7 @@ export class DatabricksGatewayService {
   /** One embedding per text, in the order of the texts. */
   async embed(
     texts: string[],
-    timeoutMs = DatabricksConfigService.DEFAULT_REQUEST_TIMEOUT,
+    { timeoutMs = DatabricksConfigService.DEFAULT_REQUEST_TIMEOUT, signal }: RequestLimits = {},
   ): Promise<Result<number[][]>> {
     const embeddings: number[][] = [];
     for (
@@ -50,7 +56,7 @@ export class DatabricksGatewayService {
         "/embeddings",
         { model: DatabricksGatewayService.EMBEDDING_MODEL, input },
         embeddingsResponseSchema,
-        timeoutMs,
+        { timeoutMs, signal },
       );
       if (answer.isFailure()) return answer;
 
@@ -70,24 +76,32 @@ export class DatabricksGatewayService {
     path: string,
     body: object,
     schema: z.ZodType<T>,
-    timeoutMs: number,
+    { timeoutMs, signal }: RequestLimits & { timeoutMs: number },
   ): Promise<Result<T>> {
     for (let attempt = 1; ; attempt++) {
       const token = await this.authService.getAccessToken();
       if (token.isFailure()) return token;
 
+      const limits = answerLimits(timeoutMs);
       try {
         const response = await this.httpService.axiosRef.post<unknown>(
           `${this.configService.getHost()}${DatabricksGatewayService.GATEWAY_ENDPOINT}${path}`,
           body,
-          { headers: { Authorization: `Bearer ${token.value}` }, ...answerLimits(timeoutMs) },
+          {
+            ...limits,
+            headers: { Authorization: `Bearer ${token.value}` },
+            signal: signal ? AbortSignal.any([limits.signal, signal]) : limits.signal,
+          },
         );
         return success(schema.parse(response.data));
       } catch (error) {
+        if (signal?.aborted) return failure(AppError.unavailable("The request was cancelled"));
         const status = isAxiosError(error) ? error.response?.status : undefined;
         const isTemporary = status === 429 || (status !== undefined && status >= 500);
         if (isTemporary && attempt === 1) {
-          await delay(DatabricksGatewayService.RETRY_DELAY_MS);
+          await delay(DatabricksGatewayService.RETRY_DELAY_MS, undefined, { signal }).catch(
+            () => undefined,
+          );
           continue;
         }
 

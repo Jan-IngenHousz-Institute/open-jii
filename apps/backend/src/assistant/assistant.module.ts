@@ -4,9 +4,13 @@ import { AnalyticsAdapter } from "../common/modules/analytics/analytics.adapter"
 import { AnalyticsModule } from "../common/modules/analytics/analytics.module";
 import { DatabricksModule } from "../common/modules/databricks/databricks.module";
 import { DatabricksResponsesService } from "../common/modules/databricks/services/gateway/responses.service";
+import { ExperimentModule } from "../experiments/experiment.module";
+import { LibraryModule } from "../library/library.module";
 import { AnswerLogRetentionService } from "./application/services/answer-log-retention.service";
 import { AnswerRunnerService } from "./application/services/answer-runner.service";
 import { AnswerSettingsService } from "./application/services/answer-settings.service";
+import { AnswerToolsService } from "./application/services/answer-tools.service";
+import { PageReaderService } from "./application/services/page-reader.service";
 import { TurnWatchService } from "./application/services/turn-watch.service";
 import { DeleteThreadUseCase } from "./application/use-cases/delete-thread/delete-thread";
 import { GetPreferencesUseCase } from "./application/use-cases/get-preferences/get-preferences";
@@ -27,13 +31,15 @@ import { AssistantTurnRepository } from "./core/repositories/assistant-turn.repo
 import { AssistantController } from "./presentation/assistant.controller";
 
 @Module({
-  imports: [AnalyticsModule, DatabricksModule],
+  imports: [AnalyticsModule, DatabricksModule, ExperimentModule, LibraryModule],
   controllers: [AssistantController],
   providers: [
     { provide: ANALYTICS_PORT, useExisting: AnalyticsAdapter },
     { provide: ANSWER_MODEL, useExisting: DatabricksResponsesService },
     AnswerSettingsService,
     AnswerRunnerService,
+    AnswerToolsService,
+    PageReaderService,
     AnswerLogRetentionService,
     TurnWatchService,
     AssistantThreadRepository,

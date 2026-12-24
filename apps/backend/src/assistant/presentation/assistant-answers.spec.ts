@@ -17,7 +17,7 @@ import type { Transaction } from "@repo/database";
 import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapter";
 import { DatabricksResponsesService } from "../../common/modules/databricks/services/gateway/responses.service";
 import { AppError, assertSuccess, failure } from "../../common/utils/fp-utils";
-import { AnswerClient, textOf } from "../../test/assistant/answer-client";
+import { AnswerClient, storeSession, textOf } from "../../test/assistant/answer-client";
 import { useScriptedModel } from "../../test/assistant/scripted-model";
 import type { ScriptedCall } from "../../test/assistant/scripted-model";
 import { TestHarness } from "../../test/test-harness";
@@ -53,8 +53,9 @@ describe("answers", () => {
   beforeEach(async () => {
     await first.beforeEach();
     userId = await first.createTestUser();
-    one = new AnswerClient(first, userId);
-    two = new AnswerClient(second, userId);
+    const session = await storeSession(first, userId);
+    one = new AnswerClient(first, userId, session);
+    two = new AnswerClient(second, userId, session);
     calls = useScriptedModel(apps);
     settings = { isEnabled: true };
     for (const app of apps) {
@@ -163,7 +164,7 @@ describe("answers", () => {
 
     it("refuses a question for someone else's thread as if it were missing", async () => {
       const { threadId, turnId, call } = await askOne();
-      const other = new AnswerClient(second, await first.createTestUser());
+      const other = await AnswerClient.signIn(second, await first.createTestUser());
       await other.ask(threadId).expect(404);
       await other.stop(threadId, turnId).expect(404);
       expect((await other.watch(threadId, turnId)).status).toBe(404);
@@ -255,7 +256,7 @@ describe("answers", () => {
       await one.stop(threadId, stopped.turnId).expect(200);
 
       const { call: last } = await askOne(threadId, "Four?");
-      expect(last.request.messages.slice(1)).toEqual([
+      expect(last.request.messages.slice(2)).toEqual([
         { role: "user", content: "One?" },
         { role: "assistant", content: "First." },
         { role: "user", content: "Three?" },
@@ -295,7 +296,7 @@ describe("answers", () => {
       await deleteThread(threadId).expect(204);
       await first.database.delete(assistantDeletedThreads);
 
-      const other = new AnswerClient(second, await first.createTestUser());
+      const other = await AnswerClient.signIn(second, await first.createTestUser());
       const otherTurnId = randomUUID();
       await other.ask(threadId, otherTurnId, "Theirs?").expect(200);
       await eventually(() => expect(calls).toHaveLength(1));
@@ -350,7 +351,7 @@ describe("answers", () => {
       const { threadId, turnId, call } = await askOne();
       const { events, ended: over } = await two.watch(threadId, turnId);
 
-      for (const text of ["Quantum ", "yield ", "is a ratio."]) {
+      for (const text of ["Quantum", " yield", " is a ratio."]) {
         call.say(text);
         await eventually(() => expect(textOf(events)).toContain(text));
       }
@@ -372,17 +373,17 @@ describe("answers", () => {
     it("continues after a reload with nothing missing or doubled", async () => {
       const { threadId, turnId, call } = await askOne();
       const before = await two.watch(threadId, turnId);
-      call.say("One 🌱 ");
+      call.say("One 🌱");
       await eventually(() => expect(before.events).toHaveLength(1));
       before.leave();
       await before.ended;
       const seen = before.events[0];
       const position = seen.type === "text" ? seen.position : 0;
 
-      call.say("two ");
+      call.say(" two");
       const after = await one.watch(threadId, turnId, position);
-      await eventually(() => expect(textOf(after.events)).toBe("two "));
-      call.say("three").end();
+      await eventually(() => expect(textOf(after.events)).toBe(" two"));
+      call.say(" three").end();
       await after.ended;
 
       const whole = await two.watch(threadId, turnId);
@@ -444,7 +445,7 @@ describe("answers", () => {
       const { events, ended: over } = await two.watch(threadId, turnId);
 
       await deleteThread(threadId).expect(204);
-      const other = new AnswerClient(second, await first.createTestUser());
+      const other = await AnswerClient.signIn(second, await first.createTestUser());
       await other.ask(randomUUID(), turnId, "Theirs?").expect(200);
       await eventually(() => expect(calls).toHaveLength(2));
       calls[1].say("Their answer.").end();
@@ -499,7 +500,7 @@ describe("answers", () => {
       async () => {
         const { threadId, turnId, call } = await askOne();
         const { events, ended: over } = await two.watch(threadId, turnId);
-        call.say("Before. ");
+        call.say("Before.");
         await eventually(() => expect(events).toHaveLength(1));
 
         first.sessionLookup.mockResolvedValue(null);
@@ -507,9 +508,9 @@ describe("answers", () => {
         call.say("After.").end();
         await ended(turnId);
 
-        expect(textOf(events)).toBe("Before. ");
+        expect(textOf(events)).toBe("Before.");
         expect((await storedTurn(turnId)).answer).toEqual([
-          { type: "text", text: "Before. After." },
+          { type: "text", text: "Before.After." },
         ]);
       },
       15_000 + SIGN_IN_CHECK_MS,
@@ -788,7 +789,7 @@ describe("answers", () => {
       const { threadId, turnId } = await deadTurn();
       await expireLease(turnId);
       const before = await storedTurn(turnId);
-      const other = new AnswerClient(second, await first.createTestUser());
+      const other = await AnswerClient.signIn(second, await first.createTestUser());
       await other.thread(threadId).expect(404);
       await other.ask(threadId).expect(404);
       expect(await storedTurn(turnId)).toEqual(before);
@@ -896,7 +897,8 @@ describe("answers", () => {
       ).mockResolvedValue({ isEnabled: true });
       const threadId = randomUUID();
       const turnId = randomUUID();
-      await new AnswerClient(leaving, userId).ask(threadId, turnId).expect(200);
+      const client = await AnswerClient.signIn(leaving, userId);
+      await client.ask(threadId, turnId).expect(200);
       await eventually(() => expect(calls).toHaveLength(1));
       calls[0].say("Unfinished");
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -1104,7 +1106,7 @@ describe("answers", () => {
   it("saves nothing after the account is closed, and ends its stream", async () => {
     const { threadId, turnId, call } = await askOne();
     const { events, ended: over } = await two.watch(threadId, turnId);
-    call.say("Before. ");
+    call.say("Before.");
     await eventually(() => expect(events).toHaveLength(1));
 
     await closeAccount();
@@ -1112,7 +1114,7 @@ describe("answers", () => {
     await over;
     await eventually(() => expect(call.request.signal.aborted).toBe(true));
 
-    expect(textOf(events)).toBe("Before. ");
+    expect(textOf(events)).toBe("Before.");
     expect(await first.database.select().from(assistantTurns)).toEqual([]);
     expect(await first.database.select().from(assistantTurnEvents)).toEqual([]);
     expect(await usageDay()).toBeUndefined();

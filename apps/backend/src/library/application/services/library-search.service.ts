@@ -50,12 +50,12 @@ export class LibrarySearchService {
    */
   async search(
     question: string,
-    options: { limit: number; kind?: LibraryKind },
+    options: { limit: number; kind?: LibraryKind; signal?: AbortSignal },
   ): Promise<Result<LibrarySearchResult>> {
     // Postgres refuses a NUL character.
     const text = question.replaceAll("\0", " ");
     const embedding = this.gateway.isConfigured()
-      ? await this.gateway.embed([text], QUESTION_TIMEOUT_MS)
+      ? await this.gateway.embed([text], { timeoutMs: QUESTION_TIMEOUT_MS, signal: options.signal })
       : null;
     const vector = embedding?.isSuccess() ? embedding.value[0] : null;
 

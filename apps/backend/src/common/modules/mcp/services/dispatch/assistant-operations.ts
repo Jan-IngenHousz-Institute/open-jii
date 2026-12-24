@@ -5,7 +5,9 @@ import {
   Injectable,
   InternalServerErrorException,
 } from "@nestjs/common";
-import type { z } from "zod";
+import { McpRegistry } from "@nestjs/mcp";
+import type { McpContext, McpToolEntry } from "@nestjs/mcp";
+import { z } from "zod";
 
 import type { DatabaseInstance } from "@repo/database";
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
@@ -22,6 +24,21 @@ import { findOperations, OperationCatalogue } from "../catalogue/operation-catal
 import { approvalNote, CHANGE_GROUPS, needsApproval, READS_FOR_CHANGES } from "./assistant-changes";
 import { invalidInput } from "./operation-guidance";
 import { callInput, findInput, OperationTools } from "./operation-tools";
+
+/** What a connected app has with basic access, except for asking who it works for. */
+const ASSISTANT_TOOLS = [
+  "search",
+  "fetch",
+  "list_experiments",
+  "list_experiment_tables",
+  "read_experiment_rows",
+  "find_operation",
+  "call_operation",
+] as const satisfies ToolName[];
+
+export type AssistantToolName = (typeof ASSISTANT_TOOLS)[number];
+
+const zStructured = z.object({ structuredContent: z.record(z.string(), z.unknown()) });
 
 /** The researcher's yes to one change, exactly as it was shown to them. */
 export interface ChangeApproval {
@@ -59,7 +76,51 @@ export class AssistantOperations {
     private readonly operations: OperationTools,
     private readonly calls: McpCalls,
     private readonly reporter: ErrorReporterService,
+    private readonly registry: McpRegistry,
   ) {}
+
+  /** The tools as connected apps get them. */
+  tools() {
+    return ASSISTANT_TOOLS.map((name) => ({
+      name,
+      description: TOOL_REGISTRY[name].description,
+      inputSchema: publishSchema(this.entry(name).inputSchema, "input"),
+    }));
+  }
+
+  /**
+   * Runs a tool and gives the content a connected app would get. Throws an HttpException whose
+   * message is safe to show the model.
+   */
+  async use(
+    caller: AssistantCaller,
+    tool: AssistantToolName,
+    input: unknown,
+    signal: AbortSignal,
+  ): Promise<unknown> {
+    if (tool === "find_operation") {
+      return { operations: await this.find(caller, checked(findInput, input).query) };
+    }
+    if (tool === "call_operation") return this.call(caller, checked(callInput, input), signal);
+
+    const authority = this.authorityFor(caller);
+    return this.record(tool, authority, async () => {
+      const { handler, inputSchema } = this.entry(tool);
+      const args = checked(inputSchema, input);
+      await authority.resolve();
+      signal.throwIfAborted();
+      // The basic tools read nothing else from their context.
+      const context = { authInfo: authority.agent, signal } as McpContext;
+      const result = await handler(args, context);
+      const structured = zStructured.safeParse(result);
+      return structured.success ? structured.data.structuredContent : result;
+    });
+  }
+
+  /** The check before every tool, for a tool that is the assistant's own. */
+  async requireAccess(caller: AssistantCaller): Promise<void> {
+    await this.authorityFor(caller).resolve();
+  }
 
   /** The operations this researcher may use now that match the query, best first. */
   async find(caller: AssistantCaller, query: string) {
@@ -135,9 +196,15 @@ export class AssistantOperations {
       } catch (error) {
         reportMcpFailure(this.reporter, error, "tool", tool, undefined);
         if (error instanceof HttpException) throw error;
-        throw new InternalServerErrorException();
+        throw new InternalServerErrorException("Internal server error");
       }
     });
+  }
+
+  private entry(name: AssistantToolName): McpToolEntry & { inputSchema: z.ZodType } {
+    const entry = this.registry.tools.find((tool) => tool.name === name);
+    if (!(entry?.inputSchema instanceof z.ZodType)) throw new Error(`No tool named ${name}`);
+    return { ...entry, inputSchema: entry.inputSchema };
   }
 }
 

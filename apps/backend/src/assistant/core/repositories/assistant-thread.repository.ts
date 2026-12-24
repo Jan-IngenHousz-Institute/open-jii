@@ -117,21 +117,23 @@ export class AssistantThreadRepository {
   }
 
   delete(id: string, userId: string): Promise<Result<boolean>> {
-    return tryCatch(() =>
-      this.database.transaction(async (tx) => {
+    return tryCatch(async () => {
+      const ended = await this.database.transaction(async (tx) => {
         const threads = await tx
           .select({ id: assistantThreads.id })
           .from(assistantThreads)
           .where(ownThread(id, userId))
           .for("update");
-        if (threads.length === 0) return false;
+        if (threads.length === 0) return null;
         // Stopped first, so what it used is still charged to the day.
-        await this.turns.closeRunningIn(tx, id);
+        const stopped = await this.turns.closeRunningIn(tx, id);
         await tx.delete(assistantThreads).where(eq(assistantThreads.id, id));
         await tx.insert(assistantDeletedThreads).values({ threadId: id });
-        return true;
-      }),
-    );
+        return stopped;
+      });
+      this.turns.logEnded(ended ?? []);
+      return ended !== null;
+    });
   }
 
   /** Forgets the deleted threads that no late send can still bring back. */

@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import { contract } from "@repo/api/contract";
-import type { AssistantTurnEvent } from "@repo/api/domains/assistant/assistant.schema";
+import type {
+  AssistantPage,
+  AssistantTurnEvent,
+} from "@repo/api/domains/assistant/assistant.schema";
+import { sessions } from "@repo/database";
 
 import type { TestHarness } from "../test-harness";
 
@@ -9,16 +13,36 @@ export const WEB_ORIGIN = "http://localhost:3000";
 
 const routes = contract.assistant;
 
+/** The stored session that every tool and every call to the model asks for. */
+export async function storeSession(app: TestHarness, userId: string) {
+  const [session] = await app.database
+    .insert(sessions)
+    .values({ userId, token: randomUUID(), expiresAt: new Date(Date.now() + 600_000) })
+    .returning({ id: sessions.id, token: sessions.token });
+  return session;
+}
+
 /** What the web app does with one app instance, as the signed-in researcher. */
 export class AnswerClient {
   constructor(
     private readonly app: TestHarness,
     private readonly userId: string,
+    private readonly session: { id: string; token: string },
   ) {}
 
-  ask(threadId: string, turnId: string = randomUUID(), question = "What is quantum yield?") {
+  /** For someone who has just signed in. */
+  static async signIn(app: TestHarness, userId: string) {
+    return new AnswerClient(app, userId, await storeSession(app, userId));
+  }
+
+  ask(
+    threadId: string,
+    turnId: string = randomUUID(),
+    question = "What is quantum yield?",
+    page?: AssistantPage,
+  ) {
     const path = this.app.resolveOrpcPath(routes.sendQuestion, { id: threadId });
-    return this.signedIn(this.app.post(path)).send({ turnId, question });
+    return this.signedIn(this.app.post(path)).send({ turnId, question, page });
   }
 
   stop(threadId: string, turnId: string) {
@@ -38,7 +62,7 @@ export class AnswerClient {
 
   /** Follows a turn. `events` grows while the stream is open, and `ended` resolves once it is not. */
   async watch(threadId: string, turnId: string, after = 0) {
-    this.app.signIn(this.userId);
+    this.app.signIn(this.userId, this.session);
     const origin = await this.app.application.getUrl();
     const path = this.app.resolveOrpcPath(routes.watchTurn, { id: threadId, turnId });
     const abort = new AbortController();
@@ -52,11 +76,9 @@ export class AnswerClient {
   }
 
   private signedIn(request: ReturnType<TestHarness["get"]>) {
-    return request
-      .withAuth(this.userId)
-      .unset("Authorization")
-      .set("Cookie", "test=mock")
-      .set("Origin", WEB_ORIGIN);
+    const authorized = request.withAuth(this.userId);
+    this.app.signIn(this.userId, this.session);
+    return authorized.unset("Authorization").set("Cookie", "test=mock").set("Origin", WEB_ORIGIN);
   }
 }
 

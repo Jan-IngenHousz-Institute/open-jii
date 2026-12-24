@@ -106,6 +106,13 @@ describe("ExperimentDataOutboxWorker", () => {
     );
   }
 
+  /** Stops the worker's clock, so a slow machine does not use up a claim's time before the spec does. */
+  function stoppedClock() {
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    return { advance: (ms: number) => (now += ms) };
+  }
+
   function mergeAnnotations() {
     const warehouse = testApp.module.get(ExperimentAnnotationsWarehouseRepository);
     vi.spyOn(warehouse, "delete").mockResolvedValue(success(undefined));
@@ -350,9 +357,10 @@ describe("ExperimentDataOutboxWorker", () => {
 
   it("starts no statement once a claim's deadline passed, putting the rest back for a fresh claim", async () => {
     const warehouse = testApp.module.get(ExperimentMetadataWarehouseRepository);
-    const merge = vi.spyOn(warehouse, "merge").mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      return success("merged");
+    const clock = stoppedClock();
+    const merge = vi.spyOn(warehouse, "merge").mockImplementation(() => {
+      clock.advance(300);
+      return Promise.resolve(success("merged"));
     });
     const release = vi.spyOn(testApp.module.get(ExperimentDataOutboxRepository), "release");
     const retry = vi.spyOn(testApp.module.get(ExperimentDataOutboxRepository), "markRetry");
@@ -371,12 +379,13 @@ describe("ExperimentDataOutboxWorker", () => {
   it("starts no merge once the deadline passed during the lookup, putting the rows back for a fresh claim", async () => {
     const merge = mergeAnnotations();
     const [record] = await annotate("1");
+    const clock = stoppedClock();
     vi.spyOn(
       testApp.module.get(ExperimentAnnotationsRepository),
       "findCopies",
-    ).mockImplementationOnce(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      return success([record]);
+    ).mockImplementationOnce(() => {
+      clock.advance(300);
+      return Promise.resolve(success([record]));
     });
 
     expect(await workerWithDeadline(200).drain()).toEqual({ applied: 1, retried: 0, released: 1 });
@@ -403,11 +412,14 @@ describe("ExperimentDataOutboxWorker", () => {
   });
 
   it("waits for a slow statement rather than letting it run on after its rows go back", async () => {
+    const clock = stoppedClock();
     let finished = false;
     vi.spyOn(
       testApp.module.get(ExperimentAnnotationsWarehouseRepository),
       "merge",
     ).mockImplementation(async () => {
+      // Past the deadline from the start, so a worker that stops waiting then does so before the end.
+      clock.advance(300);
       await new Promise((resolve) => setTimeout(resolve, 300));
       finished = true;
       return success(undefined);

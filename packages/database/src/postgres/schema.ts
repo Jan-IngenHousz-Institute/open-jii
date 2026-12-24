@@ -1836,6 +1836,11 @@ export const assistantTurns = pgTable(
       .references(() => assistantThreads.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
     question: text("question").notNull(),
+    // The page the question is about. Its kinds are those of zAssistantPage in @repo/api.
+    pageType: text("page_type", {
+      enum: ["experiment", "protocol", "macro", "workbook", "dashboard"],
+    }),
+    pageId: uuid("page_id"),
     state: text("state", { enum: ["running", "succeeded", "stopped", "failed"] })
       .default("running")
       .notNull(),
@@ -1853,6 +1858,8 @@ export const assistantTurns = pgTable(
     answer: jsonb("answer").default([]).notNull(),
     model: text("model").notNull(),
     effort: text("effort").notNull(),
+    // Null for a turn from before the instructions had versions.
+    instructionsVersion: integer("instructions_version"),
     // Only the holder of the lease may write to a running turn. Past its end anyone may close it.
     leaseId: uuid("lease_id"),
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
@@ -1875,6 +1882,10 @@ export const assistantTurns = pgTable(
     check(
       "assistant_turns_failure_reason",
       sql`${t.failureReason} IN ('provider_error', 'provider_refused', 'time_limit', 'session_ended', 'interrupted', 'answer_too_long')`,
+    ),
+    check(
+      "assistant_turns_page",
+      sql`num_nonnulls(${t.pageType}, ${t.pageId}) IN (0, 2) AND ${t.pageType} IN ('experiment', 'protocol', 'macro', 'workbook', 'dashboard')`,
     ),
     check(
       "assistant_turns_failed_with_reason",

@@ -87,7 +87,10 @@ export class AssistantController {
   @Implement(assistantContract.sendQuestion)
   sendQuestion(@Session() { user, session }: ActiveSession) {
     return implement(assistantContract.sendQuestion).handler(async ({ input }) => {
-      const asker = { id: user.id, organizationId: session.activeOrganizationId ?? null };
+      const asker = {
+        ...{ id: user.id, email: user.email, sessionId: session.id },
+        organizationId: session.activeOrganizationId ?? null,
+      };
       const result = await this.sendQuestionUseCase.execute(asker, input);
       return result.isSuccess()
         ? result.value
