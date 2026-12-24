@@ -1,20 +1,20 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
-import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
+import { ForbiddenException } from "@nestjs/common";
 
 import { agentWritesEnabled } from "@repo/auth/mcp";
-import { and, eq, isLivingUser, lockUserAccount, sessions } from "@repo/database";
-import type { DatabaseInstance, DbOrTx, Transaction } from "@repo/database";
+import { isLivingUser, lockUserAccount } from "@repo/database";
+import type { Transaction } from "@repo/database";
 import { API_POLICY } from "@repo/mcp/tool-registry";
 
-import { ASSISTANT_CLIENT, isUuid } from "../../../../config/agent-requests";
+import { ASSISTANT_CLIENT } from "../../../../config/agent-requests";
 import type { WriteGrant } from "../dispatch/agent-write.port";
 import type { McpIdentity } from "./mcp-tokens";
 import type { OperationAuthority } from "./operation-authority";
 import type { OperationPrincipal } from "./operation-principal";
 
 export interface AssistantCaller {
-  /** Taken from the verified web session, never from a request body. */
-  session: { id: string; userId: string };
+  /** Taken from the signed-in request, never from its body. */
+  userId: string;
   mayUseAssistant(): Promise<boolean>;
   /** Whether a change may run without a yes to it. Read again for every change. */
   changesWithoutAsking(): Promise<boolean>;
@@ -26,7 +26,6 @@ export class SessionAuthority implements OperationAuthority {
   readonly agent: AuthInfo;
 
   constructor(
-    private readonly db: DatabaseInstance,
     private readonly identity: McpIdentity,
     private readonly caller: AssistantCaller,
   ) {
@@ -34,59 +33,36 @@ export class SessionAuthority implements OperationAuthority {
       token: "",
       clientId: ASSISTANT_CLIENT.id,
       scopes: [],
-      extra: { userId: caller.session.userId },
+      extra: { userId: caller.userId },
     };
   }
 
-  // Each check may wait, and something may be revoked meanwhile, so the order matters. The flag comes
-  // first because it is the slowest. The session comes last because both a sign-out and an account
-  // closure delete it.
+  // The flag comes first because it is the slowest, and the account may close meanwhile.
   async resolve() {
     if (!(await this.caller.mayUseAssistant())) throw new ForbiddenException();
-    const principal = await this.identity.resolve({ authInfo: this.agent });
-    if (!(await this.hasLiveSession(this.db)))
-      throw new UnauthorizedException("Your session has ended. Sign in again.");
-    return principal;
+    return this.identity.resolve({ authInfo: this.agent });
   }
 
-  async permit(principal: OperationPrincipal, signal: AbortSignal, mutation: boolean) {
-    await this.resolve();
+  permit(principal: OperationPrincipal, signal: AbortSignal, mutation: boolean): WriteGrant {
     // The server's switch for agent writes covers the assistant as it does connected apps.
     if (mutation && !agentWritesEnabled) throw new ForbiddenException();
     signal.throwIfAborted();
-    const grant: WriteGrant = {
+    const { userId } = this.caller;
+    return {
       userId: principal.id,
       clientId: ASSISTANT_CLIENT.id,
       clientName: ASSISTANT_CLIENT.name,
-      grantId: this.caller.session.id,
+      // No consent stands behind it. The researcher's own id lets a repeat be recognized later too.
+      grantId: userId,
       grantVersion: 1,
       writePolicyVersion: API_POLICY,
-      authorize: (tx) => this.holdForWrite(tx),
+      authorize: async (tx: Transaction) =>
+        (await lockUserAccount(tx, userId)) && (await isLivingUser(tx, userId)),
     };
-    return grant;
   }
 
-  // Account closure locks the user before deleting sessions, so take the locks in that order.
-  // `mayUseAssistant` may call other services, so it is asked before and after this, never here.
-  private async holdForWrite(tx: Transaction) {
-    const { userId } = this.caller.session;
-    return (
-      (await lockUserAccount(tx, userId)) &&
-      (await isLivingUser(tx, userId)) &&
-      (await this.hasLiveSession(tx, true))
-    );
-  }
-
-  private async hasLiveSession(db: DbOrTx, hold = false) {
-    const { id, userId } = this.caller.session;
-    // An API key's stand-in session need not have a UUID, which Postgres would reject.
-    if (!isUuid(id)) return false;
-    const query = db
-      .select({ expiresAt: sessions.expiresAt })
-      .from(sessions)
-      .where(and(eq(sessions.id, id), eq(sessions.userId, userId)));
-    const rows = await (hold ? query.for("share") : query);
-    // Compared after any wait for the row, during which the session may have expired.
-    return rows.some(({ expiresAt }) => expiresAt > new Date());
+  async recheck(_principal: OperationPrincipal, signal: AbortSignal) {
+    await this.resolve();
+    signal.throwIfAborted();
   }
 }
