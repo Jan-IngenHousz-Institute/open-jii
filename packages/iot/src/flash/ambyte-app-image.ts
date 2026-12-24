@@ -1,5 +1,4 @@
 import type { AmbyteStorage } from "../driver/ambyte/interface.ts";
-import { FLASH_FAMILY_SPECS } from "./flash-families.ts";
 import type { FlashChip } from "./flash-families.ts";
 import { SIGNATURE_SECTOR_BYTES, SignatureSector } from "./signature-sector.ts";
 
@@ -17,16 +16,10 @@ export type AmbyteImageRefusal =
   | "unsigned"
   | "bad-signature"
   /** Signed, by a key nobody reviewed. */
-  | "untrusted-key"
-  | "wrong-chip"
-  | "no-storage-manifest";
+  | "untrusted-key";
 
 export class AmbyteImageRefusedError extends Error {
-  constructor(
-    readonly reason: AmbyteImageRefusal,
-    /** The chip the image is built for, when that is the reason. */
-    readonly chip?: string,
-  ) {
+  constructor(readonly reason: AmbyteImageRefusal) {
     super(`The Ambyte application image is refused: ${reason}`);
     this.name = "AmbyteImageRefusedError";
   }
@@ -68,8 +61,11 @@ const viewOf = (bytes: Bytes) => new DataView(bytes.buffer, bytes.byteOffset, by
  */
 export class AmbyteAppImage {
   private constructor(
+    /** `chip 6` for one no family here uses. */
+    readonly chip: string,
     readonly version: string,
-    readonly storage: AmbyteStorage,
+    /** Null when the image declares nothing about the measurements it keeps. */
+    readonly storage: AmbyteStorage | null,
   ) {}
 
   static async verify(
@@ -97,30 +93,34 @@ export class AmbyteAppImage {
       throw new AmbyteImageRefusedError("untrusted-key");
     }
 
-    const chip = AmbyteAppImage.chipOf(signed);
-    if (chip !== FLASH_FAMILY_SPECS.ambyte.chip) {
-      throw new AmbyteImageRefusedError("wrong-chip", chip);
-    }
+    return new AmbyteAppImage(
+      AmbyteAppImage.chipOf(signed),
+      AmbyteAppImage.versionOf(signed),
+      AmbyteAppImage.storageOf(signed),
+    );
+  }
 
-    return new AmbyteAppImage(AmbyteAppImage.versionOf(signed), AmbyteAppImage.storageOf(signed));
+  /** What a unit stores by what its firmware declares; one that declares nothing is on the first format. */
+  static heldBy(declared: AmbyteStorage | null): AmbyteStorage {
+    return declared ?? FIRST_STORAGE;
   }
 
   /**
    * Whether a unit's stored measurements stay readable under this image and under the firmware it
-   * can fall back to. `running` is what the unit declares; one that declares nothing holds the
-   * first format. Two images on that format are all that is known to be safe over a cable, since
-   * a unit does not say which other formats its storage already holds.
+   * can fall back to. Two images on the first format are all that is known to be safe over a
+   * cable, since a unit does not say which other formats its storage already holds.
    */
-  keepsStorageOf(running: AmbyteStorage | null): boolean {
-    const held = running ?? FIRST_STORAGE;
+  keepsStorageOf(declared: AmbyteStorage | null): boolean {
+    const held = AmbyteAppImage.heldBy(declared);
+    const own = this.storage;
     const isFirstFormat =
-      held.written === FIRST_STORAGE.written && this.storage.written === FIRST_STORAGE.written;
+      held.written === FIRST_STORAGE.written && own?.written === FIRST_STORAGE.written;
 
     return (
       isFirstFormat &&
-      this.storage.readable.includes(held.written) &&
-      held.readable.includes(this.storage.written) &&
-      this.storage.fallback === held.written
+      own.readable.includes(held.written) &&
+      held.readable.includes(own.written) &&
+      own.fallback === held.written
     );
   }
 
@@ -165,7 +165,6 @@ export class AmbyteAppImage {
     return end;
   }
 
-  /** `chip 6` for one no family here uses. */
   private static chipOf(signed: Bytes): string {
     const chipId = viewOf(signed).getUint16(CHIP_ID_OFFSET, true);
     return CHIPS.get(chipId) ?? `chip ${chipId}`;
@@ -184,7 +183,7 @@ export class AmbyteAppImage {
    * Magic, schema, length, target chip, a reserved half word, then the readable formats as a bit
    * set, the written format, the format the fallback writes, and reserved flags.
    */
-  private static storageOf(signed: Bytes): AmbyteStorage {
+  private static storageOf(signed: Bytes): AmbyteStorage | null {
     const block = signed.subarray(STORAGE_MANIFEST.start, STORAGE_MANIFEST.end);
     const view = viewOf(block);
 
@@ -196,7 +195,7 @@ export class AmbyteAppImage {
       view.getUint16(14, true) === 0 &&
       view.getUint32(28, true) === 0;
     if (!isManifest) {
-      throw new AmbyteImageRefusedError("no-storage-manifest");
+      return null;
     }
 
     const bits = view.getUint32(16, true);
@@ -208,7 +207,7 @@ export class AmbyteAppImage {
 
     const isFallbackFormat = fallback >= 1 && fallback <= MAX_STORAGE_FORMAT;
     if (readable.includes(0) || !readable.includes(written) || !isFallbackFormat) {
-      throw new AmbyteImageRefusedError("no-storage-manifest");
+      return null;
     }
     return { readable, written, fallback };
   }

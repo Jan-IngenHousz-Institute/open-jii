@@ -79,6 +79,32 @@ export const zReleaseFileDetails = z.object({
   file: z.string(),
 });
 
+/** The values of a refusal of a whole release, by the version its manifest names. */
+export const zReleaseVersionDetails = z.object({
+  version: z.string(),
+});
+
+/** The values of a `RELEASE_CHIP_MISMATCH` refusal: the image is built for another chip. */
+export const zReleaseChipMismatchDetails = z.object({
+  version: z.string(),
+  expected: z.string(),
+  reported: z.string(),
+});
+
+/** The values of a `RELEASE_VERSION_MISMATCH` refusal: the image names itself another version. */
+export const zReleaseVersionMismatchDetails = z.object({
+  version: z.string(),
+  reported: z.string(),
+});
+
+/** The values of a `RELEASE_STORAGE_MISMATCH` refusal: the measurement formats that do not meet. */
+export const zReleaseStorageMismatchDetails = z.object({
+  version: z.string(),
+  releaseFormat: z.number().int(),
+  releaseFallback: z.number().int(),
+  unitFormat: z.number().int(),
+});
+
 /** The values of a `WRONG_CHIP` refusal: the chip the bootloader reported is not the family's. */
 export const zWrongChipDetails = z.object({
   expected: z.string(),
@@ -180,6 +206,14 @@ export const REASON_CODES = {
   RELEASE_DOWNLOAD_FAILED: zReleaseFileDetails,
   IMAGE_DIGEST_MISMATCH: zReleaseFileDetails,
   RELEASE_LAYOUT_REFUSED: zNoDetails,
+  RELEASE_IMAGE_DAMAGED: zReleaseVersionDetails,
+  RELEASE_NOT_SIGNED: zReleaseVersionDetails,
+  RELEASE_SIGNATURE_INVALID: zReleaseVersionDetails,
+  RELEASE_SIGNED_BY_OTHER_KEY: zReleaseVersionDetails,
+  RELEASE_CHIP_MISMATCH: zReleaseChipMismatchDetails,
+  RELEASE_VERSION_MISMATCH: zReleaseVersionMismatchDetails,
+  RELEASE_STORAGE_UNDECLARED: zReleaseVersionDetails,
+  RELEASE_STORAGE_MISMATCH: zReleaseStorageMismatchDetails,
   BOOTLOADER_NO_ANSWER: zNoDetails,
   WRONG_CHIP: zWrongChipDetails,
   PARTITION_TABLE_MISMATCH: zNoDetails,

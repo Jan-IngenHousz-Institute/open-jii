@@ -23,8 +23,12 @@ import {
   zNoReleasePickedDetails,
   zReasonCode,
   zReasonRefusal,
+  zReleaseChipMismatchDetails,
   zReleaseFileDetails,
   zReleaseOlderThanUnitDetails,
+  zReleaseStorageMismatchDetails,
+  zReleaseVersionDetails,
+  zReleaseVersionMismatchDetails,
   zReleasesNotReadDetails,
   zRestartTimeoutDetails,
   zRestartVersionMismatchDetails,
@@ -55,6 +59,14 @@ describe("REASON_CODES", () => {
       "RELEASE_DOWNLOAD_FAILED",
       "IMAGE_DIGEST_MISMATCH",
       "RELEASE_LAYOUT_REFUSED",
+      "RELEASE_IMAGE_DAMAGED",
+      "RELEASE_NOT_SIGNED",
+      "RELEASE_SIGNATURE_INVALID",
+      "RELEASE_SIGNED_BY_OTHER_KEY",
+      "RELEASE_CHIP_MISMATCH",
+      "RELEASE_VERSION_MISMATCH",
+      "RELEASE_STORAGE_UNDECLARED",
+      "RELEASE_STORAGE_MISMATCH",
       "BOOTLOADER_NO_ANSWER",
       "WRONG_CHIP",
       "PARTITION_TABLE_MISMATCH",
@@ -90,6 +102,10 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.NO_FIRMWARE_FOR_FAMILY).toBe(zNoFirmwareForFamilyDetails);
     expect(REASON_CODES.FLASH_ALREADY_FINISHED).toBe(zFlashAlreadyFinishedDetails);
     expect(REASON_CODES.IMAGE_DIGEST_MISMATCH).toBe(zReleaseFileDetails);
+    expect(REASON_CODES.RELEASE_NOT_SIGNED).toBe(zReleaseVersionDetails);
+    expect(REASON_CODES.RELEASE_CHIP_MISMATCH).toBe(zReleaseChipMismatchDetails);
+    expect(REASON_CODES.RELEASE_VERSION_MISMATCH).toBe(zReleaseVersionMismatchDetails);
+    expect(REASON_CODES.RELEASE_STORAGE_MISMATCH).toBe(zReleaseStorageMismatchDetails);
     expect(REASON_CODES.WRONG_CHIP).toBe(zWrongChipDetails);
     expect(REASON_CODES.PARTITION_TABLE_MISMATCH).toBe(zNoDetails);
     expect(REASON_CODES.RESTART_TIMEOUT).toBe(zRestartTimeoutDetails);

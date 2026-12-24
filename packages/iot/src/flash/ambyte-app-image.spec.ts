@@ -132,26 +132,29 @@ describe("AmbyteAppImage.verify", () => {
     expect(await refusalOf(new Uint8Array())).toBe("damaged");
   });
 
-  it("refuses a signed image for another chip, naming it", async () => {
-    const image = await signer.sign(await buildAppImage({ version: "2.25.1", chipId: 5 }));
+  it("names the chip a signed image is built for", async () => {
+    const chipOf = async (chipId: number) => {
+      const image = await signer.sign(await buildAppImage({ version: "2.25.1", chipId }));
+      return (await AmbyteAppImage.verify(image, [signer.keyDigest])).chip;
+    };
 
-    await expect(AmbyteAppImage.verify(image, [signer.keyDigest])).rejects.toMatchObject({
-      reason: "wrong-chip",
-      chip: "ESP32-C3",
-    });
+    expect(await chipOf(9)).toBe("ESP32-S3");
+    expect(await chipOf(5)).toBe("ESP32-C3");
+    expect(await chipOf(6)).toBe("chip 6");
   });
 
-  it("refuses a signed image that names no usable storage formats", async () => {
-    const sign = async (storage: AmbyteStorage | null) =>
-      signer.sign(await buildAppImage({ version: "2.25.1", storage }));
+  it.each<[string, AmbyteStorage | null]>([
+    ["no storage manifest", null],
+    ["a written format it cannot read", { readable: [2], written: 1, fallback: 1 }],
+    ["no fallback format", { readable: [1], written: 1, fallback: 0 }],
+  ])("reads no storage from a signed image with %s", async (_name, storage) => {
+    const image = await AmbyteAppImage.verify(
+      await signer.sign(await buildAppImage({ version: "2.25.1", storage })),
+      [signer.keyDigest],
+    );
 
-    expect(await refusalOf(await sign(null))).toBe("no-storage-manifest");
-    expect(await refusalOf(await sign({ readable: [2], written: 1, fallback: 1 }))).toBe(
-      "no-storage-manifest",
-    );
-    expect(await refusalOf(await sign({ readable: [1], written: 1, fallback: 0 }))).toBe(
-      "no-storage-manifest",
-    );
+    expect(image.storage).toBeNull();
+    expect(image.keepsStorageOf(null)).toBe(false);
   });
 });
 
