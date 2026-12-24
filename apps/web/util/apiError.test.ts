@@ -315,9 +315,12 @@ describe("isRefusal", () => {
     expect(isRefusal(answered(status))).toBe(true);
   });
 
-  it.each([401, 408, 429, 500, 502, 503])("holds a %s for one that may pass next time", (status) => {
-    expect(isRefusal(answered(status))).toBe(false);
-  });
+  it.each([401, 408, 429, 500, 502, 503])(
+    "holds a %s for one that may pass next time",
+    (status) => {
+      expect(isRefusal(answered(status))).toBe(false);
+    },
+  );
 
   it("does not take a lost connection for an answer", () => {
     expect(isRefusal(new TypeError("Failed to fetch"))).toBe(false);
