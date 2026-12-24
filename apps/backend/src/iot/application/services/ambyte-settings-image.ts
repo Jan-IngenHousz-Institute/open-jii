@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 
-import { AMBYTE_ZONES } from "./ambyte-zone-table";
+import { AMBYTE_ZONES } from "@repo/api/domains/iot/ambyte-zone-table";
+
 import { NvsPartition } from "./nvs-partition";
 
 export interface WifiNetwork {
