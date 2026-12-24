@@ -99,7 +99,6 @@ const PORT: SerialPort = {
   writable: null,
   open: () => Promise.resolve(),
   close: () => Promise.resolve(),
-  forget: () => Promise.resolve(),
   getInfo: () => ({}),
   setSignals: () => Promise.resolve(),
 };

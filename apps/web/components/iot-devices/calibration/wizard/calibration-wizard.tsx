@@ -9,7 +9,6 @@ import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
 import { useAmbitStoredConfiguration } from "@/hooks/iot/useAmbitStoredConfiguration/useAmbitStoredConfiguration";
 import { useAskCalibrationDefinition } from "@/hooks/iot/useAskCalibrationDefinition/useAskCalibrationDefinition";
-import { BenchIdentification } from "@/hooks/iot/useBenchIdentification/bench-identification";
 import type { PhaseResult } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import { useCalibrationCapture } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
@@ -75,7 +74,6 @@ import {
   DEVICE_NAME_MAX_LENGTH,
   canWriteCalibration,
   deviceNameIssue,
-  FLASH_FAMILY_SPECS,
   isSensorFamily,
   mayHoldPartOfWrite,
   readsSerialOnIdentify,
@@ -83,7 +81,6 @@ import {
   writeReach,
   writesDeviceName,
 } from "@repo/iot";
-import { EsptoolBootloader } from "@repo/iot/flash/web/esptool-bootloader";
 import type { SerialPort } from "@repo/iot/transport/web";
 import { Alert, AlertDescription } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
@@ -1455,8 +1452,7 @@ export function CalibrationWizard({
     setBootRead({ status: "reading" });
     await capture.releaseUnit();
 
-    const spec = FLASH_FAMILY_SPECS[flashFamily];
-    const identity = await new BenchIdentification(new EsptoolBootloader(port, spec), spec).run();
+    const identity = await sittingFlash.readInBootloader(flashFamily, port);
     setBootRead(
       identity.outcome === "identified"
         ? { status: "read", port, mac: identity.mac }

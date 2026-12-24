@@ -104,7 +104,7 @@ function unitState(
 }
 
 /** Long enough for a reset unit to boot and answer; a blank unit answers, but never names a version. */
-const HANDED_READ_SECONDS = 30;
+export const HANDED_READ_SECONDS = 30;
 
 const RELEASE_UNREADABLE: BenchFlashFailure = {
   step: "download",

@@ -6988,7 +6988,10 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         });
 
         it("reads a second silent unit again, rather than by the first one's MAC", async () => {
-          Object.defineProperty(navigator, "serial", { value: {}, configurable: true });
+          Object.defineProperty(navigator, "serial", {
+            value: { getPorts: () => Promise.resolve([]) },
+            configurable: true,
+          });
           const connections = plugSilentUnit();
           const first = connections.connections[0]?.port;
           const second = fakePort();
