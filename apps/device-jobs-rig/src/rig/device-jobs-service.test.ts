@@ -41,20 +41,21 @@ describe("DeviceJobsService", () => {
     throw new Error(`${request} was not refused`);
   };
 
-  it("starts the next job, describes it by its id and lists it as started", () => {
-    expect(service.pending(THING)).toMatchObject({
-      jobs: { IN_PROGRESS: [], QUEUED: [{ jobId: "job" }] },
+  it("gives the next job as it stands, with its document unless the unit leaves that out", () => {
+    ask("job/update", { status: "IN_PROGRESS", statusDetails: { step: "one" } });
+
+    expect(ask("$next/get")).toMatchObject({
+      execution: {
+        jobId: "job",
+        status: "IN_PROGRESS",
+        statusDetails: { step: "one" },
+        versionNumber: 2,
+        jobDocument: { a: 1 },
+      },
     });
-
-    expect(ask("start-next", { statusDetails: { step: "one" } })).toMatchObject({
-      execution: { jobId: "job", status: "IN_PROGRESS", statusDetails: { step: "one" } },
-    });
-
-    const described = ask("job/get", { includeJobDocument: false });
-    expect(described).toMatchObject({ execution: { status: "IN_PROGRESS", versionNumber: 2 } });
-    expect(described).not.toHaveProperty("execution.jobDocument");
-
-    expect(ask("get")).toMatchObject({ inProgressJobs: [{ jobId: "job" }], queuedJobs: [] });
+    expect(ask("$next/get", { includeJobDocument: false })).not.toHaveProperty(
+      "execution.jobDocument",
+    );
   });
 
   it("names the asker, the time and the execution's state when a report meets another state", () => {
@@ -81,7 +82,8 @@ describe("DeviceJobsService", () => {
   it.each([
     ["job/update", { status: "CANCELED", clientToken: "mine" }, "InvalidRequest"],
     ["other/update", { status: "SUCCEEDED", clientToken: "mine" }, "ResourceNotFound"],
-    ["job/delete", { clientToken: "mine" }, "InvalidTopic"],
+    ["job/other/update", { clientToken: "mine" }, "InvalidTopic"],
+    ["job/update/update", { clientToken: "mine" }, "InvalidTopic"],
   ])("refuses %s with %j as %s, without a state", (request, body, code) => {
     expect(refusalOf(request, body)).toMatchObject({
       code,
@@ -97,8 +99,8 @@ describe("DeviceJobsService", () => {
     });
   });
 
-  it.each(["job/update", "start-next"])("refuses a step timeout on %s, and says why", (request) => {
-    const refusal = refusalOf(request, { status: "IN_PROGRESS", stepTimeoutInMinutes: 5 });
+  it("refuses a step timeout, and says why", () => {
+    const refusal = refusalOf("job/update", { status: "IN_PROGRESS", stepTimeoutInMinutes: 5 });
 
     expect(refusal).toMatchObject({ code: "InvalidRequest" });
     expect(refusal).toHaveProperty(

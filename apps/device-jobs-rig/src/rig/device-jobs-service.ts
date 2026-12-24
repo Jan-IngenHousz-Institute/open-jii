@@ -4,53 +4,40 @@ import { AwsError } from "./aws-error.ts";
 import { DeviceError } from "./device-error.ts";
 import type { JobExecution } from "./job-execution.ts";
 import type { JobRegistry } from "./job-registry.ts";
-import { zJobsRequest, zUpdateJobExecutionRequest } from "./job.schema.ts";
-import type { JobExecutionStatus } from "./job.schema.ts";
+import { zNextJobExecutionRequest, zUpdateJobExecutionRequest } from "./job.schema.ts";
 import type { ObjectStore } from "./object-store.ts";
 
-const NEXT = "$next";
+const UPDATE = /^([^/]+)\/update$/;
 const DEFAULT_LINK_SECONDS = 3600;
 const zClientToken = z.object({ clientToken: z.string() });
 
 const epochSeconds = () => Math.floor(Date.now() / 1000);
 
-/** What the AWS IoT Jobs device API answers a thing, without the transport it arrives over. */
+/**
+ * What the AWS IoT Jobs device API answers a thing, without the transport it arrives over. It holds
+ * the requests that the platform's jobs policy allows. AWS has more.
+ */
 export class DeviceJobsService {
   constructor(
     private readonly jobs: JobRegistry,
     private readonly objects: ObjectStore,
   ) {}
 
-  /** `request` is what follows `$aws/things/<thing>/jobs/`, for example `$next/get`. */
+  /** `request` is what follows `$aws/things/<thing>/jobs/`: `$next/get` or `<jobId>/update`. */
   answer(thingName: string, request: string, payload: Buffer): object {
-    const segments: (string | undefined)[] = request.split("/");
-    const [first = "", action] = segments;
     const input = DeviceJobsService.parseJson(payload);
 
-    if (action === "update") {
-      return this.update(thingName, first, input);
+    if (request === "$next/get") {
+      return this.describeNext(thingName, input);
     }
 
-    const options = DeviceJobsService.parse(zJobsRequest, input);
-    if (action === "get") {
-      const execution =
-        first === NEXT ? this.jobs.pendingFor(thingName).at(0) : this.find(thingName, first);
-      return {
-        clientToken: options.clientToken,
-        ...this.envelope(execution, options.includeJobDocument),
-      };
-    }
-    if (first === "get" && action === undefined) {
-      return { clientToken: options.clientToken, ...this.listPending(thingName) };
-    }
-    if (first === "start-next" && action === undefined) {
-      return {
-        clientToken: options.clientToken,
-        ...this.startNext(thingName, options.statusDetails),
-      };
+    const update = UPDATE.exec(request);
+    if (update !== null) {
+      const [, jobId] = update;
+      return this.update(thingName, jobId, input);
     }
 
-    throw new DeviceError("InvalidTopic", `The Jobs API has no request ${request}.`);
+    throw new DeviceError("InvalidTopic", `The rig has no request ${request}.`);
   }
 
   /** The body on the `/rejected` topic of a request. */
@@ -69,14 +56,13 @@ export class DeviceJobsService {
     return this.envelope(this.jobs.pendingFor(thingName).at(0), true);
   }
 
-  /** The body of `notify`. */
-  pending(thingName: string): object {
+  private describeNext(thingName: string, input: unknown): object {
+    const request = DeviceJobsService.parse(zNextJobExecutionRequest, input);
+    const execution = this.jobs.pendingFor(thingName).at(0);
+
     return {
-      timestamp: epochSeconds(),
-      jobs: {
-        IN_PROGRESS: this.pendingWith("IN_PROGRESS", thingName),
-        QUEUED: this.pendingWith("QUEUED", thingName),
-      },
+      clientToken: request.clientToken,
+      ...this.envelope(execution, request.includeJobDocument),
     };
   }
 
@@ -91,35 +77,6 @@ export class DeviceJobsService {
       ...(request.includeJobExecutionState ? { executionState: execution.state } : {}),
       ...(request.includeJobDocument ? { jobDocument: this.documentFor(execution) } : {}),
     };
-  }
-
-  private startNext(thingName: string, statusDetails?: Record<string, string>): object {
-    const execution = this.jobs.pendingFor(thingName).at(0);
-
-    if (execution?.status === "QUEUED") {
-      execution.job.update(execution, {
-        status: "IN_PROGRESS",
-        statusDetails,
-        includeJobDocument: false,
-        includeJobExecutionState: false,
-      });
-    }
-    return this.envelope(execution, true);
-  }
-
-  private listPending(thingName: string): object {
-    return {
-      timestamp: epochSeconds(),
-      inProgressJobs: this.pendingWith("IN_PROGRESS", thingName),
-      queuedJobs: this.pendingWith("QUEUED", thingName),
-    };
-  }
-
-  private pendingWith(status: JobExecutionStatus, thingName: string): object[] {
-    return this.jobs
-      .pendingFor(thingName)
-      .filter((execution) => execution.status === status)
-      .map((execution) => execution.toDeviceSummary());
   }
 
   private envelope(execution: JobExecution | undefined, withDocument: boolean): object {

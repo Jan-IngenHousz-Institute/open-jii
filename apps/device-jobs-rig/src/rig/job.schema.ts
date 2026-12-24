@@ -103,13 +103,11 @@ export const zListJobExecutionsQuery = z.strictObject({
 
 export type ListJobExecutionsQuery = z.infer<typeof zListJobExecutionsQuery>;
 
-const zNoStepTimeout = z.undefined("the rig runs no step timeout, so leave it out").optional();
-
 /** What a device may send to `jobs/<jobId>/update`. */
 export const zUpdateJobExecutionRequest = z.object({
   status: z.enum(["IN_PROGRESS", "SUCCEEDED", "FAILED", "REJECTED"]),
   statusDetails: zStatusDetails.optional(),
-  stepTimeoutInMinutes: zNoStepTimeout,
+  stepTimeoutInMinutes: z.undefined("the rig runs no step timeout, so leave it out").optional(),
   expectedVersion: z.coerce.number().int().optional(),
   executionNumber: z.int().optional(),
   includeJobExecutionState: z.boolean().default(false),
@@ -119,10 +117,8 @@ export const zUpdateJobExecutionRequest = z.object({
 
 export type UpdateJobExecutionRequest = z.infer<typeof zUpdateJobExecutionRequest>;
 
-/** What a device may send to `jobs/<jobId>/get`, `jobs/get` and `jobs/start-next`. */
-export const zJobsRequest = z.object({
+/** What a device may send to `jobs/$next/get`. */
+export const zNextJobExecutionRequest = z.object({
   clientToken: z.string().optional(),
   includeJobDocument: z.boolean().default(true),
-  statusDetails: zStatusDetails.optional(),
-  stepTimeoutInMinutes: zNoStepTimeout,
 });

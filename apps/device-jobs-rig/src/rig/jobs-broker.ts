@@ -63,7 +63,7 @@ export class JobsBroker {
       }
     });
 
-    jobs.on("execution", ({ thingName }) => this.notify(thingName));
+    jobs.on("execution", ({ thingName }) => this.announceNext(thingName));
   }
 
   static async create(
@@ -115,15 +115,13 @@ export class JobsBroker {
   }
 
   /** `notify-next` is sent only when another execution comes first, as the device API words it. */
-  private notify(thingName: string): void {
-    const prefix = `$aws/things/${thingName}/jobs`;
+  private announceNext(thingName: string): void {
     const next = this.jobs.pendingFor(thingName).at(0)?.job.id;
     const isAnnounced = this.announced.has(thingName) && this.announced.get(thingName) === next;
 
-    this.publish(`${prefix}/notify`, this.service.pending(thingName));
     if (!isAnnounced) {
       this.announced.set(thingName, next);
-      this.publish(`${prefix}/notify-next`, this.service.next(thingName));
+      this.publish(`$aws/things/${thingName}/jobs/notify-next`, this.service.next(thingName));
     }
   }
 

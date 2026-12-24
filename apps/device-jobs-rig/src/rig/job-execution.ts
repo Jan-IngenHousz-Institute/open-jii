@@ -80,7 +80,7 @@ export class JobExecution {
     };
   }
 
-  /** The shape a device reads in a pending list. */
+  /** What a device reads about a job beside its document and its status. */
   toDeviceSummary() {
     return {
       jobId: this.job.id,
