@@ -2079,7 +2079,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(releases.called).toBe(false);
       expect(groups.called).toBe(false);
     });
-    // Registered before the platform read a MiniPAR's MAC, so the MAC is held against nothing.
+    // The registered serial is not an address, so the MAC is held against nothing.
     it("runs a MiniPAR registered under a typed serial with the unchecked warning, sending its MAC", async () => {
       await connectMiniPar([420, 150, 8.33], "A4:CF:12:6B:3E:01");
       const createSpy = server.mount(contract.iot.createCalibrationRun, {
@@ -3838,7 +3838,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(screen.queryByRole("button", { name: "iot.calibration.write.action" })).toBeNull();
       });
 
-      // Registered before the platform read a MiniPAR's MAC, so the MAC is held against nothing.
+      // The registered serial is not an address, so the MAC is held against nothing.
       it("writes a unit whose device was registered under a typed serial, with the unchecked warning", async () => {
         await connectMiniPar([420, 150, 8.33], "A4:CF:12:6B:3E:01");
         const { reportSpy } = mountWrite();
@@ -5434,8 +5434,8 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(list.called).toBe(false);
       });
 
-      // A MiniPAR registered before the platform read its MAC is found by no lookup, so the
-      // operator can name it, and only such a MiniPAR is listed.
+      // No lookup finds a MiniPAR whose registered serial is not an address, so the operator
+      // can name it, and only such a MiniPAR is listed.
       it("lets the operator name a MiniPAR registered under a typed serial, beside Register", async () => {
         const typed = createIotDevice({
           deviceType: "minipar",

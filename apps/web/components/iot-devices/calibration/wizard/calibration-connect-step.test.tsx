@@ -603,9 +603,8 @@ describe("CalibrationConnectStep", () => {
       expect(screen.queryByRole("link")).toBeNull();
     });
 
-    // Registered before the platform read a MiniPAR's MAC: the unit named itself, and nothing
-    // on record can confirm or contradict it.
-    it("warns that a unit cannot be checked against a serial registered before it reported one", () => {
+    // The unit named itself, and nothing on record can confirm or contradict it.
+    it("warns that a unit cannot be checked against a registered serial that is not an address", () => {
       renderConnected({ kind: "uncomparable", serial: "A4:CF:12:6B:3E:01", expected: "MP-07" });
 
       expect(screen.getByText("iot.calibration.connect.uncomparableUnit")).toBeInTheDocument();

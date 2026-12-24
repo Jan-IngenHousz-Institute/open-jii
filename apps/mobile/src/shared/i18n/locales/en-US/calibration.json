@@ -95,7 +95,7 @@
     "registeredAs": "Registered as {{serial}}",
     "reports": "The connected sensor reports {{serial}}.",
     "unnamed": "The connected sensor did not report a serial, so the phone cannot check it.",
-    "uncomparable": "This sensor was registered before openJII could read its serial, so the phone cannot check the connected one against it.",
+    "uncomparable": "This sensor's registered serial is not an address, so the phone cannot check the connected one against it.",
     "mismatch": "The connected sensor reports {{reported}}, but these coefficients belong to the device registered as {{registered}}. Connect that sensor to write them.",
     "body": "This writes the approved coefficients to the connected sensor. Check that it is this one before you write.",
     "write": "Write",

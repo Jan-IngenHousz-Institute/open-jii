@@ -95,7 +95,7 @@
     "registeredAs": "Geregistreerd als {{serial}}",
     "reports": "De verbonden sensor meldt {{serial}}.",
     "unnamed": "De verbonden sensor meldde geen serienummer, dus de telefoon kan hem niet controleren.",
-    "uncomparable": "Deze sensor werd geregistreerd voordat openJII zijn serienummer kon uitlezen, dus de telefoon kan de verbonden sensor er niet mee vergelijken.",
+    "uncomparable": "Het geregistreerde serienummer van deze sensor is geen adres, dus de telefoon kan de verbonden sensor er niet mee vergelijken.",
     "mismatch": "De verbonden sensor meldt {{reported}}, maar deze coëfficiënten horen bij het apparaat dat geregistreerd is als {{registered}}. Verbind die sensor om ze te schrijven.",
     "body": "Hiermee schrijf je de goedgekeurde coëfficiënten naar de verbonden sensor. Controleer dat het deze is voordat je schrijft.",
     "write": "Schrijven",

@@ -56,7 +56,7 @@ describe("CalibrationWriteConfirmDialog", () => {
     expect(screen.queryByText("iot.calibration.write.confirm.unchecked")).toBeNull();
   });
 
-  it("warns when the device's serial was registered before the unit reported one", () => {
+  it("warns when the device's registered serial is not an address", () => {
     renderDialog({ unchecked: { reason: "uncomparable" } });
 
     expect(screen.getByText("iot.calibration.write.confirm.uncomparable")).toBeInTheDocument();

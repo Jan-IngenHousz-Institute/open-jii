@@ -1059,7 +1059,6 @@ describe("identifyUnit", () => {
     });
   });
 
-  // Typed before the platform read a MiniPAR's MAC, so nothing the unit reports can match it.
   describe("a MiniPAR registered under a serial that is not a MAC", () => {
     it("is unchecked, never the wrong unit, and keeps the MAC it reported", () => {
       const unit = identifyUnit("A4:CF:12:6B:3E:01", "MP-07", "minipar");

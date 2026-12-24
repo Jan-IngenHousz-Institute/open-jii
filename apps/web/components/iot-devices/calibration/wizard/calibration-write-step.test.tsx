@@ -229,7 +229,7 @@ describe("CalibrationWriteStep", () => {
       expect(screen.getByText("A4:CF:12:AA:93:B1")).toBeInTheDocument();
     });
 
-    it("says a unit cannot be checked against a serial registered before it reported one", () => {
+    it("says a unit cannot be checked against a registered serial that is not an address", () => {
       renderStep({
         unit: { kind: "uncomparable", serial: "A4:CF:12:6B:3E:01", expected: "MP-07" },
       });

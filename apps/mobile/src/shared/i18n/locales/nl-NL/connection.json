@@ -56,7 +56,7 @@
   "registerSensor": {
     "notRegistered": "Niet geregistreerd",
     "register": "Registreren",
-    "mayBeRegistered": "Deze sensor is misschien al geregistreerd voordat openJII zijn serienummer kon uitlezen. Kies in dat geval dat apparaat. Zo niet, registreer hem dan.",
+    "mayBeRegistered": "Deze sensor is misschien geregistreerd onder een serienummer dat geen adres is, dat openJII niet kan vergelijken met het serienummer dat hij meldt. Kies in dat geval dat apparaat. Zo niet, registreer hem dan.",
     "choose": "Apparaat kiezen",
     "chooseTitle": "Welk apparaat is {{name}}?",
     "chooseHint": "De sensor meldt serienummer {{serial}}. Deze apparaten zijn geregistreerd onder een serienummer dat openJII er niet mee kan vergelijken, dus alleen jij kunt zeggen of de sensor er een van is. Zijn kalibraties gaan naar het apparaat dat je kiest.",

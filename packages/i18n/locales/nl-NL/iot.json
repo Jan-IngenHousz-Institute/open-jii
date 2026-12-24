@@ -1256,7 +1256,7 @@
         "wrongUnit": "Dit exemplaar meldt serienummer {{reported}}, maar dit apparaat staat geregistreerd als {{expected}}. De coëfficiënten zouden naar het verkeerde exemplaar gaan, dus de run kan niet starten.",
         "deviceUnread": "Het record van dit apparaat kon niet worden gelezen, dus het platform kan niet zeggen of het exemplaar gekalibreerd mag worden.",
         "unnamedUnit": "Het exemplaar op deze poort meldde geen serienummer, dus het kan niet tegen het record van dit apparaat worden gecontroleerd. Zorg dat het juiste is aangesloten.",
-        "uncomparableUnit": "Dit exemplaar meldt serienummer {{reported}}, maar dit apparaat is als {{expected}} geregistreerd voordat het platform het serienummer van het exemplaar kon lezen, dus de twee zijn niet te vergelijken. Zorg dat het juiste is aangesloten.",
+        "uncomparableUnit": "Dit exemplaar meldt serienummer {{reported}}. Dit apparaat is geregistreerd als {{expected}}, en dat is geen adres, dus de twee zijn niet te vergelijken. Zorg dat het juiste is aangesloten.",
         "restartReading": "Deze Ambit start opnieuw op zodat zijn opgeslagen configuratie wordt vastgelegd. Het kan tot 20 seconden duren voordat hij terug is.",
         "restartRead": "De opgeslagen configuratie van de Ambit is vastgelegd voor deze sessie.",
         "restartIncomplete": "Een deel van de configuratie van de Ambit kon niet worden gelezen. Het record bewaart wat wel is gelezen en markeert het als onvolledig.",
@@ -1447,11 +1447,11 @@
           "unchecked": "Het platform kan het serienummer van een {{family}} nog niet lezen, dus het kan het exemplaar op de poort niet controleren.",
           "action": "Schrijven",
           "unanswered": "Het exemplaar op de poort meldde zijn serienummer niet, dus het platform kan het niet controleren.",
-          "uncomparable": "Dit apparaat is geregistreerd voordat het platform het serienummer van zijn exemplaar kon lezen, dus het platform kan het exemplaar op de poort niet controleren."
+          "uncomparable": "Het geregistreerde serienummer van dit apparaat is geen adres, dus het platform kan het exemplaar op de poort er niet mee vergelijken."
         },
         "serialUnanswered": "Het exemplaar op de poort meldde zijn serienummer niet.",
         "ambitSerialFirmware": "Ambit-firmware 1.3.0 of nieuwer meldt het wel.",
-        "uncomparable": "Dit apparaat is geregistreerd voordat het platform het serienummer van zijn exemplaar kon lezen, dus het exemplaar op de poort kan er niet tegen worden gecontroleerd."
+        "uncomparable": "Het geregistreerde serienummer van dit apparaat is geen adres, dus het exemplaar op de poort kan er niet mee worden vergeleken."
       },
       "done": {
         "close": "Sluiten",
@@ -1786,7 +1786,7 @@
         "whichDevice": "Welk apparaat is dit?",
         "whichDeviceHint": "De firmware van deze unit meldt geen identificatie via de console, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst.",
         "whichDevicePartHint": "Deze MultispeQ meldt alleen {{reported}}, een deel van zijn Bluetooth-adres, dus de meting moet worden vastgelegd op een apparaat dat jij aanwijst.",
-        "whichDeviceUncomparableHint": "Is dit exemplaar geregistreerd voordat het platform zijn serienummer kon lezen, wijs het dan hier aan. Registreer het anders.",
+        "whichDeviceUncomparableHint": "De geregistreerde serienummers van deze apparaten zijn geen adressen, dus dit exemplaar is er niet mee te vergelijken. Is het een van deze, wijs het dan hier aan. Registreer het anders.",
         "unregistered": "Geen apparaat dat je kunt zien is geregistreerd met serienummer {{serial}}. Registreer het hier, dan wordt de meting erop vastgelegd.",
         "registerHint": "Staat het er niet tussen? Registreer deze unit hier, dan wordt de meting erop vastgelegd.",
         "register": "Deze unit registreren",
