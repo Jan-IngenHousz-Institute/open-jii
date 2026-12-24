@@ -218,6 +218,8 @@ export const iotCalibrationContract = {
         method: "POST",
         path: "/api/v1/calibration-runs/{runId}/approve",
         successStatus: 201,
+        description:
+          "Applies a computed run's coefficients to its device and supersedes the calibration in force. Approving a run you already approved answers with the calibration that approval applied, even if a later one superseded it since. A run somebody else reviewed, or one that was rejected, is refused.",
       }),
     )
     .input(zCalibrationRunPathParam)
@@ -228,6 +230,8 @@ export const iotCalibrationContract = {
         method: "POST",
         path: "/api/v1/calibration-runs/{runId}/reject",
         successStatus: 200,
+        description:
+          "Closes a computed or failed run with nothing applied. Rejecting a run you already rejected answers with that run. A run somebody else reviewed, or one that was approved, is refused.",
       }),
     )
     .input(zCalibrationRunPathParam)

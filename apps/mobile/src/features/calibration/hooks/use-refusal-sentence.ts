@@ -9,7 +9,10 @@ import type { zReleasedFirmwareRange } from "@repo/api/shared/errors";
 
 type FirmwareRange = z.infer<typeof zReleasedFirmwareRange>;
 
-/** A refusal in the phone's own words, its code's values filled in. */
+/**
+ * A refusal in the phone's own words, its code's values filled in. One under a code the phone does
+ * not know keeps the server's sentence, which says more than the phone could.
+ */
 export function useRefusalSentence() {
   const { t, i18n } = useTranslation("calibration");
 
@@ -31,6 +34,9 @@ export function useRefusalSentence() {
 
   return useCallback(
     (refusal: CalibrationRefusal): string => {
+      if (refusal.kind === "refused" && refusal.message !== null) {
+        return t("refusal.refusedBecause", { message: refusal.message });
+      }
       if (refusal.kind !== "reason") {
         return t(`refusal.${refusal.kind}`);
       }

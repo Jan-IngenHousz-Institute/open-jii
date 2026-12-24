@@ -4,7 +4,10 @@
     "offline": "You're offline. openJII computes a calibration's fit, so reconnect to calibrate this sensor.",
     "simulated": "This device is simulated. Only a real sensor can be calibrated.",
     "ambiguous": "Over the cable this MultispeQ reports only part of its address, which fits more than one registered MultispeQ. Connect it over Bluetooth to calibrate it.",
-    "noEditAccess": "Calibrating this sensor needs Can edit on it. Ask whoever registered it, or an owner or admin of its organization, to give it to you."
+    "noEditAccess": "Calibrating this sensor needs Can edit on it. Ask whoever registered it, or an owner or admin of its organization, to give it to you.",
+    "checkFailed": "The phone could not check whether you can calibrate this sensor.",
+    "beingWritten": "A calibration is still being written to this sensor. You can calibrate it again once that has ended.",
+    "runOpen": "A calibration is still open. Close this sheet to go on with it, or close the calibration before you start another."
   },
   "sheet": {
     "title": "Calibrate {{name}}",
@@ -64,6 +67,29 @@
     "approve": "Approve and write",
     "reject": "Reject"
   },
+  "check": {
+    "FIT_TOO_FEW_POINTS": "The fit has {{points}} points where it needs at least {{required}}.",
+    "FIT_NOT_FINITE": "Every calibration value must be a finite number.",
+    "FIT_NEGATIVE": "Calibration values must not be negative.",
+    "FIT_NO_SPAN": "The readings must span a range of both inputs and reference values.",
+    "FIT_DEVICE_NOT_MONOTONIC": "The device readings do not rise steadily with the applied stimulus.",
+    "FIT_REFERENCE_NOT_MONOTONIC": "The reference readings do not rise steadily with the applied stimulus.",
+    "FIT_COLLINEAR": "The channel readings move together, so the coefficients are not unique.",
+    "FIT_ILL_CONDITIONED": "The channel readings move too closely together: condition number {{value}}, at most {{max}} allowed.",
+    "FIT_COEFFICIENT_OUT_OF_RANGE": "Coefficient {{coefficient}} is {{value}}, outside {{min}} to {{max}}.",
+    "FIT_R2_BELOW_MIN": "R² {{value}} is below the required {{min}}.",
+    "FIT_NRMSE_ABOVE_MAX": "Normalised RMSE {{value}} is above the allowed {{max}}.",
+    "FIT_RESIDUAL_ABOVE_MAX": "The largest residual, {{value}} of full scale, is above the allowed {{max}}.",
+    "FIT_INTERCEPT_ABOVE_MAX": "The free-fit intercept, {{value}} of full scale, is above the allowed {{max}}."
+  },
+  "checkNotComputed": {
+    "FIT_ILL_CONDITIONED": "The condition number of the channel readings could not be computed.",
+    "FIT_COEFFICIENT_OUT_OF_RANGE": "Coefficient {{coefficient}} could not be computed.",
+    "FIT_R2_BELOW_MIN": "R² could not be computed.",
+    "FIT_NRMSE_ABOVE_MAX": "Normalised RMSE could not be computed.",
+    "FIT_RESIDUAL_ABOVE_MAX": "The largest residual could not be computed.",
+    "FIT_INTERCEPT_ABOVE_MAX": "The free-fit intercept could not be computed."
+  },
   "confirm": {
     "title": "Write to {{name}}?",
     "registeredAs": "Registered as {{serial}}",
@@ -74,15 +100,22 @@
     "body": "This writes the approved coefficients to the connected sensor. Check that it is this one before you write.",
     "write": "Write",
     "notNow": "Not now",
+    "openDevices": "Open Devices",
+    "notStarted": "The calibration is approved, but the write did not start: {{message}}",
+    "notStartedDisconnected": "The calibration is approved, but the write did not start because the sensor was not connected.",
     "recordOnlyTitle": "Approved on record only",
     "recordOnly": "The phone cannot write these coefficients to this sensor, so the calibration is in force on record only.",
     "done": "Done"
   },
   "end": {
     "written": "Written and verified. The calibration is in force and on the sensor.",
-    "partlyWritten": "Only part of the calibration was verified on the sensor. A block that was not verified may have reached it in part, so run this calibration again before you trust the sensor.",
-    "notWritten": "Nothing was verified on the sensor. The calibration is in force on record only.",
+    "partlyWritten": "Only part of the calibration was verified on the sensor. A block that was not verified may have reached it in part, so do not measure with it until a write has been verified.",
+    "unverified": "The write to the sensor could not be verified, so the sensor may hold part of the new calibration. Do not measure with it until a write has been verified.",
+    "partlySent": "Every block the phone could send is verified on the sensor. The others were not sent, so they are in force on record only.",
+    "notWritten": "Nothing was sent to the sensor. The calibration is in force on record only.",
+    "writeAgain": "Write again",
     "unrecorded": "The coefficients are on the sensor, but openJII did not record the write.",
+    "notRecorded": "openJII did not record this write.",
     "retryReport": "Record the write again",
     "rejected": "The run was rejected. Its readings stay on record, and nothing was applied.",
     "cancelled": "The run was stopped, so it is not a calibration.",
@@ -96,11 +129,14 @@
   },
   "refusal": {
     "UNIT_MISMATCH": "The connected sensor reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}. Connect the right sensor.",
-    "CALIBRATION_SUPERSEDED": "A later approval replaced this calibration on {{supersededAt}}, so this write cannot be recorded against it.",
+    "CALIBRATION_SUPERSEDED": "A later approval replaced this calibration on {{supersededAt}}, so openJII records no write of it any more.",
     "TEST_RUN_NOT_APPROVABLE": "{{definitionName}} ran as a draft, so its run cannot be approved.",
     "FIRMWARE_OUT_OF_RANGE": "No released version of this calibration applies to firmware {{firmwareVersion}}. The released versions apply to {{ranges}}.",
     "CALIBRATION_NOT_RELEASED": "{{definitionName}} has no released version to run.",
+    "BENCH_REFERENCE": "Device {{deviceSerial}} is marked as a bench reference, so it is not calibrated. Someone with Can edit on it can remove the mark on the web.",
     "forbidden": "openJII refused this. Calibrating a sensor needs Can edit on it.",
+    "refused": "openJII refused this, and it would refuse it again.",
+    "refusedBecause": "openJII refused this: {{message}}",
     "unreachable": "openJII could not be reached. Check your connection and try again.",
     "failed": "openJII could not do this. Try again."
   },
@@ -116,9 +152,11 @@
     "neverCalibrated": "This sensor has never been calibrated.",
     "runs": "Runs",
     "noRuns": "No runs yet.",
+    "offline": "You're offline. Connect to load this sensor's history.",
     "loadFailed": "The history could not be loaded.",
     "onSensor": "On the sensor since {{date}}",
     "notOnSensor": "Not written to the sensor",
+    "testRun": "Test run",
     "status": {
       "running": "Running",
       "computed": "Computed",
@@ -142,6 +180,7 @@
     "writes": "Writes to the sensor",
     "noWrites": "Not written to the sensor.",
     "writtenAt": "{{date}}, reported serial {{serial}}",
+    "offline": "You're offline. Connect to load this run.",
     "loadFailed": "This run could not be loaded."
   }
 }

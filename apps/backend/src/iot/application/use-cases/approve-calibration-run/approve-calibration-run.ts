@@ -48,7 +48,11 @@ export class ApproveCalibrationRunUseCase {
     }
 
     if (run.value.status !== "computed" || !run.value.blocks) {
-      return failure(AppError.badRequest("Only a computed run can be approved"));
+      return this.earlierApproval(
+        runId,
+        userId,
+        AppError.badRequest("Only a computed run can be approved"),
+      );
     }
 
     const definition = await this.definitionRepository.findById(run.value.definitionId);
@@ -110,9 +114,25 @@ export class ApproveCalibrationRunUseCase {
 
     const approved = await this.runRepository.approve(runId, run.value.deviceId, applied, userId);
     if (approved.isFailure()) {
-      return failure(approved.error);
+      return this.earlierApproval(runId, userId, approved.error);
     }
     await this.notifier.runReviewed("approveCalibrationRun", "approved", run.value, userId);
     return success(approved.value);
+  }
+
+  /**
+   * A reviewer whose answer was lost approves again, and is answered with what their approval
+   * applied. Anybody else's decision, or a rejection, leaves the refusal standing.
+   */
+  private async earlierApproval(
+    runId: string,
+    userId: string,
+    refusal: AppError,
+  ): Promise<Result<DeviceCalibrationDto>> {
+    const earlier = await this.runRepository.findCalibrationApprovedBy(runId, userId);
+    if (earlier.isFailure()) {
+      return failure(earlier.error);
+    }
+    return earlier.value ? success(earlier.value) : failure(refusal);
   }
 }

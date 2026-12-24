@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/client";
 import { describe, expect, it } from "vitest";
 
-import { calibrationRefusal } from "./calibration-refusal";
+import { calibrationRefusal, canSendAgain } from "./calibration-refusal";
 
 // As the OpenAPI link decodes it: the HTTP status rides beside the oRPC error.
 function refusedWith(status: number, data?: unknown) {
@@ -37,10 +37,36 @@ describe("calibrationRefusal", () => {
     ).toEqual({ kind: "reason", reason: { code: "FIRMWARE_OUT_OF_RANGE", details } });
   });
 
-  it("reads a code whose values do not fit its schema as a refusal without a code", () => {
+  it("reads the refusal of a device marked as a bench reference with its serial", () => {
+    const details = { deviceSerial: "A4:CF:12:6B:3E:01" };
+
+    expect(calibrationRefusal(refusedWith(400, { code: "BENCH_REFERENCE", details }))).toEqual({
+      kind: "reason",
+      reason: { code: "BENCH_REFERENCE", details },
+    });
+  });
+
+  it("keeps the server's sentence for a code the phone does not know", () => {
+    const error = refusedWith(409, {
+      code: "A_LATER_CODE",
+      details: { deviceSerial: "A4:CF:12:6B:3E:01" },
+    });
+
+    expect(calibrationRefusal(error)).toEqual({ kind: "refused", message: "Refused in English" });
+  });
+
+  it("keeps the server's sentence for a known code whose values do not fit its schema", () => {
     const error = refusedWith(409, { code: "UNIT_MISMATCH", details: { deviceSerial: 4 } });
 
-    expect(calibrationRefusal(error)).toEqual({ kind: "failed" });
+    expect(calibrationRefusal(error)).toEqual({ kind: "refused", message: "Refused in English" });
+  });
+
+  it("quotes nothing from a refusal openJII itself did not send", () => {
+    expect(calibrationRefusal(refusedWith(400))).toEqual({ kind: "refused", message: null });
+  });
+
+  it.each([500, 502, 503, 504, 408, 429])("reads a %i as the server failing", (status) => {
+    expect(calibrationRefusal(refusedWith(status, { code: "ANY" }))).toEqual({ kind: "failed" });
   });
 
   it("reads a refusal without a code on a 403 as missing Can edit", () => {
@@ -51,5 +77,23 @@ describe("calibrationRefusal", () => {
     expect(calibrationRefusal(new TypeError("Network request failed"))).toEqual({
       kind: "unreachable",
     });
+  });
+});
+
+describe("canSendAgain", () => {
+  it("sends again only what the server never answered or could not carry out", () => {
+    expect(canSendAgain({ kind: "unreachable" })).toBe(true);
+    expect(canSendAgain({ kind: "failed" })).toBe(true);
+  });
+
+  it("holds every refusal for final, one under an unknown code included", () => {
+    expect(canSendAgain({ kind: "forbidden" })).toBe(false);
+    expect(canSendAgain({ kind: "refused", message: null })).toBe(false);
+    expect(
+      canSendAgain({
+        kind: "reason",
+        reason: { code: "CALIBRATION_NOT_RELEASED", details: { definitionName: "SPAD cards" } },
+      }),
+    ).toBe(false);
   });
 });

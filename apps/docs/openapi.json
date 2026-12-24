@@ -17913,7 +17913,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "Only when no device matches and the family may hold a serial its units cannot be held against, such as a MiniPAR registered before it reported its MAC: the devices of that family the caller can see under such a serial. Any of them may be the unit asked about."
+                      "description": "Only when no device matches and the family may hold a serial its units cannot be held against, such as a MiniPAR registered before it reported its MAC: the devices of that family the caller can see under such a serial, without the retired ones. Any of them may be the unit asked about."
                     }
                   },
                   "required": [
@@ -35920,6 +35920,7 @@
     "/api/v1/calibration-runs/{runId}/approve": {
       "post": {
         "operationId": "iot.approveCalibrationRun",
+        "description": "Applies a computed run's coefficients to its device and supersedes the calibration in force. Approving a run you already approved answers with the calibration that approval applied, even if a later one superseded it since. A run somebody else reviewed, or one that was rejected, is refused.",
         "parameters": [
           {
             "in": "path",
@@ -36333,6 +36334,7 @@
     "/api/v1/calibration-runs/{runId}/reject": {
       "post": {
         "operationId": "iot.rejectCalibrationRun",
+        "description": "Closes a computed or failed run with nothing applied. Rejecting a run you already rejected answers with that run. A run somebody else reviewed, or one that was approved, is refused.",
         "parameters": [
           {
             "in": "path",

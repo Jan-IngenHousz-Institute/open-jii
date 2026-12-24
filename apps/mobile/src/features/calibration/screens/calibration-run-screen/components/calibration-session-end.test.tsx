@@ -55,23 +55,81 @@ function endedWith(
 function renderEnd(state: CalibrationSessionState) {
   const onRetryReport = vi.fn();
   const onRetrySubmit = vi.fn();
+  const onWriteAgain = vi.fn();
   render(
     <CalibrationSessionEnd
       state={state}
       onRetryReport={onRetryReport}
       onRetrySubmit={onRetrySubmit}
+      onWriteAgain={onWriteAgain}
     />,
   );
-  return { onRetryReport, onRetrySubmit };
+  return { onRetryReport, onRetrySubmit, onWriteAgain };
 }
 
 describe("CalibrationSessionEnd", () => {
-  it("says a write verified only in part needs running again, block by block", () => {
+  it("says nothing was sent after Not now, and warns of nothing", () => {
+    renderEnd(endedWith({ kind: "notWritten" }, { calibration: CALIBRATION }));
+
+    expect(screen.getByText("end.notWritten")).toBeTruthy();
+    expect(screen.queryByText("end.unverified")).toBeNull();
+    expect(screen.queryByText("end.writeAgain")).toBeNull();
+  });
+
+  it("warns that the sensor may hold part of a write nothing verified, and offers it again", () => {
+    const { onWriteAgain } = renderEnd(
+      endedWith({ kind: "unverified" }, { calibration: CALIBRATION }),
+    );
+
+    expect(screen.getByText("end.unverified")).toBeTruthy();
+    expect(screen.queryByText("end.notWritten")).toBeNull();
+    fireEvent.press(screen.getByText("end.writeAgain"));
+
+    expect(onWriteAgain).toHaveBeenCalled();
+  });
+
+  it("offers no write again where the rest of the calibration has no way onto the sensor", () => {
+    renderEnd(endedWith({ kind: "partlySent" }, { calibration: CALIBRATION }));
+
+    expect(screen.getByText("end.partlySent")).toBeTruthy();
+    expect(screen.queryByText("end.writeAgain")).toBeNull();
+  });
+
+  it("never says the coefficients are on the sensor when an unrecorded write was not verified", () => {
+    renderEnd(
+      endedWith(
+        { kind: "unrecorded", refusal: { kind: "unreachable" }, reach: "unverified" },
+        { calibration: CALIBRATION, writeId: "write-1" },
+      ),
+    );
+
+    expect(screen.getByText("end.unverified")).toBeTruthy();
+    expect(screen.getByText("end.notRecorded")).toBeTruthy();
+    expect(screen.queryByText("end.unrecorded")).toBeNull();
+    expect(screen.getByText("end.retryReport")).toBeTruthy();
+    expect(screen.getByText("end.writeAgain")).toBeTruthy();
+  });
+
+  it("still offers to write again a write in doubt whose report was refused for good", () => {
+    renderEnd(
+      endedWith(
+        { kind: "unrecorded", refusal: { kind: "forbidden" }, reach: "partlyWritten" },
+        { calibration: CALIBRATION, writeId: "write-1" },
+      ),
+    );
+
+    expect(screen.getByText("end.partlyWritten")).toBeTruthy();
+    expect(screen.queryByText("end.retryReport")).toBeNull();
+    expect(screen.getByText("end.writeAgain")).toBeTruthy();
+  });
+
+  it("offers to write a calibration verified only in part again, and says so block by block", () => {
     renderEnd(
       endedWith({ kind: "partlyWritten" }, { calibration: CALIBRATION, writeResults: PARTLY }),
     );
 
     expect(screen.getByText("end.partlyWritten")).toBeTruthy();
+    expect(screen.getByText("end.writeAgain")).toBeTruthy();
     expect(screen.getByText('end.blockVerified {"block":"par"}')).toBeTruthy();
     expect(screen.getByText('end.blockNotVerified {"block":"spec"}: read back 0.9')).toBeTruthy();
     expect(screen.queryByText("end.written")).toBeNull();
@@ -89,12 +147,13 @@ describe("CalibrationSessionEnd", () => {
 
     expect(screen.getByText("end.refused")).toBeTruthy();
     expect(screen.getByText("refusal forbidden")).toBeTruthy();
+    expect(screen.queryByText("end.retrySubmit")).toBeNull();
   });
 
   it("offers to record again a write the server did not record, under the same write id", () => {
     const { onRetryReport } = renderEnd(
       endedWith(
-        { kind: "unrecorded", refusal: { kind: "unreachable" } },
+        { kind: "unrecorded", refusal: { kind: "unreachable" }, reach: "written" },
         { calibration: CALIBRATION, writeId: "write-1", writeResults: PARTLY },
       ),
     );
@@ -110,6 +169,7 @@ describe("CalibrationSessionEnd", () => {
       endedWith(
         {
           kind: "unrecorded",
+          reach: "written",
           refusal: {
             kind: "reason",
             reason: {
@@ -130,7 +190,14 @@ describe("CalibrationSessionEnd", () => {
     const { onRetrySubmit } = renderEnd(
       endedWith(
         { kind: "unsubmitted", refusal: { kind: "unreachable" } },
-        { readings: { payload: { dark: [{ par_raw: 0.4 }] }, skipped: [], preInfo: {} } },
+        {
+          readings: {
+            payload: { dark: [{ par_raw: 0.4 }] },
+            skipped: [],
+            preInfo: {},
+            reportedSerial: undefined,
+          },
+        },
       ),
     );
 

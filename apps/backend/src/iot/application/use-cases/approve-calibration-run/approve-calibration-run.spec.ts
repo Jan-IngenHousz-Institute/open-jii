@@ -124,6 +124,18 @@ describe("ApproveCalibrationRunUseCase", () => {
     return created.value.id;
   };
 
+  const seedReviewer = async () => {
+    const reviewerId = await testApp.createTestUser({ name: "Second Reviewer" });
+    await testApp.addResourceGrant({
+      resourceType: "device",
+      resourceId: deviceId,
+      granteeType: "user",
+      granteeId: reviewerId,
+      role: "admin",
+    });
+    return reviewerId;
+  };
+
   const PARTIAL: CalibrationBlocks = {
     par: { status: "computed", coefficients: { spec: 1.19 } },
     led: { status: "skipped", reason: "no reference connected" },
@@ -155,12 +167,13 @@ describe("ApproveCalibrationRunUseCase", () => {
   // Two reviewers can open the same run. The status is read before the transaction opens,
   // so without the transaction re-asserting it, both decisions would land and the run
   // could end up rejected with an active calibration still standing behind it.
-  it("lets only one of two concurrent approvals of the same run take effect", async () => {
+  it("lets only one of two reviewers approving the same run at once take effect", async () => {
     const runId = await seedRun(PARTIAL);
+    const otherReviewer = await seedReviewer();
 
     const [first, second] = await Promise.all([
       useCase.execute(runId, userId),
-      useCase.execute(runId, userId),
+      useCase.execute(runId, otherReviewer),
     ]);
 
     const applied = [first, second].filter((outcome) => outcome.isSuccess());
@@ -168,7 +181,80 @@ describe("ApproveCalibrationRunUseCase", () => {
 
     const calibrations = await runRepository.listCalibrationsByDevice(deviceId);
     assertSuccess(calibrations);
-    expect(calibrations.value.filter((row) => row.supersededAt === null)).toHaveLength(1);
+    expect(calibrations.value).toHaveLength(1);
+  });
+
+  describe("a run that was already reviewed", () => {
+    it("answers the same reviewer with the calibration they approved, and applies nothing twice", async () => {
+      const runId = await seedRun(PARTIAL);
+      const first = await useCase.execute(runId, userId);
+      assertSuccess(first);
+
+      const second = await useCase.execute(runId, userId);
+
+      assertSuccess(second);
+      expect(second.value).toEqual(first.value);
+      const calibrations = await runRepository.listCalibrationsByDevice(deviceId);
+      assertSuccess(calibrations);
+      expect(calibrations.value.map((row) => row.id)).toEqual([first.value.id]);
+    });
+
+    it("answers both of one reviewer's approvals that arrive at once with the same calibration", async () => {
+      const runId = await seedRun(PARTIAL);
+
+      const [first, second] = await Promise.all([
+        useCase.execute(runId, userId),
+        useCase.execute(runId, userId),
+      ]);
+
+      assertSuccess(first);
+      assertSuccess(second);
+      expect(second.value.id).toBe(first.value.id);
+      const calibrations = await runRepository.listCalibrationsByDevice(deviceId);
+      assertSuccess(calibrations);
+      expect(calibrations.value).toHaveLength(1);
+    });
+
+    it("answers with a calibration that a later approval superseded in between", async () => {
+      const runId = await seedRun(PARTIAL);
+      const first = await useCase.execute(runId, userId);
+      assertSuccess(first);
+      const later = await useCase.execute(await seedRun(PARTIAL), userId);
+      assertSuccess(later);
+
+      const again = await useCase.execute(runId, userId);
+
+      assertSuccess(again);
+      expect(again.value.id).toBe(first.value.id);
+      expect(again.value.supersededAt).not.toBeNull();
+      const active = await runRepository.findActiveByDevice(deviceId);
+      assertSuccess(active);
+      expect(active.value?.id).toBe(later.value.id);
+    });
+
+    it("refuses another reviewer", async () => {
+      const runId = await seedRun(PARTIAL);
+      const otherReviewer = await seedReviewer();
+      assertSuccess(await useCase.execute(runId, userId));
+
+      const result = await useCase.execute(runId, otherReviewer);
+
+      assertFailure(result);
+      expect(result.error.message).toContain("Only a computed run can be approved");
+    });
+
+    it("refuses to approve a run the same reviewer rejected", async () => {
+      const runId = await seedRun(PARTIAL);
+      assertSuccess(await runRepository.reject(runId, userId));
+
+      const result = await useCase.execute(runId, userId);
+
+      assertFailure(result);
+      expect(result.error.message).toContain("Only a computed run can be approved");
+      const active = await runRepository.findActiveByDevice(deviceId);
+      assertSuccess(active);
+      expect(active.value).toBeNull();
+    });
   });
 
   it("refuses a run that is not computed", async () => {
@@ -398,6 +484,22 @@ describe("ApproveCalibrationRunUseCase", () => {
           params: { deviceName: "Test device", definitionName },
         })),
       );
+      expect(await calibrationDeliveries(testApp, audience)).toEqual(
+        heardBy(audience, ["requester"], () => ({
+          type: "calibration_run_approved",
+          status: "pending",
+        })),
+      );
+    });
+
+    it("tells the requester once when the reviewer approves the run twice", async () => {
+      const runId = await seedRunBy(audience.requester);
+
+      assertSuccess(await useCase.execute(runId, audience.manager));
+      const heardOnce = await calibrationNotifications(testApp, audience);
+      assertSuccess(await useCase.execute(runId, audience.manager));
+
+      expect(await calibrationNotifications(testApp, audience)).toEqual(heardOnce);
       expect(await calibrationDeliveries(testApp, audience)).toEqual(
         heardBy(audience, ["requester"], () => ({
           type: "calibration_run_approved",

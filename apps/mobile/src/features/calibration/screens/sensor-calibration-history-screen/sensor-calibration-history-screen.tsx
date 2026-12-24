@@ -18,7 +18,8 @@ export function SensorCalibrationHistoryScreen() {
   const router = useRouter();
   const themeColors = useThemeColors();
   const { t } = useTranslation("calibration");
-  const { sensor, active, runs, names, isLoading, isError } = useSensorCalibrationHistory(deviceId);
+  const { sensor, active, runs, names, isLoading, isError, isOffline } =
+    useSensorCalibrationHistory(deviceId);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: sensor?.name ?? t("history.title") });
@@ -39,10 +40,12 @@ export function SensorCalibrationHistoryScreen() {
     );
   }
 
-  if (isError) {
+  if (isError || isOffline) {
     return (
       <View className="flex-1 items-center px-6 py-16">
-        <Text className="text-error text-center">{t("history.loadFailed")}</Text>
+        <Text className="text-error text-center">
+          {t(isOffline ? "history.offline" : "history.loadFailed")}
+        </Text>
       </View>
     );
   }

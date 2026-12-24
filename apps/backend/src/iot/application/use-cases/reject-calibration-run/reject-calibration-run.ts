@@ -43,7 +43,11 @@ export class RejectCalibrationRunUseCase {
 
     // A failed run has no other way to a terminal state; one still computing settles on its own.
     if (!rejectable.has(run.value.status)) {
-      return failure(AppError.badRequest("Only a computed or failed run can be rejected"));
+      return this.earlierRejection(
+        runId,
+        userId,
+        AppError.badRequest("Only a computed or failed run can be rejected"),
+      );
     }
 
     this.logger.log({
@@ -56,9 +60,26 @@ export class RejectCalibrationRunUseCase {
 
     const rejected = await this.runRepository.reject(runId, userId);
     if (rejected.isFailure()) {
-      return failure(rejected.error);
+      return this.earlierRejection(runId, userId, rejected.error);
     }
     await this.notifier.runReviewed("rejectCalibrationRun", "rejected", run.value, userId);
     return success(rejected.value);
+  }
+
+  /**
+   * A reviewer whose answer was lost rejects again, and is answered with the run they rejected.
+   * Anybody else's decision, or an approval, leaves the refusal standing.
+   */
+  private async earlierRejection(
+    runId: string,
+    userId: string,
+    refusal: AppError,
+  ): Promise<Result<CalibrationRunWithVersionDto>> {
+    const run = await this.runRepository.findById(runId);
+    if (run.isFailure()) {
+      return failure(run.error);
+    }
+    const isOwnRejection = run.value?.status === "rejected" && run.value.reviewedBy === userId;
+    return run.value && isOwnRejection ? success(run.value) : failure(refusal);
   }
 }

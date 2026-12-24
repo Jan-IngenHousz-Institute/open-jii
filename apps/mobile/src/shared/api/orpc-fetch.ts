@@ -17,25 +17,27 @@ export function configureAuthRefresh(handler: AuthRefreshHandler): void {
 
 // Without this, fetch hangs at the platform default whenever the backend is
 // unreachable (Wi-Fi-without-internet, captive portal, sleeping device). 10s is
-// generous for any real call and fails fast otherwise.
+// generous for most calls and fails fast otherwise; one the server may take longer
+// over brings its own limit.
 export const FETCH_TIMEOUT_MS = 10_000;
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
 // oRPC builds the Request; this wrapper mirrors the previous ts-rest fetcher:
-// inject the session cookie, enforce a 10s timeout, forward upstream aborts
+// inject the session cookie, enforce the timeout, forward upstream aborts
 // (React Query unmount), and retry once after a single-flight session refresh
 // on 401.
 export async function orpcFetch(
   request: Request,
   init: RequestInit | undefined,
+  timeoutMs = FETCH_TIMEOUT_MS,
 ): Promise<Response> {
   const cookie = authHandler?.getCookie();
   const send = async (
     pendingCookie: Promise<string | null | undefined> | string | null | undefined,
   ) => {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     const upstream = init?.signal ?? request.signal;
     if (upstream) {

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCalibrationBackHandler } from "~/features/calibration/hooks/use-calibration-back-handler";
@@ -38,13 +38,13 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
   const { session, capture } = run;
   const [hasStarted, setHasStarted] = useState(false);
   const active = useQuery(
-    orpc.iot.getActiveDeviceCalibration.queryOptions({ input: { deviceId: target.sensor.id } }),
+    orpc.iot.getActiveDeviceCalibration.queryOptions({
+      input: { deviceId: target.sensor.id },
+      refetchOnMount: true,
+    }),
   );
-
-  const resetSession = session.start;
-  useEffect(() => {
-    resetSession();
-  }, [resetSession]);
+  // An answer cached before this run may have been replaced since, so it says nothing about now.
+  const isInForceKnown = active.isSuccess && active.isFetchedAfterMount;
 
   const isOnline = online === true;
   const isRunningOnSensor = session.phase === "capturing" || session.phase === "checking";
@@ -110,8 +110,9 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
         return session.run === null ? null : (
           <CalibrationReview
             run={session.run}
-            active={active.data ?? null}
+            active={isInForceKnown ? active.data : undefined}
             isDeciding={run.isDeciding}
+            decisionFailure={session.decisionFailure}
             onApprove={approve}
             onReject={reject}
           />
@@ -124,8 +125,9 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
             family={target.family}
             reportedSerial={target.reportedSerial}
             isConnected={target.executor !== undefined}
+            obstacle={session.writeObstacle}
             onWrite={write}
-            onNotNow={session.leftUnwritten}
+            onNotNow={run.leaveUnwritten}
           />
         );
       case "ended":
@@ -134,6 +136,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
             state={session}
             onRetryReport={retryReport}
             onRetrySubmit={retrySubmit}
+            onWriteAgain={run.writeAgain}
           />
         );
     }
@@ -156,7 +159,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
       >
         <View>
           <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 20 }}>
-            {t("run.heading", { definition: definitionName, version: target.version.version })}
+            {t("run.heading", { definition: definitionName, version: run.version.version })}
           </Text>
           <Text className="text-muted-body mt-1 text-[13px]">
             {t("run.sensor", { name: sensorName, serial: target.sensor.serialNumber })}

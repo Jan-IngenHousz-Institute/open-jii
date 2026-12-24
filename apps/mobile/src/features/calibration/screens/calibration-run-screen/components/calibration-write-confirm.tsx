@@ -1,8 +1,10 @@
 import React from "react";
 import { Text, View } from "react-native";
+import type { WriteObstacle } from "~/features/calibration/domain/calibration-session";
 import { checkUnit, mayWriteTo } from "~/features/calibration/domain/unit-check";
 import type { UnitCheck } from "~/features/calibration/domain/unit-check";
 import type { RegisterableSensor } from "~/features/connection/domain/sensor-registration";
+import { useDeviceSheetStore } from "~/features/connection/stores/use-device-sheet-store";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
 import { Card } from "~/shared/ui/Card";
@@ -20,6 +22,8 @@ interface CalibrationWriteConfirmProps {
   /** What the connected sensor reports itself as. */
   reportedSerial: string | undefined;
   isConnected: boolean;
+  /** Why the write asked for last did not start, or null when none was. */
+  obstacle: WriteObstacle | null;
   onWrite: (calibration: DeviceCalibration) => void;
   onNotNow: () => void;
 }
@@ -31,10 +35,12 @@ export function CalibrationWriteConfirm({
   family,
   reportedSerial,
   isConnected,
+  obstacle,
   onWrite,
   onNotNow,
 }: CalibrationWriteConfirmProps) {
   const { t } = useTranslation("calibration");
+  const openDeviceSheet = useDeviceSheetStore((s) => s.open);
   const unit = checkUnit(reportedSerial, sensor.serialNumber, sensor.deviceType);
   const isUnitMatched = unit.kind === "match";
   const canWrite = isConnected && mayWriteTo(unit);
@@ -58,6 +64,15 @@ export function CalibrationWriteConfirm({
     }
   }
 
+  function obstacleSentence(reason: WriteObstacle): string {
+    switch (reason.kind) {
+      case "disconnected":
+        return t("confirm.notStartedDisconnected");
+      case "failed":
+        return t("confirm.notStarted", { message: reason.message });
+    }
+  }
+
   if (!isWritable) {
     return (
       <Card className="gap-3">
@@ -75,15 +90,24 @@ export function CalibrationWriteConfirm({
       <Text className="text-on-surface text-[16px] font-bold">
         {t("confirm.title", { name: sensor.name ?? sensor.serialNumber })}
       </Text>
+      {obstacle === null ? null : (
+        <Text className="text-error text-[13px]">{obstacleSentence(obstacle)}</Text>
+      )}
       <Text className="text-on-surface font-mono text-[13px]">
         {t("confirm.registeredAs", { serial: sensor.serialNumber })}
       </Text>
-      <Text className={cn("text-[13px]", isUnitMatched ? "text-on-surface" : "text-error")}>
-        {unitSentence(unit)}
-      </Text>
-      {isConnected ? null : <Text className="text-error text-[13px]">{t("run.sensorGone")}</Text>}
+      {isConnected ? (
+        <Text className={cn("text-[13px]", isUnitMatched ? "text-on-surface" : "text-error")}>
+          {unitSentence(unit)}
+        </Text>
+      ) : (
+        <Text className="text-error text-[13px]">{t("run.sensorGone")}</Text>
+      )}
       <Text className="text-muted-body text-[12px]">{t("confirm.body")}</Text>
       <View className="gap-2">
+        {isConnected ? null : (
+          <Button title={t("confirm.openDevices")} variant="outline" onPress={openDeviceSheet} />
+        )}
         <Button
           title={t("confirm.write")}
           variant="primary"

@@ -1,11 +1,14 @@
 import React from "react";
 import { Text, View } from "react-native";
-import { isRefusedForGood } from "~/features/calibration/domain/calibration-refusal";
+import { canSendAgain } from "~/features/calibration/domain/calibration-refusal";
 import type {
   CalibrationSessionState,
   SessionEnd,
 } from "~/features/calibration/domain/calibration-session";
-import { isSessionComplete } from "~/features/calibration/domain/calibration-session";
+import {
+  canWriteAgain,
+  isSessionComplete,
+} from "~/features/calibration/domain/calibration-session";
 import { useRefusalSentence } from "~/features/calibration/hooks/use-refusal-sentence";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
@@ -20,6 +23,8 @@ interface CalibrationSessionEndProps {
   onRetryReport: () => void;
   /** Sends the kept readings again, so a failed upload never costs a rerun. */
   onRetrySubmit: () => void;
+  /** Goes back to confirming the sensor, then writes the same calibration again. */
+  onWriteAgain: () => void;
 }
 
 /** How the session ended; only a run written in full and on record reads as done. */
@@ -27,12 +32,13 @@ export function CalibrationSessionEnd({
   state,
   onRetryReport,
   onRetrySubmit,
+  onWriteAgain,
 }: CalibrationSessionEndProps) {
   const { t } = useTranslation("calibration");
   const refusalSentence = useRefusalSentence();
   const { end, writeResults } = state;
   const isComplete = isSessionComplete(state);
-  const canRetryReport = end?.kind === "unrecorded" && !isRefusedForGood(end.refusal);
+  const canRetryReport = end?.kind === "unrecorded" && canSendAgain(end.refusal);
   const canRetrySubmit = end?.kind === "unsubmitted" && state.readings !== null;
 
   function endSentences(ending: SessionEnd): string[] {
@@ -44,7 +50,9 @@ export function CalibrationSessionEnd({
       case "unsubmitted":
         return [t("end.unsubmitted"), refusalSentence(ending.refusal)];
       case "unrecorded":
-        return [t("end.unrecorded"), refusalSentence(ending.refusal)];
+        return ending.reach === "written"
+          ? [t("end.unrecorded"), refusalSentence(ending.refusal)]
+          : [t(`end.${ending.reach}`), t("end.notRecorded"), refusalSentence(ending.refusal)];
       default:
         return [t(`end.${ending.kind}`)];
     }
@@ -78,6 +86,13 @@ export function CalibrationSessionEnd({
       )}
       {canRetryReport ? (
         <Button title={t("end.retryReport")} variant="primary" onPress={onRetryReport} />
+      ) : null}
+      {canWriteAgain(end) ? (
+        <Button
+          title={t("end.writeAgain")}
+          variant={canRetryReport ? "outline" : "primary"}
+          onPress={onWriteAgain}
+        />
       ) : null}
       {canRetrySubmit ? (
         <Button title={t("end.retrySubmit")} variant="primary" onPress={onRetrySubmit} />

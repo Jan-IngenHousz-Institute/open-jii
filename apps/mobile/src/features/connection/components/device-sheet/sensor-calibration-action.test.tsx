@@ -14,7 +14,7 @@ import { SensorCalibrationAction } from "./sensor-calibration-action";
 const mocks = vi.hoisted(() => {
   const gate: { current: CalibrateGate } = { current: { kind: "hidden" } };
   const registration: { current: SensorRegistration | null } = { current: null };
-  return { gate, registration };
+  return { gate, registration, retryCheck: vi.fn() };
 });
 
 vi.mock("~/shared/i18n", () => ({
@@ -24,7 +24,11 @@ vi.mock("~/features/connection/hooks/use-sensor-registration", () => ({
   useSensorRegistration: () => mocks.registration.current,
 }));
 vi.mock("~/features/calibration/hooks/use-calibrate-gate", () => ({
-  useCalibrateGate: () => mocks.gate.current,
+  useCalibrateGate: () => ({
+    gate: mocks.gate.current,
+    isRetrying: false,
+    retryCheck: mocks.retryCheck,
+  }),
 }));
 vi.mock("./calibrate-sensor-sheet", () => ({
   CalibrateSensorSheet: ({ target }: { target: CalibrationTarget | null }) =>
@@ -62,6 +66,8 @@ const EXPLAINED: CalibrateGate[] = [
   { kind: "offline" },
   { kind: "simulated" },
   { kind: "ambiguous" },
+  { kind: "runOpen" },
+  { kind: "beingWritten" },
 ];
 const SILENT: CalibrateGate[] = [{ kind: "hidden" }, { kind: "checkingAccess" }];
 
@@ -90,6 +96,23 @@ describe("SensorCalibrationAction", () => {
     expect(screen.getByText("calibrating Bench MiniPAR as minipar")).toBeTruthy();
   });
 
+  it("opens the sheet for the older device the operator said the sensor is", () => {
+    const older: IotDevice = { ...SENSOR, name: "Old MiniPAR", serialNumber: "MP-0042" };
+    renderAction(
+      { kind: "open", device: older },
+      {
+        kind: "mayBeRegistered",
+        key: { kind: "serial", family: "minipar", serial: SENSOR.serialNumber },
+        candidates: [older],
+        chosen: older,
+      },
+    );
+
+    fireEvent.press(screen.getByText("action.calibrate"));
+
+    expect(screen.getByText("calibrating Old MiniPAR as minipar")).toBeTruthy();
+  });
+
   it("says who can give Can edit, instead of offering Calibrate, to an operator without it", () => {
     renderAction({ kind: "noEditAccess" });
 
@@ -106,6 +129,16 @@ describe("SensorCalibrationAction", () => {
       expect(screen.queryByText("action.calibrate")).toBeNull();
     },
   );
+
+  it("says the check failed, and tries it again when asked", () => {
+    renderAction({ kind: "checkFailed" });
+    expect(screen.getByText("calibration:action.checkFailed")).toBeTruthy();
+    expect(screen.queryByText("action.calibrate")).toBeNull();
+
+    fireEvent.press(screen.getByText("common:retry"));
+
+    expect(mocks.retryCheck).toHaveBeenCalledTimes(1);
+  });
 
   it.each(SILENT)("shows nothing while the gate is $kind", (gate) => {
     renderAction(gate);

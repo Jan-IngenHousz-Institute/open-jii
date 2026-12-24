@@ -418,6 +418,22 @@ export class IotCalibrationRunRepository {
     });
   }
 
+  /** What this person's approval of the run applied, whether or not a later one superseded it. */
+  async findCalibrationApprovedBy(
+    runId: string,
+    approvedBy: string,
+  ): Promise<Result<DeviceCalibrationDto | null>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select()
+        .from(deviceCalibrations)
+        .where(
+          and(eq(deviceCalibrations.runId, runId), eq(deviceCalibrations.approvedBy, approvedBy)),
+        );
+      return (await this.withWrites(this.database, rows)).at(0) ?? null;
+    });
+  }
+
   /**
    * Logs the write and updates the calibration in one transaction. The calibration counts
    * as written once every block it applied has verified in some write, and the write that

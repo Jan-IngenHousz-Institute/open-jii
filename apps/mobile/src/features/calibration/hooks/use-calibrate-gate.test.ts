@@ -1,10 +1,15 @@
 import { ORPCError } from "@orpc/client";
 import { QueryClient, QueryClientProvider, skipToken } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { INITIAL_SESSION } from "~/features/calibration/domain/calibration-session";
+import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
+import { useSensorWriteStore } from "~/features/calibration/stores/use-sensor-write-store";
 import type { SensorRegistration } from "~/features/connection/domain/sensor-registration";
+import { deferred } from "~/shared/testing/deferred";
 import type { Device } from "~/shared/types/device";
+import { queryDefaultOptions } from "~/shared/ui/query-defaults";
 
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type { DeviceIdentity } from "@repo/iot";
@@ -77,11 +82,13 @@ const REGISTERED: SensorRegistration = {
   device: SENSOR,
 };
 
-function renderGate() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderGate(
+  registration: SensorRegistration = REGISTERED,
+  client = new QueryClient({ defaultOptions: queryDefaultOptions }),
+) {
   const wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client }, children);
-  return renderHook(() => useCalibrateGate(USB_MINIPAR, IDENTITY, REGISTERED), { wrapper });
+  return renderHook(() => useCalibrateGate(USB_MINIPAR, IDENTITY, registration), { wrapper });
 }
 
 // As the OpenAPI link decodes the calibration flag's refusal: a 403 with no reason code.
@@ -111,6 +118,8 @@ beforeEach(() => {
   mocks.probe.mockReset();
   mocks.probe.mockResolvedValue([]);
   mocks.online.current = true;
+  useCalibrationSessionStore.setState(INITIAL_SESSION);
+  useSensorWriteStore.setState({ writing: new Set() });
 });
 
 describe("useCalibrateGate", () => {
@@ -118,10 +127,58 @@ describe("useCalibrateGate", () => {
     mocks.detail.mockResolvedValue(detailWith(true));
     const { result } = renderGate();
 
-    expect(result.current).toEqual({ kind: "checkingAccess" });
-    await waitFor(() => expect(result.current).toEqual({ kind: "open", device: SENSOR }));
+    expect(result.current.gate).toEqual({ kind: "checkingAccess" });
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "open", device: SENSOR }));
     expect(mocks.detail).toHaveBeenCalledWith({ deviceId: SENSOR.id });
     expect(mocks.probe).toHaveBeenCalledWith({ family: "minipar", released: "true" });
+  });
+
+  it("asks what the operator may do on the device they said the sensor is", async () => {
+    const older: IotDevice = {
+      ...SENSOR,
+      id: "44444444-4444-4444-8444-444444444444",
+      serialNumber: "MP-0042",
+    };
+    mocks.detail.mockResolvedValue(detailWith(true));
+    const { result } = renderGate({
+      kind: "mayBeRegistered",
+      key: { kind: "serial", family: "minipar", serial: SENSOR.serialNumber },
+      candidates: [older],
+      chosen: older,
+    });
+
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "open", device: older }));
+    expect(mocks.detail).toHaveBeenCalledWith({ deviceId: older.id });
+  });
+
+  it("offers no run over the one that is open, whose session stays as it waits, until it closes", async () => {
+    mocks.detail.mockResolvedValue(detailWith(true));
+    const { open, writeUnsent, close } = useCalibrationSessionStore.getState();
+    open("run-1");
+    writeUnsent("run-1", { kind: "disconnected" });
+    const waiting = useCalibrationSessionStore.getState();
+    const { result } = renderGate();
+
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "runOpen" }));
+    expect(useCalibrationSessionStore.getState()).toEqual(waiting);
+
+    act(() => close("run-1"));
+
+    expect(result.current.gate).toEqual({ kind: "open", device: SENSOR });
+  });
+
+  it("holds only the sensor that is being written, until that write settles", async () => {
+    mocks.detail.mockResolvedValue(detailWith(true));
+    const { hold, release } = useSensorWriteStore.getState();
+    hold(SENSOR.id);
+    hold("another-sensor");
+    const { result } = renderGate();
+
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "beingWritten" }));
+
+    act(() => release(SENSOR.id));
+
+    expect(result.current.gate).toEqual({ kind: "open", device: SENSOR });
   });
 
   it("waits for a calibration route to answer before it opens Calibrate", async () => {
@@ -135,10 +192,10 @@ describe("useCalibrateGate", () => {
     const { result } = renderGate();
 
     await waitFor(() => expect(mocks.detail).toHaveBeenCalled());
-    expect(result.current).toEqual({ kind: "checkingAccess" });
+    expect(result.current.gate).toEqual({ kind: "checkingAccess" });
 
     answer([]);
-    await waitFor(() => expect(result.current).toEqual({ kind: "open", device: SENSOR }));
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "open", device: SENSOR }));
   });
 
   it("never shows Calibrate to an account the calibration flag leaves out", async () => {
@@ -146,21 +203,90 @@ describe("useCalibrateGate", () => {
     mocks.probe.mockRejectedValue(switchedOff());
     const { result } = renderGate();
 
-    await waitFor(() => expect(result.current).toEqual({ kind: "hidden" }));
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "hidden" }));
   });
 
   it("says who can give Can edit to an operator who only has Can view", async () => {
     mocks.detail.mockResolvedValue(detailWith(false));
     const { result } = renderGate();
 
-    await waitFor(() => expect(result.current).toEqual({ kind: "noEditAccess" }));
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "noEditAccess" }));
+  });
+
+  it("offers Calibrate the next time the sheet opens once Can edit was given meanwhile", async () => {
+    const client = new QueryClient({ defaultOptions: queryDefaultOptions });
+    mocks.detail.mockResolvedValue(detailWith(false));
+    const first = renderGate(REGISTERED, client);
+    await waitFor(() => expect(first.result.current.gate).toEqual({ kind: "noEditAccess" }));
+    first.unmount();
+
+    mocks.detail.mockResolvedValue(detailWith(true));
+    const { result } = renderGate(REGISTERED, client);
+
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "open", device: SENSOR }));
+  });
+
+  it("stops offering Calibrate once the account was switched off meanwhile", async () => {
+    const client = new QueryClient({ defaultOptions: queryDefaultOptions });
+    mocks.detail.mockResolvedValue(detailWith(true));
+    const first = renderGate(REGISTERED, client);
+    await waitFor(() =>
+      expect(first.result.current.gate).toEqual({ kind: "open", device: SENSOR }),
+    );
+    first.unmount();
+
+    mocks.probe.mockRejectedValue(switchedOff());
+    const { result } = renderGate(REGISTERED, client);
+
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "hidden" }));
+  });
+
+  it.each([
+    ["device's detail", mocks.detail],
+    ["calibration route", mocks.probe],
+  ])("says so when the %s fails, and opens once a retry is answered", async (_name, read) => {
+    mocks.detail.mockResolvedValue(detailWith(true));
+    const answered = read === mocks.detail ? detailWith(true) : [];
+    read.mockRejectedValueOnce(new Error("timeout"));
+    const { result } = renderGate();
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "checkFailed" }));
+
+    const retried = deferred<unknown>();
+    read.mockReturnValue(retried.promise);
+    act(() => result.current.retryCheck());
+
+    await waitFor(() => expect(result.current.isRetrying).toBe(true));
+    expect(result.current.gate).toEqual({ kind: "checkFailed" });
+    expect(mocks.detail).toHaveBeenCalledTimes(read === mocks.detail ? 2 : 1);
+
+    retried.resolve(answered);
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "open", device: SENSOR }));
+  });
+
+  it("says a retry failed as well, and can be asked again", async () => {
+    mocks.detail.mockRejectedValue(new Error("timeout"));
+    const { result } = renderGate();
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "checkFailed" }));
+
+    act(() => result.current.retryCheck());
+    await waitFor(() => expect(mocks.detail).toHaveBeenCalledTimes(2));
+
+    await waitFor(() => expect(result.current.isRetrying).toBe(false));
+    expect(result.current.gate).toEqual({ kind: "checkFailed" });
+  });
+
+  it("takes a refusal of the device for an operator without Can edit", async () => {
+    mocks.detail.mockRejectedValue(switchedOff());
+    const { result } = renderGate();
+
+    await waitFor(() => expect(result.current.gate).toEqual({ kind: "noEditAccess" }));
   });
 
   it("asks nothing offline, and says nothing before calibration has answered once", () => {
     mocks.online.current = false;
     const { result } = renderGate();
 
-    expect(result.current).toEqual({ kind: "checkingAccess" });
+    expect(result.current.gate).toEqual({ kind: "checkingAccess" });
     expect(mocks.detail).not.toHaveBeenCalled();
     expect(mocks.probe).not.toHaveBeenCalled();
   });
@@ -168,11 +294,11 @@ describe("useCalibrateGate", () => {
   it("explains offline before any run starts once calibration has answered", async () => {
     mocks.detail.mockResolvedValue(detailWith(true));
     const view = renderGate();
-    await waitFor(() => expect(view.result.current).toEqual({ kind: "open", device: SENSOR }));
+    await waitFor(() => expect(view.result.current.gate).toEqual({ kind: "open", device: SENSOR }));
 
     mocks.online.current = false;
     view.rerender();
 
-    expect(view.result.current).toEqual({ kind: "offline" });
+    expect(view.result.current.gate).toEqual({ kind: "offline" });
   });
 });

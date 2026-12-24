@@ -31,6 +31,15 @@ const REGISTERED: SensorRegistration = {
   device: DEVICE,
 };
 
+function mayBe(chosen: IotDevice | null): SensorRegistration {
+  return {
+    kind: "mayBeRegistered",
+    key: { kind: "serial", family: "minipar", serial: "A4:CF:12:00:00:07" },
+    candidates: [DEVICE],
+    chosen,
+  };
+}
+
 function gate(patch: Partial<CalibrateGateInput> = {}) {
   return calibrateGate({
     isSensor: true,
@@ -39,6 +48,9 @@ function gate(patch: Partial<CalibrateGateInput> = {}) {
     calibratesOverTransport: true,
     canManage: true,
     isCalibrationOn: true,
+    hasCheckFailed: false,
+    isBeingWritten: false,
+    isRunOpen: false,
     ...patch,
   });
 }
@@ -90,8 +102,53 @@ describe("calibrateGate", () => {
     });
   });
 
+  it("says a check failed on a registered sensor, once there is a connection to try again over", () => {
+    const failed = { hasCheckFailed: true, canManage: undefined };
+    expect(gate(failed)).toEqual({ kind: "checkFailed" });
+    expect(gate({ ...failed, isCalibrationOn: undefined })).toEqual({ kind: "checkFailed" });
+    expect(gate({ ...failed, isOnline: false })).toEqual({ kind: "offline" });
+    expect(gate({ ...failed, isCalibrationOn: undefined, isOnline: false })).toEqual({
+      kind: "checkingAccess",
+    });
+  });
+
+  it("says nothing of a failed check where Calibrate would not have been offered anyway", () => {
+    const failed = { hasCheckFailed: true, isCalibrationOn: undefined };
+    expect(gate({ ...failed, registration: mayBe(null) })).toEqual({ kind: "checkingAccess" });
+    expect(gate({ ...failed, calibratesOverTransport: false })).toEqual({
+      kind: "checkingAccess",
+    });
+    expect(gate({ hasCheckFailed: true, isCalibrationOn: false })).toEqual({ kind: "hidden" });
+  });
+
+  it("opens for the device the operator said a sensor is, once Can edit on it is known", () => {
+    const registration = mayBe(DEVICE);
+    expect(gate({ registration })).toEqual({ kind: "open", device: DEVICE });
+    expect(gate({ registration, canManage: false })).toEqual({ kind: "noEditAccess" });
+  });
+
+  it("offers no second run while one is open, and still says first what else stands in the way", () => {
+    expect(gate({ isRunOpen: true })).toEqual({ kind: "runOpen" });
+    expect(gate({ isRunOpen: true, canManage: false })).toEqual({ kind: "noEditAccess" });
+    expect(gate({ isRunOpen: true, registration: mayBe(null) })).toEqual({ kind: "hidden" });
+  });
+
+  it("holds a sensor that is still being written, whether or not a run is open", () => {
+    expect(gate({ isBeingWritten: true })).toEqual({ kind: "beingWritten" });
+    expect(gate({ isBeingWritten: true, isRunOpen: true })).toEqual({ kind: "beingWritten" });
+    expect(gate({ isBeingWritten: true, canManage: false })).toEqual({ kind: "noEditAccess" });
+  });
+
+  it("offers nothing until the operator has said which device a sensor is", () => {
+    expect(gate({ registration: mayBe(null) })).toEqual({ kind: "hidden" });
+  });
+
   it("offers nothing for a sensor that is not registered, or a device that is not a sensor", () => {
-    expect(gate({ registration: { kind: "mayBeRegistered" } })).toEqual({ kind: "hidden" });
+    const unregistered: SensorRegistration = {
+      kind: "unregistered",
+      key: { kind: "serial", family: "minipar", serial: DEVICE.serialNumber },
+    };
+    expect(gate({ registration: unregistered })).toEqual({ kind: "hidden" });
     expect(gate({ isSensor: false })).toEqual({ kind: "hidden" });
   });
 });

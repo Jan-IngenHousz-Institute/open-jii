@@ -17,6 +17,7 @@ import {
   getTableColumns,
   isNotNull,
   isNull,
+  ne,
   or,
   profiles,
   sql,
@@ -321,7 +322,10 @@ export class IotDeviceRepository {
     });
   }
 
-  /** The family's devices the user can see under a serial its units cannot be held against. */
+  /**
+   * The family's devices the user can see under a serial its units cannot be held against. A
+   * retired device is out of service, so the unit someone just connected is not it.
+   */
   async findVisibleUncomparableOfFamily(
     userId: string,
     deviceType: IotDeviceDto["deviceType"],
@@ -330,7 +334,13 @@ export class IotDeviceRepository {
       const family = await this.database
         .select(deviceColumns)
         .from(iotDevices)
-        .where(and(eq(iotDevices.deviceType, deviceType), this.visibleCondition(userId)))
+        .where(
+          and(
+            eq(iotDevices.deviceType, deviceType),
+            ne(iotDevices.status, "retired"),
+            this.visibleCondition(userId),
+          ),
+        )
         .orderBy(asc(iotDevices.createdAt));
       return family.filter((device) => !isComparableSerial(device.serialNumber, deviceType));
     });

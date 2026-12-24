@@ -4,6 +4,7 @@ import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 
 import type { SensorKey } from "./sensor-registration";
 import {
+  deviceOfSensor,
   isRegisterableSensor,
   sensorKey,
   sensorRegistration,
@@ -27,6 +28,13 @@ const DEVICE: IotDevice = {
   benchReferenceBy: null,
   createdAt: "2026-12-01T00:00:00.000Z",
   updatedAt: "2026-12-01T00:00:00.000Z",
+};
+
+const TYPED_MINIPAR: IotDevice = {
+  ...DEVICE,
+  id: "55555555-5555-4555-8555-555555555555",
+  deviceType: "minipar",
+  serialNumber: "MP-0042",
 };
 
 describe("isRegisterableSensor", () => {
@@ -154,12 +162,41 @@ describe("sensorRegistration", () => {
     });
   });
 
-  it("may be registered when a device under a typed serial could be this sensor", () => {
-    const typedMinipar: IotDevice = { ...DEVICE, deviceType: "minipar", serialNumber: "MP-0042" };
-
+  it("may be any of the devices under a typed serial, and names none of them itself", () => {
     expect(
-      sensorRegistration(serial, { device: null, uncomparable: [typedMinipar] }, true),
-    ).toEqual({ kind: "mayBeRegistered" });
+      sensorRegistration(serial, { device: null, uncomparable: [TYPED_MINIPAR] }, true),
+    ).toEqual({
+      kind: "mayBeRegistered",
+      key: serial,
+      candidates: [TYPED_MINIPAR],
+      chosen: null,
+    });
+  });
+
+  it("is the candidate the operator chose", () => {
+    const answer = { device: null, uncomparable: [TYPED_MINIPAR] };
+
+    const registration = sensorRegistration(serial, answer, true, TYPED_MINIPAR.id);
+
+    expect(registration).toMatchObject({ kind: "mayBeRegistered", chosen: TYPED_MINIPAR });
+    expect(deviceOfSensor(registration)).toEqual(TYPED_MINIPAR);
+  });
+
+  it("drops a choice the lookup no longer answers, such as a device retired since", () => {
+    const answer = { device: null, uncomparable: [TYPED_MINIPAR] };
+
+    const registration = sensorRegistration(serial, answer, true, DEVICE.id);
+
+    expect(registration).toMatchObject({ kind: "mayBeRegistered", chosen: null });
+    expect(deviceOfSensor(registration)).toBeUndefined();
+  });
+
+  it("is the device under its own serial, whatever the operator chose before", () => {
+    const answer = { device: DEVICE, uncomparable: [TYPED_MINIPAR] };
+
+    expect(deviceOfSensor(sensorRegistration(serial, answer, true, TYPED_MINIPAR.id))).toEqual(
+      DEVICE,
+    );
   });
 
   it("is unregistered when no device under a typed serial could be this sensor", () => {

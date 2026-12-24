@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
 import { TouchableOpacity } from "react-native";
 import { describe, expect, it, vi } from "vitest";
+import type { WriteObstacle } from "~/features/calibration/domain/calibration-session";
 import { Button } from "~/shared/ui/Button";
 
 import type { DeviceCalibration } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -14,6 +15,13 @@ vi.mock("~/shared/i18n", () => ({
     t: (key: string, values?: Record<string, unknown>) =>
       values ? `${key} ${JSON.stringify(values)}` : key,
   }),
+}));
+
+const openDeviceSheet = vi.hoisted(() => vi.fn());
+
+vi.mock("~/features/connection/stores/use-device-sheet-store", () => ({
+  useDeviceSheetStore: (select: (s: { open: () => void }) => unknown) =>
+    select({ open: openDeviceSheet }),
 }));
 
 const SENSOR: IotDevice = {
@@ -57,16 +65,19 @@ function renderConfirm(
   reportedSerial: string | undefined,
   isConnected = true,
   calibration: DeviceCalibration = CALIBRATION,
+  sensor: IotDevice = SENSOR,
+  obstacle: WriteObstacle | null = null,
 ) {
   const onWrite = vi.fn();
   const onNotNow = vi.fn();
   render(
     <CalibrationWriteConfirm
       calibration={calibration}
-      sensor={SENSOR}
+      sensor={sensor}
       family="minipar"
       reportedSerial={reportedSerial}
       isConnected={isConnected}
+      obstacle={obstacle}
       onWrite={onWrite}
       onNotNow={onNotNow}
     />,
@@ -108,18 +119,47 @@ describe("CalibrationWriteConfirm", () => {
     expect(isWriteDisabled()).toBe(true);
   });
 
-  it("writes nothing once the sensor is disconnected", () => {
+  it("writes nothing once the sensor is disconnected, and opens Devices to reconnect it", () => {
     renderConfirm("a4:cf:12:6b:3e:01", false);
 
     expect(screen.getByText("run.sensorGone")).toBeTruthy();
-
+    expect(screen.queryByText('confirm.reports {"serial":"a4:cf:12:6b:3e:01"}')).toBeNull();
     expect(isWriteDisabled()).toBe(true);
+
+    fireEvent.press(screen.getByText("confirm.openDevices"));
+
+    expect(openDeviceSheet).toHaveBeenCalled();
+  });
+
+  it("says why the write did not start, and still offers it", () => {
+    renderConfirm("a4:cf:12:6b:3e:01", true, CALIBRATION, SENSOR, {
+      kind: "failed",
+      message: "Port is busy",
+    });
+
+    expect(screen.getByText('confirm.notStarted {"message":"Port is busy"}')).toBeTruthy();
+    expect(isWriteDisabled()).toBe(false);
+  });
+
+  it("says the sensor was not connected when that kept the write from starting", () => {
+    renderConfirm("a4:cf:12:6b:3e:01", false, CALIBRATION, SENSOR, { kind: "disconnected" });
+
+    expect(screen.getByText("confirm.notStartedDisconnected")).toBeTruthy();
+    expect(screen.getByText("confirm.openDevices")).toBeTruthy();
   });
 
   it("says it cannot check a sensor that named no serial, and leaves the write to the operator", () => {
     renderConfirm(undefined);
 
     expect(screen.getByText("confirm.unnamed")).toBeTruthy();
+    expect(isWriteDisabled()).toBe(false);
+  });
+
+  it("says it cannot check a MiniPAR registered under a typed serial, and leaves the write to the operator", () => {
+    renderConfirm("A4:CF:12:6B:3E:01", true, CALIBRATION, { ...SENSOR, serialNumber: "MP-0042" });
+
+    expect(screen.getByText('confirm.registeredAs {"serial":"MP-0042"}')).toBeTruthy();
+    expect(screen.getByText(/^confirm\.uncomparable/)).toBeTruthy();
     expect(isWriteDisabled()).toBe(false);
   });
 

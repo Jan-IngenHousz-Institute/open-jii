@@ -2,6 +2,7 @@ import { useLocalSearchParams, useNavigation } from "expo-router";
 import React, { useLayoutEffect } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { CalibrationBlockCard } from "~/features/calibration/components/calibration-block-card";
+import { CalibrationRunStatusTag } from "~/features/calibration/components/calibration-run-status-tag";
 import { useCalibrationReport } from "~/features/calibration/hooks/use-calibration-report";
 import { useTranslation } from "~/shared/i18n";
 import { Card } from "~/shared/ui/Card";
@@ -21,16 +22,19 @@ export function CalibrationReportScreen() {
   const navigation = useNavigation();
   const themeColors = useThemeColors();
   const { t } = useTranslation("calibration");
-  const { run, calibration, definitionName, isLoading, isError } = useCalibrationReport(runId);
+  const { run, calibration, definitionName, isLoading, isError, isOffline } =
+    useCalibrationReport(runId);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: t("report.title") });
   }, [navigation, t]);
 
-  if (isError) {
+  if (isError || isOffline) {
     return (
       <View className="flex-1 items-center px-6 py-16">
-        <Text className="text-error text-center">{t("report.loadFailed")}</Text>
+        <Text className="text-error text-center">
+          {t(isOffline ? "report.offline" : "report.loadFailed")}
+        </Text>
       </View>
     );
   }
@@ -54,12 +58,15 @@ export function CalibrationReportScreen() {
   }
 
   function renderBlock([name, block]: [string, CalibrationBlock]) {
-    return <CalibrationBlockCard key={name} name={name} block={block} inForce={undefined} />;
+    return <CalibrationBlockCard key={name} name={name} block={block} />;
   }
 
   return (
     <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
       <Card className="gap-2">
+        <View className="flex-row">
+          <CalibrationRunStatusTag status={run.status} />
+        </View>
         <CalibrationReportFact
           label={t("report.calibration")}
           value={definitionName ?? t("report.unknown")}

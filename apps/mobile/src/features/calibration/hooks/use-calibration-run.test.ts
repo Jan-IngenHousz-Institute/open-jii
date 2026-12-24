@@ -8,7 +8,9 @@ import {
   isSessionComplete,
 } from "~/features/calibration/domain/calibration-session";
 import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
+import { useSensorWriteStore } from "~/features/calibration/stores/use-sensor-write-store";
 import type { DeviceCommandExecutor } from "~/features/connection/services/device-command-executor";
+import { deferred } from "~/shared/testing/deferred";
 import type { Device } from "~/shared/types/device";
 
 import type {
@@ -31,19 +33,23 @@ import type { CalibrationRunTarget } from "./use-calibration-run";
 
 const mocks = vi.hoisted(() => ({
   createRun: vi.fn<(body: Record<string, unknown>) => Promise<unknown>>(),
+  requestLimits: new Map<string, unknown>(),
   approveRun: vi.fn<(body: { runId: string }) => Promise<unknown>>(),
   rejectRun: vi.fn<(body: { runId: string }) => Promise<unknown>>(),
   reportWrite: vi.fn<(body: Record<string, unknown>) => Promise<unknown>>(),
   writeBlocks: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-  capture: vi.fn<() => Promise<CaptureOutcome>>(),
-  verify: vi.fn<() => Promise<CaptureOutcome>>(),
+  capture: vi.fn<(procedure: unknown) => Promise<CaptureOutcome>>(),
+  verify: vi.fn<(procedure: unknown) => Promise<CaptureOutcome>>(),
   leave: vi.fn<() => Promise<void>>(),
   connected: vi.fn<() => Promise<{ id: string }[]>>(),
 }));
 
-function mutation(call: (body: never) => Promise<unknown>) {
+function mutation(name: string, call: (body: never) => Promise<unknown>) {
   return {
-    mutationOptions: (options: Record<string, unknown>) => ({ mutationFn: call, ...options }),
+    mutationOptions: ({ context, ...options }: Record<string, unknown>) => {
+      mocks.requestLimits.set(name, context);
+      return { mutationFn: call, ...options };
+    },
   };
 }
 
@@ -51,10 +57,10 @@ vi.mock("~/shared/api/orpc", () => ({
   orpc: {
     iot: {
       key: () => ["iot"],
-      createCalibrationRun: mutation((body) => mocks.createRun(body)),
-      approveCalibrationRun: mutation((body) => mocks.approveRun(body)),
-      rejectCalibrationRun: mutation((body) => mocks.rejectRun(body)),
-      reportDeviceCalibrationWrite: mutation((body) => mocks.reportWrite(body)),
+      createCalibrationRun: mutation("create", (body) => mocks.createRun(body)),
+      approveCalibrationRun: mutation("approve", (body) => mocks.approveRun(body)),
+      rejectCalibrationRun: mutation("reject", (body) => mocks.rejectRun(body)),
+      reportDeviceCalibrationWrite: mutation("report", (body) => mocks.reportWrite(body)),
     },
   },
 }));
@@ -62,9 +68,9 @@ vi.mock("~/features/connection/services/device-connection-manager/device-queries
   getConnectedDevices: () => mocks.connected(),
 }));
 vi.mock("./use-calibration-capture", () => ({
-  useCalibrationCapture: () => ({
-    capture: mocks.capture,
-    verify: mocks.verify,
+  useCalibrationCapture: (procedure: unknown) => ({
+    capture: () => mocks.capture(procedure),
+    verify: () => mocks.verify(procedure),
     leave: mocks.leave,
   }),
 }));
@@ -182,7 +188,11 @@ function isReadbackListener(
 }
 
 const VERIFIED = { verified: true, exchanges: [] };
-const NOT_VERIFIED = { verified: false, error: "read back 0.9", exchanges: [] };
+const NOT_VERIFIED = {
+  verified: false,
+  error: "read back 0.9",
+  exchanges: [{ command: "cal_par_slope,0.96", reply: null, error: "Command timeout" }],
+};
 
 let queryClient: QueryClient;
 
@@ -231,11 +241,15 @@ function refusedWith(code: string, details: Record<string, unknown>) {
   return Object.assign(error, { status: 409 });
 }
 
+function isHeld() {
+  return useSensorWriteStore.getState().writing.has(SENSOR.id);
+}
+
 function sessionNow() {
   return useCalibrationSessionStore.getState();
 }
 
-async function approvedSession(view: ReturnType<typeof renderRun>) {
+async function approvedSession(view: Pick<ReturnType<typeof renderRun>, "result">) {
   await act(() => view.result.current.start());
   await act(() => view.result.current.approve(RUN.id));
 }
@@ -243,6 +257,7 @@ async function approvedSession(view: ReturnType<typeof renderRun>) {
 beforeEach(() => {
   vi.clearAllMocks();
   useCalibrationSessionStore.setState(INITIAL_SESSION);
+  useSensorWriteStore.setState({ writing: new Set() });
   queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
 
   mocks.capture.mockResolvedValue({ kind: "captured", payload: PAYLOAD, skipped: [] });
@@ -273,6 +288,17 @@ describe("useCalibrationRun", () => {
     expect(sessionNow()).toMatchObject({ phase: "reviewing", run: RUN });
   });
 
+  it("waits for the fit as long as the server may take, and for no other request", () => {
+    renderRun();
+
+    expect(Object.fromEntries(mocks.requestLimits)).toEqual({
+      create: { timeoutMs: 60_000 },
+      approve: undefined,
+      reject: undefined,
+      report: undefined,
+    });
+  });
+
   it("ends a stopped capture as cancelled and records nothing", async () => {
     mocks.capture.mockResolvedValue({ kind: "stopped", partial: {} });
     const view = renderRun();
@@ -293,7 +319,7 @@ describe("useCalibrationRun", () => {
     await act(() => view.result.current.start());
 
     expect(sessionNow().end).toEqual({
-      kind: "unsubmitted",
+      kind: "refused",
       refusal: {
         kind: "reason",
         reason: {
@@ -303,6 +329,53 @@ describe("useCalibrationRun", () => {
       },
     });
     expect(isSessionComplete(sessionNow())).toBe(false);
+  });
+
+  it("ends for good on a refusal under a code the phone does not know, in the server's words", async () => {
+    mocks.createRun.mockRejectedValue(refusedWith("A_LATER_CODE", { deviceSerial: "MP-07" }));
+    const view = renderRun();
+
+    await act(() => view.result.current.start());
+
+    expect(sessionNow().end).toEqual({
+      kind: "refused",
+      refusal: { kind: "refused", message: "Refused" },
+    });
+  });
+
+  it("keeps the run open when no answer to the approval came, and goes on with what the server answers the second time", async () => {
+    // The first approval may have landed: the server then answers the second with the same calibration.
+    mocks.approveRun.mockRejectedValueOnce(new TypeError("Network request failed"));
+    const view = renderRun();
+    await approvedSession(view);
+    expect(sessionNow()).toMatchObject({
+      phase: "reviewing",
+      decisionFailure: { kind: "unreachable" },
+    });
+
+    await act(() => view.result.current.approve(RUN.id));
+
+    expect(mocks.approveRun).toHaveBeenCalledTimes(2);
+    expect(sessionNow()).toMatchObject({ phase: "confirming", calibration: CALIBRATION });
+  });
+
+  it("offers no write when the second approval is answered with a calibration replaced since", async () => {
+    const supersededAt = "2026-12-02T00:00:00.000Z";
+    mocks.approveRun
+      .mockRejectedValueOnce(new TypeError("Network request failed"))
+      .mockResolvedValueOnce({ ...CALIBRATION, supersededAt });
+    const view = renderRun();
+    await approvedSession(view);
+
+    await act(() => view.result.current.approve(RUN.id));
+
+    expect(sessionNow().end).toEqual({
+      kind: "refused",
+      refusal: {
+        kind: "reason",
+        reason: { code: "CALIBRATION_SUPERSEDED", details: { supersededAt } },
+      },
+    });
   });
 
   it("keeps the readings when recording the run fails, and sends the same ones again", async () => {
@@ -387,7 +460,11 @@ describe("useCalibrationRun", () => {
 
     await act(() => view.result.current.write(CALIBRATION));
 
-    expect(sessionNow().end).toEqual({ kind: "unrecorded", refusal: { kind: "unreachable" } });
+    expect(sessionNow().end).toEqual({
+      kind: "unrecorded",
+      refusal: { kind: "unreachable" },
+      reach: "written",
+    });
     expect(isSessionComplete(sessionNow())).toBe(false);
 
     const writeId = sessionNow().writeId;
@@ -410,7 +487,11 @@ describe("useCalibrationRun", () => {
     await act(() => view.result.current.write(CALIBRATION));
 
     expect(mocks.verify).toHaveBeenCalledTimes(1);
-    expect(sessionNow().end).toEqual({ kind: "unrecorded", refusal: { kind: "unreachable" } });
+    expect(sessionNow().end).toEqual({
+      kind: "unrecorded",
+      refusal: { kind: "unreachable" },
+      reach: "written",
+    });
 
     await act(() => view.result.current.retryReport());
 
@@ -442,7 +523,8 @@ describe("useCalibrationRun", () => {
   it("starts no check once the screen was closed during the write, and leaves the write on record", async () => {
     mocks.writeBlocks.mockResolvedValue({ par: VERIFIED });
     mocks.reportWrite.mockImplementation(() => {
-      useCalibrationSessionStore.getState().cancelled();
+      const { sessionId, cancelled } = sessionNow();
+      if (sessionId !== null) cancelled(sessionId);
       return Promise.resolve(CALIBRATION);
     });
     const view = renderRun(targetWith({ version: WITH_CHECK }));
@@ -490,8 +572,8 @@ describe("useCalibrationRun", () => {
     );
   });
 
-  it("ends as disconnected when the sensor goes away during the write", async () => {
-    mocks.writeBlocks.mockRejectedValue(new Error("Port closed"));
+  it("holds a write the sensor went away from for unverified, never for a run that just stopped", async () => {
+    mocks.writeBlocks.mockRejectedValue(new Error("Driver not initialized"));
     mocks.connected.mockResolvedValue([]);
     const view = renderRun();
     await approvedSession(view);
@@ -499,7 +581,268 @@ describe("useCalibrationRun", () => {
     await act(() => view.result.current.write(CALIBRATION));
 
     expect(mocks.reportWrite).not.toHaveBeenCalled();
-    expect(sessionNow().end).toEqual({ kind: "disconnected" });
+    expect(sessionNow().end).toEqual({ kind: "unverified" });
+  });
+
+  it("writes the same calibration again after an unverified write, under a write id of its own", async () => {
+    mocks.writeBlocks.mockResolvedValueOnce({ par: NOT_VERIFIED });
+    const view = renderRun();
+    await approvedSession(view);
+    await act(() => view.result.current.write(CALIBRATION));
+    expect(sessionNow().end).toEqual({ kind: "unverified" });
+    const firstWriteId = sessionNow().writeId;
+
+    act(() => view.result.current.writeAgain());
+    expect(sessionNow()).toMatchObject({ phase: "confirming", calibration: CALIBRATION });
+    mocks.writeBlocks.mockResolvedValueOnce({ par: VERIFIED });
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.reportWrite).toHaveBeenCalledTimes(2);
+    expect(sessionNow().writeId).not.toBe(firstWriteId);
+    expect(sessionNow().end).toEqual({ kind: "written" });
+  });
+
+  it("sends the last write's report once more before it writes again", async () => {
+    mocks.writeBlocks.mockResolvedValueOnce({ par: NOT_VERIFIED });
+    mocks.reportWrite.mockRejectedValueOnce(new TypeError("Network request failed"));
+    const view = renderRun();
+    await approvedSession(view);
+    await act(() => view.result.current.write(CALIBRATION));
+    expect(sessionNow().end).toMatchObject({ kind: "unrecorded", reach: "unverified" });
+    const firstWriteId = sessionNow().writeId;
+
+    act(() => view.result.current.writeAgain());
+    mocks.writeBlocks.mockImplementationOnce(() => {
+      expect(mocks.reportWrite).toHaveBeenCalledTimes(2);
+      return Promise.resolve({ par: VERIFIED });
+    });
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.reportWrite.mock.calls.map(([body]) => body.writeId)).toEqual([
+      firstWriteId,
+      firstWriteId,
+      sessionNow().writeId,
+    ]);
+    expect(sessionNow().end).toEqual({ kind: "written" });
+  });
+
+  it("writes again even when the last write's report still finds no server", async () => {
+    mocks.writeBlocks.mockResolvedValueOnce({ par: NOT_VERIFIED });
+    mocks.reportWrite
+      .mockRejectedValueOnce(new TypeError("Network request failed"))
+      .mockRejectedValueOnce(new TypeError("Network request failed"));
+    const view = renderRun();
+    await approvedSession(view);
+    await act(() => view.result.current.write(CALIBRATION));
+
+    act(() => view.result.current.writeAgain());
+    mocks.writeBlocks.mockResolvedValueOnce({ par: VERIFIED });
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.writeBlocks).toHaveBeenCalledTimes(2);
+    expect(sessionNow().end).toEqual({ kind: "written" });
+  });
+
+  it("writes nothing more once the last write's report comes back as replaced", async () => {
+    const supersededAt = "2026-12-02T00:00:00.000Z";
+    mocks.writeBlocks.mockResolvedValueOnce({ par: NOT_VERIFIED });
+    mocks.reportWrite
+      .mockRejectedValueOnce(new TypeError("Network request failed"))
+      .mockRejectedValueOnce(refusedWith("CALIBRATION_SUPERSEDED", { supersededAt }));
+    const view = renderRun();
+    await approvedSession(view);
+    await act(() => view.result.current.write(CALIBRATION));
+
+    act(() => view.result.current.writeAgain());
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.writeBlocks).toHaveBeenCalledTimes(1);
+    expect(sessionNow()).toMatchObject({
+      phase: "ended",
+      end: {
+        kind: "unrecorded",
+        reach: "unverified",
+        refusal: {
+          kind: "reason",
+          reason: { code: "CALIBRATION_SUPERSEDED", details: { supersededAt } },
+        },
+      },
+    });
+  });
+
+  it("goes back to the confirmation when the sensor was gone before anything was sent", async () => {
+    const view = renderRun(targetWith({ executor: undefined }));
+    await approvedSession(view);
+
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.writeBlocks).not.toHaveBeenCalled();
+    expect(sessionNow()).toMatchObject({
+      phase: "confirming",
+      calibration: CALIBRATION,
+      writeObstacle: { kind: "disconnected" },
+      end: null,
+    });
+  });
+
+  it("goes back to the confirmation with the reason when the connection gives no driver", async () => {
+    const executor: DeviceCommandExecutor = {
+      ...executorOf(new AmbitDriver()),
+      calibrationDriver: () => Promise.reject(new Error("Port is busy")),
+    };
+    const view = renderRun(targetWith({ executor }));
+    await approvedSession(view);
+
+    await act(() => view.result.current.write(CALIBRATION));
+
+    expect(mocks.writeBlocks).not.toHaveBeenCalled();
+    expect(sessionNow()).toMatchObject({
+      phase: "confirming",
+      writeObstacle: { kind: "failed", message: "Port is busy" },
+    });
+  });
+
+  it("starts no capture for a run closed while the sensor was still being asked about itself", async () => {
+    const identity = deferred<AmbitDeviceState>();
+    const driver = new AmbitDriver();
+    vi.spyOn(driver, "readDeviceState").mockReturnValue(identity.promise);
+    const view = renderRun(targetWith({ executor: executorOf(driver), family: "ambit" }));
+
+    const started = view.result.current.start();
+    view.unmount();
+    identity.resolve({ family: "ambit", coefficients: {}, isComplete: true });
+    await started;
+
+    expect(mocks.capture).not.toHaveBeenCalled();
+  });
+
+  describe("a run closed while its write was under way", () => {
+    const LATER = "later-session";
+
+    async function closeDuringWrite(
+      writing: Promise<CalibrationWriteResults>,
+      target = targetWith(),
+    ) {
+      mocks.writeBlocks.mockReturnValue(writing);
+      const view = renderRun(target);
+      await approvedSession(view);
+      const written = view.result.current.write(CALIBRATION);
+      await vi.waitFor(() => expect(mocks.writeBlocks).toHaveBeenCalled());
+
+      view.unmount();
+      act(() => sessionNow().open(LATER));
+      return { written };
+    }
+
+    it("puts the write on record and leaves the later run as it was", async () => {
+      const writing = deferred<CalibrationWriteResults>();
+      const { written } = await closeDuringWrite(
+        writing.promise,
+        targetWith({ version: WITH_CHECK }),
+      );
+      const later = sessionNow();
+      expect(isHeld()).toBe(true);
+
+      writing.resolve({ par: VERIFIED });
+      await act(() => written);
+
+      expect(isHeld()).toBe(false);
+
+      expect(mocks.reportWrite).toHaveBeenCalledTimes(1);
+      expect(mocks.verify).not.toHaveBeenCalled();
+      expect(sessionNow()).toEqual(later);
+    });
+
+    it("ends nothing in the later run when the write broke off", async () => {
+      const cut = deferred<string>();
+      const { written } = await closeDuringWrite(
+        cut.promise.then((reason) => Promise.reject(new Error(reason))),
+      );
+      const later = sessionNow();
+
+      cut.resolve("Driver not initialized");
+      await act(() => written);
+
+      expect(isHeld()).toBe(false);
+
+      expect(sessionNow()).toEqual(later);
+    });
+  });
+
+  it("records a check that outlived its run and leaves the later run as it was", async () => {
+    const checking = deferred<CaptureOutcome>();
+    mocks.writeBlocks.mockResolvedValue({ par: VERIFIED });
+    mocks.verify.mockReturnValue(checking.promise);
+    const view = renderRun(targetWith({ version: WITH_CHECK }));
+    await approvedSession(view);
+    const written = view.result.current.write(CALIBRATION);
+    await vi.waitFor(() => expect(mocks.verify).toHaveBeenCalled());
+
+    view.unmount();
+    act(() => sessionNow().open("later-session"));
+    const later = sessionNow();
+    checking.resolve({ kind: "stopped", partial: CHECKED });
+    await act(() => written);
+
+    expect(mocks.reportWrite).toHaveBeenLastCalledWith(
+      expect.objectContaining({ verification: CHECKED }),
+    );
+    expect(sessionNow()).toEqual(later);
+  });
+
+  describe("a version released while a run is under way", () => {
+    const NEWER: CalibrationDefinitionVersion = {
+      ...VERSION,
+      id: "88888888-8888-4888-8888-888888888888",
+      version: 3,
+    };
+
+    function renderReleased(started: CalibrationDefinitionVersion) {
+      const view = renderHook(({ target }) => useCalibrationRun(target), {
+        wrapper,
+        initialProps: { target: targetWith({ version: started }) },
+      });
+      const release = () => view.rerender({ target: targetWith({ version: NEWER }) });
+      return { ...view, release };
+    }
+
+    it("sends the readings again under the version they were taken with", async () => {
+      mocks.createRun.mockRejectedValueOnce(new TypeError("Network request failed"));
+      const view = renderReleased(VERSION);
+      await act(() => view.result.current.start());
+
+      view.release();
+      await act(() => view.result.current.retrySubmit());
+
+      expect(mocks.createRun).toHaveBeenCalledTimes(2);
+      expect(mocks.createRun).toHaveBeenLastCalledWith(
+        expect.objectContaining({ definitionVersion: VERSION.version }),
+      );
+      expect(view.result.current.version).toEqual(VERSION);
+    });
+
+    it("checks the written sensor with the steps of the version it started with", async () => {
+      mocks.writeBlocks.mockResolvedValue({ par: VERIFIED });
+      mocks.verify.mockResolvedValue({ kind: "captured", payload: CHECKED, skipped: [] });
+      const view = renderReleased(WITH_CHECK);
+      await approvedSession(view);
+
+      view.release();
+      await act(() => view.result.current.write(CALIBRATION));
+
+      expect(mocks.verify).toHaveBeenCalledWith(WITH_CHECK.captureProcedure);
+    });
+
+    it("applies when it is there before the run starts", async () => {
+      const view = renderReleased(VERSION);
+
+      view.release();
+      await act(() => view.result.current.start());
+
+      expect(mocks.createRun).toHaveBeenCalledWith(
+        expect.objectContaining({ definitionVersion: NEWER.version }),
+      );
+    });
   });
 
   it("reads the sensor again after a recorded write when the procedure has a check", async () => {
@@ -528,7 +871,11 @@ describe("useCalibrationRun", () => {
 
     await act(() => view.result.current.write(CALIBRATION));
 
-    expect(sessionNow().end).toEqual({ kind: "unrecorded", refusal: { kind: "unreachable" } });
+    expect(sessionNow().end).toEqual({
+      kind: "unrecorded",
+      refusal: { kind: "unreachable" },
+      reach: "written",
+    });
 
     await act(() => view.result.current.retryReport());
 

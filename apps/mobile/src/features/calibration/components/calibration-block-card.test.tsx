@@ -13,11 +13,30 @@ vi.mock("~/shared/i18n", () => ({
   }),
 }));
 
+const FITTED: CalibrationBlock = { status: "computed", coefficients: { slope: 0.96 } };
+
 function renderBlock(block: CalibrationBlock) {
-  render(<CalibrationBlockCard name="par" block={block} inForce={undefined} />);
+  render(<CalibrationBlockCard name="par" block={block} />);
 }
 
 describe("CalibrationBlockCard", () => {
+  it("sets a coefficient beside the one in force, or says none is", () => {
+    const { rerender } = render(
+      <CalibrationBlockCard name="par" block={FITTED} inForce={{ slope: 0.9 }} />,
+    );
+    expect(screen.getByText('review.inForce {"value":"0.9"}')).toBeTruthy();
+
+    rerender(<CalibrationBlockCard name="par" block={FITTED} inForce={null} />);
+    expect(screen.getByText("review.nothingInForce")).toBeTruthy();
+  });
+
+  it("says nothing of what was in force where that is not known", () => {
+    renderBlock(FITTED);
+
+    expect(screen.getByText("0.96")).toBeTruthy();
+    expect(screen.queryByText(/^review\.(inForce|nothingInForce)/)).toBeNull();
+  });
+
   it("claims no quality verdict for a block whose script judged nothing", () => {
     renderBlock({ status: "computed", coefficients: { slope: 0.96 } });
 
@@ -40,6 +59,24 @@ describe("CalibrationBlockCard", () => {
 
     expect(screen.getByText("review.failed")).toBeTruthy();
     expect(screen.getByText("r² below 0.97")).toBeTruthy();
+  });
+
+  it("words a failed check from its code, once, however often the script wrote it", () => {
+    const text = "R-squared 0.95 must be at least 0.99";
+    renderBlock({
+      status: "rejected",
+      reason: text,
+      quality: {
+        passed: false,
+        reasons: [text],
+        reason_codes: [
+          { code: "FIT_R2_BELOW_MIN", values: { value: 0.95, min: 0.99 }, reason: text },
+        ],
+      },
+    });
+
+    expect(screen.getByText('check.FIT_R2_BELOW_MIN {"value":"0.95","min":"0.99"}')).toBeTruthy();
+    expect(screen.queryByText(text)).toBeNull();
   });
 
   it("shows a skipped block's status", () => {

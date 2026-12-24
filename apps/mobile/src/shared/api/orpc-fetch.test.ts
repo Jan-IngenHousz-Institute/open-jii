@@ -476,6 +476,27 @@ describe("orpcFetch", () => {
     }
   });
 
+  it("waits longer than the general limit only for a request that brings its own", async () => {
+    vi.useFakeTimers();
+    try {
+      const signals: AbortSignal[] = [];
+      mockFetch.mockImplementation((_req: Request, init: { signal: AbortSignal }) => {
+        signals.push(init.signal);
+        return new Promise(() => undefined);
+      });
+      void orpcFetch(makeRequest(), undefined, 60_000);
+      void orpcFetch(makeRequest(), undefined);
+
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(signals.map((signal) => signal.aborted)).toEqual([false, true]);
+
+      await vi.advanceTimersByTimeAsync(50_000);
+      expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not abort a request that resolves within the timeout", async () => {
     vi.useFakeTimers();
     try {
