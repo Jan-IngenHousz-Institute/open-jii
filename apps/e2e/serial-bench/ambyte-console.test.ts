@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AmbyteConsole } from "./ambyte-console.ts";
 import type { AmbyteConsoleOptions, AmbyteTruth } from "./ambyte-console.ts";
@@ -45,6 +45,14 @@ function inService() {
 }
 
 describe("AmbyteConsole", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("echoes a line and prompts again, and a CRLF's LF is an empty line with its own prompt", () => {
     const ambyte = unit();
 
