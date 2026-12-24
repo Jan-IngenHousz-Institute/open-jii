@@ -41,6 +41,36 @@ That token can still receive the same error for up to 30 seconds after the key s
 returns, while the endpoint waits to retry the lookup. Tokens the endpoint can
 identify as expired or invalid receive a 401 challenge.
 
+### Device jobs on the local rig
+
+`apps/device-jobs-rig` stands in for AWS IoT Jobs and the firmware bucket, with virtual Ambytes that
+take the jobs. Its README says how to start it. The backend finds it through two settings, which
+`.env.example` already sets:
+
+| Setting                       | What goes there                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------- |
+| `AWS_IOT_JOBS_ENDPOINT`       | Creating, reading and cancelling jobs. Thing and certificate calls stay on AWS. |
+| `AWS_FIRMWARE_STORE_ENDPOINT` | Writing a release's image, under `<family>/<tag>/<sha256>/<asset>`.             |
+
+The backend sends the rig placeholder credentials and logs a warning at start for each setting it
+finds. Leave both unset outside your own machine.
+
+`AWS_IOT_JOBS_POLICY_NAME`, `AWS_IOT_JOBS_PRESIGN_ROLE_ARN` and `AWS_FIRMWARE_BUCKET` are required,
+so a backend with an older `.env` refuses to start until you copy them from `.env.example`.
+
+### Device maintenance
+
+Every day at 04:00 UTC one copy of the backend runs the device maintenance steps. The first one
+attaches the jobs policy to every active certificate that lacks it. `DEVICE_MAINTENANCE_MODE` decides
+what a run does:
+
+- `list`, the default, logs the device ids each step would change as `wouldChange` and changes
+  nothing.
+- `apply` logs the same list, makes the changes and logs the ids it changed as `changed`.
+
+Read the list on an environment before you move it to `apply`. To add a step, write a class that
+implements `DeviceMaintenanceStep` and add it to `DEVICE_MAINTENANCE_STEPS` in `iot.module.ts`.
+
 ### Scripts
 
 ```bash
