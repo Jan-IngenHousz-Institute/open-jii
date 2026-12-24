@@ -5,8 +5,9 @@ import {
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor } from "@/test/test-utils";
+import { onlineManager } from "@tanstack/react-query";
 import { renderHook as renderHookWithoutProviders } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { QueryProvider } from "~/providers/QueryProvider";
 
 import { contract } from "@repo/api/contract";
@@ -23,6 +24,10 @@ const DEFINITION_ID = "66666666-6666-4666-8666-666666666666";
 const WRITE_ID = "55555555-5555-4555-8555-555555555555";
 
 describe("useReportDeviceCalibrationWrite", () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
   it("records per-block write results against the applied calibration", async () => {
     const spy = server.mount(contract.iot.reportDeviceCalibrationWrite, {
       body: createDeviceCalibration({
@@ -114,5 +119,20 @@ describe("useReportDeviceCalibrationWrite", () => {
     });
 
     expect(applied.callCount).toBe(2);
+  });
+
+  it("fails at once with the computer offline", async () => {
+    server.mount(contract.iot.reportDeviceCalibrationWrite, { status: 500 });
+    const { result } = renderHook(() => useReportDeviceCalibrationWrite());
+    onlineManager.setOnline(false);
+
+    await expect(
+      result.current.mutateAsync({
+        calibrationId: CALIBRATION_ID,
+        writeId: WRITE_ID,
+        exchanges: {},
+        writeResults: { par: { verified: true } },
+      }),
+    ).rejects.toBeDefined();
   });
 });

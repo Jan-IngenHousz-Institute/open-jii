@@ -8,8 +8,9 @@ import {
 } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { act, renderHook, waitFor } from "@/test/test-utils";
+import { onlineManager } from "@tanstack/react-query";
 import { renderHook as renderHookWithoutProviders } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { QueryProvider } from "~/providers/QueryProvider";
 
 import { contract } from "@repo/api/contract";
@@ -21,6 +22,10 @@ const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
 const DEFINITION_ID = "22222222-2222-4222-8222-222222222222";
 
 describe("useCreateCalibrationRun", () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
   it("submits a payload and receives the finished run", async () => {
     const spy = server.mount(contract.iot.createCalibrationRun, {
       status: 201,
@@ -110,5 +115,15 @@ describe("useCreateCalibrationRun", () => {
       }),
     ).rejects.toBeDefined();
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("fails at once with the computer offline", async () => {
+    server.mount(contract.iot.createCalibrationRun, { status: 500 });
+    const { result } = renderHook(() => useCreateCalibrationRun());
+    onlineManager.setOnline(false);
+
+    await expect(
+      result.current.mutateAsync({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID, payload: {} }),
+    ).rejects.toBeDefined();
   });
 });

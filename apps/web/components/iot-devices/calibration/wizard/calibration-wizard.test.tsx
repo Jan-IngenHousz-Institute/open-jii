@@ -40,6 +40,7 @@ import type { SpyCall } from "@/test/msw/mount";
 import { server } from "@/test/msw/server";
 import { act, createTestQueryClient, render, screen, waitFor, within } from "@/test/test-utils";
 import type * as FirmwareFamilyModule from "@/util/firmware-family";
+import { onlineManager } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { useRouter } from "next/navigation";
@@ -2962,6 +2963,58 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     });
     expect(device.sent).toEqual(afterWrite);
     expect(reportSpy.params.calibrationId).toBe(applied.id);
+  });
+
+  // Once the browser knows it is offline, a call held until the network is back says nothing.
+  describe("with the computer offline", () => {
+    afterEach(() => {
+      onlineManager.setOnline(true);
+    });
+
+    it("offers to record the readings again", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, { status: 500 });
+      renderWizard();
+      await userEvent.click(await screen.findByRole("radio"));
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+      await screen.findByText("iot.calibration.connect.connected");
+      await pressNext();
+      onlineManager.setOnline(false);
+      await answerThreePoints();
+
+      expect(
+        await screen.findByRole("button", { name: "iot.calibration.capture.retrySubmit" }),
+      ).toBeEnabled();
+    });
+
+    it("offers to record a write again, or to finish without its record", async () => {
+      attachMiniPar([420, 150, 8.33]);
+      server.mount(contract.iot.createCalibrationRun, {
+        status: 201,
+        body: createCalibrationRun({ deviceId: DEVICE_ID, definitionId: DEFINITION_ID }),
+      });
+      server.mount(contract.iot.approveCalibrationRun, {
+        status: 201,
+        body: createDeviceCalibration({ deviceId: DEVICE_ID }),
+      });
+      server.mount(contract.iot.getRunDeviceCalibration, { status: 500 });
+      server.mount(contract.iot.reportDeviceCalibrationWrite, { status: 500 });
+      renderWizard();
+      await captureThreePoints();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "iot.calibration.review.approve" }),
+      );
+      await screen.findByRole("button", { name: "iot.calibration.write.action" });
+      onlineManager.setOnline(false);
+      await writeToDevice();
+
+      expect(
+        await screen.findByRole("button", { name: "iot.calibration.write.retryReport" }),
+      ).toBeEnabled();
+      expect(
+        screen.getByRole("button", { name: "iot.calibration.write.finishUnrecorded" }),
+      ).toBeEnabled();
+    });
   });
 
   it("keeps the session open while a retried report is pending, and shows its failure", async () => {

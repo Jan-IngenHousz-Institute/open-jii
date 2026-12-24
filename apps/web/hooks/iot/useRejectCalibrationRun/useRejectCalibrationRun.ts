@@ -1,12 +1,16 @@
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-/** Callers show a failure where it happened, so the app-wide toast stays quiet. */
+/**
+ * Callers show a failure where it happened, so the app-wide toast stays quiet, and a call made
+ * offline fails at once instead of being held until the network is back.
+ */
 export const useRejectCalibrationRun = () => {
   const queryClient = useQueryClient();
 
   return useMutation(
     orpc.iot.rejectCalibrationRun.mutationOptions({
+      networkMode: "always",
       meta: { errorToast: false },
       onSettled: async () => {
         await Promise.all([
