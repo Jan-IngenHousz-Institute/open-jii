@@ -7,9 +7,16 @@ import {
   zAlreadyOnReleaseDetails,
   zCalibrationNotReleasedDetails,
   zCalibrationSupersededDetails,
+  zCannotContributeToExperimentDetails,
   zDeviceHasCalibrationRunsDetails,
+  zDeviceNameMissingDetails,
+  zDeviceNameUnfitForUnitDetails,
   zDeviceNotManagedDetails,
+  zDeviceRetiredDetails,
+  zDeviceServesHiddenExperimentsDetails,
+  zExperimentArchivedDetails,
   zFamilyNeverConnectsDetails,
+  zFamilyTakesNoSettingsImageDetails,
   zFirmwareOutOfRangeDetails,
   zFitCoefficientOutOfRangeDetails,
   zFlashAlreadyFinishedDetails,
@@ -27,6 +34,7 @@ import {
   zSerialAlreadyRegisteredDetails,
   zSerialInOtherOrganizationDetails,
   zTestRunNotApprovableDetails,
+  zTimezoneNotInFirmwareDetails,
   zTransferRefusalDetails,
   zUnitMismatchDetails,
   zWrongChipDetails,
@@ -100,6 +108,19 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.RELEASES_NOT_READ).toBe(zReleasesNotReadDetails);
     expect(REASON_CODES.UNIT_NOT_CONNECTED).toBe(zNoDetails);
     expect(REASON_CODES.FLASH_NOT_RECORDED).toBe(zNoDetails);
+  });
+
+  it("lists the settings image and onboarding refusals with their values schemas", () => {
+    expect(REASON_CODES.FAMILY_TAKES_NO_SETTINGS_IMAGE).toBe(zFamilyTakesNoSettingsImageDetails);
+    expect(REASON_CODES.TIMEZONE_NOT_IN_FIRMWARE).toBe(zTimezoneNotInFirmwareDetails);
+    expect(REASON_CODES.DEVICE_NAME_MISSING).toBe(zDeviceNameMissingDetails);
+    expect(REASON_CODES.DEVICE_NAME_UNFIT_FOR_UNIT).toBe(zDeviceNameUnfitForUnitDetails);
+    expect(REASON_CODES.DEVICE_RETIRED).toBe(zDeviceRetiredDetails);
+    expect(REASON_CODES.CANNOT_CONTRIBUTE_TO_EXPERIMENT).toBe(zCannotContributeToExperimentDetails);
+    expect(REASON_CODES.EXPERIMENT_ARCHIVED).toBe(zExperimentArchivedDetails);
+    expect(REASON_CODES.DEVICE_SERVES_HIDDEN_EXPERIMENTS).toBe(
+      zDeviceServesHiddenExperimentsDetails,
+    );
   });
 });
 
@@ -287,5 +308,27 @@ describe("isFitValueCheck", () => {
   it("refuses a fit check without a value and an output schema check", () => {
     expect(isFitValueCheck("FIT_NO_SPAN")).toBe(false);
     expect(isFitValueCheck("COEFFICIENT_ABOVE_MAX")).toBe(false);
+  });
+});
+
+describe("zCannotContributeToExperimentDetails", () => {
+  it("drops the experiment's name, which the caller may not see", () => {
+    expect(zCannotContributeToExperimentDetails.parse({ experimentName: "Private trial" })).toEqual(
+      {},
+    );
+  });
+});
+
+describe("zDeviceServesHiddenExperimentsDetails", () => {
+  it("drops the hidden experiments' ids", () => {
+    expect(zDeviceServesHiddenExperimentsDetails.parse({ experimentIds: ["e-1"] })).toEqual({});
+  });
+});
+
+describe("zTimezoneNotInFirmwareDetails", () => {
+  it("keeps the refused zone and drops any other field", () => {
+    expect(
+      zTimezoneNotInFirmwareDetails.parse({ timezone: "Mars/Olympus_Mons", deviceId: "d-1" }),
+    ).toEqual({ timezone: "Mars/Olympus_Mons" });
   });
 });

@@ -19523,6 +19523,127 @@
         }
       }
     },
+    "/api/v1/devices/{deviceId}/settings-image": {
+      "post": {
+        "operationId": "iot.issueIotSettingsImage",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "deviceId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+              "description": "ID of the device"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "experimentId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+                    "description": "The experiment the device is onboarded to"
+                  },
+                  "networks": {
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ssid": {
+                          "type": "string",
+                          "pattern": "^\\P{Cc}+$"
+                        },
+                        "password": {
+                          "type": "string",
+                          "pattern": "^(?:|[\\x20-\\x7e]{8,63}|[0-9a-fA-F]{64})$"
+                        }
+                      },
+                      "required": [
+                        "ssid",
+                        "password"
+                      ]
+                    },
+                    "description": "Wi-Fi networks in the order the unit tries them. Never stored."
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 47,
+                    "description": "IANA time zone the unit keeps its clock in"
+                  },
+                  "firmwareVersion": {
+                    "type": "string",
+                    "pattern": "^[\\x21-\\x7e]{1,63}$",
+                    "description": "The release written with the image, or the running one when the image goes alone"
+                  }
+                },
+                "required": [
+                  "experimentId",
+                  "networks",
+                  "timezone",
+                  "firmwareVersion"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "thingName": {
+                      "type": "string"
+                    },
+                    "endpoint": {
+                      "type": "string",
+                      "description": "MQTT broker host the image points the device at"
+                    },
+                    "networkCount": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many of the networks sent the image holds, in their order"
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Flash address the image is written at"
+                    },
+                    "image": {
+                      "type": "string",
+                      "description": "The settings partition, base64"
+                    }
+                  },
+                  "required": [
+                    "thingName",
+                    "endpoint",
+                    "networkCount",
+                    "offset",
+                    "image"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/devices/{deviceId}/experiments": {
       "get": {
         "operationId": "iot.listDeviceExperiments",

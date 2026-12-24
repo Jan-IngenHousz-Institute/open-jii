@@ -379,6 +379,49 @@ export const zDeviceOnboardingConfig = z.object({
   experiments: z.array(zDeviceOnboardingExperiment),
 });
 
+// --- Settings image ---
+// The limits are the firmware's buffers: 32 bytes of network name, and a WPA passphrase of 8 to
+// 63 printable characters or a 64-digit hex key. An empty password is an open network.
+export const zWifiNetwork = z.object({
+  ssid: z
+    .string()
+    .regex(/^\P{Cc}+$/u, { message: "A network name has no control characters" })
+    .refine((ssid) => new TextEncoder().encode(ssid).length <= 32, {
+      message: "A network name is at most 32 bytes",
+    }),
+  password: z.string().regex(/^(?:|[\x20-\x7e]{8,63}|[0-9a-fA-F]{64})$/, {
+    message: "A password is empty, 8 to 63 printable characters, or 64 hex digits",
+  }),
+});
+
+export const zIssueIotSettingsImageBody = z.object({
+  experimentId: z.string().guid().describe("The experiment the device is onboarded to"),
+  networks: z
+    .array(zWifiNetwork)
+    .min(1)
+    .max(3)
+    .describe("Wi-Fi networks in the order the unit tries them. Never stored."),
+  timezone: z.string().min(1).max(47).describe("IANA time zone the unit keeps its clock in"),
+  firmwareVersion: z
+    .string()
+    .regex(/^[\x21-\x7e]{1,63}$/)
+    .describe("The release written with the image, or the running one when the image goes alone"),
+});
+
+// Returned once: the image holds the device's private key and Wi-Fi passwords, and the platform
+// keeps neither.
+export const zIotSettingsImage = z.object({
+  thingName: z.string(),
+  endpoint: z.string().describe("MQTT broker host the image points the device at"),
+  networkCount: z
+    .number()
+    .int()
+    .positive()
+    .describe("How many of the networks sent the image holds, in their order"),
+  offset: z.number().int().nonnegative().describe("Flash address the image is written at"),
+  image: z.string().describe("The settings partition, base64"),
+});
+
 // The experiments a device serves, for the device-detail view.
 export const zDeviceExperiment = zExperiment
   .pick({ id: true, name: true, status: true, organizationId: true })
@@ -604,6 +647,9 @@ export type DeviceProcedure = z.infer<typeof zDeviceProcedure>;
 export type DeviceAnswer = z.infer<typeof zDeviceAnswer>;
 export type DeviceOnboardingExperiment = z.infer<typeof zDeviceOnboardingExperiment>;
 export type DeviceOnboardingConfig = z.infer<typeof zDeviceOnboardingConfig>;
+export type WifiNetwork = z.infer<typeof zWifiNetwork>;
+export type IssueIotSettingsImageBody = z.infer<typeof zIssueIotSettingsImageBody>;
+export type IotSettingsImage = z.infer<typeof zIotSettingsImage>;
 export type DeviceExperiment = z.infer<typeof zDeviceExperiment>;
 export type DeviceExperimentList = z.infer<typeof zDeviceExperimentList>;
 export type IotCredentials = z.infer<typeof zIotCredentials>;
