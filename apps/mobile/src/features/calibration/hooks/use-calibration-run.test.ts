@@ -753,7 +753,6 @@ describe("useCalibrationRun", () => {
       expect(mocks.verify).not.toHaveBeenCalled();
       expect(sessionNow()).toEqual(later);
     });
-
   });
 
   it("records a check that outlived its run and leaves the later run as it was", async () => {

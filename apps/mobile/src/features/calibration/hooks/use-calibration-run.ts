@@ -27,11 +27,7 @@ import type {
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
-import type {
-  CalibrationWriteResults,
-  DeviceIdentity,
-  IDeviceDriver,
-} from "@repo/iot";
+import type { CalibrationWriteResults, DeviceIdentity, IDeviceDriver } from "@repo/iot";
 import { AmbitDriver, writeCalibrationBlocks } from "@repo/iot";
 
 import { useCalibrationCapture } from "./use-calibration-capture";

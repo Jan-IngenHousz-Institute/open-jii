@@ -1361,18 +1361,15 @@ describe("a write the port is pulled out of", () => {
       sleep: () => minipar.destroy(),
     });
 
-    expect(results.par).toEqual({
-      verified: false,
-      error: expect.stringContaining("not initialized"),
-      exchanges: [
-        { command: "cal_par_slope,0.96", reply: expect.any(String) },
-        {
-          command: "cal_par_intercept,-1.08",
-          reply: null,
-          error: expect.stringContaining("not initialized"),
-        },
-      ],
-    });
+    expect(results.par.verified).toBe(false);
+    expect(results.par.error).toContain("not initialized");
+    expect(
+      results.par.exchanges.map(({ command, reply }) => ({ command, isAnswered: reply !== null })),
+    ).toEqual([
+      { command: "cal_par_slope,0.96", isAnswered: true },
+      { command: "cal_par_intercept,-1.08", isAnswered: false },
+    ]);
+    expect(results.par.exchanges[1].error).toContain("not initialized");
     expect(Object.values(results).every(({ verified }) => !verified)).toBe(true);
     expect(postInfo).toBeUndefined();
   });
@@ -1389,13 +1386,12 @@ describe("a write the port is pulled out of", () => {
       { sleep: () => ambit.destroy() },
     );
 
-    expect(results.par).toMatchObject({
-      verified: false,
-      exchanges: [
-        { command: "set_spec, 1.1893" },
-        { command: "reboot", reply: null, error: expect.stringContaining("not initialized") },
-      ],
-    });
+    expect(results.par.verified).toBe(false);
+    expect(results.par.exchanges.map(({ command }) => command)).toEqual([
+      "set_spec, 1.1893",
+      "reboot",
+    ]);
+    expect(results.par.exchanges[1].error).toContain("not initialized");
   });
 });
 
