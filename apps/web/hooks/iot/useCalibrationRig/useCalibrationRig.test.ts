@@ -38,7 +38,8 @@ const mockOpenSerialPort =
 vi.mock("@repo/iot/transport/web", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   WebSerialAdapter: {
-    requestAndConnect: (settings: SerialPortSettings) => mockOpenSerialPort(settings),
+    requestPort: vi.fn(),
+    connect: (_port: unknown, settings: SerialPortSettings) => mockOpenSerialPort(settings),
   },
 }));
 

@@ -21,6 +21,7 @@ import type {
 } from "./bench-flash";
 import type { CheckedRelease } from "./checked-release";
 import { ResultNotRecorded } from "./result-not-recorded";
+import { RunningFlashes } from "./running-flashes";
 import { SerialAmbyteClock } from "./serial-ambyte-clock";
 import { SerialAmbyteWifi } from "./serial-ambyte-wifi";
 import { SerialUnitRestart } from "./serial-unit-restart";
@@ -103,9 +104,6 @@ export function flashRecord(
  * how a flash ended.
  */
 export class BenchFlashSession {
-  /** A session runs to its end when its page is left, so what runs is known beyond any page. */
-  private static readonly running = new Set<BenchFlashSession>();
-
   private startedRows = 0;
 
   private constructor(
@@ -130,7 +128,7 @@ export class BenchFlashSession {
 
   /** Whether a flash still runs on a port, from its first contact to the unit's last check. */
   static isRunningOn(port: SerialPort): boolean {
-    return [...BenchFlashSession.running].some((session) => session.restart.uses(port));
+    return RunningFlashes.isOn(port);
   }
 
   /** The port a person chose again for the unit's restart. */
@@ -168,7 +166,7 @@ export class BenchFlashSession {
       now: () => access.now(),
     });
 
-    BenchFlashSession.running.add(this);
+    RunningFlashes.add(this.restart);
     try {
       return { hasStarted: true, result: await flash.run(), isUnrecorded: false };
     } catch (error) {
@@ -179,7 +177,7 @@ export class BenchFlashSession {
         isUnrecorded: hasStarted,
       };
     } finally {
-      BenchFlashSession.running.delete(this);
+      RunningFlashes.remove(this.restart);
     }
   }
 

@@ -40,6 +40,10 @@
     },
     "deviceIdentity": {
       "unknown": "Unbekanntes Gerät",
+      "otherFamily": {
+        "title": "Eine andere Art von Gerät hat geantwortet",
+        "description": "Sie haben {{chosen}} gewählt, aber das Gerät meldet sich als {{identified}}. Es wird als {{identified}} verwendet."
+      },
       "role": {
         "measurementDevice": "Messgerät",
         "gateway": "Gateway"

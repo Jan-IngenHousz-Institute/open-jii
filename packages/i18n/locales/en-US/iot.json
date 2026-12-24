@@ -40,6 +40,10 @@
     },
     "deviceIdentity": {
       "unknown": "Unknown device",
+      "otherFamily": {
+        "title": "Another kind of device answered",
+        "description": "You chose {{chosen}}, but the device identifies as {{identified}}. It is used as {{identified}}."
+      },
       "role": {
         "measurementDevice": "Measurement device",
         "gateway": "Gateway"

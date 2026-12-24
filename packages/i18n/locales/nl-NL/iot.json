@@ -40,6 +40,10 @@
     },
     "deviceIdentity": {
       "unknown": "Onbekend apparaat",
+      "otherFamily": {
+        "title": "Een ander soort apparaat antwoordde",
+        "description": "U koos {{chosen}}, maar het apparaat meldt zich als {{identified}}. Het wordt gebruikt als {{identified}}."
+      },
       "role": {
         "measurementDevice": "Meetapparaat",
         "gateway": "Gateway"

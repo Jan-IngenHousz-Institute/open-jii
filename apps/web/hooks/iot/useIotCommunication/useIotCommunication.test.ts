@@ -1,9 +1,11 @@
+import { PortFlashingError, RunningFlashes } from "@/hooks/iot/useBenchFlash/running-flashes";
 import { act, renderHook, waitFor } from "@/test/test-utils";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WebSerialAdapter } from "@repo/iot/transport/web";
+import type { SerialPort } from "@repo/iot/transport/web";
 
-import { createDriver, openSerialPort, useIotCommunication } from "./useIotCommunication";
+import { createAdapter, createDriver, openSerialPort, useIotCommunication } from "./useIotCommunication";
 
 // Mock the IoT package
 vi.mock("@repo/iot", () => ({
@@ -81,7 +83,8 @@ vi.mock("@repo/iot/transport/web", () => ({
     }),
   },
   WebSerialAdapter: {
-    requestAndConnect: vi.fn().mockResolvedValue({
+    requestPort: vi.fn(),
+    connect: vi.fn().mockResolvedValue({
       isConnected: vi.fn().mockReturnValue(true),
       send: vi.fn(),
       onDataReceived: vi.fn(),
@@ -90,6 +93,16 @@ vi.mock("@repo/iot/transport/web", () => ({
     }),
   },
 }));
+
+const PORT: SerialPort = {
+  readable: null,
+  writable: null,
+  open: () => Promise.resolve(),
+  close: () => Promise.resolve(),
+  forget: () => Promise.resolve(),
+  getInfo: () => ({}),
+  setSignals: () => Promise.resolve(),
+};
 
 describe("useIotCommunication", () => {
   beforeEach(() => {
@@ -105,9 +118,50 @@ describe("useIotCommunication", () => {
 
   describe("openSerialPort", () => {
     it("opens a bench port at the generic serial defaults", async () => {
+      vi.mocked(WebSerialAdapter.requestPort).mockResolvedValueOnce(PORT);
+
       await openSerialPort();
 
-      expect(WebSerialAdapter.requestAndConnect).toHaveBeenCalledWith({ baudRate: 115200 });
+      expect(WebSerialAdapter.connect).toHaveBeenCalledWith(PORT, { baudRate: 115200 });
+    });
+  });
+
+  describe("on a port a flash runs on", () => {
+    const flash = { uses: (port: SerialPort) => port === PORT };
+
+    beforeEach(() => {
+      RunningFlashes.add(flash);
+      vi.mocked(WebSerialAdapter.requestPort).mockResolvedValue(PORT);
+    });
+
+    afterEach(() => {
+      RunningFlashes.remove(flash);
+      vi.mocked(WebSerialAdapter.requestPort).mockReset();
+    });
+
+    it("opens the port for neither a bench instrument nor a unit", async () => {
+      await expect(openSerialPort()).rejects.toThrow(PortFlashingError);
+      await expect(createAdapter("minipar", "serial")).rejects.toThrow(PortFlashingError);
+      await expect(createAdapter("minipar", "serial", PORT)).rejects.toThrow(PortFlashingError);
+
+      expect(WebSerialAdapter.connect).not.toHaveBeenCalled();
+    });
+
+    it("says so on the protocol runner", async () => {
+      const { result } = renderHook(() => useIotCommunication("multispeq", "serial"));
+
+      await act(() => result.current.connect());
+
+      expect(result.current.error).toBe("iot.devices.firmware.flash.portFlashing");
+      expect(result.current.isConnected).toBe(false);
+    });
+
+    it("opens the port again once the flash is over", async () => {
+      RunningFlashes.remove(flash);
+
+      await openSerialPort();
+
+      expect(WebSerialAdapter.connect).toHaveBeenCalledWith(PORT, { baudRate: 115200 });
     });
   });
 
@@ -278,7 +332,7 @@ describe("useIotCommunication", () => {
       let statusCallback: ((connected: boolean, error?: Error) => void) | undefined;
       const { WebSerialAdapter } = await import("@repo/iot/transport/web");
 
-      vi.mocked(WebSerialAdapter.requestAndConnect).mockResolvedValue({
+      vi.mocked(WebSerialAdapter.connect).mockResolvedValue({
         isConnected: vi.fn().mockReturnValue(true),
         send: vi.fn(),
         onDataReceived: vi.fn(),
