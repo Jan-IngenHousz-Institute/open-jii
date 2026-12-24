@@ -268,7 +268,11 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    the run without recording anything, also while the bench switches its lights off
    after the last reading. If the serial line loses data while the
    device or an instrument answers, that reading is not used and the run stops with
-   the reason, so run it again. If the platform cannot be reached when the run
+   the reason, so run it again. If the device's cable came out, the step offers
+   **Reconnect the device**, and **Run again** once the same unit answers, which the
+   wizard tells by the serial it reports. With another unit on the port, or one that
+   reports no serial, the wizard goes back to **Connect**, which says which device it
+   is and whether it may be measured. If the platform cannot be reached when the run
    ends, the readings stay on the page and **Record these readings again** sends
    them once more, with the device, the firmware and the instruments the run was
    taken with, so nothing has to be connected for it. If the platform refuses them,
@@ -346,7 +350,9 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    measure with the device until then.
    **Finish without writing** leaves the coefficients approved on record only.
 6. **Done.** A summary of what was measured, approved and verified on the
-   device. Started from a procedure's page, it also links to the device's
+   device. The step says everything that is left to do with the device: a block that
+   may have reached it in part, a block the session wrote that was replaced since,
+   and a write the platform did not record. Started from a procedure's page, it also links to the device's
    **Calibration** tab, where the run is kept.
 
 MiniPAR and Ambit coefficients can be written to the device, and so can a
@@ -417,7 +423,8 @@ a serial.
 the unit is measured without a flash, and its row says why. If the unit's device
 could not be read, both wait and the step offers **Ask again**. A different unit
 connected in the same turn takes the next turn, with its own row and its own
-flash.
+flash. That holds too for one plugged in for a unit whose cable came out during its
+run: the first unit's row keeps its name and says why nothing was recorded.
 
 A device marked as a bench reference, or one you have only **Can view** on or may no
 longer open, is neither flashed nor measured. The **Connect** step says why, the
