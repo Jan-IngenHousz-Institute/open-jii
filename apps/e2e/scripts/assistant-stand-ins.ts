@@ -29,16 +29,39 @@ const ANSWER = `Line B keeps the **highest** Phi2 at strong light.
 
 Treat it as a first sign.`;
 
+/** The page is source 1, and the first experiment that was looked up comes next. */
+const CITED = "This page measures light response【1】. You also have another experiment【2】.";
+
 function answerTo(question: string): { text: string; isRefused: boolean } {
   if (question.includes("fault")) return { text: "", isRefused: true };
   if (question.includes("long")) {
     const lines = Array.from({ length: 200 }, (_, index) => `Line ${index + 1} of a long answer.`);
     return { text: lines.join("\n\n"), isRefused: false };
   }
+  if (question.includes("look up")) return { text: CITED, isRefused: false };
   return { text: ANSWER, isRefused: false };
 }
 
-async function streamAnswer(response: ServerResponse, text: string) {
+const USAGE = {
+  input_tokens: 120,
+  output_tokens: 30,
+  total_tokens: 150,
+  input_tokens_details: { cached_tokens: 0 },
+  output_tokens_details: { reasoning_tokens: 0 },
+};
+
+/** Asks for the researcher's experiments before anything else is said. */
+const LOOKUP = {
+  type: "function_call",
+  id: "fc_1",
+  call_id: "call_1",
+  name: "list_experiments",
+  arguments: "{}",
+  status: "completed",
+};
+
+/** Streams the text, or the lookup when there is no text yet. */
+async function streamAnswer(response: ServerResponse, text: string | null) {
   let sequence = 0;
   const emit = (type: string, body: object) =>
     response.write(
@@ -59,6 +82,19 @@ async function streamAnswer(response: ServerResponse, text: string) {
 
   response.writeHead(200, { "content-type": "text/event-stream" });
   emit("response.created", { response: result });
+  if (text === null) {
+    const started = { ...LOOKUP, arguments: "", status: "in_progress" };
+    emit("response.output_item.added", { output_index: 0, item: started });
+    const { id: item_id, arguments: args } = LOOKUP;
+    emit("response.function_call_arguments.delta", { output_index: 0, item_id, delta: args });
+    emit("response.function_call_arguments.done", { output_index: 0, item_id, arguments: args });
+    emit("response.output_item.done", { output_index: 0, item: LOOKUP });
+    emit("response.completed", {
+      response: { ...result, status: "completed", output: [LOOKUP], usage: USAGE },
+    });
+    response.end();
+    return;
+  }
   emit("response.output_item.added", { output_index: 0, item: { ...item, content: [] } });
   emit("response.content_part.added", {
     ...position,
@@ -73,15 +109,8 @@ async function streamAnswer(response: ServerResponse, text: string) {
   const content = [{ type: "output_text", text, annotations: [] }];
   const message = { ...item, status: "completed", content };
   emit("response.output_item.done", { output_index: 0, item: message });
-  const usage = {
-    input_tokens: 120,
-    output_tokens: 30,
-    total_tokens: 150,
-    input_tokens_details: { cached_tokens: 0 },
-    output_tokens_details: { reasoning_tokens: 0 },
-  };
   emit("response.completed", {
-    response: { ...result, status: "completed", output: [message], usage },
+    response: { ...result, status: "completed", output: [message], usage: USAGE },
   });
   response.end();
 }
@@ -124,8 +153,10 @@ const server = createServer((request, response) => {
       return json({ access_token: "stand-in", token_type: "Bearer", expires_in: 3600 });
     }
     if (pathname === "/ai-gateway/mlflow/v1/responses") {
-      const { text, isRefused } = answerTo(lastQuestion(Buffer.concat(chunks).toString()));
-      if (!isRefused) return streamAnswer(response, text);
+      const body = Buffer.concat(chunks).toString();
+      const { text, isRefused } = answerTo(lastQuestion(body));
+      const hasLookedUp = body.includes('"function_call_output"');
+      if (!isRefused) return streamAnswer(response, text === CITED && !hasLookedUp ? null : text);
       response.writeHead(500);
       return response.end();
     }

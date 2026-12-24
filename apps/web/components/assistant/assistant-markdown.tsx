@@ -3,13 +3,17 @@ import { publicNavigationHref } from "@/components/navigation/public-navigation-
 import { useLocale } from "@/hooks/useLocale";
 import * as React from "react";
 import Markdown from "react-markdown";
-import type { Components, Options } from "react-markdown";
+import type { Components, ExtraProps, Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import { ASSISTANT_MARKS } from "@repo/api/domains/assistant/assistant-answer";
 import { useTranslation } from "@repo/i18n";
+
+import { SourceChip } from "./parts/source-part";
 
 // "~400 ppm" means about 400, so one tilde strikes nothing through.
 const PLUGINS: Options["remarkPlugins"] = [[remarkGfm, { singleTilde: false }]];
+const MARKS = new RegExp(` *${ASSISTANT_MARKS.source}`);
 const IS_PLATFORM = /^\/[^/]+\/platform(?:[/?#]|$)/;
 
 /**
@@ -67,10 +71,48 @@ function ScrollFrame({ kind, children }: { kind: "table" | "code"; children: Rea
   );
 }
 
+type Parent = Pick<NonNullable<ExtraProps["node"]>, "children">;
+
+/**
+ * Turns each mark into a `cite`, also in code and in HTML that is shown as text. A link cannot hold
+ * the button of one, so what stands in a link goes into `afterLink`.
+ */
+function citeMarks(parent: Parent, afterLink?: Parent["children"]) {
+  parent.children = parent.children.flatMap((child): Parent["children"] => {
+    if (child.type === "comment") return [child];
+    if (child.type === "element") {
+      const after: Parent["children"] = [];
+      const isLink = child.tagName === "a";
+      citeMarks(child, isLink ? after : afterLink);
+      return [child, ...after];
+    }
+    // Every second piece is the number of a mark.
+    return child.value.split(MARKS).flatMap((value, index): Parent["children"] => {
+      if (index % 2 === 0) return [{ ...child, value }];
+      const number = { type: "text" as const, value };
+      const cite = {
+        type: "element" as const,
+        tagName: "cite",
+        properties: {},
+        children: [number],
+      };
+      if (!afterLink) return [cite];
+      afterLink.push(cite);
+      return [];
+    });
+  });
+}
+
+const CITE_MARKS: Options["rehypePlugins"] = [() => (tree: Parent) => citeMarks(tree)];
+
 const COMPONENTS: Components = {
+  cite: ({ children }) => <SourceChip mark={Number(children)} />,
   a: ({ href, children }) => <AnswerLink href={href}>{children}</AnswerLink>,
   img: ({ alt, src }) => (
-    <AddressText label={alt} address={typeof src === "string" ? src : undefined} />
+    <AddressText
+      label={alt?.replace(ASSISTANT_MARKS, "")}
+      address={typeof src === "string" ? src : undefined}
+    />
   ),
   // Below the panel's own heading and the turn's.
   h1: ({ children }) => <h4>{children}</h4>,
@@ -94,7 +136,7 @@ const COMPONENTS: Components = {
 export const AssistantMarkdown = React.memo(function AssistantMarkdown({ text }: { text: string }) {
   return (
     <div className="wrap-anywhere [&_code]:bg-muted [&_pre]:bg-muted [&_blockquote]:text-muted-foreground [&_th]:text-muted-foreground [&_table]:wrap-break-word flex flex-col gap-2.5 text-sm leading-6 [&_:is(h4,h5,h6)]:font-semibold [&_:is(ol,ul)]:flex [&_:is(ol,ul)]:flex-col [&_:is(ol,ul)]:gap-1 [&_:is(ol,ul)]:pl-5 [&_:is(td,th)]:border-b [&_:is(td,th)]:py-1.5 [&_:is(td,th)]:pr-4 [&_:is(td,th)]:text-left [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_code]:rounded [&_code]:px-1 [&_code]:font-mono [&_code]:text-xs [&_ol]:list-decimal [&_pre]:w-max [&_pre]:min-w-full [&_pre]:rounded-md [&_pre]:p-3 [&_pre_code]:p-0 [&_table]:min-w-full [&_table]:tabular-nums [&_td]:align-top [&_th]:font-medium [&_ul]:list-disc">
-      <Markdown remarkPlugins={PLUGINS} components={COMPONENTS}>
+      <Markdown remarkPlugins={PLUGINS} rehypePlugins={CITE_MARKS} components={COMPONENTS}>
         {text}
       </Markdown>
     </div>

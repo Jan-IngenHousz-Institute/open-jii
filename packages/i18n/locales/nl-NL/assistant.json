@@ -51,6 +51,55 @@
     "reads": "Ask openJII leest wat je in openJII kunt openen, de documentatie en artikelen die JII heeft goedgekeurd.",
     "caution": "Antwoorden komen van een AI-model en kunnen fout zijn. Controleer wat belangrijk is voordat je erop vertrouwt."
   },
+  "prompts": {
+    "anywhere": {
+      "first": "Welk van mijn experimenten is het laatst gewijzigd?",
+      "second": "Welke protocollen meten Phi2?",
+      "third": "Hoe bereid ik bladeren voor op een lichtresponscurve?"
+    },
+    "experiment": {
+      "first": "Wat meet dit experiment, en wat ontbreekt er?",
+      "second": "Wat valt op in de nieuwste metingen?",
+      "third": "Hoeveel metingen bevat elke tabel?"
+    },
+    "protocol": {
+      "first": "Wat meet dit protocol, stap voor stap?",
+      "second": "Welke van mijn experimenten gebruiken dit protocol?",
+      "third": "Wat moet ik voorbereiden voordat ik het uitvoer?"
+    },
+    "macro": {
+      "first": "Wat berekent deze macro?",
+      "second": "Welke kolommen voegt deze macro toe aan de data?",
+      "third": "Bij welke protocollen past deze macro?"
+    },
+    "workbook": {
+      "first": "Wat doet dit werkboek, stap voor stap?",
+      "second": "Welke protocollen en macro's gebruikt het?",
+      "third": "Wat moet ik controleren voordat ik het in het veld gebruik?"
+    },
+    "dashboard": {
+      "first": "Wat laat dit dashboard zien?",
+      "second": "Op welke data is het gebaseerd?",
+      "third": "Wat kan ik nog meer uit deze data aflezen?"
+    }
+  },
+  "page": {
+    "about": "Over deze pagina:",
+    "leaveOut": "Deze pagina weglaten"
+  },
+  "kinds": {
+    "experiment": "Experiment",
+    "protocol": "Protocol",
+    "macro": "Macro",
+    "workbook": "Werkboek",
+    "calibration_definition": "Kalibratiedefinitie",
+    "organization": "Organisatie",
+    "device": "Apparaat",
+    "dashboard": "Dashboard",
+    "visualization": "Visualisatie",
+    "device_group": "Apparaatgroep",
+    "flow": "Flow"
+  },
   "composer": {
     "label": "Vraag",
     "placeholder": "Vraag iets over je werk of de documentatie",
@@ -72,6 +121,138 @@
       "title": "Het antwoord is niet gestopt",
       "body": "Misschien loopt het nog. Probeer het opnieuw."
     }
+  },
+  "steps": {
+    "title": "Stappen voor dit antwoord",
+    "search": {
+      "started": "openJII wordt doorzocht",
+      "finished": "openJII doorzocht"
+    },
+    "experiments": {
+      "started": "Je experimenten worden bekeken",
+      "finished": "Je experimenten bekeken"
+    },
+    "experiment": {
+      "started": "Het experiment wordt gelezen",
+      "finished": "Het experiment gelezen"
+    },
+    "protocol": {
+      "started": "Het protocol wordt gelezen",
+      "finished": "Het protocol gelezen"
+    },
+    "macro": {
+      "started": "De macro wordt gelezen",
+      "finished": "De macro gelezen"
+    },
+    "workbook": {
+      "started": "Het werkboek wordt gelezen",
+      "finished": "Het werkboek gelezen"
+    },
+    "item": {
+      "started": "Een item wordt gelezen",
+      "finished": "Een item gelezen"
+    },
+    "tables": {
+      "started": "De tabellen worden bekeken",
+      "finished": "De tabellen bekeken"
+    },
+    "measurements": {
+      "started": "De metingen worden gelezen",
+      "finished": "De metingen gelezen"
+    },
+    "docs": {
+      "started": "De documentatie wordt doorzocht",
+      "finished": "De documentatie doorzocht"
+    },
+    "papers": {
+      "started": "De artikelen worden doorzocht",
+      "finished": "De artikelen doorzocht"
+    },
+    "library": {
+      "started": "De bibliotheek wordt bekeken",
+      "finished": "De bibliotheek bekeken"
+    },
+    "operations": {
+      "started": "Er wordt nagegaan wat openJII kan opzoeken",
+      "finished": "Nagegaan wat openJII kan opzoeken"
+    },
+    "platform": {
+      "started": "Er wordt iets opgezocht in openJII",
+      "finished": "Iets opgezocht in openJII"
+    },
+    "memory": {
+      "started": "Het geheugen wordt bijgewerkt",
+      "finished": "Het geheugen bijgewerkt"
+    },
+    "guide": {
+      "started": "Een methodegids wordt gelezen",
+      "finished": "Een methodegids gelezen"
+    },
+    "chart": {
+      "started": "Een grafiek wordt getekend",
+      "finished": "Een grafiek getekend"
+    }
+  },
+  "sources": {
+    "title": "Bronnen",
+    "name": "Bron {{number}}, {{title}}",
+    "docs": "openJII-documentatie",
+    "rows_one": "{{count}} overeenkomende rij",
+    "rows_other": "{{count}} overeenkomende rijen",
+    "groups_one": "{{count}} groep",
+    "groups_other": "{{count}} groepen",
+    "values_one": "{{count}} waarde",
+    "values_other": "{{count}} waarden",
+    "column": "waarden van {{column}}",
+    "calculatedBy": "{{calculated}} per {{columns}}",
+    "groupedBy": "gegroepeerd op {{columns}}",
+    "countedPer": "{{calculated}} per {{column}}",
+    "orderedBy": "{{calculated}} (op volgorde van {{column}})",
+    "calculated": {
+      "sum": "som van {{column}}",
+      "avg": "gemiddelde van {{column}}",
+      "count": "aantal waarden van {{column}}",
+      "count_rows": "aantal rijen",
+      "count_distinct": "aantal verschillende waarden van {{column}}",
+      "min": "minimum van {{column}}",
+      "max": "maximum van {{column}}",
+      "std": "standaardafwijking van {{column}}",
+      "var": "variantie van {{column}}",
+      "cumsum": "lopend totaal van {{column}}",
+      "cumsum_rows": "lopend aantal rijen",
+      "previous": "vorige waarde van {{column}}",
+      "change_from_previous": "verandering van {{column}} ten opzichte van de vorige rij",
+      "row_number": "rijnummer",
+      "latest": "laatste waarde van {{column}}",
+      "earliest": "eerste waarde van {{column}}",
+      "corr": "correlatie van {{column}} met {{second}}"
+    },
+    "per": {
+      "minute": "{{column}} (per minuut)",
+      "hour": "{{column}} (per uur)",
+      "day": "{{column}} (per dag)",
+      "week": "{{column}} (per week)",
+      "month": "{{column}} (per maand)",
+      "quarter": "{{column}} (per kwartaal)",
+      "year": "{{column}} (per jaar)",
+      "step": "{{column}} (in gelijke stappen)"
+    },
+    "columns": {
+      "contributor": "bijdrager",
+      "device": "apparaat",
+      "joined": "{{column}} uit {{table}}"
+    },
+    "flagged": {
+      "only": "alleen gemarkeerde rijen",
+      "exclude": "zonder gemarkeerde rijen"
+    },
+    "join_zero": "Gekoppeld aan {{table}} via {{column}}, op hetzelfde moment",
+    "join_one": "Gekoppeld aan {{table}} via {{column}}, tot {{count}} minuut eerder",
+    "join_other": "Gekoppeld aan {{table}} via {{column}}, tot {{count}} minuten eerder",
+    "evaluatedAt": "Periode teruggerekend vanaf {{time}}",
+    "openDocs": "Documentatiepagina openen",
+    "openPaper": "Artikel openen",
+    "newTab": "(opent in een nieuw tabblad)"
   },
   "failed": {
     "retry": "Opnieuw proberen",
@@ -123,6 +304,11 @@
     "tooLong": {
       "title": "Je vraag is te lang",
       "body": "Maak de vraag korter en verstuur die opnieuw."
+    },
+    "page": {
+      "title": "Deze pagina is niet beschikbaar voor jou",
+      "body": "Je vraag is niet verzonden en telt niet mee.",
+      "askWithout": "Vragen zonder deze pagina"
     },
     "noAccess": {
       "title": "Je hebt hier geen toegang meer",

@@ -1,8 +1,13 @@
+import {
+  PlatformHeaderDetail,
+  PlatformHeaderProvider,
+} from "@/components/navigation/site-header/platform-header-context";
 import { mountEvents } from "@/test/assistant-events";
 import {
   createAssistantStatus,
   createAssistantThread,
   createAssistantTurn,
+  createExperimentAccess,
   createSession,
   createUseSessionResult,
 } from "@/test/factories";
@@ -10,6 +15,7 @@ import { server } from "@/test/msw/server";
 import { act, fireEvent, render, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { formatDateTime } from "@/util/date";
 import { QueryClient } from "@tanstack/react-query";
+import { usePathname } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -667,6 +673,172 @@ describe("coming back", () => {
     expect(next.box).toHaveValue("");
     expect(screen.getByRole("heading", { name: "newChat" })).toBeVisible();
     expect(screen.queryByText("Line B does.")).toBeNull();
+  });
+});
+
+describe("the page", () => {
+  const OTHER_ID = "44444444-4444-4444-8444-444444444444";
+  const pathOf = (id: string) => `/en-US/platform/experiments/${id}`;
+  const onPage = (id: string, name?: string) => {
+    vi.mocked(usePathname).mockReturnValue(`${pathOf(id)}/data`);
+    return (
+      <PlatformHeaderProvider>
+        {name && <PlatformHeaderDetail href={pathOf(id)} label={name} />}
+        {surfaces("user-1")}
+      </PlatformHeaderProvider>
+    );
+  };
+  const LEAVE_OUT = { name: "page.leaveOut" };
+
+  beforeEach(() => {
+    server.mount(contract.experiments.getExperimentAccess, { body: createExperimentAccess() });
+  });
+
+  it("sends the page that was open at Send, and names the next one", async () => {
+    mountEvents();
+    const sent = server.mount(routes.sendQuestion, { body: createTurn() });
+    const { rerender } = render(onPage(NEXT_ID, "Tomato lines"));
+    await openPanel();
+    expect(screen.getByText("Tomato lines")).toBeVisible();
+
+    enter(QUESTION);
+    rerender(onPage(OTHER_ID, "Maize <b>trial</b>"));
+    expect(await screen.findByText("Maize <b>trial</b>")).toBeVisible();
+    await waitFor(() => expect(sent.callCount).toBe(1));
+    expect(sent.body).toMatchObject({ page: { type: "experiment", id: NEXT_ID } });
+  });
+
+  it("leaves a page out until another one opens", async () => {
+    mountEvents();
+    const sent = server.mount(routes.sendQuestion, { body: createTurn() });
+    const { rerender } = render(onPage(NEXT_ID, "Tomato lines"));
+    const { user } = await openPanel();
+    await user.click(screen.getByRole("button", LEAVE_OUT));
+    expect(screen.queryByText("Tomato lines")).toBeNull();
+    enter(QUESTION);
+    await waitFor(() => expect(sent.callCount).toBe(1));
+    expect(sent.body).not.toHaveProperty("page");
+
+    rerender(onPage(OTHER_ID));
+    expect(await screen.findByRole("button", LEAVE_OUT)).toBeVisible();
+    rerender(onPage(NEXT_ID));
+    expect(screen.getByRole("button", LEAVE_OUT)).toBeVisible();
+  });
+
+  it.each([
+    "/en-US/platform/experiments",
+    "/en-US/platform/experiments/new",
+    "/en-US/platform/devices/" + OTHER_ID,
+  ])("names no page on %s", async (path) => {
+    vi.mocked(usePathname).mockReturnValue(path);
+    renderPlatform();
+    await openPanel();
+    expect(screen.queryByRole("button", LEAVE_OUT)).toBeNull();
+    expect(screen.getByRole("button", { name: "prompts.anywhere.first" })).toBeVisible();
+  });
+
+  it("says that a page is not available without naming it, and asks without it", async () => {
+    const body = { ...refusal("ASSISTANT_PAGE_UNAVAILABLE"), code: "NOT_FOUND" };
+    const refused = server.mount(routes.sendQuestion, { status: 404, body });
+    server.mount(routes.getThread, { status: 404, body: {} });
+    render(onPage(NEXT_ID));
+    const { user, box } = await openPanel();
+    expect(screen.getByText("kinds.experiment")).toBeVisible();
+    enter(QUESTION);
+
+    expect(await screen.findByText("refused.page.title")).toBeVisible();
+    expect(screen.getByText("refused.page.body")).toBeVisible();
+    expect(box).toHaveValue(QUESTION);
+    expect(refused.callCount).toBe(1);
+
+    mountEvents();
+    const sent = server.mount(routes.sendQuestion, { body: createTurn() });
+    await user.click(screen.getByRole("button", { name: "refused.page.askWithout" }));
+    await waitFor(() => expect(sent.callCount).toBe(1));
+    expect(sent.body).toMatchObject({ question: QUESTION });
+    expect(sent.body).not.toHaveProperty("page");
+    expect(screen.queryByText("refused.page.title")).toBeNull();
+  });
+
+  it("asks a failed question again about the page it was about", async () => {
+    mountEvents();
+    const failed = { state: "failed", failureReason: "interrupted", canRetry: true } as const;
+    const page = { type: "macro", id: NEXT_ID } as const;
+    server.mount(routes.getThread, { body: createThread(createTurn({ ...failed, page })) });
+    updateAssistantPanel("user-1", { isOpen: true, threadId: THREAD_ID });
+    render(onPage(OTHER_ID));
+    const sent = server.mount(routes.sendQuestion, { body: createTurn({ id: THREAD_ID }) });
+    await userEvent.click(await screen.findByRole("button", { name: "failed.retry" }));
+
+    await waitFor(() => expect(sent.callCount).toBe(1));
+    expect(sent.body).toMatchObject({ page });
+  });
+
+  it("offers to ask again without a page that is no longer available, from another page", async () => {
+    const failed = { state: "failed", failureReason: "interrupted", canRetry: true } as const;
+    const page = { type: "macro", id: NEXT_ID } as const;
+    server.mount(routes.getThread, { body: createThread(createTurn({ ...failed, page })) });
+    updateAssistantPanel("user-1", { isOpen: true, threadId: THREAD_ID });
+    const { rerender } = render(onPage(OTHER_ID));
+    const body = { ...refusal("ASSISTANT_PAGE_UNAVAILABLE"), code: "NOT_FOUND" };
+    server.mount(routes.sendQuestion, { status: 404, body });
+    await userEvent.click(await screen.findByRole("button", { name: "failed.retry" }));
+    expect(await screen.findByText("refused.page.title")).toBeVisible();
+
+    mountEvents();
+    const sent = server.mount(routes.sendQuestion, { body: createTurn({ id: THREAD_ID }) });
+    await userEvent.click(screen.getByRole("button", { name: "refused.page.askWithout" }));
+    await waitFor(() => expect(sent.callCount).toBe(1));
+    expect(sent.body).toMatchObject({ question: QUESTION });
+    expect(sent.body).not.toHaveProperty("page");
+    // The page that is open had no part in it, so the next question is still about it.
+    rerender(onPage(OTHER_ID));
+    expect(screen.getByRole("button", LEAVE_OUT)).toBeVisible();
+  });
+
+  it("still says that the page is not available once the researcher has gone to it", async () => {
+    const failed = { state: "failed", failureReason: "interrupted", canRetry: true } as const;
+    const page = { type: "experiment", id: NEXT_ID } as const;
+    server.mount(routes.getThread, { body: createThread(createTurn({ ...failed, page })) });
+    updateAssistantPanel("user-1", { isOpen: true, threadId: THREAD_ID });
+    const { rerender } = render(onPage(OTHER_ID));
+    const body = { ...refusal("ASSISTANT_PAGE_UNAVAILABLE"), code: "NOT_FOUND" };
+    const { promise, resolve } = Promise.withResolvers();
+    const refused = server.mount(routes.sendQuestion, { status: 404, body, unblock: promise });
+    await userEvent.click(await screen.findByRole("button", { name: "failed.retry" }));
+    await waitFor(() => expect(refused.callCount).toBe(1));
+
+    rerender(onPage(NEXT_ID));
+    resolve(undefined);
+
+    expect(await screen.findByText("refused.page.title")).toBeVisible();
+    expect(screen.getByRole("button", { name: "refused.page.askWithout" })).toBeVisible();
+  });
+
+  it("puts a question that fits the page into the box, without sending it", async () => {
+    const sent = server.mount(routes.sendQuestion, { body: createTurn() });
+    render(onPage(NEXT_ID));
+    const { user, box } = await openPanel();
+    await user.click(screen.getByRole("button", { name: "prompts.experiment.second" }));
+
+    expect(box).toHaveValue("prompts.experiment.second");
+    expect(box).toHaveFocus();
+    expect(sent.called).toBe(false);
+  });
+
+  it("offers only general questions about an experiment that cannot be opened", async () => {
+    server.mount(contract.experiments.getExperimentAccess, { status: 403 });
+    mountEvents();
+    const sent = server.mount(routes.sendQuestion, { body: createTurn() });
+    render(onPage(NEXT_ID));
+    const { user } = await openPanel();
+
+    await user.click(await screen.findByRole("button", { name: "prompts.anywhere.first" }));
+    expect(screen.queryByRole("button", { name: /^prompts\.experiment/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "composer.send" }));
+    await waitFor(() => expect(sent.callCount).toBe(1));
+    expect(sent.body).toMatchObject({ question: "prompts.anywhere.first" });
+    expect(sent.body).not.toHaveProperty("page");
   });
 });
 

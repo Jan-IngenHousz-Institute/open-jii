@@ -17,10 +17,16 @@ interface AssistantRefusalProps {
   error: unknown;
   /** Whether the chat no longer exists. */
   isChatGone: boolean;
+  onAskWithoutPage: () => void;
 }
 
 /** Why no question can be asked, or why the last one was not taken, and what helps. */
-export function AssistantRefusal({ status, error, isChatGone }: AssistantRefusalProps) {
+export function AssistantRefusal({
+  status,
+  error,
+  isChatGone,
+  onAskWithoutPage,
+}: AssistantRefusalProps) {
   const { t } = useTranslation("assistant");
   const locale = useLocale();
   const known = status?.isPaused ? "paused" : status?.questionsLeft === 0 ? "limit" : null;
@@ -51,7 +57,16 @@ export function AssistantRefusal({ status, error, isChatGone }: AssistantRefusal
     );
   }
   return (
-    <AssistantNotice title={t(`refused.${reason}.title`)}>
+    <AssistantNotice
+      title={t(`refused.${reason}.title`)}
+      action={
+        reason === "page" && (
+          <Button variant="outline" size="sm" onClick={onAskWithoutPage}>
+            {t("refused.page.askWithout")}
+          </Button>
+        )
+      }
+    >
       {t(`refused.${reason}.body`)}
     </AssistantNotice>
   );

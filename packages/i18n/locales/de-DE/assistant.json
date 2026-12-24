@@ -51,6 +51,55 @@
     "reads": "Ask openJII liest, was Sie in openJII öffnen können, die Dokumentation und von JII freigegebene Fachartikel.",
     "caution": "Die Antworten stammen von einem KI-Modell und können falsch sein. Prüfen Sie Wichtiges, bevor Sie sich darauf verlassen."
   },
+  "prompts": {
+    "anywhere": {
+      "first": "Welches meiner Experimente wurde zuletzt geändert?",
+      "second": "Welche Protokolle messen Phi2?",
+      "third": "Wie bereite ich Blätter für eine Lichtantwortkurve vor?"
+    },
+    "experiment": {
+      "first": "Was misst dieses Experiment und was fehlt?",
+      "second": "Was fällt an den neuesten Messungen auf?",
+      "third": "Wie viele Messungen enthält jede Tabelle?"
+    },
+    "protocol": {
+      "first": "Was misst dieses Protokoll, Schritt für Schritt?",
+      "second": "Welche meiner Experimente nutzen dieses Protokoll?",
+      "third": "Was sollte ich vorbereiten, bevor ich es ausführe?"
+    },
+    "macro": {
+      "first": "Was berechnet dieses Makro?",
+      "second": "Welche Spalten fügt dieses Makro den Daten hinzu?",
+      "third": "Zu welchen Protokollen passt dieses Makro?"
+    },
+    "workbook": {
+      "first": "Was macht diese Arbeitsmappe, Schritt für Schritt?",
+      "second": "Welche Protokolle und Makros nutzt sie?",
+      "third": "Was sollte ich prüfen, bevor ich sie im Feld nutze?"
+    },
+    "dashboard": {
+      "first": "Was zeigt dieses Dashboard?",
+      "second": "Auf welchen Daten beruht es?",
+      "third": "Was könnte ich noch aus diesen Daten ablesen?"
+    }
+  },
+  "page": {
+    "about": "Zu dieser Seite:",
+    "leaveOut": "Diese Seite weglassen"
+  },
+  "kinds": {
+    "experiment": "Experiment",
+    "protocol": "Protokoll",
+    "macro": "Makro",
+    "workbook": "Arbeitsmappe",
+    "calibration_definition": "Kalibrierungsdefinition",
+    "organization": "Organisation",
+    "device": "Gerät",
+    "dashboard": "Dashboard",
+    "visualization": "Visualisierung",
+    "device_group": "Gerätegruppe",
+    "flow": "Flow"
+  },
   "composer": {
     "label": "Frage",
     "placeholder": "Fragen Sie zu Ihrer Arbeit oder zur Dokumentation",
@@ -72,6 +121,138 @@
       "title": "Die Antwort wurde nicht gestoppt",
       "body": "Sie läuft möglicherweise noch. Versuchen Sie es erneut."
     }
+  },
+  "steps": {
+    "title": "Schritte für diese Antwort",
+    "search": {
+      "started": "openJII wird durchsucht",
+      "finished": "openJII durchsucht"
+    },
+    "experiments": {
+      "started": "Ihre Experimente werden durchgesehen",
+      "finished": "Ihre Experimente durchgesehen"
+    },
+    "experiment": {
+      "started": "Das Experiment wird gelesen",
+      "finished": "Das Experiment gelesen"
+    },
+    "protocol": {
+      "started": "Das Protokoll wird gelesen",
+      "finished": "Das Protokoll gelesen"
+    },
+    "macro": {
+      "started": "Das Makro wird gelesen",
+      "finished": "Das Makro gelesen"
+    },
+    "workbook": {
+      "started": "Die Arbeitsmappe wird gelesen",
+      "finished": "Die Arbeitsmappe gelesen"
+    },
+    "item": {
+      "started": "Ein Element wird gelesen",
+      "finished": "Ein Element gelesen"
+    },
+    "tables": {
+      "started": "Die Tabellen werden angesehen",
+      "finished": "Die Tabellen angesehen"
+    },
+    "measurements": {
+      "started": "Die Messungen werden gelesen",
+      "finished": "Die Messungen gelesen"
+    },
+    "docs": {
+      "started": "Die Dokumentation wird durchsucht",
+      "finished": "Die Dokumentation durchsucht"
+    },
+    "papers": {
+      "started": "Die Fachartikel werden durchsucht",
+      "finished": "Die Fachartikel durchsucht"
+    },
+    "library": {
+      "started": "Die Bibliothek wird durchgesehen",
+      "finished": "Die Bibliothek durchgesehen"
+    },
+    "operations": {
+      "started": "Es wird geprüft, was openJII nachschlagen kann",
+      "finished": "Geprüft, was openJII nachschlagen kann"
+    },
+    "platform": {
+      "started": "In openJII wird etwas nachgeschlagen",
+      "finished": "In openJII etwas nachgeschlagen"
+    },
+    "memory": {
+      "started": "Das Gedächtnis wird aktualisiert",
+      "finished": "Das Gedächtnis aktualisiert"
+    },
+    "guide": {
+      "started": "Eine Methodenanleitung wird gelesen",
+      "finished": "Eine Methodenanleitung gelesen"
+    },
+    "chart": {
+      "started": "Ein Diagramm wird gezeichnet",
+      "finished": "Ein Diagramm gezeichnet"
+    }
+  },
+  "sources": {
+    "title": "Quellen",
+    "name": "Quelle {{number}}, {{title}}",
+    "docs": "openJII-Dokumentation",
+    "rows_one": "{{count}} passende Zeile",
+    "rows_other": "{{count}} passende Zeilen",
+    "groups_one": "{{count}} Gruppe",
+    "groups_other": "{{count}} Gruppen",
+    "values_one": "{{count}} Wert",
+    "values_other": "{{count}} Werte",
+    "column": "Werte von {{column}}",
+    "calculatedBy": "{{calculated}} nach {{columns}}",
+    "groupedBy": "gruppiert nach {{columns}}",
+    "countedPer": "{{calculated}} pro {{column}}",
+    "orderedBy": "{{calculated}} (sortiert nach {{column}})",
+    "calculated": {
+      "sum": "Summe von {{column}}",
+      "avg": "Mittelwert von {{column}}",
+      "count": "Anzahl der Werte von {{column}}",
+      "count_rows": "Anzahl der Zeilen",
+      "count_distinct": "Anzahl verschiedener Werte von {{column}}",
+      "min": "Minimum von {{column}}",
+      "max": "Maximum von {{column}}",
+      "std": "Standardabweichung von {{column}}",
+      "var": "Varianz von {{column}}",
+      "cumsum": "laufende Summe von {{column}}",
+      "cumsum_rows": "laufende Anzahl der Zeilen",
+      "previous": "vorheriger Wert von {{column}}",
+      "change_from_previous": "Änderung von {{column}} zur vorherigen Zeile",
+      "row_number": "Zeilennummer",
+      "latest": "neuester Wert von {{column}}",
+      "earliest": "ältester Wert von {{column}}",
+      "corr": "Korrelation von {{column}} mit {{second}}"
+    },
+    "per": {
+      "minute": "{{column}} (pro Minute)",
+      "hour": "{{column}} (pro Stunde)",
+      "day": "{{column}} (pro Tag)",
+      "week": "{{column}} (pro Woche)",
+      "month": "{{column}} (pro Monat)",
+      "quarter": "{{column}} (pro Quartal)",
+      "year": "{{column}} (pro Jahr)",
+      "step": "{{column}} (in gleichen Schritten)"
+    },
+    "columns": {
+      "contributor": "Mitwirkende",
+      "device": "Gerät",
+      "joined": "{{column}} aus {{table}}"
+    },
+    "flagged": {
+      "only": "nur markierte Zeilen",
+      "exclude": "ohne markierte Zeilen"
+    },
+    "join_zero": "Verknüpft mit {{table}} über {{column}}, zur selben Zeit",
+    "join_one": "Verknüpft mit {{table}} über {{column}}, bis zu {{count}} Minute früher",
+    "join_other": "Verknüpft mit {{table}} über {{column}}, bis zu {{count}} Minuten früher",
+    "evaluatedAt": "Zeitraum zurückgerechnet ab {{time}}",
+    "openDocs": "Seite der Dokumentation öffnen",
+    "openPaper": "Artikel öffnen",
+    "newTab": "(öffnet in einem neuen Tab)"
   },
   "failed": {
     "retry": "Noch einmal versuchen",
@@ -123,6 +304,11 @@
     "tooLong": {
       "title": "Ihre Frage ist zu lang",
       "body": "Kürzen Sie sie und senden Sie sie noch einmal."
+    },
+    "page": {
+      "title": "Diese Seite ist für Sie nicht verfügbar",
+      "body": "Ihre Frage wurde nicht gesendet und zählt nicht.",
+      "askWithout": "Ohne diese Seite fragen"
     },
     "noAccess": {
       "title": "Sie haben hier keinen Zugriff mehr",

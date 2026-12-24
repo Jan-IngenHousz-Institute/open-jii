@@ -104,8 +104,8 @@ export default async function AppLayout({
                   isCalibrationEnabled={isCalibrationEnabled}
                 />
                 <SidebarEdgePeek />
-                <SidebarInset>
-                  <PlatformHeaderProvider>
+                <PlatformHeaderProvider>
+                  <SidebarInset>
                     <SiteHeader
                       locale={locale}
                       assistantButton={isAssistantEnabled && <AssistantButton />}
@@ -116,9 +116,9 @@ export default async function AppLayout({
                         <Suspense>{children}</Suspense>
                       </PageContainer>
                     </div>
-                  </PlatformHeaderProvider>
-                </SidebarInset>
-                {isAssistantEnabled && <AssistantDock />}
+                  </SidebarInset>
+                  {isAssistantEnabled && <AssistantDock />}
+                </PlatformHeaderProvider>
                 <NavigationTimingReporter />
                 <ShortcutsRoot locale={locale} />
                 <CommandPalette locale={locale} />

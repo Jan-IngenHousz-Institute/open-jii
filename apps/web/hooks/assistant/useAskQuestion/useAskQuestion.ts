@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import type {
+  AssistantPage,
   AssistantStatus,
   AssistantThread,
 } from "@repo/api/domains/assistant/assistant.schema";
@@ -21,6 +22,8 @@ export interface Question {
   threadId: string;
   turnId: string;
   question: string;
+  /** The page it is about, as it was when Send was pressed. */
+  page: AssistantPage | undefined;
 }
 
 /** Whether the server decided on the request. Otherwise it may or may not hold the question. */
@@ -58,7 +61,7 @@ export function useAskQuestion(userId: string) {
   }, []);
 
   return useMutation({
-    mutationFn: async ({ threadId, turnId, question }: Question) => {
+    mutationFn: async ({ threadId, turnId, question, page }: Question) => {
       const panel = lifetime.current?.signal;
       panel?.throwIfAborted();
       const sending = new AbortController();
@@ -67,7 +70,7 @@ export function useAskQuestion(userId: string) {
       panel?.addEventListener("abort", stop);
       try {
         return await orpcClient.assistant.sendQuestion(
-          { id: threadId, turnId, question },
+          { id: threadId, turnId, question, page },
           { signal: sending.signal },
         );
       } finally {
