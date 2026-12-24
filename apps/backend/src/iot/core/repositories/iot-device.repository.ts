@@ -232,12 +232,13 @@ export class IotDeviceRepository {
     });
   }
 
-  /** The device with the name of whoever marked it as a bench reference, anonymized as on every read. */
+  /** The device with its organization's name and whoever marked it as a bench reference, anonymized as on every read. */
   async findDetailById(deviceId: string): Promise<Result<IotDeviceDetailDto | null>> {
     return tryCatch(async () => {
       const results = await this.database
         .select({
           device: deviceColumns,
+          organizationName: owningOrganizationNameSql("iot_devices"),
           firstName: getAnonymizedFirstName(),
           lastName: getAnonymizedLastName(),
         })
@@ -250,10 +251,11 @@ export class IotDeviceRepository {
       }
 
       // An unmarked device joins no profile, which the anonymized name reads as "Unknown User".
-      const { device, firstName, lastName } = results[0];
+      const { device, organizationName, firstName, lastName } = results[0];
       const isMarked = device.benchReferenceBy !== null;
       return {
         ...device,
+        organizationName,
         benchReferenceByName:
           isMarked && firstName && lastName ? `${firstName} ${lastName}` : undefined,
       };
