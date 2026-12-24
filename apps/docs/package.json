@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm run sync-specs && next build",
+    "build": "pnpm run sync-specs && next build && pnpm run check-library",
     "check-deploy-workflow": "node scripts/check-deploy-workflow.mjs",
+    "check-library": "node scripts/check-library.mjs",
     "check-links": "node scripts/check-internal-links.mjs",
     "check-media-references": "node scripts/check-media-references.mjs",
     "check-media-tooling": "node scripts/check-media-tooling.mjs",

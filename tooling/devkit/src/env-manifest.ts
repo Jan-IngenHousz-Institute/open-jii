@@ -64,6 +64,8 @@ export const envManifest: readonly EnvVar[] = [
   env("DATABRICKS_WEBHOOK_API_KEY_ID", set, "local-webhook", backend),
   env("DATABRICKS_WEBHOOK_API_KEY", set, "local-disabled", backend),
   env("DATABRICKS_WEBHOOK_SECRET", set, "local-disabled", backend),
+  // The assistant's library reads the published docs unless an environment names its own.
+  env("DOCS_LIBRARY_URL", unset, undefined, backend),
 
   env("AWS_REGION", set, "eu-west-1", backend),
   env("AWS_LOCATION_PLACE_INDEX_NAME", set, "local-disabled", backend),

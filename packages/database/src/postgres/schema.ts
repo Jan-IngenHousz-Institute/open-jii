@@ -15,6 +15,7 @@ import {
   bigint,
   decimal,
   customType,
+  vector,
 } from "drizzle-orm/pg-core";
 
 // Child table updated_at triggers are migration-only; drizzle-kit db:push does not install them.
@@ -1862,3 +1863,57 @@ export const assistantPreferences = pgTable("assistant_preferences", {
     .references(() => users.id, { onDelete: "cascade" }),
   allowChanges: boolean("allow_changes").default(false).notNull(),
 });
+
+export interface LibraryCitation {
+  authors: string[];
+  year: number;
+  doi: string;
+  licence: string;
+  licenceUrl: string;
+}
+
+/** Docs pages and approved papers the assistant may quote. No researcher content belongs here. */
+export const libraryDocuments = pgTable(
+  "library_documents",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    kind: text("kind", { enum: ["docs", "paper"] }).notNull(),
+    // The path of a docs page, or the PMC id of a paper.
+    key: text("key").notNull(),
+    title: text("title").notNull(),
+    url: text("url").notNull(),
+    citation: jsonb("citation").$type<LibraryCitation>(),
+    digest: text("digest").notNull(),
+    embeddingModel: text("embedding_model").notNull(),
+    syncedAt: timestamp("synced_at", { withTimezone: true })
+      .default(sql`now()`)
+      .notNull(),
+  },
+  (t) => [
+    unique("library_documents_key").on(t.kind, t.key),
+    check("library_documents_kind", sql`${t.kind} IN ('docs', 'paper')`),
+    check("library_documents_citation", sql`(${t.kind} = 'paper') = (${t.citation} IS NOT NULL)`),
+  ],
+);
+
+// No vector index: about 6,000 rows are expected, and comparing them all is exact and fast.
+export const libraryPassages = pgTable(
+  "library_passages",
+  {
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => libraryDocuments.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    heading: text("heading"),
+    link: text("link").notNull(),
+    text: text("text").notNull(),
+    embedding: vector("embedding", { dimensions: 1024 }).notNull(),
+    searchVector: tsvector("search_vector")
+      .generatedAlwaysAs(
+        (): SQL =>
+          sql`setweight(to_tsvector('english', coalesce(${libraryPassages.heading}, '')), 'B') || setweight(to_tsvector('english', ${libraryPassages.text}), 'C')`,
+      )
+      .notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.documentId, t.position] })],
+);

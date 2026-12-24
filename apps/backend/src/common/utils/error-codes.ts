@@ -38,6 +38,7 @@ export enum ErrorCodes {
   DATABRICKS_TABLE_FAILED = "DATABRICKS_TABLE_FAILED", // Table operations failed
   DATABRICKS_WORKSPACE_FAILED = "DATABRICKS_WORKSPACE_FAILED", // Workspace operations failed
   DATABRICKS_REFRESH_FAILED = "DATABRICKS_REFRESH_FAILED", // Refresh operations failed
+  DATABRICKS_GATEWAY_FAILED = "DATABRICKS_GATEWAY_FAILED", // Model gateway request failed
 
   // ==================== Serving Store Operations ====================
   // Location: src/common/modules/serving-store/
@@ -224,6 +225,12 @@ export enum ErrorCodes {
 
   // Location: src/health/application/services/
   DEPENDENCY_HEALTH_PUBLISH_FAILED = "DEPENDENCY_HEALTH_PUBLISH_FAILED", // Dependency health metrics not published
+
+  // ==================== Library ====================
+  // Location: src/library/application/services/
+  LIBRARY_SYNC_FAILED = "LIBRARY_SYNC_FAILED", // A document could not be read or stored
+  LIBRARY_DOCS_REFUSED = "LIBRARY_DOCS_REFUSED", // The docs file is broken or would remove too much
+  LIBRARY_PAPER_CHANGED = "LIBRARY_PAPER_CHANGED", // A paper's text is not the approved text
 
   // ==================== Domain Operations - Project Transfer ====================
   // Location: src/experiments/application/use-cases/project-transfer/
