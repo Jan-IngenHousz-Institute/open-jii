@@ -62,7 +62,9 @@ Separate the editable draft from the version runs rely on, as workbooks do.
    fits, the refusal carries the reason code `FIRMWARE_OUT_OF_RANGE` with the reported
    firmware, or `FIRMWARE_NOT_REPORTED`, and every released version's range, so the
    operator can see which firmware would fit. A calibration with no released version
-   answers `CALIBRATION_NOT_RELEASED`. Creating a run takes an optional version number:
+   answers `CALIBRATION_NOT_RELEASED`. `GET /api/v1/calibration-definitions` takes the
+   same query and answers by the same rule for every released calibration it lists,
+   without their procedures. Creating a run takes an optional version number:
    the version it names must be released and its range must hold the firmware, by the
    same rule. A run without a number is a test run of the open draft, held to the
    draft's own range, and `DRAFT_OUT_OF_RANGE` carries that range when it leaves the unit
