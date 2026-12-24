@@ -233,7 +233,9 @@ offers nothing. It also explains, before any run starts, when the device cannot 
 calibrated from the phone: a simulated device, a MultispeQ on a USB cable whose four address bytes fit
 more than one registered MultispeQ (connect it over Bluetooth instead), or a device
 you do not have **Can edit** on. Whoever registered the device, or an owner or
-admin of its organization, can give you **Can edit**.
+admin of its organization, can give you **Can edit**. A MiniPAR that may be one
+registered before openJII could read its serial shows **Calibrate** once you have
+[said which device it is](/guide/devices-protocols/continuous-sensors#register-an-ambit-or-minipar-from-the-phone).
 
 1. Open **Devices**, connect the device and wait for its row to show
    **Calibrate**. Select it.
@@ -256,23 +258,40 @@ admin of its organization, can give you **Can edit**.
 5. Confirm the device. The phone names the device and the serial it is registered
    as, and the serial the connected device reports. A device that reports another
    serial cannot be written: connect the right one. Select **Write**, or **Not now**
-   to leave the calibration approved on record only. A calibration the phone cannot
-   write to that device says it is approved on record only, and **Done** ends the run.
+   to leave the calibration approved on record only. If the device has disconnected,
+   **Open Devices** lets you connect it again without losing the run. A calibration
+   the phone cannot write to that device says it is approved on record only, and
+   **Done** ends the run.
 6. The phone writes each block and reads it back. Where the procedure has a check
    after the write, the phone runs it next and records what it read, even when you
    stop the check early.
 
-Only a run whose every block was written and verified reads as done. A write
-verified only in part says to run the calibration again before you trust the
-device. A device that disconnects during a run ends the run, and nothing is
-recorded for a capture that did not finish. If openJII did not record a finished
-capture, **Send the readings again** sends the same readings without a new capture.
-If the phone wrote the coefficients but could not record the write, **Record the
-write again** records it, with the check and the device's state after the write,
-without writing again. When a later approval has replaced the calibration, the
-phone says so and does not offer it. openJII's refusals, such as a device that
-reports another serial or firmware no released version covers, are explained in the
-app's language, English or Dutch.
+Only a run whose every block was written and verified reads as done. If a write
+stops partway, for example because the cable came out, the phone tells you which
+of two things happened:
+
+- **Nothing was sent to the sensor.** The device holds what it held before, and the
+  calibration is in force on record only.
+- **The write could not be verified**, or only part of it was. The device may hold
+  part of the new calibration, so do not measure with it until a write has been
+  verified. **Write again** takes you back to the confirmation, where you can
+  reconnect the device and write once more.
+
+A device that disconnects while the phone is still reading it ends the run, and
+nothing is recorded for a capture that did not finish.
+
+If the phone lost its connection, or openJII failed, before a finished capture was
+recorded, **Send the readings again** sends the same readings without a new
+capture. If the phone wrote the coefficients but could not record the write,
+**Record the write again** records it, with the check and the device's state after
+the write, without writing again. If an approval or a rejection did not arrive, the
+review stays open so you can select it again.
+
+When openJII refuses a run or a write, sending it again would be refused again, so
+the phone gives the reason and offers no resend. It explains the common refusals,
+such as a device that reports another serial or firmware no released version
+covers, in the app's language, English or Dutch. A refusal your version of the app
+does not know yet is shown in openJII's own English words.
 
 **Calibration history**, below the list, shows the calibration in force on the
 device, with when each block reached it, and every run, newest first. Select a run
