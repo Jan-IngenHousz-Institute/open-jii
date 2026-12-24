@@ -3,8 +3,7 @@ import { useState } from "react";
 import { calibrateGate } from "~/features/calibration/domain/calibrate-gate";
 import type { CalibrateGate } from "~/features/calibration/domain/calibrate-gate";
 import { calibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
-import { isRunOpen } from "~/features/calibration/domain/calibration-session";
-import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
+import { useOpenRunStore } from "~/features/calibration/stores/use-open-run-store";
 import { useSensorWriteStore } from "~/features/calibration/stores/use-sensor-write-store";
 import {
   deviceOfSensor,
@@ -78,7 +77,7 @@ export function useCalibrateGate(
     }),
   );
 
-  const isAnyRunOpen = useCalibrationSessionStore(isRunOpen);
+  const isAnyRunOpen = useOpenRunStore((s) => s.runs.size > 0);
   const isBeingWritten = useSensorWriteStore(
     (s) => registeredId !== undefined && s.writing.has(registeredId),
   );

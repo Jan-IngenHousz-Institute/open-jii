@@ -54,8 +54,9 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
   const [connections, setConnections] = useState<IotDeviceConnection[]>([]);
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const connectionsRef = useRef(connections);
-  connectionsRef.current = connections;
+  // Closing a driver reports false like an unplug does, so a driver leaves this map before its
+  // port closes and is closed once.
+  const openDriversRef = useRef(new Map<string, IDeviceDriver>());
   const destroyOnUnmountRef = useRef(true);
   destroyOnUnmountRef.current = options?.destroyOnUnmount ?? true;
   // Total devices ever connected; numbers labels so they never repeat.
@@ -64,21 +65,31 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
   // disconnect can't re-add its device afterwards.
   const generationRef = useRef(0);
 
+  /** Drops a device and closes its port, so the port can be chosen again. */
+  const release = useCallback(async (id: string) => {
+    const driver = openDriversRef.current.get(id);
+    openDriversRef.current.delete(id);
+    setConnections((prev) => prev.filter((c) => c.id !== id));
+
+    try {
+      await driver?.destroy();
+    } catch (err) {
+      console.error("Disconnect error:", err);
+    }
+  }, []);
+
+  const releaseAll = useCallback(async () => {
+    await Promise.all([...openDriversRef.current.keys()].map(release));
+  }, [release]);
+
   // Disconnect every driver on unmount.
   useEffect(() => {
     return () => {
-      if (!destroyOnUnmountRef.current) {
-        return;
-      }
-      for (const c of connectionsRef.current) {
-        c.driver.destroy().catch((err: unknown) => console.error("Cleanup disconnect error:", err));
+      if (destroyOnUnmountRef.current) {
+        void releaseAll();
       }
     };
-  }, []);
-
-  const removeConnection = useCallback((id: string) => {
-    setConnections((prev) => prev.filter((c) => c.id !== id));
-  }, []);
+  }, [releaseAll]);
 
   /** `port` opens a serial port already granted, with no chooser. */
   const connect = useCallback(
@@ -127,8 +138,9 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
             : info;
 
         // Unplug/power-off: drop exactly this device; the others keep running.
+        openDriversRef.current.set(id, connector);
         adapter.onStatusChanged((connected) => {
-          if (!connected) removeConnection(id);
+          if (!connected) void release(id);
         });
 
         connectCounterRef.current = index;
@@ -153,37 +165,21 @@ export function useIotConnections(sensorFamily: SensorFamily, options?: IotConne
         setIsConnecting(false);
       }
     },
-    [sensorFamily, removeConnection],
-  );
-
-  const disconnectDevice = useCallback(
-    async (id: string) => {
-      const connection = connectionsRef.current.find((c) => c.id === id);
-      if (!connection) return;
-      removeConnection(id);
-      try {
-        await connection.driver.destroy();
-      } catch (err) {
-        console.error("Disconnect error:", err);
-      }
-    },
-    [removeConnection],
+    [sensorFamily, release],
   );
 
   const disconnectAll = useCallback(async () => {
     generationRef.current += 1;
-    const existing = connectionsRef.current;
-    setConnections([]);
     setError(null);
-    await Promise.allSettled(existing.map((c) => c.driver.destroy()));
-  }, []);
+    await releaseAll();
+  }, [releaseAll]);
 
   return {
     connections,
     isConnecting,
     error,
     connect,
-    disconnectDevice,
+    disconnectDevice: release,
     disconnectAll,
   };
 }

@@ -58,15 +58,16 @@ each simulated instrument, written from the instrument's firmware. These specs s
   simulated Ambit connects as the device under test, and two simulated reference MiniPARs, named
   `Par_REF` and `Emit_LED`, connect in the `par_ref` and `emit_ref` roles. The lamp supply has no
   simulator until the source it should follow is named, so the spec ends with the lamp's role still
-  waiting and the run unable to start. The simulated Ambit does not reset when its port opens, so
-  the app identifies it by its `hello` line, which names no serial. A unit that resets on open
-  prints its ROM log and boot dump first, which sends the app's identification down the INFO path;
-  no spec covers that case.
+  waiting and the run unable to start. The simulated Ambit starts each time its port opens, so it
+  prints its ROM log and boot dump first and hears nothing for about 0.9 s. The app discards that
+  text and asks `hello` again, whose reply names no serial.
 - `calibration-multispeq-led.spec.ts` runs the MultispeQ LED calibration from Connect to Done, with
   a simulated MultispeQ seated on a simulated tool board. The MultispeQ reports its id as four hex
   bytes, and the seed registers the device under that id, so the wizard matches the unit on the
   device's Calibration tab. The platform writes no MultispeQ coefficients, so the run ends approved
   on record, and each LED's fitted line is checked against the one the simulated LED was given.
+- `calibration-multispeq-spad.spec.ts` runs the MultispeQ SPAD calibration to a verified write on a
+  unit whose memory nobody ever wrote, which prints `nan` where a number belongs.
 - `calibration-minipar-no-spectrometer.spec.ts` runs the manual MiniPAR PAR calibration on a unit
   whose firmware found a spectrometer it does not support, and checks that the wizard stops on the
   unit's own reason, `MiniPAR replied unsupported_device_at_0x39`.

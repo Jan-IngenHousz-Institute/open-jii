@@ -1192,7 +1192,7 @@
       "PARTITION_TABLE_MISMATCH": "Die Partitionstabelle des Geräts weicht von der des Releases ab, und das Schreiben könnte die Einstellungspartition verschieben, daher wurde nichts geschrieben.",
       "FLASH_WRITE_FAILED": "Das Schreiben auf das Gerät wurde mittendrin abgebrochen. Flashen Sie das Release erneut, bevor Sie das Gerät verwenden.",
       "FLASH_VERIFY_MISMATCH": "{{file}} liest sich anders zurück als geschrieben. Flashen Sie das Release erneut, bevor Sie das Gerät verwenden.",
-      "RESTART_TIMEOUT": "Das Gerät hat seine Firmware nicht innerhalb von {{seconds}} Sekunden nach dem Neustart gemeldet.",
+      "RESTART_TIMEOUT": "Das Gerät hat seine Firmware nicht innerhalb von {{seconds}} Sekunden nach dem Neustart gemeldet. Trennen Sie es und schließen Sie es wieder an: So startet ein Gerät, das in seinem Bootloader geblieben ist.",
       "RESTART_VERSION_MISMATCH": "Das neu gestartete Gerät meldet Firmware {{reported}}, nicht {{expected}}.",
       "ALREADY_ON_RELEASE": "Läuft bereits mit {{version}}.",
       "RELEASE_OLDER_THAN_UNIT": "{{version}} ist älter als {{running}}, das auf diesem Gerät läuft, daher wurde dieses Gerät übersprungen.",

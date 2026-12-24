@@ -1,6 +1,7 @@
 /** Matches a procedure's declared rig to what is plugged in, by identity reply. */
 import type { IReopenableTransportAdapter, ITransportAdapter } from "../transport/interface.ts";
 import type { Logger } from "../utils/logger/logger.ts";
+import { ReplyGuard } from "../utils/reply-guard/reply-guard.ts";
 import { CalitoolSpectralBoard } from "./calitool/instrument.ts";
 import {
   DECLARED_REPLY_QUIET_MS,
@@ -127,6 +128,10 @@ class ProbeRecorder implements ITransportAdapter {
       }
       callback(data);
     });
+  }
+
+  onDataLost(callback: () => void): void {
+    this.transport.onDataLost?.(callback);
   }
 
   onStatusChanged(callback: (connected: boolean, error?: Error) => void): void {
@@ -256,7 +261,7 @@ const ASK_PORT_TIMEOUT_MS = 2_000;
 /**
  * Send one identity command on a line of its own and keep every line the port answers, trimmed
  * and without an echo of the command, until the port has gone quiet after a line or the time
- * is up.
+ * is up. Rejects when the line lost part of the answer.
  */
 export function askPort(
   transport: ITransportAdapter,
@@ -265,28 +270,33 @@ export function askPort(
 ): Promise<string[]> {
   let heard = "";
   const linesHeard = () => declaredReplyLines(heard, command);
+  const replyGuard = new ReplyGuard();
+  replyGuard.watch(transport);
 
-  return new Promise<string[]>((resolve, reject) => {
-    let quiet: ReturnType<typeof setTimeout> | undefined;
-    const finish = () => {
-      clearTimeout(deadline);
-      clearTimeout(quiet);
-      resolve(linesHeard());
-    };
-    const deadline = setTimeout(finish, ASK_PORT_TIMEOUT_MS);
-
-    transport.onDataReceived((data) => {
-      heard = (heard + data).slice(0, MAX_PROBE_TRANSCRIPT);
-      if (linesHeard().length > 0) {
+  const answer = () =>
+    new Promise<string[]>((resolve, reject) => {
+      let quiet: ReturnType<typeof setTimeout> | undefined;
+      const finish = () => {
+        clearTimeout(deadline);
         clearTimeout(quiet);
-        quiet = setTimeout(finish, DECLARED_REPLY_QUIET_MS);
-      }
+        resolve(linesHeard());
+      };
+      const deadline = setTimeout(finish, ASK_PORT_TIMEOUT_MS);
+
+      transport.onDataReceived((data) => {
+        heard = (heard + data).slice(0, MAX_PROBE_TRANSCRIPT);
+        if (linesHeard().length > 0) {
+          clearTimeout(quiet);
+          quiet = setTimeout(finish, DECLARED_REPLY_QUIET_MS);
+        }
+      });
+
+      transport.send(declaredIdentityPayload(command, lineEnding)).catch((error: unknown) => {
+        clearTimeout(deadline);
+        clearTimeout(quiet);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      });
     });
 
-    transport.send(declaredIdentityPayload(command, lineEnding)).catch((error: unknown) => {
-      clearTimeout(deadline);
-      clearTimeout(quiet);
-      reject(error instanceof Error ? error : new Error(String(error)));
-    });
-  });
+  return replyGuard.run(answer);
 }

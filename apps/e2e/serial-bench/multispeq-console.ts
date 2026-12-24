@@ -57,21 +57,41 @@ const CALIBRATION_SLOTS = 7;
  * number formats: placeholders for a configured unit, as the build's compile time is unknown.
  */
 const MEMORY_BEFORE_CAL_TIMES = `"firmware":${DEVICE_FIRMWARE},"compiled":["Sep  7 2026","10:00:00"],`;
-const MEMORY_BEFORE_SPAD =
+const WRITTEN_BEFORE_SPAD =
   `"mag_address":14,"max_PAR":[${Array<number>(10).fill(2000).join(",")}],` +
   '"light_slope_all":[1.000],"light_slope_r":[0.000],"light_slope_g":[0.000],' +
   '"light_slope_b":[0.000],"light_yint":[0.000],"thickness_a":0.000,"thickness_b":0.000,' +
   '"thickness_c":0.000,"mag_orientation":0.0,"open_position":0.000,"closed_position":0.000,';
-const MEMORY_AFTER_SPAD =
+const WRITTEN_AFTER_SPAD =
   '"blink_mode":1,"pilot_blink":1,"status_blink":1,"shutdown_time (s)":300,"usb_on":1,' +
   `"pix_pin":14,"par_map":[${Array<string>(10).fill("[0,0,0,0,0,0,0]").join(",")}],` +
   '"detector_offsets":[0.0000,0.0000,0.0000,0.0000],"par_tweak":1.000';
 
 /**
- * What the bench unit holds before a SPAD calibration, standing in for an earlier one. An erased
- * EEPROM holds NaN, and the spad protocol then prints nan, which no JSON parser takes.
+ * The same of an erased EEPROM, every bit set: rn() shows most floats as -1, the thickness and
+ * magnet values are whole numbers, par_tweak is stored as 1 on the first print, and
+ * detector_offsets print bare nan, which no JSON parser takes.
  */
+const ERASED_BEFORE_SPAD =
+  `"mag_address":255,"max_PAR":[${Array<number>(10).fill(0xffff).join(",")}],` +
+  '"light_slope_all":[-1.000],"light_slope_r":[-1.000],"light_slope_g":[-1.000],' +
+  '"light_slope_b":[-1.000],"light_yint":[-1.000],"thickness_a":-1.000,"thickness_b":-1.000,' +
+  '"thickness_c":-1.000,"mag_orientation":255.0,"open_position":65535.000,"closed_position":65535.000,';
+const ERASED_PAR_MAP_ROW = `[${Array<number>(7).fill(0xffff).join(",")}]`;
+const ERASED_AFTER_SPAD =
+  '"blink_mode":1,"pilot_blink":1,"status_blink":1,"shutdown_time (s)":4294967,"usb_on":1,' +
+  `"pix_pin":14,"par_map":[${Array<string>(10).fill(ERASED_PAR_MAP_ROW).join(",")}],` +
+  '"detector_offsets":[nan,nan,nan,nan],"par_tweak":1.000';
+
+/** What the bench unit holds before a SPAD calibration, standing in for an earlier one. */
 const SPAD_BEFORE_CALIBRATION = { scale: 70, offset: 0, yint: 0 };
+
+/** The same of a unit nobody calibrated, for which the spad protocol prints a bare nan. */
+const ERASED_SPAD: typeof SPAD_BEFORE_CALIBRATION = {
+  scale: Number.NaN,
+  offset: Number.NaN,
+  yint: Number.NaN,
+};
 
 /** The setters that store one SPAD coefficient each, silently. */
 const SPAD_SETTERS = new Map<string, keyof typeof SPAD_BEFORE_CALIBRATION>([
@@ -251,6 +271,11 @@ export interface MultispeqIdentity {
   batteryPercent: number;
 }
 
+export interface MultispeqConsoleOptions {
+  /** Whether nobody ever wrote the unit's memory, as on one fresh from assembly. */
+  isMemoryErased?: boolean;
+}
+
 type Intake =
   | { kind: "idle" }
   | { kind: "command"; text: string }
@@ -335,8 +360,9 @@ function isAutoBlankEntry(value: unknown): value is AutoBlankEntry {
 /** A MultispeQ's console on USB, driving LEDs that shine on the bench. */
 export class MultispeqConsole implements SimulatedUnit {
   private intake: Intake = { kind: "idle" };
-  private readonly spad = { ...SPAD_BEFORE_CALIBRATION };
-  private readonly calTimes = Array<number>(CALIBRATION_SLOTS).fill(0);
+  private readonly isMemoryErased: boolean;
+  private readonly spad: typeof SPAD_BEFORE_CALIBRATION;
+  private readonly calTimes: number[];
   private readonly blanks = new Map<number, Blank>();
   private runIndex = 0;
 
@@ -346,7 +372,12 @@ export class MultispeqConsole implements SimulatedUnit {
     private readonly leds: LedPanel,
     private readonly identity: MultispeqIdentity,
     private readonly cards?: ChlorophyllCards,
-  ) {}
+    options: MultispeqConsoleOptions = {},
+  ) {
+    this.isMemoryErased = options.isMemoryErased ?? false;
+    this.spad = { ...(this.isMemoryErased ? ERASED_SPAD : SPAD_BEFORE_CALIBRATION) };
+    this.calTimes = Array<number>(CALIBRATION_SLOTS).fill(this.isMemoryErased ? -1 : 0);
+  }
 
   /** The SPAD coefficients the unit holds, as the floats its EEPROM keeps. */
   get storedSpad(): typeof SPAD_BEFORE_CALIBRATION {
@@ -505,11 +536,14 @@ export class MultispeqConsole implements SimulatedUnit {
 
   /** print_calibrations(false): it ends on the brace, with no newline and no CRC. */
   private memory(): string {
+    const beforeSpad = this.isMemoryErased ? ERASED_BEFORE_SPAD : WRITTEN_BEFORE_SPAD;
+    const afterSpad = this.isMemoryErased ? ERASED_AFTER_SPAD : WRITTEN_AFTER_SPAD;
+
     return (
       `${this.printId()}${MEMORY_BEFORE_CAL_TIMES}"calTimes":[${this.calTimes.join(",")},0],` +
-      `${MEMORY_BEFORE_SPAD}"spad_scale":${printStored(this.spad.scale, 3)},` +
+      `${beforeSpad}"spad_scale":${printStored(this.spad.scale, 3)},` +
       `"spad_offset":${printStored(this.spad.offset, 3)},"spad_yint":${printStored(this.spad.yint, 3)},` +
-      `${MEMORY_AFTER_SPAD}}`
+      `${afterSpad}}`
     );
   }
 

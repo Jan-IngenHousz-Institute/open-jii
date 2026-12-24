@@ -1192,7 +1192,7 @@
       "PARTITION_TABLE_MISMATCH": "De partitietabel van het exemplaar verschilt van die van de release en schrijven zou de instellingenpartitie kunnen verplaatsen, dus er is niets geschreven.",
       "FLASH_WRITE_FAILED": "Het schrijven naar het exemplaar is halverwege gestopt. Flash de release opnieuw voordat je het exemplaar gebruikt.",
       "FLASH_VERIFY_MISMATCH": "{{file}} leest anders terug dan wat er is geschreven. Flash de release opnieuw voordat je het exemplaar gebruikt.",
-      "RESTART_TIMEOUT": "Het exemplaar meldde zijn firmware niet binnen {{seconds}} seconden na het herstarten.",
+      "RESTART_TIMEOUT": "Het exemplaar meldde zijn firmware niet binnen {{seconds}} seconden na het herstarten. Koppel het los en sluit het opnieuw aan: zo start een exemplaar dat in zijn bootloader bleef.",
       "RESTART_VERSION_MISMATCH": "Het herstarte exemplaar meldt firmware {{reported}}, niet {{expected}}.",
       "ALREADY_ON_RELEASE": "Draait al {{version}}.",
       "RELEASE_OLDER_THAN_UNIT": "{{version}} is ouder dan {{running}}, die dit exemplaar draait, dus dit apparaat is overgeslagen.",

@@ -4,13 +4,18 @@ import RNBluetoothClassic from "react-native-bluetooth-classic";
 import type { ITransportAdapter } from "@repo/iot";
 
 /**
+ * The library cuts what it reads at a line break by default and keeps the rest back, so a reply
+ * that ends without one never arrives. No delimiter hands every piece on as it is read.
+ */
+export const BLUETOOTH_CLASSIC_OPTIONS = { delimiter: "" };
+
+/**
  * Wrap a connected Bluetooth Classic device as an `ITransportAdapter` so it can
- * drive the shared `@repo/iot` `MultispeqDriver`.
+ * drive the shared `@repo/iot` drivers.
  *
- * `react-native-bluetooth-classic` reads with a `"\n"` delimiter and delivers
- * each complete device message via `onDataReceived` *without* the trailing
- * newline. `MultispeqDriver` frames on `"\n"`, so we re-append it per event:
- * one event is exactly one device message.
+ * The device must have been connected with `BLUETOOTH_CLASSIC_OPTIONS`: its raw,
+ * possibly partial pieces go to the driver unchanged, which frames them as it
+ * does over USB.
  */
 export function bluetoothClassicTransport(device: BluetoothDevice): ITransportAdapter {
   let onData: ((data: string) => void) | undefined;
@@ -19,7 +24,7 @@ export function bluetoothClassicTransport(device: BluetoothDevice): ITransportAd
 
   const dataSub = device.onDataReceived((event) => {
     if (typeof event.data !== "string") return;
-    onData?.(event.data.endsWith("\n") ? event.data : `${event.data}\n`);
+    onData?.(event.data);
   });
 
   // Notify on the OS drop event so the executor aborts an in-flight scan at once,

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { SensorFamily } from "../core/families.ts";
+import { AmbitDriver } from "../driver/ambit/driver.ts";
 import type { IDeviceDriver } from "../driver/driver-base.ts";
+import { createMockTransport } from "../driver/testing/mock-transport.ts";
 import { DEVICE_SETPOINTS, bindDeviceSetpoints } from "./device-setpoints.ts";
 import type { DeviceSetpointTarget } from "./device-setpoints.ts";
 
@@ -167,6 +169,33 @@ describe("bindDeviceSetpoints", () => {
       ]);
     });
 
+    it("counts a setpoint as driven from its first level until it is back at rest", async () => {
+      const target = bindOrFail(fakeDevice("multispeq").driver);
+      const driven = [target.driven];
+
+      await target.applySetpoint("led_2", 500);
+      driven.push(target.driven);
+      await target.rest();
+      driven.push(target.driven);
+
+      expect(driven).toEqual([[], ["led_2"], []]);
+    });
+
+    it("writes back what an earlier session left driven", async () => {
+      const { driver, execute } = fakeDevice("multispeq");
+      const target = bindDeviceSetpoints(driver, ["led_2"]);
+
+      await target?.rest();
+
+      expect(execute.mock.calls.map(([command]) => command)).toEqual(["ledDac+2+0+"]);
+      expect(target?.driven).toEqual([]);
+    });
+
+    it("says only a MultispeQ, on its battery, keeps its light without the cable", () => {
+      expect(bindOrFail(fakeDevice("multispeq").driver).isSelfPowered).toBe(true);
+      expect(bindOrFail(fakeDevice("ambit").driver).isSelfPowered).toBe(false);
+    });
+
     it("writes nothing for a device it never drove", async () => {
       const { driver, execute } = fakeDevice("ambit");
 
@@ -253,6 +282,27 @@ describe("bindDeviceSetpoints", () => {
       expect(execute.mock.calls.map(([command]) => command)).toEqual([
         "arrun1,1,1,2,0,0,1,0,1,0,1,\n,",
       ]);
+    });
+
+    // The firmware says "Done" after a run that failed too, so the word alone lies.
+    it("keeps an Ambit's LED queued while its firmware says the run to zero failed", async () => {
+      const lines = ["Done\r\n", "ERROR arrun1 -4\r\nDone\r\n", "Done\r\n"];
+      const transport = createMockTransport();
+      vi.mocked(transport.send).mockImplementation((payload: string) => {
+        const reply = payload.startsWith("arrun1") ? lines.shift() : "NEW Leaf Ready\r\n";
+        setTimeout(() => transport.simulateData(reply ?? ""), 0);
+        return Promise.resolve();
+      });
+      const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 });
+      await driver.initialize(transport);
+      const target = bindOrFail(driver);
+      await target.applySetpoint("led_setting", 250);
+
+      await expect(target.rest()).rejects.toThrow("ERROR arrun1 -4");
+      await target.rest();
+
+      const runs = vi.mocked(transport.send).mock.calls.filter(([sent]) => sent.includes("arrun1"));
+      expect(runs).toHaveLength(3);
     });
 
     it("forgets what it rested, so a second rest is silent", async () => {

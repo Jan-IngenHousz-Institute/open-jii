@@ -242,6 +242,48 @@ describe("DeclaredBenchInstrument", () => {
       await expect(instrument.read("current_out")).resolves.toBe(2.398);
     });
 
+    it("refuses a value the line lost a digit of, and gives the next read its own", async () => {
+      const transport = replying({ "MEAS:CURR?\r\n": "CURR:2.405\r\n" });
+      const instrument = await connected(transport);
+      vi.mocked(transport.send).mockImplementationOnce(() => {
+        setTimeout(() => {
+          transport.simulateData("CURR:2.");
+          transport.simulateDataLoss();
+          transport.simulateData("05\r\n");
+        }, 0);
+        return Promise.resolve();
+      });
+
+      await expect(instrument.read("current_out")).rejects.toThrow(
+        "The serial line lost data during the reply",
+      );
+      await expect(instrument.read("current_out")).resolves.toBe(2.405);
+    });
+
+    it("waits out the answer behind an echo the line lost part of", async () => {
+      const transport = replying({ "MEAS:CURR?\r\n": "CURR:2.405\r\n" });
+      const instrument = await connected(transport);
+      let hasAnswered = false;
+      vi.mocked(transport.send).mockImplementationOnce(() => {
+        setTimeout(() => {
+          transport.simulateData("MEAS:");
+          transport.simulateDataLoss();
+          transport.simulateData("URR?\r\n");
+        }, 0);
+        setTimeout(() => {
+          hasAnswered = true;
+          transport.simulateData("CURR:1.100\r\n");
+        }, 30);
+        return Promise.resolve();
+      });
+
+      await expect(instrument.read("current_out")).rejects.toThrow(
+        "The serial line lost data during the reply",
+      );
+      expect(hasAnswered).toBe(true);
+      await expect(instrument.read("current_out")).resolves.toBe(2.405);
+    });
+
     it("quotes a reply the pattern does not match", async () => {
       const transport = replying({ "MEAS:CURR?\r\n": "ERR -113\r\n" });
       const instrument = await connected(transport);

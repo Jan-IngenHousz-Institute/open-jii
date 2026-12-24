@@ -9,15 +9,12 @@ import {
 } from "../driver/testing/ambit-spec-raw-frame.ts";
 import type { MockTransport } from "../driver/testing/mock-transport.ts";
 import { createMockTransport } from "../driver/testing/mock-transport.ts";
-import { DeclaredBenchInstrument } from "../instrument/declared/instrument.ts";
-import { KIPRIM_COMMANDS } from "../instrument/kiprim/commands.ts";
 import { KiprimDcSource } from "../instrument/kiprim/instrument.ts";
 import { MicroPythonParReference } from "../instrument/micropython-par/instrument.ts";
 import {
   bindBenchInstrument,
   runCaptureProcedure,
   runVerificationProcedure,
-  shutdownRig,
 } from "./interpreter.ts";
 import type { ProcedureContext, RigBinding } from "./interpreter.ts";
 import {
@@ -1663,46 +1660,6 @@ describe("runCaptureProcedure", () => {
         ),
       ).rejects.toBeInstanceOf(ProcedureRigError);
       expect(dut.read?.execute).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("shutdownRig", () => {
-    // Leaving a lamp driven because a sibling instrument's port died is the
-    // one outcome a bench must never see, and the failure to zero it the one
-    // thing the operator must be told.
-    it("returns every instrument to rest even when one fails, then says which failed", async () => {
-      const failing = createMockTransport();
-      vi.mocked(failing.send).mockRejectedValue(new Error("port closed"));
-      const healthy = createMockTransport();
-      const first = new KiprimDcSource();
-      const second = new KiprimDcSource();
-      await first.initialize(failing);
-      await second.initialize(healthy);
-
-      await expect(shutdownRig([first, second])).rejects.toThrow(/not at rest.*port closed/);
-
-      expect(healthy.send).toHaveBeenCalledWith(KIPRIM_COMMANDS.setCurrent(0));
-    });
-
-    it("names a declared instrument that would not rest by the name its lab gave it", async () => {
-      const failing = createMockTransport();
-      vi.mocked(failing.send).mockRejectedValue(new Error("port closed"));
-      const lamp = new DeclaredBenchInstrument({
-        declarationId: "6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
-        name: "Rigol lamp supply",
-        identityCommand: "*IDN?",
-        identityText: "RIGOL TECHNOLOGIES,DP832",
-        baudRate: 9600,
-        lineEnding: "crlf",
-        setpoints: [],
-        readings: [],
-        safeCommand: "OUTP OFF",
-      });
-      await lamp.initialize(failing);
-
-      await expect(shutdownRig([lamp])).rejects.toThrow(
-        "The rig is not at rest. Rigol lamp supply: port closed",
-      );
     });
   });
 

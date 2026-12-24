@@ -291,7 +291,13 @@ export function useIotGroupConnections({ waitsForAmbyte }: BenchGroupOptions) {
         // An unplug or a switched-off unit returns only its own row.
         connectionsRef.current.set(unit.id, adapter);
         adapter.onStatusChanged((connected) => {
-          if (!connected && connectionsRef.current.get(unit.id) === adapter) dropUnit(unit.id);
+          const isLost = !connected && connectionsRef.current.get(unit.id) === adapter;
+          if (!isLost) return;
+
+          connectionsRef.current.delete(unit.id);
+          dropUnit(unit.id);
+          // The page still holds the port, which could not be chosen again until it is closed.
+          reading.driver.destroy().catch(() => undefined);
         });
 
         const state: BenchUnitState = { kind: "connected", ...reading };

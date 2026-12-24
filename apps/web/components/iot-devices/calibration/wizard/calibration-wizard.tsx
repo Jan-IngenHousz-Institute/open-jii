@@ -106,6 +106,7 @@ import { CalibrationDoneSummary } from "./calibration-done-summary";
 import { CalibrationLiveSeries } from "./calibration-live-series";
 import { CalibrationOperatorPrompt } from "./calibration-operator-prompt";
 import { CalibrationRegisterUnit } from "./calibration-register-unit";
+import { CalibrationRestFailures } from "./calibration-rest-failures";
 import { CalibrationReview } from "./calibration-review";
 import { CalibrationSessionRail } from "./calibration-session-rail";
 import { CalibrationSittingBootRead } from "./calibration-sitting-boot-read";
@@ -894,9 +895,7 @@ export function CalibrationWizard({
   // without waiting for the operator to close the page.
   useEffect(() => {
     if (step !== "done") return;
-    void rigRef.current.shutdownAll().catch((error: unknown) => {
-      console.error("The bench could not be returned to rest:", error);
-    });
+    void rigRef.current.shutdownAll();
   }, [step]);
 
   useEffect(() => {
@@ -1048,10 +1047,10 @@ export function CalibrationWizard({
   async function closeWizard() {
     isLeavingRef.current = true;
     const notAtRest = await capture.leave();
-    if (notAtRest !== null) {
+    if (notAtRest.length > 0) {
       toast({
         title: t("iot.calibration.capture.restFailed"),
-        description: notAtRest,
+        description: <CalibrationRestFailures failures={notAtRest} />,
         variant: "destructive",
       });
     }
@@ -1782,13 +1781,15 @@ export function CalibrationWizard({
     );
   }
 
-  function renderRestFailure() {
-    if (capture.restFailure === null) return null;
+  /** On whichever step the run leaves the operator, as a light can outlast the run that drove it. */
+  function renderRestFailures() {
+    const isNamed = rig.restFailures.length > 0 && !capture.isRunning;
+    if (!isNamed) return null;
     return (
       <Alert variant="destructive">
         <AlertDescription>
           {t("iot.calibration.capture.restFailed")}
-          <span className="mt-1 block font-mono text-xs">{capture.restFailure}</span>
+          <CalibrationRestFailures failures={rig.restFailures} />
         </AlertDescription>
       </Alert>
     );
@@ -1814,7 +1815,6 @@ export function CalibrationWizard({
           </p>
         )}
         {renderCaptureFailure()}
-        {renderRestFailure()}
         {canRetryCapture && renderStartNotice()}
         {submitFailure !== null && (
           <Alert variant="destructive">
@@ -1955,7 +1955,6 @@ export function CalibrationWizard({
           verification={verification}
           verificationError={isCheckFailure ? (describeFailure()?.headline ?? null) : null}
         />
-        {renderRestFailure()}
         {targetName !== undefined && targetSerial !== undefined && (
           <CalibrationWriteConfirmDialog
             open={isConfirmOpen}
@@ -2336,6 +2335,7 @@ export function CalibrationWizard({
             <AlertDescription>{t("iot.calibration.write.procedureUnreadable")}</AlertDescription>
           </Alert>
         )}
+        {renderRestFailures()}
         <PanelCard title={t(`iot.calibration.steps.${step}`)} description={stepDescription()}>
           {renderStep()}
         </PanelCard>

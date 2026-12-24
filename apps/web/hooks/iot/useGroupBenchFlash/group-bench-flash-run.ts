@@ -27,10 +27,13 @@ export interface GroupFlashReason {
 /** A flash stage, or what comes before it: checking the release, then issuing credentials. */
 export type GroupRunStage = "downloading" | "issuing" | BenchFlashStage;
 
+/** What a waiting restart check needs a person for: the port chosen again, or the unit replugged. */
+export type PersonNeed = "choosePort" | "replug";
+
 /** One member's row in a run. */
 export type GroupFlashRow =
   | { kind: "waiting" }
-  | { kind: "running"; stage: GroupRunStage; needsPerson: boolean }
+  | { kind: "running"; stage: GroupRunStage; needsPerson: PersonNeed | null }
   /** `unit` is what an Ambyte reported once it named the thing name its credentials carry. */
   | { kind: "succeeded"; version: string; unit?: AmbyteUnitReport }
   | { kind: "skipped"; reason: GroupFlashReason }
@@ -67,8 +70,7 @@ export type UnitReturn = { kind: "port"; port: SerialPort } | { kind: "source" }
 
 export interface MemberFlashReport {
   onStage(stage: BenchFlashStage): void;
-  /** The restart check found no port on its own, so a person has to choose it again. */
-  onNeedsPerson(needsPerson: boolean): void;
+  onNeedsPerson(needsPerson: PersonNeed | null): void;
 }
 
 /** How a member's flash ended, and the search for its unit that may still be going on. */
@@ -306,7 +308,7 @@ export class GroupBenchFlashRun {
     release: FirmwareRelease,
   ): Promise<CheckedRelease | undefined> {
     const { flasher, onRow } = this.parts;
-    onRow(member.deviceId, { kind: "running", stage: "downloading", needsPerson: false });
+    onRow(member.deviceId, { kind: "running", stage: "downloading", needsPerson: null });
 
     const checked = await flasher.check(member, release, this.files);
     if (checked.outcome === "passed") {
@@ -325,7 +327,7 @@ export class GroupBenchFlashRun {
     issuer: MemberSettingsIssuer,
   ): Promise<void> {
     const { onRow } = this.parts;
-    onRow(member.deviceId, { kind: "running", stage: "issuing", needsPerson: false });
+    onRow(member.deviceId, { kind: "running", stage: "issuing", needsPerson: null });
 
     const firmwareVersion = "keeps" in release ? release.keeps : release.tag;
     const issued = await issuer.issue(member, firmwareVersion);
@@ -349,14 +351,14 @@ export class GroupBenchFlashRun {
     let stage: BenchFlashStage = "connecting";
     let unitReturn: UnitReturn = { kind: "lost" };
 
-    onRow(member.deviceId, { kind: "running", stage, needsPerson: false });
+    onRow(member.deviceId, { kind: "running", stage, needsPerson: null });
     await bench.close(member.unitId);
 
     try {
       const flashed = await flasher.flash(member, write, {
         onStage: (next) => {
           stage = next;
-          onRow(member.deviceId, { kind: "running", stage, needsPerson: false });
+          onRow(member.deviceId, { kind: "running", stage, needsPerson: null });
         },
         onNeedsPerson: (needsPerson) => {
           onRow(member.deviceId, { kind: "running", stage, needsPerson });

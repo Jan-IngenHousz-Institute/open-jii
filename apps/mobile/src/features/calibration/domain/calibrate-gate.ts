@@ -20,7 +20,7 @@ export type CalibrateGate =
   | { kind: "noEditAccess" }
   /** An earlier write is still running on this sensor, whether or not its screen is still open. */
   | { kind: "beingWritten" }
-  /** Another run holds the one session, and starting over it would drop what that run waits for. */
+  /** Another run is open under the Devices sheet, and may be waiting for this sensor. */
   | { kind: "runOpen" }
   | { kind: "open"; device: IotDevice };
 

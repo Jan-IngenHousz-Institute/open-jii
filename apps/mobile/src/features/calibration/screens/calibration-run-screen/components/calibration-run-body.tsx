@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCalibrationBackHandler } from "~/features/calibration/hooks/use-calibration-back-handler";
@@ -37,6 +37,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
   const run = useCalibrationRun(target);
   const { session, capture } = run;
   const [hasStarted, setHasStarted] = useState(false);
+  const isClosingRef = useRef(false);
   const active = useQuery(
     orpc.iot.getActiveDeviceCalibration.queryOptions({
       input: { deviceId: target.sensor.id },
@@ -55,8 +56,20 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
     void run.start();
   }
 
+  // Closing waits for the sensor, and a second press meanwhile must not go back twice.
   function close() {
-    void run.leave().then(() => router.back());
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
+    void run.leave().then(leaveScreen);
+  }
+
+  /** A run cut short with its light left on stays at its end, which names the light. */
+  function leaveScreen(isLightLeftOn: boolean) {
+    if (isLightLeftOn) {
+      isClosingRef.current = false;
+    } else {
+      router.back();
+    }
   }
 
   useCalibrationBackHandler(close);
@@ -165,6 +178,11 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
             {t("run.sensor", { name: sensorName, serial: target.sensor.serialNumber })}
           </Text>
         </View>
+        {capture.mayStillBeOn ? (
+          <Text className="text-error text-[14px]">
+            {t("run.mayStillBeOn", { name: sensorName })}
+          </Text>
+        ) : null}
         {renderPhase()}
       </ScrollView>
     </View>

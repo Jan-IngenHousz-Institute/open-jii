@@ -49,7 +49,9 @@ test("runs the seeded MultispeQ SPAD calibration on the chlorophyll cards from C
     new Map([...READ_PANELS, [GAIN_PANEL, GAIN_PANEL_SPAD]]),
     TRUTH,
   );
-  const unit = new MultispeqConsole("multispeq-01", model.ledPanel(new Map()), IDENTITY, cards);
+  const unit = new MultispeqConsole("multispeq-01", model.ledPanel(new Map()), IDENTITY, cards, {
+    isMemoryErased: true,
+  });
   serialBench.plug(unit);
   const wizard = new CalibrationWizardPage(page);
   const api = new CalibrationApi(page.request);

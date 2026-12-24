@@ -1,50 +1,14 @@
 import type { BenchFlashFamily } from "@/util/firmware-family";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ITransportAdapter } from "@repo/iot";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import { WebSerialAccess } from "./web-serial-access";
 
-/** What the unit on the port answers a line with, and what it prints for any other. */
-const unit = vi.hoisted(() => ({ replies: new Map<string, string>(), otherwise: "" }));
-
-vi.mock("@repo/iot/transport/web", () => ({
-  WebSerialAdapter: {
-    connect: (): Promise<ITransportAdapter> => {
-      let listener: (data: string) => void = () => undefined;
-      return Promise.resolve({
-        isConnected: () => true,
-        send: (data) => {
-          const reply = unit.replies.get(data.trim()) ?? unit.otherwise;
-          queueMicrotask(() => listener(reply));
-          return Promise.resolve();
-        },
-        onDataReceived: (callback) => {
-          listener = callback;
-        },
-        onStatusChanged: () => undefined,
-        disconnect: () => Promise.resolve(),
-      });
-    },
-  },
-}));
-
-const PORT: SerialPort = {
-  readable: null,
-  writable: null,
-  open: () => Promise.resolve(),
-  close: () => Promise.resolve(),
-  getInfo: () => ({}),
-  setSignals: () => Promise.resolve(),
-  addEventListener: () => undefined,
-  removeEventListener: () => undefined,
-};
-
 const PROMPT = "ambyte> ";
 const consoleReply = (reply: string) => `\r\n${reply}\r\n${PROMPT}`;
 
-const identityReply = (more: object) =>
+const identityReply = (more: object = {}) =>
   consoleReply(
     JSON.stringify({
       mac: "94:A9:90:1C:2B:3D",
@@ -57,78 +21,162 @@ const identityReply = (more: object) =>
     }),
   );
 
-/** Reads the Ambyte on the port, with the driver's waits passed at once. */
-async function readAmbyte() {
-  vi.useFakeTimers();
-  try {
-    const reading = new WebSerialAccess("ambyte").read(PORT);
-    await vi.advanceTimersByTimeAsync(120_000);
-    return await reading;
-  } finally {
-    vi.useRealTimers();
-  }
+/** Where the serial line drops what the unit prints next and the browser reports a read error. */
+const LOST = "\u0000lost\u0000";
+
+interface UnitOnPort {
+  /** What the unit prints for a line it is sent. */
+  answer?: (line: string) => string;
+  /** When its log starts after the port opens; never for a unit still in its downloader. */
+  logAtMs?: number;
+  /** When its console takes a line. */
+  consoleAtMs?: number;
+  /** When its cable is pulled. */
+  goneAtMs?: number;
 }
 
-async function versionRead(family: BenchFlashFamily) {
-  const access = new WebSerialAccess(family);
-  vi.spyOn(access, "pause").mockResolvedValue(undefined);
-  return (await access.read(PORT))?.version;
+/** A unit on a port, starting as told from the moment the port opens. */
+function unitOnPort({ answer = () => "", logAtMs, consoleAtMs = 0, goneAtMs }: UnitOnPort) {
+  const count = { opens: 0, closes: 0 };
+
+  const port: SerialPort = {
+    readable: null,
+    writable: null,
+    open: () => {
+      count.opens += 1;
+      const openedAt = Date.now();
+      const isGone = () => goneAtMs !== undefined && Date.now() - openedAt >= goneAtMs;
+
+      const openStream = () => {
+        const toPage = new TransformStream<Uint8Array, Uint8Array>();
+        port.readable = toPage.readable;
+        return toPage.writable.getWriter();
+      };
+      let unit = openStream();
+
+      const print = async (text: string) => {
+        const [first, ...rest] = text.split(LOST);
+        if (first !== "") await unit.write(new TextEncoder().encode(first));
+
+        for (const afterLoss of rest) {
+          const failed = unit;
+          unit = openStream();
+          await failed.abort(new Error("A framing error has been detected."));
+          await unit.write(new TextEncoder().encode(afterLoss));
+        }
+      };
+
+      if (logAtMs !== undefined) {
+        setTimeout(() => void print("I (312) boot: ESP-IDF\r\n"), logAtMs);
+      }
+      if (goneAtMs !== undefined) {
+        setTimeout(() => {
+          port.readable = null;
+          void unit.abort(new Error("The device has been lost.")).catch(() => undefined);
+        }, goneAtMs);
+      }
+
+      port.writable = new WritableStream<Uint8Array>({
+        write: (chunk) => {
+          if (isGone()) {
+            throw new Error("The device has been lost.");
+          }
+
+          const isListening = Date.now() - openedAt >= consoleAtMs;
+          if (isListening) {
+            void print(answer(new TextDecoder().decode(chunk).trim()));
+          }
+        },
+      });
+      return Promise.resolve();
+    },
+    close: () => {
+      count.closes += 1;
+      return Promise.resolve();
+    },
+    getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }),
+    setSignals: () => Promise.resolve(),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  };
+
+  return { port, count };
+}
+
+/** An Ambyte's console, which shows its prompt for a bare line. */
+const ambyteConsole = (identity: string) => (line: string) =>
+  line === "identity" ? identity : line === "" ? consoleReply("") : "";
+
+/** What the page reads from the port, with the time it took, the waits passed at once. */
+async function read(family: BenchFlashFamily, port: SerialPort) {
+  const startedAt = Date.now();
+  const settled = new WebSerialAccess(family)
+    .read(port)
+    .then((reply) => ({ reply, seconds: (Date.now() - startedAt) / 1000 }));
+  await vi.advanceTimersByTimeAsync(120_000);
+
+  return settled;
+}
+
+async function readUnit(family: BenchFlashFamily, answer: (line: string) => string) {
+  const { reply } = await read(family, unitOnPort({ answer }).port);
+  return reply;
 }
 
 beforeEach(() => {
-  unit.replies.clear();
-  unit.otherwise = "error:unknown_command\r\n";
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("WebSerialAccess", () => {
-  it("reads the whole version an Ambit printed, so a developer build is not its release", async () => {
-    unit.replies.set("hello", "NEW AmbitV003 Ready FW:1.4.0-2-gabc123-dirty\r\n");
+  const greeting = (hello: string) => (line: string) =>
+    line === "hello" ? hello : "error:unknown_command\r\n";
 
-    expect(await versionRead("ambit")).toBe("1.4.0-2-gabc123-dirty");
+  it("reads the whole version an Ambit printed, so a developer build is not its release", async () => {
+    const reply = await readUnit(
+      "ambit",
+      greeting("NEW AmbitV003 Ready FW:1.4.0-2-gabc123-dirty\r\n"),
+    );
+
+    expect(reply?.version).toBe("1.4.0-2-gabc123-dirty");
   });
 
   it("reads the version a MiniPAR names in its hello", async () => {
-    unit.replies.set("hello", "MiniPAR,1.1,1.7.1\r\n");
+    const reply = await readUnit("minipar", greeting("MiniPAR,1.1,1.7.1\r\n"));
 
-    expect(await versionRead("minipar")).toBe("1.7.1");
+    expect(reply?.version).toBe("1.7.1");
   });
 
   it("names no version for a unit of another family", async () => {
-    unit.replies.set("hello", "MiniPAR,1.1,1.7.1\r\n");
+    const reply = await readUnit("ambit", greeting("MiniPAR,1.1,1.7.1\r\n"));
 
-    expect(await versionRead("ambit")).toBeUndefined();
+    expect(reply).toBeDefined();
+    expect(reply?.version).toBeUndefined();
   });
 });
 
-describe("WebSerialAccess for an Ambyte", () => {
-  beforeEach(() => {
-    unit.replies.set("", consoleReply(""));
-    unit.otherwise = "";
-  });
-
+describe("WebSerialAccess on an Ambyte", () => {
   it("holds the formats the firmware declares, or that it declares none", async () => {
     const formats = { readable: [1], written: 1, fallback: 1 };
-    unit.replies.set("identity", identityReply({ storage: formats }));
-    expect(await readAmbyte()).toMatchObject({
-      version: "2.25.1",
-      storage: { kind: "declared", formats },
-    });
+    expect(
+      await readUnit("ambyte", ambyteConsole(identityReply({ storage: formats }))),
+    ).toMatchObject({ version: "2.25.1", storage: { kind: "declared", formats } });
 
-    unit.replies.set("identity", identityReply({}));
-    expect((await readAmbyte())?.storage).toEqual({ kind: "declared", formats: null });
+    const silentOnFormats = await readUnit("ambyte", ambyteConsole(identityReply()));
+    expect(silentOnFormats?.storage).toEqual({ kind: "declared", formats: null });
   });
 
   it("takes firmware from before the identity command for one that declares none", async () => {
-    unit.replies.set("identity", consoleReply("Unrecognized command"));
+    const reply = await readUnit("ambyte", ambyteConsole(consoleReply("Unrecognized command")));
 
-    expect(await readAmbyte()).toMatchObject({ storage: { kind: "declared", formats: null } });
+    expect(reply).toMatchObject({ storage: { kind: "declared", formats: null } });
   });
 
   it("knows nothing of a unit that printed no prompt, and keeps what it did print", async () => {
-    unit.replies.clear();
-    unit.otherwise = "I (9000) sd_card: recovering\r\n";
-
-    const reply = await readAmbyte();
+    const reply = await readUnit("ambyte", () => "I (9000) sd_card: recovering\r\n");
 
     expect(reply?.storage).toEqual({ kind: "unknown" });
     expect(reply?.printed).toContain("sd_card: recovering");
@@ -137,18 +185,53 @@ describe("WebSerialAccess for an Ambyte", () => {
   it.each([
     ["a storage manifest it cannot read", identityReply({ storage: { readable: [], written: 2 } })],
     ["an identity that failed", consoleReply("Command returned non-zero error code: 0x1 (ERROR)")],
-  ])("knows nothing of a unit that answered with %s", async (_name, reply) => {
-    unit.replies.set("identity", reply);
+    [
+      "an identity the line lost part of, though it reads",
+      identityReply({ fw: "FW" }).replace("FW", `2.2${LOST}.1`),
+    ],
+  ])("knows nothing of a unit that answered with %s", async (_name, identity) => {
+    const reply = await readUnit("ambyte", ambyteConsole(identity));
 
-    expect((await readAmbyte())?.storage).toEqual({ kind: "unknown" });
+    expect(reply?.storage).toEqual({ kind: "unknown" });
+    expect(reply?.version).toBeUndefined();
   });
 
   it("takes a unit whose boot ROM read an erased header for a blank one", async () => {
-    unit.replies.clear();
-    unit.otherwise = "ESP-ROM:esp32s3-20210327\r\ninvalid header: 0xffffffff\r\n";
-    expect((await readAmbyte())?.storage).toEqual({ kind: "blank" });
+    const erased = "ESP-ROM:esp32s3-20210327\r\ninvalid header: 0xffffffff\r\n";
+    expect((await readUnit("ambyte", () => erased))?.storage).toEqual({ kind: "blank" });
 
-    unit.otherwise = "invalid header: 0x20746f6e\r\n";
-    expect((await readAmbyte())?.storage).toEqual({ kind: "unknown" });
+    const other = "invalid header: 0x20746f6e\r\n";
+    expect((await readUnit("ambyte", () => other))?.storage).toEqual({ kind: "unknown" });
+  });
+
+  it("says a unit that printed nothing for ten seconds is silent, and closes its port", async () => {
+    const { port, count } = unitOnPort({});
+
+    const { reply, seconds } = await read("ambyte", port);
+
+    expect(reply).toEqual({ printed: "", storage: { kind: "unknown" }, isSilent: true });
+    expect(seconds).toBeLessThan(12);
+    expect(count).toEqual({ opens: 1, closes: 1 });
+  });
+
+  it("gives a unit that prints its log the whole start of its console", async () => {
+    const { port, count } = unitOnPort({
+      answer: ambyteConsole(identityReply()),
+      logAtMs: 3_000,
+      consoleAtMs: 30_000,
+    });
+
+    const { reply } = await read("ambyte", port);
+
+    expect(reply).toMatchObject({ version: "2.25.1", identity: { thingName: "ambyte_bench_1" } });
+    expect(count).toEqual({ opens: 1, closes: 1 });
+  });
+
+  it("takes a port that went while it listened for gone, not for a silent unit", async () => {
+    const { port } = unitOnPort({ goneAtMs: 5_000 });
+
+    const { reply } = await read("ambyte", port);
+
+    expect(reply).toBeUndefined();
   });
 });

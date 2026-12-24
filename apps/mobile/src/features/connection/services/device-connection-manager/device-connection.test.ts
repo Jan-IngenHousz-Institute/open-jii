@@ -1,9 +1,39 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { calibratesOver, connectedAddress } from "./device-connection";
+import { calibratesOver, connectToDevice, connectedAddress } from "./device-connection";
 
-vi.mock("react-native-bluetooth-classic", () => ({ default: {} }));
+const bluetooth = vi.hoisted(() => ({
+  connectToDevice: vi.fn(),
+  disconnectFromDevice: vi.fn(),
+}));
+vi.mock("react-native-bluetooth-classic", () => ({ default: bluetooth }));
 vi.mock("./serial-port-connection", () => ({}));
+
+describe("connectToDevice", () => {
+  const sensor = { type: "bluetooth-classic", id: "A0:B1:C2:D3:E4:F5", name: "MultispeQ" } as const;
+
+  beforeEach(() => {
+    bluetooth.connectToDevice.mockReset().mockResolvedValue({});
+    bluetooth.disconnectFromDevice.mockReset().mockResolvedValue(true);
+  });
+
+  it("opens Bluetooth without a delimiter, so a reply without a line break is not kept back", async () => {
+    await connectToDevice(sensor);
+
+    expect(bluetooth.connectToDevice.mock.calls).toEqual([[sensor.id, { delimiter: "" }]]);
+  });
+
+  it("opens it the same way on the second try", async () => {
+    bluetooth.connectToDevice.mockRejectedValueOnce(new Error("socket closed"));
+
+    await connectToDevice(sensor);
+
+    expect(bluetooth.connectToDevice.mock.calls).toEqual([
+      [sensor.id, { delimiter: "" }],
+      [sensor.id, { delimiter: "" }],
+    ]);
+  });
+});
 
 describe("connectedAddress", () => {
   it("is the Bluetooth address the phone connected to", () => {

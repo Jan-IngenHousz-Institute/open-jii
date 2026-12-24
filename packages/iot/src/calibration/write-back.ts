@@ -410,7 +410,13 @@ export const CALIBRATION_WRITERS: Partial<Record<SensorFamily, FamilyCalibration
           slope: miniparScalarWriter(MINIPAR_COMMANDS.CAL_PAR_SLOPE),
           intercept: miniparScalarWriter(MINIPAR_COMMANDS.CAL_PAR_INTERCEPT),
         },
-        readbacks: [{ command: MINIPAR_COMMANDS.GET_CAL_PAR, parse: parseKeyValues }],
+        readbacks: [
+          {
+            command: MINIPAR_COMMANDS.GET_CAL_PAR,
+            parse: parseKeyValues,
+            restoresOnFailure: true,
+          },
+        ],
       },
       spec: {
         coefficients: {
@@ -660,6 +666,14 @@ interface Restore {
   writes: ResolvedWrite[];
 }
 
+/** Why a value cannot go to its writer, or null. */
+function refusalOf(writer: CoefficientWriter, value: CoefficientValue): string | null {
+  if (writer.kind !== "scalar") {
+    return null;
+  }
+  return typeof value === "number" ? (writer.refuse?.(value) ?? null) : "is not a scalar";
+}
+
 async function writeBlock(
   driver: RecordingDriver,
   family: FamilyCalibrationWriters,
@@ -685,9 +699,8 @@ async function writeBlock(
       return { verified: false, error: `No writer for coefficient "${label}"` };
     }
 
-    const refusal =
-      writer.kind === "scalar" && typeof value === "number" ? writer.refuse?.(value) : null;
-    if (refusal) {
+    const refusal = refusalOf(writer, value);
+    if (refusal !== null) {
       return { verified: false, error: `Coefficient "${label}" ${refusal}` };
     }
     resolved.push({ name, label, writer, value });
@@ -699,16 +712,18 @@ async function writeBlock(
   let restore: Restore | undefined;
   if (restorable) {
     const held = await readHeld(driver, restorable, block, pacer);
-    if ("error" in held) {
+    if (held.kind === "unreadable") {
       return { verified: false, error: held.error };
     }
-    restore = {
-      readback: restorable.readback,
-      previous: held.values,
-      writes: resolved
-        .filter(({ name }) => name in held.values)
-        .map((write) => ({ ...write, value: held.values[write.name] })),
-    };
+    if (held.kind === "held") {
+      restore = {
+        readback: restorable.readback,
+        previous: held.values,
+        writes: resolved
+          .filter(({ name }) => name in held.values)
+          .map((write) => ({ ...write, value: held.values[write.name] })),
+      };
+    }
   }
 
   const failWith = async (failure: string): Promise<Omit<CoefficientWriteResult, "exchanges">> => ({
@@ -764,15 +779,25 @@ function coveredReadbacks(
   });
 }
 
+type HeldCoefficients =
+  | { kind: "held"; values: Record<string, CoefficientValue> }
+  // Firmware from before the readback command, which takes the writes on their echoes alone.
+  | { kind: "unreported" }
+  | { kind: "unreadable"; error: string };
+
 /** What the device holds for the coefficients about to be written, read before any of them. */
 async function readHeld(
   driver: RecordingDriver,
   { readback, written }: CoveredReadback,
   block: string,
   pacer: WritePacer,
-): Promise<{ values: Record<string, CoefficientValue> } | { error: string }> {
+): Promise<HeldCoefficients> {
   await pacer.next();
   const result = await driver.readBack(readback.command);
+  if (isUnknownCommand(result)) {
+    return { kind: "unreported" };
+  }
+
   const reported = result.success ? readback.parse(result.data) : null;
 
   const values: Record<string, CoefficientValue> = {};
@@ -781,13 +806,14 @@ async function readHeld(
     if (held === undefined) {
       const answer = result.error?.message ?? JSON.stringify(result.data);
       return {
+        kind: "unreadable",
         error: `Could not read what the device holds for "${block}" before writing, so nothing was written: ${answer}`,
       };
     }
     values[name] = held;
   }
 
-  return { values };
+  return { kind: "held", values };
 }
 
 /** Writes back what the device held before the block, reads it back, and says how that went. */
@@ -988,6 +1014,11 @@ async function readBackShared(
   return failures;
 }
 
+/** A MiniPAR whose firmware does not know the command. */
+function isUnknownCommand(result: CommandResult<unknown>): boolean {
+  return !result.success && (result.error?.message.includes("unknown_command") ?? false);
+}
+
 /**
  * What the device holds after the writes. A firmware without the readback command
  * rejects it as unknown, and the echoes then stand on their own; any other failure,
@@ -999,9 +1030,11 @@ function checkReadback(
   block: string,
   written: Record<string, CoefficientValue>,
 ): string | null {
+  if (isUnknownCommand(result)) {
+    return null;
+  }
   if (!result.success) {
-    const message = result.error?.message ?? `Reading back "${block}" failed`;
-    return message.includes("unknown_command") ? null : message;
+    return result.error?.message ?? `Reading back "${block}" failed`;
   }
 
   const reported = readback.parse(result.data);

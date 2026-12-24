@@ -11,7 +11,8 @@ export type FlashFamily = (typeof FLASH_FAMILIES)[number];
 export type FlashChip = "ESP32-C3" | "ESP32-S3";
 
 /**
- * `usb-jtag-serial` and `classic` drive DTR and RTS through `SerialPort.setSignals`;
+ * `usb-jtag-serial` and `classic` drive DTR and RTS through `SerialPort.setSignals`; `classic`
+ * is for a USB to serial bridge, and becomes the other on a port that is the chip's own USB.
  * `boot-button` sends nothing and a person holds the unit's boot button while it connects.
  */
 export type BootloaderEntry = "usb-jtag-serial" | "classic" | "boot-button";
@@ -82,7 +83,8 @@ export const FLASH_FAMILY_SPECS: Record<FlashFamily, FlashFamilySpec> = {
     chip: "ESP32-C3",
     baudRate: ROM_BAUD_RATE,
     useStub: false,
-    entry: "usb-jtag-serial",
+    // The bench reaches it through a CH9102 bridge, the port its console speaks on.
+    entry: "classic",
     exit: "rts-pulse",
     regions: [
       { name: "bootloader", offset: 0x0 },

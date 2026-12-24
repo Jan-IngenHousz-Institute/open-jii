@@ -302,10 +302,10 @@ describe("GroupBenchFlashRun", () => {
     await run.run.run();
 
     expect(run.rows.get("a1")).toEqual([
-      { kind: "running", stage: "downloading", needsPerson: false },
-      { kind: "running", stage: "connecting", needsPerson: false },
-      { kind: "running", stage: "writing", needsPerson: false },
-      { kind: "running", stage: "restarting", needsPerson: false },
+      { kind: "running", stage: "downloading", needsPerson: null },
+      { kind: "running", stage: "connecting", needsPerson: null },
+      { kind: "running", stage: "writing", needsPerson: null },
+      { kind: "running", stage: "restarting", needsPerson: null },
       { kind: "succeeded", version: "1.4.0" },
     ]);
   });
@@ -314,7 +314,7 @@ describe("GroupBenchFlashRun", () => {
     const run = runOver([member("a1")], {
       a1: (report) => {
         report.onStage("restarting");
-        report.onNeedsPerson(true);
+        report.onNeedsPerson("choosePort");
         return succeeds(fakePort())(report);
       },
     });
@@ -324,7 +324,7 @@ describe("GroupBenchFlashRun", () => {
     expect(run.rows.get("a1")).toContainEqual({
       kind: "running",
       stage: "restarting",
-      needsPerson: true,
+      needsPerson: "choosePort",
     });
   });
 
@@ -611,8 +611,8 @@ describe("GroupBenchFlashRun over Credentials", () => {
     expect(run.issue.holding).toEqual([false, false, false]);
     expect(run.run.holdsImage).toBe(false);
     expect(run.rows.get("y2")?.slice(0, 2)).toEqual([
-      { kind: "running", stage: "downloading", needsPerson: false },
-      { kind: "running", stage: "issuing", needsPerson: false },
+      { kind: "running", stage: "downloading", needsPerson: null },
+      { kind: "running", stage: "issuing", needsPerson: null },
     ]);
     expect(run.last("y2")).toMatchObject({ kind: "failed", step: "check_unit" });
   });

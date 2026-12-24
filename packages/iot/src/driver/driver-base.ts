@@ -7,6 +7,7 @@ import { CommandQueue } from "../utils/command-queue/command-queue.ts";
 import { Emitter } from "../utils/emitter/emitter.ts";
 import type { Logger } from "../utils/logger/logger.ts";
 import { defaultLogger } from "../utils/logger/logger.ts";
+import { REPLY_DATA_LOST, ReplyGuard } from "../utils/reply-guard/reply-guard.ts";
 
 /** Command execution result */
 export interface CommandResult<T = unknown> {
@@ -86,6 +87,7 @@ export const DEFAULT_MAX_BUFFER_SIZE = 1024 * 1024;
  * - transport lifecycle (initialize / destroy / ensureInitialized)
  * - typed event emitter
  * - command queue (serializes execute() calls so responses are never mismatched)
+ * - refusal of a reply the transport lost part of
  * - receive-buffer overflow protection
  *
  * Subclasses supply the `EventMap` type parameter for their own events.
@@ -112,6 +114,8 @@ export abstract class DeviceDriver<
   /** Serializes execute() calls so only one command is in-flight at a time */
   protected readonly commandQueue = new CommandQueue();
 
+  protected readonly replyGuard = new ReplyGuard(() => this.dataLostError());
+
   constructor(logger?: Logger) {
     this.log = logger ?? defaultLogger;
     this.emitter = new Emitter<EventMap>(this.log);
@@ -120,6 +124,24 @@ export abstract class DeviceDriver<
   initialize(transport: ITransportAdapter): void | Promise<void> {
     this.transport = transport;
     this.initialized = true;
+    this.replyGuard.watch(transport);
+  }
+
+  /** Runs one exchange at a time, and refuses a reply the line lost part of. */
+  protected exchange<T>(run: () => Promise<T>): Promise<T> {
+    return this.commandQueue.enqueue(() => this.replyGuard.run(run));
+  }
+
+  /** exchange() for a command that answers its failure rather than throwing it. */
+  protected exchangeResult<T>(run: () => Promise<CommandResult<T>>): Promise<CommandResult<T>> {
+    return this.exchange(run).catch((error: unknown) => ({
+      success: false,
+      error: error instanceof Error ? error : new Error(String(error)),
+    }));
+  }
+
+  protected dataLostError(): Error {
+    return new Error(REPLY_DATA_LOST);
   }
 
   abstract execute<T = unknown>(

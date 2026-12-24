@@ -79,8 +79,6 @@ export type SessionEnd =
   | { kind: "unrecorded"; refusal: CalibrationRefusal; reach: WriteReach };
 
 export interface CalibrationSessionState {
-  /** Names the run on screen, so a late answer is held against it; null while no run is open. */
-  sessionId: string | null;
   phase: SessionPhase;
   /** The version the operator started with, whatever is released since; null until Start. */
   version: CalibrationDefinitionVersion | null;
@@ -104,7 +102,6 @@ export interface CalibrationSessionState {
 }
 
 export const INITIAL_SESSION: CalibrationSessionState = {
-  sessionId: null,
   phase: "capturing",
   version: null,
   readings: null,
@@ -121,17 +118,9 @@ export const INITIAL_SESSION: CalibrationSessionState = {
   end: null,
 };
 
-export function startSession(sessionId: string): CalibrationSessionState {
-  return { ...INITIAL_SESSION, sessionId };
-}
-
 /** Holds the version for the whole run, since its readings, its fit and its check belong together. */
 export function started(version: CalibrationDefinitionVersion): Partial<CalibrationSessionState> {
   return { version };
-}
-
-export function isRunOpen(state: CalibrationSessionState): boolean {
-  return state.sessionId !== null;
 }
 
 export function captured(readings: CapturedReadings): Partial<CalibrationSessionState> {

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BenchModel } from "./bench-model.ts";
 import { MultispeqConsole } from "./multispeq-console.ts";
+import type { MultispeqConsoleOptions } from "./multispeq-console.ts";
 
 /** The SPAD printed on each card panel, and how the unit truly reads them. */
 const PANELS = new Map([
@@ -39,15 +40,16 @@ const SPAD = [
   { _protocol_set_: [{ label: "spad", spad: [[2, 3, 6], [-1]], protocol_repeats: 1 }] },
 ];
 
-function unitWithCards(relativeNoise = 1e-4) {
+function unitWithCards(options?: MultispeqConsoleOptions) {
   const bench = new BenchModel(19);
   const panel = bench.ledPanel(new Map(), 0);
-  const cards = bench.chlorophyllCards(PANELS, TRUTH, relativeNoise);
+  const cards = bench.chlorophyllCards(PANELS, TRUTH, 1e-4);
   const unit = new MultispeqConsole(
     "multispeq",
     panel,
     { deviceId: 0x1a2b3c4d, batteryPercent: 87 },
     cards,
+    options,
   );
   return { cards, unit };
 }
@@ -78,15 +80,18 @@ function absorbanceOf(json: string): number[][] {
   return [match[1], match[2]].map((entry) => entry.split(",").map(Number));
 }
 
-function unitOnBench() {
+function unitOnBench(options?: MultispeqConsoleOptions) {
   const panel = new BenchModel(19).ledPanel(
     new Map([[1, { channel: 3, slope: 0.12, intercept: -6 }]]),
     0,
   );
-  const unit = new MultispeqConsole("multispeq", panel, {
-    deviceId: 0x1a2b3c4d,
-    batteryPercent: 87,
-  });
+  const unit = new MultispeqConsole(
+    "multispeq",
+    panel,
+    { deviceId: 0x1a2b3c4d, batteryPercent: 87 },
+    undefined,
+    options,
+  );
   return { panel, unit };
 }
 
@@ -245,6 +250,34 @@ describe("MultispeqConsole's SPAD calibration", () => {
     });
     expect(reply.indexOf('"spad_scale"')).toBeGreaterThan(reply.indexOf('"closed_position"'));
     expect(reply.indexOf('"spad_yint"')).toBeLessThan(reply.indexOf('"blink_mode"'));
+  });
+
+  it("prints a memory nobody wrote with bare nan where the firmware does not mask it", () => {
+    const { unit } = unitOnBench({ isMemoryErased: true });
+
+    const reply = answer(unit, "print_memory\r\n");
+
+    expect(reply).toContain('"detector_offsets":[nan,nan,nan,nan],"par_tweak":1.000}');
+    expect(() => void JSON.parse(reply)).toThrow(SyntaxError);
+    expect(JSON.parse(reply.replaceAll("nan", "null"))).toMatchObject({
+      calTimes: [-1, -1, -1, -1, -1, -1, -1, 0],
+      light_slope_all: [-1],
+      spad_scale: -1,
+      spad_offset: -1,
+      spad_yint: -1,
+    });
+  });
+
+  it("reads spad as a bare nan until the coefficients of an erased unit are written", () => {
+    const { cards, unit } = unitWithCards({ isMemoryErased: true });
+    cards.clamp(9);
+    measure(unit, AUTO_BLANK);
+    cards.clamp(4);
+
+    expect(measure(unit, SPAD)).toContain('"spad":[nan,-1.000,-1.000,-1.000]');
+
+    answer(unit, "set_spad_scale+85+set_spad_offset+-40+set_spad_yint+48.3+\r\n");
+    expect(numbersAfter(measure(unit, SPAD), "spad")[0]).toBeCloseTo(19.4, 1);
   });
 
   it("sets each LED's gain on the clamped panel with auto_blank, and closes on a CRC", () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { FirmwareAmbitAdapterNote } from "@/components/iot-devices/firmware/firmware-ambit-adapter-note";
 import type { FamilyFlashEligibility } from "@/components/iot-devices/groups/group-bench-flash-eligibility";
 import { GroupBenchFlashReleaseSelect } from "@/components/iot-devices/groups/group-bench-flash-release-select";
 import type { BenchFlashFamily } from "@/util/firmware-family";
@@ -57,6 +58,7 @@ export function CalibrationSittingRelease({
           <p className="text-muted-foreground text-xs">
             {t("iot.calibration.sitting.prepare.flashHint")}
           </p>
+          <FirmwareAmbitAdapterNote family={eligibility.family} />
         </>
       ) : (
         <p className="text-muted-foreground text-sm">

@@ -3,6 +3,7 @@ import { DEFAULT_MAX_BUFFER_SIZE } from "../../driver/driver-base.ts";
 import type { ITransportAdapter } from "../../transport/interface.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
 import { defaultLogger } from "../../utils/logger/logger.ts";
+import { ReplyGuard } from "../../utils/reply-guard/reply-guard.ts";
 import type { BenchInstrument, InstrumentSetpoint } from "../interface.ts";
 import { findSetpoint } from "../interface.ts";
 import { KIPRIM_COMMANDS, KIPRIM_IDENTITY_TOKEN, KIPRIM_LIMITS } from "./commands.ts";
@@ -27,6 +28,7 @@ export class KiprimDcSource implements BenchInstrument {
   private readonly identifyTimeoutMs: number;
   private rxBuffer = "";
   private onChunk: (() => void) | undefined;
+  private readonly replyGuard = new ReplyGuard();
 
   constructor(config?: KiprimConfig, logger?: Logger) {
     this.log = logger ?? defaultLogger;
@@ -46,14 +48,17 @@ export class KiprimDcSource implements BenchInstrument {
       }
       this.onChunk?.();
     });
+    this.replyGuard.watch(transport);
     return Promise.resolve();
   }
 
-  async identify(): Promise<string> {
-    const transport = this.requireTransport();
-    this.rxBuffer = "";
-    await transport.send(KIPRIM_COMMANDS.IDENTIFY);
-    return this.awaitLine(this.identifyTimeoutMs);
+  identify(): Promise<string> {
+    return this.replyGuard.run(async () => {
+      const transport = this.requireTransport();
+      this.rxBuffer = "";
+      await transport.send(KIPRIM_COMMANDS.IDENTIFY);
+      return this.awaitLine(this.identifyTimeoutMs);
+    });
   }
 
   async applySetpoint(name: string, value: number): Promise<void> {

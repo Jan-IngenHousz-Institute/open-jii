@@ -24,19 +24,32 @@ interface FakeSerial {
   granted: SerialPort[];
   replies: UnitReply[];
   asked?: SerialPort[];
+  /** Called after each answer, with how many are left. */
+  onAnswered?: (left: number) => void;
 }
 
 /** A clock that moves only when the restart check pauses. */
-function fakeAccess({ opens, backAt = 0, granted, replies, asked = [] }: FakeSerial): SerialAccess {
+function fakeAccess({
+  opens,
+  backAt = 0,
+  granted,
+  replies,
+  asked = [],
+  onAnswered,
+}: FakeSerial): SerialAccess {
   let clock = 0;
 
   return {
     read: (candidate) => {
       const isBack = clock >= backAt && opens.has(candidate);
-      if (isBack) {
-        asked.push(candidate);
+      if (!isBack) {
+        return Promise.resolve(undefined);
       }
-      return Promise.resolve(isBack ? (replies.shift() ?? { printed: "" }) : undefined);
+
+      asked.push(candidate);
+      const reply = replies.shift() ?? { printed: "" };
+      onAnswered?.(replies.length);
+      return Promise.resolve(reply);
     },
     grantedPorts: () => Promise.resolve(granted),
     pause: (ms) => {
@@ -49,13 +62,18 @@ function fakeAccess({ opens, backAt = 0, granted, replies, asked = [] }: FakeSer
 
 function check(flashed: SerialPort, serial: FakeSerial, grantedBefore = [flashed]) {
   const routes: PortReturnRoute[] = [];
+  const resets: SerialPort[] = [];
   const restart = new SerialUnitRestart(
     flashed,
     grantedBefore,
     (route) => routes.push(route),
     fakeAccess(serial),
+    (silent) => {
+      resets.push(silent);
+      return Promise.resolve();
+    },
   );
-  return { restart, routes };
+  return { restart, routes, resets };
 }
 
 describe("SerialUnitRestart", () => {
@@ -191,6 +209,62 @@ describe("SerialUnitRestart", () => {
     await restart.awaitReport(60_000);
 
     expect(restart.answeredOn).toBe(returned);
+  });
+
+  it("resets a unit that stayed silent once more, and takes its report when it starts", async () => {
+    const flashed = port();
+    const { restart, routes, resets } = check(flashed, {
+      opens: new Set([flashed]),
+      granted: [],
+      replies: [
+        { printed: "", isSilent: true },
+        { version: "2.3.0", printed: "" },
+      ],
+    });
+
+    expect((await restart.awaitReport(60_000)).version).toBe("2.3.0");
+    expect(resets).toEqual([flashed]);
+    expect(routes).toEqual(["silent", "same-port"]);
+  });
+
+  it("resets a silent unit only once, and goes on asking until it is plugged in again", async () => {
+    const flashed = port();
+    const replugged = port();
+    const opens = new Set([flashed]);
+    const granted: SerialPort[] = [flashed];
+    const silent = { printed: "", isSilent: true };
+    const { restart, routes, resets } = check(flashed, {
+      opens,
+      granted,
+      replies: [silent, silent, silent, { version: "2.3.0", printed: "" }],
+      onAnswered: (left) => {
+        const isPluggedInAgain = left === 1;
+        if (isPluggedInAgain) {
+          opens.delete(flashed);
+          opens.add(replugged);
+          granted.splice(0, 1, replugged);
+        }
+      },
+    });
+
+    expect((await restart.awaitUnit(60_000))?.port).toBe(replugged);
+    expect(resets).toEqual([flashed]);
+    expect(routes).toEqual(["silent", "silent", "silent", "granted-port"]);
+  });
+
+  it("finds a unit plugged in again after a person had chosen its port", async () => {
+    const chosen = port();
+    const replugged = port();
+    const { restart, routes } = check(port(), {
+      opens: new Set([replugged]),
+      granted: [replugged],
+      replies: [{ version: "2.3.0", printed: "" }],
+    });
+
+    restart.offer(chosen);
+
+    expect((await restart.awaitUnit(60_000))?.port).toBe(replugged);
+    expect(routes).toEqual(["granted-port"]);
   });
 
   it("lets the unit boot before it first reopens the port, so a normal restart never asks for it", async () => {

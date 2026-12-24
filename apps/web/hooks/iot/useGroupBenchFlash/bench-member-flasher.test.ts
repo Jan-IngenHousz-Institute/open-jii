@@ -31,6 +31,7 @@ import type {
   MemberFlashReport,
   MemberFlashed,
   MemberWrite,
+  PersonNeed,
 } from "./group-bench-flash-run";
 
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";
@@ -46,6 +47,8 @@ const unit = vi.hoisted(() => {
     thingName?: string;
     memory: Map<number, Uint8Array>;
     unplugsAtWrite: boolean;
+    /** Resets that leave the unit in its downloader before one starts it. */
+    parkedResets: number;
     writes: number;
     /** The offsets of each write, in hex. */
     plans: string[];
@@ -55,6 +58,7 @@ const unit = vi.hoisted(() => {
     version: "1.3.0",
     memory: new Map(),
     unplugsAtWrite: false,
+    parkedResets: 0,
     writes: 0,
     plans: [],
   };
@@ -71,8 +75,11 @@ vi.mock("@repo/iot", async (importOriginal) => ({
 /** The ROM bootloader of the unit on the port, keeping the flash it was written. */
 vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
   EsptoolBootloader: class {
-    connect(): Promise<BootloaderUnit> {
+    identify(): Promise<BootloaderUnit> {
       return Promise.resolve({ chip: unit.chip, mac: unit.mac });
+    }
+    connect(): Promise<BootloaderUnit> {
+      return this.identify();
     }
     regionMd5(offset: number, size: number) {
       const region = new Uint8Array(size).fill(0xff);
@@ -93,6 +100,7 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", () => ({
       return Promise.resolve();
     }
     leave() {
+      unit.parkedResets -= 1;
       return Promise.resolve();
     }
     close() {
@@ -177,7 +185,10 @@ function fakeAccess(answers: (port: SerialPort) => boolean, held?: Promise<void>
 
   return {
     read: (port) => {
-      const reply: UnitReply = { version: unit.version, printed: "", identity: identity() };
+      const isParked = unit.parkedResets >= 0;
+      const reply: UnitReply = isParked
+        ? { printed: "", isSilent: true }
+        : { version: unit.version, printed: "", identity: identity() };
       return Promise.resolve(answers(port) ? reply : undefined);
     },
     grantedPorts: () => Promise.resolve([]),
@@ -210,7 +221,7 @@ async function settled(flashing: Promise<MemberFlashed>) {
 
 function reporter() {
   const stages: string[] = [];
-  const needsPerson: boolean[] = [];
+  const needsPerson: (PersonNeed | null)[] = [];
   const report: MemberFlashReport = {
     onStage: (stage) => stages.push(stage),
     onNeedsPerson: (needs) => needsPerson.push(needs),
@@ -247,6 +258,7 @@ beforeEach(() => {
   unit.mac = "94:a9:90:1c:2b:3d";
   unit.version = "1.3.0";
   unit.unplugsAtWrite = false;
+  unit.parkedResets = 0;
   unit.writes = 0;
   unit.memory.clear();
   unit.memory.set(0x8000, PARTITION_TABLE);
@@ -369,14 +381,14 @@ describe("BenchMemberFlasher", () => {
     const flasher = new BenchMemberFlasher(fakeAccess((port) => port === chosen));
     report.onNeedsPerson = (needs) => {
       needsPerson.push(needs);
-      if (needs) {
+      if (needs === "choosePort") {
         flasher.offer(chosen);
       }
     };
 
     const flashed = await settled(flasher.flash(target(fakePort()), { release: ambit }, report));
 
-    expect(needsPerson).toContain(true);
+    expect(needsPerson).toContain("choosePort");
     expect(flashed).toEqual({
       end: { kind: "succeeded", version: "1.4.0" },
       unitReturn: { kind: "port", port: chosen },
@@ -541,6 +553,24 @@ describe("BenchMemberFlasher for an Ambyte", () => {
     expect(record.start.body).toEqual({ tag: "v1.4.0", version: "1.4.0" });
     expect(record.finish.body).toEqual({ outcome: "succeeded" });
     expect(requestPort).not.toHaveBeenCalled();
+  });
+
+  it("resets an Ambyte that stayed in its downloader once more, and says to replug it meanwhile", async () => {
+    unit.parkedResets = 1;
+    const record = serveRecord();
+    const bench = reporter();
+
+    const flashed = await flashAmbyte(
+      fakePort(),
+      { release: ambyte },
+      fakeAccess(() => true),
+      wifiJoining(1),
+      bench,
+    );
+
+    expect(flashed.end).toEqual({ kind: "succeeded", version: "1.4.0" });
+    expect(record.finish.body).toEqual({ outcome: "succeeded" });
+    expect(bench.needsPerson).toEqual(["replug", null]);
   });
 
   it("writes the release with the issued image, finishes both rows and sets the clock", async () => {

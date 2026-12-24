@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
+import { AmbitDriver } from "../../driver/ambit/driver.ts";
+import type { Logger } from "../../utils/logger/logger.ts";
 import { SerialPortInUseError, WebSerialAdapter } from "./serial.ts";
 
 // --- Mock helpers ---
@@ -297,6 +299,191 @@ describe("WebSerialAdapter", () => {
       expect(consoleSpy).toHaveBeenCalledWith("Error reading from serial port:", expect.any(Error));
       expect(statusCb).toHaveBeenCalledWith(false, expect.any(Error));
       consoleSpy.mockRestore();
+    });
+  });
+
+  describe("a read error", () => {
+    /** A port whose stream can fail: the browser gives a new one after a line error, none after a loss. */
+    function failingPort() {
+      let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+      let isOpen = false;
+      const close = vi.fn<SerialPort["close"]>(() => {
+        isOpen = false;
+        return Promise.resolve();
+      });
+
+      function openStream() {
+        port.readable = new ReadableStream<Uint8Array>({
+          start(started) {
+            controller = started;
+          },
+        });
+      }
+
+      const port: SerialPort = {
+        readable: null,
+        writable: null,
+        open: () => {
+          if (isOpen) return Promise.reject(new Error("The port is already open."));
+          isOpen = true;
+          openStream();
+          port.writable = new WritableStream<Uint8Array>();
+          return Promise.resolve();
+        },
+        close,
+        getInfo: () => ({}),
+        setSignals: () => Promise.resolve(),
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      };
+
+      return {
+        port,
+        close,
+        print: (text: string) => controller?.enqueue(new TextEncoder().encode(text)),
+        breakLine: () => {
+          const failed = controller;
+          openStream();
+          failed?.error(new DOMException("Break received", "BreakError"));
+        },
+        lose: () => {
+          port.readable = null;
+          controller?.error(new DOMException("The device has been lost.", "NetworkError"));
+        },
+      };
+    }
+
+    const quiet: Logger = {
+      debug: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+    };
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    async function connected() {
+      const serial = failingPort();
+      const adapter = await WebSerialAdapter.connect(serial.port, undefined, quiet);
+      const text: string[] = [];
+      const statuses: boolean[] = [];
+      adapter.onDataReceived((chunk) => text.push(chunk));
+      adapter.onStatusChanged((isConnected) => statuses.push(isConnected));
+      return { ...serial, adapter, text, statuses };
+    }
+
+    it("reads on when the browser gives the port a new stream", async () => {
+      const { adapter, breakLine, print, text, statuses } = await connected();
+
+      print("NEW ");
+      await flush();
+      breakLine();
+      await flush();
+      print("Ready");
+      await flush();
+
+      expect(text.join("")).toBe("NEW Ready");
+      expect(statuses).toEqual([]);
+      expect(adapter.isConnected()).toBe(true);
+      await adapter.disconnect();
+    });
+
+    // The two halves join into a number that reads as well as the one the unit measured.
+    it("fails an Ambit's reading that arrived with a digit missing, once the rest is in", async () => {
+      const { adapter, breakLine, print } = await connected();
+      const driver = new AmbitDriver({ quietWindowMs: 20, timeoutMs: 500 }, quiet);
+      const initialized = driver.initialize(adapter);
+      await flush();
+      print("NEW Ambit Ready\n");
+      await initialized;
+
+      const reading = driver.execute("get_par");
+      await flush();
+      print("40");
+      await flush();
+      breakLine();
+      await flush();
+      print(".12\n");
+      const broken = await reading;
+
+      const second = driver.execute("get_par");
+      await flush();
+      print("402.12\n");
+
+      expect(broken).toEqual({
+        success: false,
+        error: new Error("The serial line lost data during the reply"),
+      });
+      expect(await second).toMatchObject({ success: true, data: { par: 402.12 } });
+      expect(adapter.isConnected()).toBe(true);
+      await adapter.disconnect();
+    });
+
+    it("does not take a unit whose line breaks while the port opens for a port in use", async () => {
+      const { port, breakLine } = failingPort();
+      const connecting = WebSerialAdapter.connect(port, undefined, quiet);
+      await flush();
+      breakLine();
+
+      expect((await connecting).isConnected()).toBe(true);
+    });
+
+    it("counts the port as lost once every read in a row ends in an error", async () => {
+      const { adapter, breakLine, statuses } = await connected();
+
+      for (let error = 0; error < 9; error += 1) {
+        breakLine();
+        await flush();
+      }
+      expect(statuses).toEqual([]);
+
+      breakLine();
+      await flush();
+
+      expect(statuses).toEqual([false]);
+      expect(adapter.isConnected()).toBe(false);
+    });
+
+    it("closes a port it gave up reading before it opens it again", async () => {
+      const { adapter, breakLine, close } = await connected();
+      for (let error = 0; error < 10; error += 1) {
+        breakLine();
+        await flush();
+      }
+      expect(adapter.isConnected()).toBe(false);
+
+      const reopened = await adapter.reopen({ baudRate: 9600 });
+
+      expect(close).toHaveBeenCalledOnce();
+      expect(reopened.isConnected()).toBe(true);
+      await reopened.disconnect();
+    });
+
+    it("starts the count again once a byte arrives", async () => {
+      const { adapter, breakLine, print, statuses } = await connected();
+
+      for (let error = 0; error < 30; error += 1) {
+        print(".");
+        await flush();
+        breakLine();
+        await flush();
+      }
+
+      expect(statuses).toEqual([]);
+      await adapter.disconnect();
+    });
+
+    it("reports a device that left no stream as gone, and closes its port on disconnect", async () => {
+      const { adapter, close, lose, statuses } = await connected();
+
+      lose();
+      await flush();
+
+      expect(statuses).toEqual([false]);
+      expect(adapter.isConnected()).toBe(false);
+
+      await adapter.disconnect();
+
+      expect(close).toHaveBeenCalledOnce();
     });
   });
 

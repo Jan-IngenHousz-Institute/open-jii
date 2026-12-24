@@ -14,7 +14,13 @@ import type { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
 import { SerialAmbyteClock } from "@/hooks/iot/useBenchFlash/serial-ambyte-clock";
 import { SerialAmbyteWifi } from "@/hooks/iot/useBenchFlash/serial-ambyte-wifi";
 import { SerialUnitRestart } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
-import { SERIAL_ACCESS, checkRelease, flashRecord } from "@/hooks/iot/useBenchFlash/useBenchFlash";
+import type { PortReturnRoute } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
+import {
+  SERIAL_ACCESS,
+  checkRelease,
+  flashRecord,
+  resetOutAgain,
+} from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { SerialAccess } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { BenchFlashFamily } from "@/util/firmware-family";
 
@@ -30,6 +36,7 @@ import type {
   MemberFlashed,
   MemberFlasher,
   MemberWrite,
+  PersonNeed,
   UnitReturn,
 } from "./group-bench-flash-run";
 
@@ -44,6 +51,17 @@ const MOCK_STAGES: readonly BenchFlashStage[] = [
 ];
 
 const MOCK_STAGE_MS = 600;
+
+function personNeedOf(route: PortReturnRoute): PersonNeed | null {
+  switch (route) {
+    case "choose-again":
+      return "choosePort";
+    case "silent":
+      return "replug";
+    default:
+      return null;
+  }
+}
 
 function endOf(result: BenchFlashResult, version: string): MemberFlashEnd {
   if (result.outcome === "succeeded") {
@@ -129,12 +147,14 @@ export class BenchMemberFlasher implements MemberFlasher {
       flow.isRestarting = stage === "restarting";
       report.onStage(stage);
     };
+    const spec = FLASH_FAMILY_SPECS[member.family];
     const restart = await SerialUnitRestart.watch(
       port,
       (route) => {
-        report.onNeedsPerson(flow.isRestarting && route === "choose-again");
+        report.onNeedsPerson(flow.isRestarting ? personNeedOf(route) : null);
       },
       access,
+      (silentPort) => resetOutAgain(silentPort, spec),
     );
     this.restart = restart;
 
@@ -156,7 +176,6 @@ export class BenchMemberFlasher implements MemberFlasher {
       };
     });
 
-    const spec = FLASH_FAMILY_SPECS[member.family];
     const check =
       settings === undefined
         ? undefined

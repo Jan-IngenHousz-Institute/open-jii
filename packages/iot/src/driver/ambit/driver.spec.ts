@@ -99,6 +99,23 @@ describe("AmbitDriver", () => {
     expect(overflow).toHaveBeenCalledWith({ discardedBytes: DEFAULT_MAX_BUFFER_SIZE + 1 });
   });
 
+  it("keeps a reply whose line broke only while the unit was woken for it", async () => {
+    const transport = tableTransport({ "hello\n": HELLO_REPLY, "get_par\n": "402.12\n" });
+    const driver = fastDriver();
+    await driver.initialize(transport);
+    const answer = vi.mocked(transport.send).getMockImplementation();
+    vi.mocked(transport.send).mockImplementation((payload: string) => {
+      if (payload === "hello\n") transport.simulateDataLoss();
+      return answer?.(payload) ?? Promise.resolve();
+    });
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 30_000);
+
+    const result = await driver.execute("get_par");
+
+    expect(transport.send).toHaveBeenCalledTimes(3);
+    expect(result).toMatchObject({ success: true, data: { par: 402.12 } });
+  });
+
   it("runs protocol JSON as one write and parses the footer-framed envelope", async () => {
     const protocol = [{ label: "arrun,1,0,2,0,0,9,0,1,0,1" }];
     const envelope =
@@ -384,6 +401,56 @@ describe("AmbitDriver", () => {
     expect(transport.send).toHaveBeenCalledWith(wire);
   });
 
+  // console_arrunt() prints the error and returns, and the command prints "Done" either way.
+  it("fails an actinic run with the line the firmware printed for it, once it has said Done", async () => {
+    const wire = "arrun1,1,1,2,0,0,1,0,1,150,1,\n,\n";
+    const transport = pacedTransport({
+      "hello\n": [HELLO_REPLY],
+      [wire]: ["4605,4604\n", "ERROR arrun1 -4\r\n", "Done\r\n"],
+      "temp\n": ["24.1000\t23.9000\t24.0000\r\n"],
+    });
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    const run = await driver.execute("arrun1,1,1,2,0,0,1,0,1,150,1,\n,");
+    const next = await driver.execute("temp");
+
+    expect(run.success).toBe(false);
+    expect(run.error?.message).toBe("Ambit could not run arrun1: ERROR arrun1 -4");
+    expect(next.data).toEqual({ objectC: 24.1, ambientC: 23.9, objectRawC: 24 });
+  });
+
+  it("ends a trace at the firmware's error line, which no Data sent follows", async () => {
+    const wire = "arrun2,1,0,2,0,0,5,0,10,150,1,\n,\n";
+    const transport = pacedTransport({
+      "hello\n": [HELLO_REPLY],
+      [wire]: ["ERROR arrun2", " -6\r\n"],
+    });
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    const result = await driver.execute("arrun2,1,0,2,0,0,5,0,10,150,1,\n,", { timeoutMs: 400 });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe("Ambit could not run arrun2: ERROR arrun2 -6");
+  });
+
+  it("ends a baseline at the firmware's failure line, in place of the vector", async () => {
+    const transport = pacedTransport({
+      "hello\n": [HELLO_REPLY],
+      "baseline,0\n": ["Baseline acquisition failed: ", "-3\r\n"],
+    });
+    const driver = fastDriver();
+    await driver.initialize(transport);
+
+    const result = await driver.execute("baseline,0", { timeoutMs: 400 });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe(
+      "Ambit could not run baseline: Baseline acquisition failed: -3",
+    );
+  });
+
   it("fails a silent writer when the hello re-verify stays silent", async () => {
     const transport = tableTransport({ "hello\n": HELLO_REPLY });
     const driver = fastDriver();
@@ -584,6 +651,39 @@ describe("AmbitDriver sensor_id", () => {
 
     // "The port died" and "the dump was truncated" need different handling at
     // the bench, so a failed command must not read as an empty device.
+    // A break can come with a zero byte of its own ahead of the unit's text.
+    it("reads the dump of a restart that broke the line before the unit printed", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      vi.mocked(transport.send).mockImplementation(() => {
+        setTimeout(() => {
+          transport.simulateData("\0");
+          transport.simulateDataLoss();
+          transport.simulateData(BOOT_DUMP);
+        }, 0);
+        return Promise.resolve();
+      });
+
+      await expect(driver.readDeviceInfo()).resolves.toMatchObject({ mac: "A0:B1:C2:D3:E4:F5" });
+    });
+
+    it("refuses a dump the line lost part of", async () => {
+      const transport = tableTransport({ "hello\n": HELLO_REPLY });
+      const driver = fastDriver();
+      await driver.initialize(transport);
+      vi.mocked(transport.send).mockImplementation(() => {
+        setTimeout(() => {
+          transport.simulateData(BOOT_DUMP.slice(0, 40));
+          transport.simulateDataLoss();
+          transport.simulateData(BOOT_DUMP.slice(41));
+        }, 0);
+        return Promise.resolve();
+      });
+
+      await expect(driver.readDeviceInfo()).rejects.toThrow("The serial line lost data");
+    });
+
     it("throws when the reboot command itself fails", async () => {
       const transport = tableTransport({ "hello\n": HELLO_REPLY });
       const driver = fastDriver();

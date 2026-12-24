@@ -3,6 +3,7 @@ import type { BenchFlashFamily } from "@/util/firmware-family";
 import type { AmbyteIdentity, AmbyteStorage } from "@repo/iot";
 import {
   AMBIT_SERIAL_DEFAULTS,
+  AMBYTE_FRAMING,
   AMBYTE_SERIAL_DEFAULTS,
   AmbyteDriver,
   AmbyteRefusal,
@@ -31,6 +32,8 @@ export interface UnitReply {
   identity?: AmbyteIdentity;
   /** An Ambyte's only. The other families declare nothing about what they keep. */
   storage?: UnitStorage;
+  /** The port was open for `SILENT_MS` and not a byte came: the unit never left its downloader. */
+  isSilent?: boolean;
 }
 
 export interface SerialAccess {
@@ -42,6 +45,8 @@ export interface SerialAccess {
 }
 
 const LISTEN_MS = 1500;
+/** An Ambyte that starts prints its log within seconds; one still in its downloader prints nothing. */
+const SILENT_MS = 10_000;
 
 /**
  * What the ESP32-S3's boot ROM prints for the header at 0x0 of an erased flash. A flash it could
@@ -119,13 +124,21 @@ export class WebSerialAccess implements SerialAccess {
     return { version, printed: reply };
   }
 
-  /** The driver waits out the console's start after a reset before it asks. */
-  private async identifyAmbyte(unit: OverheardTransport): Promise<UnitReply> {
+  /** A unit that prints is given its console's whole start; a silent one is not waited out. */
+  private async identifyAmbyte(unit: OverheardTransport): Promise<UnitReply | undefined> {
     await this.pause(LISTEN_MS);
     const { printed } = unit;
 
-    const driver = new AmbyteDriver();
+    const driver = new AmbyteDriver({ consoleReadyTimeoutMs: SILENT_MS - LISTEN_MS });
     await driver.initialize(unit);
+    if (!unit.isConnected()) {
+      return undefined;
+    }
+    if (!unit.hasPrinted) {
+      return { printed: "", storage: { kind: "unknown" }, isSilent: true };
+    }
+
+    await driver.waitForConsole(AMBYTE_FRAMING.CONSOLE_READY_TIMEOUT);
     const identity = await driver.identity();
 
     return {

@@ -28,8 +28,10 @@ checks and what each refusal means.
 - A MiniPAR, an Ambit or an Ambyte registered in **Devices**, on which you have
   **Can edit**. With **Can view** you see its flashes, not the panel.
 - A desktop browser that can reach a serial port, such as Chrome or Edge.
-- The unit plugged into the computer by its USB cable. Close any serial monitor
-  or other flashing tool that holds the port.
+- The unit plugged into the computer by its USB cable, an Ambit through its USB
+  to serial adapter. On any other port an Ambit cannot say which firmware it
+  runs, so the flash would end as failed. Close any serial monitor or other
+  flashing tool that holds the port.
 
 ### Flash a release
 
@@ -65,7 +67,9 @@ asks for its settings.
    to choose it again.
 6. The flash succeeds once the restarted unit reports the version in the
    release's manifest, within 180 seconds. The whole version has to match, so a
-   build made between releases does not count as the release it came after.
+   build made between releases does not count as the release it came after. If the
+   unit reports nothing, unplug it and plug it in again, which starts a unit that
+   stayed in its bootloader.
 
 The flash writes the bootloader, the partition table, `boot_app0.bin` and the
 application at 0x0, 0x8000, 0xe000 and 0x10000. It never writes the settings
@@ -115,7 +119,10 @@ network it joins.
    settings alone writes 0x9000 only and skips the partition table check.
 8. The write succeeds once the restarted unit reports the release's version, or
    the version it ran for the settings alone, and its identity names this
-   device's thing name. The page then sets the unit's clock to the current time.
+   device's thing name. A unit that prints nothing for ten seconds after the
+   restart is reset once more. If it stays silent, unplug it and plug it in
+   again: the page goes on asking and finds the unit on its new port. The page
+   then sets the unit's clock to the current time.
    If the unit refuses, the write still succeeds and the panel says the clock is
    not set. If the outcome is unknown or the unit cannot be reached, the panel
    says that instead of calling it a refusal.

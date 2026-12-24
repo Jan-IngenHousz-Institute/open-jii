@@ -22,6 +22,12 @@ export interface ITransportAdapter {
    */
   onBytesReceived?(callback: (data: Uint8Array) => void): void;
 
+  /**
+   * Register callback for bytes lost on the way in while the channel stays open, so the reply
+   * that was arriving is incomplete. Absent where the channel cannot tell.
+   */
+  onDataLost?(callback: () => void): void;
+
   /** Register callback for status changes */
   onStatusChanged(callback: (connected: boolean, error?: Error) => void): void;
 

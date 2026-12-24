@@ -68,11 +68,17 @@ export const AMBIT_PAR_INTERCEPT_SAVED = "PAR intercept saved and verified";
 /** Carried by the line acknowledging a `set_currents`. */
 export const AMBIT_CURRENTS_SET = "Currents set";
 
-/** Closes an `arrun1`, which runs the array and then says so. */
+/** Closes an `arrun1`, whether the array ran or not; a failed run says so on the line before. */
 export const AMBIT_RUN_DONE = "Done";
 
-/** Closes an `arrun2` trace, after one line per channel buffer. */
+/** Closes an `arrun2` trace, after one line per channel buffer. A failed run never prints it. */
 export const AMBIT_TRACE_DONE = "Data sent";
+
+/** What a run that failed prints, with the firmware's code for why. */
+const RUN_FAILED = /^ERROR arrun[12] -?\d+$/;
+
+/** What `baseline` prints in place of the vector when the measurement failed. */
+const BASELINE_FAILED = /^Baseline acquisition failed: -?\d+$/;
 
 /**
  * Buffer up to its last line break, so a predicate never matches text the
@@ -81,6 +87,14 @@ export const AMBIT_TRACE_DONE = "Data sent";
 function completedLines(buffer: string): string {
   const lastBreak = buffer.lastIndexOf("\n");
   return lastBreak === -1 ? "" : buffer.slice(0, lastBreak);
+}
+
+/** The failure line in a reply, once the device has finished writing it. */
+function failureLine(buffer: string, failure: RegExp): string | undefined {
+  return completedLines(buffer)
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => failure.test(line));
 }
 
 export interface AmbitCommandOverride {
@@ -92,7 +106,12 @@ export interface AmbitCommandOverride {
    * than coming back half-collected.
    */
   isComplete?: (buffer: string) => boolean;
+  /** The line saying the command failed, for one that reports its failure inside its reply. */
+  findFailure?: (buffer: string) => string | undefined;
 }
+
+const findRunFailure = (buffer: string) => failureLine(buffer, RUN_FAILED);
+const findBaselineFailure = (buffer: string) => failureLine(buffer, BASELINE_FAILED);
 
 /**
  * Per-command overrides where the default quiet window / timeout is wrong, or
@@ -105,15 +124,20 @@ export const AMBIT_COMMAND_OVERRIDES: Record<string, AmbitCommandOverride> = {
   [AMBIT_COMMANDS.REBOOT]: { quietWindowMs: 1_500, timeoutMs: 20_000 },
 
   // The device samples before it answers, and how many lines precede the vector
-  // varies, so nothing but the vector may end the wait.
+  // varies, so nothing but the vector or the failure may end the wait.
   [AMBIT_COMMANDS.BASELINE]: {
-    isComplete: (buffer) => parseBaselineReply(completedLines(buffer)) !== null,
+    isComplete: (buffer) =>
+      parseBaselineReply(completedLines(buffer)) !== null ||
+      findBaselineFailure(buffer) !== undefined,
+    findFailure: findBaselineFailure,
     timeoutMs: 25_000,
   },
 
   // One line per channel buffer, with the device pausing between them.
   [AMBIT_COMMANDS.ARRUN2]: {
-    isComplete: (buffer) => completedLines(buffer).includes(AMBIT_TRACE_DONE),
+    isComplete: (buffer) =>
+      completedLines(buffer).includes(AMBIT_TRACE_DONE) || findRunFailure(buffer) !== undefined,
+    findFailure: findRunFailure,
     timeoutMs: 15_000,
   },
 
@@ -122,9 +146,11 @@ export const AMBIT_COMMAND_OVERRIDES: Record<string, AmbitCommandOverride> = {
   },
 
   // Runs the array and prints one line when it has finished, so the wait ends on that
-  // rather than on a quiet window that would return before the LED had settled.
+  // rather than on a quiet window that would return before the LED had settled. A failed run
+  // prints it too, and ending on the failure would leave it to end the next command.
   [AMBIT_COMMANDS.ARRUN1]: {
     isComplete: (buffer) => completedLines(buffer).includes(AMBIT_RUN_DONE),
+    findFailure: findRunFailure,
     timeoutMs: 15_000,
   },
 

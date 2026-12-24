@@ -68,7 +68,14 @@ export const DEVICE_SETPOINTS: Partial<Record<SensorFamily, readonly DeviceSetpo
   multispeq: MULTISPEQ_LED_SETPOINTS,
 };
 
+/** Families on their own battery: what they drove stays on when their cable is pulled. */
+const SELF_POWERED_FAMILIES: ReadonlySet<SensorFamily> = new Set(["multispeq"]);
+
 export interface DeviceSetpointTarget extends SetpointTarget {
+  /** The setpoints that were driven and have not been written back to their safe level since. */
+  readonly driven: readonly string[];
+  /** Whether what it drove may stay on without the cable it was driven over. */
+  readonly isSelfPowered: boolean;
   /**
    * Write every setpoint this session drove back to its safe level. A device left
    * latched at the last sweep point is the hazard a bench must never be left in.
@@ -77,8 +84,14 @@ export interface DeviceSetpointTarget extends SetpointTarget {
   rest(): Promise<void>;
 }
 
-/** Undefined where the family declares nothing to set: such a device can only be read. */
-export function bindDeviceSetpoints(driver: IDeviceDriver): DeviceSetpointTarget | undefined {
+/**
+ * Undefined where the family declares nothing to set: such a device can only be read.
+ * `leftDriven` names the setpoints an earlier session left driven, which rest() writes back too.
+ */
+export function bindDeviceSetpoints(
+  driver: IDeviceDriver,
+  leftDriven: readonly string[] = [],
+): DeviceSetpointTarget | undefined {
   const family = driver.family;
   if (!family) {
     return undefined;
@@ -89,7 +102,7 @@ export function bindDeviceSetpoints(driver: IDeviceDriver): DeviceSetpointTarget
     return undefined;
   }
 
-  const driven = new Set<DeviceSetpoint>();
+  const driven = new Set(setpoints.filter(({ name }) => leftDriven.includes(name)));
 
   const write = async (setpoint: DeviceSetpoint, value: number) => {
     const level = setpoint.integer ? Math.round(value) : value;
@@ -104,6 +117,11 @@ export function bindDeviceSetpoints(driver: IDeviceDriver): DeviceSetpointTarget
   };
 
   return {
+    get driven() {
+      return [...driven].map(({ name }) => name);
+    },
+    isSelfPowered: SELF_POWERED_FAMILIES.has(family),
+
     applySetpoint: async (name: string, value: number) => {
       const setpoint = setpoints.find((candidate) => candidate.name === name);
       if (!setpoint) {

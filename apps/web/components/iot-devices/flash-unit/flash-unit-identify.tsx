@@ -1,5 +1,6 @@
 "use client";
 
+import { FirmwareAmbitAdapterNote } from "@/components/iot-devices/firmware/firmware-ambit-adapter-note";
 import type { IdentificationRefusal } from "@/hooks/iot/useBenchIdentification/bench-identification";
 import { useBenchIdentification } from "@/hooks/iot/useBenchIdentification/useBenchIdentification";
 import { useIotBrowserSupport } from "@/hooks/iot/useIotBrowserSupport";
@@ -43,6 +44,7 @@ export function FlashUnitIdentify({ family }: FlashUnitIdentifyProps) {
     return (
       <div className="space-y-3">
         <p className="text-muted-foreground text-xs">{t("iot.devices.flashUnit.plugIn")}</p>
+        <FirmwareAmbitAdapterNote family={family} />
         <Button onClick={handleChoosePort} disabled={!canChoosePort}>
           <Usb className="mr-2 size-4" aria-hidden />
           {t("iot.devices.firmware.flash.choosePort")}

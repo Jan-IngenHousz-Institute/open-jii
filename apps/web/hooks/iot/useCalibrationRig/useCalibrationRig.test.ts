@@ -470,8 +470,211 @@ describe("useCalibrationRig", () => {
         await result.current.bindings.dut?.setpoint?.applySetpoint("led_setting", 250);
       });
 
-      await expect(result.current.rest()).rejects.toThrow(/device: port closed/);
+      const refused = [{ name: "device", mayStillBeOn: true, message: "port closed" }];
+      expect(await act(() => result.current.rest())).toEqual(refused);
+      expect(result.current.restFailures).toEqual(refused);
     });
+
+    it("says nothing of a console that refuses everything when the run drove no light on it", async () => {
+      const { driver } = fakeAmbit(0);
+      const { result } = renderHook(() => useCalibrationRig(PROCEDURE, driver));
+
+      expect(await act(() => result.current.rest())).toEqual([]);
+    });
+
+    describe("lost while it was lit", () => {
+      async function loseDevice(driver: IDeviceDriver, setpoint: string) {
+        const initialProps: { dut?: IDeviceDriver } = { dut: driver };
+        const rendered = renderHook(
+          ({ dut }) => useCalibrationRig(PROCEDURE, dut, { deviceName: dut && "MultispeQ 12" }),
+          { initialProps },
+        );
+        await act(async () => {
+          await rendered.result.current.bindings.dut?.setpoint?.applySetpoint(setpoint, 200);
+        });
+        rendered.rerender({});
+        return rendered;
+      }
+
+      function fakeMultispeq(refuseAfter?: number) {
+        const { driver, sent } = fakeAmbit(refuseAfter);
+        const multispeq: IDeviceDriver = { ...driver, family: "multispeq" };
+        return { driver: multispeq, sent };
+      }
+
+      async function reconnect(
+        { rerender }: Pick<Awaited<ReturnType<typeof loseDevice>>, "rerender">,
+        dut: IDeviceDriver,
+      ) {
+        await act(async () => {
+          rerender({ dut });
+          await Promise.resolve();
+        });
+      }
+
+      it("names a MultispeQ, whose battery keeps its light on, until it is back and switched off", async () => {
+        const rendered = await loseDevice(fakeMultispeq().driver, "led_2");
+        const { result } = rendered;
+        const lost = [{ name: "MultispeQ 12", mayStillBeOn: true }];
+
+        expect(await act(() => result.current.rest())).toEqual(lost);
+        expect(result.current.restFailures).toEqual(lost);
+
+        const { driver, sent } = fakeMultispeq();
+        await reconnect(rendered, driver);
+
+        expect(sent).toEqual(["ledDac+2+0+"]);
+        expect(result.current.restFailures).toEqual([]);
+        expect(await act(() => result.current.rest())).toEqual([]);
+      });
+
+      it("still names a MultispeQ that is back and refuses to switch its light off", async () => {
+        const rendered = await loseDevice(fakeMultispeq().driver, "led_2");
+
+        await reconnect(rendered, fakeMultispeq(0).driver);
+
+        expect(rendered.result.current.restFailures).toEqual([
+          { name: "MultispeQ 12", mayStillBeOn: true, message: "port closed" },
+        ]);
+      });
+
+      it("says nothing of an Ambit, which went dark with its cable", async () => {
+        const { result } = await loseDevice(fakeAmbit().driver, "led_setting");
+
+        expect(await result.current.rest()).toEqual([]);
+      });
+
+      async function litAmbitThatRefuses() {
+        const initialProps: { dut?: IDeviceDriver } = { dut: fakeAmbit(1).driver };
+        const rendered = renderHook(({ dut }) => useCalibrationRig(PROCEDURE, dut), {
+          initialProps,
+        });
+        await act(async () => {
+          await rendered.result.current.bindings.dut?.setpoint?.applySetpoint("led_setting", 200);
+        });
+        return rendered;
+      }
+
+      // The write fails first, and the browser reports the port gone after it.
+      it("no longer names an Ambit whose light refused to go out once its cable is out", async () => {
+        const { result, rerender } = await litAmbitThatRefuses();
+        await act(() => result.current.rest());
+        expect(result.current.restFailures).toHaveLength(1);
+
+        await act(async () => {
+          rerender({});
+          await Promise.resolve();
+        });
+
+        expect(result.current.restFailures).toEqual([]);
+      });
+
+      // Releasing the port leaves the cable in, and with it the power.
+      it("names an Ambit released with its light on until the next one is connected", async () => {
+        const { result, rerender } = await litAmbitThatRefuses();
+        const refused = [{ name: "device", mayStillBeOn: true, message: "port closed" }];
+        await act(() => result.current.rest({ isReleasingDevice: true }));
+
+        await act(async () => {
+          rerender({});
+          await Promise.resolve();
+        });
+        expect(result.current.restFailures).toEqual(refused);
+
+        await reconnect({ rerender }, fakeAmbit().driver);
+        expect(result.current.restFailures).toEqual([]);
+      });
+    });
+  });
+
+  describe("a light lost to a pulled cable", () => {
+    const LOST_LAMP = {
+      name: SUPPLY_MODEL,
+      mayStillBeOn: true,
+      message: "The device has been lost.",
+    };
+
+    async function lampDrivenAt(amps: number) {
+      const port = supplyPort();
+      mockOpenSerialPort.mockResolvedValueOnce(port.transport);
+      const { result } = renderHook(() => useCalibrationRig(PROCEDURE, undefined));
+      await act(() => result.current.connectRole("lamp"));
+      await act(async () => {
+        await result.current.bindings.lamp?.setpoint?.applySetpoint("current_a", amps);
+      });
+      return { port, result };
+    }
+
+    it("is named when the bench is rested, and again when it closes", async () => {
+      const { port, result } = await lampDrivenAt(2.4);
+
+      port.loseWrites();
+      act(() => port.emitStatus(false));
+
+      expect(await act(() => result.current.rest())).toEqual([LOST_LAMP]);
+      expect(statusOf(result.current, "lamp")).toEqual({ kind: "idle" });
+      expect(await act(() => result.current.shutdownAll())).toEqual([LOST_LAMP]);
+      expect(await act(() => result.current.shutdownAll())).toEqual([]);
+    });
+
+    // The failed write ends the sweep before the browser reports the port gone.
+    it("is named once when the bench is rested before the port reports itself gone", async () => {
+      const { port, result } = await lampDrivenAt(2.4);
+      port.loseWrites();
+
+      expect(await act(() => result.current.rest())).toEqual([LOST_LAMP]);
+      act(() => port.emitStatus(false));
+
+      expect(await act(() => result.current.rest())).toEqual([LOST_LAMP]);
+    });
+
+    it("is no longer named once its role is connected again", async () => {
+      const { port, result } = await lampDrivenAt(2.4);
+      port.loseWrites();
+      act(() => port.emitStatus(false));
+      mockOpenSerialPort.mockResolvedValueOnce(supplyPort().transport);
+
+      await act(() => result.current.connectRole("lamp"));
+
+      expect(await act(() => result.current.rest())).toEqual([]);
+    });
+
+    it("is not named when nothing had driven it since the bench was last rested", async () => {
+      const { port, result } = await lampDrivenAt(2.4);
+      await act(() => result.current.rest());
+      port.loseWrites();
+      act(() => port.emitStatus(false));
+
+      expect(await act(() => result.current.rest())).toEqual([]);
+    });
+  });
+
+  // Leaving a lamp driven because another instrument's port died is the one outcome a bench
+  // must never see.
+  it("rests every instrument even when one before it fails", async () => {
+    const failing = supplyPort();
+    const lamp = supplyPort();
+    mockOpenSerialPort
+      .mockResolvedValueOnce(failing.transport)
+      .mockResolvedValueOnce(lamp.transport);
+    const twoLamps: CaptureProcedure = {
+      ...PROCEDURE,
+      instruments: [
+        { role: "dut" },
+        { role: "side_lamp", handshake: SUPPLY_HANDSHAKE },
+        { role: "lamp", handshake: SUPPLY_HANDSHAKE },
+      ],
+    };
+    const { result } = renderHook(() => useCalibrationRig(twoLamps, undefined));
+    await act(() => result.current.connectRole("side_lamp"));
+    await act(() => result.current.connectRole("lamp"));
+    failing.loseWrites();
+    lamp.sent.length = 0;
+
+    const failures = await act(() => result.current.rest());
+
+    expect(failures.map(({ name }) => name)).toEqual([SUPPLY_MODEL]);
+    expect(lamp.sent).toEqual([KIPRIM_COMMANDS.setCurrent(0)]);
   });
 
   describe("leaving the bench", () => {
@@ -825,6 +1028,23 @@ describe("useCalibrationRig", () => {
 
       expect(lamp.openings[1].sent).toEqual(["\r\n*IDN?\r\n", "CURR 1.500\r\n", "OUTP OFF\r\n"]);
       expect(reference.sent).toEqual(referenceHeard);
+    });
+
+    it("names a declared supply that may still be on by the name its lab gave it", async () => {
+      const lamp = declaredPort(LAMP);
+      mockOpenSerialPort.mockResolvedValue(lamp.transport);
+      const { result } = renderDeclaredRig();
+      await act(() => result.current.connectRole("lamp"));
+      await act(async () => {
+        await result.current.bindings.lamp?.setpoint?.applySetpoint("current_a", 1.5);
+      });
+
+      lamp.loseWrites();
+      act(() => lamp.emitStatus(false));
+
+      expect(await act(() => result.current.rest())).toEqual([
+        { name: LAMP.name, mayStillBeOn: true, message: "The device has been lost." },
+      ]);
     });
 
     it("refuses a value outside the declared limits before anything is sent", async () => {

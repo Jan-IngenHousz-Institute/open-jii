@@ -12,6 +12,7 @@ import type { RecordedBenchInstrumentList } from "@repo/api/domains/iot/calibrat
 import type {
   BenchInstrument,
   CaptureProcedure,
+  DeviceSetpointTarget,
   IDeviceDriver,
   IReopenableTransportAdapter,
   ITransportAdapter,
@@ -30,7 +31,6 @@ import {
   identifyBenchInstrument,
   identifyDeclaredInstrument,
   requiredRoles,
-  shutdownRig,
 } from "@repo/iot";
 
 import { openSerialPort } from "../useIotCommunication/useIotCommunication";
@@ -141,6 +141,23 @@ export interface RigRole {
   named?: NamedRevision;
 }
 
+/** Something on the bench that did not go back to its safe state. */
+export interface RestFailure {
+  /** What the operator knows it by: a declared instrument's name, a model, or the device's own name. */
+  name: string;
+  /** It drove a light, and nothing says the light went out since. */
+  mayStillBeOn: boolean;
+  /** Absent for a device that was gone before the bench was rested. */
+  message?: string;
+}
+
+/** The device under test, as the bench rests it. */
+interface DrivenDevice {
+  name: string;
+  setpoint: DeviceSetpointTarget;
+  isLost: boolean;
+}
+
 interface DeclaredRole {
   role: string;
   handshake: string;
@@ -177,6 +194,8 @@ interface FoundInstrument {
 }
 
 const IDLE: RigRoleStatus = { kind: "idle" };
+
+const UNNAMED_DEVICE = "device";
 
 async function releasePort(transport: ITransportAdapter | undefined): Promise<void> {
   await transport?.disconnect().catch(() => undefined);
@@ -226,6 +245,12 @@ export function rigSignature(procedure: CaptureProcedure | undefined): string {
   return signatureOf(declaredRolesOf(procedure));
 }
 
+function logRestFailures(failures: readonly RestFailure[]): void {
+  if (failures.length > 0) {
+    console.error("The bench could not be returned to rest:", failures);
+  }
+}
+
 /**
  * The bench around the device under test: a lamp supply and a reference sensor, each on a
  * serial port of its own, bound to the role its procedure declared by identity handshake.
@@ -244,6 +269,9 @@ export interface CalibrationRigOptions {
   rigDeclarations?: readonly CalibrationRigDeclaration[];
 
   isReadingRigDeclarations?: boolean;
+
+  /** What the device under test calls itself. */
+  deviceName?: string;
 }
 
 export function useCalibrationRig(
@@ -268,10 +296,16 @@ export function useCalibrationRig(
   /** Bind a unit held under another name to its role; the bench never renames it. */
   acceptRole(role: string): void;
   disconnectRole(role: string): Promise<void>;
-  /** Return every connected instrument to a safe state, keeping the ports open for a retry. */
-  rest(): Promise<void>;
+  /** What did not go back to its safe state, for the page to name until that role is back. */
+  restFailures: readonly RestFailure[];
+  /**
+   * Return every connected instrument to a safe state, keeping the ports open for a retry, and
+   * say what did not go: a light lost while it was driven is named until its role is connected
+   * again or the bench closes. A device being released keeps its power, and so its light.
+   */
+  rest(options?: { isReleasingDevice?: boolean }): Promise<RestFailure[]>;
   /** rest(), then close every port and forget them. */
-  shutdownAll(): Promise<void>;
+  shutdownAll(): Promise<RestFailure[]>;
 } {
   const shutdownOnUnmountRef = useRef(true);
   shutdownOnUnmountRef.current = options?.shutdownOnUnmount ?? true;
@@ -290,7 +324,11 @@ export function useCalibrationRig(
   const heldRef = useRef(new Map<string, HeldInstrument>());
   // A port nothing recognised, closed but kept, so a declaration is tried on that port and no other.
   const unrecognisedRef = useRef(new Map<string, IReopenableTransportAdapter>());
-  const releasingRef = useRef(new Set<string>());
+  const releasingRef = useRef(new Map<string, Promise<void>>());
+  // Instruments a run drove that have not taken their safe command since.
+  const drivenRef = useRef(new Set<BenchInstrument>());
+  const lostLightsRef = useRef(new Map<string, RestFailure>());
+  const [failuresByRole, setFailuresByRole] = useState<ReadonlyMap<string, RestFailure>>(new Map());
   // Bumped by shutdownAll so a connect already in flight cannot bind its port afterwards.
   const generationRef = useRef(0);
 
@@ -309,13 +347,36 @@ export function useCalibrationRig(
   );
 
   // One binding per connected device, so resting it knows which setpoints the run drove.
-  const dutSetpoint = useMemo(() => (dut ? bindDeviceSetpoints(dut) : undefined), [dut]);
-  const dutSetpointRef = useRef(dutSetpoint);
-  dutSetpointRef.current = dutSetpoint;
+  // It takes over what a device lost while lit was left with, so the light is switched off.
+  const drivenDeviceRef = useRef<DrivenDevice | undefined>(undefined);
+  const dutSetpoint = useMemo(
+    () => (dut ? bindDeviceSetpoints(dut, drivenDeviceRef.current?.setpoint.driven) : undefined),
+    [dut],
+  );
+  const { current: previousDevice } = drivenDeviceRef;
+  const wasLostWhileLit =
+    dut === undefined &&
+    previousDevice?.setpoint.isSelfPowered &&
+    previousDevice.setpoint.driven.length > 0;
+  if (wasLostWhileLit) {
+    drivenDeviceRef.current = { ...previousDevice, isLost: true };
+  } else {
+    drivenDeviceRef.current = dutSetpoint && {
+      name: options?.deviceName ?? UNNAMED_DEVICE,
+      setpoint: dutSetpoint,
+      isLost: false,
+    };
+  }
 
   const dutName = useMemo(() => (dut ? bindDeviceName(dut) : undefined), [dut]);
 
   const bindings = useMemo(() => {
+    // Noted before the write, as a light may have taken a setpoint whose write then failed.
+    const driveWith = (instrument: BenchInstrument) => (name: string, value: number) => {
+      drivenRef.current.add(instrument);
+      return instrument.applySetpoint(name, value);
+    };
+
     const rig: Partial<Record<string, RigBinding>> = {};
 
     if (dut) {
@@ -326,8 +387,12 @@ export function useCalibrationRig(
       };
     }
 
-    for (const [role, entry] of connected) {
-      rig[role] = bindBenchInstrument(entry.instrument);
+    for (const [role, { instrument }] of connected) {
+      const binding = bindBenchInstrument(instrument);
+      rig[role] = {
+        ...binding,
+        ...(binding.setpoint ? { setpoint: { applySetpoint: driveWith(instrument) } } : {}),
+      };
     }
 
     return rig;
@@ -372,28 +437,97 @@ export function useCalibrationRig(
     });
   }, []);
 
-  const disconnectRole = useCallback(
-    async (role: string) => {
-      const entry = connectedRef.current.get(role) ?? heldRef.current.get(role);
-      // The ref only catches up on the next render, so an in-flight release is tracked here:
-      // closing a port fires its own status callback, which asks for this again.
-      if (!entry || releasingRef.current.has(role)) {
-        return;
+  /** Names what a role left on, or stops naming the role. */
+  const nameFailure = useCallback((role: string, failure: RestFailure | null) => {
+    setFailuresByRole((previous) => {
+      if (failure === null && !previous.has(role)) {
+        return previous;
       }
 
-      releasingRef.current.add(role);
+      const next = new Map(previous);
+      next.delete(role);
+      return failure === null ? next : next.set(role, failure);
+    });
+  }, []);
+
+  const restDevice = useCallback(async (): Promise<RestFailure | null> => {
+    const { current: device } = drivenDeviceRef;
+    if (!device) {
+      return null;
+    }
+
+    const { name, setpoint, isLost } = device;
+    if (isLost) {
+      return { name, mayStillBeOn: true };
+    }
+
+    try {
+      await setpoint.rest();
+      return null;
+    } catch (error) {
+      // Only what a run drove is written to at rest, and the cable that powers it is still in.
+      return { name, mayStillBeOn: true, message: messageOf(error) };
+    }
+  }, []);
+
+  // A device lost with its light on is named at once. One connected after it is sent zero, which
+  // does no harm to another unit, and is named only when that fails.
+  useEffect(() => {
+    if (dut) {
+      lostLightsRef.current.delete(DUT_ROLE);
+    }
+    void restDevice().then((failure) =>
+      nameFailure(DUT_ROLE, failure ?? lostLightsRef.current.get(DUT_ROLE) ?? null),
+    );
+  }, [dut, nameFailure, restDevice]);
+
+  /** Sends an instrument its safe command. */
+  const restInstrument = useCallback(
+    async (instrument: BenchInstrument): Promise<RestFailure | null> => {
+      try {
+        await instrument.shutdown();
+        drivenRef.current.delete(instrument);
+        return null;
+      } catch (error) {
+        return {
+          name: instrument.label ?? instrument.model,
+          mayStillBeOn: drivenRef.current.has(instrument),
+          message: messageOf(error),
+        };
+      }
+    },
+    [],
+  );
+
+  const disconnectRole = useCallback(
+    (role: string): Promise<void> => {
+      const entry = connectedRef.current.get(role) ?? heldRef.current.get(role);
+      // Closing a port fires its own status callback, which asks for this again.
+      if (!entry || releasingRef.current.has(role)) {
+        return Promise.resolve();
+      }
+
+      // Taken out before the next render, so the bench is not rested through a closed port.
+      const stillConnected = new Map(connectedRef.current);
+      stillConnected.delete(role);
+      connectedRef.current = stillConnected;
       heldRef.current.delete(role);
       dropRole(role);
 
-      try {
-        await entry.instrument.destroy();
-      } catch (error) {
-        console.error("Rig disconnect error:", error);
-      }
-      await releasePort(entry.transport);
-      releasingRef.current.delete(role);
+      const release = (async () => {
+        const failure = await restInstrument(entry.instrument);
+        const lostLight = failure?.mayStillBeOn ? failure : null;
+        if (lostLight) {
+          lostLightsRef.current.set(role, lostLight);
+        }
+        nameFailure(role, lostLight);
+        await releasePort(entry.transport);
+        releasingRef.current.delete(role);
+      })();
+      releasingRef.current.set(role, release);
+      return release;
     },
-    [dropRole],
+    [dropRole, nameFailure, restInstrument],
   );
 
   const reporterFor = useCallback((role: string, generation: number) => {
@@ -445,6 +579,9 @@ export function useCalibrationRig(
         }
       });
 
+      lostLightsRef.current.delete(role);
+      nameFailure(role, null);
+
       if (canBeAcceptedByHand) {
         heldRef.current.set(role, { instrument, transport, reply, serial, declaration });
         report({ kind: "nameMismatch", model: instrument.model, reply, declaration });
@@ -461,7 +598,7 @@ export function useCalibrationRig(
         declaration,
       });
     },
-    [disconnectRole, reporterFor],
+    [disconnectRole, nameFailure, reporterFor],
   );
 
   const holdUnrecognised = useCallback(
@@ -687,33 +824,56 @@ export function useCalibrationRig(
 
   // Every instrument is attempted and every failure named: a lamp that would not go to
   // zero is exactly what the operator has to hear about.
-  const restAll = useCallback(async (instruments: BenchInstrument[]) => {
-    const failures: string[] = [];
+  const restAll = useCallback(
+    async (
+      entries: readonly (readonly [string, ConnectedInstrument])[],
+      isReleasingDevice = false,
+    ) => {
+      const failures = new Map<string, RestFailure>();
 
-    // The device first: its port belongs to the connection hook, which releases it only
-    // once this hook is done, so its rest must not queue behind the bench's serial writes.
-    await dutSetpointRef.current?.rest().catch((error: unknown) => {
-      failures.push(`device: ${messageOf(error)}`);
-    });
-    await shutdownRig(instruments).catch((error: unknown) => {
-      failures.push(messageOf(error));
-    });
+      // The device first: its port belongs to the connection hook, which releases it only
+      // once this hook is done, so its rest must not queue behind the bench's serial writes.
+      const deviceFailure = await restDevice();
+      if (deviceFailure) {
+        failures.set(DUT_ROLE, deviceFailure);
+      }
+      if (deviceFailure && isReleasingDevice) {
+        lostLightsRef.current.set(DUT_ROLE, deviceFailure);
+      }
 
-    if (failures.length > 0) {
-      throw new Error(failures.join("; "));
-    }
-  }, []);
+      for (const [role, { instrument }] of entries) {
+        const failure = await restInstrument(instrument);
+        if (failure) {
+          failures.set(role, failure);
+        }
+      }
+
+      // A port dropped just now names its light only once its safe command has failed.
+      await Promise.all(releasingRef.current.values());
+
+      // A device gone by now went dark with its cable.
+      if (!drivenDeviceRef.current) {
+        failures.delete(DUT_ROLE);
+      }
+      lostLightsRef.current.forEach((lost, role) => failures.set(role, lost));
+
+      setFailuresByRole((previous) => (previous.size + failures.size === 0 ? previous : failures));
+      return [...failures.values()];
+    },
+    [restDevice, restInstrument],
+  );
 
   const rest = useCallback(
-    () => restAll([...connectedRef.current.values()].map((entry) => entry.instrument)),
+    (options?: { isReleasingDevice?: boolean }) =>
+      restAll([...connectedRef.current], options?.isReleasingDevice),
     [restAll],
   );
 
   // One teardown at a time: the wizard's close, the unmount behind it and a change of
   // procedure can each ask for it, and the ports are rested and released exactly once.
-  const shutdownRef = useRef<Promise<void> | null>(null);
+  const shutdownRef = useRef<Promise<RestFailure[]> | null>(null);
 
-  const shutdownAll = useCallback((): Promise<void> => {
+  const shutdownAll = useCallback((): Promise<RestFailure[]> => {
     if (shutdownRef.current) {
       return shutdownRef.current;
     }
@@ -728,21 +888,26 @@ export function useCalibrationRig(
     setStatuses(new Map());
 
     const shutdown = (async () => {
-      try {
-        await restAll(entries.map(([, entry]) => entry.instrument));
-      } finally {
-        // Closing a port reports the close through the same callback a pulled cable uses,
-        // which asks for the role to be released again. The instruments are rested by now,
-        // so that second release could only write to a port that is already gone.
-        for (const [role] of entries) {
-          releasingRef.current.add(role);
-        }
-        await Promise.all(entries.map(([, entry]) => releasePort(entry.transport)));
-        for (const [role] of entries) {
-          releasingRef.current.delete(role);
-        }
-        shutdownRef.current = null;
+      const failures = await restAll(entries);
+
+      // Closing a port reports the close through the same callback a pulled cable uses,
+      // which asks for the role to be released again. The instruments are rested by now,
+      // so that second release could only write to a port that is already gone.
+      for (const [role] of entries) {
+        releasingRef.current.set(role, Promise.resolve());
       }
+      await Promise.all(entries.map(([, entry]) => releasePort(entry.transport)));
+      for (const [role] of entries) {
+        releasingRef.current.delete(role);
+      }
+
+      lostLightsRef.current.clear();
+      drivenRef.current.clear();
+      if (drivenDeviceRef.current?.isLost) {
+        drivenDeviceRef.current = undefined;
+      }
+      shutdownRef.current = null;
+      return failures;
     })();
 
     shutdownRef.current = shutdown;
@@ -763,9 +928,7 @@ export function useCalibrationRig(
       return;
     }
     previousSignatureRef.current = signature;
-    void shutdownAllRef.current().catch((error: unknown) => {
-      console.error("The bench could not be returned to rest:", error);
-    });
+    void shutdownAllRef.current().then(logRestFailures);
   }, [signature]);
 
   // Walking away from the wizard must not leave the lamp driving current.
@@ -774,16 +937,17 @@ export function useCalibrationRig(
       if (!shutdownOnUnmountRef.current) {
         return;
       }
-      void shutdownAllRef.current().catch((error: unknown) => {
-        console.error("The bench could not be returned to rest:", error);
-      });
+      void shutdownAllRef.current().then(logRestFailures);
     };
   }, []);
+
+  const restFailures = useMemo(() => [...failuresByRole.values()], [failuresByRole]);
 
   return {
     roles,
     bindings,
     instruments,
+    restFailures,
     hasEveryRequiredRole,
     isConnecting,
     connectRole,

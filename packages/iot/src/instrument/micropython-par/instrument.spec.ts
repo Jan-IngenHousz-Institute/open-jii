@@ -94,6 +94,24 @@ describe("MicroPythonParReference", () => {
 
   // The reboot prints its banner over the next few hundred milliseconds. Read straight
   // after identifying, the first value line used to be "MicroPython v1.24.0".
+  it("refuses a value the line lost a digit of, and gives the next read its own", async () => {
+    const transport = repl("412.5");
+    const instrument = await connected(transport);
+    vi.mocked(transport.send).mockImplementationOnce(() => {
+      setTimeout(() => {
+        transport.simulateData("getPAR()\r\n41");
+        transport.simulateDataLoss();
+        transport.simulateData(".5\r\n>>> ");
+      }, 0);
+      return Promise.resolve();
+    });
+
+    await expect(instrument.read("par")).rejects.toThrow(
+      "The serial line lost data during the reply",
+    );
+    await expect(instrument.read("par")).resolves.toBe(412.5);
+  });
+
   it("waits out the reboot banner so the first read is not taken from it", async () => {
     const instrument = await connected(repl("176.4"));
 

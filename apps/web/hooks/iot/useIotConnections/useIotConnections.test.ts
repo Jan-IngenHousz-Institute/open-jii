@@ -231,6 +231,29 @@ describe("useIotConnections", () => {
     expect(result.current.connections.map((c) => c.label)).toEqual(["Device #2"]);
   });
 
+  it("closes a lost device's port once, so the port can be chosen again", async () => {
+    const adapter = makeAdapter();
+    mockCreateAdapter.mockResolvedValue(adapter);
+    const connector = identifyAs("multispeq");
+    // Closing the transport reports false as the unplug before it did.
+    connector.destroy.mockImplementation(() => {
+      adapter.emitStatus(false);
+      return Promise.reject(new Error("The device has been lost."));
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { result, unmount } = renderHook(() => useIotConnections("multispeq"));
+    await act(() => result.current.connect("serial"));
+
+    await act(async () => {
+      adapter.emitStatus(false);
+      await Promise.resolve();
+    });
+    unmount();
+
+    expect(connector.destroy).toHaveBeenCalledTimes(1);
+    consoleError.mockRestore();
+  });
+
   // A caller that rests other hardware through these drivers has to release them last;
   // cleanup runs in hook order, so this hook's own would otherwise get there first.
   it("leaves the drivers to a caller that asked to release them itself", async () => {

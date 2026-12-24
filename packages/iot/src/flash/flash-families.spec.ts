@@ -10,6 +10,10 @@ describe("FLASH_FAMILY_SPECS", () => {
     }
   });
 
+  it("lets esptool-js pick the entry for an Ambit, whose console is on a serial bridge", () => {
+    expect(FLASH_FAMILY_SPECS.ambit.entry).toBe("classic");
+  });
+
   it("flashes an Ambyte with the stub at 460800 and leaves through the watchdog", () => {
     expect(FLASH_FAMILY_SPECS.ambyte).toMatchObject({
       chip: "ESP32-S3",

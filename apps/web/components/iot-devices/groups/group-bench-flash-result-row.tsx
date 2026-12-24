@@ -54,7 +54,8 @@ export function GroupBenchFlashResultRow({
 }: GroupBenchFlashResultRowProps) {
   const { t } = useTranslation("iot");
   const locale = useLocale();
-  const needsPerson = row.kind === "running" && row.needsPerson;
+  const personNeed = row.kind === "running" ? row.needsPerson : null;
+  const needsPerson = personNeed !== null;
 
   function stateLabel() {
     return needsPerson
@@ -117,24 +118,35 @@ export function GroupBenchFlashResultRow({
     );
   }
 
-  function renderDetail() {
-    switch (row.kind) {
-      case "waiting":
-        return null;
-      case "running":
-        return needsPerson ? (
+  function renderRunning(running: RunningRow) {
+    switch (running.needsPerson) {
+      case "choosePort":
+        return (
           <div className="space-y-2">
             <p className="text-sm">{t("iot.devices.firmware.flash.chooseAgain")}</p>
             <Button variant="outline" size="sm" onClick={onChooseAgain}>
               {t("iot.devices.firmware.flash.choosePort")}
             </Button>
           </div>
-        ) : (
+        );
+      case "replug":
+        return <p className="text-sm">{t("iot.devices.firmware.flash.stillSilent")}</p>;
+      case null:
+        return (
           <p role="status" className="text-muted-foreground flex items-center gap-2 text-xs">
             <Loader2 className="size-3.5 animate-spin" aria-hidden />
-            {stageText(row)}
+            {stageText(running)}
           </p>
         );
+    }
+  }
+
+  function renderDetail() {
+    switch (row.kind) {
+      case "waiting":
+        return null;
+      case "running":
+        return renderRunning(row);
       case "succeeded":
         return renderSucceeded(row);
       case "skipped":

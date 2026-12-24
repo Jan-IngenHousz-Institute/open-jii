@@ -151,6 +151,34 @@ describe("bench instrument registry", () => {
     expect(identification.serial).toBe("A4:CF:12:6B:3E:02");
   });
 
+  it("tells an identified reference that the line lost part of its reading", async () => {
+    const transport = createMockTransport();
+    const answers: Partial<Record<string, string>> = {
+      "hello\n": "MiniPAR,1.1,1.05\r\n",
+      "get_name\n": "Par_REF\r\n",
+      "par\n": "412.50\r\n",
+    };
+    vi.mocked(transport.send).mockImplementation((sent: string) => {
+      const answer = answers[sent] ?? "error:unknown_command\r\n";
+      setTimeout(() => transport.simulateData(answer), 0);
+      return Promise.resolve();
+    });
+    const { instrument } = identified(await identifyBenchInstrument(transport));
+    vi.mocked(transport.send).mockImplementationOnce(() => {
+      setTimeout(() => {
+        transport.simulateData("41");
+        transport.simulateDataLoss();
+        transport.simulateData(".50\r\n");
+      }, 0);
+      return Promise.resolve();
+    });
+
+    await expect(instrument.read?.("par")).rejects.toThrow(
+      "The serial line lost data during the reply",
+    );
+    await expect(instrument.read?.("par")).resolves.toBe(412.5);
+  });
+
   it("carries no serial for an instrument that reports none", async () => {
     const transport = respondingWith("KIPRIM,DC310S,25011669,FV:V5.2.0\n");
 
@@ -446,6 +474,25 @@ describe("bench instrument registry", () => {
 
       expect(transport.send).toHaveBeenCalledExactlyOnceWith("\r\n*IDN?\r\n");
       expect(lines).toEqual(["RIGOL TECHNOLOGIES,DP832", "READY"]);
+    });
+
+    it("refuses an answer the line lost part of, and takes the next one", async () => {
+      const transport = respondingWith("RIGOL TECHNOLOGIES,DP832\r\n");
+      vi.mocked(transport.send).mockImplementationOnce(() => {
+        setTimeout(() => {
+          transport.simulateData("RIGOL TECH");
+          transport.simulateDataLoss();
+          transport.simulateData("OGIES,DP832\r\n");
+        }, 0);
+        return Promise.resolve();
+      });
+
+      await expect(askPort(transport, "*IDN?", "crlf")).rejects.toThrow(
+        "The serial line lost data during the reply",
+      );
+      await expect(askPort(transport, "*IDN?", "crlf")).resolves.toEqual([
+        "RIGOL TECHNOLOGIES,DP832",
+      ]);
     });
 
     it("answers no lines for a port that stays silent", async () => {

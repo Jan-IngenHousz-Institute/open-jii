@@ -10,12 +10,15 @@ export type MockTransport = ITransportAdapter & {
    * does: a sequence cut at a chunk's end comes out with the next chunk.
    */
   simulateBytes: (data: Uint8Array) => void;
+  /** The line breaks and reads on, as web serial reports it. */
+  simulateDataLoss: () => void;
 };
 
 /** Transport stub with the concrete adapters' single-callback replace semantics. */
 export function createMockTransport(): MockTransport {
   let dataCallback: ((data: string) => void) | undefined;
   let bytesCallback: ((data: Uint8Array) => void) | undefined;
+  let dataLostCallback: (() => void) | undefined;
   const decoder = new TextDecoder();
 
   return {
@@ -28,6 +31,9 @@ export function createMockTransport(): MockTransport {
     onBytesReceived: vi.fn((cb: (data: Uint8Array) => void) => {
       bytesCallback = cb;
     }),
+    onDataLost: vi.fn((cb: () => void) => {
+      dataLostCallback = cb;
+    }),
     onStatusChanged: vi.fn(),
     disconnect: vi.fn().mockResolvedValue(undefined),
     simulateData(data: string) {
@@ -36,6 +42,9 @@ export function createMockTransport(): MockTransport {
     simulateBytes(data: Uint8Array) {
       bytesCallback?.(data);
       dataCallback?.(decoder.decode(data, { stream: true }));
+    },
+    simulateDataLoss() {
+      dataLostCallback?.();
     },
   };
 }

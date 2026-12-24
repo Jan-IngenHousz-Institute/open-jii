@@ -186,6 +186,17 @@ describe("FirmwareFlashPanel", () => {
     expect(connect).toHaveBeenCalled();
   });
 
+  it("says before the flash that an Ambit must be on its serial adapter, and nothing of an Ambyte", () => {
+    const { unmount } = renderPanel("1.3.0");
+    expect(screen.getByText("iot.devices.firmware.flash.ambitAdapter")).toBeInTheDocument();
+    unmount();
+
+    renderAmbyte();
+
+    expect(screen.getByText("iot.devices.firmware.flash.plugIn")).toBeInTheDocument();
+    expect(screen.queryByText("iot.devices.firmware.flash.ambitAdapter")).not.toBeInTheDocument();
+  });
+
   it("asks the unit on a port it was handed at once, with no port to choose meanwhile", () => {
     withState({ kind: "readingUnit" });
     const handed = { port: PORT, grantedBefore: [PORT] };
@@ -425,6 +436,15 @@ describe("FirmwareFlashPanel", () => {
     renderPanel("1.3.0");
 
     expect(screen.getByText("iot.devices.firmware.flash.stage.verifying")).toBeInTheDocument();
+  });
+
+  it("says to plug a unit in again that stays silent after its restart, with no port to choose", () => {
+    withState({ kind: "running", stage: "restarting", route: "silent" });
+
+    renderPanel("1.3.0");
+
+    expect(screen.getByText("iot.devices.firmware.flash.stillSilent")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("shows the restart, and asks for the port again when it did not come back", async () => {

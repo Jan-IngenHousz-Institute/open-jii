@@ -256,10 +256,20 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
    set everything up before you select **Continue** or **Record**. **Stop** ends
-   the run without recording anything. If the platform cannot be reached when the
-   run ends, the readings stay on the page and **Record these readings again** sends
+   the run without recording anything. If the serial line loses data while the
+   device or an instrument answers, that reading is not used and the run stops with
+   the reason, so run it again. If the platform cannot be reached when the run
+   ends, the readings stay on the page and **Record these readings again** sends
    them once more. If the platform refuses them, the page says why, and you start a
    new run.
+   When a run stops or ends, the bench switches off every light it drove. The page
+   names a light that may still be on, whichever step you are at: switch it off by
+   hand. That can be any lamp, supply or device that did not take the command to
+   switch off, or a lamp, a supply or a MultispeQ whose cable came loose while it
+   was lit, since each of them keeps its light without the cable. An Ambit gets its
+   power from the cable, so it goes dark with it. The page stops naming a lamp or a
+   supply once you connect it again. A MultispeQ you connect again is switched off
+   at once, and stays named only if that fails.
    A step that names the unit asks first, showing the name the unit holds now
    beside the one from the device's record. **Write the name** writes it and reads
    it back; **Cancel the run** ends the run with nothing written. If the unit reads
@@ -310,10 +320,11 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    verified may have reached the device in part, so do not trust the device
    until it is written again: the session counts as written only once every
    block still in force is verified, and until then its record offers **Write
-   to device**. A later approval on the device replaces the blocks it holds
-   too. The step names those and leaves them out. Once every block is
-   replaced, nothing of the session can be written, and the step says so if
-   you try.
+   to device**. A MiniPAR whose PAR write fails part way gets the pair it held
+   before written back, if its firmware can report that pair. A later approval
+   on the device replaces the blocks it holds too. The step names those and
+   leaves them out. Once every block is replaced, nothing of the session can be
+   written, and the step says so if you try.
    **Finish without writing** leaves the coefficients approved on record only.
 6. **Done.** A summary of what was measured, approved and verified on the
    device. Started from a procedure's page, it also links to the device's
@@ -444,6 +455,10 @@ device, its row says that too, with **Try again**.
    optional, and ends the run at any other step. The screen stays on during the run.
    **Stop**, or closing the screen, ends the run, and a stopped run is not a
    calibration.
+   When a run stops or ends, the phone switches off the light it drove on the
+   device. If that fails, for example because the connection dropped, the screen
+   says the light may still be on: switch it off by hand. A run you close stays on
+   its last screen then, so you can read this before you close it again.
 4. Wait while openJII records the run and computes its fit, which can take up to a
    minute. Then review it. Each block shows its coefficients next to the ones in
    force now, once the phone has read those, and the quality verdict where the
@@ -524,7 +539,9 @@ bench did not recognise.
 1. Set the **Baud rate** and **Line ending**. The port opens with 8 data bits,
    one stop bit and no parity, and every command ends with that line ending.
 2. Enter an **Identity command**, such as `*IDN?`, and select **Send**. It goes
-   to that role's port and nowhere else.
+   to that role's port and nowhere else. If the page says the serial line lost
+   data, no reply is shown: send the command again, and check the baud rate if it
+   keeps saying so.
 3. Pick the line of the **Reply** that names the instrument. The bench takes its
    **Identity text** from it. A line of three or more parts separated by commas is
    shortened to the first two, or to as many as it takes to include the name the

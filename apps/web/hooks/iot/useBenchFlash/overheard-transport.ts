@@ -16,6 +16,11 @@ export class OverheardTransport implements ITransportAdapter {
     return this.heard.trim();
   }
 
+  /** Whether anything came at all, a bare line break included. */
+  get hasPrinted(): boolean {
+    return this.heard !== "";
+  }
+
   isConnected(): boolean {
     return this.adapter.isConnected();
   }
@@ -26,6 +31,10 @@ export class OverheardTransport implements ITransportAdapter {
 
   onDataReceived(listener: (data: string) => void): void {
     this.listener = listener;
+  }
+
+  onDataLost(listener: () => void): void {
+    this.adapter.onDataLost?.(listener);
   }
 
   onStatusChanged(listener: (connected: boolean, error?: Error) => void): void {

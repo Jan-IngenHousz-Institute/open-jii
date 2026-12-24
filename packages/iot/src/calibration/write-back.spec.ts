@@ -24,7 +24,9 @@ interface ConsoleState {
  * spectral writer answers in JSON with six decimals, and both readbacks report the
  * stored values with six decimals.
  */
-function miniparConsole(overrides: Partial<Record<string, string>> = {}): MockTransport & {
+function miniparConsole(
+  overrides: Partial<Record<string, string | ((previousSends: number) => string)>> = {},
+): MockTransport & {
   sent: string[];
   state: ConsoleState;
 } {
@@ -58,9 +60,12 @@ function miniparConsole(overrides: Partial<Record<string, string>> = {}): MockTr
 
   vi.mocked(transport.send).mockImplementation((payload: string) => {
     const line = payload.trim();
-    sent.push(line);
     const [name = ""] = line.split(",");
-    const answer = overrides[name] ?? reply(line);
+    const previousSends = sent.filter((earlier) => earlier.split(",")[0] === name).length;
+    sent.push(line);
+    const override = overrides[name];
+    const answer =
+      typeof override === "function" ? override(previousSends) : (override ?? reply(line));
     setTimeout(() => transport.simulateData(answer), 0);
     return Promise.resolve();
   });
@@ -74,6 +79,9 @@ interface AmbitState {
   parSlope: number;
   parIntercept: number;
 }
+
+/** `get_cal_par` on a unit nobody calibrated. */
+const HELD_PAIR = "\nslope=1.000000,intercept=0.000000\n";
 
 /** The dump `reboot` prints, carrying the coefficients the device holds by then. */
 function ambitBootDump(state: Pick<AmbitState, "spec" | "act" | "adpd">): string {
@@ -338,6 +346,7 @@ describe("writeCalibrationBlocks", () => {
       par: {
         verified: true,
         exchanges: [
+          { command: "get_cal_par", reply: "slope=1.000000,intercept=0.000000" },
           { command: "cal_par_slope,0.96", reply: "0.96" },
           { command: "cal_par_intercept,-1.08", reply: "-1.08" },
           { command: "get_cal_par", reply: "slope=0.960000,intercept=-1.080000" },
@@ -345,6 +354,7 @@ describe("writeCalibrationBlocks", () => {
       },
     });
     expect(transport.sent).toEqual([
+      "get_cal_par",
       "cal_par_slope,0.96",
       "cal_par_intercept,-1.08",
       "get_cal_par",
@@ -369,6 +379,7 @@ describe("writeCalibrationBlocks", () => {
     expect(results).toMatchObject({ par: { verified: true } });
     expect(results.par.error).toBeUndefined();
     expect(transport.sent).toEqual([
+      "get_cal_par",
       "cal_par_slope,0.963412",
       "cal_par_intercept,-1.0826",
       "get_cal_par",
@@ -400,7 +411,7 @@ describe("writeCalibrationBlocks", () => {
 
     await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, { sleep });
 
-    expect(sleep.mock.calls).toEqual([[300], [300]]);
+    expect(sleep.mock.calls).toEqual([[300], [300], [300]]);
   });
 
   // A wrong echo is the first signal that a write did not take.
@@ -414,23 +425,52 @@ describe("writeCalibrationBlocks", () => {
     expect(results.par.error).toMatch(/did not confirm "par.intercept"/);
   });
 
-  it("keeps the commands sent and the replies got up to where a block broke off", async () => {
-    const transport = miniparConsole({ cal_par_intercept: "\n0.00\n" });
+  // A new slope against the old offset is a calibration nobody made.
+  it("writes the previous pair back when the second command fails, and keeps every exchange", async () => {
+    const transport = miniparConsole({
+      cal_par_intercept: (previousSends) =>
+        previousSends === 0 ? "error:out_of_range\n" : "\n0.00\n",
+    });
     driver.initialize(transport);
 
     const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
-    expect(results.par.error).toMatch(/did not confirm "par.intercept"/);
+    expect(results.par.error).toBe(
+      'MiniPAR replied error:out_of_range; what the device held before ("par.slope" 1, "par.intercept" 0) was written back and read back',
+    );
     expect(results.par.exchanges).toEqual([
+      { command: "get_cal_par", reply: "slope=1.000000,intercept=0.000000" },
       { command: "cal_par_slope,0.96", reply: "0.96" },
-      { command: "cal_par_intercept,-1.08", reply: "0.00" },
+      {
+        command: "cal_par_intercept,-1.08",
+        reply: null,
+        error: "MiniPAR replied error:out_of_range",
+      },
+      { command: "cal_par_slope,1", reply: "1.00" },
+      { command: "cal_par_intercept,0", reply: "0.00" },
+      { command: "get_cal_par", reply: "slope=1.000000,intercept=0.000000" },
     ]);
+    expect(transport.state).toMatchObject({ slope: 1, intercept: 0 });
+  });
+
+  it("writes nothing when the pair the device holds cannot be read", async () => {
+    const transport = miniparConsole({ get_cal_par: "\n???\n" });
+    driver.initialize(transport);
+
+    const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
+
+    expect(results.par.verified).toBe(false);
+    expect(results.par.error).toMatch(/so nothing was written: "\?\?\?"/);
+    expect(transport.sent).toEqual(["get_cal_par"]);
   });
 
   // The echo can agree while the stored value does not; the readback is the last word.
   it("reports a block unverified when the readback disagrees with what was written", async () => {
-    const transport = miniparConsole({ get_cal_par: "\nslope=0.950000,intercept=-1.080000\n" });
+    const transport = miniparConsole({
+      get_cal_par: (previousSends) =>
+        previousSends === 0 ? HELD_PAIR : "\nslope=0.950000,intercept=-1.080000\n",
+    });
     driver.initialize(transport);
 
     const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
@@ -440,7 +480,9 @@ describe("writeCalibrationBlocks", () => {
   });
 
   it("reports a block unverified when the readback leaves out a written coefficient", async () => {
-    const transport = miniparConsole({ get_cal_par: "\nslope=0.960000\n" });
+    const transport = miniparConsole({
+      get_cal_par: (previousSends) => (previousSends === 0 ? HELD_PAIR : "\nslope=0.960000\n"),
+    });
     driver.initialize(transport);
 
     const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
@@ -450,13 +492,15 @@ describe("writeCalibrationBlocks", () => {
   });
 
   it("reports a block unverified when the readback cannot be read", async () => {
-    const transport = miniparConsole({ get_cal_par: "\n???\n" });
+    const transport = miniparConsole({
+      get_cal_par: (previousSends) => (previousSends === 0 ? HELD_PAIR : "\n???\n"),
+    });
     driver.initialize(transport);
 
     const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
-    expect(results.par.error).toBe('Device readback for "par" could not be read');
+    expect(results.par.error).toMatch(/^Device readback for "par" could not be read; /);
     expect(results.par.exchanges).toContainEqual({ command: "get_cal_par", reply: "???" });
   });
 
@@ -478,16 +522,18 @@ describe("writeCalibrationBlocks", () => {
   });
 
   it("reports a block unverified when the device stops answering at the readback", async () => {
-    const transport = miniparConsole({ get_cal_par: "" });
+    const transport = miniparConsole({
+      get_cal_par: (previousSends) => (previousSends === 0 ? HELD_PAIR : ""),
+    });
     driver.initialize(transport);
 
     const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
     expect(results.par.error).toMatch(/timeout/i);
-    const readback = results.par.exchanges.find(({ command }) => command === "get_cal_par");
-    expect(readback?.reply).toBeNull();
-    expect(readback?.error).toBe(results.par.error);
+    const readbacks = results.par.exchanges.filter(({ command }) => command === "get_cal_par");
+    expect(readbacks[1]?.reply).toBeNull();
+    expect(readbacks[1]?.error).toMatch(/timeout/i);
   });
 
   it("keeps a NUL in a refused write's device line as a replacement character in the block's error", async () => {
@@ -497,14 +543,12 @@ describe("writeCalibrationBlocks", () => {
     const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
-    expect(results.par.error).toBe("MiniPAR replied error:out_of\uFFFDrange");
-    expect(results.par.exchanges).toEqual([
-      {
-        command: "cal_par_slope,0.96",
-        reply: null,
-        error: "MiniPAR replied error:out_of\uFFFDrange",
-      },
-    ]);
+    expect(results.par.error).toContain("MiniPAR replied error:out_of\uFFFDrange");
+    expect(results.par.exchanges).toContainEqual({
+      command: "cal_par_slope,0.96",
+      reply: null,
+      error: "MiniPAR replied error:out_of\uFFFDrange",
+    });
   });
 
   it("keeps a reply's stray NUL as a replacement character, so the record can hold it", async () => {
@@ -513,7 +557,7 @@ describe("writeCalibrationBlocks", () => {
 
     const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
-    expect(results.par.exchanges[0]).toEqual({
+    expect(results.par.exchanges).toContainEqual({
       command: "cal_par_slope,0.96",
       reply: "0.96\uFFFD",
     });
@@ -526,7 +570,7 @@ describe("writeCalibrationBlocks", () => {
     const results = await writeCalibrationBlocks(driver, "minipar", MINIPAR_BLOCKS, noSleep);
 
     expect(results.par.verified).toBe(false);
-    expect(transport.sent).toEqual(["cal_par_slope,0.96"]);
+    expect(transport.sent).not.toContain("cal_par_intercept,-1.08");
   });
 
   it("surfaces a firmware error reply as the block's error", async () => {

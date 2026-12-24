@@ -692,7 +692,7 @@ describe("GroupBenchFlash", () => {
       (report) =>
         new Promise((resolve) => {
           report.onStage("restarting");
-          report.onNeedsPerson(true);
+          report.onNeedsPerson("choosePort");
           flasher.onOffer = () => {
             resolve({
               end: { kind: "succeeded", version: "1.4.0" },
@@ -721,6 +721,29 @@ describe("GroupBenchFlash", () => {
     expect(requestPort).toHaveBeenCalledTimes(1);
     expect(flasher.offered).toEqual([chosen]);
     expect(events.at(-1)).toBe("reopen unit-Leaf 1 on port");
+  });
+
+  it("says to plug a silent unit in again, with no port to choose, while its check goes on", async () => {
+    const leaf = ambit("Leaf 1", 1);
+    mountBench({ members: [leaf], units: [unitFor(leaf)] });
+    flasher.scripts.set(
+      leaf.deviceId,
+      (report) =>
+        new Promise(() => {
+          report.onStage("restarting");
+          report.onNeedsPerson("replug");
+        }),
+    );
+
+    render(<GroupBenchContent />);
+
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "iot.groups.bench.flash.start:1" }));
+    const waiting = await resultsRow("Leaf 1");
+    expect(within(waiting).getByText("iot.groups.bench.flash.row.needsPerson")).toBeVisible();
+    expect(within(waiting).getByText("iot.devices.firmware.flash.stillSilent")).toBeVisible();
+    expect(within(waiting).queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("shows each member's latest flash from the record after a reload, with no waiting rows", async () => {
