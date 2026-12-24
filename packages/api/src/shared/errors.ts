@@ -275,9 +275,12 @@ export const zUnitSwappedDetails = z.object({
   reportedSerial: z.string(),
 });
 
-/** The values of a `UNIT_IS_OTHER_DEVICE` refusal: the unit's address, and the device it is registered as. */
+/**
+ * The values of a `UNIT_IS_OTHER_DEVICE` refusal: the unit's address, spelled as the other device is
+ * registered, which a search of the devices finds. That device is not named, because whoever reads
+ * the flash's record may not be allowed to see it.
+ */
 export const zUnitIsOtherDeviceDetails = z.object({
-  deviceName: z.string(),
   reportedSerial: z.string(),
 });
 

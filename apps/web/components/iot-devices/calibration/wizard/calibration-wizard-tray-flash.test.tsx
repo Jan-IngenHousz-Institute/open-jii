@@ -276,9 +276,14 @@ describe("a tray that flashes with the bench's own flasher", { timeout: 40_000 }
     expect(bench.writes).toBe(0);
   });
 
-  it("writes nothing to a unit named by hand whose chip is another device's, and says whose it is", async () => {
+  it("writes nothing to a unit named by hand whose chip is another device's, and says under which address", async () => {
     bench.namesItself = false;
-    const other = createIotDevice({ deviceType: "minipar", serialNumber: MAC, name: "MiniPAR 12" });
+    const registered = MAC.toUpperCase().replaceAll(":", "-");
+    const other = createIotDevice({
+      deviceType: "minipar",
+      serialNumber: registered,
+      name: "MiniPAR 12",
+    });
     const lookup = server.mount(contract.iot.lookupIotDevice, { body: { device: other } });
     const { finish } = serveRecord(LABELLED.id);
     await openTray();
@@ -291,17 +296,18 @@ describe("a tray that flashes with the bench's own flasher", { timeout: 40_000 }
 
     expect(
       await screen.findByText(
-        /errors\.reason\.UNIT_IS_OTHER_DEVICE:MiniPAR 12/,
+        new RegExp(`errors\\.reason\\.UNIT_IS_OTHER_DEVICE:${registered}`),
         {},
         { timeout: 10_000 },
       ),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/MiniPAR 12/)).not.toBeInTheDocument();
     expect(finish.body).toEqual({
       outcome: "failed",
       failure: {
         step: "check_unit",
         code: "UNIT_IS_OTHER_DEVICE",
-        values: { deviceName: "MiniPAR 12", reportedSerial: MAC },
+        values: { reportedSerial: registered },
       },
     });
     expect(bench.writes).toBe(0);

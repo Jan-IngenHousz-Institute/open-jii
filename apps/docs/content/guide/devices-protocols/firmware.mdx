@@ -99,8 +99,9 @@ stops before the first write, with the reason, in three cases:
 
 - The unit gave another MAC when you chose its port, so it was swapped since. The
   reason names both MACs.
-- The MAC is registered as another device that you can see. The reason names that
-  device, so you can flash it from its own page instead.
+- The MAC is registered as another device that you can see. The reason gives the
+  address that device is registered under. Search **Devices** for it to find the
+  device and flash it from its own page instead.
 - The platform does not answer. This is the only check there is for such a device,
   so flash again once the platform can be reached.
 

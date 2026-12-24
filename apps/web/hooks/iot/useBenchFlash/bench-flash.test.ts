@@ -259,31 +259,25 @@ describe("BenchFlash", () => {
     expect(result).toEqual({ outcome: "succeeded" });
   });
 
-  it("refuses a chip registered as another device, naming that device by its name or its serial", async () => {
+  it("refuses a chip registered as another device, by the serial that device is registered under", async () => {
     const asked: string[] = [];
-    const registeredAs = (name: string | null) => (chipMac: string) => {
-      asked.push(chipMac);
-      return Promise.resolve({ name, serialNumber: DEVICE_SERIAL });
-    };
 
-    const named = await flashOnce({
+    const { result, unit } = await flashOnce({
       deviceSerial: "AMB-07",
-      otherDeviceOf: registeredAs("Ambit 12"),
+      otherDeviceOf: (chipMac) => {
+        asked.push(chipMac);
+        return Promise.resolve({ serialNumber: "94-A9-90-1C-2B-3D" });
+      },
     });
-    const nameless = await flashOnce({ deviceSerial: "AMB-07", otherDeviceOf: registeredAs(null) });
 
-    expect(failureOf(named.result)).toEqual({
+    expect(failureOf(result)).toEqual({
       step: "check_unit",
       code: "UNIT_IS_OTHER_DEVICE",
-      values: { deviceName: "Ambit 12", reportedSerial: UNIT_MAC },
+      values: { reportedSerial: "94-A9-90-1C-2B-3D" },
     });
-    expect(failureOf(nameless.result)?.values).toEqual({
-      deviceName: DEVICE_SERIAL,
-      reportedSerial: UNIT_MAC,
-    });
-    expect(asked).toEqual([UNIT_MAC, UNIT_MAC]);
-    expect(named.unit.hasWritten).toBe(false);
-    expect(named.unit.calls.slice(-2)).toEqual(["leave", "close"]);
+    expect(asked).toEqual([UNIT_MAC]);
+    expect(unit.hasWritten).toBe(false);
+    expect(unit.calls.slice(-2)).toEqual(["leave", "close"]);
   });
 
   it("writes nothing when the platform does not say whose the chip is", async () => {

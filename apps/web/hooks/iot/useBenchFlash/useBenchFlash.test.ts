@@ -460,7 +460,7 @@ describe("useBenchFlash", () => {
     expect(unit.memory.has(0)).toBe(false);
   });
 
-  it("writes nothing to a chip registered as another device, and names that device", async () => {
+  it("writes nothing to a chip registered as another device, and keeps that device's name out of the record", async () => {
     await serveRelease();
     const record = serveRecord();
     const lookup = server.mount(contract.iot.lookupIotDevice, {
@@ -476,7 +476,7 @@ describe("useBenchFlash", () => {
       failure: {
         step: "check_unit",
         code: "UNIT_IS_OTHER_DEVICE",
-        values: { deviceName: "Ambit 12", reportedSerial: MAC },
+        values: { reportedSerial: MAC },
       },
     });
     expect(unit.memory.has(0)).toBe(false);

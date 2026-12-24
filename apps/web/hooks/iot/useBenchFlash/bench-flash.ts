@@ -141,7 +141,7 @@ export interface UnitNetworkCheck {
 }
 
 /** Another registered device than the one a flash is meant for. */
-export type OtherDevice = Pick<IotDevice, "name" | "serialNumber">;
+export type OtherDevice = Pick<IotDevice, "serialNumber">;
 
 export interface BenchFlashParts {
   spec: FlashFamilySpec;
@@ -402,7 +402,7 @@ export class BenchFlash {
       throw new FlashStopped({
         step: "check_unit",
         code: "UNIT_IS_OTHER_DEVICE",
-        values: { deviceName: other.name ?? other.serialNumber, reportedSerial: chipMac },
+        values: { reportedSerial: other.serialNumber },
       });
     }
   }
