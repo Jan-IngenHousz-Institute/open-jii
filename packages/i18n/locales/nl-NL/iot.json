@@ -563,6 +563,7 @@
             "choosingPort": "Kies de poort van het exemplaar in het venster van de browser.",
             "readingUnit": "Het exemplaar vragen welke firmware het draait",
             "downloading": "De release downloaden en de images controleren",
+            "confirmingUnit": "Controleren of het exemplaar van dit apparaat nog op de poort zit",
             "connecting": "Verbinden met de bootloader van het exemplaar en controleren of het dit apparaat is",
             "writingRelease": "De release schrijven",
             "writing": "{{image}} schrijven",

@@ -10,6 +10,7 @@ import type { SerialPort } from "@repo/iot/transport/web";
 
 import { GroupBenchFlashRun } from "./group-bench-flash-run";
 import type {
+  BenchUnitReader,
   GroupFlashMember,
   GroupFlashRow,
   GroupRunAction,
@@ -585,10 +586,19 @@ function credentialsRunOver(
 ) {
   const events: string[] = [];
   const issue = fakeIssuer(events, refused);
-  const run = runOver(members, scripts, { kind: "credentials", issuer: issue.issuer }, events);
+  /** What a unit names when asked again, for one that no longer names its member's serial. */
+  const asked = new Map<string, () => string | undefined>();
+  const units: BenchUnitReader = {
+    readSerial: (unitId) => {
+      const answer = asked.get(unitId) ?? (() => unitId.replace("unit-", "serial-"));
+      return Promise.resolve(answer());
+    },
+  };
+  const action: GroupRunAction = { kind: "credentials", issuer: issue.issuer, units };
+  const run = runOver(members, scripts, action, events);
   issue.state.run = run.run;
 
-  return { ...run, issue };
+  return { ...run, issue, asked };
 }
 
 function ambyte(deviceId: string, overrides: Partial<GroupFlashMember> = {}): GroupFlashMember {
@@ -704,6 +714,47 @@ describe("GroupBenchFlashRun over Credentials", () => {
       reason: { code: "RELEASE_NOT_SIGNED" },
     });
     expect(run.last("y2")).toEqual({ kind: "succeeded", version: "1.4.0" });
+  });
+
+  it("issues nothing for a member whose unit was swapped, fell silent or was unplugged during the release check", async () => {
+    const run = credentialsRunOver([ambyte("y1"), ambyte("y2"), ambyte("y3"), ambyte("y4")], {
+      y4: succeeds(fakePort()),
+    });
+    run.asked.set("unit-y1", () => "serial-other");
+    run.asked.set("unit-y2", () => undefined);
+    run.asked.set("unit-y3", () => {
+      run.gone.add("unit-y3");
+      return undefined;
+    });
+
+    await run.run.run();
+
+    expect(run.issue.calls).toEqual(["y4"]);
+    expect(run.events.slice(0, 5)).toEqual([
+      "check y1",
+      "check y2",
+      "check y3",
+      "check y4",
+      "issue y4 v1.4.0",
+    ]);
+    expect(run.last("y1")).toEqual({
+      kind: "failed",
+      reason: {
+        code: "UNIT_MISMATCH",
+        values: { deviceSerial: "serial-y1", reportedSerial: "serial-other" },
+      },
+      step: "check_unit",
+    });
+    expect(run.last("y2")).toEqual({
+      kind: "failed",
+      reason: { code: "UNIT_SILENT", values: {} },
+      step: "check_unit",
+    });
+    expect(run.last("y3")).toEqual({
+      kind: "skipped",
+      reason: { code: "UNIT_NOT_CONNECTED", values: {} },
+    });
+    expect(run.last("y4")).toEqual({ kind: "succeeded", version: "1.4.0" });
   });
 
   it("fails a member the platform refuses at the issue step, touching no port, and goes on", async () => {

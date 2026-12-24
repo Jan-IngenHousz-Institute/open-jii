@@ -1199,6 +1199,7 @@
       "NO_RELEASE_PICKED": "No release was picked for the {{productName}} devices, so this one was skipped.",
       "RELEASES_NOT_READ": "The {{productName}} releases could not be read, so this device was skipped.",
       "UNIT_NOT_CONNECTED": "The unit was no longer connected to this computer when its turn came, so this device was skipped. Connect it and start again.",
+      "UNIT_SILENT": "The unit no longer answers on its port, so no credentials were issued and nothing was written. Plug it in again, wait until it has started, then try again.",
       "FLASH_NOT_RECORDED": "The platform did not record this write, so nothing was written to the unit.",
       "FLASH_RESULT_NOT_RECORDED": "The write ran, but the platform did not record its result. Check which firmware the unit reports before using it.",
       "TRANSFER_DISABLED": "Moving devices is not available to you yet.",

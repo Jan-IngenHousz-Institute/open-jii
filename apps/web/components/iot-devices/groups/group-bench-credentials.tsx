@@ -11,6 +11,7 @@ import { BenchSettingsIssuer } from "@/hooks/iot/useGroupBenchFlash/bench-settin
 import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type {
   BenchHandOver,
+  BenchUnitReader,
   GroupFlashMember,
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type { GroupBenchFlashControls } from "@/hooks/iot/useGroupBenchFlash/useGroupBenchFlash";
@@ -47,7 +48,7 @@ interface GroupBenchCredentialsProps {
   members: IotDeviceGroupMember[];
   /** The unit each member is on this computer through. */
   unitByMember: ReadonlyMap<string, BenchUnit>;
-  bench: BenchHandOver;
+  bench: BenchHandOver & BenchUnitReader;
   flash: GroupBenchFlashControls;
   onActionChange: (action: GroupBenchAction) => void;
 }
@@ -147,7 +148,7 @@ export function GroupBenchCredentials({
       timezone: timezone.trim(),
     });
 
-    await flash.start(runMembers, bench, { kind: "credentials", issuer });
+    await flash.start(runMembers, bench, { kind: "credentials", issuer, units: bench });
     // What the operator typed lives for the run only.
     form.reset(ambyteSettingsDefaults());
   }

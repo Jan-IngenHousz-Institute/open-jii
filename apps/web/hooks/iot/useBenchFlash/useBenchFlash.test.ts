@@ -483,6 +483,56 @@ describe("useBenchFlash", () => {
     expect(result.current.state).toEqual(readyUnit(null, { kind: "unknown" }));
   });
 
+  describe("asked once more before its certificate is replaced", () => {
+    const READY = readyUnit("1.3.0", DECLARES_NONE);
+
+    async function confirm(ready: ReadyUnit) {
+      const { result } = renderHook(() => useCheckedFlash(AMBYTE));
+      const isThere = await act(() => result.current.confirmUnit(ready));
+      return { isThere, state: result.current.state };
+    }
+
+    it("lets a unit that still names the device's MAC through", async () => {
+      unit.serial = unit.mac;
+
+      expect(await confirm(READY)).toEqual({ isThere: true, state: READY });
+    });
+
+    it("stops with the other unit's MAC when another one is on the port by now", async () => {
+      unit.serial = "94:a9:90:1c:2b:3e";
+
+      expect(await confirm(READY)).toEqual({
+        isThere: false,
+        state: {
+          kind: "otherUnit",
+          values: { deviceSerial: SERIAL, reportedSerial: "94:a9:90:1c:2b:3e" },
+        },
+      });
+    });
+
+    it("stops at a unit that named its firmware and no longer answers", async () => {
+      unit.version = undefined;
+
+      expect(await confirm(READY)).toEqual({
+        isThere: false,
+        state: {
+          ...READY,
+          check: {
+            kind: "refused",
+            failure: { step: "check_unit", code: "UNIT_SILENT", values: {} },
+          },
+        },
+      });
+    });
+
+    it("lets a unit through that never named any firmware, which only its bootloader tells apart", async () => {
+      unit.version = undefined;
+      const blank = readyUnit(null, { kind: "blank" });
+
+      expect(await confirm(blank)).toEqual({ isThere: true, state: blank });
+    });
+  });
+
   it("writes nothing when the flash cannot be recorded", async () => {
     await serveRelease();
     server.mount(contract.iot.startDeviceFlash, { status: 403 });

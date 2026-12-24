@@ -118,6 +118,7 @@ describe("REASON_CODES", () => {
     expect(REASON_CODES.NO_RELEASE_PICKED).toBe(zNoReleasePickedDetails);
     expect(REASON_CODES.RELEASES_NOT_READ).toBe(zReleasesNotReadDetails);
     expect(REASON_CODES.UNIT_NOT_CONNECTED).toBe(zNoDetails);
+    expect(REASON_CODES.UNIT_SILENT).toBe(zNoDetails);
     expect(REASON_CODES.FLASH_NOT_RECORDED).toBe(zNoDetails);
   });
 

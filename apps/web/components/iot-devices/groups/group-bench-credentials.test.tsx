@@ -42,6 +42,10 @@ const bench = vi.hoisted(() => ({
   pickError: null,
   isConnected: (unitId: string) =>
     bench.units.some((unit) => unit.id === unitId && unit.state.kind === "connected"),
+  readSerial: (unitId: string) => {
+    const state = bench.units.find((unit) => unit.id === unitId)?.state;
+    return Promise.resolve(state?.kind === "connected" ? state.serial : undefined);
+  },
   connect: vi.fn(),
   close: vi.fn((unitId: string) => {
     events.push(`close ${unitId}`);

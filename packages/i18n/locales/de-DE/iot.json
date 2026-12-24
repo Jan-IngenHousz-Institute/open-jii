@@ -563,6 +563,7 @@
             "choosingPort": "Wählen Sie den Port des Geräts im Dialog des Browsers.",
             "readingUnit": "Das Gerät wird gefragt, welche Firmware es ausführt",
             "downloading": "Release wird heruntergeladen und seine Images werden geprüft",
+            "confirmingUnit": "Es wird geprüft, ob dieses Gerät noch am Port ist",
             "connecting": "Verbindung zum Bootloader des Geräts und Prüfung, ob es dieses Gerät ist",
             "writingRelease": "Release wird geschrieben",
             "writing": "{{image}} wird geschrieben",

@@ -1295,6 +1295,51 @@ describe("FlashUnitContent for an Ambyte", () => {
     expect(reported).not.toContain(btoa(String.fromCharCode(...SETTINGS_IMAGE)));
   });
 
+  describe("whose unit is asked once more before its certificate is replaced", () => {
+    /** Fills the settings of an active Ambyte, and stops at the question whether to rotate. */
+    async function fillUpToRotation() {
+      const active = benchAmbyte({ status: "active" });
+      const { issue } = serveAmbyte(active, await signedApp());
+      server.mount(contract.iot.lookupIotDevice, { body: { device: active } });
+      stubSerial();
+      render(<FlashUnitContent />);
+      await chooseAmbyte();
+      await chooseThePort();
+      await fillAmbyteSettings();
+      const rotate = await screen.findByRole("button", {
+        name: "iot.devices.firmware.flash.ambyte.rotateAction",
+      });
+      return { issue, rotate };
+    }
+
+    it("issues nothing when another unit was put on the port meanwhile", async () => {
+      const { issue, rotate } = await fillUpToRotation();
+      bench.unit = { ...bench.unit, mac: NEXT_MAC };
+
+      await userEvent.setup().click(rotate);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        `errors.reason.UNIT_MISMATCH:${MAC}:${NEXT_MAC}`,
+      );
+      expect(issue.called).toBe(false);
+      expect(hasWrittenAnything()).toBe(false);
+    });
+
+    it("issues nothing when the unit is gone from the port, and keeps what was filled in", async () => {
+      const { issue, rotate } = await fillUpToRotation();
+      bench.onBus.delete(port);
+
+      await userEvent.setup().click(rotate);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("errors.reason.UNIT_SILENT");
+      expect(screen.getByLabelText("iot.devices.firmware.flash.ambyte.ssid")).toHaveValue(
+        "JII-Field",
+      );
+      expect(issue.called).toBe(false);
+      expect(hasWrittenAnything()).toBe(false);
+    });
+  });
+
   it("goes on with the flash when the device cannot be read again after its image is issued", async () => {
     serveAmbyte(benchAmbyte(), await signedApp());
     server.mount(contract.iot.lookupIotDevice, { body: { device: benchAmbyte() } });

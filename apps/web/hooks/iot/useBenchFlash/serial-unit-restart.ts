@@ -32,7 +32,7 @@ export interface ExpectedUnit {
  * names none is told apart by its bootloader.
  */
 export function otherSerialOf(
-  reply: UnitReply,
+  reply: Pick<UnitReply, "serial">,
   { serialNumber, family }: ExpectedUnit,
 ): string | undefined {
   const serial = reply.serial?.trim() ?? "";

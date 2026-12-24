@@ -1199,6 +1199,7 @@
       "NO_RELEASE_PICKED": "Für die {{productName}}-Geräte wurde kein Release gewählt, daher wurde dieses Gerät übersprungen.",
       "RELEASES_NOT_READ": "Die {{productName}}-Releases konnten nicht gelesen werden, daher wurde dieses Gerät übersprungen.",
       "UNIT_NOT_CONNECTED": "Das Gerät war nicht mehr mit diesem Computer verbunden, als es an der Reihe war, daher wurde es übersprungen. Schließen Sie es an und starten Sie erneut.",
+      "UNIT_SILENT": "Das Gerät antwortet an seinem Port nicht mehr, daher wurden keine Zugangsdaten ausgestellt und nichts geschrieben. Schließen Sie es erneut an, warten Sie, bis es gestartet ist, und versuchen Sie es dann noch einmal.",
       "FLASH_NOT_RECORDED": "Die Plattform hat diesen Schreibvorgang nicht erfasst, daher wurde nichts auf das Gerät geschrieben.",
       "FLASH_RESULT_NOT_RECORDED": "Der Schreibvorgang wurde ausgeführt, aber die Plattform hat sein Ergebnis nicht erfasst. Prüfen Sie vor der Verwendung, welche Firmware das Gerät meldet.",
       "TRANSFER_DISABLED": "Das Verschieben von Geräten steht Ihnen noch nicht zur Verfügung.",

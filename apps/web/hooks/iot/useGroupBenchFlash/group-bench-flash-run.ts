@@ -6,6 +6,7 @@ import type {
 } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/bench-flash-session";
 import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
+import { otherSerialOf } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
 import type { UnitStorage } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { BenchSource } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
 import { flashChoice, isSameFirmwareVersion } from "@/util/firmware-family";
@@ -125,10 +126,15 @@ export interface MemberSettingsIssuer {
   issue(member: GroupFlashMember, firmwareVersion: string): Promise<IssuedSettings>;
 }
 
+export interface BenchUnitReader {
+  /** The serial a connected unit names when asked again; undefined when it is gone or silent. */
+  readSerial(unitId: string): Promise<string | undefined>;
+}
+
 /** Flash writes a release; Credentials also issues each member's settings image at its turn. */
 export type GroupRunAction =
   | { kind: "flash" }
-  | { kind: "credentials"; issuer: MemberSettingsIssuer };
+  | { kind: "credentials"; issuer: MemberSettingsIssuer; units: BenchUnitReader };
 
 export interface GroupBenchFlashRunParts {
   action: GroupRunAction;
@@ -323,7 +329,7 @@ export class GroupBenchFlashRun {
     const release =
       "keeps" in turn.release ? turn.release : await this.checkedFor(member, turn.release);
     if (release !== undefined) {
-      await this.issueAndFlash(member, release, action.issuer);
+      await this.issueAndFlash(member, release, action);
     }
   }
 
@@ -349,10 +355,16 @@ export class GroupBenchFlashRun {
   private async issueAndFlash(
     member: GroupFlashMember,
     release: CheckedRelease | KeptRelease,
-    issuer: MemberSettingsIssuer,
+    { issuer, units }: Extract<GroupRunAction, { kind: "credentials" }>,
   ): Promise<void> {
     const { onRow } = this.parts;
     onRow(member.deviceId, { kind: "running", stage: "issuing", needsPerson: false });
+
+    const refused = await this.unitRefusal(member, units);
+    if (refused !== undefined) {
+      onRow(member.deviceId, refused);
+      return;
+    }
 
     const firmwareVersion = "keeps" in release ? release.keeps : release.tag;
     const issued = await issuer.issue(member, firmwareVersion);
@@ -368,6 +380,26 @@ export class GroupBenchFlashRun {
       // A group run has no retry of held bytes: the member's next write issues again.
       this.held = null;
     }
+  }
+
+  /** Why the member's unit is not on its port any more, asked straight before its image is issued. */
+  private async unitRefusal(
+    member: GroupFlashMember,
+    units: BenchUnitReader,
+  ): Promise<GroupFlashEndRow | undefined> {
+    const serial = await units.readSerial(member.unitId);
+    const reportedSerial = otherSerialOf({ serial }, member);
+    if (reportedSerial !== undefined) {
+      const values = { deviceSerial: member.serialNumber, reportedSerial };
+      return { kind: "failed", reason: { code: "UNIT_MISMATCH", values }, step: "check_unit" };
+    }
+    if (serial !== undefined) {
+      return undefined;
+    }
+
+    return this.parts.bench.isConnected(member.unitId)
+      ? { kind: "failed", reason: { code: "UNIT_SILENT", values: {} }, step: "check_unit" }
+      : { kind: "skipped", reason: { code: "UNIT_NOT_CONNECTED", values: {} } };
   }
 
   /** The group's connection is closed before the flash takes the port, and reopened after. */

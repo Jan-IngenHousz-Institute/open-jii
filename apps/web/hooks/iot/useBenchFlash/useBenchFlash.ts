@@ -37,14 +37,18 @@ import type { UnitReply, UnitStorage } from "./web-serial-access";
 
 /**
  * The unit on the chosen port, asked which firmware it runs; `reported` is null when it named none.
- * `check` is the picked release being checked for it, or why that release was refused.
+ * `check` is the picked release being checked for it, the unit being asked once more whether it is
+ * still there, or why either was refused.
  */
 export interface ReadyUnit {
   kind: "ready";
   port: SerialPort;
   reported: string | null;
   storage: UnitStorage;
-  check?: { kind: "checking" } | { kind: "refused"; failure: BenchFlashFailure };
+  check?:
+    | { kind: "checking" }
+    | { kind: "confirming" }
+    | { kind: "refused"; failure: BenchFlashFailure };
 }
 
 export type BenchFlashState =
@@ -105,6 +109,8 @@ const RELEASE_UNREADABLE: BenchFlashFailure = {
   code: "RELEASE_UNREADABLE",
   values: {},
 };
+
+const UNIT_SILENT: BenchFlashFailure = { step: "check_unit", code: "UNIT_SILENT", values: {} };
 
 export const SERIAL_ACCESS = {
   minipar: new WebSerialAccess("minipar"),
@@ -375,6 +381,34 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     [refreshRecord, target],
   );
 
+  /**
+   * Asks the ready unit once more, straight before its device's certificate is replaced: false,
+   * with the reason shown, when another unit is on the port or one that answered no longer does.
+   */
+  const confirmUnit = useCallback(
+    async ({ port, reported, storage }: ReadyUnit): Promise<boolean> => {
+      const ready: ReadyUnit = { kind: "ready", port, reported, storage };
+      setState({ ...ready, check: { kind: "confirming" } });
+
+      const reply = await serialAccess.read(port);
+      const now = unitState(target, port, reply);
+      if (now.kind === "otherUnit") {
+        setState(now);
+        return false;
+      }
+
+      const hasStoppedAnswering = reported !== null && reply?.version === undefined;
+      if (reply === undefined || hasStoppedAnswering) {
+        setState({ ...ready, check: { kind: "refused", failure: UNIT_SILENT } });
+        return false;
+      }
+
+      setState(ready);
+      return true;
+    },
+    [serialAccess, target],
+  );
+
   /** Writes a checked release, with the settings image in the same session when one is held. */
   const flash = useCallback(
     (port: SerialPort, release: CheckedRelease, settings?: SettingsWrite) =>
@@ -397,5 +431,5 @@ export function useBenchFlash(target: FlashTarget, handed?: ResetPort) {
     }
   }, []);
 
-  return { state, connect, check, flash, writeSettings, chooseAgain };
+  return { state, connect, check, confirmUnit, flash, writeSettings, chooseAgain };
 }

@@ -57,6 +57,7 @@ const writeSettings =
       settings: SettingsWrite,
     ) => Promise<BenchFlashResult | undefined>
   >();
+const confirmUnit = vi.fn<(ready: ReadyUnit) => Promise<boolean>>();
 const chooseAgain = vi.fn<() => Promise<void>>();
 
 const PORT: SerialPort = {
@@ -75,6 +76,7 @@ function withState(state: BenchFlashState) {
     state,
     connect,
     check,
+    confirmUnit,
     flash,
     writeSettings,
     chooseAgain,
@@ -140,6 +142,7 @@ async function pick(version: string) {
 beforeEach(() => {
   connect.mockReset().mockResolvedValue(undefined);
   check.mockReset().mockImplementation(() => Promise.resolve(checked));
+  confirmUnit.mockReset().mockResolvedValue(true);
   flash.mockReset().mockResolvedValue(undefined);
   writeSettings.mockReset().mockResolvedValue(undefined);
   chooseAgain.mockReset().mockResolvedValue(undefined);
@@ -725,6 +728,42 @@ describe("FirmwareFlashPanel for an Ambyte", () => {
     expect(
       screen.queryByText("iot.devices.firmware.flash.ambyte.heldTitle"),
     ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a release and its settings", "flashWithSettings:v2.3.0"],
+    ["the settings alone", "writeSettingsOnly"],
+  ])(
+    "asks the unit once more before it issues for %s, and issues nothing for one that is gone",
+    async (_name, action) => {
+      withUnitReporting("2.2.0");
+      confirmUnit.mockResolvedValue(false);
+      const { issue } = serveSettingsImage();
+      renderAmbyte();
+      const user = await fillSettings();
+
+      await user.click(
+        screen.getByRole("button", { name: `iot.devices.firmware.flash.ambyte.${action}` }),
+      );
+
+      await waitFor(() => expect(confirmUnit).toHaveBeenCalledTimes(1));
+      expect(confirmUnit.mock.calls[0]?.[0]).toMatchObject({ port: PORT, reported: "2.2.0" });
+      expect(issue.called).toBe(false);
+      expect(flash).not.toHaveBeenCalled();
+      expect(writeSettings).not.toHaveBeenCalled();
+    },
+  );
+
+  it("says it is checking the unit while it asks once more, with the form held", () => {
+    withUnitReporting("2.2.0", { check: { kind: "confirming" } });
+    serveSettingsImage();
+
+    renderAmbyte();
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "iot.devices.firmware.flash.stage.confirmingUnit",
+    );
+    expect(screen.getByLabelText("iot.devices.firmware.flash.ambyte.ssid")).toBeDisabled();
   });
 
   it("writes the settings image alone over the release the unit runs", async () => {

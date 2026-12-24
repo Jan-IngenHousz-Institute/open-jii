@@ -104,9 +104,14 @@ export function FirmwareFlashStatus({ state, onChooseAgain }: FirmwareFlashStatu
     if (check === undefined) {
       return null;
     }
-    return check.kind === "checking"
-      ? renderStep(t("iot.devices.firmware.flash.stage.downloading"))
-      : renderFailure(check.failure);
+    switch (check.kind) {
+      case "checking":
+        return renderStep(t("iot.devices.firmware.flash.stage.downloading"));
+      case "confirming":
+        return renderStep(t("iot.devices.firmware.flash.stage.confirmingUnit"));
+      case "refused":
+        return renderFailure(check.failure);
+    }
   }
 
   function renderOtherUnit({ values }: OtherUnitState) {

@@ -414,6 +414,21 @@ export function useIotGroupConnections({ waitsForAmbyte }: BenchGroupOptions) {
     [],
   );
 
+  /**
+   * The serial a connected unit names now, undefined when it is gone or silent. Only an Ambyte is
+   * asked again; any other unit keeps the serial it named when it connected.
+   */
+  const readSerial = useCallback(async (id: string): Promise<string | undefined> => {
+    const unit = unitsRef.current.find((candidate) => candidate.id === id);
+    if (unit?.state.kind !== "connected") return undefined;
+
+    const { driver, serial } = unit.state;
+    if (!(driver instanceof AmbyteDriver)) return serial;
+
+    const identity = await driver.getDeviceIdentity().catch(() => undefined);
+    return identity?.deviceId;
+  }, []);
+
   /** Drops a unit's row, closing its connection if it holds one. */
   const remove = useCallback(
     async (id: string) => {
@@ -495,5 +510,6 @@ export function useIotGroupConnections({ waitsForAmbyte }: BenchGroupOptions) {
     remove,
     reconnectKnown,
     isConnected,
+    readSerial,
   };
 }

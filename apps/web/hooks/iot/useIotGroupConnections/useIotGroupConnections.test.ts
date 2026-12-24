@@ -637,6 +637,25 @@ describe("useIotGroupConnections", () => {
     expect(result.current.units[0]?.state).not.toHaveProperty("refusal");
   });
 
+  it("asks a connected Ambyte for its MAC again, and has none for one that is silent or gone", async () => {
+    const ambyte = plug("ambyte", AMBYTE_MAC);
+    const driver = ambyteConsole("02:AB:CD:EF:01:24");
+    mockRequestPort.mockResolvedValueOnce(ambyte.port);
+    mockSerialConnect.mockResolvedValueOnce(ambyte.adapter);
+    mockIdentifyDevice.mockResolvedValueOnce({ ...ambyte.identified, connector: driver });
+    const { result } = renderHook(() => useIotGroupConnections(NO_AMBYTE));
+    await act(() => result.current.connect("serial"));
+    const { id } = result.current.units[0];
+
+    expect(await result.current.readSerial(id)).toBe("02:AB:CD:EF:01:24");
+
+    vi.mocked(driver.getDeviceIdentity).mockRejectedValueOnce(new Error("No reply"));
+    expect(await result.current.readSerial(id)).toBeUndefined();
+
+    act(() => ambyte.adapter.emitStatus(false));
+    expect(await result.current.readSerial(id)).toBeUndefined();
+  });
+
   it.each([
     [
       new AmbyteRefusal("identity", "unsupported", "Unrecognized command"),

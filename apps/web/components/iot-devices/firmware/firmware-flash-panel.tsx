@@ -80,7 +80,7 @@ export function FirmwareFlashPanel({
   const { t } = useTranslation("iot");
   const locale = useLocale();
   const { serial: hasSerial } = useIotBrowserSupport(family);
-  const { state, connect, check, flash, writeSettings, chooseAgain } = useBenchFlash(
+  const { state, connect, check, confirmUnit, flash, writeSettings, chooseAgain } = useBenchFlash(
     { deviceId: device.id, serialNumber: device.serialNumber, family },
     port,
   );
@@ -114,7 +114,8 @@ export function FirmwareFlashPanel({
   const isAmbyte = family === "ambyte";
   const isBusy =
     state.kind === "choosingPort" || state.kind === "readingUnit" || state.kind === "running";
-  const isChecking = state.kind === "ready" && state.check?.kind === "checking";
+  const isChecking =
+    state.kind === "ready" && state.check !== undefined && state.check.kind !== "refused";
   const isRefused = choice === "older";
   const canChoosePort = hasSerial && !isBusy;
   const plugIn =
@@ -199,10 +200,13 @@ export function FirmwareFlashPanel({
       : Promise.resolve<KeptRelease>({ keeps: target.running });
   }
 
-  /** Issuing rotates the certificate, so a release that will not be written is refused before it. */
+  /**
+   * Issuing rotates the certificate, so a release that will not be written, or a unit swapped or
+   * unplugged since it was read, is refused before it.
+   */
   async function issueAndWrite(ready: ReadyUnit, { values, target }: PendingWrite) {
     const onto = await checkTarget(ready, target);
-    if (onto === undefined) {
+    if (onto === undefined || !(await confirmUnit(ready))) {
       return;
     }
 

@@ -563,6 +563,7 @@
             "choosingPort": "Choose the unit's port in the browser's dialog.",
             "readingUnit": "Asking the unit which firmware it runs",
             "downloading": "Downloading the release and checking its images",
+            "confirmingUnit": "Checking that this device's unit is still on the port",
             "connecting": "Connecting to the unit's bootloader and checking it is this device",
             "writingRelease": "Writing the release",
             "writing": "Writing {{image}}",

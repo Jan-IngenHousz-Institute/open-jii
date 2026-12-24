@@ -1199,6 +1199,7 @@
       "NO_RELEASE_PICKED": "Er is geen release gekozen voor de {{productName}}-apparaten, dus dit apparaat is overgeslagen.",
       "RELEASES_NOT_READ": "De {{productName}}-releases konden niet worden gelezen, dus dit apparaat is overgeslagen.",
       "UNIT_NOT_CONNECTED": "Het exemplaar was niet meer met deze computer verbonden toen het aan de beurt was, dus dit apparaat is overgeslagen. Sluit het aan en begin opnieuw.",
+      "UNIT_SILENT": "Het exemplaar antwoordt niet meer op zijn poort, dus er zijn geen inloggegevens uitgegeven en er is niets geschreven. Sluit het opnieuw aan, wacht tot het is opgestart en probeer het dan nog eens.",
       "FLASH_NOT_RECORDED": "Het platform heeft deze schrijfactie niet vastgelegd, dus er is niets naar het exemplaar geschreven.",
       "FLASH_RESULT_NOT_RECORDED": "De schrijfactie is uitgevoerd, maar het platform heeft het resultaat niet vastgelegd. Controleer welke firmware het exemplaar meldt voordat je het gebruikt.",
       "TRANSFER_DISABLED": "Apparaten verplaatsen is voor u nog niet beschikbaar.",
