@@ -69,9 +69,13 @@ function hasTooManyScans(jpeg: Buffer): boolean {
     at = end;
     if (code === 0xda) {
       scans++;
+      // Padding is passed one byte at a time, so the marker behind it is still seen.
       while (
         at < jpeg.length &&
-        (jpeg[at] !== 0xff || jpeg[at + 1] === 0 || isRestart(jpeg[at + 1]))
+        (jpeg[at] !== 0xff ||
+          jpeg[at + 1] === 0 ||
+          jpeg[at + 1] === 0xff ||
+          isRestart(jpeg[at + 1]))
       ) {
         at++;
       }

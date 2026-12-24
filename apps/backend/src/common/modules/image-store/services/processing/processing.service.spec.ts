@@ -109,7 +109,12 @@ function jpegWithScans(count: number, { restarts = false } = {}): Buffer {
     restarts && row < 7 ? [0, 0, 0, 0xff, 0xd0 + row] : [0, 0, 0],
   ).flat();
   const scans = [
-    Buffer.concat([jpegSegment(0xda, 3, 1, 0, 2, 0, 3, 0, 0, 0, 0), Buffer.from(averages)]),
+    Buffer.concat([
+      jpegSegment(0xda, 3, 1, 0, 2, 0, 3, 0, 0, 0, 0),
+      Buffer.from(averages),
+      // The scans after this one have no restarts.
+      ...(restarts ? [jpegSegment(0xdd, 0, 0)] : []),
+    ]),
   ];
   for (const colour of [1, 2, 3]) {
     for (let frequency = 1; frequency < 64; frequency++) {
@@ -378,6 +383,11 @@ describe("ImageProcessingService", () => {
     /** Puts bytes right after the two that open a JPEG. */
     const withStart = (jpeg: Buffer, ...start: Buffer[]) =>
       Buffer.concat([jpeg.subarray(0, 2), ...start, jpeg.subarray(2)]);
+    /** Puts one more FF before the last marker with this code. */
+    const padded = (jpeg: Buffer, code: number) => {
+      const at = jpeg.lastIndexOf(Buffer.from([0xff, code]));
+      return Buffer.concat([jpeg.subarray(0, at), Buffer.from([0xff]), jpeg.subarray(at)]);
+    };
 
     async function expectRefusedUnread(jpeg: Buffer) {
       const read = vi.spyOn(sharp.prototype, "metadata");
@@ -425,6 +435,25 @@ describe("ImageProcessingService", () => {
       const comment = jpegSegment(0xfe, ...markers(LIMIT + 1));
 
       await processed(withStart(image, Buffer.from([0xff, 0xff]), comment));
+    });
+
+    it("reads past a padded restart marker inside a scan", async () => {
+      const image = padded(jpegWithScans(LIMIT, { restarts: true }), 0xd0);
+      const comment = jpegSegment(0xfe, ...markers(LIMIT + 1));
+
+      await processed(Buffer.concat([image.subarray(0, -2), comment, image.subarray(-2)]));
+    });
+
+    it("still counts the scans after a padded restart marker", async () => {
+      await expectRefusedUnread(padded(jpegWithScans(LIMIT + 1, { restarts: true }), 0xd0));
+    });
+
+    it("counts a scan whose marker is padded", async () => {
+      await expectRefusedUnread(padded(jpegWithScans(LIMIT + 1), 0xda));
+    });
+
+    it("stops at a padded end of image", async () => {
+      await processed(Buffer.concat([padded(jpegWithScans(LIMIT), 0xd9), markers(LIMIT + 1)]));
     });
 
     it.each([
