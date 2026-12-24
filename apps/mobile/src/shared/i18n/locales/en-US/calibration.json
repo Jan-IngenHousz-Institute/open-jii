@@ -33,7 +33,8 @@
     "writing": "Writing to the sensor and reading it back…",
     "checking": "Checking the sensor with the new coefficients",
     "loadFailed": "This calibration could not be loaded.",
-    "sensorGone": "The sensor is no longer connected. Reconnect it from the Devices sheet."
+    "sensorGone": "The sensor is no longer connected. Reconnect it from the Devices sheet.",
+    "mayStillBeOn": "The light of {{name}} may still be on, so switch it off by hand."
   },
   "prompt": {
     "continue": "Continue",

@@ -33,7 +33,8 @@
     "writing": "Schrijven naar de sensor en teruglezen…",
     "checking": "De sensor controleren met de nieuwe coëfficiënten",
     "loadFailed": "Deze kalibratie kon niet worden geladen.",
-    "sensorGone": "De sensor is niet meer verbonden. Verbind hem opnieuw via het Apparaten-venster."
+    "sensorGone": "De sensor is niet meer verbonden. Verbind hem opnieuw via het Apparaten-venster.",
+    "mayStillBeOn": "Het licht van {{name}} kan nog aan staan, dus schakel het met de hand uit."
   },
   "prompt": {
     "continue": "Doorgaan",

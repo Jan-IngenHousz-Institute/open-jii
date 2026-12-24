@@ -37,7 +37,7 @@ const mocks = vi.hoisted(() => ({
   writeBlocks: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   capture: vi.fn<() => Promise<CaptureOutcome>>(),
   verify: vi.fn<() => Promise<CaptureOutcome>>(),
-  leave: vi.fn<() => Promise<void>>(),
+  leave: vi.fn<() => Promise<boolean>>(),
   connected: vi.fn<() => Promise<{ id: string }[]>>(),
 }));
 
@@ -250,7 +250,7 @@ beforeEach(() => {
   mocks.approveRun.mockResolvedValue(CALIBRATION);
   mocks.rejectRun.mockResolvedValue(undefined);
   mocks.reportWrite.mockResolvedValue(CALIBRATION);
-  mocks.leave.mockResolvedValue(undefined);
+  mocks.leave.mockResolvedValue(false);
   mocks.connected.mockResolvedValue([DEVICE]);
 });
 
@@ -541,9 +541,17 @@ describe("useCalibrationRun", () => {
   it("ends a session left mid-run as cancelled, after the sensor is let go", async () => {
     const view = renderRun();
 
-    await act(() => view.result.current.leave());
+    await expect(act(() => view.result.current.leave())).resolves.toBe(false);
 
     expect(mocks.leave).toHaveBeenCalled();
+    expect(sessionNow().end).toEqual({ kind: "cancelled" });
+  });
+
+  it("says when the run it left may have left the sensor's light on", async () => {
+    mocks.leave.mockResolvedValue(true);
+    const view = renderRun();
+
+    await expect(act(() => view.result.current.leave())).resolves.toBe(true);
     expect(sessionNow().end).toEqual({ kind: "cancelled" });
   });
 });

@@ -55,8 +55,11 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
     void run.start();
   }
 
+  /** A run cut short with its light left on stays at its end, which names the light. */
   function close() {
-    void run.leave().then(() => router.back());
+    void run.leave().then((isLightLeftOn) => {
+      if (!isLightLeftOn) router.back();
+    });
   }
 
   useCalibrationBackHandler(close);
@@ -162,6 +165,11 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
             {t("run.sensor", { name: sensorName, serial: target.sensor.serialNumber })}
           </Text>
         </View>
+        {capture.mayStillBeOn ? (
+          <Text className="text-error text-[14px]">
+            {t("run.mayStillBeOn", { name: sensorName })}
+          </Text>
+        ) : null}
         {renderPhase()}
       </ScrollView>
     </View>

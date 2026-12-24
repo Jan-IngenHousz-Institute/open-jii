@@ -165,6 +165,89 @@ describe("useCalibrationCapture", () => {
     expect(ended.kind === "failed" ? ended.message : "").toContain("No reply");
   });
 
+  describe("a light the sensor drove", () => {
+    const WITH_LIGHT: CaptureProcedure = {
+      instruments: [{ role: "dut" }],
+      steps: [
+        { kind: "set", instrument: "dut", set: "led_setting", value: 200 },
+        { kind: "operator", prompt: "Hold the sensor to the target" },
+      ],
+      verify: [{ kind: "operator", prompt: "Cover the sensor" }],
+    };
+    const REFUSED = { success: false, error: new Error("No reply") };
+
+    beforeEach(() => {
+      driver = { ...driver, family: "ambit" };
+    });
+
+    it("is not named once the zero after the run is confirmed", async () => {
+      const view = renderCapture(executorOf(driver), WITH_LIGHT);
+      const outcome = startCapture(view);
+      const prompt = await promptFor(view);
+      act(() => prompt.resolve(true));
+      await act(() => outcome);
+
+      expect(execute).toHaveBeenCalledTimes(2);
+      expect(view.result.current.mayStillBeOn).toBe(false);
+    });
+
+    it("may still be on when a finished run could not set it back to zero", async () => {
+      const view = renderCapture(executorOf(driver), WITH_LIGHT);
+      const outcome = startCapture(view);
+      const prompt = await promptFor(view);
+      execute.mockResolvedValue(REFUSED);
+      act(() => prompt.resolve(true));
+
+      await expect(act(() => outcome)).resolves.toMatchObject({ kind: "captured" });
+      expect(view.result.current.mayStillBeOn).toBe(true);
+    });
+
+    it("may still be on after the sensor's connection went away", async () => {
+      const view = renderCapture(executorOf(driver), WITH_LIGHT);
+      const outcome = startCapture(view);
+      await promptFor(view);
+      execute.mockResolvedValue(REFUSED);
+      view.rerender({ current: undefined });
+
+      await expect(act(() => outcome)).resolves.toMatchObject({ kind: "disconnected" });
+      expect(view.result.current.mayStillBeOn).toBe(true);
+    });
+
+    it("is set back to zero again after the check, and no longer named once that lands", async () => {
+      const view = renderCapture(executorOf(driver), WITH_LIGHT);
+      const outcome = startCapture(view);
+      const prompt = await promptFor(view);
+      execute.mockResolvedValueOnce(REFUSED);
+      act(() => prompt.resolve(true));
+      await act(() => outcome);
+      const zero: unknown = execute.mock.lastCall?.[0];
+      execute.mockClear();
+
+      let check: Promise<CaptureOutcome> | undefined;
+      act(() => {
+        check = view.result.current.verify();
+      });
+      const cover = await promptFor(view);
+      act(() => cover.resolve(true));
+      await act(async () => {
+        await check;
+      });
+
+      expect(execute.mock.calls.map(([command]) => command)).toEqual([zero]);
+      expect(view.result.current.mayStillBeOn).toBe(false);
+    });
+
+    it("is told to whoever leaves mid-run, and not again after that", async () => {
+      const view = renderCapture(executorOf(driver), WITH_LIGHT);
+      void startCapture(view);
+      await promptFor(view);
+      execute.mockResolvedValue(REFUSED);
+
+      await expect(act(() => view.result.current.leave())).resolves.toBe(true);
+      await expect(act(() => view.result.current.leave())).resolves.toBe(false);
+    });
+  });
+
   it("starts nothing without a connection to the sensor", async () => {
     const view = renderCapture(undefined);
 

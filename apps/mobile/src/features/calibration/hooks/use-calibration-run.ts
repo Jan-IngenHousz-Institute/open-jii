@@ -302,12 +302,16 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     }
   }
 
-  /** Stop whatever runs on the sensor, and end a session that had not ended as cancelled. */
-  async function leave() {
-    await capture.leave();
+  /**
+   * Stop whatever runs on the sensor, and end a session that had not ended as cancelled. True when
+   * that cut a run short and the sensor's light may still be on.
+   */
+  async function leave(): Promise<boolean> {
+    const isLightLeftOn = await capture.leave();
     if (useCalibrationSessionStore.getState().phase !== "ended") {
       session.cancelled();
     }
+    return isLightLeftOn;
   }
 
   return {

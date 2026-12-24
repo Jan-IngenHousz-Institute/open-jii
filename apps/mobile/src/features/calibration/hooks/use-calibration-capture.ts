@@ -45,6 +45,7 @@ export function useCalibrationCapture(
 ) {
   const [events, setEvents] = useState<ProcedureProgress[]>([]);
   const [isRunning, setIsRunning] = useState(false);
+  const [mayStillBeOn, setMayStillBeOn] = useState(false);
   const operator = useCalibrationOperator();
 
   // One phase at a time: a second start while one is in flight would drive the sensor from
@@ -53,6 +54,8 @@ export function useCalibrationCapture(
   const controllerRef = useRef<AbortController | null>(null);
   // Set when the sensor's connection went away under a run, so its stop reads as a disconnect.
   const lostRef = useRef(false);
+  // What a phase could not confirm back at zero, which the next one tries again.
+  const leftDrivenRef = useRef<readonly string[]>([]);
 
   const cancelOperator = operator.cancel;
   const stop = useCallback(() => {
@@ -87,7 +90,7 @@ export function useCalibrationCapture(
 
         try {
           const driver = await executor.calibrationDriver();
-          setpoint = bindDeviceSetpoints(driver);
+          setpoint = bindDeviceSetpoints(driver, leftDrivenRef.current);
           const result = await run(procedure, {
             rig: {
               [DUT_ROLE]: setpoint === undefined ? { read: driver } : { read: driver, setpoint },
@@ -116,6 +119,8 @@ export function useCalibrationCapture(
         } finally {
           // A setpoint left driven after an aborted run is what the sensor must never keep.
           await setpoint?.rest().catch(() => undefined);
+          leftDrivenRef.current = setpoint?.driven ?? leftDrivenRef.current;
+          setMayStillBeOn(leftDrivenRef.current.length > 0);
           controllerRef.current = null;
           inFlightRef.current = null;
           setIsRunning(false);
@@ -131,15 +136,20 @@ export function useCalibrationCapture(
   const capture = useCallback(() => runPhase(runCaptureProcedure), [runPhase]);
   const verify = useCallback(() => runPhase(runVerificationProcedure), [runPhase]);
 
-  /** Stop and wait for the interpreter to let go of the sensor. */
+  /**
+   * Stop and wait for the interpreter to let go of the sensor. True when that cut a phase short
+   * and the sensor's light may still be on.
+   */
   const leave = useCallback(async () => {
+    const inFlight = inFlightRef.current;
     stop();
-    await inFlightRef.current;
+    await inFlight;
+    return inFlight !== null && leftDrivenRef.current.length > 0;
   }, [stop]);
 
   const stopRef = useRef(stop);
   stopRef.current = stop;
   useEffect(() => () => stopRef.current(), []);
 
-  return { events, isRunning, operator, capture, verify, stop, leave };
+  return { events, isRunning, mayStillBeOn, operator, capture, verify, stop, leave };
 }
