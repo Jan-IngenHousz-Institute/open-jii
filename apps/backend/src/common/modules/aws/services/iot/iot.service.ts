@@ -58,6 +58,15 @@ const JOB_EXECUTIONS_PAGE_SIZE = 250;
 // The longest AWS IoT presigns a job's download for.
 const JOB_DOWNLOAD_EXPIRY_SECONDS = 3600;
 
+// The SDK waits forever by default. The request limit ends the wait for an answer, the socket
+// limit an answer that stops half way. The SDK's retries each get the full time again.
+const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_LIMITS = {
+  requestTimeout: REQUEST_TIMEOUT_MS,
+  throwOnRequestTimeout: true,
+  socketTimeout: REQUEST_TIMEOUT_MS,
+};
+
 @Injectable()
 export class AwsIotService {
   private readonly iotClient: IoTClient;
@@ -66,7 +75,10 @@ export class AwsIotService {
   private cachedDataEndpoint: string | null = null;
 
   constructor(private readonly awsConfig: AwsConfigService) {
-    this.iotClient = new IoTClient({ region: this.awsConfig.region });
+    this.iotClient = new IoTClient({
+      region: this.awsConfig.region,
+      requestHandler: REQUEST_LIMITS,
+    });
     this.jobsClient = this.createJobsClient();
   }
 
@@ -78,10 +90,11 @@ export class AwsIotService {
     return endpoint
       ? new IoTClient({
           region,
+          requestHandler: REQUEST_LIMITS,
           endpoint,
           credentials: { accessKeyId: "local", secretAccessKey: "local" },
         })
-      : new IoTClient({ region });
+      : new IoTClient({ region, requestHandler: REQUEST_LIMITS });
   }
 
   async createThing(input: CreateThingInput): Promise<Result<CreatedThing>> {
