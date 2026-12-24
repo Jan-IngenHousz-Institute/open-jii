@@ -1,4 +1,5 @@
 import RNBluetoothClassic from "react-native-bluetooth-classic";
+import { BLUETOOTH_CLASSIC_OPTIONS } from "~/features/connection/services/multispeq/transports/bluetooth-classic-transport";
 import { createLogger } from "~/shared/observability/logger";
 
 const log = createLogger("bt-classic");
@@ -13,7 +14,7 @@ export async function connectWithBluetoothDevice(deviceAddress: string) {
     }
     if (!(await device.isConnected())) {
       log.info("device not connected, connecting", { name: device.name });
-      await device.connect();
+      await device.connect(BLUETOOTH_CLASSIC_OPTIONS);
     }
     log.info("connected to device", { name: device.name });
     return device;

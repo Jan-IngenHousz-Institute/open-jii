@@ -7,7 +7,10 @@ import {
   openMockDevice,
 } from "~/features/connection/services/multispeq/mock-device/mock-device-registry";
 import { mockDevicesEnabled } from "~/features/connection/services/multispeq/mock-device/mock-devices-enabled";
-import { bluetoothClassicTransport } from "~/features/connection/services/multispeq/transports/bluetooth-classic-transport";
+import {
+  BLUETOOTH_CLASSIC_OPTIONS,
+  bluetoothClassicTransport,
+} from "~/features/connection/services/multispeq/transports/bluetooth-classic-transport";
 import { serialPortTransport } from "~/features/connection/services/multispeq/transports/serial-port-transport";
 import type { Device, DeviceType } from "~/shared/types/device";
 
@@ -41,9 +44,9 @@ const bluetoothClassicOps: DeviceTypeOps = {
     }
 
     try {
-      await RNBluetoothClassic.connectToDevice(device.id);
+      await RNBluetoothClassic.connectToDevice(device.id, BLUETOOTH_CLASSIC_OPTIONS);
     } catch {
-      await RNBluetoothClassic.connectToDevice(device.id);
+      await RNBluetoothClassic.connectToDevice(device.id, BLUETOOTH_CLASSIC_OPTIONS);
     }
   },
   async disconnect(device) {
