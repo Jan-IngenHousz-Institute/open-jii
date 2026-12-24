@@ -473,13 +473,16 @@ bench did not recognise.
 2. Enter an **Identity command**, such as `*IDN?`, and select **Send**. It goes
    to that role's port and nowhere else.
 3. Pick the line of the **Reply** that names the instrument. The bench takes its
-   **Identity text** from it: from `ACME,LS-100,SN0007,1.04` it takes the make and
-   model, `ACME,LS-100,`, and leaves out the serial number and the firmware, so the
-   bench also connects to another LS-100, and to this one after a firmware update.
-   A line without a serial number is taken whole. Below the field, the part of the
-   reply that will be matched is marked. Change the text if you need to, for
-   example to keep the serial number when the bench has to tell two units of one
-   model apart. It has to keep the name the role connects by.
+   **Identity text** from it. A line of three or more parts separated by commas is
+   shortened to the first two, or to as many as it takes to include the name the
+   role connects by. From `ACME,LS-100,SN0007,1.04` that is the make and model,
+   `ACME,LS-100,`, so the bench also connects to another LS-100, and to this one
+   after a firmware update. Any other line, such as `ACME LS-100 SN0007 1.04`, is
+   taken whole, serial number and firmware included. Shorten it yourself to
+   `ACME LS-100`, or the bench connects to this one unit only, and no longer after
+   a firmware update. Below the field, the part of the reply that will be matched
+   is marked. Keep the serial number only when the bench has to tell two units of
+   one model apart. The text has to keep the name the role connects by.
 4. Give the instrument a **Name**, then add the **Setpoints** the bench may set
    and the **Readings** it may take. A setpoint's command carries `{value}`
    where the number goes, with a minimum, a maximum and a number of decimals;
@@ -516,8 +519,10 @@ step shows what the port answered and asks which it is:
   stay as they are, and the bench keeps connecting to them.
 
 When several declared instruments could answer a role, the bench asks for the one
-with the longest identity text first, so a unit declared by its serial number is
-never taken for another of its model.
+with the longest identity text first. A unit declared by its serial number is
+therefore asked for before its model. If its identity text also holds the firmware,
+it no longer matches after a firmware update, and the unit then connects as its
+model when that is declared too.
 
 ### Revisions
 
