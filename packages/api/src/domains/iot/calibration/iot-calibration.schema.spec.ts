@@ -927,6 +927,7 @@ describe("zDeviceCalibration", () => {
     approvedBy: "55555555-5555-4555-8555-555555555555",
     validFrom: "2026-09-01T10:05:00.000Z",
     supersededAt: null,
+    blockSupersededAt: { par: null },
     writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
     writeResults: { par: { verified: true } },
     writes: [

@@ -26441,14 +26441,31 @@
                       "additionalProperties": false
                     },
                     "runCount": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "testRunCount": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "hasTestRuns": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -26473,7 +26490,8 @@
                     "latestReleasedVersion",
                     "capabilities",
                     "runCount",
-                    "testRunCount"
+                    "testRunCount",
+                    "hasTestRuns"
                   ],
                   "additionalProperties": false
                 }
@@ -28802,9 +28820,16 @@
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
                     "organizationId": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "organizationName": {
                       "type": [
@@ -35953,7 +35978,7 @@
     "/api/v1/calibration-runs/{runId}/approve": {
       "post": {
         "operationId": "iot.approveCalibrationRun",
-        "description": "Applies a computed run's coefficients to its device and supersedes the calibration in force. Approving a run you already approved answers with the calibration that approval applied, even if a later one superseded it since. A run somebody else reviewed, or one that was rejected, is refused.",
+        "description": "Applies a computed run's coefficients to its device. Each block replaces the one in force under the same name, and blocks this run did not compute stay in force. Approving a run you already approved answers with the calibration that approval applied, even if a later one superseded it since. A run somebody else reviewed, or one that was rejected, is refused.",
         "parameters": [
           {
             "in": "path",
@@ -36060,6 +36085,25 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "blockSupersededAt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
                     },
                     "writtenToDeviceAt": {
                       "anyOf": [
@@ -36347,6 +36391,7 @@
                     "approvedBy",
                     "validFrom",
                     "supersededAt",
+                    "blockSupersededAt",
                     "writtenToDeviceAt",
                     "writtenSerial",
                     "writeResults",
@@ -37220,6 +37265,25 @@
                           }
                         ]
                       },
+                      "blockSupersededAt": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                        },
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
                       "writtenToDeviceAt": {
                         "anyOf": [
                           {
@@ -37506,6 +37570,7 @@
                       "approvedBy",
                       "validFrom",
                       "supersededAt",
+                      "blockSupersededAt",
                       "writtenToDeviceAt",
                       "writtenSerial",
                       "writeResults",
@@ -37527,6 +37592,7 @@
     "/api/v1/device-calibrations/{calibrationId}/written": {
       "post": {
         "operationId": "iot.reportDeviceCalibrationWrite",
+        "description": "Records one write of a calibration to its unit. The calibration counts as written once every block of it that is still in force has verified. A block a later approval replaced is logged and changes nothing else, and a calibration with no block left in force is refused.",
         "parameters": [
           {
             "in": "path",
@@ -37789,6 +37855,25 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "blockSupersededAt": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
                     },
                     "writtenToDeviceAt": {
                       "anyOf": [
@@ -38076,6 +38161,7 @@
                     "approvedBy",
                     "validFrom",
                     "supersededAt",
+                    "blockSupersededAt",
                     "writtenToDeviceAt",
                     "writtenSerial",
                     "writeResults",

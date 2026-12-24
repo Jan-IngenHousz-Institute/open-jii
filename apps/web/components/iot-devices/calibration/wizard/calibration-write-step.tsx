@@ -1,8 +1,10 @@
 "use client";
 
+import { formatList } from "@/components/calibrations/format-list";
 import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import type { UnitIdentity } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import { reportedSerialOf } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
+import { useLocale } from "@/hooks/useLocale";
 import type { ApiErrorText } from "@/util/apiError";
 
 import type {
@@ -10,6 +12,7 @@ import type {
   CalibrationWriteResults,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import { blocksInForce } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { useTranslation } from "@repo/i18n";
 import { Trans } from "@repo/i18n/client";
 import type { ProcedureProgress } from "@repo/iot";
@@ -63,8 +66,12 @@ export function CalibrationWriteStep({
   verificationError,
 }: CalibrationWriteStepProps) {
   const { t } = useTranslation("iot");
+  const locale = useLocale();
 
-  const blocks = Object.entries(applied.blocks);
+  const blocks = Object.entries(blocksInForce(applied));
+  const replaced = Object.keys(applied.blocks).filter(
+    (name) => applied.blockSupersededAt[name] !== null,
+  );
   // Nothing is rolled back, so an unconfirmed block can have reached the device
   // in part. The operator has to know before the unit goes back into service.
   const hasUnconfirmedBlock = Object.values(results ?? {}).some((result) => !result.verified);
@@ -195,6 +202,14 @@ export function CalibrationWriteStep({
         </Alert>
       )}
       <div className="grid gap-3 md:grid-cols-2">{blocks.map(renderBlock)}</div>
+      {replaced.length > 0 && (
+        <p className="text-muted-foreground text-sm">
+          {t("iot.calibration.write.replaced", {
+            count: replaced.length,
+            blocks: formatList(locale, replaced),
+          })}
+        </p>
+      )}
       {hasUnconfirmedBlock && (
         <Alert variant="destructive">
           <AlertDescription>{t("iot.calibration.write.partial")}</AlertDescription>

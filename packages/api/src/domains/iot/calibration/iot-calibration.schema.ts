@@ -203,10 +203,15 @@ export const zCalibrationDefinitionDetail = zCalibrationDefinition
   .extend(zCalibrationReleaseState.shape)
   .extend({
     capabilities: zResourceCapabilities,
-    /** Above zero the definition cannot be deleted, since a run records which one it ran. */
-    runCount: z.number().int().nonnegative(),
+    /**
+     * Above zero the definition cannot be deleted, since a run records which one it ran. Both
+     * counts are null for a caller who may not manage it: they say how much a lab uses it.
+     */
+    runCount: z.number().int().nonnegative().nullable(),
     /** Runs of the draft, which releasing leaves as they are. */
-    testRunCount: z.number().int().nonnegative(),
+    testRunCount: z.number().int().nonnegative().nullable(),
+    /** The yes or no behind `testRunCount`, for every reader. */
+    hasTestRuns: z.boolean(),
   });
 
 export const zCalibrationDefinitionSummary = zCalibrationDefinition
@@ -242,9 +247,9 @@ export const zCreateCalibrationDefinitionBody = z
 
 /**
  * Everything is editable while the definition is a draft, which is the guard the use case
- * applies. Family is included: it decides which instruments, setpoints
- * and writable coefficients the rest is checked against, and it only binds at run time,
- * where the device's own type has to match it.
+ * applies. Family is included until the first release: it decides which instruments, setpoints
+ * and writable coefficients the rest is checked against, and a released version and its runs
+ * read it from the definition.
  */
 export const zUpdateCalibrationDefinitionBody = z
   .object({
@@ -545,7 +550,7 @@ export const zCalibrationDefinitionRun = z.object({
   createdAt: z.string().datetime(),
   blocks: z.record(zCoefficientName, zCalibrationRunBlockSummary).nullable(),
   instruments: zRunBenchInstrumentList.nullable(),
-  // Set once every block its approval applied has verified on the device; null until then.
+  // Set once every block of its calibration still in force has verified on the device; null until then.
   writtenToDeviceAt: z.string().datetime().nullable(),
 });
 
@@ -698,15 +703,18 @@ export const zDeviceCalibration = z.object({
   blocks: zAppliedCalibrationBlocks,
   approvedBy: z.string().guid(),
   validFrom: z.string().datetime(),
+  // When a later approval replaced the last of its blocks; null while any is still in force.
   supersededAt: z.string().datetime().nullable(),
-  // Set by the report in which the last applied block verified, and fixed from then on.
+  // When a later approval replaced each applied block; null while the block is in force.
+  blockSupersededAt: z.record(zCoefficientName, z.string().datetime().nullable()),
+  // The report in which the last block still in force verified, and fixed from then on.
   writtenToDeviceAt: z.string().datetime().nullable(),
   // What the unit reported in the report that set writtenToDeviceAt; null when it reported none.
   writtenSerial: zReportedSerial.nullable(),
-  // The latest report's results; `writes` keeps every write.
+  // The latest report's results. A replaced block keeps the result it had; `writes` keeps every write.
   writeResults: zCalibrationWriteResults.nullable(),
   writes: z.array(zCalibrationWrite),
-  // Each applied block's first verified report, or null while none has verified it.
+  // Each applied block's first verified report while it was in force, or null when there is none.
   blockWrittenAt: z.record(zCoefficientName, z.string().datetime().nullable()),
   // What the procedure's verify phase read after the write, in the run payload's shape.
   verification: zCalibrationRunPayload.nullable(),
@@ -1056,6 +1064,36 @@ export function appliedCalibrationBlocks(blocks: CalibrationBlocks): AppliedCali
     }
   }
   return applied;
+}
+
+/**
+ * When each block of a calibration was replaced, or null while it is in force. A device holds
+ * its blocks independently and a session need not produce all of them, so an approval replaces
+ * only the blocks it holds. `later` is what the device approved after this one, newest first.
+ */
+export function supersededBlocks<Time>(
+  blocks: Record<string, unknown>,
+  later: { blocks: Record<string, unknown>; validFrom: Time }[],
+): Record<string, Time | null> {
+  const oldestFirst = [...later].reverse();
+  return Object.fromEntries(
+    Object.keys(blocks).map((name) => [
+      name,
+      oldestFirst.find((approval) => name in approval.blocks)?.validFrom ?? null,
+    ]),
+  );
+}
+
+/** The blocks no later approval replaced, which are all a write to the device may send. */
+export function blocksInForce<Block>(calibration: {
+  blocks: Record<string, Block>;
+  blockSupersededAt: Record<string, unknown>;
+}): Record<string, Block> {
+  return Object.fromEntries(
+    Object.entries(calibration.blocks).filter(
+      ([name]) => calibration.blockSupersededAt[name] === null,
+    ),
+  );
 }
 
 /** Whether any block produced coefficients; a run with none is a failure. */

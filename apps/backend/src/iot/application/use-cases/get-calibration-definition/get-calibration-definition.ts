@@ -15,8 +15,9 @@ import { IotCalibrationDefinitionRepository } from "../../../core/repositories/i
 type CalibrationDefinitionWithCapabilities = CalibrationDefinitionDto &
   CalibrationReleaseStateDto & {
     capabilities: ResourceCapabilities;
-    runCount: number;
-    testRunCount: number;
+    runCount: number | null;
+    testRunCount: number | null;
+    hasTestRuns: boolean;
   };
 
 @Injectable()
@@ -71,8 +72,9 @@ export class GetCalibrationDefinitionUseCase {
       ...result.value,
       ...this.definitionRepository.releaseState(release.value, latest.value),
       capabilities,
-      runCount: runs.value,
-      testRunCount: testRuns.value,
+      runCount: capabilities.canManage ? runs.value : null,
+      testRunCount: capabilities.canManage ? testRuns.value : null,
+      hasTestRuns: testRuns.value > 0,
     });
   }
 }

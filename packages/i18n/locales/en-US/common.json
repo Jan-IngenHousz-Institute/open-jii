@@ -878,7 +878,7 @@
       "membershipHint": "You can only transfer to an organization you belong to.",
       "personalNote": "Your personal workspace is yours alone. Everyone who reaches this through the current organization loses access — only people it is shared with directly keep it.",
       "personalCaption": "Only you. No organization members come with it.",
-      "deviceNote": "The device leaves every experiment and group of the current organization, and people who reached it only through that organization lose access to it. Its calibration runs and its certificate move with it, but the runs keep pointing at the current organization's calibrations. Export the runs you want to keep first: open each one under Bench sessions on the device's Calibration tab and choose Export.",
+      "deviceNote": "The device leaves every experiment and group of the current organization, and those its members made in their personal workspaces. People who reached it only through that organization lose access to it. Its calibration runs and its certificate move with it, but the runs keep pointing at the current organization's calibrations. Export the runs you want to keep first: open each one under Bench sessions on the device's Calibration tab and choose Export.",
       "deviceExperimentsWarning_one": "This device is linked to {{count}} experiment of the current organization. A deployed Ambyte keeps sending to it, and the experiment keeps listing the device as sending without onboarding, until someone visits the unit and changes the experiment it sends to.",
       "deviceExperimentsWarning_other": "This device is linked to {{count}} experiments of the current organization. A deployed Ambyte keeps sending to them, and the experiments keep listing the device as sending without onboarding, until someone visits the unit and changes the experiments it sends to.",
       "devicePersonalNote": "Your personal workspace is yours alone. Everyone who reaches this device through the current organization loses access, including its members the device was shared with directly. Only people outside that organization keep a direct share."
@@ -1230,7 +1230,7 @@
       "SERIAL_ALREADY_REGISTERED": "The unit with serial {{serialNumber}} is already registered in the organization you chose. Find it under Devices.",
       "DEVICE_NOT_MANAGED": "Only someone who manages a device can add it to a group.",
       "CALIBRATION_SUPERSEDED": "A later approval on this device replaced this calibration on {{supersededAt}}, so it can no longer be written.",
-      "TEST_RUN_NOT_APPROVABLE": "This is a test run of {{definitionName}}, which is still a draft, so it cannot be approved. Release the calibration and run it again to calibrate this device.",
+      "TEST_RUN_NOT_APPROVABLE": "This is a test run of a draft calibration, so it cannot be approved. Release the calibration and run it again to calibrate this device.",
       "FIRMWARE_OUT_OF_RANGE": "No released version of this calibration applies to firmware {{firmwareVersion}}. The released versions apply to {{ranges, list(type: unit)}}.",
       "FIRMWARE_NOT_REPORTED": "This unit reports no firmware version, and no released version of this calibration applies to such a unit. The released versions apply to {{ranges, list(type: unit)}}.",
       "CALIBRATION_NOT_RELEASED": "{{definitionName}} has no released version yet, so it cannot calibrate a device. Release it first.",

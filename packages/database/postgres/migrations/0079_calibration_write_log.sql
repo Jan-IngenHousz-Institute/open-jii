@@ -15,11 +15,35 @@ INSERT INTO "device_calibration_writes" ("calibration_id", "write_id", "reported
 SELECT "id", gen_random_uuid(), NULL, "written_to_device_at", "written_serial", coalesce("write_results", '{}'::jsonb)
 FROM "device_calibrations"
 WHERE "written_to_device_at" IS NOT NULL;--> statement-breakpoint
+-- A later approval replaces only the blocks it holds. A written time stands when every block that
+-- did not verify was replaced while one that did was still in force.
+WITH "applied_blocks" AS (
+  SELECT dc."id",
+    (dc."write_results" -> block.name ->> 'verified') IS NOT DISTINCT FROM 'true' AS "is_verified",
+    coalesce(
+      (
+        SELECT min(later."valid_from")
+        FROM "device_calibrations" AS later
+        WHERE later."device_id" = dc."device_id"
+          AND later."valid_from" > dc."valid_from"
+          AND later."blocks" ? block.name
+      ),
+      'infinity'
+    ) AS "replaced_at"
+  FROM "device_calibrations" AS dc, jsonb_object_keys(dc."blocks") AS block(name)
+  WHERE dc."written_to_device_at" IS NOT NULL
+), "incomplete" AS (
+  SELECT "id"
+  FROM "applied_blocks"
+  GROUP BY "id"
+  HAVING bool_or(NOT "is_verified")
+    AND coalesce(
+      max("replaced_at") FILTER (WHERE NOT "is_verified")
+        >= max("replaced_at") FILTER (WHERE "is_verified"),
+      true
+    )
+)
 UPDATE "device_calibrations" AS dc
 SET "written_to_device_at" = NULL, "written_serial" = NULL
-WHERE dc."written_to_device_at" IS NOT NULL
-  AND EXISTS (
-    SELECT 1
-    FROM jsonb_object_keys(dc."blocks") AS block(name)
-    WHERE (dc."write_results" -> block.name ->> 'verified') IS DISTINCT FROM 'true'
-  );
+FROM "incomplete"
+WHERE dc."id" = "incomplete"."id";

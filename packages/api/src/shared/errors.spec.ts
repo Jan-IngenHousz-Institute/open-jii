@@ -218,13 +218,10 @@ describe("zFirmwareOutOfRangeDetails", () => {
 });
 
 describe("zTestRunNotApprovableDetails", () => {
-  it("keeps the calibration's name and drops any other field", () => {
-    const result = zTestRunNotApprovableDetails.safeParse({
-      definitionName: "MiniPAR PAR calibration",
-      runId: "r-1",
-    });
+  it("names no calibration", () => {
+    const result = zTestRunNotApprovableDetails.safeParse({ definitionName: "A private draft" });
 
-    expect(result.success && result.data).toEqual({ definitionName: "MiniPAR PAR calibration" });
+    expect(result.success && result.data).toEqual({});
   });
 });
 

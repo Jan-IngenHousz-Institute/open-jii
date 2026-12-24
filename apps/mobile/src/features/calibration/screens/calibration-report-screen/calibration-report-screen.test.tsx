@@ -92,6 +92,7 @@ const WRITTEN: DeviceCalibration = {
   approvedBy: OPERATOR_ID,
   validFrom: "2026-12-01T12:00:00.000Z",
   supersededAt: null,
+  blockSupersededAt: { par: null },
   writtenToDeviceAt: "2026-12-02T12:00:00.000Z",
   writtenSerial: "A4:CF:12:6B:3E:01",
   writeResults: { par: { verified: true } },
@@ -175,6 +176,20 @@ describe("CalibrationReportScreen", () => {
 
     expect(await screen.findByText('end.blockNotVerified {"block":"par"}')).toBeTruthy();
     expect(screen.queryByText(/end\.blockVerified/)).toBeNull();
+  });
+
+  it("says a write carried over from before the log kept no serial and no time per block", async () => {
+    const [write] = WRITTEN.writes;
+    renderReport({ ...COMPUTED, status: "approved" }, [
+      {
+        ...WRITTEN,
+        writtenSerial: null,
+        writes: [{ ...write, reportedBy: null, reportedByName: null, reportedSerial: null }],
+      },
+    ]);
+
+    expect(await screen.findByText(/report\.writtenAtNotKept .*2 Dec 2026/)).toBeTruthy();
+    expect(screen.queryByText(/report\.unknown/)).toBeNull();
   });
 
   it("names the reviewer of a rejected run, and never another run's write", async () => {

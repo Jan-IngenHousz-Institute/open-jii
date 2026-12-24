@@ -291,13 +291,9 @@ describe("CalibrationWriteRecord", () => {
           blocks: TWO_BLOCKS,
           writes: [
             write("66666666-6666-4666-8666-666666666661", FIRST_REPORT, {
-              reportedBy: null,
-              reportedByName: null,
               results: { par: { verified: true }, led: { verified: false } },
             }),
             write("66666666-6666-4666-8666-666666666662", SECOND_REPORT, {
-              reportedBy: null,
-              reportedByName: null,
               results: { led: { verified: true } },
             }),
           ],
@@ -318,8 +314,6 @@ describe("CalibrationWriteRecord", () => {
           blocks: TWO_BLOCKS,
           writes: [
             write("66666666-6666-4666-8666-666666666661", FIRST_REPORT, {
-              reportedBy: null,
-              reportedByName: null,
               results: { par: { verified: true }, led: { verified: false } },
             }),
           ],
@@ -355,6 +349,30 @@ describe("CalibrationWriteRecord", () => {
     expect(screen.queryByText(REPORTED_BY)).toBeNull();
   });
 
+  it("says an entry carried over from before the log kept no serial and no time per block", () => {
+    render(
+      <CalibrationWriteRecord
+        applied={createDeviceCalibration({
+          writes: [
+            write("66666666-6666-4666-8666-666666666661", FIRST_REPORT, {
+              reportedBy: null,
+              reportedByName: null,
+            }),
+          ],
+          blockWrittenAt: { par: FIRST_REPORT },
+          writtenToDeviceAt: FIRST_REPORT,
+        })}
+      />,
+    );
+
+    expect(screen.getByText("iot.calibration.run.writtenSerialNotKept")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.run.blockWrittenTimeNotKept")).toBeInTheDocument();
+    expect(screen.getByText("iot.calibration.run.reportSerialNotKept")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.run.writtenSerialNone")).toBeNull();
+    expect(screen.queryByText("iot.calibration.run.reportSerialNone")).toBeNull();
+    expect(screen.queryByText("iot.calibration.run.blockWritten")).toBeNull();
+  });
+
   it("says a later approval replaced a superseded calibration", () => {
     render(
       <CalibrationWriteRecord
@@ -364,6 +382,66 @@ describe("CalibrationWriteRecord", () => {
 
     expect(screen.getByText("iot.calibration.run.superseded")).toBeInTheDocument();
     expect(screen.getByText("iot.calibration.run.writeNever")).toBeInTheDocument();
+  });
+
+  it("dates each block a later approval replaced, and lists the ones left", () => {
+    render(
+      <CalibrationWriteRecord
+        applied={createDeviceCalibration({
+          blocks: TWO_BLOCKS,
+          blockSupersededAt: { par: "2026-09-02T08:00:00.000Z", led: null },
+          blockWrittenAt: { par: null, led: null },
+        })}
+      />,
+    );
+
+    const [par, led] = screen.getAllByRole("listitem");
+    expect(within(par).getByText("iot.calibration.run.blockUnwrittenInForce")).toBeInTheDocument();
+    expect(within(par).getByText("iot.calibration.run.blockReplaced")).toBeInTheDocument();
+    expect(within(led).getByText("iot.calibration.run.blockUnwritten")).toBeInTheDocument();
+    expect(within(led).queryByText("iot.calibration.run.blockReplaced")).toBeNull();
+  });
+
+  // Written once the blocks in force verified, which is less than every block it applied.
+  it("does not claim every block verified when a replaced one never did", () => {
+    render(
+      <CalibrationWriteRecord
+        applied={createDeviceCalibration({
+          ...WRITTEN,
+          blocks: TWO_BLOCKS,
+          blockSupersededAt: { par: null, led: "2026-09-02T08:00:00.000Z" },
+          writes: [write("66666666-6666-4666-8666-666666666661", FIRST_REPORT)],
+          blockWrittenAt: { par: FIRST_REPORT, led: null },
+        })}
+      />,
+    );
+
+    expect(screen.getByText("iot.calibration.run.writtenAtRest")).toBeInTheDocument();
+    expect(screen.queryByText("iot.calibration.run.writtenAt")).toBeNull();
+  });
+
+  it("says a block verified only after it was replaced was not verified while in force", () => {
+    render(
+      <CalibrationWriteRecord
+        applied={createDeviceCalibration({
+          ...WRITTEN,
+          blocks: TWO_BLOCKS,
+          blockSupersededAt: { par: null, led: "2026-09-01T10:10:00.000Z" },
+          writes: [
+            write("66666666-6666-4666-8666-666666666661", FIRST_REPORT),
+            write("66666666-6666-4666-8666-666666666662", SECOND_REPORT, {
+              results: { par: { verified: true }, led: { verified: true } },
+            }),
+          ],
+          blockWrittenAt: { par: FIRST_REPORT, led: null },
+        })}
+      />,
+    );
+
+    expect(screen.getByText("iot.calibration.run.writtenAtRest")).toBeInTheDocument();
+    const [, led] = screen.getAllByRole("listitem");
+    expect(within(led).getByText("iot.calibration.run.blockUnwrittenInForce")).toBeInTheDocument();
+    expect(within(led).getByText("iot.calibration.run.blockReplaced")).toBeInTheDocument();
   });
 
   it("says nothing about a replacement while the calibration is in force", () => {

@@ -97,6 +97,8 @@
     "unnamed": "De verbonden sensor meldde geen serienummer, dus de telefoon kan hem niet controleren.",
     "uncomparable": "Deze sensor werd geregistreerd voordat openJII zijn serienummer kon uitlezen, dus de telefoon kan de verbonden sensor er niet mee vergelijken.",
     "mismatch": "De verbonden sensor meldt {{reported}}, maar deze coëfficiënten horen bij het apparaat dat geregistreerd is als {{registered}}. Verbind die sensor om ze te schrijven.",
+    "replaced_one": "Een latere goedkeuring op deze sensor heeft het blok {{blocks}} vervangen, dus het wordt niet geschreven.",
+    "replaced_other": "Latere goedkeuringen op deze sensor hebben de blokken {{blocks}} vervangen, dus ze worden niet geschreven.",
     "body": "Hiermee schrijf je de goedgekeurde coëfficiënten naar de verbonden sensor. Controleer dat het deze is voordat je schrijft.",
     "write": "Schrijven",
     "notNow": "Niet nu",
@@ -130,7 +132,7 @@
   "refusal": {
     "UNIT_MISMATCH": "De verbonden sensor meldt serienummer {{reportedSerial}}, maar dit apparaat is geregistreerd als {{deviceSerial}}. Verbind de juiste sensor.",
     "CALIBRATION_SUPERSEDED": "Een latere goedkeuring verving deze kalibratie op {{supersededAt}}, dus openJII legt het schrijven ervan niet meer vast.",
-    "TEST_RUN_NOT_APPROVABLE": "{{definitionName}} liep als concept, dus de run kan niet worden goedgekeurd.",
+    "TEST_RUN_NOT_APPROVABLE": "Deze run was een test van een conceptkalibratie, dus hij kan niet worden goedgekeurd.",
     "FIRMWARE_OUT_OF_RANGE": "Geen enkele vrijgegeven versie van deze kalibratie geldt voor firmware {{firmwareVersion}}. De vrijgegeven versies gelden voor {{ranges}}.",
     "FIRMWARE_NOT_REPORTED": "Deze sensor meldt geen firmwareversie, en geen vrijgegeven versie van deze kalibratie geldt voor zo'n sensor. De vrijgegeven versies gelden voor {{ranges}}.",
     "CALIBRATION_NOT_RELEASED": "{{definitionName}} heeft nog geen vrijgegeven versie om uit te voeren.",
@@ -181,6 +183,7 @@
     "writes": "Schrijfacties naar de sensor",
     "noWrites": "Niet naar de sensor geschreven.",
     "writtenAt": "{{date}}, gemeld serienummer {{serial}}",
+    "writtenAtNotKept": "{{date}}. Het serienummer en het tijdstip van elk blok zijn niet bewaard.",
     "offline": "Je bent offline. Maak verbinding om deze run te laden.",
     "loadFailed": "Deze run kon niet worden geladen."
   }

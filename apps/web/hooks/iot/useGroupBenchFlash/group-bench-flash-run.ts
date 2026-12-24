@@ -5,6 +5,7 @@ import type {
   KeptRelease,
 } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
+import { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
 import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { UnitStorage } from "@/hooks/iot/useBenchFlash/web-serial-access";
 import type { BenchSource } from "@/hooks/iot/useIotGroupConnections/useIotGroupConnections";
@@ -84,7 +85,11 @@ export type MemberWrite =
 /** Flashes one member's unit on the port it was handed, recording its rows. */
 export interface MemberFlasher {
   /** Whether a release is fit for the member's unit, answered without its port. */
-  check(member: GroupFlashMember, release: FirmwareRelease): Promise<ReleaseCheck>;
+  check(
+    member: GroupFlashMember,
+    release: FirmwareRelease,
+    files: FirmwareFiles,
+  ): Promise<ReleaseCheck>;
   flash(
     member: GroupFlashMember,
     write: MemberWrite,
@@ -156,6 +161,7 @@ export type CredentialsTurn =
 export class GroupBenchFlashRun {
   private isStopping = false;
   private held: SettingsWrite | null = null;
+  private readonly files = new FirmwareFiles();
 
   constructor(private readonly parts: GroupBenchFlashRunParts) {}
 
@@ -302,7 +308,7 @@ export class GroupBenchFlashRun {
     const { flasher, onRow } = this.parts;
     onRow(member.deviceId, { kind: "running", stage: "downloading", needsPerson: false });
 
-    const checked = await flasher.check(member, release);
+    const checked = await flasher.check(member, release, this.files);
     if (checked.outcome === "passed") {
       return checked.release;
     }

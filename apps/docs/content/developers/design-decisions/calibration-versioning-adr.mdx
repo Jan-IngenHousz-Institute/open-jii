@@ -106,6 +106,11 @@ Separate the editable draft from the version runs rely on, as workbooks do.
     when the run's own firmware does not fall inside it, since it then says nothing
     about that run. Each range carries the time of its run, and firmware seen before
     that says nothing against it.
+14. **The first release fixes the device family.** The family stays on
+    `calibration_definitions`: a version row does not copy it, and a run and the write
+    of its coefficients read it from there. Changing it on a later draft would rewrite
+    what every released version was for, so the server refuses the change from the first
+    release on. A calibration for another family starts as a duplicate.
 
 Calibrations that existed before this change were released as version 1 when they
 had a run that produced coefficients: one that reached computed or approved, or a

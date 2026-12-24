@@ -1,5 +1,6 @@
 import type { AmbyteWifi } from "@/hooks/iot/useBenchFlash/ambyte-wifi-check";
 import type { CheckedRelease } from "@/hooks/iot/useBenchFlash/checked-release";
+import { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
 import type { SettingsWrite } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import { SERIAL_ACCESS } from "@/hooks/iot/useBenchFlash/useBenchFlash";
 import type { SerialAccess, UnitReply } from "@/hooks/iot/useBenchFlash/web-serial-access";
@@ -642,19 +643,53 @@ describe("BenchMemberFlasher for an Ambyte", () => {
 });
 
 describe("BenchMemberFlasher.check", () => {
-  const checkAmbyte = () => new BenchMemberFlasher().check(ambyteTarget(fakePort()), AMBYTE_V140);
+  const checkAmbyte = () =>
+    new BenchMemberFlasher().check(ambyteTarget(fakePort()), AMBYTE_V140, new FirmwareFiles());
 
   it("passes an Ambit's release without recording a row", async () => {
     await serveRelease();
     const record = serveRecord();
 
-    const checked = await new BenchMemberFlasher().check(target(fakePort()), V140);
+    const checked = await new BenchMemberFlasher().check(
+      target(fakePort()),
+      V140,
+      new FirmwareFiles(),
+    );
 
     expect(checked).toMatchObject({
       outcome: "passed",
       release: { tag: "v1.4.0", version: "1.4.0" },
     });
     expect(record.start.called).toBe(false);
+  });
+
+  // The platform allows one person sixty files a minute, and a group can hold 300 units.
+  it("reads each file of a release once, however many units take it from the same run", async () => {
+    const served = await serveRelease();
+    const files = new FirmwareFiles();
+    const flasher = new BenchMemberFlasher();
+
+    const checks = [];
+    for (let member = 0; member < 3; member++) {
+      checks.push(await flasher.check(target(fakePort()), V140, files));
+    }
+
+    expect(checks.map((check) => check.outcome)).toEqual(["passed", "passed", "passed"]);
+    expect(served.callCount).toBe(Object.keys(IMAGES).length + 1);
+  });
+
+  it("asks again for a file that did not arrive", async () => {
+    const files = new FirmwareFiles();
+    const flasher = new BenchMemberFlasher();
+    server.mount(contract.iot.downloadIotFirmwareAsset, { status: 429 });
+    serveRecord();
+
+    const missed = await flasher.check(target(fakePort()), V140, files);
+    await serveRelease();
+    const next = await flasher.check(target(fakePort()), V140, files);
+
+    expect(missed).toMatchObject({ failure: { code: "RELEASE_UNREADABLE" } });
+    expect(next.outcome).toBe("passed");
   });
 
   it("refuses an Ambyte release nobody signed, and records it for a unit on a port", async () => {
@@ -679,7 +714,7 @@ describe("BenchMemberFlasher.check", () => {
       source: { kind: "mock", index: 1, family: "ambit" },
     };
 
-    const checked = await new BenchMemberFlasher().check(mock, V140);
+    const checked = await new BenchMemberFlasher().check(mock, V140, new FirmwareFiles());
 
     expect(checked).toMatchObject({ failure: { code: "IMAGE_DIGEST_MISMATCH" } });
     expect(record.start.called).toBe(false);

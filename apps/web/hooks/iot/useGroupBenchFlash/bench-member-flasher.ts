@@ -10,6 +10,7 @@ import type {
   KeptRelease,
 } from "@/hooks/iot/useBenchFlash/bench-flash";
 import type { CheckedRelease, ReleaseCheck } from "@/hooks/iot/useBenchFlash/checked-release";
+import type { FirmwareFiles } from "@/hooks/iot/useBenchFlash/firmware-files";
 import { SerialAmbyteClock } from "@/hooks/iot/useBenchFlash/serial-ambyte-clock";
 import { SerialAmbyteWifi } from "@/hooks/iot/useBenchFlash/serial-ambyte-wifi";
 import { SerialUnitRestart } from "@/hooks/iot/useBenchFlash/serial-unit-restart";
@@ -85,9 +86,13 @@ export class BenchMemberFlasher implements MemberFlasher {
   }
 
   /** A mock unit's release is checked like any other, and its refusal is not recorded. */
-  check(member: GroupFlashMember, release: FirmwareRelease): Promise<ReleaseCheck> {
+  check(
+    member: GroupFlashMember,
+    release: FirmwareRelease,
+    files: FirmwareFiles,
+  ): Promise<ReleaseCheck> {
     const recordsRefusal = member.source.kind === "serial";
-    return checkRelease(member, release, member.storage, { recordsRefusal });
+    return checkRelease(member, release, member.storage, { recordsRefusal, files });
   }
 
   flash(

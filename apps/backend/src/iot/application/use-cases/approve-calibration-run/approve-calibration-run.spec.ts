@@ -159,9 +159,11 @@ describe("ApproveCalibrationRunUseCase", () => {
     const second = await useCase.execute(await seedRun(PARTIAL), userId);
     assertSuccess(second);
 
-    const active = await runRepository.findActiveByDevice(deviceId);
-    assertSuccess(active);
-    expect(active.value?.id).toBe(second.value.id);
+    const history = await runRepository.listCalibrationsByDevice(deviceId);
+    assertSuccess(history);
+    expect(history.value.filter((row) => row.supersededAt === null).map((row) => row.id)).toEqual([
+      second.value.id,
+    ]);
   });
 
   // Two reviewers can open the same run. The status is read before the transaction opens,
@@ -227,9 +229,9 @@ describe("ApproveCalibrationRunUseCase", () => {
       assertSuccess(again);
       expect(again.value.id).toBe(first.value.id);
       expect(again.value.supersededAt).not.toBeNull();
-      const active = await runRepository.findActiveByDevice(deviceId);
-      assertSuccess(active);
-      expect(active.value?.id).toBe(later.value.id);
+      const history = await runRepository.listCalibrationsByDevice(deviceId);
+      assertSuccess(history);
+      expect(history.value.map((row) => row.id)).toEqual([later.value.id, first.value.id]);
     });
 
     it("refuses another reviewer", async () => {
@@ -251,9 +253,9 @@ describe("ApproveCalibrationRunUseCase", () => {
 
       assertFailure(result);
       expect(result.error.message).toContain("Only a computed run can be approved");
-      const active = await runRepository.findActiveByDevice(deviceId);
-      assertSuccess(active);
-      expect(active.value).toBeNull();
+      const history = await runRepository.listCalibrationsByDevice(deviceId);
+      assertSuccess(history);
+      expect(history.value).toEqual([]);
     });
   });
 
@@ -264,7 +266,7 @@ describe("ApproveCalibrationRunUseCase", () => {
   });
 
   // A test run tried a draft that may still change, so nothing may rely on what it fitted.
-  it("refuses a test run with its reason code and the calibration's name", async () => {
+  it("refuses a test run with its reason code, without naming the calibration", async () => {
     const created = await runRepository.create({
       definitionId,
       definitionVersionId: null,
@@ -277,20 +279,16 @@ describe("ApproveCalibrationRunUseCase", () => {
     assertSuccess(
       await runRepository.saveResult(created.value.id, { status: "computed", blocks: PARTIAL }),
     );
-    const definition = await testApp.module
-      .get(IotCalibrationDefinitionRepository)
-      .findById(definitionId);
-    assertSuccess(definition);
 
     const result = await useCase.execute(created.value.id, userId);
 
     assertFailure(result);
     expect(result.error.code).toBe("TEST_RUN_NOT_APPROVABLE");
     expect(result.error.statusCode).toBe(400);
-    expect(result.error.details).toEqual({ definitionName: definition.value?.name });
-    const active = await runRepository.findActiveByDevice(deviceId);
-    assertSuccess(active);
-    expect(active.value).toBeNull();
+    expect(result.error.details).toEqual({});
+    const history = await runRepository.listCalibrationsByDevice(deviceId);
+    assertSuccess(history);
+    expect(history.value).toEqual([]);
   });
 
   it("refuses a run whose blocks all failed or were skipped", async () => {

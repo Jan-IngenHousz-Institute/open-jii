@@ -151,5 +151,23 @@ describe("IotFirmwareController", () => {
         .withAuth(userId)
         .expect(StatusCodes.NOT_FOUND);
     });
+
+    it("allows sixty files a minute per person, then returns 429", async () => {
+      vi.spyOn(testApp.module.get(DownloadIotFirmwareAssetUseCase), "execute").mockResolvedValue(
+        failure(AppError.notFound("Could not download firmware.bin")),
+      );
+      const otherId = await testApp.createTestUser({ name: "Second operator" });
+      const send = (caller: string) =>
+        testApp.get(assetPath("ambit", "v1.4.0", "firmware.bin")).withAuth(caller);
+
+      const statuses: number[] = [];
+      for (let i = 0; i < 61; i++) {
+        statuses.push((await send(userId)).status);
+      }
+
+      expect(statuses.slice(0, 60)).toEqual(Array<number>(60).fill(StatusCodes.NOT_FOUND));
+      expect(statuses[60]).toBe(StatusCodes.TOO_MANY_REQUESTS);
+      expect((await send(otherId)).status).toBe(StatusCodes.NOT_FOUND);
+    });
   });
 });

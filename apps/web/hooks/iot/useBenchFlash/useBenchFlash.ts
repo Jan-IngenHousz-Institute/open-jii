@@ -35,6 +35,7 @@ import type {
 } from "./bench-flash";
 import { CheckedRelease } from "./checked-release";
 import type { BenchFlashRelease, ReleaseCheck } from "./checked-release";
+import { FirmwareFiles } from "./firmware-files";
 import { SerialAmbyteClock } from "./serial-ambyte-clock";
 import { SerialAmbyteWifi } from "./serial-ambyte-wifi";
 import { SerialUnitRestart } from "./serial-unit-restart";
@@ -108,34 +109,29 @@ export const SERIAL_ACCESS = {
   ambyte: new WebSerialAccess("ambyte"),
 } satisfies Record<BenchFlashFamily, WebSerialAccess>;
 
-async function readAsset(
-  family: BenchFlashFamily,
-  tag: string,
-  asset: string,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const file = await orpcClient.iot.downloadIotFirmwareAsset({ family, version: tag, asset });
-  return new Uint8Array(await file.arrayBuffer());
-}
-
 async function readManifestRelease(
   family: BenchFlashFamily,
   tag: string,
+  files: FirmwareFiles,
 ): Promise<BenchFlashRelease> {
-  const manifestBytes = await readAsset(family, tag, FLASH_MANIFEST_ASSET);
+  const manifestBytes = await files.read(family, tag, FLASH_MANIFEST_ASSET);
   const manifest = FlashManifest.parse(JSON.parse(new TextDecoder().decode(manifestBytes)));
 
-  return { tag, manifest, download: (file) => readAsset(family, tag, file) };
+  return { tag, manifest, download: (file) => files.read(family, tag, file) };
 }
 
 /** The bundle is one zip, so it is downloaded once and its images are read out of it. */
-async function readAmbyteRelease(release: FirmwareRelease): Promise<BenchFlashRelease> {
+async function readAmbyteRelease(
+  release: FirmwareRelease,
+  files: FirmwareFiles,
+): Promise<BenchFlashRelease> {
   const asset = release.assets.find((entry) => AmbyteFlashBundle.isBundleAsset(entry.name));
   if (asset === undefined) {
     throw new Error(`${release.version} carries no flash bundle`);
   }
 
   const entries = new Map(
-    Object.entries(unzipSync(await readAsset("ambyte", release.version, asset.name))),
+    Object.entries(unzipSync(await files.read("ambyte", release.version, asset.name))),
   );
   const flasherArgs = entries.get(AMBYTE_FLASHER_ARGS);
   if (flasherArgs === undefined) {
@@ -157,10 +153,10 @@ async function readAmbyteRelease(release: FirmwareRelease): Promise<BenchFlashRe
 }
 
 /** A release's flash manifest, read through the pass-through, with a way to download each image. */
-function readRelease(family: BenchFlashFamily, release: FirmwareRelease) {
+function readRelease(family: BenchFlashFamily, release: FirmwareRelease, files: FirmwareFiles) {
   return family === "ambyte"
-    ? readAmbyteRelease(release)
-    : readManifestRelease(family, release.version);
+    ? readAmbyteRelease(release, files)
+    : readManifestRelease(family, release.version, files);
 }
 
 /** The device's flash row in the device action record, started and finished once. */
@@ -198,7 +194,7 @@ export function flashRecord(
  * Reads a release and checks it for one unit, before anything is issued or written for it. A
  * refused release is recorded as the device's failed flash, unless its manifest named no version
  * to record or `recordsRefusal` is off. `unfinished` is the release whose write onto the device
- * failed part way.
+ * failed part way. `files` is what a run over many units reads its release from.
  */
 export async function checkRelease(
   target: FlashTarget,
@@ -207,9 +203,10 @@ export async function checkRelease(
   {
     recordsRefusal = true,
     unfinished = null,
-  }: { recordsRefusal?: boolean; unfinished?: FlashWritten | null } = {},
+    files = new FirmwareFiles(),
+  }: { recordsRefusal?: boolean; unfinished?: FlashWritten | null; files?: FirmwareFiles } = {},
 ): Promise<ReleaseCheck> {
-  const read = await readRelease(target.family, release).catch(() => undefined);
+  const read = await readRelease(target.family, release, files).catch(() => undefined);
   if (read === undefined) {
     return { outcome: "refused", failure: RELEASE_UNREADABLE };
   }

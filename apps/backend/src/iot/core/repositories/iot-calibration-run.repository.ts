@@ -3,6 +3,8 @@ import { StatusCodes } from "http-status-codes";
 import { z } from "zod";
 
 import {
+  blocksInForce,
+  supersededBlocks,
   zAppliedCalibrationBlocks,
   zCalibrationBlocks,
   zCalibrationRunParams,
@@ -39,7 +41,6 @@ import {
   getTableColumns,
   inArray,
   iotDevices,
-  isNull,
   profiles,
   sql,
 } from "@repo/database";
@@ -92,6 +93,13 @@ interface RunResultDto {
   status: "computed" | "compute_failed" | "error";
   blocks?: CalibrationBlocks;
   errorMessage?: string;
+}
+
+/** One approval on a device as the rule of what is in force reads it. */
+interface ApprovalDto {
+  id: string;
+  validFrom: Date;
+  blocks: AppliedCalibrationBlocks;
 }
 
 interface WriteReportDto {
@@ -315,8 +323,8 @@ export class IotCalibrationRunRepository {
   }
 
   /**
-   * One transaction: the previous active row is superseded and the new one inserted under
-   * the partial unique index, so two approvals cannot both leave an active row.
+   * One transaction: the new row replaces each block it holds, and an earlier calibration whose
+   * last unverified block that takes away now counts as written.
    */
   async approve(
     runId: string,
@@ -326,6 +334,8 @@ export class IotCalibrationRunRepository {
   ): Promise<Result<DeviceCalibrationDto>> {
     return tryCatch(async () => {
       return this.database.transaction(async (tx) => {
+        await this.lockDevice(tx, deviceId);
+
         // The status was checked before this transaction opened. Re-asserting it here is
         // what stops a concurrent reject from leaving the run rejected with an active
         // calibration still standing behind it.
@@ -338,19 +348,20 @@ export class IotCalibrationRunRepository {
           throw AppError.conflict("This run was already reviewed");
         }
 
-        await tx
-          .update(deviceCalibrations)
-          .set({ supersededAt: sql`(now() AT TIME ZONE 'UTC')` })
-          .where(
-            and(eq(deviceCalibrations.deviceId, deviceId), isNull(deviceCalibrations.supersededAt)),
-          );
-
-        const inserted = await tx
+        const [inserted] = await tx
           .insert(deviceCalibrations)
           .values({ deviceId, runId, blocks, approvedBy: reviewedBy })
           .returning();
 
-        return this.parseCalibration(inserted[0], []);
+        const history = await this.calibrationRowsByDevice(tx, deviceId);
+        const approvals = this.approvalsOf(history);
+        await this.completeWrites(
+          tx,
+          history.filter((row) => row.writtenToDeviceAt === null),
+          approvals,
+        );
+
+        return this.parseCalibration(inserted, [], approvals);
       });
     });
   }
@@ -375,26 +386,10 @@ export class IotCalibrationRunRepository {
     });
   }
 
-  async findActiveByDevice(deviceId: string): Promise<Result<DeviceCalibrationDto | null>> {
-    return tryCatch(async () => {
-      const rows = await this.database
-        .select()
-        .from(deviceCalibrations)
-        .where(
-          and(eq(deviceCalibrations.deviceId, deviceId), isNull(deviceCalibrations.supersededAt)),
-        );
-      return (await this.withWrites(this.database, rows)).at(0) ?? null;
-    });
-  }
-
   async listCalibrationsByDevice(deviceId: string): Promise<Result<DeviceCalibrationDto[]>> {
     return tryCatch(async () => {
-      const rows = await this.database
-        .select()
-        .from(deviceCalibrations)
-        .where(eq(deviceCalibrations.deviceId, deviceId))
-        .orderBy(desc(deviceCalibrations.validFrom));
-      return this.withWrites(this.database, rows);
+      const rows = await this.calibrationRowsByDevice(this.database, deviceId);
+      return this.withWrites(this.database, rows, this.approvalsOf(rows));
     });
   }
 
@@ -433,9 +428,10 @@ export class IotCalibrationRunRepository {
         this.database,
         rows.map(({ calibration }) => calibration.id),
       );
+      const approvals = this.approvalsOf(rows.map(({ calibration }) => calibration));
 
       return rows.map(({ calibration, run, version }) => ({
-        ...this.parseCalibration(calibration, writes.get(calibration.id) ?? []),
+        ...this.parseCalibration(calibration, writes.get(calibration.id) ?? [], approvals),
         run: {
           ...run,
           versionRange:
@@ -456,7 +452,7 @@ export class IotCalibrationRunRepository {
         .select()
         .from(deviceCalibrations)
         .where(eq(deviceCalibrations.id, calibrationId));
-      return (await this.withWrites(this.database, rows)).at(0) ?? null;
+      return this.withHistory(rows.at(0));
     });
   }
 
@@ -472,15 +468,16 @@ export class IotCalibrationRunRepository {
         .where(
           and(eq(deviceCalibrations.runId, runId), eq(deviceCalibrations.approvedBy, approvedBy)),
         );
-      return (await this.withWrites(this.database, rows)).at(0) ?? null;
+      return this.withHistory(rows.at(0));
     });
   }
 
   /**
-   * Logs the write and updates the calibration in one transaction. The calibration counts
-   * as written once every block it applied has verified in some write, and the write that
-   * completes that fixes the written time and serial for good. The calibration's own
-   * results, verification and the run's post-write state follow the latest report.
+   * Logs the write and updates the calibration in one transaction. The calibration counts as
+   * written once every block of it still in force has verified in some write, and the write that
+   * completes that fixes the written time and serial for good. A block a later approval replaced
+   * stays as it was; the entry alone says it was written again. The verification and the run's
+   * post-write state follow the latest report.
    */
   async markWritten(
     calibrationId: string,
@@ -490,13 +487,20 @@ export class IotCalibrationRunRepository {
       report;
     return tryCatch(async () => {
       return this.database.transaction(async (tx) => {
-        // Locked so two reports arriving together cannot both complete the write, and an
-        // approval that superseded the row since the caller read it is seen here.
-        const [current] = await tx
+        const [{ deviceId }] = await tx
+          .select({ deviceId: deviceCalibrations.deviceId })
+          .from(deviceCalibrations)
+          .where(eq(deviceCalibrations.id, calibrationId));
+        await this.lockDevice(tx, deviceId);
+
+        // Read behind the lock, so an approval that replaced its blocks since the caller read
+        // it is seen, and two reports arriving together cannot both complete the write.
+        const [stored] = await tx
           .select()
           .from(deviceCalibrations)
-          .where(eq(deviceCalibrations.id, calibrationId))
-          .for("update");
+          .where(eq(deviceCalibrations.id, calibrationId));
+        const approvals = this.approvalsOf(await this.calibrationRowsByDevice(tx, deviceId));
+        const current = this.parseCalibration(stored, [], approvals);
         if (current.supersededAt !== null) {
           throw AppError.reason(
             "A later approval on this device superseded this calibration",
@@ -508,7 +512,7 @@ export class IotCalibrationRunRepository {
 
         // A write is logged once: a later report of the same write, such as a retry or the
         // report of its check, leaves its entry as it was.
-        const inserted = await tx
+        await tx
           .insert(deviceCalibrationWrites)
           .values({
             calibrationId,
@@ -520,35 +524,22 @@ export class IotCalibrationRunRepository {
           })
           .onConflictDoNothing({
             target: [deviceCalibrationWrites.calibrationId, deviceCalibrationWrites.writeId],
-          })
-          .returning({ id: deviceCalibrationWrites.id });
-        const isNewWrite = inserted.length > 0;
+          });
         const writes =
           (await this.writesByCalibration(tx, [calibrationId])).get(calibrationId) ?? [];
 
-        const blockWrittenAt = this.blockWrittenAt(
-          zAppliedCalibrationBlocks.parse(current.blocks),
-          writes,
-        );
-        const completesWrite =
-          isNewWrite &&
-          current.writtenToDeviceAt === null &&
-          Object.values(blockWrittenAt).every((writtenAt) => writtenAt !== null);
-
+        const inForce = blocksInForce(current);
+        const resultsInForce = Object.entries(writeResults).filter(([name]) => name in inForce);
         const rows = await tx
           .update(deviceCalibrations)
           .set({
-            writeResults,
+            writeResults: { ...current.writeResults, ...Object.fromEntries(resultsInForce) },
             verification: verification ?? null,
-            // now() is fixed for the transaction, so this is the entry's own reported_at.
-            ...(completesWrite && {
-              writtenToDeviceAt: sql`(now() AT TIME ZONE 'UTC')`,
-              writtenSerial: reportedSerial ?? null,
-            }),
+            ...this.completedWrite(this.parseCalibration(stored, writes, approvals)),
           })
           .where(eq(deviceCalibrations.id, calibrationId))
           .returning();
-        const applied = this.parseCalibration(rows[0], writes);
+        const applied = this.parseCalibration(rows[0], writes, approvals);
 
         if (postInfo) {
           await tx
@@ -606,16 +597,101 @@ export class IotCalibrationRunRepository {
     };
   }
 
+  /**
+   * One lock for one device's record, held until commit: of two approvals the second reads what
+   * the first left, and a write report sees an approval whole or not at all. It is not the lock
+   * a foreign key waits for, so a run of the device can still be recorded meanwhile.
+   */
+  private async lockDevice(tx: DbOrTx, deviceId: string): Promise<void> {
+    await tx
+      .select({ id: iotDevices.id })
+      .from(iotDevices)
+      .where(eq(iotDevices.id, deviceId))
+      .for("no key update");
+  }
+
   /** One query for the logs of every row, so a device's history costs two reads, not one per row. */
   private async withWrites(
     db: DbOrTx,
     rows: (typeof deviceCalibrations.$inferSelect)[],
+    approvals: ApprovalDto[],
   ): Promise<DeviceCalibrationDto[]> {
     const writes = await this.writesByCalibration(
       db,
       rows.map((row) => row.id),
     );
-    return rows.map((row) => this.parseCalibration(row, writes.get(row.id) ?? []));
+    return rows.map((row) => this.parseCalibration(row, writes.get(row.id) ?? [], approvals));
+  }
+
+  /** One calibration, held against everything its device approved since. */
+  private async withHistory(
+    row: typeof deviceCalibrations.$inferSelect | undefined,
+  ): Promise<DeviceCalibrationDto | null> {
+    if (row === undefined) {
+      return null;
+    }
+    const history = await this.calibrationRowsByDevice(this.database, row.deviceId);
+    const [calibration] = await this.withWrites(this.database, [row], this.approvalsOf(history));
+    return calibration;
+  }
+
+  private calibrationRowsByDevice(db: DbOrTx, deviceId: string) {
+    return db
+      .select()
+      .from(deviceCalibrations)
+      .where(eq(deviceCalibrations.deviceId, deviceId))
+      .orderBy(desc(deviceCalibrations.validFrom));
+  }
+
+  private approvalsOf(rows: (typeof deviceCalibrations.$inferSelect)[]): ApprovalDto[] {
+    return rows.map(({ id, validFrom, blocks }) => ({
+      id,
+      validFrom,
+      blocks: zAppliedCalibrationBlocks.parse(blocks),
+    }));
+  }
+
+  /** An approval can replace the only blocks that never verified, which completes the write of the rest. */
+  private async completeWrites(
+    tx: DbOrTx,
+    unwritten: (typeof deviceCalibrations.$inferSelect)[],
+    approvals: ApprovalDto[],
+  ): Promise<void> {
+    const writes = await this.writeSummariesByCalibration(
+      tx,
+      unwritten.map((row) => row.id),
+    );
+    for (const row of unwritten) {
+      const calibration = this.parseCalibration(row, writes.get(row.id) ?? [], approvals);
+      const completed = this.completedWrite(calibration);
+      if (completed !== undefined) {
+        await tx.update(deviceCalibrations).set(completed).where(eq(deviceCalibrations.id, row.id));
+      }
+    }
+  }
+
+  /**
+   * What a calibration records once its blocks in force have all verified: the time and serial
+   * of the write that verified the last of them. Undefined while one waits, and once it is set.
+   */
+  private completedWrite(calibration: Omit<DeviceCalibrationSummaryDto, "run">) {
+    const inForce = Object.keys(blocksInForce(calibration));
+    if (calibration.writtenToDeviceAt !== null || inForce.length === 0) {
+      return undefined;
+    }
+
+    const completing = calibration.writes.find((_, index) => {
+      const soFar = calibration.writes.slice(0, index + 1);
+      return inForce.every((name) => soFar.some((write) => this.hasVerified(write, name)));
+    });
+    if (completing === undefined) {
+      return undefined;
+    }
+    return {
+      // Read in SQL, since a Date would cut the entry's own time to milliseconds.
+      writtenToDeviceAt: sql`(SELECT ${deviceCalibrationWrites.reportedAt} FROM ${deviceCalibrationWrites} WHERE ${deviceCalibrationWrites.id} = ${completing.id})`,
+      writtenSerial: completing.reportedSerial,
+    };
   }
 
   /** Each calibration's writes, oldest first. */
@@ -714,25 +790,39 @@ export class IotCalibrationRunRepository {
     return firstName && lastName ? `${firstName} ${lastName}` : null;
   }
 
-  /** A block is written from the first report in which it verified, whatever later reports say. */
+  /**
+   * A block is written from the first report in which it verified, whatever later reports say.
+   * One made after a later approval replaced the block says nothing about it.
+   */
   private blockWrittenAt(
-    blocks: AppliedCalibrationBlocks,
+    blockSupersededAt: Record<string, Date | null>,
     writes: DeviceCalibrationWriteSummaryDto[],
   ): Record<string, Date | null> {
     return Object.fromEntries(
-      Object.keys(blocks).map((name) => [
-        name,
-        writes.find((write) => name in write.results && write.results[name].verified)?.reportedAt ??
-          null,
-      ]),
+      Object.entries(blockSupersededAt).map(([name, supersededAt]) => {
+        const verified = writes.find((write) => this.hasVerified(write, name));
+        const isInTime =
+          verified !== undefined && (supersededAt === null || verified.reportedAt < supersededAt);
+        return [name, isInTime ? verified.reportedAt : null];
+      }),
     );
+  }
+
+  private hasVerified(write: DeviceCalibrationWriteSummaryDto, name: string): boolean {
+    return name in write.results && write.results[name].verified;
   }
 
   private parseCalibration<Write extends DeviceCalibrationWriteSummaryDto>(
     row: typeof deviceCalibrations.$inferSelect,
     writes: Write[],
+    approvals: ApprovalDto[],
   ): Omit<DeviceCalibrationDto, "writes"> & { writes: Write[] } {
     const blocks = zAppliedCalibrationBlocks.parse(row.blocks);
+    const later = approvals.slice(
+      0,
+      approvals.findIndex((approval) => approval.id === row.id),
+    );
+    const blockSupersededAt = supersededBlocks(blocks, later);
     return {
       ...row,
       blocks,
@@ -741,8 +831,19 @@ export class IotCalibrationRunRepository {
       verification:
         row.verification == null ? null : zCalibrationRunPayload.parse(row.verification),
       writes,
-      blockWrittenAt: this.blockWrittenAt(blocks, writes),
+      supersededAt: this.lastSuperseded(blockSupersededAt),
+      blockSupersededAt,
+      blockWrittenAt: this.blockWrittenAt(blockSupersededAt, writes),
     };
+  }
+
+  /** A calibration is superseded with the last of its blocks. */
+  private lastSuperseded(blockSupersededAt: Record<string, Date | null>): Date | null {
+    const times = Object.values(blockSupersededAt);
+    const replaced = times.filter((time) => time !== null);
+    return replaced.length < times.length
+      ? null
+      : replaced.reduce((last, time) => (time > last ? time : last));
   }
 
   /** jsonb device-info dumps are free-form; anything non-object collapses to null. */

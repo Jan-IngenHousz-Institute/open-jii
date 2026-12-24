@@ -1748,7 +1748,8 @@ export const calibrationRuns = pgTable(
   ],
 );
 
-// Approving supersedes the previous active row rather than mutating it; readings join to the row active at measurement time.
+// Append-only: a later approval replaces the blocks it holds and leaves every row as it was, so
+// what is in force at a time is read per block from the newest row before it that holds one.
 export const deviceCalibrations = pgTable(
   "device_calibrations",
   {
@@ -1767,7 +1768,6 @@ export const deviceCalibrations = pgTable(
     validFrom: timestamp("valid_from")
       .default(sql`(now() AT TIME ZONE 'UTC')`)
       .notNull(),
-    supersededAt: timestamp("superseded_at"),
     writtenToDeviceAt: timestamp("written_to_device_at"),
     // Fixed by the same report as written_to_device_at.
     writtenSerial: text("written_serial"),
@@ -1779,10 +1779,7 @@ export const deviceCalibrations = pgTable(
     ...timestamps,
   },
   (t) => [
-    // One active calibration per device, enforced where it cannot race.
-    uniqueIndex("device_calibrations_active_uniq")
-      .on(t.deviceId)
-      .where(sql`${t.supersededAt} IS NULL`),
+    index("device_calibrations_device_id_valid_from_idx").on(t.deviceId, t.validFrom),
     index("device_calibrations_run_id_idx").on(t.runId),
   ],
 );
@@ -1918,13 +1915,13 @@ export const benchInstrumentLineEndingEnum = pgEnum("bench_instrument_line_endin
   "cr",
 ]);
 
-// An instrument a lab declares as data instead of a class. Always private to one organization,
-// and dropped with it, since deleting a declaration by SQL leaves nothing behind.
+// An instrument a lab declares as data instead of a class, private to one organization. It
+// outlives that organization, since rigs and runs elsewhere name it; then nobody can edit it.
 export const benchInstrumentDeclarations = pgTable(
   "bench_instrument_declarations",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id").notNull(),
+    organizationId: uuid("organization_id"),
     createdBy: uuid("created_by")
       .references(() => users.id)
       .notNull(),
@@ -1936,7 +1933,7 @@ export const benchInstrumentDeclarations = pgTable(
       name: "bench_instrument_declarations_organization_fk",
       columns: [t.organizationId],
       foreignColumns: [organizations.id],
-    }).onDelete("cascade"),
+    }).onDelete("set null"),
     index("bench_instrument_declarations_organization_id_idx").on(t.organizationId),
   ],
 );

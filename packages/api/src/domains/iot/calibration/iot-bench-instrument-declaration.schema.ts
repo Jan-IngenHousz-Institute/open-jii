@@ -191,7 +191,8 @@ export const zCalibrationRigDeclarationPathParam =
   });
 
 export const zCalibrationRigDeclaration = zBenchInstrumentDeclarationRevision.extend({
-  organizationId: z.string().guid(),
+  /** Null once the organization that declared it was deleted. */
+  organizationId: z.string().guid().nullable(),
   /** Absent for a personal workspace, as on a calibration. */
   organizationName: z.string().nullish(),
 });

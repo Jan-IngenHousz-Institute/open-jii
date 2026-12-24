@@ -121,6 +121,37 @@ describe("UpdateCalibrationDefinitionUseCase", () => {
     expect(released.value?.script).toBe("submit({})");
   });
 
+  it("changes the family of a calibration no version of which is released", async () => {
+    const definitionId = await create();
+
+    const updated = await useCase.execute(definitionId, { family: "ambit" }, userId);
+
+    assertSuccess(updated);
+    expect(updated.value.family).toBe("ambit");
+  });
+
+  // Version 1 and its runs name no family of their own; they read it from the calibration.
+  it("refuses another family in the draft after a release", async () => {
+    const definitionId = await create();
+    assertSuccess(await definitionRepository.release(definitionId, userId));
+    assertSuccess(await definitionRepository.openDraft(definitionId));
+
+    const changed = await useCase.execute(definitionId, { family: "ambit" }, userId);
+    const kept = await useCase.execute(
+      definitionId,
+      { family: "minipar", description: "Three light levels" },
+      userId,
+    );
+
+    assertFailure(changed);
+    expect(changed.error.statusCode).toBe(400);
+    expect(changed.error.message).toBe(
+      "The device family cannot change once a version is released; duplicate this calibration to make one for another family",
+    );
+    assertSuccess(kept);
+    expect(kept.value).toMatchObject({ family: "minipar", description: "Three light levels" });
+  });
+
   // The contract sees one end of the range in the body; the other is stored.
   it("refuses an edit that leaves the newest firmware below the stored oldest", async () => {
     const definitionId = await create();

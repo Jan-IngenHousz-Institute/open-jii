@@ -38,6 +38,11 @@ export class UpdateCalibrationDefinitionUseCase {
       userId,
     });
 
+    const family = await this.checkFamily(definitionId, body);
+    if (family.isFailure()) {
+      return failure(family.error);
+    }
+
     const range = await this.checkFirmwareRange(definitionId, body);
     if (range.isFailure()) {
       return failure(range.error);
@@ -73,6 +78,40 @@ export class UpdateCalibrationDefinitionUseCase {
         "This calibration is released and cannot be edited; open a new version to change it",
       ),
     );
+  }
+
+  /** Released versions and their runs name no family of their own, so the first release fixes it. */
+  private async checkFamily(
+    definitionId: string,
+    body: UpdateCalibrationDefinitionBody,
+  ): Promise<Result<void>> {
+    if (body.family === undefined) {
+      return success(undefined);
+    }
+
+    const existing = await this.definitionRepository.findById(definitionId);
+    if (existing.isFailure()) {
+      return failure(existing.error);
+    }
+    if (!existing.value) {
+      return failure(AppError.notFound("Calibration definition not found"));
+    }
+
+    if (body.family === existing.value.family) {
+      return success(undefined);
+    }
+
+    const released = await this.definitionRepository.findLatestReleasedVersion(definitionId);
+    if (released.isFailure()) {
+      return failure(released.error);
+    }
+    return released.value === null
+      ? success(undefined)
+      : failure(
+          AppError.badRequest(
+            "The device family cannot change once a version is released; duplicate this calibration to make one for another family",
+          ),
+        );
   }
 
   /** The contract checks the body's own range; an end the body leaves out keeps its stored value. */

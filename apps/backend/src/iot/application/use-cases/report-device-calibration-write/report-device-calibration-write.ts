@@ -2,10 +2,8 @@ import { Injectable, Logger } from "@nestjs/common";
 import { StatusCodes } from "http-status-codes";
 
 import { verificationSeriesIssue } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
-import { serialsMatch } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { ReportDeviceCalibrationWriteBody } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { DEVICE_ACTION_ACCESS } from "@repo/api/domains/iot/device-actions";
-import { isComparableSerial } from "@repo/api/domains/iot/iot.schema";
 
 import { AuthorizationService } from "../../../../authorization/authorization.service";
 import { Result, failure, success, AppError } from "../../../../common/utils/fp-utils";
@@ -16,6 +14,7 @@ import type {
 import { IotCalibrationDefinitionRepository } from "../../../core/repositories/iot-calibration-definition.repository";
 import { IotCalibrationRunRepository } from "../../../core/repositories/iot-calibration-run.repository";
 import { IotDeviceRepository } from "../../../core/repositories/iot-device.repository";
+import { CalibrationSubjectResolver } from "../../services/calibration-subject-resolver";
 
 /** Addressed to the applied row so a concurrent approval cannot get another run's write recorded on it. */
 @Injectable()
@@ -27,6 +26,7 @@ export class ReportDeviceCalibrationWriteUseCase {
     private readonly definitionRepository: IotCalibrationDefinitionRepository,
     private readonly deviceRepository: IotDeviceRepository,
     private readonly authz: AuthorizationService,
+    private readonly subjectResolver: CalibrationSubjectResolver,
   ) {}
 
   async execute(
@@ -81,8 +81,8 @@ export class ReportDeviceCalibrationWriteUseCase {
       );
     }
 
-    // The device runs on the approval that replaced this one; writing it now would put
-    // coefficients on the unit that its record no longer holds in force.
+    // The device runs on what later approvals put in place of every block of this one; writing it
+    // now would put coefficients on the unit that its record no longer holds in force.
     if (applied.supersededAt !== null) {
       return failure(
         AppError.reason(
@@ -97,9 +97,9 @@ export class ReportDeviceCalibrationWriteUseCase {
     // The unit that took the write said who it is; a write onto another unit is not this
     // device's calibration, however the session was addressed.
     if (reportedSerial !== undefined) {
-      const mismatch = await this.serialMismatch(applied.deviceId, reportedSerial);
-      if (mismatch.isFailure()) {
-        return failure(mismatch.error);
+      const unit = await this.holdUnitToDevice(applied.deviceId, reportedSerial);
+      if (unit.isFailure()) {
+        return failure(unit.error);
       }
     }
 
@@ -170,7 +170,7 @@ export class ReportDeviceCalibrationWriteUseCase {
     return success(undefined);
   }
 
-  private async serialMismatch(deviceId: string, reportedSerial: string): Promise<Result<void>> {
+  private async holdUnitToDevice(deviceId: string, reportedSerial: string): Promise<Result<void>> {
     const device = await this.deviceRepository.findById(deviceId);
     if (device.isFailure()) {
       return failure(device.error);
@@ -178,19 +178,6 @@ export class ReportDeviceCalibrationWriteUseCase {
     if (!device.value) {
       return failure(AppError.notFound("Device not found"));
     }
-    const { serialNumber, deviceType } = device.value;
-    if (
-      isComparableSerial(serialNumber, deviceType) &&
-      !serialsMatch(reportedSerial, serialNumber, deviceType)
-    ) {
-      return failure(
-        AppError.reason(
-          `The connected device reports serial "${reportedSerial}", not this device's "${serialNumber}"`,
-          "UNIT_MISMATCH",
-          { deviceSerial: serialNumber, reportedSerial },
-        ),
-      );
-    }
-    return success(undefined);
+    return this.subjectResolver.holdUnitToDevice(device.value, reportedSerial);
   }
 }

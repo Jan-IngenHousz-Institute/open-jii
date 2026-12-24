@@ -1,6 +1,9 @@
 import { Injectable } from "@nestjs/common";
 
-import { firmwareRangeHolds } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import {
+  blocksInForce,
+  firmwareRangeHolds,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
 import { Result, failure, success } from "../../../../common/utils/fp-utils";
 import type {
@@ -40,17 +43,14 @@ export class GetActiveDeviceCalibrationUseCase {
     });
   }
 
-  /** Approvals arrive newest first, so the first sighting of a block is the one in force. */
+  /** Each block name is in force in one approval at most, so no entry is ever overwritten. */
   private newestBlockPerName(
     history: DeviceCalibrationSummaryDto[],
   ): Record<string, ActiveCalibrationBlockDto> {
     const inForce: Record<string, ActiveCalibrationBlockDto> = {};
 
     for (const calibration of history) {
-      for (const [name, block] of Object.entries(calibration.blocks)) {
-        if (name in inForce) {
-          continue;
-        }
+      for (const [name, block] of Object.entries(blocksInForce(calibration))) {
         inForce[name] = {
           coefficients: block.coefficients,
           fit: block.fit,

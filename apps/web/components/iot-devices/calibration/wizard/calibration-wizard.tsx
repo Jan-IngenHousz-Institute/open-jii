@@ -8,7 +8,6 @@ import { IntentLink } from "@/components/navigation/intent-link/intent-link";
 import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
 import { useAmbitStoredConfiguration } from "@/hooks/iot/useAmbitStoredConfiguration/useAmbitStoredConfiguration";
-import { useApproveCalibrationRun } from "@/hooks/iot/useApproveCalibrationRun/useApproveCalibrationRun";
 import { useAskCalibrationDefinition } from "@/hooks/iot/useAskCalibrationDefinition/useAskCalibrationDefinition";
 import { BenchIdentification } from "@/hooks/iot/useBenchIdentification/bench-identification";
 import type { PhaseResult } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
@@ -21,6 +20,7 @@ import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/u
 import { useCalibrationDefinitionVersion } from "@/hooks/iot/useCalibrationDefinitionVersion/useCalibrationDefinitionVersion";
 import { useCalibrationDefinitions } from "@/hooks/iot/useCalibrationDefinitions/useCalibrationDefinitions";
 import { rigSignature } from "@/hooks/iot/useCalibrationRig/useCalibrationRig";
+import { useCalibrationRunDecision } from "@/hooks/iot/useCalibrationRunDecision/useCalibrationRunDecision";
 import type { UnitFirmware } from "@/hooks/iot/useCalibrationVersionForFirmware/useCalibrationVersionForFirmware";
 import { useCalibrationVersionForFirmware } from "@/hooks/iot/useCalibrationVersionForFirmware/useCalibrationVersionForFirmware";
 import { useCreateCalibrationRun } from "@/hooks/iot/useCreateCalibrationRun/useCreateCalibrationRun";
@@ -32,7 +32,6 @@ import type {
 } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import { useIotDevices } from "@/hooks/iot/useIotDevices/useIotDevices";
 import { useRegisterIotDevice } from "@/hooks/iot/useRegisterIotDevice/useRegisterIotDevice";
-import { useRejectCalibrationRun } from "@/hooks/iot/useRejectCalibrationRun/useRejectCalibrationRun";
 import { useReportDeviceCalibrationWrite } from "@/hooks/iot/useReportDeviceCalibrationWrite/useReportDeviceCalibrationWrite";
 import { useSittingFlash } from "@/hooks/iot/useSittingFlash/useSittingFlash";
 import { useSittingGroup } from "@/hooks/iot/useSittingGroup/useSittingGroup";
@@ -43,7 +42,6 @@ import { useLocale } from "@/hooks/useLocale";
 import type { ApiErrorText } from "@/util/apiError";
 import {
   describeApiError,
-  describeOutputSchemaChecks,
   describeRowError,
   firmwareRangeInWords,
   isRefusal,
@@ -66,6 +64,7 @@ import type {
   UnitNameWrite,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
+  blocksInForce,
   firmwareRangeIssue,
   zReportedFirmwareVersion,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
@@ -470,8 +469,7 @@ export function CalibrationWizard({
   const active = useActiveDeviceCalibration(runDeviceId);
   const { operator, rig } = capture;
   const createRun = useCreateCalibrationRun();
-  const approveRun = useApproveCalibrationRun();
-  const rejectRun = useRejectCalibrationRun();
+  const decision = useCalibrationRunDecision();
   const reportWrite = useReportDeviceCalibrationWrite();
 
   const connection = capture.connection;
@@ -552,16 +550,15 @@ export function CalibrationWizard({
     capture.failure !== null && !capture.isRunning && !isSubmitting && submitFailure === null;
   // A test run tried a draft; its fit is shown, but only a released calibration's run is approved.
   const isTestRun = run?.definitionVersionId === null;
-  const isDeciding = approveRun.isPending || rejectRun.isPending;
   const isWritten = writeResults !== null;
   // A later approval replaced the calibration, so the same report is refused however often it is sent.
   const isReportRefusedForGood =
     reportError?.kind === "reason" && reportError.code === "CALIBRATION_SUPERSEDED";
+  const writableBlocks = applied === null ? {} : blocksInForce(applied);
   const canWrite =
-    applied !== null &&
     isProcedureReadable &&
     writableFamily !== null &&
-    canWriteCalibration(writableFamily, applied.blocks);
+    canWriteCalibration(writableFamily, writableBlocks);
   // Whatever the unit said it is goes with the run, however its device was found, so the server
   // holds it to that device and the run records which unit was on the port. A family that
   // reports none leaves the field out rather than claiming the platform's serial as the device's.
@@ -914,31 +911,18 @@ export function CalibrationWizard({
 
   async function approve() {
     if (!run) return;
-    try {
-      const calibration = await approveRun.mutateAsync({ runId: run.id });
-      setApplied(calibration);
-      setStep("write");
-    } catch (error) {
-      // A refusal by the output schema names each check it failed; anything else says its reason.
-      const checks = describeOutputSchemaChecks(error, t, locale);
-      const isSchemaRefusal = checks.length > 0;
-      const refusal = describeApiError(error, t, locale);
-      toast({
-        title: isSchemaRefusal ? refusal.text : t("iot.calibration.review.approveFailed"),
-        description: isSchemaRefusal ? checks.join(" ") : <ApiErrorDetail error={refusal} />,
-        variant: "destructive",
-      });
-    }
+    const calibration = await decision.approve(run.id);
+    if (calibration === null) return;
+
+    setApplied(calibration);
+    // An approval asked for again answers with the calibration as it stands, replaced since or not.
+    setStep(calibration.supersededAt === null ? "write" : "done");
   }
 
   async function reject() {
     if (!run) return;
-    try {
-      await rejectRun.mutateAsync({ runId: run.id });
-      setStep("done");
-    } catch {
-      toast({ title: t("iot.calibration.review.rejectFailed"), variant: "destructive" });
-    }
+    const rejected = await decision.reject(run.id);
+    if (rejected !== null) setStep("done");
   }
 
   /** The coefficients are on the hardware by the time this can fail, so it records without writing again. */
@@ -1003,7 +987,7 @@ export function CalibrationWizard({
       const results = await writeCalibrationBlocks(
         connection.driver,
         writableFamily,
-        applied.blocks,
+        writableBlocks,
         { onSharedReadback: keepReadbackRestart },
       );
       setWriteResults(results);
@@ -1926,9 +1910,9 @@ export function CalibrationWizard({
             type="button"
             variant="outline"
             onClick={() => void reject()}
-            disabled={isDeciding}
+            disabled={decision.isDeciding}
           >
-            {rejectRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
+            {decision.isRejecting && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
             {t("iot.calibration.review.reject")}
           </Button>
         }
@@ -1942,8 +1926,8 @@ export function CalibrationWizard({
       return <p className="text-muted-foreground text-sm">{t("iot.calibration.review.testRun")}</p>;
     }
     return (
-      <Button type="button" onClick={() => void approve()} disabled={isDeciding}>
-        {approveRun.isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
+      <Button type="button" onClick={() => void approve()} disabled={decision.isDeciding}>
+        {decision.isApproving && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
         {t("iot.calibration.review.approve")}
       </Button>
     );
@@ -2128,6 +2112,7 @@ export function CalibrationWizard({
   /** What the session actually left behind, which is not always what it set out to do. */
   function outcomeOfSession() {
     if (applied === null) return "rejected";
+    if (applied.supersededAt !== null) return "superseded";
     if (!isWritten) return canWrite ? "notWritten" : "recordOnly";
     if (!isReported) return "unrecorded";
     const isConfirmed = Object.values(writeResults).every((result) => result.verified);
@@ -2158,6 +2143,7 @@ export function CalibrationWizard({
     const outcome = outcomeOfSession();
     const hint = {
       rejected: t("iot.calibration.done.rejectedHint"),
+      superseded: t("iot.calibration.done.supersededHint"),
       recordOnly: t("iot.calibration.done.recordOnlyHint"),
       notWritten: t("iot.calibration.done.notWrittenHint"),
       unrecorded: t("iot.calibration.done.notRecordedHint"),
@@ -2166,6 +2152,7 @@ export function CalibrationWizard({
     }[outcome];
     const Glyph = {
       rejected: CircleDashed,
+      superseded: CircleDashed,
       recordOnly: CircleDashed,
       notWritten: CircleDashed,
       unrecorded: TriangleAlert,

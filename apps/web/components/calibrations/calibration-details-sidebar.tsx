@@ -59,6 +59,7 @@ export function CalibrationDetailsSidebar({
   const { canUpdate, canManage, canTransfer } = definition.capabilities;
   // A release closes the definition to every edit the server takes, these fields included.
   const canEdit = canUpdate && definition.isDraft;
+  const isFamilyFixed = definition.latestReleasedVersion !== null;
   const isFirmwareMalformed = firmware !== "" && !FIRMWARE_PATTERN.test(firmware);
   const isNewestMalformed = newest !== "" && !FIRMWARE_PATTERN.test(newest);
 
@@ -127,7 +128,7 @@ export function CalibrationDetailsSidebar({
 
       <div className="space-y-1">
         <Label htmlFor={familyId}>{t("iot.calibration.sidebar.family")}</Label>
-        {canEdit ? (
+        {canEdit && !isFamilyFixed ? (
           <Select
             value={definition.family}
             onValueChange={handleFamilyChange}
@@ -141,7 +142,11 @@ export function CalibrationDetailsSidebar({
         ) : (
           <p className="text-muted-foreground text-sm">{getSensorFamilyLabel(definition.family)}</p>
         )}
-        <p className="text-muted-foreground text-xs">{t("iot.calibration.sidebar.familyHint")}</p>
+        <p className="text-muted-foreground text-xs">
+          {isFamilyFixed
+            ? t("iot.calibration.sidebar.familyFixedHint")
+            : t("iot.calibration.sidebar.familyHint")}
+        </p>
       </div>
 
       <div className="space-y-1">

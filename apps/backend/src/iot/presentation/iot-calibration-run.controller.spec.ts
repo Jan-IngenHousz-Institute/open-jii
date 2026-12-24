@@ -834,7 +834,7 @@ describe("IotCalibrationRunController", () => {
         draftId = (await createDefinition({ ...DEFINITION_BODY, name: "PAR draft" })).body.id;
       });
 
-      it("refuses to approve a test run with its reason code and values (400)", async () => {
+      it("refuses to approve a test run without naming the draft (400)", async () => {
         const run = await createRun(draftId);
         expect(run.body.status).toBe("computed");
         expect(run.body.definitionVersionId).toBeNull();
@@ -845,9 +845,8 @@ describe("IotCalibrationRunController", () => {
           .send({})
           .expect(StatusCodes.BAD_REQUEST);
 
-        expect(response.body).toMatchObject({
-          data: { code: "TEST_RUN_NOT_APPROVABLE", details: { definitionName: "PAR draft" } },
-        });
+        expect(response.body).toMatchObject({ data: { code: "TEST_RUN_NOT_APPROVABLE" } });
+        expect(JSON.stringify(response.body)).not.toContain("PAR draft");
         const active: SuperTestResponse<ActiveDeviceCalibration | null> = await testApp
           .get(testApp.resolveOrpcPath(contract.iot.getActiveDeviceCalibration, { deviceId }))
           .withAuth(userId)

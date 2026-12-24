@@ -558,7 +558,7 @@ describe("CalibrationRunDetail", () => {
           code: "BAD_REQUEST",
           status: 400,
           message: "A test run of a draft calibration cannot be approved",
-          data: { code: "TEST_RUN_NOT_APPROVABLE", details: { definitionName: "MiniPAR bench" } },
+          data: { code: "TEST_RUN_NOT_APPROVABLE", details: {} },
         },
       });
       renderManaged();
@@ -572,9 +572,9 @@ describe("CalibrationRunDetail", () => {
       });
       const [shown] = vi.mocked(toast).mock.calls[0];
       render(<>{shown.description}</>);
-      expect(
-        screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE:MiniPAR bench"),
-      ).not.toHaveClass("font-mono");
+      expect(screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE")).not.toHaveClass(
+        "font-mono",
+      );
     });
 
     it("names each failed check when the output schema refuses the approval", async () => {
@@ -789,6 +789,27 @@ describe("CalibrationRunDetail", () => {
       expect(
         screen.queryByRole("button", { name: "iot.calibration.run.writeToDevice" }),
       ).toBeNull();
+    });
+
+    it("offers the write while a block no later approval replaced is unwritten", async () => {
+      server.mount(contract.iot.getCalibrationRun, { body: APPROVED });
+      server.mount(contract.iot.listDeviceCalibrations, {
+        body: [
+          createDeviceCalibration({
+            runId: RUN_ID,
+            blocks: { par: { coefficients: { slope: 0.96 } }, led: { coefficients: { act: 1 } } },
+            blockSupersededAt: { par: "2026-09-02T08:00:00.000Z", led: null },
+            blockWrittenAt: { par: null, led: null },
+          }),
+        ],
+      });
+      renderManaged();
+
+      expect(
+        await screen.findByRole("button", { name: "iot.calibration.run.writeToDevice" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText("iot.calibration.run.blockReplaced")).toBeInTheDocument();
+      expect(screen.queryByText("iot.calibration.run.superseded")).toBeNull();
     });
 
     // A calibration counts as written only once every block it applied is confirmed.

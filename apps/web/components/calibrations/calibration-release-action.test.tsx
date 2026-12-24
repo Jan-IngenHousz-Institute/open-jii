@@ -30,7 +30,7 @@ const RELEASED_VERSION = {
 
 describe("CalibrationReleaseAction", () => {
   it("says how many test runs the draft has, then releases it after a confirm", async () => {
-    const definition = createCalibrationDefinitionDetail({ testRunCount: 2 });
+    const definition = createCalibrationDefinitionDetail({ testRunCount: 2, hasTestRuns: true });
     const release = server.mount(contract.iot.releaseCalibrationDefinition, {
       status: 201,
       body: { ...RELEASED_VERSION, definitionId: definition.id },
@@ -69,6 +69,28 @@ describe("CalibrationReleaseAction", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("iot.calibration.detail.releaseHint:0")).toBeInTheDocument();
     expect(within(dialog).getByText("iot.calibration.detail.release")).toBeEnabled();
+  });
+
+  // Someone who may edit but not manage it is answered no count.
+  it.each([
+    { hasTestRuns: true, hint: "iot.calibration.detail.releaseHintUncounted" },
+    { hasTestRuns: false, hint: "iot.calibration.detail.releaseHint:0" },
+  ])("says whether there are test runs to an editor without the count", async (given) => {
+    const user = userEvent.setup();
+    render(
+      <CalibrationReleaseAction
+        definition={createCalibrationDefinitionDetail({
+          runCount: null,
+          testRunCount: null,
+          hasTestRuns: given.hasTestRuns,
+        })}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "iot.calibration.detail.release" }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(given.hint)).toBeInTheDocument();
   });
 
   // The copy is taken at the release, so an edit still waiting to save would be refused after it.

@@ -49,8 +49,10 @@ the person whose app registered it.
 
 A device leaves more behind than other resources do:
 
-- It leaves every experiment and every group of the organization it moves out of.
-  Experiments and groups of other organizations keep it.
+- It leaves every experiment and every group of the organization it moves out of, and
+  those that organization's members made in their personal workspaces. Experiments and
+  groups of other organizations keep it, and so do those of the workspace it moves into.
+  Someone who can still onboard the device can add it to their experiment again.
 - Everyone who reached it only through that organization loses access, and so do that
   organization's members it was shared with directly. Shares held by people outside it
   survive.
@@ -59,10 +61,12 @@ A device leaves more behind than other resources do:
   are public or shared with them. Export the runs you want to keep before you move the
   device: on its **Calibration** tab, open each run under **Bench sessions** and choose
   **Export** (see [What is in force](/guide/devices-protocols/calibration#what-is-in-force)).
+  Copies of the old private key work until the certificate is rotated, so
+  [rotate it](/guide/devices-protocols/devices) at the next visit.
 - A deployed Ambyte keeps sending to the experiments it left, and those experiments list it
   as sending without onboarding, until someone visits the unit and changes the experiment
-  it sends to. The Transfer dialog says how many such experiments there are before you
-  confirm.
+  it sends to. Before you confirm, the Transfer dialog says how many experiments of the
+  organization there are. It does not count or name the ones in personal workspaces.
 
 ### Moving a device to a partner
 

@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { CalibrationOutputSchema, OutputSchemaViolation } from "./iot-calibration.schema.ts";
 import {
   appliedCalibrationBlocks,
+  blocksInForce,
   hasComputedBlock,
+  supersededBlocks,
   validateCalibrationBlocks,
 } from "./iot-calibration.schema.ts";
 
@@ -293,5 +295,39 @@ describe("validateCalibrationBlocks", () => {
         }),
       ).toBe(false);
     });
+  });
+});
+
+describe("supersededBlocks", () => {
+  const PAR = { coefficients: { slope: 0.96 } };
+  const SPEC = { coefficients: { channels: [1, 2] } };
+
+  /** Newest first, as a device's history is read. */
+  const LATER = [
+    { blocks: { par: PAR, led: PAR }, validFrom: "2026-09-03T08:00:00.000Z" },
+    { blocks: { par: PAR }, validFrom: "2026-09-02T08:00:00.000Z" },
+  ];
+
+  it("dates a block at the first later approval that holds it", () => {
+    expect(supersededBlocks({ par: PAR, led: PAR, spec: SPEC }, LATER)).toEqual({
+      par: "2026-09-02T08:00:00.000Z",
+      led: "2026-09-03T08:00:00.000Z",
+      spec: null,
+    });
+  });
+
+  it("leaves every block of the newest approval in force", () => {
+    expect(supersededBlocks({ par: PAR, spec: SPEC }, [])).toEqual({ par: null, spec: null });
+  });
+});
+
+describe("blocksInForce", () => {
+  it("keeps only the blocks no later approval replaced", () => {
+    const calibration = {
+      blocks: { par: { coefficients: { slope: 0.96 } }, spec: { coefficients: { gain: 2 } } },
+      blockSupersededAt: { par: "2026-09-02T08:00:00.000Z", spec: null },
+    };
+
+    expect(blocksInForce(calibration)).toEqual({ spec: { coefficients: { gain: 2 } } });
   });
 });

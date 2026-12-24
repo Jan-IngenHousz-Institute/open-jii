@@ -9,7 +9,7 @@ export type BenchInstrumentDeclarationRevisionDto = BenchInstrumentDeclarationCo
 
 /** A revision read through a calibration that names it, with the organization that declared it. */
 export type CalibrationRigDeclarationDto = BenchInstrumentDeclarationRevisionDto & {
-  organizationId: string;
+  organizationId: string | null;
   organizationName: string | null;
 };
 

@@ -26,7 +26,10 @@ import type {
   CalibrationRunPayload,
   DeviceCalibration,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
+import {
+  blocksInForce,
+  zReportedFirmwareVersion,
+} from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type {
   CalibrationWriteResults,
@@ -333,7 +336,7 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     let results: CalibrationWriteResults;
     let readbackRestart: CommandResult<unknown> | undefined;
     try {
-      results = await writeCalibrationBlocks(driver, family, calibration.blocks, {
+      results = await writeCalibrationBlocks(driver, family, blocksInForce(calibration), {
         onSharedReadback: (command, result) => {
           if (command === AMBIT_COMMANDS.REBOOT) readbackRestart = result;
         },

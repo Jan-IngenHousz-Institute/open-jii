@@ -97,6 +97,8 @@
     "unnamed": "The connected sensor did not report a serial, so the phone cannot check it.",
     "uncomparable": "This sensor was registered before openJII could read its serial, so the phone cannot check the connected one against it.",
     "mismatch": "The connected sensor reports {{reported}}, but these coefficients belong to the device registered as {{registered}}. Connect that sensor to write them.",
+    "replaced_one": "A later approval on this sensor replaced the block {{blocks}}, so it is not written.",
+    "replaced_other": "Later approvals on this sensor replaced the blocks {{blocks}}, so they are not written.",
     "body": "This writes the approved coefficients to the connected sensor. Check that it is this one before you write.",
     "write": "Write",
     "notNow": "Not now",
@@ -130,7 +132,7 @@
   "refusal": {
     "UNIT_MISMATCH": "The connected sensor reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}. Connect the right sensor.",
     "CALIBRATION_SUPERSEDED": "A later approval replaced this calibration on {{supersededAt}}, so openJII records no write of it any more.",
-    "TEST_RUN_NOT_APPROVABLE": "{{definitionName}} ran as a draft, so its run cannot be approved.",
+    "TEST_RUN_NOT_APPROVABLE": "This run tried a draft calibration, so it cannot be approved.",
     "FIRMWARE_OUT_OF_RANGE": "No released version of this calibration applies to firmware {{firmwareVersion}}. The released versions apply to {{ranges}}.",
     "FIRMWARE_NOT_REPORTED": "This sensor reports no firmware version, and no released version of this calibration applies to such a sensor. The released versions apply to {{ranges}}.",
     "CALIBRATION_NOT_RELEASED": "{{definitionName}} has no released version to run.",
@@ -181,6 +183,7 @@
     "writes": "Writes to the sensor",
     "noWrites": "Not written to the sensor.",
     "writtenAt": "{{date}}, reported serial {{serial}}",
+    "writtenAtNotKept": "{{date}}. The serial and the time of each block were not kept.",
     "offline": "You're offline. Connect to load this run.",
     "loadFailed": "This run could not be loaded."
   }

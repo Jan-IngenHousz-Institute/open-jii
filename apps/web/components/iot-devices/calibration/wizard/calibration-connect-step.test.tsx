@@ -499,6 +499,34 @@ describe("CalibrationConnectStep", () => {
     expect(within(row).getByText(/iot.calibration.connect.roleDeclaredIn/)).toBeInTheDocument();
   });
 
+  it("says when the organization that declared the instrument was deleted", () => {
+    renderStep(
+      stubRig([
+        role({
+          handshake: "DP832",
+          status: {
+            kind: "connected",
+            model: "declared:6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
+            reply: "RIGOL TECHNOLOGIES,DP832,DP8B123",
+            acceptedByOperator: false,
+            declaration: {
+              id: "6f1f0a52-6f0e-4d0a-9d55-0d6f1f0a5201",
+              revision: 1,
+              name: "Rigol lamp supply",
+              organizationId: null,
+            },
+          },
+        }),
+      ]),
+    );
+
+    const row = benchRows()[0];
+    expect(
+      within(row).getByText("iot.calibration.connect.roleDeclaredInDeleted"),
+    ).toBeInTheDocument();
+    expect(within(row).queryByText("organizations.picker.personal")).toBeNull();
+  });
+
   // A bench outside the declaring lab is told its name by the calibration it runs.
   it("names the owner of a declared instrument the operator's organizations do not include", () => {
     renderStep(

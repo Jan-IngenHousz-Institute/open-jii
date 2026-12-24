@@ -51,6 +51,7 @@ const CALIBRATION: DeviceCalibration = {
   approvedBy: SENSOR.createdBy,
   validFrom: "2026-12-01T00:00:00.000Z",
   supersededAt: null,
+  blockSupersededAt: { par: null },
   writtenToDeviceAt: null,
   writtenSerial: null,
   writeResults: null,
@@ -105,6 +106,28 @@ describe("CalibrationWriteConfirm", () => {
     fireEvent.press(screen.getByText("confirm.write"));
 
     expect(onWrite).toHaveBeenCalledWith(CALIBRATION);
+  });
+
+  it("names the blocks a later approval replaced, and writes the rest", () => {
+    renderConfirm("a4:cf:12:6b:3e:01", true, {
+      ...CALIBRATION,
+      blocks: { ...CALIBRATION.blocks, led: { coefficients: { gain: 0.8 } } },
+      blockSupersededAt: { par: null, led: "2026-12-02T00:00:00.000Z" },
+    });
+
+    expect(screen.getByText('confirm.replaced {"count":1,"blocks":"led"}')).toBeTruthy();
+    expect(isWriteDisabled()).toBe(false);
+  });
+
+  it("offers no write once the only block the phone could write was replaced", () => {
+    renderConfirm("a4:cf:12:6b:3e:01", true, {
+      ...CALIBRATION,
+      blocks: { ...CALIBRATION.blocks, led: { coefficients: { gain: 0.8 } } },
+      blockSupersededAt: { par: "2026-12-02T00:00:00.000Z", led: null },
+    });
+
+    expect(screen.getByText("confirm.recordOnly")).toBeTruthy();
+    expect(screen.queryByText("confirm.write")).toBeNull();
   });
 
   it("refuses to write to a connected sensor that reports another serial, and says which", () => {

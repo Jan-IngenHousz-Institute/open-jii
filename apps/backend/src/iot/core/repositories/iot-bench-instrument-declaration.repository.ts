@@ -11,13 +11,15 @@ import {
   desc,
   ensurePersonalOrganization,
   eq,
+  getTableColumns,
   inArray,
   organizationMembers,
+  organizations,
   sql,
 } from "@repo/database";
 import type { DbOrTx, DatabaseInstance } from "@repo/database";
 
-import { Result, tryCatch } from "../../../common/utils/fp-utils";
+import { AppError, Result, tryCatch } from "../../../common/utils/fp-utils";
 import { owningOrganizationNameSql } from "../../../common/utils/owning-organization";
 import type {
   BenchInstrumentDeclarationDto,
@@ -26,7 +28,9 @@ import type {
   CalibrationRigDeclarationDto,
 } from "../models/iot-bench-instrument-declaration.model";
 
-type DeclarationRow = typeof benchInstrumentDeclarations.$inferSelect;
+type DeclarationRow = Omit<typeof benchInstrumentDeclarations.$inferSelect, "organizationId"> & {
+  organizationId: string;
+};
 type RevisionRow = typeof benchInstrumentDeclarationRevisions.$inferSelect;
 
 /** One refusal for a declaration that does not exist and for one the caller may not see. */
@@ -36,15 +40,22 @@ export const DECLARATION_NOT_FOUND_MESSAGE = "Bench instrument declaration not f
 export const RIG_DECLARATION_OUTSIDE_ORGANIZATION_MESSAGE =
   "A rig role names a declared instrument you cannot choose in this calibration's organization";
 
+/** Read with the organization joined, so a declaration that lost its own is never among them. */
+const OWNED_DECLARATION = {
+  ...getTableColumns(benchInstrumentDeclarations),
+  organizationId: organizations.id,
+};
+
 const DECLARATION_WITH_REVISION = {
-  declaration: benchInstrumentDeclarations,
+  declaration: OWNED_DECLARATION,
   revision: benchInstrumentDeclarationRevisions,
 };
 
 /**
  * A declaration's content lives in its revisions, which are only ever inserted: a run
  * points at the exact commands it sent. Membership of the owning organization is
- * checked by the use cases, not scoped here.
+ * checked by the use cases, not scoped here. A declaration whose organization was deleted
+ * is kept for the rigs and runs that name it, and is read through findRigRevision alone.
  */
 @Injectable()
 export class IotBenchInstrumentDeclarationRepository {
@@ -74,7 +85,7 @@ export class IotBenchInstrumentDeclarationRepository {
           .values({ ...content, declarationId: declaration.id, revision: 1, createdBy: userId })
           .returning();
 
-        return this.toDto({ declaration, revision });
+        return this.toDto({ declaration: { ...declaration, organizationId }, revision });
       });
     });
   }
@@ -91,12 +102,21 @@ export class IotBenchInstrumentDeclarationRepository {
   ): Promise<Result<BenchInstrumentDeclarationDto>> {
     return tryCatch(() =>
       this.database.transaction(async (tx) => {
-        const [declaration] = await tx
-          .select()
+        const locked = await tx
+          .select(OWNED_DECLARATION)
           .from(benchInstrumentDeclarations)
+          .innerJoin(
+            organizations,
+            eq(organizations.id, benchInstrumentDeclarations.organizationId),
+          )
           .where(eq(benchInstrumentDeclarations.id, declarationId))
-          .for("update");
+          .for("update", { of: benchInstrumentDeclarations });
+        // Its organization can be deleted between the caller's read and the lock.
+        if (locked.length === 0) {
+          throw AppError.notFound(DECLARATION_NOT_FOUND_MESSAGE);
+        }
 
+        const [declaration] = locked;
         const latest = await this.latestRevision(tx, declarationId);
         const isUnchanged = isDeepStrictEqual(
           zBenchInstrumentDeclarationContent.parse(latest),
@@ -122,7 +142,10 @@ export class IotBenchInstrumentDeclarationRepository {
           .where(eq(benchInstrumentDeclarations.id, declarationId))
           .returning();
 
-        return this.toDto({ declaration: touched, revision });
+        return this.toDto({
+          declaration: { ...touched, organizationId: declaration.organizationId },
+          revision,
+        });
       }),
     );
   }
@@ -132,6 +155,7 @@ export class IotBenchInstrumentDeclarationRepository {
       const rows = await this.database
         .select(DECLARATION_WITH_REVISION)
         .from(benchInstrumentDeclarations)
+        .innerJoin(organizations, eq(organizations.id, benchInstrumentDeclarations.organizationId))
         .innerJoin(
           benchInstrumentDeclarationRevisions,
           eq(benchInstrumentDeclarationRevisions.declarationId, benchInstrumentDeclarations.id),
@@ -153,6 +177,7 @@ export class IotBenchInstrumentDeclarationRepository {
       const rows = await this.database
         .selectDistinctOn([benchInstrumentDeclarations.id], DECLARATION_WITH_REVISION)
         .from(benchInstrumentDeclarations)
+        .innerJoin(organizations, eq(organizations.id, benchInstrumentDeclarations.organizationId))
         .innerJoin(
           benchInstrumentDeclarationRevisions,
           eq(benchInstrumentDeclarationRevisions.declarationId, benchInstrumentDeclarations.id),
@@ -175,6 +200,7 @@ export class IotBenchInstrumentDeclarationRepository {
       const rows = await this.database
         .selectDistinctOn([benchInstrumentDeclarations.id], DECLARATION_WITH_REVISION)
         .from(benchInstrumentDeclarations)
+        .innerJoin(organizations, eq(organizations.id, benchInstrumentDeclarations.organizationId))
         .innerJoin(
           organizationMembers,
           and(

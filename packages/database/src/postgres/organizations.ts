@@ -39,6 +39,11 @@ export function isNotPersonalOrgSql() {
   );
 }
 
+/** SQL predicate form of {@link isPersonalOrgSlug} for a query over `organizations`. */
+export function isPersonalOrgSql() {
+  return like(organizations.slug, `${PERSONAL_ORG_SLUG_PREFIX}%`);
+}
+
 /** Display name for a user's personal organization. */
 export function personalOrgName(userName?: string | null): string {
   const trimmed = userName?.trim();

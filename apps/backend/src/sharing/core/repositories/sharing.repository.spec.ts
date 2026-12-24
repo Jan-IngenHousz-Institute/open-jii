@@ -360,6 +360,85 @@ describe("SharingRepository", () => {
       });
     });
 
+    /** An experiment and a group in the person's own workspace, both holding the device. */
+    const personalHoldsOf = async (userId: string, deviceId: string) => {
+      const organizationId = await testApp.personalOrganizationId(userId);
+      const { experiment } = await testApp.createExperiment({
+        name: `Trial of ${userId}`,
+        userId,
+        organizationId,
+      });
+      await testApp.database
+        .insert(experimentDevices)
+        .values({ experimentId: experiment.id, deviceId, addedBy: userId });
+      const [group] = await testApp.database
+        .insert(deviceGroups)
+        .values({ name: "My bench", organizationId, createdBy: userId })
+        .returning();
+      await testApp.database
+        .insert(deviceGroupMembers)
+        .values({ groupId: group.id, deviceId, addedBy: userId });
+      return { experimentId: experiment.id, groupId: group.id };
+    };
+
+    const canRead = async (userId: string, deviceId: string) => {
+      const decision = await testApp.module
+        .get(AuthorizationService)
+        .can(userId, { resourceType: "device", resourceId: deviceId, action: "read" });
+      return decision.allow;
+    };
+
+    // A personal workspace is its owner's alone, so what it holds goes as the owner's grant does.
+    it("leaves the personal experiments and groups of the old organization's members, and no one else's", async () => {
+      const { device, labExperiment, otherExperiment, labGroup, otherGroup, labMember, outsider } =
+        await deviceInLab();
+      const member = await personalHoldsOf(labMember, device.id);
+      const other = await personalHoldsOf(outsider, device.id);
+
+      const result = await moveDevice(device.id, partnerStation);
+
+      assertSuccess(result);
+      expect([...result.value.leftExperimentIds].sort()).toEqual(
+        [labExperiment.id, member.experimentId].sort(),
+      );
+      expect([...result.value.leftGroupIds].sort()).toEqual([labGroup.id, member.groupId].sort());
+      const state = await stateOf(device.id);
+      expect(state.experimentIds).toEqual([otherExperiment.id, other.experimentId].sort());
+      expect(state.groupIds).toEqual([otherGroup.id, other.groupId].sort());
+      expect(await canRead(labMember, device.id)).toBe(false);
+    });
+
+    it("leaves the personal experiment and group of a member of both organizations, who keeps their role's access", async () => {
+      const { device, labExperiment, labGroup } = await deviceInLab();
+      const both = await testApp.createTestUser({ name: "Member of both" });
+      await testApp.addOrganizationMember(lab, both, "member");
+      await testApp.addOrganizationMember(partnerStation, both, "member");
+      const held = await personalHoldsOf(both, device.id);
+
+      const result = await moveDevice(device.id, partnerStation);
+
+      assertSuccess(result);
+      expect([...result.value.leftExperimentIds].sort()).toEqual(
+        [labExperiment.id, held.experimentId].sort(),
+      );
+      expect([...result.value.leftGroupIds].sort()).toEqual([labGroup.id, held.groupId].sort());
+      expect(await canRead(both, device.id)).toBe(true);
+    });
+
+    it("keeps the experiments and groups of the personal workspace a device moves into", async () => {
+      const { device, labExperiment, labGroup } = await deviceInLab();
+      const held = await personalHoldsOf(owner, device.id);
+
+      const result = await moveDevice(device.id, await testApp.personalOrganizationId(owner));
+
+      assertSuccess(result);
+      expect(result.value.leftExperimentIds).toEqual([labExperiment.id]);
+      expect(result.value.leftGroupIds).toEqual([labGroup.id]);
+      const state = await stateOf(device.id);
+      expect(state.experimentIds).toContain(held.experimentId);
+      expect(state.groupIds).toContain(held.groupId);
+    });
+
     it("rolls the removals back with the move when a later step in the transaction fails", async () => {
       const { device } = await deviceInLab();
       const before = await stateOf(device.id);
