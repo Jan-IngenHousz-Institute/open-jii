@@ -61,6 +61,24 @@ describe("CalibrationBlockCard", () => {
     expect(screen.getByText("r² below 0.97")).toBeTruthy();
   });
 
+  it("words a failed check from its code, once, however often the script wrote it", () => {
+    const text = "R-squared 0.95 must be at least 0.99";
+    renderBlock({
+      status: "rejected",
+      reason: text,
+      quality: {
+        passed: false,
+        reasons: [text],
+        reason_codes: [
+          { code: "FIT_R2_BELOW_MIN", values: { value: 0.95, min: 0.99 }, reason: text },
+        ],
+      },
+    });
+
+    expect(screen.getByText('check.FIT_R2_BELOW_MIN {"value":"0.95","min":"0.99"}')).toBeTruthy();
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
   it("shows a skipped block's status", () => {
     renderBlock({ status: "skipped", reason: "No dark reading" });
 

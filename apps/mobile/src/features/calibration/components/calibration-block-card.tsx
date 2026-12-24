@@ -1,6 +1,9 @@
 import React from "react";
 import { Text, View } from "react-native";
+import { blockReasons } from "~/features/calibration/domain/block-reasons";
+import type { BlockReason } from "~/features/calibration/domain/block-reasons";
 import { coefficientText } from "~/features/calibration/domain/coefficient-text";
+import { useCheckSentence } from "~/features/calibration/hooks/use-check-sentence";
 import { useTranslation } from "~/shared/i18n";
 import { Card } from "~/shared/ui/Card";
 import { Tag } from "~/shared/ui/Tag";
@@ -17,12 +20,12 @@ interface CalibrationBlockCardProps {
 /** One block of the fit: its verdict first, then each coefficient, beside the one in force if known. */
 export function CalibrationBlockCard({ name, block, inForce }: CalibrationBlockCardProps) {
   const { t } = useTranslation("calibration");
+  const checkSentence = useCheckSentence();
   const passed = block.quality?.passed;
   // Only a script that judged the block gives it a verdict; any other block shows its status.
   const hasVerdict = typeof passed === "boolean";
   const isPassed = hasVerdict && passed;
   const isFailed = (hasVerdict && !passed) || block.status === "rejected";
-  const reasons = Array.isArray(block.quality?.reasons) ? block.quality.reasons.map(String) : [];
   const verdict = hasVerdict
     ? t(passed ? "review.passed" : "review.failed")
     : t(`review.block.${block.status}`);
@@ -49,10 +52,10 @@ export function CalibrationBlockCard({ name, block, inForce }: CalibrationBlockC
     );
   }
 
-  function renderReason(reason: string) {
+  function renderReason({ text, check }: BlockReason) {
     return (
-      <Text key={reason} className="text-muted-body text-[12px]">
-        {reason}
+      <Text key={text} className="text-muted-body text-[12px]">
+        {check === null ? text : checkSentence(check)}
       </Text>
     );
   }
@@ -64,8 +67,7 @@ export function CalibrationBlockCard({ name, block, inForce }: CalibrationBlockC
         <Tag variant={tagVariant}>{verdict}</Tag>
       </View>
       {Object.entries(block.coefficients ?? {}).map(renderCoefficient)}
-      {block.reason === undefined ? null : renderReason(block.reason)}
-      {reasons.map(renderReason)}
+      {blockReasons(block).map(renderReason)}
     </Card>
   );
 }
