@@ -12,19 +12,26 @@ export class AwsConfigService {
   constructor(private readonly configService: ConfigService) {
     this.config = this.loadConfig();
     this.validateConfig();
-    this.warnWhenLocalEndpointSet();
+    this.warnWhenLocalEndpointSet(
+      "Calibration sandbox invokes go to a local endpoint",
+      this.config.lambda.calibrationSandboxEndpoint,
+    );
+    this.warnWhenLocalEndpointSet(
+      "Device job calls go to a local endpoint",
+      this.config.iotJobsEndpoint,
+    );
+    this.warnWhenLocalEndpointSet(
+      "Firmware store writes go to a local endpoint",
+      this.config.s3.firmwareStoreEndpoint,
+    );
   }
 
-  // A local endpoint in a deployed environment would send every calibration to
-  // the wrong place, so its presence is loud from the first log line.
-  private warnWhenLocalEndpointSet(): void {
-    const endpoint = this.config.lambda.calibrationSandboxEndpoint;
+  // A local endpoint in a deployed environment would send every calibration, job
+  // or firmware image to the wrong place, so its presence is loud from the first
+  // log line.
+  private warnWhenLocalEndpointSet(msg: string, endpoint: string): void {
     if (endpoint) {
-      this.logger.warn({
-        msg: "Calibration sandbox invokes go to a local endpoint",
-        operation: "loadConfig",
-        endpoint,
-      });
+      this.logger.warn({ msg, operation: "loadConfig", endpoint });
     }
   }
 
@@ -48,7 +55,9 @@ export class AwsConfigService {
         .split(",")
         .map((name) => name.trim())
         .filter(Boolean),
-      iotJobsPolicyName: (this.configService.get<string>("aws.iot.jobsPolicyName") ?? "").trim(),
+      iotJobsPolicyName: this.configService.getOrThrow<string>("aws.iot.jobsPolicyName"),
+      iotJobsPresignRoleArn: this.configService.getOrThrow<string>("aws.iot.jobsPresignRoleArn"),
+      iotJobsEndpoint: this.configService.get<string>("aws.iot.jobsEndpoint") ?? "",
       deviceThingTypeName: this.configService.getOrThrow<string>("aws.iot.deviceThingTypeName"),
       deviceThingGroupName: this.configService.getOrThrow<string>("aws.iot.deviceThingGroupName"),
       lambda: {
@@ -75,6 +84,8 @@ export class AwsConfigService {
         dataExportsBucketName: this.configService.getOrThrow<string>(
           "aws.s3.dataExportsBucketName",
         ),
+        firmwareBucketName: this.configService.getOrThrow<string>("aws.s3.firmwareBucketName"),
+        firmwareStoreEndpoint: this.configService.get<string>("aws.s3.firmwareStoreEndpoint") ?? "",
       },
     };
   }
@@ -142,6 +153,16 @@ export class AwsConfigService {
    */
   get iotJobsPolicyName(): string {
     return this.config.iotJobsPolicyName;
+  }
+
+  /** Role AWS IoT assumes to turn a job document's image address into a short-lived link. */
+  get iotJobsPresignRoleArn(): string {
+    return this.config.iotJobsPresignRoleArn;
+  }
+
+  /** Empty unless a local stand-in for AWS IoT Jobs is configured. */
+  get iotJobsEndpoint(): string {
+    return this.config.iotJobsEndpoint;
   }
 
   get deviceThingTypeName(): string {

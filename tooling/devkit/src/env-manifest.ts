@@ -76,6 +76,8 @@ export const envManifest: readonly EnvVar[] = [
   env("AWS_COGNITO_DEVELOPER_PROVIDER_NAME", set, "local.openjii", backend),
   env("AWS_IOT_POLICY_NAMES", set, "local-disabled", backend),
   env("AWS_IOT_JOBS_POLICY_NAME", set, "local-disabled", backend),
+  env("AWS_IOT_JOBS_PRESIGN_ROLE_ARN", set, "local-disabled", backend),
+  env("AWS_IOT_JOBS_ENDPOINT", set, "http://localhost:8930", backend),
   env("AWS_IOT_DEVICE_THING_TYPE_NAME", set, "local-disabled", backend),
   env("AWS_IOT_DEVICE_THING_GROUP_NAME", set, "local-disabled", backend),
   env("AWS_LAMBDA_MACRO_SANDBOX_PYTHON_FUNCTION_NAME", set, "local-disabled-python", backend),
@@ -92,6 +94,9 @@ export const envManifest: readonly EnvVar[] = [
   env("AWS_IOT_ARCHIVE_BUCKET_NAME", set, "local-openjii-iot-archive", backend),
   env("AWS_IOT_LARGE_PAYLOAD_BUCKET_NAME", set, "local-openjii-large-payloads", backend),
   env("AWS_DATA_EXPORTS_BUCKET_NAME", set, "local-openjii-data-exports", backend),
+  env("AWS_FIRMWARE_BUCKET", set, "local-openjii-firmware", backend),
+  env("AWS_FIRMWARE_STORE_ENDPOINT", set, "http://localhost:8930", backend),
+  env("DEVICE_MAINTENANCE_MODE", set, "list", backend),
   env("AWS_SESSION_TOKEN", set, undefined, web),
   // Keep unset: any truthy value enables Lambda secrets-extension retries.
   env("AWS_LAMBDA_FUNCTION_NAME", unset, undefined, web),

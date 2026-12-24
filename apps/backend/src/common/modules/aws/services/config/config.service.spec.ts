@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { ConfigType } from "@nestjs/config";
 
@@ -57,6 +58,13 @@ describe("AwsConfigService", () => {
       expect(service.iotJobsPolicyName).toBe(process.env.AWS_IOT_JOBS_POLICY_NAME);
     });
 
+    it("reads the presign role and the firmware bucket, and leaves both local endpoints empty when unset", () => {
+      expect(service.iotJobsPresignRoleArn).toBe(process.env.AWS_IOT_JOBS_PRESIGN_ROLE_ARN);
+      expect(service.s3Config.firmwareBucketName).toBe(process.env.AWS_FIRMWARE_BUCKET);
+      expect(service.iotJobsEndpoint).toBe("");
+      expect(service.s3Config.firmwareStoreEndpoint).toBe("");
+    });
+
     it("should return the correct deviceThingTypeName", () => {
       expect(service.deviceThingTypeName).toBe(process.env.AWS_IOT_DEVICE_THING_TYPE_NAME);
     });
@@ -86,6 +94,76 @@ describe("AwsConfigService", () => {
       expect(() => new AwsConfigService(withBadEndpoint)).toThrow(
         "AWS configuration validation failed",
       );
+    });
+
+    function awsValues(): ConfigType<typeof awsConfig> {
+      const aws = testApp.module.get(ConfigService).get<ConfigType<typeof awsConfig>>("aws");
+      if (!aws) {
+        throw new Error("The aws configuration namespace is not loaded");
+      }
+      return aws;
+    }
+
+    it.each([
+      ["jobs policy", "iot", "jobsPolicyName"],
+      ["presign role", "iot", "jobsPresignRoleArn"],
+      ["firmware bucket", "s3", "firmwareBucketName"],
+    ] as const)("refuses to start without the %s, absent or empty", (_, section, key) => {
+      const aws = awsValues();
+
+      for (const value of [undefined, ""]) {
+        const without = new ConfigService({
+          aws: { ...aws, [section]: { ...aws[section], [key]: value } },
+        });
+        expect(() => new AwsConfigService(without)).toThrow();
+      }
+    });
+
+    it("rejects a jobs or firmware store endpoint that is not a URL", () => {
+      const aws = awsValues();
+
+      for (const bad of [
+        { ...aws, iot: { ...aws.iot, jobsEndpoint: "localhost" } },
+        { ...aws, s3: { ...aws.s3, firmwareStoreEndpoint: "localhost" } },
+      ]) {
+        expect(() => new AwsConfigService(new ConfigService({ aws: bad }))).toThrow(
+          "AWS configuration validation failed",
+        );
+      }
+    });
+
+    it("warns about each local endpoint at the start", () => {
+      const aws = awsValues();
+      const warnSpy = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => {
+        /* no-op */
+      });
+
+      new AwsConfigService(new ConfigService({ aws }));
+      expect(warnSpy).not.toHaveBeenCalled();
+
+      new AwsConfigService(
+        new ConfigService({
+          aws: {
+            ...aws,
+            iot: { ...aws.iot, jobsEndpoint: "http://localhost:8930" },
+            s3: { ...aws.s3, firmwareStoreEndpoint: "http://localhost:8931" },
+          },
+        }),
+      );
+
+      expect(warnSpy.mock.calls.map(([entry]: unknown[]) => entry)).toEqual([
+        {
+          msg: "Device job calls go to a local endpoint",
+          operation: "loadConfig",
+          endpoint: "http://localhost:8930",
+        },
+        {
+          msg: "Firmware store writes go to a local endpoint",
+          operation: "loadConfig",
+          endpoint: "http://localhost:8931",
+        },
+      ]);
+      warnSpy.mockRestore();
     });
 
     // The deployed task definitions never set the endpoint, and .env.test sets it to an

@@ -13,6 +13,15 @@ const localNotes = new Map([
     "AUTH_PLAY_REVIEW_EMAIL",
     "Google Play reviewer sign-in; set both or neither, with a 6-digit code.",
   ],
+  ["AWS_IOT_JOBS_ENDPOINT", "Device jobs go to the local rig; see apps/backend/README.md."],
+  [
+    "AWS_FIRMWARE_STORE_ENDPOINT",
+    "Firmware images go to the local rig too; see apps/backend/README.md.",
+  ],
+  [
+    "DEVICE_MAINTENANCE_MODE",
+    "Device maintenance only logs what it would change unless this is apply.",
+  ],
   ["EMAIL_SERVER", "No local SMTP service listens on this address."],
   ["MAILCHIMP_API_KEY", "Mailchimp keys are all-or-none; leave all unset locally."],
   ["AWS_LAMBDA_FUNCTION_NAME", "Leave unset outside Lambda."],

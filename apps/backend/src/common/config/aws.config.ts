@@ -15,6 +15,8 @@ export default registerAs("aws", () => ({
   iot: {
     policyNames: process.env.AWS_IOT_POLICY_NAMES,
     jobsPolicyName: process.env.AWS_IOT_JOBS_POLICY_NAME,
+    jobsPresignRoleArn: process.env.AWS_IOT_JOBS_PRESIGN_ROLE_ARN,
+    jobsEndpoint: process.env.AWS_IOT_JOBS_ENDPOINT,
     deviceThingTypeName: process.env.AWS_IOT_DEVICE_THING_TYPE_NAME,
     deviceThingGroupName: process.env.AWS_IOT_DEVICE_THING_GROUP_NAME,
   },
@@ -30,5 +32,7 @@ export default registerAs("aws", () => ({
     iotArchiveBucketName: process.env.AWS_IOT_ARCHIVE_BUCKET_NAME,
     largeIotBucketName: process.env.AWS_IOT_LARGE_PAYLOAD_BUCKET_NAME,
     dataExportsBucketName: process.env.AWS_DATA_EXPORTS_BUCKET_NAME,
+    firmwareBucketName: process.env.AWS_FIRMWARE_BUCKET,
+    firmwareStoreEndpoint: process.env.AWS_FIRMWARE_STORE_ENDPOINT,
   },
 }));

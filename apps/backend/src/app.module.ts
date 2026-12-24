@@ -20,6 +20,7 @@ import databricksConfig from "./common/config/databricks.config";
 import emailConfig from "./common/config/email.config";
 import githubConfig from "./common/config/github.config";
 import healthConfig from "./common/config/health.config";
+import iotConfig from "./common/config/iot.config";
 import mailchimpConfig from "./common/config/mailchimp.config";
 import notificationConfig from "./common/config/notification.config";
 import orcidConfig from "./common/config/orcid.config";
@@ -70,6 +71,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
         healthConfig,
         servingStoreConfig,
         corsConfig,
+        iotConfig,
       ],
     }),
     LoggerModule.forRoot({ pinoHttp: backendPinoHttpOptions }),
