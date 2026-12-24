@@ -2092,7 +2092,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
       server.mount(contract.iot.approveCalibrationRun, {
         status: 400,
-        body: refusal("TEST_RUN_NOT_APPROVABLE", "Test run", { definitionName: "MiniPAR bench" }),
+        body: refusal("TEST_RUN_NOT_APPROVABLE", "Test run", {}),
       });
       renderWizard();
 
@@ -2107,7 +2107,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       const [shown] = vi.mocked(toast).mock.calls[0];
       render(<>{shown.description}</>);
       expect(
-        screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE:MiniPAR bench"),
+        screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE"),
       ).not.toHaveClass("font-mono");
     });
 

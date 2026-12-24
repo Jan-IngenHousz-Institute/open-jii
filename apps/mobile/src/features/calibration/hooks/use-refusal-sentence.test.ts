@@ -53,9 +53,9 @@ const REFUSALS: [string, CalibrationRefusal, string[]][] = [
     "TEST_RUN_NOT_APPROVABLE",
     {
       kind: "reason",
-      reason: { code: "TEST_RUN_NOT_APPROVABLE", details: { definitionName: "SPAD cards" } },
+      reason: { code: "TEST_RUN_NOT_APPROVABLE", details: {} },
     },
-    ["SPAD cards"],
+    [],
   ],
   [
     "FIRMWARE_OUT_OF_RANGE",

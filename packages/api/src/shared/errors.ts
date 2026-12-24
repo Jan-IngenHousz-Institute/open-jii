@@ -105,15 +105,16 @@ const FIT_CHECKS = {
   FIT_INTERCEPT_ABOVE_MAX: zFitAboveMaxDetails,
 } satisfies Record<string, z.ZodObject>;
 
-/** The values of a `CALIBRATION_SUPERSEDED` refusal: a later approval on the device replaced it. */
+/** The values of a `CALIBRATION_SUPERSEDED` refusal: when the last of its blocks in force was replaced. */
 export const zCalibrationSupersededDetails = z.object({
   supersededAt: z.string().datetime(),
 });
 
-/** The values of a `TEST_RUN_NOT_APPROVABLE` refusal: the run tried a draft, which nothing may rely on. */
-export const zTestRunNotApprovableDetails = z.object({
-  definitionName: z.string(),
-});
+/**
+ * A `TEST_RUN_NOT_APPROVABLE` refusal names no calibration: whoever manages the device may be
+ * someone who cannot read the draft the run tried.
+ */
+export const zTestRunNotApprovableDetails = z.object({});
 
 /** The firmware a calibration applies to; a null end is open. */
 const zFirmwareBounds = z.object({

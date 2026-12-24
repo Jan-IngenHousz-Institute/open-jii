@@ -55,15 +55,8 @@ export class ApproveCalibrationRunUseCase {
       );
     }
 
-    const definition = await this.definitionRepository.findById(run.value.definitionId);
-    if (definition.isFailure()) {
-      return failure(definition.error);
-    }
-    if (!definition.value) {
-      return failure(AppError.notFound("Calibration definition not found"));
-    }
-
-    // A test run tried a draft that may still change, so nothing may rely on it.
+    // A test run tried a draft that may still change, so nothing may rely on it. Who manages the
+    // device may not read that draft, so the refusal does not name it.
     const versionId = run.value.definitionVersionId;
     const isTestRun = versionId === null;
     if (isTestRun) {
@@ -71,7 +64,7 @@ export class ApproveCalibrationRunUseCase {
         AppError.reason(
           "A test run of a draft calibration cannot be approved",
           "TEST_RUN_NOT_APPROVABLE",
-          { definitionName: definition.value.name },
+          {},
         ),
       );
     }

@@ -264,7 +264,7 @@ describe("ApproveCalibrationRunUseCase", () => {
   });
 
   // A test run tried a draft that may still change, so nothing may rely on what it fitted.
-  it("refuses a test run with its reason code and the calibration's name", async () => {
+  it("refuses a test run with its reason code, without naming the calibration", async () => {
     const created = await runRepository.create({
       definitionId,
       definitionVersionId: null,
@@ -277,17 +277,13 @@ describe("ApproveCalibrationRunUseCase", () => {
     assertSuccess(
       await runRepository.saveResult(created.value.id, { status: "computed", blocks: PARTIAL }),
     );
-    const definition = await testApp.module
-      .get(IotCalibrationDefinitionRepository)
-      .findById(definitionId);
-    assertSuccess(definition);
 
     const result = await useCase.execute(created.value.id, userId);
 
     assertFailure(result);
     expect(result.error.code).toBe("TEST_RUN_NOT_APPROVABLE");
     expect(result.error.statusCode).toBe(400);
-    expect(result.error.details).toEqual({ definitionName: definition.value?.name });
+    expect(result.error.details).toEqual({});
     const active = await runRepository.findActiveByDevice(deviceId);
     assertSuccess(active);
     expect(active.value).toBeNull();

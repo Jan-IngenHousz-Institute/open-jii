@@ -130,7 +130,7 @@
   "refusal": {
     "UNIT_MISMATCH": "The connected sensor reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}. Connect the right sensor.",
     "CALIBRATION_SUPERSEDED": "A later approval replaced this calibration on {{supersededAt}}, so openJII records no write of it any more.",
-    "TEST_RUN_NOT_APPROVABLE": "{{definitionName}} ran as a draft, so its run cannot be approved.",
+    "TEST_RUN_NOT_APPROVABLE": "This run tried a draft calibration, so it cannot be approved.",
     "FIRMWARE_OUT_OF_RANGE": "No released version of this calibration applies to firmware {{firmwareVersion}}. The released versions apply to {{ranges}}.",
     "FIRMWARE_NOT_REPORTED": "This sensor reports no firmware version, and no released version of this calibration applies to such a sensor. The released versions apply to {{ranges}}.",
     "CALIBRATION_NOT_RELEASED": "{{definitionName}} has no released version to run.",

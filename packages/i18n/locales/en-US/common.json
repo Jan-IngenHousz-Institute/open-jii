@@ -1230,7 +1230,7 @@
       "SERIAL_ALREADY_REGISTERED": "The unit with serial {{serialNumber}} is already registered in the organization you chose. Find it under Devices.",
       "DEVICE_NOT_MANAGED": "Only someone who manages a device can add it to a group.",
       "CALIBRATION_SUPERSEDED": "A later approval on this device replaced this calibration on {{supersededAt}}, so it can no longer be written.",
-      "TEST_RUN_NOT_APPROVABLE": "This is a test run of {{definitionName}}, which is still a draft, so it cannot be approved. Release the calibration and run it again to calibrate this device.",
+      "TEST_RUN_NOT_APPROVABLE": "This is a test run of a draft calibration, so it cannot be approved. Release the calibration and run it again to calibrate this device.",
       "FIRMWARE_OUT_OF_RANGE": "No released version of this calibration applies to firmware {{firmwareVersion}}. The released versions apply to {{ranges, list(type: unit)}}.",
       "FIRMWARE_NOT_REPORTED": "This unit reports no firmware version, and no released version of this calibration applies to such a unit. The released versions apply to {{ranges, list(type: unit)}}.",
       "CALIBRATION_NOT_RELEASED": "{{definitionName}} has no released version yet, so it cannot calibrate a device. Release it first.",

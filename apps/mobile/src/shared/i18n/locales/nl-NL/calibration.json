@@ -130,7 +130,7 @@
   "refusal": {
     "UNIT_MISMATCH": "De verbonden sensor meldt serienummer {{reportedSerial}}, maar dit apparaat is geregistreerd als {{deviceSerial}}. Verbind de juiste sensor.",
     "CALIBRATION_SUPERSEDED": "Een latere goedkeuring verving deze kalibratie op {{supersededAt}}, dus openJII legt het schrijven ervan niet meer vast.",
-    "TEST_RUN_NOT_APPROVABLE": "{{definitionName}} liep als concept, dus de run kan niet worden goedgekeurd.",
+    "TEST_RUN_NOT_APPROVABLE": "Deze run was een test van een conceptkalibratie, dus hij kan niet worden goedgekeurd.",
     "FIRMWARE_OUT_OF_RANGE": "Geen enkele vrijgegeven versie van deze kalibratie geldt voor firmware {{firmwareVersion}}. De vrijgegeven versies gelden voor {{ranges}}.",
     "FIRMWARE_NOT_REPORTED": "Deze sensor meldt geen firmwareversie, en geen vrijgegeven versie van deze kalibratie geldt voor zo'n sensor. De vrijgegeven versies gelden voor {{ranges}}.",
     "CALIBRATION_NOT_RELEASED": "{{definitionName}} heeft nog geen vrijgegeven versie om uit te voeren.",

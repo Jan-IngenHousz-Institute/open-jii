@@ -558,7 +558,7 @@ describe("CalibrationRunDetail", () => {
           code: "BAD_REQUEST",
           status: 400,
           message: "A test run of a draft calibration cannot be approved",
-          data: { code: "TEST_RUN_NOT_APPROVABLE", details: { definitionName: "MiniPAR bench" } },
+          data: { code: "TEST_RUN_NOT_APPROVABLE", details: {} },
         },
       });
       renderManaged();
@@ -573,7 +573,7 @@ describe("CalibrationRunDetail", () => {
       const [shown] = vi.mocked(toast).mock.calls[0];
       render(<>{shown.description}</>);
       expect(
-        screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE:MiniPAR bench"),
+        screen.getByText("errors.reason.TEST_RUN_NOT_APPROVABLE"),
       ).not.toHaveClass("font-mono");
     });
 
