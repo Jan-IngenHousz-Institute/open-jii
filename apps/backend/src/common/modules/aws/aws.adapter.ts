@@ -260,6 +260,10 @@ export class AwsAdapter implements IotAwsPort, LambdaPort, HealthAwsPort, Notifi
     return this.awsIotService.describeJob(jobId);
   }
 
+  async getJobDocument(jobId: string): Promise<Result<string>> {
+    return this.awsIotService.getJobDocument(jobId);
+  }
+
   async listJobExecutions(jobId: string): Promise<Result<DeviceJobExecution[]>> {
     return this.awsIotService.listJobExecutions(jobId);
   }

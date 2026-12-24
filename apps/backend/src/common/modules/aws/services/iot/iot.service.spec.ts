@@ -18,10 +18,12 @@ import {
   DescribeJobExecutionCommand,
   CancelJobCommand,
   CancelJobExecutionCommand,
+  GetJobDocumentCommand,
   InvalidRequestException,
   InvalidStateTransitionException,
   IoTServiceException,
   ResourceAlreadyExistsException,
+  ResourceNotFoundException,
   ThrottlingException,
 } from "@aws-sdk/client-iot";
 import type { SearchIndexCommandInput } from "@aws-sdk/client-iot";
@@ -414,6 +416,29 @@ describe("AwsIotService", () => {
       expect(result.error.code).toBe(ErrorCodes.AWS_IOT_READ_JOB_FAILED);
     });
 
+    it("reads a job's document as it was sent, with the download still a placeholder", async () => {
+      const document = '{"url":"${aws:iot:s3-presigned-url:https://bucket/ambyte/image.bin}"}';
+      iotMock.on(GetJobDocumentCommand).resolves({ document });
+
+      const result = await service.getJobDocument(input.jobId);
+
+      assertSuccess(result);
+      expect(result.value).toBe(document);
+      expect(iotMock.commandCalls(GetJobDocumentCommand)[0].args[0].input).toEqual({
+        jobId: input.jobId,
+        beforeSubstitution: true,
+      });
+    });
+
+    it("fails when GetJobDocument answers without a document", async () => {
+      iotMock.on(GetJobDocumentCommand).resolves({});
+
+      const result = await service.getJobDocument(input.jobId);
+
+      assertFailure(result);
+      expect(result.error.code).toBe(ErrorCodes.AWS_IOT_READ_JOB_FAILED);
+    });
+
     it("lists every page of a job's executions", async () => {
       const queuedAt = new Date("2026-12-24T10:00:00Z");
       iotMock
@@ -494,30 +519,35 @@ describe("AwsIotService", () => {
       });
     });
 
-    it("cancels one device's execution, and fails when that device already started", async () => {
-      iotMock
-        .on(CancelJobExecutionCommand)
-        .resolvesOnce({})
-        .rejectsOnce(
-          new InvalidStateTransitionException({ message: "already in progress", $metadata }),
-        );
+    it("cancels one device's execution without forcing it", async () => {
+      iotMock.on(CancelJobExecutionCommand).resolves({});
 
-      const queued = await service.cancelJobExecution(input.jobId, "AMBYTE_A");
-      const started = await service.cancelJobExecution(input.jobId, "AMBYTE_B");
+      const result = await service.cancelJobExecution(input.jobId, "AMBYTE_A");
 
-      assertSuccess(queued);
+      assertSuccess(result);
       expect(iotMock.commandCalls(CancelJobExecutionCommand)[0].args[0].input).toEqual({
         jobId: input.jobId,
         thingName: "AMBYTE_A",
       });
-      assertFailure(started);
-      expect(started.error.code).toBe(ErrorCodes.AWS_IOT_CANCEL_JOB_FAILED);
+    });
+
+    it("reports a missing target of a new job as a failure to create it", async () => {
+      iotMock
+        .on(CreateJobCommand)
+        .rejects(new ResourceNotFoundException({ message: "no such thing", $metadata }));
+
+      const result = await service.createJob(input);
+
+      assertFailure(result);
+      expect(result.error.code).toBe(ErrorCodes.AWS_IOT_CREATE_JOB_FAILED);
     });
 
     describe("every call", () => {
-      const calls: [string, () => Promise<Result<unknown>>, ErrorCodes][] = [
-        ["createJob", () => service.createJob(input), ErrorCodes.AWS_IOT_CREATE_JOB_FAILED],
+      type JobCall = [string, () => Promise<Result<unknown>>, ErrorCodes];
+
+      const callsOnAnExistingJob: JobCall[] = [
         ["describeJob", () => service.describeJob("j"), ErrorCodes.AWS_IOT_READ_JOB_FAILED],
+        ["getJobDocument", () => service.getJobDocument("j"), ErrorCodes.AWS_IOT_READ_JOB_FAILED],
         [
           "listJobExecutions",
           () => service.listJobExecutions("j"),
@@ -535,6 +565,32 @@ describe("AwsIotService", () => {
           ErrorCodes.AWS_IOT_CANCEL_JOB_FAILED,
         ],
       ];
+      const calls: JobCall[] = [
+        ["createJob", () => service.createJob(input), ErrorCodes.AWS_IOT_CREATE_JOB_FAILED],
+        ...callsOnAnExistingJob,
+      ];
+
+      it.each(callsOnAnExistingJob)(
+        "%s tells a missing job and a change its state rules out from a failure",
+        async (_, call) => {
+          iotMock
+            .onAnyCommand()
+            .rejectsOnce(new ResourceNotFoundException({ message: "no such job", $metadata }))
+            .rejectsOnce(
+              new InvalidStateTransitionException({ message: "already in progress", $metadata }),
+            );
+
+          const missing = await call();
+          const conflicting = await call();
+
+          assertFailure(missing);
+          expect(missing.error.code).toBe(ErrorCodes.AWS_IOT_JOB_NOT_FOUND);
+          expect(missing.error.statusCode).toBe(404);
+          assertFailure(conflicting);
+          expect(conflicting.error.code).toBe(ErrorCodes.AWS_IOT_JOB_STATE_CONFLICT);
+          expect(conflicting.error.statusCode).toBe(409);
+        },
+      );
 
       it.each(calls)("%s tells throttling apart from a failure", async (_, call, code) => {
         iotMock

@@ -18,8 +18,11 @@ import {
   DescribeJobExecutionCommand,
   CancelJobCommand,
   CancelJobExecutionCommand,
+  GetJobDocumentCommand,
+  InvalidStateTransitionException,
   IoTServiceException,
   ResourceAlreadyExistsException,
+  ResourceNotFoundException,
 } from "@aws-sdk/client-iot";
 import type { JobExecution, ThingDocument } from "@aws-sdk/client-iot";
 import { Injectable } from "@nestjs/common";
@@ -293,7 +296,28 @@ export class AwsIotService {
           completedAt: job.completedAt ?? null,
         };
       },
-      (error) => this.mapJobError(error, ErrorCodes.AWS_IOT_READ_JOB_FAILED),
+      (error) => this.mapNamedJobError(error, ErrorCodes.AWS_IOT_READ_JOB_FAILED),
+    );
+  }
+
+  /** The document as it was sent, before AWS fills in anything it refers to. */
+  async getJobDocument(jobId: string): Promise<Result<string>> {
+    return tryCatch(
+      async () => {
+        const { document } = await this.jobsClient.send(
+          new GetJobDocumentCommand({ jobId, beforeSubstitution: true }),
+        );
+
+        if (!document) {
+          throw AppError.internal(
+            "AWS IoT GetJobDocument returned no document",
+            ErrorCodes.AWS_IOT_READ_JOB_FAILED,
+          );
+        }
+
+        return document;
+      },
+      (error) => this.mapNamedJobError(error, ErrorCodes.AWS_IOT_READ_JOB_FAILED),
     );
   }
 
@@ -319,7 +343,7 @@ export class AwsIotService {
 
         return executions;
       },
-      (error) => this.mapJobError(error, ErrorCodes.AWS_IOT_READ_JOB_FAILED),
+      (error) => this.mapNamedJobError(error, ErrorCodes.AWS_IOT_READ_JOB_FAILED),
     );
   }
 
@@ -338,7 +362,7 @@ export class AwsIotService {
           statusDetails: execution?.statusDetails?.detailsMap ?? {},
         };
       },
-      (error) => this.mapJobError(error, ErrorCodes.AWS_IOT_READ_JOB_FAILED),
+      (error) => this.mapNamedJobError(error, ErrorCodes.AWS_IOT_READ_JOB_FAILED),
     );
   }
 
@@ -348,17 +372,20 @@ export class AwsIotService {
       async () => {
         await this.jobsClient.send(new CancelJobCommand({ jobId, comment }));
       },
-      (error) => this.mapJobError(error, ErrorCodes.AWS_IOT_CANCEL_JOB_FAILED),
+      (error) => this.mapNamedJobError(error, ErrorCodes.AWS_IOT_CANCEL_JOB_FAILED),
     );
   }
 
-  /** Fails for a device that already started, which is left to finish. */
+  /**
+   * Fails with AWS_IOT_JOB_STATE_CONFLICT for an execution that already started, which is left to
+   * finish, and for one that has ended.
+   */
   async cancelJobExecution(jobId: string, thingName: string): Promise<Result<void>> {
     return tryCatch(
       async () => {
         await this.jobsClient.send(new CancelJobExecutionCommand({ jobId, thingName }));
       },
-      (error) => this.mapJobError(error, ErrorCodes.AWS_IOT_CANCEL_JOB_FAILED),
+      (error) => this.mapNamedJobError(error, ErrorCodes.AWS_IOT_CANCEL_JOB_FAILED),
     );
   }
 
@@ -548,8 +575,21 @@ export class AwsIotService {
     );
   }
 
-  // The two answers a caller handles rather than reports: the job it is retrying already
-  // exists, and AWS asks it to come back later.
+  // For calls that name an existing job. Creating one can get the same not-found answer, which is
+  // then about something else, such as a target.
+  private mapNamedJobError(error: unknown, code: ErrorCodes): AppError {
+    if (error instanceof ResourceNotFoundException) {
+      return AppError.notFound(error.message, ErrorCodes.AWS_IOT_JOB_NOT_FOUND);
+    }
+
+    if (error instanceof InvalidStateTransitionException) {
+      return AppError.conflict(error.message, ErrorCodes.AWS_IOT_JOB_STATE_CONFLICT);
+    }
+
+    return this.mapJobError(error, code);
+  }
+
+  // Answers a caller handles rather than reports get a code of their own.
   private mapJobError(error: unknown, code: ErrorCodes): AppError {
     if (error instanceof ResourceAlreadyExistsException) {
       return AppError.conflict(error.message, ErrorCodes.AWS_IOT_JOB_ALREADY_EXISTS);

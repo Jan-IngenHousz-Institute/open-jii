@@ -62,12 +62,18 @@ export interface AwsPort {
 
   /** Fails with AWS_IOT_JOB_ALREADY_EXISTS when the job id is taken, whoever created that job. */
   createJob(input: CreateDeviceJobInput): Promise<Result<void>>;
+  // Reading or cancelling a job or an execution AWS does not have fails with AWS_IOT_JOB_NOT_FOUND.
   describeJob(jobId: string): Promise<Result<DeviceJob>>;
+  /** The document as it was sent, before AWS fills in anything it refers to. */
+  getJobDocument(jobId: string): Promise<Result<string>>;
   listJobExecutions(jobId: string): Promise<Result<DeviceJobExecution[]>>;
   describeJobExecution(jobId: string, thingName: string): Promise<Result<DeviceJobExecutionReport>>;
   /** Cancels what is still queued. A device that already started is left to finish. */
   cancelJob(jobId: string, comment: string): Promise<Result<void>>;
-  /** Fails for a device that already started, which is left to finish. */
+  /**
+   * Fails with AWS_IOT_JOB_STATE_CONFLICT for an execution that already started, which is left to
+   * finish, and for one that has ended.
+   */
   cancelJobExecution(jobId: string, thingName: string): Promise<Result<void>>;
   /** S3 refuses the write when the bytes do not match the digest in the image's address. */
   putFirmwareImage(image: FirmwareImage): Promise<Result<StoredFirmwareImage>>;

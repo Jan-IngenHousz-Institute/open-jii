@@ -606,6 +606,9 @@ describe("AwsAdapter", () => {
       const error = AppError.internal("down", ErrorCodes.AWS_IOT_READ_JOB_FAILED);
       const createJob = vi.spyOn(awsIotService, "createJob").mockResolvedValue(success(undefined));
       const describeJob = vi.spyOn(awsIotService, "describeJob").mockResolvedValue(failure(error));
+      const getJobDocument = vi
+        .spyOn(awsIotService, "getJobDocument")
+        .mockResolvedValue(success("{}"));
       const listJobExecutions = vi
         .spyOn(awsIotService, "listJobExecutions")
         .mockResolvedValue(success([]));
@@ -619,6 +622,7 @@ describe("AwsAdapter", () => {
 
       assertSuccess(await awsAdapter.createJob(input));
       assertFailure(await awsAdapter.describeJob("j"));
+      assertSuccess(await awsAdapter.getJobDocument("j"));
       assertSuccess(await awsAdapter.listJobExecutions("j"));
       assertFailure(await awsAdapter.describeJobExecution("j", "thing"));
       assertSuccess(await awsAdapter.cancelJob("j", "why"));
@@ -626,6 +630,7 @@ describe("AwsAdapter", () => {
 
       expect(createJob).toHaveBeenCalledExactlyOnceWith(input);
       expect(describeJob).toHaveBeenCalledExactlyOnceWith("j");
+      expect(getJobDocument).toHaveBeenCalledExactlyOnceWith("j");
       expect(listJobExecutions).toHaveBeenCalledExactlyOnceWith("j");
       expect(describeJobExecution).toHaveBeenCalledExactlyOnceWith("j", "thing");
       expect(cancelJob).toHaveBeenCalledExactlyOnceWith("j", "why");

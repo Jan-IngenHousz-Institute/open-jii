@@ -63,6 +63,8 @@ export enum ErrorCodes {
   AWS_IOT_READ_JOB_FAILED = "AWS_IOT_READ_JOB_FAILED", // IoT DescribeJob or an execution read failed
   AWS_IOT_CANCEL_JOB_FAILED = "AWS_IOT_CANCEL_JOB_FAILED", // IoT CancelJob or CancelJobExecution failed
   AWS_IOT_JOB_ALREADY_EXISTS = "AWS_IOT_JOB_ALREADY_EXISTS", // CreateJob met a job id that is taken
+  AWS_IOT_JOB_NOT_FOUND = "AWS_IOT_JOB_NOT_FOUND", // No such job, or the device has no execution of it
+  AWS_IOT_JOB_STATE_CONFLICT = "AWS_IOT_JOB_STATE_CONFLICT", // The state of the job or execution rules the change out
   AWS_IOT_JOBS_THROTTLED = "AWS_IOT_JOBS_THROTTLED", // IoT Jobs still throttled the call after the SDK's retries
   AWS_S3_PRESIGN_FAILED = "AWS_S3_PRESIGN_FAILED", // S3 pre-signed URL generation failed
   AWS_S3_READ_FAILED = "AWS_S3_READ_FAILED", // S3 object could not be read
