@@ -13,6 +13,7 @@ import type {
   GroupFlashMember,
   GroupFlashRow,
   GroupRunAction,
+  MemberFlashEnd,
   MemberFlashReport,
   MemberFlashed,
   MemberFlasher,
@@ -277,6 +278,46 @@ describe("GroupBenchFlashRun", () => {
       "flash a2 v1.4.0",
       "reopen unit-a2 on port",
     ]);
+  });
+
+  it.each<MemberFlashEnd>([
+    {
+      kind: "failed",
+      reason: { code: "BOOTLOADER_NO_ANSWER", values: {} },
+      step: "connect",
+    },
+    {
+      kind: "failed",
+      reason: { code: "RESTART_TIMEOUT", values: { seconds: 180 } },
+      step: "restart",
+      deviceMessage: "rst:0x15 (USB_UART_CHIP_RESET)",
+    },
+  ])("keeps a member failed at $step whatever its flash still reports", async (end) => {
+    let search: () => void = () => undefined;
+    const run = runOver([member("a1")], {
+      a1: (report) =>
+        Promise.resolve({
+          end,
+          unitReturn: new Promise<UnitReturn>((resolve) => {
+            search = () => {
+              report.onNeedsPerson(false);
+              report.onNeedsPerson(true);
+              report.onStage("restarting");
+              resolve({ kind: "lost" });
+            };
+          }),
+        }),
+    });
+
+    const running = run.run.run();
+    await vi.waitFor(() => {
+      expect(run.last("a1")).toEqual(end);
+    });
+    search();
+    await running;
+
+    expect(run.last("a1")).toEqual(end);
+    expect(run.events.at(-1)).toBe("remove unit-a1");
   });
 
   it("shows each member running with the step it is at", async () => {

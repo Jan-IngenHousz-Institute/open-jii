@@ -59,6 +59,9 @@ export interface GroupFlashMember {
   storage: UnitStorage;
 }
 
+/** The row a member's turn ends with. */
+export type GroupFlashEndRow = Extract<GroupFlashRow, { kind: "succeeded" | "skipped" | "failed" }>;
+
 export type MemberFlashEnd = Extract<GroupFlashRow, { kind: "succeeded" | "failed" }>;
 
 /** Where the unit answered once its flash ended. */
@@ -156,8 +159,12 @@ export type CredentialsTurn =
 export class GroupBenchFlashRun {
   private isStopping = false;
   private held: SettingsWrite | null = null;
+  private readonly parts: GroupBenchFlashRunParts;
+  private readonly ended = new Set<string>();
 
-  constructor(private readonly parts: GroupBenchFlashRunParts) {}
+  constructor(parts: GroupBenchFlashRunParts) {
+    this.parts = { ...parts, onRow: (deviceId, row) => this.writeRow(parts, deviceId, row) };
+  }
 
   stopAfterCurrent(): void {
     this.isStopping = true;
@@ -188,6 +195,10 @@ export class GroupBenchFlashRun {
 
       await this.take(member);
     }
+  }
+
+  static isEnd(row: GroupFlashRow): row is GroupFlashEndRow {
+    return row.kind === "succeeded" || row.kind === "skipped" || row.kind === "failed";
   }
 
   /** What a connected unit said of its firmware, as its member carries it. */
@@ -261,6 +272,18 @@ export class GroupBenchFlashRun {
     return choice === "fallback"
       ? { kind: "write", release, goesBack }
       : { kind: "write", release };
+  }
+
+  // The search for a failed unit's port still reports after its flash ended, over the reason.
+  private writeRow({ onRow }: GroupBenchFlashRunParts, deviceId: string, row: GroupFlashRow): void {
+    if (this.ended.has(deviceId)) {
+      return;
+    }
+
+    if (GroupBenchFlashRun.isEnd(row)) {
+      this.ended.add(deviceId);
+    }
+    onRow(deviceId, row);
   }
 
   private async take(member: GroupFlashMember): Promise<void> {

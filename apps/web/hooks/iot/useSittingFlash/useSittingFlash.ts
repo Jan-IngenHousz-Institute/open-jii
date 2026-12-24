@@ -8,6 +8,7 @@ import { BenchMemberFlasher } from "@/hooks/iot/useGroupBenchFlash/bench-member-
 import { GroupBenchFlashRun } from "@/hooks/iot/useGroupBenchFlash/group-bench-flash-run";
 import type {
   BenchHandOver,
+  GroupFlashEndRow,
   GroupFlashMember,
   GroupFlashRow,
   MemberFlasher,
@@ -21,13 +22,6 @@ import { useCallback, useState } from "react";
 
 import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { FirmwareRelease } from "@repo/api/domains/iot/firmware/iot-firmware.schema";
-
-/** How a unit's flash ended: flashed, skipped with a reason, or failed at a step. */
-export type SittingFlashEnd = Extract<GroupFlashRow, { kind: "succeeded" | "skipped" | "failed" }>;
-
-function isEnd(row: GroupFlashRow): row is SittingFlashEnd {
-  return row.kind === "succeeded" || row.kind === "skipped" || row.kind === "failed";
-}
 
 /**
  * A sitting's flash: the release its family's units are flashed with, picked as the group flash
@@ -85,7 +79,7 @@ export function useSittingFlash(
 
   /** Flashes one unit, handing its port over and back, and resolves to how its row ended. */
   const flash = useCallback(
-    async (member: GroupFlashMember, bench: BenchHandOver): Promise<SittingFlashEnd | null> => {
+    async (member: GroupFlashMember, bench: BenchHandOver): Promise<GroupFlashEndRow | null> => {
       // Read after the run, so held in an object the type checker does not narrow.
       const ended: { row: GroupFlashRow } = { row: { kind: "waiting" } };
       const run = new GroupBenchFlashRun({
@@ -107,7 +101,7 @@ export function useSittingFlash(
         await queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceActions.key() });
         setIsFlashing(false);
       }
-      return isEnd(ended.row) ? ended.row : null;
+      return GroupBenchFlashRun.isEnd(ended.row) ? ended.row : null;
     },
     [flasher, queryClient],
   );
