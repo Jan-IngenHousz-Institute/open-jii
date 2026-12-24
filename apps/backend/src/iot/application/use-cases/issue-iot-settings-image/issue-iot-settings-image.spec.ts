@@ -87,13 +87,15 @@ describe("IssueIotSettingsImageUseCase", () => {
     testApp.createIotDevice({
       deviceType: "ambyte",
       name: "Ambyte gateway 01",
+      serialNumber: "E8:F6:0A:B1:1D:D4",
       thingName: "ambyte_E8:F6:0A:B1:1D:D4",
       ...overrides,
     });
 
-  const createCertifiedAmbyte = () =>
+  const createCertifiedAmbyte = (serialNumber?: string) =>
     createAmbyte({
       createdBy: userId,
+      ...(serialNumber === undefined ? {} : { serialNumber }),
       status: "active",
       certificateId: OLD_CERTIFICATE_ID,
       certificateArn: `arn:aws:iot:eu-central-1:000000000000:cert/${OLD_CERTIFICATE_ID}`,
@@ -399,6 +401,22 @@ describe("IssueIotSettingsImageUseCase", () => {
     expect(result.error.code).toBe("FAMILY_TAKES_NO_SETTINGS_IMAGE");
     expect(result.error.details).toEqual({ productName });
     expectNothingIssued();
+  });
+
+  it("refuses an Ambyte under a typed serial before anything is issued, whose unit no bench can check", async () => {
+    const { experiment } = await testApp.createExperiment({ name: "Canopy", userId });
+    const device = await createCertifiedAmbyte("AMB-07");
+
+    const result = await useCase.execute(device.id, body(experiment.id), userId);
+
+    assertFailure(result);
+    expect(result.error).toMatchObject({
+      code: "UNIT_NOT_COMPARABLE",
+      details: { deviceSerial: "AMB-07" },
+    });
+    expectNothingIssued();
+    expect(await certificateOf(device.id)).toBe(OLD_CERTIFICATE_ID);
+    expect(await credentialsWritesOf(device.id)).toEqual([]);
   });
 
   it("keeps a phone's own refusal and leaves its certificate alone", async () => {
