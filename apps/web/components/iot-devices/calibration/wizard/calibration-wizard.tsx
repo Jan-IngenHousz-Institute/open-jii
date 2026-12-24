@@ -1190,10 +1190,7 @@ export function CalibrationWizard({
   /** Nothing more can be done for this unit: the session ends, or a sitting takes the next one. */
   function renderUnitOver() {
     return (
-      <CalibrationWizardActions
-        secondary={isSitting && renderMoveOn()}
-        primary={renderClose()}
-      />
+      <CalibrationWizardActions secondary={isSitting && renderMoveOn()} primary={renderClose()} />
     );
   }
 

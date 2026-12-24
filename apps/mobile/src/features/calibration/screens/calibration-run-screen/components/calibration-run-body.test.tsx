@@ -141,6 +141,8 @@ function targetAt(version: number): CalibrationRunTarget {
       createdBy: OPERATOR_ID,
       organizationId: "33333333-3333-4333-8333-333333333333",
       visibility: "private",
+      benchReferenceAt: null,
+      benchReferenceBy: null,
       createdAt: "2026-12-01T00:00:00.000Z",
       updatedAt: "2026-12-01T00:00:00.000Z",
     },
