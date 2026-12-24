@@ -70,9 +70,19 @@ describe("familyCalibrationCapabilities", () => {
   // A family the platform cannot write is a real case, and a definition for it is still
   // worth authoring: the run is recorded even though nothing is sent.
   it("reports a family with no writers as writable nowhere, rather than failing", () => {
+    expect(familyCalibrationCapabilities("generic").writableCoefficients).toEqual({});
+  });
+
+  it("offers a MultispeQ's SPAD coefficients and nothing else as writable", () => {
     const multispeq = familyCalibrationCapabilities("multispeq");
 
-    expect(multispeq.writableCoefficients).toEqual({});
+    expect(multispeq.writableCoefficients).toEqual({
+      spad: [
+        { name: "scale", isArray: false },
+        { name: "offset", isArray: false },
+        { name: "yint", isArray: false },
+      ],
+    });
     expect(multispeq.deviceSetpoints.length).toBeGreaterThan(0);
   });
 });

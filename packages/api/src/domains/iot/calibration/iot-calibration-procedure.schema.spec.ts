@@ -598,6 +598,22 @@ describe("zCaptureProcedure", () => {
       expect(result.success).toBe(false);
     });
 
+    it("accepts a protocol declared as the list of protocols a MultispeQ takes", () => {
+      const result = zCaptureProcedure.safeParse({
+        ...multispeqColorcalProcedure,
+        protocols: { detector_scan: [{ label: "scan", pulses: [20] }] },
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it("rejects an empty protocol list", () => {
+      const result = zCaptureProcedure.safeParse({
+        ...multispeqColorcalProcedure,
+        protocols: { detector_scan: [] },
+      });
+      expect(result.success).toBe(false);
+    });
+
     it("rejects a protocol keyed by something other than an identifier", () => {
       const result = zCaptureProcedure.safeParse({
         ...multispeqColorcalProcedure,

@@ -591,7 +591,16 @@ function interpolateProtocol(
   protocol: MeasurementProtocol,
   value: SetpointValue,
 ): MeasurementProtocol {
-  const resolved: MeasurementProtocol = {};
+  return Array.isArray(protocol)
+    ? protocol.map((entry) => interpolateProtocolObject(entry, value))
+    : interpolateProtocolObject(protocol, value);
+}
+
+function interpolateProtocolObject(
+  protocol: Record<string, unknown>,
+  value: SetpointValue,
+): Record<string, unknown> {
+  const resolved: Record<string, unknown> = {};
 
   for (const [key, node] of Object.entries(protocol)) {
     resolved[key] = interpolateNode(node, value);
@@ -614,7 +623,7 @@ function interpolateNode(node: unknown, value: SetpointValue): unknown {
   }
 
   if (isProtocolObject(node)) {
-    return interpolateProtocol(node, value);
+    return interpolateProtocolObject(node, value);
   }
 
   return node;
@@ -624,7 +633,7 @@ function isProtocolArray(node: unknown): node is unknown[] {
   return Array.isArray(node);
 }
 
-function isProtocolObject(node: unknown): node is MeasurementProtocol {
+function isProtocolObject(node: unknown): node is Record<string, unknown> {
   return typeof node === "object" && node !== null && !Array.isArray(node);
 }
 

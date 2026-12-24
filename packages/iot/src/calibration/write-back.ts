@@ -8,8 +8,9 @@ import { AMBIT_BASELINE_SAVED, AMBIT_COMMANDS } from "../driver/ambit/commands.t
 import { parseAmbitBootDump } from "../driver/ambit/device-info.ts";
 import type { AmbitDeviceInfo } from "../driver/ambit/device-info.ts";
 import { BASELINE_CHANNELS, BASELINE_MAX_COUNT } from "../driver/ambit/response-parsers.ts";
-import type { CommandResult, IDeviceDriver } from "../driver/driver-base.ts";
+import type { CommandResult, ExecuteOptions, IDeviceDriver } from "../driver/driver-base.ts";
 import { MINIPAR_COMMANDS } from "../driver/minipar/commands.ts";
+import { MULTISPEQ_COMMANDS } from "../driver/multispeq/commands.ts";
 
 export type CoefficientValue = number | number[];
 
@@ -52,6 +53,8 @@ export type CoefficientWriter =
       kind: "scalar";
       command: (value: number) => string;
       verify: (reply: unknown, value: number) => boolean;
+      /** False for a setter the console answers nothing to, so the write does not wait for one. */
+      expectReply?: false;
     }
   | {
       kind: "array";
@@ -78,6 +81,12 @@ const DEFAULT_READBACK_TOLERANCE: ReadbackTolerance = { relative: 1e-5, absolute
 /** The four decimals Ambit's gains go on the wire with. */
 const AMBIT_READBACK_TOLERANCE: ReadbackTolerance = { relative: 1e-4, absolute: 5e-5 };
 
+/**
+ * A MultispeQ prints what it holds with three decimals, from the float it stored, so a value
+ * reads back within half the last printed digit plus the float's own rounding.
+ */
+const MULTISPEQ_READBACK_TOLERANCE: ReadbackTolerance = { relative: 1e-7, absolute: 5e-4 };
+
 /** What the device reports holding, keyed like the block's coefficients. */
 export interface BlockReadback {
   command: string;
@@ -87,14 +96,27 @@ export interface BlockReadback {
   /** One reply every block reads its own values out of: sent once, after all the writes. */
   shared?: boolean;
   /**
+   * The value the writer put on the wire, where it rounds: the device can only hold that, so
+   * the readback is compared with it, and a disagreement names it.
+   */
+  onTheWire?: (value: number) => number;
+  /**
    * How a disagreement names what was written. It has to be the precision the wire
    * carried, or the message reads as a device fault when it is only rounding.
    */
   describeWritten?: (value: number) => string;
 }
 
+/** A command the block sends once every coefficient is written, before its readback. */
+export interface BlockFinish {
+  command: string;
+  /** False where the console answers nothing to it. */
+  expectReply?: false;
+}
+
 export interface BlockWriters {
   coefficients: Partial<Record<string, CoefficientWriter>>;
+  finish?: BlockFinish;
   readback?: BlockReadback;
 }
 
@@ -172,6 +194,11 @@ function verifyAcknowledged(reply: unknown): boolean {
   return isRecord(reply) && typeof reply.acknowledged === "string";
 }
 
+/** Nothing comes back to wait for; the memory print is what shows the value was stored. */
+function verifySent(): boolean {
+  return true;
+}
+
 /** `slope=0.960000,intercept=-1.080000` */
 function parseKeyValues(reply: unknown): Partial<Record<string, CoefficientValue>> | null {
   const pairs = replyText(reply)
@@ -215,6 +242,46 @@ function ambitGainWriter(command: string): CoefficientWriter {
     command: (value) => `${command}, ${ambitGainOnTheWire(value)}`,
     verify: verifyAcknowledged,
   };
+}
+
+/** The four decimals the SPAD coefficients go on the wire with, as the bench script rounds them. */
+const multispeqSpadOnTheWire = (value: number): number => Number(value.toFixed(4));
+
+/** `set_spad_scale+85.1235+`: read up to the "+" and stored without a word. */
+function multispeqSpadWriter(command: string): CoefficientWriter {
+  return {
+    kind: "scalar",
+    command: (value) => `${command}+${multispeqSpadOnTheWire(value).toString()}+`,
+    verify: verifySent,
+    expectReply: false,
+  };
+}
+
+/** The calibration-time slot the SPAD calibration stamps once its coefficients are in. */
+const MULTISPEQ_SPAD_CAL_TIME_SLOT = 5;
+
+/** Where the memory print carries each SPAD coefficient. */
+const MULTISPEQ_SPAD_MEMORY_KEYS: Record<string, string> = {
+  scale: "spad_scale",
+  offset: "spad_offset",
+  yint: "spad_yint",
+};
+
+/** The memory print's JSON, read for the three SPAD values it carries. */
+function parseMultispeqSpad(reply: unknown): Partial<Record<string, CoefficientValue>> | null {
+  const memory = parseJsonRecord(reply);
+  if (!memory) {
+    return null;
+  }
+
+  const held: Partial<Record<string, CoefficientValue>> = {};
+  for (const [name, key] of Object.entries(MULTISPEQ_SPAD_MEMORY_KEYS)) {
+    const value = memory[key];
+    if (typeof value === "number") {
+      held[name] = value;
+    }
+  }
+  return held;
 }
 
 /**
@@ -301,6 +368,30 @@ export const CALIBRATION_WRITERS: Partial<Record<SensorFamily, FamilyCalibration
       },
     },
   },
+  multispeq: {
+    // The driver settles after every write it does not wait on, which already spaces the console.
+    pauseBetweenWritesMs: 0,
+    blocks: {
+      spad: {
+        coefficients: {
+          scale: multispeqSpadWriter(MULTISPEQ_COMMANDS.SET_SPAD_SCALE),
+          offset: multispeqSpadWriter(MULTISPEQ_COMMANDS.SET_SPAD_OFFSET),
+          yint: multispeqSpadWriter(MULTISPEQ_COMMANDS.SET_SPAD_YINT),
+        },
+        finish: {
+          command: `${MULTISPEQ_COMMANDS.SET_CAL_TIME}+${MULTISPEQ_SPAD_CAL_TIME_SLOT}+`,
+          expectReply: false,
+        },
+        readback: {
+          command: MULTISPEQ_COMMANDS.PRINT_MEMORY,
+          parse: parseMultispeqSpad,
+          tolerance: MULTISPEQ_READBACK_TOLERANCE,
+          onTheWire: multispeqSpadOnTheWire,
+          describeWritten: (sent) => sent.toString(),
+        },
+      },
+    },
+  },
 };
 
 /** The blocks this family can write in full; the rest are recorded but never sent. */
@@ -340,21 +431,39 @@ class RecordingDriver {
 
   constructor(private readonly driver: IDeviceDriver) {}
 
-  async execute(command: string): Promise<CommandResult<unknown>> {
-    const result = await this.driver.execute(command);
-    this.record(command, result);
+  async execute(command: string, options?: ExecuteOptions): Promise<CommandResult<unknown>> {
+    const result = await this.driver.execute(command, options);
+    this.record(command, result, typeof result.data === "string" ? result.data : null);
     return result;
   }
 
-  record(command: string, result: CommandResult<unknown>): void {
+  /** What the unit holds after the writes. */
+  async readBack(command: string): Promise<CommandResult<unknown>> {
+    const result = await this.driver.execute(command);
+    this.recordReadback(command, result);
+    return result;
+  }
+
+  /**
+   * A readback is what the unit held, so a reply its driver parsed is kept as JSON. A write's
+   * parsed reply is not: there it is the driver's own acknowledgement of a unit that printed
+   * nothing. The report cuts a long reply to the block's share like any other.
+   */
+  recordReadback(command: string, result: CommandResult<unknown>): void {
+    const { data } = result;
+    const isParsed = isRecord(data) || Array.isArray(data);
+    const text = typeof data === "string" ? data : isParsed ? JSON.stringify(data) : null;
+    this.record(command, result, text);
+  }
+
+  private record(command: string, result: CommandResult<unknown>, text: string | null): void {
     if (!result.success) {
       const error = result.error?.message ?? `"${command}" failed`;
       this.exchanges.push({ command, reply: null, error: storable(error) });
       return;
     }
 
-    const reply = typeof result.data === "string" ? storable(result.data) : null;
-    this.exchanges.push({ command, reply });
+    this.exchanges.push({ command, reply: text === null ? null : storable(text) });
   }
 }
 
@@ -452,6 +561,13 @@ async function writeBlock(
     }
   }
 
+  if (writers.finish) {
+    const failure = await sendFinish(driver, writers.finish, block, pacer);
+    if (failure) {
+      return { verified: false, error: failure };
+    }
+  }
+
   const readback = writers.readback;
   if (readback?.shared) {
     // The shared reply is read once the whole session is written; it downgrades this there.
@@ -460,7 +576,8 @@ async function writeBlock(
   }
 
   if (readback) {
-    const result = await sendReadback(driver, readback.command, pacer);
+    await pacer.next();
+    const result = await driver.readBack(readback.command);
     const disagreement = checkReadback(result, readback, block, coefficients);
     if (disagreement) {
       return { verified: false, error: disagreement };
@@ -504,7 +621,22 @@ async function writeScalar(
     writer.command(value),
     (reply) => writer.verify(reply, value),
     label,
+    writer.expectReply === false ? { expectReply: false } : undefined,
   );
+}
+
+async function sendFinish(
+  driver: RecordingDriver,
+  finish: BlockFinish,
+  block: string,
+  pacer: WritePacer,
+): Promise<string | null> {
+  await pacer.next();
+  const result = await driver.execute(
+    finish.command,
+    finish.expectReply === false ? { expectReply: false } : undefined,
+  );
+  return result.success ? null : (result.error?.message ?? `Finishing "${block}" failed`);
 }
 
 async function writeArray(
@@ -575,8 +707,9 @@ async function sendAndVerify(
   command: string,
   verify: (reply: unknown) => boolean,
   label: string,
+  options?: ExecuteOptions,
 ): Promise<string | null> {
-  const result = await driver.execute(command);
+  const result = await driver.execute(command, options);
   if (!result.success) {
     return result.error?.message ?? `Writing "${label}" failed`;
   }
@@ -584,15 +717,6 @@ async function sendAndVerify(
     return `Device did not confirm "${label}": replied ${JSON.stringify(result.data)}`;
   }
   return null;
-}
-
-async function sendReadback(
-  driver: IDeviceDriver | RecordingDriver,
-  command: string,
-  pacer: WritePacer,
-): Promise<CommandResult<unknown>> {
-  await pacer.next();
-  return driver.execute(command);
 }
 
 /**
@@ -613,11 +737,12 @@ async function readBackShared(
   for (const { block, readback, written, recorder } of pending) {
     let reply = replies.get(readback.command);
     if (!reply) {
-      reply = await sendReadback(driver, readback.command, pacer);
+      await pacer.next();
+      reply = await driver.execute(readback.command);
       replies.set(readback.command, reply);
       onReply?.(readback.command, reply);
     }
-    recorder.record(readback.command, reply);
+    recorder.recordReadback(readback.command, reply);
 
     const disagreement = checkReadback(reply, readback, block, written);
     if (disagreement) {
@@ -652,6 +777,7 @@ function checkReadback(
 
   const tolerance = readback.tolerance ?? DEFAULT_READBACK_TOLERANCE;
   const describe = readback.describeWritten ?? formatCoefficient;
+  const sent = readback.onTheWire ?? ((value: number) => value);
 
   for (const [name, value] of Object.entries(written)) {
     const held = reported[name];
@@ -660,8 +786,8 @@ function checkReadback(
       return `Device readback for "${block}" does not report "${name}"`;
     }
     if (typeof value === "number") {
-      if (typeof held !== "number" || !matchesWritten(held, value, tolerance)) {
-        return `Device holds ${JSON.stringify(held)} for "${label}" after writing ${describe(value)}`;
+      if (typeof held !== "number" || !matchesWritten(held, sent(value), tolerance)) {
+        return `Device holds ${JSON.stringify(held)} for "${label}" after writing ${describe(sent(value))}`;
       }
       continue;
     }
@@ -669,9 +795,9 @@ function checkReadback(
     const matches =
       Array.isArray(held) &&
       held.length >= value.length &&
-      value.every((entry, index) => matchesWritten(held[index], entry, tolerance));
+      value.every((entry, index) => matchesWritten(held[index], sent(entry), tolerance));
     if (!matches) {
-      return `Device holds ${JSON.stringify(held)} for "${label}" after writing ${JSON.stringify(value)}`;
+      return `Device holds ${JSON.stringify(held)} for "${label}" after writing ${JSON.stringify(value.map(sent))}`;
     }
   }
   return null;

@@ -118,3 +118,43 @@ describe("LedPanel", () => {
     expect(Math.abs(panel.basicCounts(9) / (0.08 * 500 - 4) - 1)).toBeLessThan(1e-3);
   });
 });
+
+describe("ChlorophyllCards", () => {
+  const PANELS = new Map([
+    [2, 4.6],
+    [9, 48.3],
+  ]);
+  const SPAD_TRUTH = { offset: -40, scale: 85 };
+
+  it("reads the red LED's absorbance beyond the NIR one as SPAD over the true scale", () => {
+    const cards = new BenchModel(5).chlorophyllCards(PANELS, SPAD_TRUTH, 0);
+
+    cards.clamp(9);
+    const [red9, nir9] = [cards.counts(2, 1000), cards.counts(6, 1000)];
+    cards.clamp(2);
+    const [red2, nir2] = [cards.counts(2, 1000), cards.counts(6, 1000)];
+
+    const red = Math.log10(red9 - SPAD_TRUTH.offset) - Math.log10(red2 - SPAD_TRUTH.offset);
+    const nir = Math.log10(nir9) - Math.log10(nir2);
+    expect(SPAD_TRUTH.scale * (nir - red)).toBeCloseTo(48.3 - 4.6, 9);
+  });
+
+  it("reads the red detector's dark offset with no light", () => {
+    const cards = new BenchModel(5).chlorophyllCards(PANELS, SPAD_TRUTH, 0);
+    cards.clamp(2);
+
+    expect(cards.counts(2, 0)).toBe(-40);
+    expect(cards.counts(6, 0)).toBe(0);
+  });
+
+  it("refuses a panel the cards lack, a reading with none clamped and an LED it does not model", () => {
+    const cards = new BenchModel(5).chlorophyllCards(PANELS, SPAD_TRUTH, 0);
+
+    expect(() => cards.counts(2, 100)).toThrow(/No card panel/);
+    expect(() => {
+      cards.clamp(5);
+    }).toThrow(/no panel 5/);
+    cards.clamp(2);
+    expect(() => cards.counts(1, 100)).toThrow(/not modelled under LED 1/);
+  });
+});

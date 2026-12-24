@@ -40,7 +40,7 @@ const MULTISPEQ_COMMANDS_BASE = {
 
   // Calibration / EEPROM
   PRINT_ALL:              "print_all",              // all EEPROM values
-  PRINT_MEMORY:           "print_memory",           // calibrations as JSON with checksum
+  PRINT_MEMORY:           "print_memory",           // calibrations as JSON, ending on its brace with no checksum
   PRINT_DATE:             "print_date",             // RTC date
   PRINT_MAGNETOMETER:     "print_magnetometer",
   PRINT_MAGNETOMETER_BIAS:"print_magnetometer_bias",
@@ -64,6 +64,10 @@ const MULTISPEQ_COMMANDS_BASE = {
   SET_THICKNESS:          "set_thickness",
   SET_THICKNESS_QUICK:    "set_thickness_quick",
   SET_USER_DEFINED:       "set_user_defined",       // set_user_defined+<location>+<value>
+  SET_SPAD_SCALE:         "set_spad_scale",         // set_spad_scale+<value>+, answers nothing
+  SET_SPAD_OFFSET:        "set_spad_offset",        // set_spad_offset+<value>+, answers nothing
+  SET_SPAD_YINT:          "set_spad_yint",          // set_spad_yint+<value>+, answers nothing
+  SET_CAL_TIME:           "setCalTime",             // setCalTime+<slot>+ stamps a calibration slot with the clock
 
   // LED / Light
   LIGHT:   "light",  // turn on 5 V light: light<number>

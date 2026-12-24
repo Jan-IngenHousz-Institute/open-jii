@@ -26,7 +26,7 @@ const LEDS = new Map<number, LedTruth>([
   [5, { channel: 5, slope: 0.058, intercept: -11.6 }],
 ]);
 
-/** The firmware prints the id as four hex bytes, as the seed registers this unit. */
+/** The firmware prints four bytes of the unit's address: the first four of the one the seed registers. */
 const IDENTITY = { deviceId: 0x0a1b2c3d, batteryPercent: 87 };
 
 function relativeError(actual: number, expected: number): number {
