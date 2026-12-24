@@ -85,6 +85,7 @@ as it reported it. Its row says what stands in the way:
   that is not retired, is registered under a typed serial, since the unit may be that one.
   Find it under **Devices** first.
 - A port another program holds says so; close that program, such as a serial monitor.
+  A port on which a flash still runs says so too; try it again once that flash has ended.
   Any other port that would not open asks you to unplug the unit and plug it in again.
   **Try again** opens it again without the browser's list, and **Remove** takes the row
   away. Picking the same port again with **Connect a device** also tries it again on the
@@ -181,7 +182,7 @@ ends.
   unplugged, or was not connected for another reason, by the time its turn came is
   skipped, and the run goes on with the next member.
 - **Failed**: the step it stopped at and the reason, as the device's **Flashes** list
-  shows it. The run
+  shows it. The row says so when nothing had been written yet. The run
   [checks the release](/guide/devices-protocols/firmware#what-is-checked-before-a-write)
   for each member before it writes to its unit. Text the unit printed is shown as it
   printed it, labelled as coming from the device.
@@ -202,15 +203,18 @@ members after it stay **Waiting** and are not flashed.
 After a restart the run waits for the unit's port to come back on its own. When it does
 not, the row reads **Needs a person** with the instruction to choose the port again, and
 the run waits. Select **Choose the port** on that row and pick the unit's port in the
-browser's list. The run never opens that list at any other time.
+browser's list. The run never opens that list at any other time. If another unit answers
+on the port you pick, the row keeps asking, and it fails with both serials if the member's
+own unit does not answer in time.
 
 ### Leave during a run
 
 Stay on the **Bench** tab until the run ends. If you open another tab or page during a
 run, the member being flashed carries on to the end and its flash is recorded, and no
-other member starts. The tab you come back to does not know about that flash, so give it
-time to end before you select **Reconnect known devices**, which could otherwise open the
-port the unit restarts on.
+other member starts. The tab you come back to leaves the port of that flash alone and says
+a flash is still running on it. The unit can come back from its restart on another port,
+so give the flash time to end before you select **Reconnect known devices**, which could
+otherwise open that one.
 
 When you come back, or after a reload, **Results** shows the last flash or credentials
 write of each member that has one, as its device records it. A member whose device you
@@ -265,15 +269,16 @@ confirm.
 
 ### Run Credentials
 
-Select the button that counts the Ambytes Credentials reaches, such as **Write credentials
-to 3 devices**. The run takes the Ambytes in turn, as Flash does. For each one it checks the
-release first. The platform then issues that Ambyte's credentials and builds its settings
-image, so the page holds one Ambyte's image at a time and drops it when that turn ends.
-The run then writes the release and the image, restarts the unit, checks that it names
-this device's thing name and sets its clock. **Results** shows each member's row as for
-Flash, with issuing the credentials as a step of its own, and the clock, schedule and Wi-Fi
-the unit reported once it succeeds. **Stop after this device** lets the Ambyte being written
-finish; the ones after it stay **Waiting** and no credentials are issued for them.
+Select the button that counts the Ambytes Credentials reaches, such as **Write
+credentials to 3 devices**. The run takes the Ambytes in turn, as Flash does. For each
+one it checks the release first, then asks the unit once more which it is. The platform
+then issues that Ambyte's credentials and builds its settings image, so the page holds
+one Ambyte's image at a time and drops it when that turn ends. The run then writes the
+release and the image, restarts the unit, checks that it names this device's thing name
+and sets its clock. **Results** shows each member's row as for Flash, with issuing the
+credentials as a step of its own, and the clock, schedule and Wi-Fi the unit reported
+once it succeeds. **Stop after this device** lets the Ambyte being written finish; the
+ones after it stay **Waiting** and no credentials are issued for them.
 
 After each write the run waits for that unit to
 [join its Wi-Fi](/guide/devices-protocols/firmware#whether-the-unit-joined-its-wi-fi) before
@@ -286,8 +291,9 @@ When the platform refuses to issue an Ambyte's credentials, or its write fails, 
 reads **Failed** with the step and the reason, and the run goes on with the next Ambyte.
 The run never writes the same image again.
 
-- A refusal before anything was issued, such as for a release nobody signed, a retired
-  device or an archived experiment, changes nothing on the unit or its certificate.
+- A refusal before anything was issued, such as for a release nobody signed, a unit
+  swapped or unplugged since it connected, a retired device or an archived experiment,
+  changes nothing on the unit or its certificate.
 - A failure after its credentials were issued leaves the member reading **Credentials not
   on the unit yet** once the run ends, on its **Results** row and under **Members**. Its
   next credentials write, from this tab or its **Firmware** tab, issues new credentials and

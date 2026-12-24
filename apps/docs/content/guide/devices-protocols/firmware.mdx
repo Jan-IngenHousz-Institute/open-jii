@@ -41,7 +41,8 @@ asks for its settings.
    browser's dialog. The panel asks the unit which firmware it runs, then
    closes the port again. If the unit names a serial that is not this device's,
    the panel shows both serials and offers only **Choose another port**: nothing
-   is written, and an Ambyte gets no credentials issued.
+   is written, and an Ambyte gets no credentials issued. If a flash you started
+   before still runs on that port, the panel says so and leaves the unit alone.
 2. The panel picks the newest stable release that is newer than the version
    the unit named, from releases whose tag is a version number and that carry
    `manifest.json` and the four images it lists. Pick another release if you
@@ -64,7 +65,10 @@ asks for its settings.
    to choose it again.
 6. The flash succeeds once the restarted unit reports the version in the
    release's manifest, within 180 seconds. The whole version has to match, so a
-   build made between releases does not count as the release it came after.
+   build made between releases does not count as the release it came after. If
+   another unit answers in its place, the panel asks you to choose the port
+   again, and the flash fails with both serials if the right unit does not
+   answer in time.
 
 The flash writes the bootloader, the partition table, `boot_app0.bin` and the
 application at 0x0, 0x8000, 0xe000 and 0x10000. It never writes the settings
@@ -106,7 +110,9 @@ network it joins.
 6. The page downloads the release and checks who signed it and whether it keeps
    the unit's measurements readable. If it refuses the release, no credentials
    are issued and the device keeps the certificate it has. Writing the settings
-   alone writes no release, so there is none to check.
+   alone writes no release, so there is none to check. The page then asks the
+   unit once more which it is. If another unit is on the port, or the unit no
+   longer answers, nothing is issued and nothing is written.
 7. The platform issues the device's credentials and builds the settings image,
    once. The page holds the image in memory only: it is never stored and never
    logged. The page checks the unit, then writes the bundle's four images at 0x0,
@@ -249,7 +255,8 @@ the unit on the way if nobody has. You need the same browser and cable as above.
    chip and its MAC in the unit's bootloader, writes nothing, and resets the
    unit so it boots the firmware it had. A blank unit is found this way too.
    A unit whose chip is not the family's, or that does not answer in its
-   bootloader, is refused with the reason, and no flash is recorded.
+   bootloader, is refused with the reason, and no flash is recorded. A port on
+   which a flash still runs is left alone, and the page says so.
 3. The page looks the MAC up among the devices you can see, ignoring case and
    separators such as colons.
    - When a device matches, the page names it and shows the **Flash at the
@@ -276,21 +283,25 @@ the unit on the way if nobody has. You need the same browser and cable as above.
    [its last write failed part way](#when-a-flash-stops). The panel still checks
    that the unit on the port is the device before it writes.
 
-Stay on the page until the flash ends: leaving it closes the port.
+Stay on the page until the flash ends. If you open another page of the platform,
+the flash carries on to its end and is recorded, but nobody sees it ask for the
+port again. Closing or reloading the browser tab cuts it off.
 
 To go on to the next unit, plug it in and select **Choose another port**. The page
 reads the unit afresh and shows its own device and releases, or **Register this
 unit** when nobody has registered it. Nothing of the unit before it carries over. If
 the page still holds a settings image for that unit, it asks before you lose it, and
 it keeps the image when the port turns out to be the same unit's. The family cannot
-be changed until you write that image or discard it.
+be changed until you write that image or discard it, nor while a flash runs.
 
 ### When a flash stops
 
 A flash that stops names the step it stopped at and the reason, both in the
-panel and in the device's **Flashes** list. Text the unit printed is shown as
-it printed it, labelled as coming from the device. Only the name of the Wi-Fi
-network you typed for that write reads `[SSID]` in it, because everyone who can
+panel and in the device's **Flashes** list, and says so when nothing had been
+written yet. If the platform could not record the result, the panel says that
+too. Text the unit printed is shown as it printed it, labelled as coming from
+the device. Only the name of a Wi-Fi network reads `[SSID]` in it, whether you
+typed it for that write or the Ambyte already held it, because everyone who can
 see the device can read the list.
 
 If the unit on the port is another device, its partition table is neither the
@@ -305,7 +316,7 @@ An Ambyte that no longer starts after that, for example because its cable was
 pulled during the write, cannot say how it stores its measurements. Choose its
 port again and flash the same release: the panel names it, and takes it because
 it was checked against this unit before the write began. Any other release is
-refused until the unit answers. If you left the page during the write, the
+refused until the unit answers. If you closed the page during the write, the
 **Flashes** list shows no result for that flash, so the panel cannot tell how far
 it got and refuses the same release too. Ask the firmware team to recover the
 unit then.
