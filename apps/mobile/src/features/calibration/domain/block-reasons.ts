@@ -70,8 +70,7 @@ export function blockReasons({ reason, quality }: CalibrationBlock): BlockReason
   const listed = Array.isArray(quality?.reasons) ? quality.reasons.map(String) : [];
   const codes = zReasonCodes.safeParse(quality?.reason_codes).data ?? [];
 
-  const isRepeated =
-    reason !== undefined && reason.split("; ").every((part) => listed.includes(part));
+  const isRepeated = reason?.split("; ").every((part) => listed.includes(part)) ?? false;
   const ownReasons = reason === undefined || isRepeated ? [] : [reason];
 
   return [...ownReasons, ...listed].map((text) => {
