@@ -5408,6 +5408,26 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
         expect(createRun.called).toBe(false);
       });
 
+      it("names a unit that was pulled during its capture on its row", async () => {
+        attachMiniPar([420], "a4cf12aa93b0");
+        const view = render(<CalibrationWizard family="minipar" onClose={vi.fn()} />);
+        await chooseProcedure();
+        await pressNext();
+        await screen.findByRole("button", { name: "iot.calibration.capture.stop" });
+
+        mountConnections();
+        view.rerender(<CalibrationWizard family="minipar" onClose={vi.fn()} />);
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.capture.stop" }));
+        await userEvent.click(
+          await screen.findByRole("button", { name: "iot.calibration.sitting.nextUnit" }),
+        );
+
+        expect(
+          await screen.findByText("iot.calibration.sitting.step.recorded.failed"),
+        ).toBeInTheDocument();
+        expect(screen.getByText("Bench MiniPAR")).toBeInTheDocument();
+      });
+
       it("marks the reviewed unit written once the write to it is confirmed", async () => {
         attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
         const applied = createDeviceCalibration({ deviceId: REGISTERED.id });

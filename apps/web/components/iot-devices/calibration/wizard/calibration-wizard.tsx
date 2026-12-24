@@ -277,7 +277,7 @@ export function CalibrationWizard({
     flashTarget,
     started,
     startHold,
-    captureTurn,
+    capturedUnit,
     captured,
     submitFailure,
     isSubmitting,
@@ -894,9 +894,9 @@ export function CalibrationWizard({
   // The readings are kept whichever way the submission went: a session that reached the
   // end of the bench must never be asked to run the whole sweep again over a failed POST.
   async function startCapture() {
-    updateUnitRun({ captureTurn: turn });
     const subject = runSubject();
     const facts = unitFacts();
+    updateUnitRun({ capturedUnit: { turn, facts } });
     const result = await capture.capture({ name: recordName });
     if (result.kind !== "captured" || subject === null) return;
 
@@ -2364,13 +2364,19 @@ export function CalibrationWizard({
     setIsMovingOn(false);
   }
 
+  /** On the row of the unit that was measured, whatever its port says of it by now. */
+  function noteCaptureFailure() {
+    const failure = describeFailure();
+    // A capture failure outlives its unit, so a turn that never reached capture failed nothing there.
+    const isOfThisTurn = capturedUnit?.turn === turn;
+    if (failure === null || !isOfThisTurn) return;
+
+    noteFailure(capturedUnit.facts, { source: "bench", ...failure });
+  }
+
   /** A unit that failed its turn keeps its row and reason; the sitting goes on to the next one. */
   function moveOn() {
-    // A capture failure outlives its unit, so a turn that never reached capture failed nothing there.
-    const failure = captureTurn === turn ? describeFailure() : null;
-    if (failure !== null) {
-      noteFailure(unitFacts(), { source: "bench", ...failure });
-    }
+    noteCaptureFailure();
     if (turnRefusal !== null) {
       noteRefusal(turnRefusal);
     }

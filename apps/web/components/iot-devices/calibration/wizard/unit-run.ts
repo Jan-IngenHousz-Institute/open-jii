@@ -36,6 +36,13 @@ export interface CapturedRun {
   device: IotDevice | null;
 }
 
+/** The unit a capture started on, which its port no longer tells once it is unplugged. */
+export interface CapturedUnit {
+  turn: number;
+  /** What the unit's row in the tray says of it. */
+  facts: UnitFacts;
+}
+
 /** Why the readings are not on record yet, and whether sending the same ones again can help. */
 export interface SubmitFailure {
   error: ApiErrorText;
@@ -77,8 +84,8 @@ export interface UnitRunState extends UnitWriteState {
    */
   started: RunnableCalibration | null;
   startHold: StartHold | null;
-  /** The turn whose capture started last. */
-  captureTurn: number | null;
+  /** The unit whose capture started last. */
+  capturedUnit: CapturedUnit | null;
   captured: CapturedRun | null;
   submitFailure: SubmitFailure | null;
   isSubmitting: boolean;
@@ -115,7 +122,7 @@ export const INITIAL_UNIT_RUN: UnitRunState = {
   flashTarget: null,
   started: null,
   startHold: null,
-  captureTurn: null,
+  capturedUnit: null,
   captured: null,
   submitFailure: null,
   isSubmitting: false,
