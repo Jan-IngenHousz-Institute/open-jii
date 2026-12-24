@@ -358,6 +358,23 @@ describe("SerialUnitRestart", () => {
     });
   });
 
+  it("holds a unit whose device has a typed serial to the MAC of its chip", async () => {
+    const flashed = port();
+    const chosen = port();
+    const own: UnitReply = { version: "1.7.1", serial: "A4:CF:12:6B:3E:01", printed: "own" };
+    const another: UnitReply = { version: "1.7.1", serial: "A4:CF:12:6B:3E:FF", printed: "other" };
+    const { restart } = check(
+      flashed,
+      { opens: new Set([flashed, chosen]), granted: [], replies: [another, own] },
+      [flashed],
+      { serialNumber: "MP-07", family: "minipar" },
+    );
+    restart.offer(chosen);
+
+    expect(await restart.awaitReport(60_000, "a4:cf:12:6b:3e:01")).toEqual(own);
+    expect(restart.answeredOn).toBe(flashed);
+  });
+
   it("lets the unit boot before it first reopens the port, so a normal restart never asks for it", async () => {
     const flashed = port();
     const { restart, routes } = check(flashed, {

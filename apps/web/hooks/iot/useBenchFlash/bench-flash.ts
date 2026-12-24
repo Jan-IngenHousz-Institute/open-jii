@@ -5,7 +5,7 @@ import type {
   DeviceAction,
   FlashWritten,
 } from "@repo/api/domains/iot/device-action/iot-device-action.schema";
-import { serialsMatch } from "@repo/api/domains/iot/iot.schema";
+import { identifyUnit } from "@repo/api/domains/iot/iot.schema";
 import type { ReasonCode, ReasonCodeDetails } from "@repo/api/shared/errors";
 import type {
   AmbyteIdentity,
@@ -116,7 +116,8 @@ export interface RestartReport {
 }
 
 export interface UnitRestart {
-  awaitReport(deadline: number): Promise<RestartReport>;
+  /** `chipMac` is the unit's own, read in its bootloader, whatever its device is registered as. */
+  awaitReport(deadline: number, chipMac: string): Promise<RestartReport>;
 }
 
 /** The release the unit runs, left in place while only per-unit images are written. */
@@ -261,8 +262,8 @@ export class BenchFlash {
   private async attempt(): Promise<BenchFlashResult> {
     try {
       const plan = this.plan();
-      await this.writeChecked(plan);
-      const report = await this.awaitRestart();
+      const chipMac = await this.writeChecked(plan);
+      const report = await this.awaitRestart(chipMac);
 
       return await this.checkUnit(report);
     } catch (error) {
@@ -289,12 +290,13 @@ export class BenchFlash {
     }
   }
 
-  private async writeChecked(plan: FlashPlan): Promise<void> {
+  /** Resolves to the MAC of the chip that was written. */
+  private async writeChecked(plan: FlashPlan): Promise<string> {
     const { bootloader, onStage, release } = this.parts;
 
     try {
       onStage("connecting");
-      await this.checkBootloaderUnit();
+      const chipMac = await this.checkBootloaderUnit();
 
       // A settings image alone keeps the unit's table; there is no release table to compare.
       if (!("keeps" in release)) {
@@ -308,6 +310,7 @@ export class BenchFlash {
 
       onStage("verifying");
       await this.verify(plan);
+      return chipMac;
     } finally {
       // A refusal resets the unit out too, so it boots the firmware it already had.
       await bootloader.leave().catch(() => undefined);
@@ -315,8 +318,12 @@ export class BenchFlash {
     }
   }
 
-  private async checkBootloaderUnit(): Promise<void> {
-    const { bootloader, spec, deviceSerial } = this.parts;
+  /**
+   * A device registered under a serial that is no address takes a release, as whoever started the
+   * flash named the unit, but never the credentials a settings image holds.
+   */
+  private async checkBootloaderUnit(): Promise<string> {
+    const { bootloader, spec, deviceSerial, settings } = this.parts;
 
     const unit = await bootloader.connect().catch(() => {
       throw new FlashStopped({ step: "connect", code: "BOOTLOADER_NO_ANSWER", values: {} });
@@ -330,13 +337,25 @@ export class BenchFlash {
       });
     }
 
-    if (!serialsMatch(unit.mac, deviceSerial, spec.family)) {
+    const identity = identifyUnit(unit.mac, deviceSerial, spec.family);
+    if (identity.kind === "mismatch") {
       throw new FlashStopped({
         step: "check_unit",
         code: "UNIT_MISMATCH",
         values: { deviceSerial, reportedSerial: unit.mac },
       });
     }
+
+    const holdsCredentials = settings !== undefined;
+    if (identity.kind === "uncomparable" && holdsCredentials) {
+      throw new FlashStopped({
+        step: "check_unit",
+        code: "UNIT_NOT_COMPARABLE",
+        values: { deviceSerial },
+      });
+    }
+
+    return unit.mac;
   }
 
   /**
@@ -399,13 +418,13 @@ export class BenchFlash {
     }
   }
 
-  private async awaitRestart(): Promise<RestartReport> {
+  private async awaitRestart(chipMac: string): Promise<RestartReport> {
     const { restart, release, deviceSerial, onStage, now = Date.now } = this.parts;
     const expected = "keeps" in release ? release.keeps : release.version;
 
     onStage("restarting");
     const report = await restart
-      .awaitReport(now() + RESTART_WAIT_SECONDS * 1000)
+      .awaitReport(now() + RESTART_WAIT_SECONDS * 1000, chipMac)
       .catch((): RestartReport => ({ printed: "" }));
 
     if (report.otherSerial !== undefined) {

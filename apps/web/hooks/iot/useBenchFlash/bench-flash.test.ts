@@ -63,11 +63,17 @@ const AMBIT_RELEASE = {
 
 interface Session {
   bootloader?: FakeAmbitBootloader;
+  deviceSerial?: string;
   report?: RestartReport;
   restart?: UnitRestart;
 }
 
-async function flashOnce({ bootloader, report, restart }: Session = {}) {
+async function flashOnce({
+  bootloader,
+  deviceSerial = DEVICE_SERIAL,
+  report,
+  restart,
+}: Session = {}) {
   const unit = bootloader ?? new FakeAmbitBootloader(PARTITION_TABLE);
   const release = await checkedRelease(AMBIT_RELEASE);
   const record: string[] = [];
@@ -77,7 +83,7 @@ async function flashOnce({ bootloader, report, restart }: Session = {}) {
 
   const result = await new BenchFlash({
     spec: FLASH_FAMILY_SPECS.ambit,
-    deviceSerial: DEVICE_SERIAL,
+    deviceSerial,
     release,
     bootloader: unit,
     records: [
@@ -191,6 +197,22 @@ describe("BenchFlash", () => {
     expect(finished).toHaveLength(1);
     expect(unit.calls.some((call) => call.startsWith("write"))).toBe(false);
     expect(unit.calls.slice(-2)).toEqual(["leave", "close"]);
+  });
+
+  it("flashes a device registered under a typed serial, and holds the restarted unit to its chip", async () => {
+    const chips: string[] = [];
+    const restart: UnitRestart = {
+      awaitReport: (_deadline, chipMac) => {
+        chips.push(chipMac);
+        return Promise.resolve({ version: "1.4.0", printed: "" });
+      },
+    };
+
+    const { result, unit } = await flashOnce({ deviceSerial: "AMB-07", restart });
+
+    expect(result).toEqual({ outcome: "succeeded" });
+    expect(unit.hasWritten).toBe(true);
+    expect(chips).toEqual([UNIT_MAC]);
   });
 
   it("refuses a unit whose partition table differs from the release's", async () => {
@@ -378,6 +400,7 @@ interface AmbyteSession {
   /** The partition table on the unit. */
   table?: Uint8Array;
   networkName?: string;
+  deviceSerial?: string;
 }
 
 async function flashAmbyte({
@@ -387,6 +410,7 @@ async function flashAmbyte({
   wifi,
   table = PARTITION_TABLE,
   networkName,
+  deviceSerial = DEVICE_SERIAL,
 }: AmbyteSession = {}) {
   const unit = new FakeAmbitBootloader(table);
   unit.unit = { chip: "ESP32-S3", mac: AMBYTE_MAC };
@@ -401,7 +425,7 @@ async function flashAmbyte({
 
   const result = await new BenchFlash({
     spec: FLASH_FAMILY_SPECS.ambyte,
-    deviceSerial: DEVICE_SERIAL,
+    deviceSerial,
     release,
     settings: SETTINGS,
     networkName,
@@ -489,6 +513,17 @@ describe("BenchFlash for an Ambyte", () => {
       code: "RESTART_VERSION_MISMATCH",
       values: { expected: "2.2.0", reported: "2.3.0" },
     });
+  });
+
+  it("writes no credentials to a device registered under a typed serial, with a reason of its own", async () => {
+    const { result, unit } = await flashAmbyte({ deviceSerial: "AMB-07" });
+
+    expect(failureOf(result)).toEqual({
+      step: "check_unit",
+      code: "UNIT_NOT_COMPARABLE",
+      values: { deviceSerial: "AMB-07" },
+    });
+    expect(unit.hasWritten).toBe(false);
   });
 
   it("keeps what the unit printed without the name of the network it was given", async () => {

@@ -1,6 +1,6 @@
 import type { BenchFlashFamily } from "@/util/firmware-family";
 
-import { serialsMatch } from "@repo/api/domains/iot/iot.schema";
+import { identifyUnit } from "@repo/api/domains/iot/iot.schema";
 import type { SerialPort } from "@repo/iot/transport/web";
 
 import type { RestartReport, UnitRestart } from "./bench-flash";
@@ -29,15 +29,14 @@ export interface ExpectedUnit {
 
 /**
  * The MAC the unit on a port names when it is another unit than the expected one. A unit that
- * names none is told apart by its bootloader.
+ * names none, or whose device's serial is no address, is told apart by its bootloader.
  */
 export function otherSerialOf(
   reply: Pick<UnitReply, "serial">,
   { serialNumber, family }: ExpectedUnit,
 ): string | undefined {
-  const serial = reply.serial?.trim() ?? "";
-  const isOther = serial !== "" && !serialsMatch(serial, serialNumber, family);
-  return isOther ? serial : undefined;
+  const unit = identifyUnit(reply.serial?.trim(), serialNumber, family);
+  return unit.kind === "mismatch" ? unit.reported : undefined;
 }
 
 const RETRY_MS = 2000;
@@ -96,9 +95,14 @@ export class SerialUnitRestart implements UnitRestart {
     return this.answered;
   }
 
-  /** Another unit's answer is passed over, so the expected one can still come back. */
-  async awaitReport(deadline: number): Promise<RestartReport> {
-    const answer = await this.search(deadline, this.expected);
+  /**
+   * Another unit's answer is passed over, so the expected one can still come back. The unit is held
+   * to the MAC of its chip once that is known, since a registered serial may be no address.
+   */
+  async awaitReport(deadline: number, chipMac?: string): Promise<RestartReport> {
+    const { expected } = this;
+    const unit = expected && { ...expected, serialNumber: chipMac ?? expected.serialNumber };
+    const answer = await this.search(deadline, unit);
     return answer?.reply ?? { printed: "", otherSerial: this.otherSerial };
   }
 
