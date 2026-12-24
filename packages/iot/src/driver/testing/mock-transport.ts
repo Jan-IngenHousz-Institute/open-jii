@@ -12,6 +12,8 @@ export type MockTransport = ITransportAdapter & {
   simulateBytes: (data: Uint8Array) => void;
   /** The line breaks and reads on, as web serial reports it. */
   simulateDataLoss: () => void;
+  /** The device goes, as web serial reports it. */
+  simulateLoss: (reason: Error) => void;
 };
 
 /** Transport stub with the concrete adapters' single-callback replace semantics. */
@@ -19,6 +21,7 @@ export function createMockTransport(): MockTransport {
   let dataCallback: ((data: string) => void) | undefined;
   let bytesCallback: ((data: Uint8Array) => void) | undefined;
   let dataLostCallback: (() => void) | undefined;
+  let lostCallback: ((reason: Error) => void) | undefined;
   const decoder = new TextDecoder();
 
   return {
@@ -34,6 +37,9 @@ export function createMockTransport(): MockTransport {
     onDataLost: vi.fn((cb: () => void) => {
       dataLostCallback = cb;
     }),
+    onLost: vi.fn((cb: (reason: Error) => void) => {
+      lostCallback = cb;
+    }),
     onStatusChanged: vi.fn(),
     disconnect: vi.fn().mockResolvedValue(undefined),
     simulateData(data: string) {
@@ -45,6 +51,9 @@ export function createMockTransport(): MockTransport {
     },
     simulateDataLoss() {
       dataLostCallback?.();
+    },
+    simulateLoss(reason: Error) {
+      lostCallback?.(reason);
     },
   };
 }

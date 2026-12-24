@@ -5,6 +5,7 @@
 import { stringifyIfObject } from "../../utils/framing/framing.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
 import { defaultLogger } from "../../utils/logger/logger.ts";
+import { DEVICE_LOST } from "../interface.ts";
 import type { ITransportAdapter } from "../interface.ts";
 
 // Web Bluetooth API type declarations
@@ -85,7 +86,11 @@ export class WebBluetoothAdapter implements ITransportAdapter {
   private writeCharacteristic: BluetoothRemoteGATTCharacteristic | null = null;
   private notifyCharacteristic: BluetoothRemoteGATTCharacteristic | null = null;
   private connected = false;
+  /** The browser reports a disconnect this side asked for as it does one it did not. */
+  private isClosing = false;
+  private loss?: Error;
   private dataCallback?: (data: string) => void;
+  private lostCallback?: (reason: Error) => void;
   private statusCallback?: (connected: boolean, error?: Error) => void;
   private dataBuffer: string[] = [];
 
@@ -106,6 +111,10 @@ export class WebBluetoothAdapter implements ITransportAdapter {
 
     this.device.addEventListener("gattserverdisconnected", () => {
       this.connected = false;
+      if (!this.isClosing) {
+        this.loss = new Error(DEVICE_LOST);
+        this.lostCallback?.(this.loss);
+      }
       this.statusCallback?.(false);
     });
   }
@@ -155,6 +164,9 @@ export class WebBluetoothAdapter implements ITransportAdapter {
   }
 
   async send(data: string): Promise<void> {
+    if (this.loss) {
+      throw this.loss;
+    }
     if (!this.writeCharacteristic) {
       throw new Error("Write characteristic not initialized");
     }
@@ -170,11 +182,20 @@ export class WebBluetoothAdapter implements ITransportAdapter {
     this.dataCallback = callback;
   }
 
+  onLost(callback: (reason: Error) => void): void {
+    this.lostCallback = callback;
+  }
+
   onStatusChanged(callback: (connected: boolean, error?: Error) => void): void {
     this.statusCallback = callback;
   }
 
   async disconnect(): Promise<void> {
+    this.isClosing = true;
+
+    // Asking a lost device to stop its notifications only fails.
+    if (this.loss) return;
+
     if (this.server) {
       try {
         await this.notifyCharacteristic?.stopNotifications();

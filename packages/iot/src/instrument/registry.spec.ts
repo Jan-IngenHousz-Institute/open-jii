@@ -151,32 +151,49 @@ describe("bench instrument registry", () => {
     expect(identification.serial).toBe("A4:CF:12:6B:3E:02");
   });
 
-  it("tells an identified reference that the line lost part of its reading", async () => {
-    const transport = createMockTransport();
-    const answers: Partial<Record<string, string>> = {
-      "hello\n": "MiniPAR,1.1,1.05\r\n",
-      "get_name\n": "Par_REF\r\n",
-      "par\n": "412.50\r\n",
-    };
-    vi.mocked(transport.send).mockImplementation((sent: string) => {
-      const answer = answers[sent] ?? "error:unknown_command\r\n";
-      setTimeout(() => transport.simulateData(answer), 0);
-      return Promise.resolve();
-    });
-    const { instrument } = identified(await identifyBenchInstrument(transport));
-    vi.mocked(transport.send).mockImplementationOnce(() => {
-      setTimeout(() => {
-        transport.simulateData("41");
-        transport.simulateDataLoss();
-        transport.simulateData(".50\r\n");
-      }, 0);
-      return Promise.resolve();
+  describe("an identified reference", () => {
+    async function identifiedReference() {
+      const transport = createMockTransport();
+      const answers: Partial<Record<string, string>> = {
+        "hello\n": "MiniPAR,1.1,1.05\r\n",
+        "get_name\n": "Par_REF\r\n",
+        "par\n": "412.50\r\n",
+      };
+      vi.mocked(transport.send).mockImplementation((sent: string) => {
+        const answer = answers[sent] ?? "error:unknown_command\r\n";
+        setTimeout(() => transport.simulateData(answer), 0);
+        return Promise.resolve();
+      });
+      const { instrument } = identified(await identifyBenchInstrument(transport));
+      return { transport, instrument };
+    }
+
+    it("is told that the line lost part of its reading", async () => {
+      const { transport, instrument } = await identifiedReference();
+      vi.mocked(transport.send).mockImplementationOnce(() => {
+        setTimeout(() => {
+          transport.simulateData("41");
+          transport.simulateDataLoss();
+          transport.simulateData(".50\r\n");
+        }, 0);
+        return Promise.resolve();
+      });
+
+      await expect(instrument.read?.("par")).rejects.toThrow(
+        "The serial line lost data during the reply",
+      );
+      await expect(instrument.read?.("par")).resolves.toBe(412.5);
     });
 
-    await expect(instrument.read?.("par")).rejects.toThrow(
-      "The serial line lost data during the reply",
-    );
-    await expect(instrument.read?.("par")).resolves.toBe(412.5);
+    it("stops waiting for a reading when its cable is pulled", async () => {
+      const { transport, instrument } = await identifiedReference();
+      vi.mocked(transport.send).mockImplementationOnce(() => {
+        setTimeout(() => transport.simulateLoss(new Error("The device has been lost.")), 0);
+        return Promise.resolve();
+      });
+
+      await expect(instrument.read?.("par")).rejects.toThrow("The device has been lost.");
+    });
   });
 
   it("carries no serial for an instrument that reports none", async () => {

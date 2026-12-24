@@ -4,6 +4,7 @@
  */
 import type { Logger } from "../../utils/logger/logger.ts";
 import { defaultLogger } from "../../utils/logger/logger.ts";
+import { DEVICE_LOST } from "../interface.ts";
 import type { IReopenableTransportAdapter, SerialPortSettings } from "../interface.ts";
 
 // Web Serial API type declarations
@@ -96,9 +97,14 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
   private connected = false;
   /** Stays true when the reads gave up, as the port is still held then. */
   private isPortOpen = false;
+  /** Set when the device itself went, so there is no port left to close. */
+  private isPortGone = false;
+  /** Why the port stopped being read without this side closing it. */
+  private loss?: Error;
   private dataCallback?: (data: string) => void;
   private bytesCallback?: (data: Uint8Array) => void;
   private dataLostCallback?: () => void;
+  private lostCallback?: (reason: Error) => void;
   private statusCallback?: (connected: boolean, error?: Error) => void;
   private reading = false;
 
@@ -112,10 +118,19 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
 
   private readonly handlePortGone = (event: Event): void => {
     if (event.target === this.port) {
+      this.isPortGone = true;
       this.connected = false;
+      this.lose(new Error(DEVICE_LOST));
       this.statusCallback?.(false);
     }
   };
+
+  private lose(reason: Error): void {
+    if (this.loss) return;
+
+    this.loss = reason;
+    this.lostCallback?.(reason);
+  }
 
   private setupDisconnectListener(): void {
     if (!this.port || !navigator.serial) return;
@@ -158,7 +173,8 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
     if (!this.reading) return null;
 
     const next = this.port?.readable ?? null;
-    const isRecovered = next !== null && next !== failed && errorsInARow < MAX_READ_ERRORS_IN_A_ROW;
+    const hasNewStream = next !== null && next !== failed;
+    const isRecovered = hasNewStream && errorsInARow < MAX_READ_ERRORS_IN_A_ROW;
     if (isRecovered) {
       this.log.warn("Serial port reported a read error and reads on:", error);
       this.dataLostCallback?.();
@@ -166,7 +182,9 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
     }
 
     this.log.error("Error reading from serial port:", error);
+    this.isPortGone ||= !hasNewStream;
     this.connected = false;
+    this.lose(error);
     this.statusCallback?.(false, error);
     return null;
   }
@@ -213,14 +231,16 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
     return this.connected;
   }
 
-  async send(data: string): Promise<void> {
-    if (!this.writer) {
-      throw new Error("Writer not initialized");
-    }
+  private get openWriter(): WritableStreamDefaultWriter<Uint8Array> {
+    if (this.writer) return this.writer;
 
+    throw this.loss ?? new Error("Writer not initialized");
+  }
+
+  async send(data: string): Promise<void> {
     const encoder = new TextEncoder();
     const encoded = encoder.encode(data);
-    await this.writer.write(encoded);
+    await this.openWriter.write(encoded);
   }
 
   onDataReceived(callback: (data: string) => void): void {
@@ -228,11 +248,7 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
   }
 
   async sendBytes(data: Uint8Array): Promise<void> {
-    if (!this.writer) {
-      throw new Error("Writer not initialized");
-    }
-
-    await this.writer.write(data);
+    await this.openWriter.write(data);
   }
 
   onBytesReceived(callback: (data: Uint8Array) => void): void {
@@ -243,8 +259,19 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
     this.dataLostCallback = callback;
   }
 
+  onLost(callback: (reason: Error) => void): void {
+    this.lostCallback = callback;
+  }
+
   onStatusChanged(callback: (connected: boolean, error?: Error) => void): void {
     this.statusCallback = callback;
+  }
+
+  /** The browser refuses to cancel or close what a lost device left, and that says nothing new. */
+  private reportHeld(message: string, error: unknown): void {
+    if (!this.isPortGone) {
+      this.log.error(message, error);
+    }
   }
 
   async disconnect(): Promise<void> {
@@ -263,7 +290,7 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
         await reader.cancel();
         reader.releaseLock();
       } catch (error) {
-        this.log.error("Error releasing reader:", error);
+        this.reportHeld("Error releasing reader:", error);
       }
     }
 
@@ -271,7 +298,7 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
       try {
         writer.releaseLock();
       } catch (error) {
-        this.log.error("Error releasing writer:", error);
+        this.reportHeld("Error releasing writer:", error);
       }
     }
 
@@ -280,7 +307,7 @@ export class WebSerialAdapter implements IReopenableTransportAdapter {
         await this.port.close();
         this.isPortOpen = false;
       } catch (error) {
-        this.log.error("Error closing port:", error);
+        this.reportHeld("Error closing port:", error);
       }
     }
 

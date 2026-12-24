@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 import { AmbitDriver } from "../../driver/ambit/driver.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
+import { DEVICE_LOST } from "../interface.ts";
 import { SerialPortInUseError, WebSerialAdapter } from "./serial.ts";
 
 // --- Mock helpers ---
@@ -107,6 +108,13 @@ function streamPort() {
     removeEventListener: vi.fn(),
   };
   return { port, open, close };
+}
+
+function asListeningSerial(): {
+  addEventListener: (type: string, listener: EventListener) => void;
+} {
+  if (!navigator.serial) throw new Error("No serial on this navigator");
+  return navigator.serial;
 }
 
 function asMockSerial(): { requestPort: ReturnType<typeof vi.fn> } {
@@ -303,11 +311,17 @@ describe("WebSerialAdapter", () => {
   });
 
   describe("a read error", () => {
-    /** A port whose stream can fail: the browser gives a new one after a line error, none after a loss. */
+    /**
+     * A port whose streams can fail: the browser gives a new one to read after a line error and
+     * none after a loss, and refuses to close what a lost device left.
+     */
     function failingPort() {
       let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+      let writing: WritableStreamDefaultController | undefined;
       let isOpen = false;
+      let isLost = false;
       const close = vi.fn<SerialPort["close"]>(() => {
+        if (isLost) return Promise.reject(new Error("The port is already closed."));
         isOpen = false;
         return Promise.resolve();
       });
@@ -327,7 +341,11 @@ describe("WebSerialAdapter", () => {
           if (isOpen) return Promise.reject(new Error("The port is already open."));
           isOpen = true;
           openStream();
-          port.writable = new WritableStream<Uint8Array>();
+          port.writable = new WritableStream<Uint8Array>({
+            start(started) {
+              writing = started;
+            },
+          });
           return Promise.resolve();
         },
         close,
@@ -347,18 +365,34 @@ describe("WebSerialAdapter", () => {
           failed?.error(new DOMException("Break received", "BreakError"));
         },
         lose: () => {
+          const lost = new DOMException("The device has been lost.", "NetworkError");
+          isLost = true;
           port.readable = null;
-          controller?.error(new DOMException("The device has been lost.", "NetworkError"));
+          controller?.error(lost);
+          writing?.error(lost);
+        },
+        /** The browser's event, which reaches its serial object with the port as the target. */
+        announceGone: () => {
+          const event = new Event("disconnect");
+          Object.defineProperty(event, "target", { value: port });
+          vi.mocked(asListeningSerial().addEventListener).mock.calls.forEach(([, listener]) =>
+            listener(event),
+          );
         },
       };
     }
 
+    const readError = "Error reading from serial port:";
+
+    const logged = vi.fn<Logger["error"]>();
     const quiet: Logger = {
       debug: () => undefined,
       info: () => undefined,
       warn: () => undefined,
-      error: () => undefined,
+      error: logged,
     };
+    beforeEach(() => logged.mockClear());
+
     const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
     async function connected() {
@@ -484,6 +518,47 @@ describe("WebSerialAdapter", () => {
       await adapter.disconnect();
 
       expect(close).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      { order: "with", logs: [] },
+      { order: "after", logs: [readError] },
+    ])(
+      "names the loss once closed, and logs no close, when the event comes $order the read error",
+      async ({ order, logs }) => {
+        const { adapter, announceGone, lose } = await connected();
+        const reasons: Error[] = [];
+        adapter.onLost((reason) => reasons.push(reason));
+        // Closing reports false once more, so only the first report closes.
+        const closeOnce = vi
+          .fn(() => Promise.resolve())
+          .mockImplementationOnce(() => adapter.disconnect());
+        adapter.onStatusChanged(() => void closeOnce());
+
+        lose();
+        if (order === "after") await flush();
+        announceGone();
+        await flush();
+
+        expect(reasons).toEqual([expect.objectContaining({ message: DEVICE_LOST })]);
+        await expect(adapter.send("hello")).rejects.toThrow(DEVICE_LOST);
+        await expect(adapter.sendBytes(new Uint8Array([1]))).rejects.toThrow(DEVICE_LOST);
+        expect(logged.mock.calls.map(([message]) => message)).toEqual(logs);
+      },
+    );
+
+    it("still reports a port that will not close when only its reads gave up", async () => {
+      const { adapter, breakLine, close } = await connected();
+      for (let error = 0; error < 10; error += 1) {
+        breakLine();
+        await flush();
+      }
+      close.mockRejectedValueOnce(new Error("close failed"));
+
+      await adapter.disconnect();
+
+      expect(logged).toHaveBeenLastCalledWith("Error closing port:", new Error("close failed"));
+      await expect(adapter.send("hello")).rejects.toThrow("Break received");
     });
   });
 

@@ -13,7 +13,6 @@
 import type { DeviceIdentity, SensorFamily } from "../../core/families.ts";
 import type { ITransportAdapter } from "../../transport/interface.ts";
 import type { Logger } from "../../utils/logger/logger.ts";
-import { REPLY_DATA_LOST } from "../../utils/reply-guard/reply-guard.ts";
 import { DeviceDriver } from "../driver-base.ts";
 import type { CommandResult, ExecuteOptions } from "../driver-base.ts";
 import { AMBYTE_IDENTITY, AMBYTE_STATUS_WIFI, ambyteRtcSet } from "./commands.ts";
@@ -249,8 +248,8 @@ export class AmbyteDriver extends DeviceDriver<AmbyteStreamEvents> {
     });
   }
 
-  protected override dataLostError(): Error {
-    return new AmbyteTransportError(REPLY_DATA_LOST);
+  protected override lineError(reason: string): Error {
+    return new AmbyteTransportError(reason);
   }
 
   /** The running identity: MAC, thing name, compiled firmware and the loaded schedule. */
