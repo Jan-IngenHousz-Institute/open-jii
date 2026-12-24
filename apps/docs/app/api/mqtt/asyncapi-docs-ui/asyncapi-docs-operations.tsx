@@ -38,30 +38,32 @@ export default function AsyncApiDocsOperations({ channels }: AsyncApiDocsOperati
             {channel.parameters && (
               <div className="mb-4">
                 <h4 className="mb-2 font-medium">Parameters</h4>
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-fd-border border-b text-left">
-                      <th className="py-1 pr-4 font-medium">Name</th>
-                      <th className="py-1 pr-4 font-medium">Type</th>
-                      <th className="py-1 font-medium">Description</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {Object.entries(channel.parameters).map(([paramName, param]) => (
-                      <tr key={paramName} className="border-fd-border/50 border-b">
-                        <td className="py-1 pr-4">
-                          <code>{paramName}</code>
-                        </td>
-                        <td className="py-1 pr-4">
-                          <span className="bg-fd-accent text-fd-accent-foreground rounded px-1.5 py-0.5 text-xs">
-                            {param.schema.type}
-                          </span>
-                        </td>
-                        <td className="text-fd-muted-foreground py-1">{param.description}</td>
+                <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Parameters">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-fd-border border-b text-left">
+                        <th className="py-1 pr-4 font-medium">Name</th>
+                        <th className="py-1 pr-4 font-medium">Type</th>
+                        <th className="py-1 font-medium">Description</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {Object.entries(channel.parameters).map(([paramName, param]) => (
+                        <tr key={paramName} className="border-fd-border/50 border-b">
+                          <td className="py-1 pr-4">
+                            <code>{paramName}</code>
+                          </td>
+                          <td className="py-1 pr-4">
+                            <span className="bg-fd-accent text-fd-accent-foreground rounded px-1.5 py-0.5 text-xs">
+                              {param.schema.type}
+                            </span>
+                          </td>
+                          <td className="text-fd-muted-foreground py-1">{param.description}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
 

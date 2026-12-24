@@ -100,6 +100,8 @@ jobs:
           # (prod docs -> prod platform, non-prod docs -> dev platform). Matches
           # the web build's own prod-vs-dev origin split in opennext-build.
           PLATFORM_BASE_URL: ${{ inputs.environment == 'prod' && 'https://openjii.org' || 'https://dev.openjii.org' }}
+          # Links to Product and Plots. Leave the variable unset until both pages are live there.
+          PLATFORM_HAS_PRODUCT_PAGE: ${{ vars.PLATFORM_HAS_PRODUCT_PAGE }}
         run: |
           echo "Building documentation site (Fumadocs / Next.js static export)..."
           pnpm run build --filter=docs

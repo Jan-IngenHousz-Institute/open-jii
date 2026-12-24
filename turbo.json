@@ -28,6 +28,7 @@
         "STATUS_BASE_URL",
         "DOCS_BASE_URL",
         "PLATFORM_BASE_URL",
+        "PLATFORM_HAS_PRODUCT_PAGE",
         "CONTENTFUL_SPACE_ID",
         "CONTENTFUL_ACCESS_TOKEN"
       ]

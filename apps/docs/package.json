@@ -19,11 +19,13 @@
     "serve": "node scripts/serve-static-export.mjs",
     "start": "next start -p 3010",
     "sync-specs": "pnpm --filter @repo/api generate:openapi && node scripts/sync-specs.mjs",
+    "test": "node --test \"components/**/*.test.mjs\"",
     "validate:deployment": "node scripts/validate-deployment.mjs",
     "validate:local": "node scripts/validate-local.mjs"
   },
   "dependencies": {
     "@repo/theme": "workspace:*",
+    "@repo/ui": "workspace:*",
     "fumadocs-core": "^16.11.5",
     "fumadocs-mdx": "^15.2.0",
     "fumadocs-openapi": "^11.2.2",

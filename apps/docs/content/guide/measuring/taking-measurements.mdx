@@ -18,7 +18,9 @@ analysis steps appear.
 2. If a device is required, open **Devices** and connect your measurement device.
 3. Select **Start measuring**.
 4. Follow the workbook in order. Answer required questions and act on any field
-   instructions.
+   instructions. If a question has nine or more choices, use the search field to
+   find an answer. When you return to an answered question, select **Next** to
+   keep the answer without tapping it again.
 5. At a measurement step, select **Start measurement** and follow prompts from
    the device. Some protocols pause for clamp interaction.
 6. Review the result. The first number from the macro is shown large, with its
@@ -30,9 +32,14 @@ When you choose an experiment, the app uses its pinned workbook version
 for the time estimate when available. It uses a rough estimate for steps
 whose duration depends on the device.
 
-For MultispeQ scans, compare the scheduled time with the elapsed clock.
-The schedule lists pulses, pre-illumination and waits. The clock
-keeps running while you open or close the clamp and while the device sends
+Before a MultispeQ scan, the note above **Start measurement** explains that
+your name and location are saved with the reading. The same screen shows the
+scheduled time, including pulses, pre-illumination and waits. You can also find
+the schedule at the end of the result.
+
+During the scan, a line below the timer fills over the scheduled time. It
+stays full if the scan takes longer. If the schedule is unknown, the app
+shows only the timer. The clock keeps running while you open or close the clamp and while the device sends
 data. While the data comes in, the app says **Receiving the reading**. Follow
 the device prompts even if the elapsed time exceeds the estimate.
 When you retry a failed device, its clock and the round clock start again.
@@ -41,17 +48,17 @@ Successful readings from the previous round stay available.
 Workbook branches are evaluated on the device and may skip ahead or return to an
 earlier step. Question-only flows finish without a device reading.
 
-<video controls width="100%" preload="metadata">
+<video controls className="phone-screen" preload="metadata">
   <source src="/img/mobile/question-flow.webm" type="video/webm" />
   Your browser does not support embedded video.
 </video>
 
-_Questions-only flow excerpt on production app 2.16.1. It intentionally does
-not represent a device protocol run or show final submission._
+_This 18-second recording shows a questions-only workbook in a preview build.
+It stops at the answer overview before submission._
 
-![A required choice in a questions-only measurement flow](/img/mobile/measurement-question.png)
+![A leaf color question with Dark green selected and Next available](/img/mobile/measurement-question.png)
 
-![The questions-only review screen before submission](/img/mobile/measurement-review.png)
+![The answer overview with Submit & Continue and Finish](/img/mobile/measurement-review.png)
 
 {/* NEEDS-LIVE-CHECK: complete device, questions-only, and branching flows on the production build; confirm exact action labels, timestamp display, and any public-data notice. */}
 {/* MEDIA-PARTIAL: questions-only progress and review are captured. The device step, completed analysis, acceptance, and resulting Recent row need physical hardware; sync-state is shown on the offline/sync page. */}
@@ -79,8 +86,9 @@ not represent a device protocol run or show final submission._
 
 The app records a synchronized timestamp and timezone. When you select
 **Start measuring** to begin a flow, the app asks for foreground location
-permission before the first step; it does not ask earlier, such as when you
-open the app or sign in. If you allow it, the app makes a best-effort attempt to
+permission before the first step. It does not ask when you open the app or sign
+in. On Android 11 and earlier, it already asks when you select **Allow Bluetooth
+scanning**, because the search for devices needs it there. If you allow it, the app makes a best-effort attempt to
 add latitude and longitude to each upload, including questions-only
 submissions, and works out the timezone from your position. If you refuse,
 measurements still save without coordinates and the timezone stays UTC.

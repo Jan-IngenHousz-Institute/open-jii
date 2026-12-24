@@ -6,7 +6,10 @@ interface AsyncApiDocsMessagesProps {
 
 function CodeBlock({ value }: { value: unknown }) {
   return (
-    <pre className="border-fd-border bg-fd-secondary overflow-x-auto rounded-lg border p-3 text-xs">
+    <pre
+      tabIndex={0}
+      className="border-fd-border bg-fd-secondary overflow-x-auto rounded-lg border p-3 text-xs"
+    >
       <code>{JSON.stringify(value, null, 2)}</code>
     </pre>
   );

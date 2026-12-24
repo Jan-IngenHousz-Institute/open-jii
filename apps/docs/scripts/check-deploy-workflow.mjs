@@ -190,6 +190,7 @@ async function probeUploadScript(uploadScript) {
 
 const deployWorkflow = load(await readFile(deployWorkflowPath, "utf8"));
 const deploySteps = workflowSteps(deployWorkflow, "deploy-docs");
+const buildStep = stepByName(deploySteps, "Build Documentation Site");
 const archiveStep = stepByName(deploySteps, "Archive Current Site (Rollback Artifact)");
 const artifactStep = stepByName(deploySteps, "Upload Rollback Artifact");
 const uploadStep = stepByName(deploySteps, "Upload Documentation to S3");
@@ -197,6 +198,17 @@ const summaryStep = stepByName(deploySteps, "Deployment Summary");
 assert.ok(deploySteps.indexOf(archiveStep) < deploySteps.indexOf(uploadStep));
 assert.equal(artifactStep.with?.["if-no-files-found"], "error");
 assert.match(summaryStep.run, /steps\.rollback-archive\.outputs\.artifact_name/);
+
+// Turbo hides a variable it does not list from the build, and would reuse an export made without it.
+const turbo = JSON.parse(await readFile(path.join(repoRoot, "turbo.json"), "utf8"));
+for (const name of Object.keys(buildStep.env)) {
+  assert.ok(turbo.tasks.build.env.includes(name), `turbo.json does not pass ${name} to the build`);
+}
+assert.equal(
+  buildStep.env.PLATFORM_HAS_PRODUCT_PAGE,
+  "${{ vars.PLATFORM_HAS_PRODUCT_PAGE }}",
+  "deploy-docs.yml does not pass PLATFORM_HAS_PRODUCT_PAGE to the build",
+);
 
 await probeArchiveScript(renderRunScript(archiveStep.run));
 await probeUploadScript(renderRunScript(uploadStep.run));

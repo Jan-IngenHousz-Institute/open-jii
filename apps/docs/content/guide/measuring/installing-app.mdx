@@ -9,10 +9,11 @@ The production mobile release is distributed for **Android** through Google Play
 published publicly as **openJII** by **OpenJII** (rated PEGI 3; the listing notes
 that the app shares location).
 
-<Callout type="info">
-  There is no published iOS app. The measurement devices used today connect over USB serial or
-  Bluetooth Classic, and neither channel is available to an app on iOS, so the field app ships on
-  Android only.
+<Callout type="info" title="On an iPhone?">
+  The app is for Android today. An iPhone app is planned. It will work with devices that connect
+  over Bluetooth Low Energy (BLE), such as the Ambyte once it has BLE. It will never work with a
+  MultispeQ, which uses Bluetooth Classic. iPhone apps cannot reach that kind of Bluetooth. For a
+  MultispeQ, use an Android phone, or a computer with a USB cable.
 </Callout>
 
 1. Open the [openJII listing on Google Play](https://play.google.com/store/apps/details?id=com.openjii.app).
@@ -20,10 +21,9 @@ that the app shares location).
 3. Open the app while connected to the internet.
 4. Sign in with email, GitHub, or ORCID.
 
-![The openJII Android home screen, signed into the dev testing environment](/img/mobile/app-home.png)
+![Home in the Android app with 14 readings uploaded and one waiting](/img/mobile/app-home.png)
 
-_Captured with production app 2.16.1 (build 160). The yellow **DEV** badge
-identifies the required dev environment._
+_The app screens show example data from a preview build on an Android 16 emulator._
 
 ## Sign in by email
 

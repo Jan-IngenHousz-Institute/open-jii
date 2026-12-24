@@ -1,0 +1,381 @@
+@property --light-r {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 230px;
+}
+
+.opening {
+  --light-x: 66%;
+  --over: calc(var(--public-header) + var(--docs-row));
+  --light-y: calc(var(--over) + 244px);
+  position: relative;
+  /* Both rows of the header are see-through at the top of this page and lie on the picture. */
+  margin-top: calc(-1 * var(--over));
+  background: var(--brand-chrome);
+  color: var(--brand-chrome-foreground);
+  isolation: isolate;
+  --color-fd-ring: var(--brand-accent);
+}
+
+.leaf {
+  position: absolute;
+  inset: 0 0 5rem;
+  z-index: -2;
+  overflow: hidden;
+  cursor: none;
+  user-select: none;
+  touch-action: pan-y;
+}
+.leaf picture {
+  position: absolute;
+  inset: 0;
+}
+.leaf img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 60% 50%;
+}
+
+/* The same leaf in full light, seen only where the light falls. */
+.lit img {
+  filter: brightness(1.15);
+  mask-image: radial-gradient(
+    circle var(--light-r) at var(--light-x) var(--light-y),
+    #000 26%,
+    rgb(0 0 0 / 0.6) 50%,
+    transparent
+  );
+}
+/* What the instrument sees through its red filter: only the glow of the chlorophyll. */
+.glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  isolation: isolate;
+}
+.glow img {
+  filter: grayscale(1) contrast(1.7) brightness(1.15);
+}
+.glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: oklch(0.6 0.25 27);
+  mix-blend-mode: multiply;
+}
+.lens {
+  position: absolute;
+  left: var(--light-x);
+  top: var(--light-y);
+  width: 116px;
+  height: 116px;
+  margin: -58px 0 0 -58px;
+  border: 2px solid var(--brand-accent);
+  border-radius: 50%;
+}
+
+.opening[data-state="flashing"] .lit {
+  animation: flash 900ms both;
+}
+.opening[data-state="flashing"] .glow {
+  animation: glow 1300ms both;
+}
+.opening[data-state="flashing"] .lens {
+  animation: press 420ms both;
+}
+@keyframes flash {
+  0% {
+    --light-r: 230px;
+    filter: none;
+  }
+  7% {
+    --light-r: 2600px;
+    filter: brightness(1.9);
+  }
+  25% {
+    --light-r: 2600px;
+    filter: brightness(0.7);
+  }
+  50% {
+    --light-r: 2600px;
+    filter: brightness(0.35);
+    opacity: 1;
+  }
+  51% {
+    --light-r: 230px;
+    opacity: 0;
+  }
+  100% {
+    --light-r: 230px;
+    filter: none;
+    opacity: 1;
+  }
+}
+/* As long as the flash in the curve beside it, and then gone as quickly. */
+@keyframes glow {
+  5% {
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  38% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes press {
+  30% {
+    scale: 0.7;
+  }
+}
+
+/* As on the public website: the picture loses strength until only the page is left. */
+.dissolve {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 21rem;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom in oklab,
+    transparent,
+    color-mix(in oklab, var(--background) 5%, transparent) 11%,
+    color-mix(in oklab, var(--background) 20%, transparent) 24%,
+    color-mix(in oklab, var(--background) 50%, transparent) 40%,
+    color-mix(in oklab, var(--background) 80%, transparent) 56%,
+    color-mix(in oklab, var(--background) 95%, transparent) 68%,
+    var(--background) 76%
+  );
+}
+
+.content {
+  display: grid;
+  gap: 2.5rem;
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: calc(var(--over) + 3.5rem) var(--public-gutter) 0;
+  /* The leaf takes every press that is not on text or a control. */
+  pointer-events: none;
+}
+.content :is(a, button, p, h1, h2),
+.panel {
+  pointer-events: auto;
+}
+.intro {
+  max-width: 34rem;
+}
+
+.panel {
+  align-self: end;
+  padding: 1.5rem;
+  border-radius: calc(var(--radius) * 2);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 24px 60px -20px oklch(from var(--brand-chrome) l c h / 0.45);
+  --color-fd-ring: var(--ring);
+}
+.result {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 4rem;
+}
+.title {
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+.value {
+  font-size: 4rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+  animation: arrive 320ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+.trace {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 0.75rem;
+  overflow: visible;
+}
+.trace path {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.base {
+  stroke: var(--border);
+  stroke-width: 2;
+}
+.flashBand {
+  fill: var(--brand-accent);
+  opacity: 0;
+}
+.after {
+  visibility: hidden;
+}
+.dot {
+  fill: var(--brand-accent);
+  stroke: var(--primary);
+  stroke-width: 3;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wait 1.8s ease-in-out infinite;
+}
+@keyframes wait {
+  50% {
+    scale: 1.45;
+  }
+}
+.panel:not([data-state="waiting"]) .dot {
+  display: none;
+}
+.panel[data-state="flashing"] .after {
+  visibility: visible;
+  animation: draw 2250ms linear both;
+}
+.panel[data-state="measured"] .after {
+  visibility: visible;
+}
+.panel:not([data-state="waiting"]) .flashBand {
+  opacity: 0.55;
+}
+@keyframes draw {
+  from {
+    clip-path: inset(-20% 100% -20% -5%);
+  }
+  to {
+    clip-path: inset(-20% -5% -20% -5%);
+  }
+}
+
+.text {
+  min-height: 4.5em;
+  margin-top: 1rem;
+  line-height: 1.5;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  min-height: 3rem;
+  margin-top: 0.75rem;
+}
+.again {
+  min-height: 3rem;
+  padding-inline: 1.25rem;
+  border: 1px solid var(--input);
+  border-radius: calc(var(--radius) * 1.25);
+  font-weight: 600;
+}
+.again:hover {
+  background: var(--accent);
+}
+.link {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.2em;
+}
+.link:hover {
+  text-decoration-thickness: 2px;
+}
+.source {
+  margin-top: 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+
+@media (min-width: 900px) {
+  .content {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+    align-items: start;
+    padding-top: calc(var(--over) + 6rem);
+  }
+  .panel {
+    margin-top: 17.5rem;
+  }
+}
+
+@media (max-width: 899px) {
+  /* The button comes before the explanation, so the leaf is still in view when it flashes. */
+  .panel {
+    display: flex;
+    flex-direction: column;
+    justify-self: end;
+    width: 100%;
+    max-width: 27rem;
+    padding-top: 1rem;
+  }
+  .text {
+    order: 1;
+    min-height: 6em;
+  }
+  .source {
+    order: 2;
+  }
+  .opening {
+    --light-x: 66%;
+    --light-y: calc(var(--over) + 24.5rem);
+  }
+  .content {
+    padding-top: calc(var(--over) + 2rem);
+    gap: 9rem;
+  }
+  .leaf {
+    height: calc(var(--over) + 46.5rem);
+    inset: 0 0 auto;
+  }
+  .dissolve {
+    inset: calc(var(--over) + 29.5rem) 0 auto;
+    height: 17rem;
+  }
+  .opening {
+    background: linear-gradient(
+      var(--brand-chrome) calc(var(--over) + 45.5rem),
+      var(--background) calc(var(--over) + 45.5rem)
+    );
+  }
+}
+
+@media (hover: none) {
+  .leaf {
+    cursor: auto;
+  }
+}
+
+/* The panel in the noscript element takes the place of the other one. */
+@media (scripting: none) {
+  .still {
+    display: contents;
+  }
+  .leaf {
+    cursor: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening * {
+    animation: none !important;
+  }
+}
