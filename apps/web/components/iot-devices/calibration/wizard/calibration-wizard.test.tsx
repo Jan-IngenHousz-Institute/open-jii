@@ -5107,11 +5107,14 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       it("records an unplugged unit's readings again on its device and its row", async () => {
         attachMiniPar([420, 150, 8.33], "a4cf12aa93b0");
         server.mount(contract.iot.createCalibrationRun, { status: 500 });
-        renderSitting();
+        const onClose = vi.fn();
+        const { rerender } = render(<CalibrationWizard family="minipar" onClose={onClose} />);
         await captureThreePoints();
         await screen.findByText("iot.calibration.capture.submitFailed");
 
         mountConnections();
+        rerender(<CalibrationWizard family="minipar" onClose={onClose} />);
+        await screen.findByText("iot.calibration.rail.deviceWaiting");
         const createRun = server.mount(contract.iot.createCalibrationRun, {
           status: 201,
           body: createCalibrationRun({ deviceId: REGISTERED.id, definitionId: DEFINITION_ID }),
