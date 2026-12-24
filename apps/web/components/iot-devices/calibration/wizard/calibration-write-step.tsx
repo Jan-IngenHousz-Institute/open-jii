@@ -35,6 +35,8 @@ interface CalibrationWriteStepProps {
   error: string | null;
   /** The write reached the device; recording it did not. The two are separate failures. */
   reportError: ApiErrorText | null;
+  /** What became of blocks the session wrote and a later approval replaced, already in words. */
+  replacedSince?: string | null;
   isDisconnected: boolean;
   /** The serial the calibration's device is registered as. */
   registeredSerial: string | undefined;
@@ -60,6 +62,7 @@ export function CalibrationWriteStep({
   mayHoldPart,
   error,
   reportError,
+  replacedSince = null,
   isDisconnected,
   registeredSerial,
   unit,
@@ -186,6 +189,11 @@ export function CalibrationWriteStep({
             {t("iot.calibration.write.reportFailed")}
             <ApiErrorDetail error={reportError} />
           </AlertDescription>
+        </Alert>
+      )}
+      {replacedSince !== null && (
+        <Alert variant="destructive">
+          <AlertDescription>{replacedSince}</AlertDescription>
         </Alert>
       )}
       <div className="grid gap-3 md:grid-cols-2">{blocks.map(renderBlock)}</div>

@@ -257,6 +257,7 @@ vi.mock("@repo/i18n", () => ({
                                         key === "iot.calibration.trial.draftOption" ||
                                         key === "iot.calibration.trial.releasedOptionHint" ||
                                         key === "iot.calibration.connect.runsVersion" ||
+                                        key === "iot.calibration.write.replacedSince" ||
                                         key === "iot.calibration.connect.outsideVersion" ||
                                         key === "iot.calibration.connect.outsideDraft" ||
                                         key === "iot.calibration.connect.outsideDraftUnreported" ||

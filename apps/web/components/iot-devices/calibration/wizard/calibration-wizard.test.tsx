@@ -762,6 +762,7 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
     });
     mountProcedure(DEFINITION);
     server.mount(contract.iot.getActiveDeviceCalibration, { body: null });
+    server.mount(contract.iot.listDeviceCalibrations, { body: [] });
     mountDeviceDetail();
   });
 
@@ -2563,8 +2564,11 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(
         screen.queryByRole("button", { name: "iot.calibration.write.retryReport" }),
       ).not.toBeInTheDocument();
-      expect(
+      await userEvent.click(
         screen.getByRole("button", { name: "iot.calibration.write.finishUnrecorded" }),
+      );
+      expect(
+        await screen.findByText("iot.calibration.write.replacedSince:1:par"),
       ).toBeInTheDocument();
     });
 
@@ -4025,6 +4029,127 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       });
       expect(console.sent.filter((command) => command.startsWith("cal_par_slope"))).toHaveLength(1);
       expect(reportSpy.callCount).toBe(1);
+    });
+
+    describe("from a page left open while the device's calibrations changed", () => {
+      const REPLACED_AT = "2026-09-02T08:00:00.000Z";
+      const PAR_AND_LED = {
+        par: { coefficients: { slope: 0.96, intercept: -1.08 } },
+        led: { coefficients: { gain: 0.8 } },
+      };
+
+      it("writes nothing when a later approval has replaced the calibration, and says so", async () => {
+        const console = attachMiniPar([420, 150, 8.33]);
+        const { applied, reportSpy } = mountWrite();
+        renderWizard();
+        await approveCapture();
+
+        server.mount(contract.iot.listDeviceCalibrations, {
+          body: [
+            createDeviceCalibration({ deviceId: DEVICE_ID }),
+            { ...applied, supersededAt: REPLACED_AT, blockSupersededAt: { par: REPLACED_AT } },
+          ],
+        });
+        await writeToDevice();
+
+        expect(await screen.findByText("iot.calibration.done.supersededHint")).toBeInTheDocument();
+        expect(console.sent.some((command) => command.startsWith("cal_par"))).toBe(false);
+        expect(reportSpy.called).toBe(false);
+      });
+
+      it("writes only the blocks still in force", async () => {
+        attachMiniPar([420, 150, 8.33]);
+        const { applied, reportSpy } = mountWrite(PAR_AND_LED);
+        renderWizard();
+        await approveCapture();
+
+        server.mount(contract.iot.listDeviceCalibrations, {
+          body: [{ ...applied, blockSupersededAt: { par: null, led: REPLACED_AT } }],
+        });
+        await writeToDevice();
+
+        await waitFor(() => {
+          expect(reportSpy.body).toMatchObject({ writeResults: { par: { verified: true } } });
+        });
+        expect(reportSpy.body).not.toHaveProperty("writeResults.led");
+        expect(screen.getByText("iot.calibration.write.replaced")).toBeInTheDocument();
+      });
+
+      it("writes what it holds when the calibration cannot be read again", async () => {
+        const console = attachMiniPar([420, 150, 8.33]);
+        const { reportSpy } = mountWrite();
+        const read = server.mount(contract.iot.listDeviceCalibrations, { status: 500 });
+        renderWizard();
+        await approveCapture();
+        await writeToDevice();
+
+        await waitFor(() => {
+          expect(reportSpy.body).toMatchObject({ writeResults: { par: { verified: true } } });
+        });
+        expect(read.callCount).toBe(1);
+        expect(console.sent).toContain("cal_par_slope,0.96");
+      });
+
+      it("names a block it wrote that the answer to its report calls replaced, and does not end as confirmed", async () => {
+        attachMiniPar([420, 150, 8.33]);
+        const { applied } = mountWrite();
+        server.mount(contract.iot.reportDeviceCalibrationWrite, {
+          body: {
+            ...applied,
+            supersededAt: REPLACED_AT,
+            blockSupersededAt: { par: REPLACED_AT },
+            writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
+          },
+        });
+        renderWizard();
+        await approveCapture();
+        await writeToDevice();
+
+        expect(
+          await screen.findByText("iot.calibration.write.replacedSince:1:par"),
+        ).toBeInTheDocument();
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "iot.calibration.done.close" })).toBeEnabled();
+        });
+        await userEvent.click(screen.getByRole("button", { name: "iot.calibration.done.close" }));
+
+        expect(
+          await screen.findByText("iot.calibration.write.replacedSince:1:par"),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("iot.calibration.done.writtenHint")).toBeNull();
+      });
+
+      it("names the blocks of an unverified write that a later approval replaced before it was sent again", async () => {
+        const console = attachMiniPar([420, 150, 8.33]);
+        const { applied, reportSpy } = mountWrite();
+        renderWizard();
+        await approveCapture();
+        const { send } = console.transport;
+        console.transport.send = (payload) =>
+          payload.startsWith("cal_par_intercept")
+            ? Promise.reject(new Error("The device stopped answering"))
+            : send(payload);
+        await writeToDevice();
+        const again = await screen.findByRole("button", { name: "iot.calibration.write.again" });
+        const sentBefore = console.sent.length;
+
+        server.mount(contract.iot.listDeviceCalibrations, {
+          body: [
+            { ...applied, supersededAt: REPLACED_AT, blockSupersededAt: { par: REPLACED_AT } },
+          ],
+        });
+        await userEvent.click(again);
+        await userEvent.click(
+          await screen.findByRole("button", { name: "iot.calibration.write.confirm.action" }),
+        );
+
+        expect(
+          await screen.findByText("iot.calibration.write.replacedSince:1:par"),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("iot.calibration.done.supersededHint")).toBeNull();
+        expect(console.sent).toHaveLength(sentBefore);
+        expect(reportSpy.callCount).toBe(1);
+      });
     });
 
     // The platform reads a MiniPAR's serial, so one that reports none did not say rather than

@@ -191,6 +191,7 @@ describe("an Ambit at the wizard's Connect", { timeout: 30_000 }, () => {
     server.mount(contract.iot.listMyBenchInstrumentDeclarations, { body: [] });
     server.mount(contract.iot.listCalibrationDefinitions, { body: [] });
     server.mount(contract.iot.getActiveDeviceCalibration, { body: null });
+    server.mount(contract.iot.listDeviceCalibrations, { body: [] });
     server.mount(contract.iot.listIotDevices, { body: [AMBIT] });
     server.mount(contract.iot.listIotDeviceGroups, { body: [] });
     server.mount(contract.iot.listIotFirmwareReleases, { body: { releases: [] } });

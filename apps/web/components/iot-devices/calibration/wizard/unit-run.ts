@@ -86,6 +86,11 @@ export interface UnitRunState extends UnitWriteState {
   applied: DeviceCalibration | null;
   isConfirmOpen: boolean;
   isWriting: boolean;
+  /**
+   * Blocks the session wrote that a later approval replaced on the device's record. No write puts
+   * them back in force, so they stay named until the unit is let go.
+   */
+  replacedBlocks: string[];
 }
 
 export const NOTHING_WRITTEN: UnitWriteState = {
@@ -118,4 +123,5 @@ export const INITIAL_UNIT_RUN: UnitRunState = {
   applied: null,
   isConfirmOpen: false,
   isWriting: false,
+  replacedBlocks: [],
 };

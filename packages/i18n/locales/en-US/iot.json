@@ -1496,6 +1496,8 @@
         "pending": "not written yet",
         "replaced_one": "A later approval on this device replaced the block {{blocks}}, so it is not written.",
         "replaced_other": "Later approvals on this device replaced the blocks {{blocks}}, so they are not written.",
+        "replacedSince_one": "A later approval replaced the block {{blocks}}, which this session wrote to the device. Write the calibration that replaced it, and do not measure with the device until then.",
+        "replacedSince_other": "Later approvals replaced the blocks {{blocks}}, which this session wrote to the device. Write the calibrations that replaced them, and do not measure with the device until then.",
         "registeredAs": "Registered as <serial>{{serial}}</serial>",
         "unitReports": "The unit on the port reports serial <serial>{{serial}}</serial>.",
         "unitReportsNone": "The platform cannot read the serial of the unit on the port.",

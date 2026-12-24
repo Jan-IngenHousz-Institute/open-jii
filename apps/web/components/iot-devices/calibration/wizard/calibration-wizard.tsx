@@ -1,6 +1,7 @@
 "use client";
 
 import { CalibrationDevicePicker } from "@/components/calibrations/calibration-device-picker";
+import { formatList } from "@/components/calibrations/format-list";
 import { GroupBenchFlashResultRow } from "@/components/iot-devices/groups/group-bench-flash-result-row";
 import { PanelCard } from "@/components/iot-devices/monitoring/panel-card";
 import { UnitLookupFailed } from "@/components/iot-devices/unit-lookup-failed";
@@ -9,6 +10,7 @@ import { ApiErrorDetail } from "@/components/shared/api-error-detail";
 import { useActiveDeviceCalibration } from "@/hooks/iot/useActiveDeviceCalibration/useActiveDeviceCalibration";
 import { useAmbitStoredConfiguration } from "@/hooks/iot/useAmbitStoredConfiguration/useAmbitStoredConfiguration";
 import { useAskCalibrationDefinition } from "@/hooks/iot/useAskCalibrationDefinition/useAskCalibrationDefinition";
+import { useAskDeviceCalibration } from "@/hooks/iot/useAskDeviceCalibration/useAskDeviceCalibration";
 import { BenchIdentification } from "@/hooks/iot/useBenchIdentification/bench-identification";
 import type { PhaseResult } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
 import { useCalibrationCapture } from "@/hooks/iot/useCalibrationCapture/useCalibrationCapture";
@@ -201,6 +203,23 @@ function readingsOf(result: PhaseResult): CalibrationRunPayload {
 }
 
 /** Bench to coefficient in one sitting; the interpreter asks the operator for what it cannot do itself. */
+/** The blocks a write sent anything for, which the unit may hold whether or not they were verified. */
+function sentBlocks(results: CalibrationWriteResults): string[] {
+  return Object.keys(results).filter((name) => results[name].exchanges.length > 0);
+}
+
+function sentAndReplaced(
+  results: CalibrationWriteResults,
+  calibration: DeviceCalibration,
+): string[] {
+  const inForce = blocksInForce(calibration);
+  return sentBlocks(results).filter((name) => !(name in inForce));
+}
+
+function isSupersededRefusal(refusal: ApiErrorText): boolean {
+  return refusal.kind === "reason" && refusal.code === "CALIBRATION_SUPERSEDED";
+}
+
 export function CalibrationWizard({
   deviceId,
   family,
@@ -243,6 +262,7 @@ export function CalibrationWizard({
     applied,
     isConfirmOpen,
     isWriting,
+    replacedBlocks,
     writeResults,
     writeId,
     postInfo,
@@ -271,6 +291,7 @@ export function CalibrationWizard({
   const definitions = useCalibrationDefinitions(family, { releasedOnly: true });
   const latestDraft = useCalibrationDefinition(runsDraft ? definitionId : null).data;
   const askDefinition = useAskCalibrationDefinition();
+  const askCalibration = useAskDeviceCalibration();
   // A write is checked by the version its run recorded, whatever fits the unit by now.
   const recorded = useCalibrationDefinitionVersion(
     definitionId,
@@ -507,8 +528,7 @@ export function CalibrationWizard({
   const isWriteConfirmed = Object.values(writeResults ?? {}).every((result) => result.verified);
   const mayHoldPart = writeResults !== null && mayHoldPartOfWrite(writeReach(writeResults));
   // A later approval replaced the calibration, so the same report is refused however often it is sent.
-  const isReportRefusedForGood =
-    reportError?.kind === "reason" && reportError.code === "CALIBRATION_SUPERSEDED";
+  const isReportRefusedForGood = reportError !== null && isSupersededRefusal(reportError);
   const writableBlocks = applied === null ? {} : blocksInForce(applied);
   const canWrite =
     isProcedureReadable &&
@@ -883,6 +903,43 @@ export function CalibrationWizard({
     if (rejected !== null) setStep("done");
   }
 
+  /** The calibration as its device's record has it now, or as the page holds it when that is not to be had. */
+  async function calibrationNow(held: DeviceCalibration): Promise<DeviceCalibration> {
+    const current = await askCalibration(held.deviceId, held.id).catch(() => undefined);
+    return current ?? held;
+  }
+
+  function noteReplaced(blocks: string[]) {
+    setUnitRun((current) => ({
+      ...current,
+      replacedBlocks: [...new Set([...current.replacedBlocks, ...blocks])],
+    }));
+  }
+
+  /** Written, yet the unit holds coefficients its device's record no longer has in force. */
+  function replacedInWords(blocks: string[]): string {
+    return t("iot.calibration.write.replacedSince", {
+      count: blocks.length,
+      blocks: formatList(locale, blocks),
+    });
+  }
+
+  function writtenOutcome(results: CalibrationWriteResults, replaced: string[]): StepOutcome {
+    if (replaced.length > 0) {
+      return {
+        status: "failed",
+        reason: { source: "bench", headline: replacedInWords(replaced) },
+      };
+    }
+    const isConfirmed = Object.values(results).every((result) => result.verified);
+    return isConfirmed
+      ? { status: "done" }
+      : {
+          status: "failed",
+          reason: { source: "bench", headline: t("iot.calibration.sitting.notVerified") },
+        };
+  }
+
   /** The coefficients are on the hardware by the time this can fail, so it records without writing again. */
   async function recordWrite(
     id: string,
@@ -896,7 +953,7 @@ export function CalibrationWizard({
     updateUnitRun({ reportError: null });
     try {
       // Matched or not: the backend holds the serial against the device and refuses another unit's.
-      await reportWrite.mutateAsync({
+      const answer = await reportWrite.mutateAsync({
         calibrationId: applied.id,
         writeId: id,
         ...writeReportOf(results),
@@ -905,19 +962,14 @@ export function CalibrationWizard({
         reportedSerial: serial,
       });
       updateUnitRun({ isReported: true });
-      const isConfirmed = Object.values(results).every((result) => result.verified);
-      noteWritten(
-        isConfirmed
-          ? { status: "done" }
-          : {
-              status: "failed",
-              reason: { source: "bench", headline: t("iot.calibration.sitting.notVerified") },
-            },
-      );
+      const replaced = sentAndReplaced(results, answer);
+      noteReplaced(replaced);
+      noteWritten(writtenOutcome(results, replaced));
       return true;
     } catch (error) {
       const refusal = describeApiError(error, t, locale);
       updateUnitRun({ reportError: refusal });
+      if (isSupersededRefusal(refusal)) noteReplaced(sentBlocks(results));
       noteWritten({ status: "failed", reason: { source: "platform", error: refusal } });
       return false;
     }
@@ -935,12 +987,27 @@ export function CalibrationWizard({
     const serial = reportedSerialOf(writeUnit);
     const id = crypto.randomUUID();
     isWriteInFlightRef.current = true;
-    updateUnitRun({ ...NOTHING_WRITTEN, writtenSerial: serial, isWriting: true });
+    updateUnitRun({ isWriting: true, writeError: null });
     try {
+      // The page may have been open since long before this click, and approvals made elsewhere.
+      const current = await calibrationNow(applied);
+      const hasLeft = isLeavingRef.current || isUnmountedRef.current;
+      if (hasLeft) return;
+
+      updateUnitRun({ applied: current });
+      noteReplaced(sentAndReplaced(writeResults ?? {}, current));
+      if (current.supersededAt !== null) {
+        setStep("done");
+        return;
+      }
+      const blocks = blocksInForce(current);
+      if (!canWriteCalibration(writableFamily, blocks)) return;
+
+      updateUnitRun({ ...NOTHING_WRITTEN, writtenSerial: serial });
       const { results, postInfo: state } = await writeCalibrationBlocks(
         connection.driver,
         writableFamily,
-        writableBlocks,
+        blocks,
       );
       updateUnitRun({ writeResults: results, writeId: id, postInfo: state });
       // Before the check starts: a check is operator-paced and the tab may not outlive it.
@@ -1928,6 +1995,7 @@ export function CalibrationWizard({
           mayHoldPart={mayHoldPart}
           error={writeError}
           reportError={reportError}
+          replacedSince={replacedBlocks.length > 0 ? replacedInWords(replacedBlocks) : null}
           isDisconnected={connection === undefined}
           registeredSerial={targetSerial}
           unit={writeUnit}
@@ -2103,6 +2171,7 @@ export function CalibrationWizard({
   /** What the session actually left behind, which is not always what it set out to do. */
   function outcomeOfSession() {
     if (applied === null) return "rejected";
+    if (replacedBlocks.length > 0) return "replaced";
     if (applied.supersededAt !== null) return "superseded";
     if (!isWritten) return canWrite ? "notWritten" : "recordOnly";
     if (!isReported) return "unrecorded";
@@ -2133,6 +2202,7 @@ export function CalibrationWizard({
     const outcome = outcomeOfSession();
     const hint = {
       rejected: t("iot.calibration.done.rejectedHint"),
+      replaced: replacedInWords(replacedBlocks),
       superseded: t("iot.calibration.done.supersededHint"),
       recordOnly: t("iot.calibration.done.recordOnlyHint"),
       notWritten: t("iot.calibration.done.notWrittenHint"),
@@ -2142,6 +2212,7 @@ export function CalibrationWizard({
     }[outcome];
     const Glyph = {
       rejected: CircleDashed,
+      replaced: TriangleAlert,
       superseded: CircleDashed,
       recordOnly: CircleDashed,
       notWritten: CircleDashed,
@@ -2149,7 +2220,8 @@ export function CalibrationWizard({
       confirmed: CheckCircle2,
       unconfirmed: TriangleAlert,
     }[outcome];
-    const isAlarming = outcome === "unrecorded" || outcome === "unconfirmed";
+    const isAlarming =
+      outcome === "replaced" || outcome === "unrecorded" || outcome === "unconfirmed";
 
     return (
       <div className="space-y-4">

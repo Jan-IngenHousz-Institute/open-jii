@@ -1496,6 +1496,8 @@
         "pending": "nog niet geschreven",
         "replaced_one": "Een latere goedkeuring op dit apparaat heeft het blok {{blocks}} vervangen, dus het wordt niet geschreven.",
         "replaced_other": "Latere goedkeuringen op dit apparaat hebben de blokken {{blocks}} vervangen, dus ze worden niet geschreven.",
+        "replacedSince_one": "Een latere goedkeuring heeft het blok {{blocks}} vervangen dat deze sessie naar het apparaat schreef. Schrijf de kalibratie die het verving, en meet tot dan niet met het apparaat.",
+        "replacedSince_other": "Latere goedkeuringen hebben de blokken {{blocks}} vervangen die deze sessie naar het apparaat schreef. Schrijf de kalibraties die ze vervingen, en meet tot dan niet met het apparaat.",
         "registeredAs": "Geregistreerd als <serial>{{serial}}</serial>",
         "unitReports": "Het exemplaar op de poort meldt serienummer <serial>{{serial}}</serial>.",
         "unitReportsNone": "Het platform kan het serienummer van het exemplaar op de poort niet lezen.",

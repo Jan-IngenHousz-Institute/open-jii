@@ -1496,6 +1496,8 @@
         "pending": "noch nicht geschrieben",
         "replaced_one": "Eine spätere Freigabe auf diesem Gerät hat den Block {{blocks}} ersetzt, daher wird er nicht geschrieben.",
         "replaced_other": "Spätere Freigaben auf diesem Gerät haben die Blöcke {{blocks}} ersetzt, daher werden sie nicht geschrieben.",
+        "replacedSince_one": "Eine spätere Freigabe hat den Block {{blocks}} ersetzt, den diese Sitzung auf das Gerät geschrieben hat. Schreiben Sie die Kalibrierung, die ihn ersetzt hat, und messen Sie bis dahin nicht mit dem Gerät.",
+        "replacedSince_other": "Spätere Freigaben haben die Blöcke {{blocks}} ersetzt, die diese Sitzung auf das Gerät geschrieben hat. Schreiben Sie die Kalibrierungen, die sie ersetzt haben, und messen Sie bis dahin nicht mit dem Gerät.",
         "registeredAs": "Registriert als <serial>{{serial}}</serial>",
         "unitReports": "Das Gerät am Port meldet die Seriennummer <serial>{{serial}}</serial>.",
         "unitReportsNone": "Die Plattform kann die Seriennummer des Geräts am Port nicht lesen.",
