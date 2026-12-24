@@ -16,6 +16,7 @@ import type { useLinkedAccounts } from "~/hooks/auth/useLinkedAccounts/useLinked
 import type { usePasskeys } from "~/hooks/auth/usePasskeys/usePasskeys";
 
 import type {
+  AssistantChartPart,
   AssistantStatus,
   AssistantThread,
   AssistantTurn,
@@ -1788,5 +1789,34 @@ export function createAssistantThread(overrides: Partial<AssistantThread> = {}):
     feedback: null,
     turns: [],
     ...overrides,
+  };
+}
+
+/** A box plot of the experiment's first table. */
+export function createAssistantChartPart(
+  overrides: Omit<Partial<AssistantChartPart>, "chart"> & {
+    chart?: Partial<AssistantChartPart["chart"]>;
+  } = {},
+): AssistantChartPart {
+  const { chart, ...partOverrides } = overrides;
+  return {
+    type: "chart",
+    experimentId: crypto.randomUUID(),
+    source: 1,
+    chart: {
+      name: "Phi2 per treatment",
+      chartFamily: "statistical",
+      chartType: "box-plot",
+      config: { xAxisTitle: "Treatment", yAxisTitle: "Phi2" },
+      dataConfig: {
+        tableName: "measurements",
+        dataSources: [
+          { tableName: "measurements", role: "x", columnName: "treatment" },
+          { tableName: "measurements", role: "y", columnName: "phi2" },
+        ],
+      },
+      ...chart,
+    },
+    ...partOverrides,
   };
 }

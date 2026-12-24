@@ -39,7 +39,12 @@ export function AssistantAnswer({ turn, onRetry }: AssistantAnswerProps) {
       <AnswerSources answer={answer} isListed={!isRunning}>
         <Steps answer={answer} isRunning={isRunning} />
         {answer.map((part, index) => (
-          <AnswerPart key={index} part={part} isGrowing={isRunning && part === last} />
+          <AnswerPart
+            key={index}
+            part={part}
+            turnId={turn.id}
+            isGrowing={isRunning && part === last}
+          />
         ))}
       </AnswerSources>
       {isRunning && last?.type !== "text" && !isStepAtEnd && (

@@ -254,6 +254,15 @@
     "openPaper": "Artikel öffnen",
     "newTab": "(öffnet in einem neuen Tab)"
   },
+  "chart": {
+    "loading": "Das Diagramm wird geladen",
+    "enlarge": "Diagramm vergrößern",
+    "current": "Zeigt die Daten im jetzigen Stand",
+    "failed": "Dieses Diagramm konnte nicht gezeichnet werden.",
+    "noAccess": "Die Daten dieses Diagramms sind für Sie nicht verfügbar.",
+    "save": "Im Experiment speichern",
+    "saved": "Gespeichert. Visualisierung öffnen"
+  },
   "failed": {
     "retry": "Noch einmal versuchen",
     "notCounted": "Die Frage wird nicht gezählt.",
