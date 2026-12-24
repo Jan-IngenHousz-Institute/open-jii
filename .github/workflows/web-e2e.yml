@@ -20,6 +20,7 @@ jobs:
     env:
       DO_NOT_TRACK: 1
       TURBO_TELEMETRY_DISABLED: 1
+      E2E_CALIBRATION: "1"
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,8 +39,20 @@ jobs:
         run: |
           cp apps/backend/.env.example apps/backend/.env
           cp apps/web/.env.example apps/web/.env.local
+          # Both applications ask the local flag server for iot-devices, and any key but phc_0000
+          # switches PostHog on. The web app's key and host are inlined when it is built.
+          sed -i -e 's|^POSTHOG_KEY=.*|POSTHOG_KEY=phc_local|' \
+            -e 's|^POSTHOG_HOST=.*|POSTHOG_HOST=http://127.0.0.1:3399|' apps/backend/.env
+          sed -i -e 's|^NEXT_PUBLIC_POSTHOG_KEY=.*|NEXT_PUBLIC_POSTHOG_KEY=phc_local|' \
+            -e 's|^NEXT_PUBLIC_POSTHOG_HOST=.*|NEXT_PUBLIC_POSTHOG_HOST=http://127.0.0.1:3399|' \
+            apps/web/.env.local
           pnpm db:setup
           pnpm --filter database db:seed
+
+      - name: Start Flag Server
+        run: |
+          nohup pnpm --filter @repo/e2e flag-server > /tmp/openjii-flag-server.log 2>&1 &
+          timeout 60 bash -c 'until curl -s -o /dev/null -X POST http://127.0.0.1:3399/flags/; do sleep 1; done'
 
       - name: Build Applications
         run: |
@@ -64,5 +77,6 @@ jobs:
             apps/e2e/test-results/
             /tmp/openjii-backend.log
             /tmp/openjii-web.log
+            /tmp/openjii-flag-server.log
           if-no-files-found: warn
           retention-days: 7

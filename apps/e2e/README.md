@@ -53,6 +53,18 @@ that imports `test` from `serial-bench/bench-fixture.ts` gets the ports in its p
 `pnpm --filter @repo/e2e test` runs their unit tests. `pnpm --filter @repo/e2e flag-server` answers
 both applications' flag requests on `http://127.0.0.1:3399` with `iot-devices` switched on.
 
+`specs/group-bench.spec.ts` runs on these ports. It registers a MiniPAR and a MultispeQ through the
+API under new serials, puts them in a new group, and connects three units on the group's Bench tab:
+the MiniPAR, which matches by its MAC; the MultispeQ, whose four bytes the operator confirms; and a
+second MiniPAR nobody registered, which is registered to the group on the spot. Each run leaves its
+group and devices in the database.
+
+It skips unless `E2E_CALIBRATION=1` is set, and needs the `iot-devices` flag on in the web server and
+the backend. Start the flag server, then set `POSTHOG_KEY` and `POSTHOG_HOST` in `apps/backend/.env`
+and `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` in `apps/web/.env` to
+`http://127.0.0.1:3399` and any placeholder key other than `phc_0000`. The nightly Web E2E workflow
+does the same.
+
 ## Documentation media
 
 The docs site's web screenshots come from here because this package already owns a browser and a
