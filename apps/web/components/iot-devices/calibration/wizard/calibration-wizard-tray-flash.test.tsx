@@ -32,6 +32,8 @@ const bench = vi.hoisted(() => {
     partitionTable: Uint8Array;
     /** Whether the unit's app names its MAC. */
     namesItself: boolean;
+    /** The MAC of the chip on the port when a flash begins, for a unit swapped since it was read. */
+    chipMac?: string;
     writes: number;
     /** The one port the unit answers on, when it matters which. */
     port?: SerialPort;
@@ -46,7 +48,7 @@ vi.mock("@repo/iot/flash/web/esptool-bootloader", async () => {
 
   return {
     EsptoolBootloader: class extends FakeAmbitBootloader {
-      unit: BootloaderUnit = { chip: "ESP32-C3", mac: MAC };
+      unit: BootloaderUnit = { chip: "ESP32-C3", mac: bench.chipMac ?? MAC };
 
       constructor(port: SerialPort) {
         super(bench.partitionTable);
@@ -197,6 +199,7 @@ describe("a tray that flashes with the bench's own flasher", { timeout: 40_000 }
     bench.port = undefined;
     bench.onReset = undefined;
     bench.namesItself = true;
+    bench.chipMac = undefined;
     bench.writes = 0;
     bench.partitionTable = IMAGES["partitions.bin"].data;
     Object.defineProperty(navigator, "serial", {
@@ -246,6 +249,31 @@ describe("a tray that flashes with the bench's own flasher", { timeout: 40_000 }
     );
     expect(screen.queryByText("iot.calibration.sitting.whichDevice")).toBeNull();
     expect(register.called).toBe(false);
+  });
+
+  it("writes nothing to a unit swapped since it named its MAC on the port", async () => {
+    bench.chipMac = "a4:cf:12:6b:3e:ff";
+    const { finish } = serveRecord(LABELLED.id);
+    await openTray();
+
+    await userEvent.click(
+      await screen.findByRole("radio", { name: /MiniPAR 7/ }, { timeout: 10_000 }),
+    );
+    await pressFlash();
+
+    await waitFor(
+      () =>
+        expect(finish.body).toEqual({
+          outcome: "failed",
+          failure: {
+            step: "check_unit",
+            code: "UNIT_SWAPPED",
+            values: { expectedSerial: MAC.toUpperCase(), reportedSerial: "a4:cf:12:6b:3e:ff" },
+          },
+        }),
+      { timeout: 10_000 },
+    );
+    expect(bench.writes).toBe(0);
   });
 
   it("writes nothing to a unit named by hand whose chip is another device's, and says whose it is", async () => {

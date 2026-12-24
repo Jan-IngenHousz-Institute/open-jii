@@ -425,6 +425,8 @@ describe("useBenchFlash", () => {
     const { result } = renderHook(() => useCheckedFlash(LABELLED_AMBIT));
 
     await act(() => result.current.connect());
+    // The unit in its place names none.
+    unit.serial = undefined;
     await act(() => result.current.checkAndFlash(createFirmwareRelease()));
 
     expect(record.finish.body).toEqual({
