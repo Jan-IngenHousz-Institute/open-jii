@@ -13,7 +13,7 @@ export type SessionStep = (typeof SESSION_STEPS)[number];
  */
 export type StepReason =
   | { source: "platform"; error: ApiErrorText }
-  | { source: "bench"; headline: string; detail?: string }
+  | { source: "bench"; headline: string; detail?: ApiErrorText }
   | { source: "flash"; reason: GroupFlashReason; step?: BenchFlashStep; deviceMessage?: string }
   | { source: "mayNotFlash"; name: string };
 

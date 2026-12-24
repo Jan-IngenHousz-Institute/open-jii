@@ -43,6 +43,7 @@ export function CalibrationSittingRelease({
           <GroupBenchFlashReleaseSelect
             family={eligibility.family}
             releases={releases}
+            keepsRunning={false}
             isError={isError}
             picked={picked}
             disabled={disabled}

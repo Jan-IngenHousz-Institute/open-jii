@@ -906,7 +906,7 @@ export function CalibrationWizard({
         reason: {
           source: "bench",
           headline: t("iot.calibration.sitting.writeFailed"),
-          detail: message,
+          detail: { kind: "message", text: message },
         },
       });
     } finally {

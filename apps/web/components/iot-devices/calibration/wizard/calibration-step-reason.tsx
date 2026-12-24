@@ -23,11 +23,9 @@ export function CalibrationStepReason({ reason }: { reason: StepReason }) {
       );
     case "bench":
       return (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-muted-foreground break-words text-xs">
           {reason.headline}
-          {reason.detail !== undefined && (
-            <span className="mt-1 block break-words font-mono">{reason.detail}</span>
-          )}
+          {reason.detail !== undefined && <ApiErrorDetail error={reason.detail} />}
         </p>
       );
     case "flash":

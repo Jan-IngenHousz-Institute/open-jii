@@ -123,7 +123,11 @@ describe("CalibrationSessionTally", () => {
               recorded: DONE,
               written: {
                 status: "failed",
-                reason: { source: "bench", headline: "The write broke off.", detail: "timeout" },
+                reason: {
+                  source: "bench",
+                  headline: "The write broke off.",
+                  detail: { kind: "message", text: "timeout" },
+                },
               },
             },
           }),
